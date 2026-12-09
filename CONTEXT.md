@@ -56,6 +56,14 @@ _Avoid_: Website, microsite (as a separate concept), project
 **Page**:
 A single addressable page of a Site, made of an ordered stack of components.
 
+**Component**:
+A configurable building block placed on a Page, such as a paged news list or photo gallery. Everything on a Site lives inside a Component.
+_Avoid_: Block, widget, module, section (section is one kind of Component)
+
+**Base template**:
+A ready-made set of Pages and a Theme that a new Site starts from, built only from Components so it stays fully editable.
+_Avoid_: Theme (a Theme is only the look), starter, layout
+
 **Theme**:
 The look of one Site: its design tokens and custom CSS.
 _Avoid_: Skin, style, template
