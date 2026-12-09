@@ -33,6 +33,20 @@ Staff who add and change Content for the Artists they are assigned.
 A member of the Artist given a login to edit that Artist's Content, but not its Pages or Theme. Off unless the Workspace turns it on for that Artist.
 _Avoid_: Band user, artist login
 
+**Line-up member**:
+A person in an Artist's line-up, shown on its Sites with name, role and photo. Content, not a login.
+_Avoid_: Member, band member
+
+### Fans
+
+**Fan**:
+A member of the public with an account on one Artist's fan club. The account works on every Site of that Artist and on no other Artist's Sites.
+_Avoid_: Member, user, subscriber
+
+**Fan club**:
+An Artist's set of Fans and the perks they get, such as a membership card, presale codes and fan stories.
+_Avoid_: Membership, community
+
 ### Sites
 
 **Site**:
