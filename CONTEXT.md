@@ -56,6 +56,10 @@ _Avoid_: Website, microsite (as a separate concept), project
 **Page**:
 A single addressable page of a Site, made of an ordered stack of components.
 
+**Detail layout**:
+The single Page design a Site uses for every item of one Content type, such as every release or every news post, filled with that item's data.
+_Avoid_: Template, single page, item page
+
 **Component**:
 A configurable building block placed on a Page, such as a paged news list or photo gallery. Everything on a Site lives inside a Component.
 _Avoid_: Block, widget, module, section (section is one kind of Component)
