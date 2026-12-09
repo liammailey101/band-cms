@@ -1,0 +1,3 @@
+# Host on Vercel with a London-region database
+
+Every Site runs on one shared Next.js platform and needs its own custom domain with automatic HTTPS, while UK Fan data must stay in the UK or EU. We host on Vercel using its multi-tenant platform support for per-tenant domains and certificates, with Postgres in a London region. The alternative was self-managing on AWS London or Fly.io, which is cheaper at scale but means building and running domain and certificate handling ourselves. We accept higher hosting cost per Site in exchange for shipping Release 1 sooner, and will revisit if hosting starts eating into per-Site margins.
