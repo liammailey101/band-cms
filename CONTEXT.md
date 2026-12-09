@@ -68,6 +68,10 @@ _Avoid_: Theme (a Theme is only the look), starter, layout
 The look of one Site: its design tokens and custom CSS.
 _Avoid_: Skin, style, template
 
+**Saved theme**:
+A Theme a Workspace has kept for reuse. Starting a Site from it copies it, so later changes to the Saved theme never alter existing Sites.
+_Avoid_: Shared theme, master theme
+
 ### Content
 
 **Content**:
