@@ -1,0 +1,96 @@
+# Band CMS
+
+A hosted platform where management companies build and run the websites of every artist they manage, from one place.
+
+## Language
+
+### Accounts
+
+**Workspace**:
+One management company's account, holding every Artist it manages and everything belonging to them.
+_Avoid_: Account, organisation, agency, tenant
+
+**Artist**:
+A solo act or a band managed within a Workspace.
+_Avoid_: Band, act, client
+
+### People and roles
+
+**Staff**:
+People who work in a Workspace, each holding a role per Artist. A Staff account belongs to exactly one Workspace.
+_Avoid_: Users (as a catch-all), team members
+
+**Workspace owner**:
+Staff who control billing, Artists, Sites and invitations for the whole Workspace.
+
+**Designer**:
+Staff who shape Pages and Themes.
+
+**Editor**:
+Staff who add and change Content for the Artists they are assigned.
+
+**Artist contributor**:
+A member of the Artist given a login to edit that Artist's Content, but not its Pages or Theme. Off unless the Workspace turns it on for that Artist.
+_Avoid_: Band user, artist login
+
+**Line-up member**:
+A person in an Artist's line-up, shown on its Sites with name, role and photo. Content, not a login.
+_Avoid_: Member, band member
+
+### Fans
+
+**Fan**:
+A member of the public with an account on one Artist's fan club. The account works on every Site of that Artist and on no other Artist's Sites.
+_Avoid_: Member, user, subscriber
+
+**Fan club**:
+An Artist's set of Fans and the perks they get, such as a membership card, presale codes and fan stories.
+_Avoid_: Membership, community
+
+### Sites
+
+**Site**:
+One website with its own address, belonging to an Artist. An Artist can have several, such as a main site and a tour microsite.
+_Avoid_: Website, microsite (as a separate concept), project
+
+**Page**:
+A single addressable page of a Site, made of an ordered stack of components.
+
+**Detail layout**:
+The single Page design a Site uses for every item of one Content type, such as every release or every news post, filled with that item's data.
+_Avoid_: Template, single page, item page
+
+**Component**:
+A configurable building block placed on a Page, such as a paged news list or photo gallery. Everything on a Site lives inside a Component.
+_Avoid_: Block, widget, module, section (section is one kind of Component)
+
+**Base template**:
+A ready-made set of Pages and a Theme that a new Site starts from, built only from Components so it stays fully editable.
+_Avoid_: Theme (a Theme is only the look), starter, layout
+
+**Theme**:
+The look of one Site: its design tokens and custom CSS.
+_Avoid_: Skin, style, template
+
+**Saved theme**:
+A Theme a Workspace has kept for reuse. Starting a Site from it copies it, so later changes to the Saved theme never alter existing Sites.
+_Avoid_: Shared theme, master theme
+
+### Content
+
+**Content**:
+The material an Artist publishes (gigs, releases, news, galleries and the like). It belongs to the Artist, so every one of that Artist's Sites can show it.
+_Avoid_: Site content, posts (as a catch-all)
+
+**Draft**:
+Content or a Page change saved but not visible on any Site.
+
+**Approval**:
+A Staff decision that lets a Draft from an Artist contributor (or a Fan story) go live. Whether contributors need it is set per Artist.
+_Avoid_: Moderation, review
+
+### Shop
+
+**Payout account**:
+The Stripe account that receives an Artist's shop money: the Workspace's own, by default, or the Artist's.
+_Avoid_: Merchant account, bank account

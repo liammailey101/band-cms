@@ -1,0 +1,3 @@
+# No off-the-shelf CMS underneath Band CMS
+
+We build Band CMS's content storage, admin and logins ourselves on Next.js and Postgres, rather than on top of a headless CMS such as Payload, even though the Undertones site already runs on Payload and it would save months. Payload's defaults clash with our model (one email per auth collection, password logins, one level of tenant where we have Workspace, Artist and Site, users in many tenants against ADR 0004), and since 2025 it is owned by Figma, whose own website builder edges into our market. LL did not want the product tied to it. The Undertones migration therefore reads from Payload's Postgres database into ours with a one-off script.
