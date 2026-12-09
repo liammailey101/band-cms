@@ -73,3 +73,10 @@ _Avoid_: Skin, style, template
 **Content**:
 The material an Artist publishes (gigs, releases, news, galleries and the like). It belongs to the Artist, so every one of that Artist's Sites can show it.
 _Avoid_: Site content, posts (as a catch-all)
+
+**Draft**:
+Content or a Page change saved but not visible on any Site.
+
+**Approval**:
+A Staff decision that lets a Draft from an Artist contributor (or a Fan story) go live. Whether contributors need it is set per Artist.
+_Avoid_: Moderation, review
