@@ -14,6 +14,25 @@ _Avoid_: Account, organisation, agency, tenant
 A solo act or a band managed within a Workspace.
 _Avoid_: Band, act, client
 
+### People and roles
+
+**Staff**:
+People at the management company who work in a Workspace. Each holds a role per Artist.
+_Avoid_: Users (as a catch-all), team members
+
+**Workspace owner**:
+Staff who control billing, Artists, Sites and invitations for the whole Workspace.
+
+**Designer**:
+Staff who shape Pages and Themes.
+
+**Editor**:
+Staff who add and change Content for the Artists they are assigned.
+
+**Artist contributor**:
+A member of the Artist given a login to edit that Artist's Content, but not its Pages or Theme. Off unless the Workspace turns it on for that Artist.
+_Avoid_: Band user, artist login
+
 ### Sites
 
 **Site**:
