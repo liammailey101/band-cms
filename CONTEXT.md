@@ -17,7 +17,7 @@ _Avoid_: Band, act, client
 ### People and roles
 
 **Staff**:
-People at the management company who work in a Workspace. Each holds a role per Artist.
+People who work in a Workspace, each holding a role per Artist. A Staff account belongs to exactly one Workspace.
 _Avoid_: Users (as a catch-all), team members
 
 **Workspace owner**:
