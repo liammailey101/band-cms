@@ -88,3 +88,9 @@ Content or a Page change saved but not visible on any Site.
 **Approval**:
 A Staff decision that lets a Draft from an Artist contributor (or a Fan story) go live. Whether contributors need it is set per Artist.
 _Avoid_: Moderation, review
+
+### Shop
+
+**Payout account**:
+The Stripe account that receives an Artist's shop money: the Workspace's own, by default, or the Artist's.
+_Avoid_: Merchant account, bank account
