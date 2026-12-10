@@ -132,6 +132,19 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-mailing-list__input` | Mailing list sign-up: the email box |
 | `.c-mailing-list__button` | Mailing list sign-up: the button |
 | `.c-mailing-list__privacy` | Mailing list sign-up: the note on how the address is used |
+| `.c-enquiry-form` | Enquiry form: the whole box |
+| `.c-enquiry-form__heading` | Enquiry form: its heading |
+| `.c-enquiry-form__notice` | Enquiry form: the message after sending |
+| `.c-enquiry-form__notice--problem` | Enquiry form: that message when it wasn't sent |
+| `.c-enquiry-form__form` | Enquiry form: the form |
+| `.c-enquiry-form__intro` | Enquiry form: the introduction above the questions |
+| `.c-enquiry-form__field` | Enquiry form: one question, its label and box |
+| `.c-enquiry-form__label` | Enquiry form: a question's label |
+| `.c-enquiry-form__optional` | Enquiry form: the "(optional)" after a label |
+| `.c-enquiry-form__input` | Enquiry form: an answer box, text area or list |
+| `.c-enquiry-form__privacy` | Enquiry form: the note on how answers are used |
+| `.c-enquiry-form__button` | Enquiry form: the send button |
+| `.c-enquiry-form__preview-note` | Enquiry form: the note in place of the button in a preview |
 | `.c-legal-page` | Privacy, cookies or accessibility: the whole page |
 | `.c-legal-page--privacy, .c-legal-page--cookies, .c-legal-page--accessibility` | Privacy, cookies or accessibility: which page |
 | `.c-legal-page__address` | Privacy, cookies or accessibility: the postal address |

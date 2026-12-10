@@ -20,6 +20,7 @@ export type NavIcon =
   | "fans"
   | "presale"
   | "mailing"
+  | "enquiries"
   | "stories"
   | "approvals"
   | "staff";
@@ -38,7 +39,7 @@ type NavInput = {
 
 /**
  * The sidebar's groups for one screen: Overview; the current Artist's Site
- * (Pages, Theme, Privacy and cookies, Media library), Content and Fan club; and the Workspace (Approvals,
+ * (Pages, Theme, Privacy and cookies, Media library), Content, Fan club and Inbox (Enquiries); and the Workspace (Approvals,
  * Staff and roles). Each Staff member sees only what their role allows.
  */
 export function adminNav({ path, slug, isOwner, approves, artist }: NavInput): NavGroup[] {
@@ -73,6 +74,7 @@ export function adminNav({ path, slug, isOwner, approves, artist }: NavInput): N
     if (roleAllows(artist.access, "approve-content")) draft.push({ group: "Fan club", label: "Fan stories", href: `${at}/fan-stories`, icon: "stories" });
     if (roleAllows(artist.access, "manage-presale-codes")) draft.push({ group: "Fan club", label: "Presale codes", href: `${at}/presale-codes`, icon: "presale" });
     if (roleAllows(artist.access, "manage-mailing-list")) draft.push({ group: "Fan club", label: "Mailing list", href: `${at}/mailing-list`, icon: "mailing" });
+    if (roleAllows(artist.access, "view-enquiries")) draft.push({ group: "Inbox", label: "Enquiries", href: `${at}/enquiries`, icon: "enquiries" });
   }
   if (approves) draft.push({ group: "Workspace", label: "Approvals", href: `${base}/approvals`, icon: "approvals" });
   if (isOwner) draft.push({ group: "Workspace", label: "Staff and roles", href: `${base}/staff`, icon: "staff" });

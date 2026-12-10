@@ -68,6 +68,14 @@ export type ComponentContext = {
    * choose. Players that set cookies load only on "all"; previews count as "all".
    */
   consent?: ConsentChoice | null;
+  /** Whether this is a Draft preview rather than the live Site: forms that send something work only on the live Site. */
+  isPreview?: boolean;
+  /**
+   * The live Component's own id, set for each Component's `load` (null in a
+   * Draft, whose Components have none), so a form can name the Component it
+   * belongs to when it is sent.
+   */
+  componentId?: string | null;
 };
 
 /**

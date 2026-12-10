@@ -48,6 +48,8 @@ const inviteeEmail = `a11y-${Date.now().toString(36)}@example.com`;
 let ownerCookie = "";
 const fanEmail = `a11y-fan-${Date.now().toString(36)}@example.com`;
 let fanPath = "";
+let enquiryPath = "";
+let enquiryPageUrl = "";
 
 async function violations(page: Page, url: string) {
   const res = await page.goto(url);
@@ -288,6 +290,34 @@ beforeAll(async () => {
   const videoLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Video gallery layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
   const videoLayoutPreview = await send(adminHost, `/midnight-mango${videoLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
   videoLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(videoLayoutPreview.headers.location as string).pathname}`;
+  // A live Page with an Enquiry form, and one enquiry sent with it (deleted again afterwards).
+  const enquirySlug = `a11y-enquiry-${Date.now().toString(36)}`;
+  const enquiryBuilder = (await send(adminHost, `/midnight-mango${sitePath}/pages`, { form: { title: "Enquiries", slug: enquirySlug }, cookie: ownerCookie })).headers.location as string;
+  const enquiryForm = /#c-([0-9a-f-]{36})$/.exec((await send(adminHost, `${enquiryBuilder}/components`, { form: { type: "enquiry-form" }, cookie: ownerCookie })).headers.location as string)![1];
+  await send(adminHost, `${enquiryBuilder}/components/${enquiryForm}`, {
+    form: {
+      heading: "Book us",
+      intro: "Tell us about your event.",
+      formName: "Booking",
+      fields: "Your name | text | required\nPhone | phone\nDate | date | required\nType of event | choice: Wedding, Festival\nDetails | long text",
+      sendTo: "bookings@a11y.test",
+      submitLabel: "Send",
+      thanks: "Thanks.",
+    },
+    cookie: ownerCookie,
+  });
+  await send(adminHost, `${enquiryBuilder}/publish`, { method: "POST", cookie: ownerCookie });
+  enquiryPageUrl = `${baseUrl.protocol}//${undertonesHost}${port}/${enquirySlug}`;
+  const enquiryPage = (await send(undertonesHost, `/${enquirySlug}`)).body;
+  const hiddenValue = (name: string) => new RegExp(`name="${name}" value="([^"]*)"`).exec(enquiryPage)![1];
+  await new Promise((resolve) => setTimeout(resolve, 3100));
+  await send(undertonesHost, "/_enquiry", {
+    form: { form: hiddenValue("form"), started: hiddenValue("started"), email: fanEmail, "answer-0": "A11y", "answer-2": "2027-06-01", "answer-4": "Line one\nLine two", returnPath: "/" },
+    origin: `http://${undertonesHost}`,
+    headers: { "x-forwarded-for": `a11y-${enquirySlug}` },
+  });
+  const enquiryList = await send(adminHost, `/midnight-mango/artists/${undertonesId}/enquiries`, { cookie: ownerCookie });
+  enquiryPath = /href="\/midnight-mango(\/artists\/[0-9a-f-]{36}\/enquiries\/[0-9a-f-]{36})"/.exec(enquiryList.body)![1];
 });
 
 afterAll(async () => {
@@ -302,6 +332,7 @@ afterAll(async () => {
   if (memberPath) await send(adminHost, `/midnight-mango${memberPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (pressQuotePath) await send(adminHost, `/midnight-mango${pressQuotePath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (fanPath) await send(adminHost, `/midnight-mango${fanPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
+  if (enquiryPath) await send(adminHost, `/midnight-mango${enquiryPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (framePath) await send(adminHost, `/midnight-mango${framePath}/discard`, { method: "POST", cookie: ownerCookie });
   if (inviteeId) {
     await send(adminHost, `/midnight-mango/staff/${inviteeId}/remove`, { method: "POST", cookie: ownerCookie });
@@ -410,6 +441,9 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Theme with refused CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`],
     ["Privacy and cookies", () => `/midnight-mango${sitePath}/legal?saved=1`],
     ["Mailing list", () => `/midnight-mango/artists/${undertonesId}/mailing-list`],
+    ["Enquiries", () => `/midnight-mango/artists/${undertonesId}/enquiries?deleted=1`],
+    ["Enquiry", () => `/midnight-mango${enquiryPath}`],
+    ["Delete enquiry", () => `/midnight-mango${enquiryPath}/delete`],
     ["Mailing list with a refused key", () => `/midnight-mango/artists/${undertonesId}/mailing-list?error=mailing-key-invalid&field=apiKey`],
     ["Privacy and cookies with an error", () => `/midnight-mango${sitePath}/legal?error=email-invalid&field=contactEmail`],
   ])("admin screen: %s", async (_, path) => {
@@ -632,6 +666,16 @@ describe("accessibility (WCAG 2.2 AA)", () => {
   });
 
   it.each([
+    ["an Enquiry form", () => enquiryPageUrl],
+    ["an Enquiry form after sending", () => `${enquiryPageUrl}?enquiry=sent&form=x`],
+    ["an Enquiry form that was out of date", () => `${enquiryPageUrl}?enquiry=expired`],
+  ])("Site Page with %s", async (_, url) => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, url())).toEqual([]);
+    await page.close();
+  });
+
+  it.each([
     ["sign-in", () => "/midnight-mango/sign-in", false],
     ["admin home", () => "/midnight-mango", true],
     ["Artist", () => `/midnight-mango/artists/${undertonesId}`, true],
@@ -645,6 +689,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Fans", () => `/midnight-mango/artists/${undertonesId}/fans`, true],
     ["Fan", () => `/midnight-mango${fanPath}`, true],
     ["Delete Fan", () => `/midnight-mango${fanPath}/delete`, true],
+    ["Enquiry", () => `/midnight-mango${enquiryPath}`, true],
     ["Presale codes", () => `/midnight-mango/artists/${undertonesId}/presale-codes`, true],
     ["Fan stories", () => `/midnight-mango/artists/${undertonesId}/fan-stories`, true],
     ["Add a presale code", () => `/midnight-mango/artists/${undertonesId}/presale-codes/new`, true],

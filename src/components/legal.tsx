@@ -56,6 +56,12 @@ function Privacy({ info }: { info: SiteLegalInfo }) {
             your account. We keep these until you ask us to delete your account.
           </li>
         ) : null}
+        {info.enquiryForms ? (
+          <li>
+            If you send an enquiry, we keep your email address and what you wrote, and email it to the people who answer enquiries for us. We use it
+            only to reply to you, which is in our legitimate interests, and delete it when it is no longer needed.
+          </li>
+        ) : null}
         <li>We keep your cookie choice in a cookie on your device (see Cookies).</li>
       </ul>
       {info.fanClub ? (

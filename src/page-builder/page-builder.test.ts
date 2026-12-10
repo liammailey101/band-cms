@@ -223,8 +223,12 @@ describe("building a Page from Components", () => {
     await publishPage(db, team.designer, page.id);
 
     expect((await loadPublishedPage(db, team.site.id, "/t"))?.components).toEqual([
-      { type: "test-banner", props: { text: "Out now" }, parent: null, slot: 0 },
+      { id: placed.id, type: "test-banner", props: { text: "Out now" }, parent: null, slot: 0 },
     ]);
+    // Published again, each Component keeps its id, so forms visitors have open still name it.
+    await updateComponent(db, team.designer, page.id, placed.id, form({ text: "On tour" }), { registry });
+    await publishPage(db, team.designer, page.id);
+    expect((await loadPublishedPage(db, team.site.id, "/t"))?.components.map((c) => c.id)).toEqual([placed.id]);
   });
 
   it("moves Components up and down and removes them", async () => {

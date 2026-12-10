@@ -950,3 +950,52 @@ export const mailingSignUpAttempts = pgTable(
   },
   (t) => [index("mailing_sign_up_attempts_lookup").on(t.artistId, t.emailHash, t.createdAt)],
 );
+
+export const enquiryEmailStatus = pgEnum("enquiry_email_status", ["sent", "failed"]);
+export type EnquiryEmailStatus = (typeof enquiryEmailStatus.enumValues)[number];
+
+/** One answer of an Enquiry, under the question it answers as the form asked it then. */
+export type EnquiryAnswer = { label: string; value: string };
+
+/**
+ * A message a visitor sent with an enquiry form Component (CONTEXT.md:
+ * Enquiry): kept for the Artist's owners and Editors, and emailed to the
+ * address the form names. The questions are copied, so it reads the same
+ * after the form changes. Kept until Staff delete it, or the Site goes.
+ */
+export const enquiries = pgTable(
+  "enquiries",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    /** The form's name, as its settings gave it, such as "Booking enquiry". */
+    formName: text("form_name").notNull(),
+    /** Where it was emailed. */
+    sentTo: text("sent_to").notNull(),
+    /** The visitor's email address: replies go here. */
+    replyTo: text("reply_to").notNull(),
+    answers: jsonb("answers").$type<EnquiryAnswer[]>().notNull(),
+    emailStatus: enquiryEmailStatus("email_status").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("enquiries_artist_created").on(t.artistId, t.createdAt)],
+);
+
+/** Recent enquiries per Site, by a keyed hash of the sender's IP address only, to cap how many one sender can make (src/forms/enquiries.ts). Kept a day. */
+export const enquiryAttempts = pgTable(
+  "enquiry_attempts",
+  {
+    id: id(),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    senderHash: text("sender_hash").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("enquiry_attempts_lookup").on(t.siteId, t.senderHash, t.createdAt)],
+);

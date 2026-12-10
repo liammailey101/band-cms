@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { log } from "../observability/log";
 
 /**
@@ -50,4 +50,24 @@ export function decryptSecret(stored: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** A keyed hash of `value` for `purpose`, under SECRETS_KEY: stable, and not reversible without the key (such as a visitor's IP address). */
+export function keyedHash(purpose: string, value: string) {
+  return createHmac("sha256", key()).update(`${purpose}\n${value}`).digest("base64url");
+}
+
+/** `value` with a signature only this platform can make, so it can travel through a visitor's browser unchanged. */
+export function signValue(purpose: string, value: string) {
+  return `${value}.${keyedHash(purpose, value)}`;
+}
+
+/** The value `signValue` signed for `purpose`, or null if it was changed or made elsewhere. */
+export function verifySignedValue(purpose: string, signed: string): string | null {
+  const at = signed.lastIndexOf(".");
+  if (at <= 0) return null;
+  const value = signed.slice(0, at);
+  const given = Buffer.from(signed.slice(at + 1));
+  const expected = Buffer.from(keyedHash(purpose, value));
+  return given.length === expected.length && timingSafeEqual(given, expected) ? value : null;
 }

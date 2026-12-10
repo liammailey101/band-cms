@@ -40,6 +40,8 @@ export type SiteLegalInfo = {
   services: SiteService[];
   /** Whether the Site has a Fan club (any Fan club Component on a live Page). */
   fanClub: boolean;
+  /** Whether a live Page has an Enquiry form. */
+  enquiryForms: boolean;
 };
 
 const FAN_CLUB_TYPES = ["fan-club", "membership-card", "presale-codes", "fan-invite", "fan-stories"];
@@ -88,7 +90,7 @@ async function detectServices(db: Db, site: { id: string; artistId: string }) {
   for (const provider of ["youtube", "vimeo", "spotify", "bandcamp"] as const) if (players.has(provider)) services.push(PLAYERS[provider]);
   const list = types.has("mailing-list") ? await liveMailingList(db, site.artistId) : null;
   if (list) services.push(MAILING_SERVICES[list.provider]);
-  return { services, fanClub: FAN_CLUB_TYPES.some((type) => types.has(type)) };
+  return { services, fanClub: FAN_CLUB_TYPES.some((type) => types.has(type)), enquiryForms: types.has("enquiry-form") };
 }
 
 /** "Name: what for" lines from the settings, as services. */
@@ -125,6 +127,7 @@ export async function legalForSite(db: Db, site: { id: string; artistId: string 
     updatedAt: row?.legal?.updatedAt ?? null,
     services: [...detected.services, ...otherServices(row?.legal?.otherServices ?? "")],
     fanClub: detected.fanClub,
+    enquiryForms: detected.enquiryForms,
   };
 }
 

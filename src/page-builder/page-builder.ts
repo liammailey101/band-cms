@@ -408,8 +408,17 @@ export async function publishPage(db: Db, actor: Actor, pageId: string, options:
       .where(eq(pages.id, pageId));
     await tx.delete(componentInstances).where(eq(componentInstances.pageId, pageId));
     if (draft.components.length > 0) {
+      // Each live Component keeps its Draft id from one publish to the next, so a form a visitor has open still names it.
       await tx.insert(componentInstances).values(
-        placedComponents(draft).map((c, position) => ({ pageId, position, type: c.type, props: c.props, parentPosition: c.parent, slot: c.slot })),
+        placedComponents(draft).map((c, position) => ({
+          id: draft.components[position].id,
+          pageId,
+          position,
+          type: c.type,
+          props: c.props,
+          parentPosition: c.parent,
+          slot: c.slot,
+        })),
       );
     }
     await tx.delete(previewLinks).where(eq(previewLinks.pageId, pageId));

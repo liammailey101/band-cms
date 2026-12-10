@@ -50,6 +50,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `admin.download` | info | `method`, `path`, `status`, `durationMs` | A Staff download, such as a Fan list, one Fan's data or a full Artist export (logged when the download starts; a streamed export logs `artist.exported` when it finishes) |
 | `admin.theme_chosen` | info | `method`, `path`, `status`, `durationMs` | A browser chose the admin's Light, Dark or System theme |
 | `site.mailing_list` | info | `method`, `path`, `status`, `durationMs` | A visitor posted the Mailing list sign-up form |
+| `site.enquiry` | info | `method`, `path`, `status`, `durationMs` | A visitor posted an Enquiry form |
 | `site.consent` | info | `method`, `path`, `status`, `durationMs` | A visitor's cookie choice was posted (banner, player or cookie page) |
 | `site.fan.sign_in`, `site.fan.confirm`, `site.fan.sign_out`, `site.fan.invite`, `site.fan.story` | info | `method`, `path`, `status`, `durationMs` | A Fan club form on a Site: asking for a sign-in link, using it, signing out, inviting a friend, sending a Fan story |
 | `site.fan_story_photo.not_found` | info | `siteId` (or null), `photoId` | A Site was asked for a Fan story photo that isn't its Artist's, isn't approved, or doesn't exist |
@@ -101,6 +102,11 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `mailing_list.signed_up` | `artistId`, `siteId`, `provider`. Never the visitor's address. |
 | `mailing_list.signup_failed` (info when the service refused the address, it had unsubscribed before, or it hit the limit; warn when it or the connection failed, error when the key can't be decrypted) | `artistId`, `siteId`, `provider`, `reason` (`refused`, `unsubscribed`, `limited` (one address, three an hour), `unavailable`, `not-connected`, `key-unreadable`), `status`, `detail` (the service's error title, or the network error's name). Never the address. |
 | `mailing_list.signup_ignored` | `siteId`, `artistId`, `reason` (`honeypot`: a bot filled the hidden box) |
+| `enquiry.received` | `siteId`, `artistId`, `componentId` (the Enquiry form), `enquiryId`, `delivery` (`sent`, or `failed` when the email couldn't be sent: the enquiry is still kept), `answers` (how many). Never what the visitor wrote, their address or IP address. |
+| `enquiry.email_failed` (error) | `siteId`, `artistId`, `componentId`, `enquiryId`, with the mailer's error |
+| `enquiry.ignored` | `siteId`, `artistId`, `componentId`, `reason`: spam turned away while telling the sender it went (`honeypot`: the hidden box was filled; `token`: no valid signed time the form was shown, or one for another form; `too-fast`: sent within 3 seconds of the form being shown) |
+| `enquiry.refused` | `siteId`, `artistId`, `componentId`, `reason` (`form-expired`: open over a day; `form-changed`: the form is no longer live or has no address; `limited`: one sender, five per Site in ten minutes; `invalid`, with `problems`: which questions were missing or wrong, as `index:problem`, never the answers) |
+| `enquiry.deleted` | `artistId`, `enquiryId`, `staffId` |
 | `secrets.dev_key` (warn) | `SECRETS_KEY` is not set, so local development's fixed key encrypts stored API keys |
 | `site.consent.chosen` | `siteId`, `artistId`, `choice` (`all` or `essential`). Never anything about the visitor. |
 | `site.legal_saved` | `artistId`, `siteId`, `staffId`: a Site's legal settings (who runs it, contact) were saved |
