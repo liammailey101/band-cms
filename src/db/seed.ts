@@ -26,8 +26,16 @@ export async function seed(db: Db) {
 
     await tx
       .insert(staff)
-      .values({ workspaceId: workspace.id, email: SEED_OWNER_EMAIL, name: "Workspace Owner" })
-      .onConflictDoNothing();
+      .values({
+        workspaceId: workspace.id,
+        email: SEED_OWNER_EMAIL,
+        name: "Workspace Owner",
+        isOwner: true,
+      })
+      .onConflictDoUpdate({
+        target: [staff.workspaceId, staff.email],
+        set: { isOwner: true },
+      });
 
     const [existingSite] = await tx.select().from(sites).where(eq(sites.subdomain, "undertones"));
     if (existingSite) return;

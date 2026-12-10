@@ -79,7 +79,7 @@ export async function givenWorkspace(db: Db, input: { name?: string; slug?: stri
 /** Insert a Staff account in a Workspace for a test. */
 export async function givenStaff(
   db: Db,
-  input: { workspaceId: string; email: string; name?: string },
+  input: { workspaceId: string; email: string; name?: string; isOwner?: boolean },
 ) {
   const [person] = await db
     .insert(staff)
@@ -87,6 +87,7 @@ export async function givenStaff(
       workspaceId: input.workspaceId,
       email: normaliseEmail(input.email),
       name: input.name ?? "Test Staff",
+      isOwner: input.isOwner ?? false,
     })
     .returning();
   return person;

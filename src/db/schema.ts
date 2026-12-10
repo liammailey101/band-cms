@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   integer,
   jsonb,
@@ -37,6 +38,8 @@ export const staff = pgTable(
     /** Always stored lower-case (enforced), so the per-Workspace uniqueness ignores case. */
     email: text("email").notNull(),
     name: text("name").notNull(),
+    /** Workspace owners control Artists, Sites and invitations for the whole Workspace. */
+    isOwner: boolean("is_owner").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [

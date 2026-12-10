@@ -1,0 +1,153 @@
+import { and, asc, eq, inArray } from "drizzle-orm";
+import type { Db } from "../db/client";
+import { artists, pages, sites } from "../db/schema";
+import { ADMIN_LABEL } from "../routing/route-request";
+import { WorkspaceError } from "./workspace-error";
+
+
+/** Labels that can never be a Site's free address: they belong to the platform itself. */
+const RESERVED_SUBDOMAINS = new Set([ADMIN_LABEL, "www", "api", "app", "mail", "static", "assets"]);
+const SUBDOMAIN_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type ArtistWithSites = {
+  id: string;
+  name: string;
+  sites: { id: string; name: string; subdomain: string }[];
+};
+
+/** The Workspace's Artists by name, each with its Sites by name. */
+export async function listArtistsWithSites(db: Db, workspaceId: string): Promise<ArtistWithSites[]> {
+  const found = await db
+    .select({ id: artists.id, name: artists.name })
+    .from(artists)
+    .where(eq(artists.workspaceId, workspaceId))
+    .orderBy(asc(artists.name));
+  if (found.length === 0) return [];
+
+  const artistSites = await db
+    .select({ id: sites.id, artistId: sites.artistId, name: sites.name, subdomain: sites.subdomain })
+    .from(sites)
+    .where(inArray(sites.artistId, found.map((a) => a.id)))
+    .orderBy(asc(sites.name));
+
+  return found.map((artist) => ({
+    ...artist,
+    sites: artistSites
+      .filter((s) => s.artistId === artist.id)
+      .map(({ id, name, subdomain }) => ({ id, name, subdomain })),
+  }));
+}
+
+/** One of the Workspace's Artists with its Sites, or null if the Workspace has no such Artist. */
+export async function findArtist(
+  db: Db,
+  workspaceId: string,
+  artistId: string,
+): Promise<ArtistWithSites | null> {
+  if (!isUuid(artistId)) return null;
+  const [artist] = await db
+    .select({ id: artists.id, name: artists.name })
+    .from(artists)
+    .where(and(eq(artists.id, artistId), eq(artists.workspaceId, workspaceId)));
+  if (!artist) return null;
+  const artistSites = await db
+    .select({ id: sites.id, name: sites.name, subdomain: sites.subdomain })
+    .from(sites)
+    .where(eq(sites.artistId, artist.id))
+    .orderBy(asc(sites.name));
+  return { ...artist, sites: artistSites };
+}
+
+export async function createArtist(db: Db, workspaceId: string, input: { name: string }) {
+  const [artist] = await db
+    .insert(artists)
+    .values({ workspaceId, name: requireName(input.name) })
+    .returning({ id: artists.id, name: artists.name });
+  return artist;
+}
+
+export async function renameArtist(
+  db: Db,
+  workspaceId: string,
+  artistId: string,
+  input: { name: string },
+) {
+  const name = requireName(input.name);
+  const updated = await db
+    .update(artists)
+    .set({ name })
+    .where(artistInWorkspace(workspaceId, artistId))
+    .returning({ id: artists.id });
+  if (updated.length === 0) throw notFound();
+}
+
+/** Remove an Artist with all its Sites and everything on them. */
+export async function removeArtist(db: Db, workspaceId: string, artistId: string) {
+  const removed = await db
+    .delete(artists)
+    .where(artistInWorkspace(workspaceId, artistId))
+    .returning({ id: artists.id });
+  if (removed.length === 0) throw notFound();
+}
+
+/**
+ * Create a Site for one of the Workspace's Artists. It is live at once at its
+ * free platform address, `<subdomain>.<PLATFORM_DOMAIN>`, with an empty
+ * published home Page.
+ */
+export async function createSite(
+  db: Db,
+  workspaceId: string,
+  artistId: string,
+  input: { name: string; subdomain: string },
+) {
+  const name = requireName(input.name);
+  const subdomain = requireSubdomain(input.subdomain);
+
+  return db.transaction(async (tx) => {
+    const [artist] = await tx
+      .select({ id: artists.id })
+      .from(artists)
+      .where(artistInWorkspace(workspaceId, artistId));
+    if (!artist) throw notFound();
+
+    const [site] = await tx
+      .insert(sites)
+      .values({ artistId: artist.id, name, subdomain })
+      .onConflictDoNothing({ target: sites.subdomain })
+      .returning({ id: sites.id, name: sites.name, subdomain: sites.subdomain });
+    if (!site) throw new WorkspaceError("address-taken");
+
+    await tx.insert(pages).values({ siteId: site.id, path: "/", title: name, publishedAt: new Date() });
+    return site;
+  });
+}
+
+/** Where-clause for one Artist of this Workspace; an id that cannot be one is not found. */
+function artistInWorkspace(workspaceId: string, artistId: string) {
+  if (!isUuid(artistId)) throw notFound();
+  return and(eq(artists.id, artistId), eq(artists.workspaceId, workspaceId));
+}
+
+function isUuid(value: string) {
+  return UUID_PATTERN.test(value);
+}
+
+function notFound() {
+  return new WorkspaceError("artist-not-found");
+}
+
+function requireName(raw: string) {
+  const name = raw.trim();
+  if (!name) throw new WorkspaceError("name-missing");
+  if (name.length > 200) throw new WorkspaceError("name-too-long");
+  return name;
+}
+
+function requireSubdomain(raw: string) {
+  const subdomain = raw.trim().toLowerCase();
+  if (!SUBDOMAIN_PATTERN.test(subdomain)) throw new WorkspaceError("address-invalid");
+  if (RESERVED_SUBDOMAINS.has(subdomain)) throw new WorkspaceError("address-reserved");
+  return subdomain;
+}
