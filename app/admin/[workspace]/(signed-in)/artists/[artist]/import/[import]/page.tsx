@@ -1,0 +1,121 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { FormError } from "@/admin/components/form-error";
+import { PageHeader } from "@/admin/components/page-header";
+import { SectionCard } from "@/admin/components/section-card";
+import { SelectField } from "@/admin/components/select-field";
+import { CONTENT_TYPES } from "@/admin/content-types";
+import { adminPath, requireStaff } from "@/admin/request-context";
+import { Button } from "@/admin/ui/button";
+import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
+import { getDb } from "@/db/client";
+import { findImport } from "@/imports/content-imports";
+
+type Props = {
+  params: Promise<{ workspace: string; artist: string; import: string }>;
+  searchParams: Promise<{ error?: string; field?: string }>;
+};
+
+export const metadata: Metadata = { title: "Import: match columns" };
+
+/** Problems listed after an import, each by its row. */
+function RowProblems({ title, problems }: { title: string; problems: { row: number; problem: string }[] }) {
+  if (problems.length === 0) return null;
+  return (
+    <SectionCard title={title}>
+      <ul className="grid gap-1 text-sm">
+        {problems.map((p) => (
+          <li key={p.row}>
+            <span className="font-medium">{`Row ${p.row}:`}</span>
+                  {` ${p.problem}`}
+          </li>
+        ))}
+      </ul>
+    </SectionCard>
+  );
+}
+
+/** Step 2 of a spreadsheet import, matching columns to fields; once imported, how it went. */
+export default async function ImportColumnsScreen({ params, searchParams }: Props) {
+  const { workspace: slug, artist: artistId, import: importId } = await params;
+  const query = await searchParams;
+  const error = workspaceErrorMessage(query.error);
+  const errorOn = (name: string) => (error && query.field === name ? error : null);
+  const { staff } = await requireStaff(slug);
+  const found = await findImport(getDb(), staff, artistId, importId).catch(notFoundOnRefusal);
+  const type = CONTENT_TYPES[found.contentType];
+  const screens = adminPath(slug, `/artists/${found.artistId}`);
+  const base = `${screens}/import/${found.id}`;
+  const back = { href: `${screens}/import`, label: "Import from a spreadsheet" };
+
+  if (found.status !== "ready") {
+    const result = found.result;
+    return (
+      <>
+        <PageHeader title={`Imported ${found.fileName}`} back={back}>
+          {result
+            ? `${result.created} of ${found.rows.length} rows added as ${type.items}${result.published > 0 ? `, ${result.published} published` : ", as Drafts"}.`
+            : "This import is still running. Reload this page in a moment."}
+        </PageHeader>
+        <FormError message={error} className="mb-6" />
+        {result ? (
+          <div className="grid gap-6">
+            <RowProblems title="Rows left out" problems={result.failed} />
+            <RowProblems title="Added, but kept as Drafts" problems={result.keptAsDraft} />
+            <p>
+              <Link href={`${screens}/${type.section}`} className="underline underline-offset-4">
+                {`Go to ${type.items}`}
+              </Link>
+            </p>
+          </div>
+        ) : null}
+      </>
+    );
+  }
+
+  const columnOptions = [{ value: "", label: "Not in the file" }, ...found.headers.map((header, index) => ({ value: String(index), label: header || `Column ${index + 1}` }))];
+  return (
+    <>
+      <PageHeader title={`Import ${type.items}: match columns`} back={back}>
+        {`${found.fileName}: ${found.rows.length} rows. Choose the column that fills each field; the best guesses are already chosen.`}
+      </PageHeader>
+      <FormError message={error && !query.field ? error : null} className="mb-6" />
+      <form method="post" action={`${base}/columns`} className="grid gap-6">
+        <SectionCard title="Columns">
+          <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
+            {found.fields.map((field) => (
+              <SelectField
+                key={field.key}
+                id={`import-column-${field.key}`}
+                name={`column-${field.key}`}
+                label={field.required ? `${field.label} (required)` : field.label}
+                options={columnOptions}
+                defaultValue={found.columns[field.key] === undefined ? "" : String(found.columns[field.key])}
+                hint={field.hint}
+                error={errorOn(`column-${field.key}`)}
+              />
+            ))}
+          </div>
+        </SectionCard>
+        <SectionCard title="When imported">
+          <fieldset className="grid gap-2 text-sm">
+            <legend className="sr-only">When imported</legend>
+            <label className="flex items-center gap-2">
+              <input type="radio" name="publish" value="draft" defaultChecked={!found.publish || !found.mayPublish} className="size-4" />
+              Add them as Drafts, to check and publish later
+            </label>
+            {found.mayPublish ? (
+              <label className="flex items-center gap-2">
+                <input type="radio" name="publish" value="publish" defaultChecked={found.publish} className="size-4" />
+                Publish them straight away on every Site of {found.artistName}
+              </label>
+            ) : null}
+          </fieldset>
+        </SectionCard>
+        <Button type="submit" className="justify-self-start">
+          Check the rows
+        </Button>
+      </form>
+    </>
+  );
+}

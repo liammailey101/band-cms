@@ -14,6 +14,7 @@ export type NavIcon =
   | "releases"
   | "photos"
   | "videos"
+  | "import"
   | "profile"
   | "lineup"
   | "press"
@@ -61,6 +62,7 @@ export function adminNav({ path, slug, isOwner, approves, artist }: NavInput): N
         { group: "Content", label: "Releases", href: `${at}/releases`, icon: "releases" },
         { group: "Content", label: "Photo galleries", href: `${at}/photo-galleries`, icon: "photos" },
         { group: "Content", label: "Video galleries", href: `${at}/video-galleries`, icon: "videos" },
+        { group: "Content", label: "Import", href: `${at}/import`, icon: "import" },
       );
     }
     if (roleAllows(artist.access, "edit-live-content")) {

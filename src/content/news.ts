@@ -86,6 +86,30 @@ export async function createNewsPost(db: Db, actor: Actor, artistId: string, inp
   return post;
 }
 
+/**
+ * Add a whole News post at once, as a Draft: how a spreadsheet import adds
+ * them. A URL name left empty is made from the title, clear of the others.
+ */
+export async function createNewsPostFrom(db: Db, actor: Actor, artistId: string, input: NewsDraftInput) {
+  await requireOnArtist(db, actor, artistId, "edit-content");
+  const fields = await newsFieldsFromInput(db, artistId, input);
+  const slugTyped = input.slug.trim() !== "";
+  const post = await withSlugConflictsRefused(db, async (tx) => {
+    await lockArtistForSlugs(tx, artistId);
+    const rows = await tx.select({ slug: newsPosts.slug, draft: newsPosts.draft }).from(newsPosts).where(eq(newsPosts.artistId, artistId));
+    const used = slugsInUse(rows);
+    if (slugTyped && used.has(fields.slug)) throw new WorkspaceError("slug-taken", "slug");
+    const slug = slugTyped ? fields.slug : firstFreeSlug(used, fields.slug);
+    const [created] = await tx
+      .insert(newsPosts)
+      .values({ artistId, slug, title: fields.title, draft: { ...fields, slug }, createdBy: actor.id })
+      .returning({ id: newsPosts.id });
+    return created;
+  });
+  log.info("news.created", { artistId, newsPostId: post.id });
+  return post;
+}
+
 /** A post as its editor sees it: the Draft if there is one, else the live post. */
 export async function editableNewsPost(db: Db, actor: Actor, artistId: string, postId: string, options: { now?: Date } = {}) {
   await requireOnArtist(db, actor, artistId, "edit-content");
@@ -107,7 +131,7 @@ export async function editableNewsPost(db: Db, actor: Actor, artistId: string, p
  */
 export async function saveNewsDraft(db: Db, actor: Actor, artistId: string, postId: string, input: NewsDraftInput) {
   await requireOnArtist(db, actor, artistId, "edit-content");
-  const draft = await draftFromInput(db, artistId, input);
+  const draft = await newsFieldsFromInput(db, artistId, input);
   await withSlugConflictsRefused(db, async (tx) => {
     await lockArtistForSlugs(tx, artistId);
     const row = await lockPost(tx, artistId, postId);
@@ -218,7 +242,8 @@ export function tagsFromText(text: string): string[] {
   return tags;
 }
 
-async function draftFromInput(db: Db, artistId: string, input: NewsDraftInput): Promise<NewsPostDraft> {
+/** The form's values, checked: as saving a Draft does, and as an import checks each row. */
+export async function newsFieldsFromInput(db: Pick<Db, "select">, artistId: string, input: NewsDraftInput): Promise<NewsPostDraft> {
   const title = requireTitle(input.title);
   const slug = slugFromInput(input.slug, title);
   const summary = input.summary.trim();

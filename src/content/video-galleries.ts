@@ -88,6 +88,13 @@ export async function createVideoGallery(db: Db, actor: Actor, artistId: string,
   return engine.create(db, actor, artistId, fields, { slugTyped: false });
 }
 
+/** Add a whole Video gallery at once, as a Draft: how a spreadsheet import adds them. */
+export async function createVideoGalleryFrom(db: Db, actor: Actor, artistId: string, input: VideoGalleryDraftInput) {
+  await requireOnArtist(db, actor, artistId, "edit-content");
+  const fields = await videoGalleryFieldsFromInput(db, artistId, input);
+  return engine.create(db, actor, artistId, fields, { slugTyped: input.slug.trim() !== "" });
+}
+
 /** A Video gallery as its editor sees it: the Draft if there is one, else the live gallery. */
 export const editableVideoGallery = engine.editable;
 

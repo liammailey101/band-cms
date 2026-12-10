@@ -999,3 +999,35 @@ export const enquiryAttempts = pgTable(
   },
   (t) => [index("enquiry_attempts_lookup").on(t.siteId, t.senderHash, t.createdAt)],
 );
+
+export const contentImportStatus = pgEnum("content_import_status", ["ready", "running", "done"]);
+
+/** How one import run went. `failed` names each row (counted from 1, below the header row) left out, and why. */
+export type ContentImportResult = { created: number; published: number; keptAsDraft: { row: number; problem: string }[]; failed: { row: number; problem: string }[] };
+
+/**
+ * A spreadsheet a Staff member uploaded to import Content (CONTEXT.md:
+ * Content import), kept between its steps: matching columns to fields,
+ * checking the rows, importing. Kept a week, then deleted.
+ */
+export const contentImports = pgTable(
+  "content_imports",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    contentType: contentType("content_type").notNull(),
+    fileName: text("file_name").notNull(),
+    headers: jsonb("headers").$type<string[]>().notNull(),
+    rows: jsonb("rows").$type<string[][]>().notNull(),
+    /** Field key → column index, once chosen. */
+    columns: jsonb("columns").$type<Record<string, number>>(),
+    publish: boolean("publish").notNull().default(false),
+    status: contentImportStatus("status").notNull().default("ready"),
+    result: jsonb("result").$type<ContentImportResult>(),
+    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("content_imports_artist_created").on(t.artistId, t.createdAt)],
+);

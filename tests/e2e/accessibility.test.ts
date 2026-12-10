@@ -49,6 +49,8 @@ let ownerCookie = "";
 const fanEmail = `a11y-fan-${Date.now().toString(36)}@example.com`;
 let fanPath = "";
 let enquiryPath = "";
+let importPath = "";
+let importedPath = "";
 let enquiryPageUrl = "";
 
 async function violations(page: Page, url: string) {
@@ -316,6 +318,18 @@ beforeAll(async () => {
     origin: `http://${undertonesHost}`,
     headers: { "x-forwarded-for": `a11y-${enquirySlug}` },
   });
+  // Two spreadsheet imports of Gigs: one waiting at the column step, one run as Drafts (its Gig deleted again afterwards).
+  const uploadGigs = async () => {
+    const file = new FormData();
+    file.set("contentType", "gig");
+    file.set("file", new File([`Date,Venue\n2099-01-01,A11y import hall\nnot a date,Nowhere\n`], "gigs.csv", { type: "text/csv" }));
+    const uploaded = await send(adminHost, `/midnight-mango/artists/${undertonesId}/import/upload`, { multipart: file, cookie: ownerCookie });
+    return (uploaded.headers.location as string).replace("/midnight-mango", "");
+  };
+  importPath = await uploadGigs();
+  importedPath = await uploadGigs();
+  await send(adminHost, `/midnight-mango${importedPath}/columns`, { form: { "column-date": "0", "column-venue": "1", publish: "draft" }, cookie: ownerCookie });
+  await send(adminHost, `/midnight-mango${importedPath}/run`, { method: "POST", cookie: ownerCookie });
   const enquiryList = await send(adminHost, `/midnight-mango/artists/${undertonesId}/enquiries`, { cookie: ownerCookie });
   enquiryPath = /href="\/midnight-mango(\/artists\/[0-9a-f-]{36}\/enquiries\/[0-9a-f-]{36})"/.exec(enquiryList.body)![1];
 });
@@ -333,6 +347,12 @@ afterAll(async () => {
   if (pressQuotePath) await send(adminHost, `/midnight-mango${pressQuotePath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (fanPath) await send(adminHost, `/midnight-mango${fanPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (enquiryPath) await send(adminHost, `/midnight-mango${enquiryPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
+  if (importedPath) {
+    const imported = await send(adminHost, `/midnight-mango/artists/${undertonesId}/gigs?venue=A11y%20import%20hall`, { cookie: ownerCookie });
+    for (const [, gig] of imported.body.matchAll(/href="\/midnight-mango(\/artists\/[0-9a-f-]{36}\/gigs\/[0-9a-f-]{36})"/g)) {
+      await send(adminHost, `/midnight-mango${gig}/delete/confirm`, { method: "POST", cookie: ownerCookie });
+    }
+  }
   if (framePath) await send(adminHost, `/midnight-mango${framePath}/discard`, { method: "POST", cookie: ownerCookie });
   if (inviteeId) {
     await send(adminHost, `/midnight-mango/staff/${inviteeId}/remove`, { method: "POST", cookie: ownerCookie });
@@ -442,6 +462,12 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Privacy and cookies", () => `/midnight-mango${sitePath}/legal?saved=1`],
     ["Mailing list", () => `/midnight-mango/artists/${undertonesId}/mailing-list`],
     ["Enquiries", () => `/midnight-mango/artists/${undertonesId}/enquiries?deleted=1`],
+    ["Import from a spreadsheet", () => `/midnight-mango/artists/${undertonesId}/import`],
+    ["Import with a refused file", () => `/midnight-mango/artists/${undertonesId}/import?error=import-file-unreadable&field=file`],
+    ["Import: match columns", () => `/midnight-mango${importPath}`],
+    ["Import: match columns, refused", () => `/midnight-mango${importPath}?error=import-match-required&field=column-venue`],
+    ["Import: check rows", () => `/midnight-mango${importPath}/check`],
+    ["Import: done", () => `/midnight-mango${importedPath}`],
     ["Enquiry", () => `/midnight-mango${enquiryPath}`],
     ["Delete enquiry", () => `/midnight-mango${enquiryPath}/delete`],
     ["Mailing list with a refused key", () => `/midnight-mango/artists/${undertonesId}/mailing-list?error=mailing-key-invalid&field=apiKey`],
@@ -690,6 +716,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Fan", () => `/midnight-mango${fanPath}`, true],
     ["Delete Fan", () => `/midnight-mango${fanPath}/delete`, true],
     ["Enquiry", () => `/midnight-mango${enquiryPath}`, true],
+    ["Import: match columns", () => `/midnight-mango${importPath}`, true],
     ["Presale codes", () => `/midnight-mango/artists/${undertonesId}/presale-codes`, true],
     ["Fan stories", () => `/midnight-mango/artists/${undertonesId}/fan-stories`, true],
     ["Add a presale code", () => `/midnight-mango/artists/${undertonesId}/presale-codes/new`, true],
