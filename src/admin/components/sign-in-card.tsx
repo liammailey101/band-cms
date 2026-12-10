@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "./card";
+import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 
 /** The centred card the signed-out screens (sign-in, verify) sit in. */
 export function SignInCard({ title, children }: { title: string; children: ReactNode }) {

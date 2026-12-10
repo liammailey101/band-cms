@@ -88,6 +88,47 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await page.close();
   });
 
+  it.each([
+    ["sign-in", () => "/midnight-mango/sign-in", false],
+    ["admin home", () => "/midnight-mango", true],
+    ["Artist", () => `/midnight-mango/artists/${undertonesId}`, true],
+    ["remove Artist", () => `/midnight-mango/artists/${undertonesId}/remove`, true],
+    ["Staff and roles", () => "/midnight-mango/staff", true],
+    ["Staff member", () => `/midnight-mango/staff/${inviteeId}`, true],
+  ])("shows a visible focus outline on every control of %s, by keyboard alone", async (_, path, needsSignIn) => {
+    const page = await (needsSignIn ? signedIn : signedOut).newPage();
+    await page.goto(admin(path()));
+    const seen = new Set<string>();
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press("Tab");
+      const focused = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        if (!el || el === document.body) return null;
+        const style = getComputedStyle(el);
+        return {
+          name: `${el.tagName} ${el.getAttribute("name") ?? el.textContent?.trim().slice(0, 40)}`,
+          outline: style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2,
+        };
+      });
+      if (!focused || seen.has(focused.name)) break; // wrapped round to the start
+      seen.add(focused.name);
+      expect(focused.outline, `${focused.name} has no visible focus outline`).toBe(true);
+    }
+    expect(seen.size).toBeGreaterThan(1);
+    await page.close();
+  });
+
+  it("loads no admin (Tailwind) CSS on a Site Page", async () => {
+    const page = await signedOut.newPage();
+    await page.goto(`${baseUrl.protocol}//undertones.${platformDomain}${port}/`);
+    const css = await page.evaluate(() =>
+      [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText)).join("\n"),
+    );
+    expect(css).not.toContain("--tw-");
+    expect(css).not.toContain("tailwindcss");
+    await page.close();
+  });
+
   it("offers a skip link as the first thing keyboard users reach, with visible focus", async () => {
     const page = await signedIn.newPage();
     await page.goto(admin("/midnight-mango"));

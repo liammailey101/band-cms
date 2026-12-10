@@ -2,17 +2,17 @@
  * Admin styles only: Tailwind plus the shadcn/ui theme. Band Sites never load
  * this file; they use plain CSS in cascade layers (issues #7, #8).
  *
- * The theme is the variables below (shadcn's neutral base). To use a theme
- * from tweakcn or the shadcn theme picker, replace the :root block.
+ * The theme is the variables below: shadcn's neutral base, with a few colours
+ * darkened for WCAG AA contrast (marked). To use a theme from tweakcn or the
+ * shadcn theme picker, replace the :root block and keep those fixes; the
+ * accessibility checks in CI will catch contrast it breaks.
  */
 @import "tailwindcss";
 
-/* Only scan the admin's own files for class names. */
+/* Don't scan band Site code for class names: Sites never use Tailwind. */
 @source not "../site";
 @source not "../../src/components";
 @source not "../../src/sites";
-
-@custom-variant dark (&:is(.dark *));
 
 :root {
   --radius: 0.625rem;
@@ -35,6 +35,7 @@
   --destructive: oklch(0.505 0.213 27.518);
   --border: oklch(0.922 0 0);
   --input: oklch(0.6 0 0);
+  /* Focus outline colour: solid and dark enough for 3:1 against every admin surface (WCAG 1.4.11, 2.4.7). */
   --ring: oklch(0.45 0 0);
 }
 
@@ -65,9 +66,19 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   body {
     @apply bg-background text-foreground antialiased;
   }
+}
+
+/*
+ * One clearly visible focus outline for everything focusable, overriding the
+ * generated components' faint rings. Unlayered and important on purpose, so
+ * no utility class can hide it.
+ */
+:focus-visible {
+  outline: 2px solid var(--ring) !important;
+  outline-offset: 2px !important;
 }

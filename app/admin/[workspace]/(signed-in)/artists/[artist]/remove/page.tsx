@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findArtist } from "@/admin/artists";
+import { PageHeader } from "@/admin/components/page-header";
 import { adminPath, requireOwner } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
-import { PageHeader } from "@/admin/ui/page-header";
 import { getDb } from "@/db/client";
 
 type Props = { params: Promise<{ workspace: string; artist: string }> };

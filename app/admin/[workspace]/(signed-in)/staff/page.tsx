@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { listArtistsWithSites } from "@/admin/artists";
+import { Field } from "@/admin/components/field";
+import { FormError } from "@/admin/components/form-error";
+import { Notice } from "@/admin/components/notice";
+import { PageHeader } from "@/admin/components/page-header";
+import { SectionCard } from "@/admin/components/section-card";
 import { ROLE_NAMES } from "@/admin/permissions";
 import { adminPath, requireOwner } from "@/admin/request-context";
 import { RoleFields } from "@/admin/role-fields";
 import { listStaff } from "@/admin/staff";
-import { Alert, AlertDescription } from "@/admin/ui/alert";
 import { Button } from "@/admin/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/admin/ui/card";
-import { Field } from "@/admin/ui/field";
-import { PageHeader } from "@/admin/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
@@ -36,9 +37,7 @@ export default async function StaffPage({ params, searchParams }: Props) {
     <>
       <PageHeader title="Staff and roles" />
       {invited ? (
-        <Alert role="status" className="mb-6">
-          <AlertDescription>Invitation sent. The link in it works for 7 days.</AlertDescription>
-        </Alert>
+        <Notice className="mb-6">Invitation sent. The link in it works for 7 days.</Notice>
       ) : null}
       <Table>
         <TableHeader>
@@ -73,19 +72,9 @@ export default async function StaffPage({ params, searchParams }: Props) {
         </TableBody>
       </Table>
 
-      <Card className="mt-10 max-w-xl">
-        <CardHeader>
-          <CardTitle>
-            <h2 className="text-lg font-semibold">Invite someone</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+      <SectionCard title="Invite someone" className="mt-10 max-w-xl">
           <form method="post" action={adminPath(slug, "/staff/invite")} className="grid gap-4">
-            {error ? (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            ) : null}
+            <FormError message={error} />
             <Field id="invite-email" label="Email address" type="email" name="email" required autoComplete="off" />
             <Field id="invite-name" label="Name" name="name" maxLength={200} autoComplete="off" />
             <RoleFields artists={artists} />
@@ -93,8 +82,7 @@ export default async function StaffPage({ params, searchParams }: Props) {
               Send invitation
             </Button>
           </form>
-        </CardContent>
-      </Card>
+        </SectionCard>
     </>
   );
 }

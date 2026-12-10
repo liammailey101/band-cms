@@ -3,13 +3,13 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findArtist } from "@/admin/artists";
+import { Field } from "@/admin/components/field";
+import { FormError } from "@/admin/components/form-error";
+import { PageHeader } from "@/admin/components/page-header";
+import { SectionCard } from "@/admin/components/section-card";
 import { adminOrigin, adminPath, requireOwner } from "@/admin/request-context";
 import { SiteList } from "@/admin/site-list";
-import { Alert, AlertDescription } from "@/admin/ui/alert";
 import { Button } from "@/admin/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/admin/ui/card";
-import { Field } from "@/admin/ui/field";
-import { PageHeader } from "@/admin/ui/page-header";
 import { workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
 import { platformDomain } from "@/routing/platform-domain";
@@ -34,20 +34,10 @@ export default async function ArtistPage({ params, searchParams }: Props) {
   return (
     <>
       <PageHeader title={artist.name} back={{ href: adminPath(slug), label: workspace.name }} />
-      {error ? (
-        <Alert variant="destructive" className="mb-6">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
+      <FormError message={error} className="mb-6" />
 
       <div className="grid gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2 className="text-lg font-semibold">Sites</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-6">
+        <SectionCard title="Sites">
             {artist.sites.length > 0 ? (
               <SiteList adminOrigin={origin} sites={artist.sites} />
             ) : (
@@ -70,37 +60,22 @@ export default async function ArtistPage({ params, searchParams }: Props) {
                 Add Site
               </Button>
             </form>
-          </CardContent>
-        </Card>
+          </SectionCard>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2 className="text-lg font-semibold">Rename</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
+        <SectionCard title="Rename">
             <form method="post" action={`${base}/rename`} className="grid max-w-md gap-4">
               <Field id="artist-name" label="Name" name="name" required maxLength={200} defaultValue={artist.name} />
               <Button type="submit" variant="secondary" className="justify-self-start">
                 Rename
               </Button>
             </form>
-          </CardContent>
-        </Card>
+          </SectionCard>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2 className="text-lg font-semibold">Remove</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
+        <SectionCard title="Remove">
             <Button asChild variant="destructive">
               <Link href={`${base}/remove`}>{`Remove ${artist.name}…`}</Link>
             </Button>
-          </CardContent>
-        </Card>
+          </SectionCard>
       </div>
     </>
   );

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { Field } from "@/admin/components/field";
+import { Notice } from "@/admin/components/notice";
+import { SignInCard } from "@/admin/components/sign-in-card";
 import { adminPath, requireWorkspace } from "@/admin/request-context";
 import { Alert, AlertDescription } from "@/admin/ui/alert";
 import { Button } from "@/admin/ui/button";
-import { Field } from "@/admin/ui/field";
-import { SignInCard } from "@/admin/ui/sign-in-card";
 
 type Props = {
   params: Promise<{ workspace: string }>;
@@ -21,12 +22,8 @@ export default async function SignInPage({ params, searchParams }: Props) {
   return (
     <SignInCard title={`Sign in to ${workspace.name}`}>
       {sent ? (
-        <Alert role="status">
-          <AlertDescription>
-            If that address belongs to Staff of this Workspace, a sign-in link is on its way. It works once, for 15
-            minutes.
-          </AlertDescription>
-        </Alert>
+        <Notice>If that address belongs to Staff of this Workspace, a sign-in link is on its way. It works once, for 15
+            minutes.</Notice>
       ) : (
         <>
           {failed ? (

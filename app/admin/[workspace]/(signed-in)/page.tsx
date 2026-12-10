@@ -2,15 +2,15 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { listArtistsWithSites } from "@/admin/artists";
+import { Field } from "@/admin/components/field";
+import { FormError } from "@/admin/components/form-error";
+import { PageHeader } from "@/admin/components/page-header";
 import { listVisibleArtists, ROLE_NAMES } from "@/admin/permissions";
 import { adminOrigin, adminPath, requireStaff } from "@/admin/request-context";
 import { SiteList } from "@/admin/site-list";
-import { Alert, AlertDescription } from "@/admin/ui/alert";
 import { Badge } from "@/admin/ui/badge";
 import { Button } from "@/admin/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/admin/ui/card";
-import { Field } from "@/admin/ui/field";
-import { PageHeader } from "@/admin/ui/page-header";
 import { workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
 
@@ -81,11 +81,7 @@ export default async function AdminHome({ params, searchParams }: Props) {
             Add an Artist
           </h2>
           <form method="post" action={adminPath(slug, "/artists")} className="grid gap-4">
-            {error ? (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            ) : null}
+            <FormError message={error} />
             <Field id="artist-name" label="Name" name="name" required maxLength={200} />
             <Button type="submit" className="justify-self-start">
               Add Artist

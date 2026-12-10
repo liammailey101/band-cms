@@ -29,7 +29,8 @@ describe("inviting Staff with per-Artist roles", () => {
 
     const editorCookie = await signInWithLink("midnight-mango", await latestLinkFor(inviteeEmail));
     const home = await send(adminHost, "/midnight-mango", { cookie: editorCookie });
-    expect(home.body).toMatch(/>The Undertones<[\s\S]*?>Editor</);
+    const undertonesCard = home.body.split("<li").find((item) => item.includes(">The Undertones<"));
+    expect(undertonesCard).toMatch(/data-slot="badge"[^>]*>Editor</);
     expect(home.body).not.toContain("Staff and roles");
 
     // Owner-only screens and actions are refused on the server, not just hidden.

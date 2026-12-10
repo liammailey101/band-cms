@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
+import { SignInCard } from "@/admin/components/sign-in-card";
 import { adminPath, requireWorkspace } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
-import { SignInCard } from "@/admin/ui/sign-in-card";
 
 type Props = {
   params: Promise<{ workspace: string }>;

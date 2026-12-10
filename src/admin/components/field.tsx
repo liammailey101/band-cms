@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Input } from "./input";
-import { Label } from "./label";
+import { Input } from "../ui/input";
+import { Label } from "../ui/label";
 
 type Props = ComponentProps<typeof Input> & { label: string; id: string; hint?: ReactNode; suffix?: ReactNode };
 
