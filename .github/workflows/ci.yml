@@ -42,6 +42,8 @@ jobs:
       - name: Migrate and seed
         run: npm run db:migrate && npm run db:seed
       - run: npm run build
+      - name: Browser for the accessibility checks
+        run: npx playwright install --with-deps chromium
       - name: End-to-end
         run: |
           npm start -- -p 3000 &

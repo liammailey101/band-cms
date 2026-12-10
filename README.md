@@ -43,9 +43,14 @@ Owners invite Staff from **Staff and roles**, giving each person a role per Arti
 
 - `npm test`: unit and integration tests against `TEST_DATABASE_URL` (wiped and rebuilt from the migrations on every run).
 - `npm run test:e2e`: requests against a running app (`npm run build && npm start`) on the seeded database. Start the app and run the tests with the same `EMAIL_OUTBOX_DIR` so the sign-in tests can read their links.
+- The end-to-end run includes `tests/e2e/accessibility.test.ts`: axe checks (WCAG 2.2 AA, ADR 0006) of every admin screen and a Site Page in Chromium. It needs Playwright's Chromium (`npx playwright install chromium`), or set `PLAYWRIGHT_CHROMIUM_PATH` to a Chromium binary.
 - `npm run typecheck`
 
 CI (`.github/workflows/ci.yml`) runs all three on every push.
+
+## Admin UI
+
+Admin screens use shadcn/ui (ADR 0007). Components live in `src/admin/ui`; add more with `npx shadcn@latest add <name>`. The theme is the `:root` block in `app/admin/admin.css`. Tailwind is scanned and loaded for the admin only, never for band Sites. Every screen must pass the accessibility checks (ADR 0006).
 
 ## Logs and errors
 

@@ -5,6 +5,12 @@ import { ROLE_NAMES } from "@/admin/permissions";
 import { adminPath, requireOwner } from "@/admin/request-context";
 import { RoleFields } from "@/admin/role-fields";
 import { listStaff } from "@/admin/staff";
+import { Alert, AlertDescription } from "@/admin/ui/alert";
+import { Button } from "@/admin/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/admin/ui/card";
+import { Field } from "@/admin/ui/field";
+import { PageHeader } from "@/admin/ui/page-header";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
 
@@ -28,45 +34,67 @@ export default async function StaffPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <p>
-        <Link href={adminPath(slug)}>{`← ${workspace.name}`}</Link>
-      </p>
-      <h1>Staff</h1>
-      {invited ? <p role="status">Invitation sent. The link in it works for 7 days.</p> : null}
-      <ul>
-        {people.map((person) => (
-          <li key={person.id}>
-            {person.isOwner ? (
-              `${person.name} (${person.email}): Workspace owner`
-            ) : (
-              <>
-                <Link href={adminPath(slug, `/staff/${person.id}`)}>{person.name}</Link>
-                {` (${person.email}): `}
-                {person.roles.length > 0
-                  ? person.roles.map((r) => `${ROLE_NAMES[r.role]} of ${r.artistName}`).join(", ")
-                  : "no Artists yet"}
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
+      <PageHeader title="Staff and roles" />
+      {invited ? (
+        <Alert role="status" className="mb-6">
+          <AlertDescription>Invitation sent. The link in it works for 7 days.</AlertDescription>
+        </Alert>
+      ) : null}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col">Name</TableHead>
+            <TableHead scope="col">Email</TableHead>
+            <TableHead scope="col">Roles</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {people.map((person) => (
+            <TableRow key={person.id}>
+              <TableCell className="font-medium">
+                {person.isOwner ? (
+                  person.name
+                ) : (
+                  <Link href={adminPath(slug, `/staff/${person.id}`)} className="underline underline-offset-4">
+                    {person.name}
+                  </Link>
+                )}
+              </TableCell>
+              <TableCell>{person.email}</TableCell>
+              <TableCell className="whitespace-normal">
+                {person.isOwner
+                  ? ROLE_NAMES.owner
+                  : person.roles.length > 0
+                    ? person.roles.map((r) => `${ROLE_NAMES[r.role]} of ${r.artistName}`).join(", ")
+                    : "No Artists yet"}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
 
-      <form method="post" action={adminPath(slug, "/staff/invite")}>
-        <h2>Invite someone</h2>
-        {error ? <p role="alert">{error}</p> : null}
-        <p>
-          <label>
-            Email address <input type="email" name="email" required />
-          </label>
-        </p>
-        <p>
-          <label>
-            Name <input name="name" maxLength={200} />
-          </label>
-        </p>
-        <RoleFields artists={artists} />
-        <button type="submit">Send invitation</button>
-      </form>
+      <Card className="mt-10 max-w-xl">
+        <CardHeader>
+          <CardTitle>
+            <h2 className="text-lg font-semibold">Invite someone</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form method="post" action={adminPath(slug, "/staff/invite")} className="grid gap-4">
+            {error ? (
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : null}
+            <Field id="invite-email" label="Email address" type="email" name="email" required autoComplete="off" />
+            <Field id="invite-name" label="Name" name="name" maxLength={200} autoComplete="off" />
+            <RoleFields artists={artists} />
+            <Button type="submit" className="justify-self-start">
+              Send invitation
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
     </>
   );
 }

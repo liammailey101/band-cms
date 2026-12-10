@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { adminPath, requireWorkspace } from "@/admin/request-context";
+import { Button } from "@/admin/ui/button";
+import { SignInCard } from "@/admin/ui/sign-in-card";
 
 type Props = {
   params: Promise<{ workspace: string }>;
@@ -18,12 +20,13 @@ export default async function VerifyPage({ params, searchParams }: Props) {
   const workspace = await requireWorkspace(slug);
 
   return (
-    <>
-      <h1>{`Sign in to ${workspace.name}`}</h1>
+    <SignInCard title={`Sign in to ${workspace.name}`}>
       <form method="post" action={adminPath(slug, "/sign-in/confirm")}>
         <input type="hidden" name="token" value={token} />
-        <button type="submit">Sign in</button>
+        <Button type="submit" className="w-full">
+          Sign in
+        </Button>
       </form>
-    </>
+    </SignInCard>
   );
 }

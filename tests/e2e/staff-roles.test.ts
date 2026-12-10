@@ -16,7 +16,7 @@ describe("inviting Staff with per-Artist roles", () => {
   it("invites an Editor of The Undertones who sees only that Artist and cannot manage the Workspace", async () => {
     const staffPage = await send(adminHost, "/midnight-mango/staff", { cookie: ownerCookie });
     expect(staffPage.status).toBe(200);
-    const undertonesId = /name="role:([0-9a-f-]{36})" aria-label="Role on The Undertones"/.exec(staffPage.body)?.[1];
+    const undertonesId = /for="role:([0-9a-f-]{36})"[^>]*>The Undertones</.exec(staffPage.body)?.[1];
     expect(undertonesId).toBeDefined();
 
     const invited = await send(adminHost, "/midnight-mango/staff/invite", {
@@ -29,7 +29,7 @@ describe("inviting Staff with per-Artist roles", () => {
 
     const editorCookie = await signInWithLink("midnight-mango", await latestLinkFor(inviteeEmail));
     const home = await send(adminHost, "/midnight-mango", { cookie: editorCookie });
-    expect(home.body).toContain("The Undertones (Editor)");
+    expect(home.body).toMatch(/>The Undertones<[\s\S]*?>Editor</);
     expect(home.body).not.toContain("Staff and roles");
 
     // Owner-only screens and actions are refused on the server, not just hidden.
@@ -47,7 +47,7 @@ describe("inviting Staff with per-Artist roles", () => {
 
     // The owner removes them, which signs them out.
     const listed = await send(adminHost, "/midnight-mango/staff", { cookie: ownerCookie });
-    const editorId = new RegExp(`/midnight-mango/staff/([0-9a-f-]{36})">E2E Editor`).exec(listed.body)?.[1];
+    const editorId = /\/midnight-mango\/staff\/([0-9a-f-]{36})"[^>]*>E2E Editor</.exec(listed.body)?.[1];
     const removed = await send(adminHost, `/midnight-mango/staff/${editorId}/remove`, {
       method: "POST",
       cookie: ownerCookie,

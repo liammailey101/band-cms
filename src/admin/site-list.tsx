@@ -9,13 +9,15 @@ type Props = {
 /** An Artist's Sites, each linked at its free platform address. */
 export function SiteList({ adminOrigin, sites }: Props) {
   return (
-    <ul>
+    <ul className="grid gap-1 text-sm">
       {sites.map((site) => {
         const address = siteAddress(adminOrigin, site.subdomain, platformDomain());
         return (
           <li key={site.id}>
-            {`${site.name}: `}
-            <a href={address}>{address}</a>
+            <span className="font-medium">{`${site.name}: `}</span>
+            <a href={address} className="text-primary underline underline-offset-4">
+              {address}
+            </a>
           </li>
         );
       })}
