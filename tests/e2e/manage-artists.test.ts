@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { get, platformDomain, send } from "./http";
 import { adminHost, signInAs } from "./outbox";
+import { readZip } from "../zip";
 
 /** A Workspace owner manages Artists and Sites against the real app on the seeded database. */
 const ownerEmail = "owner@midnightmango.test";
@@ -42,6 +43,24 @@ describe("Workspace owner adds Artists and Sites", () => {
     const removed = await post(`${artistPath}/remove/confirm`);
     expect(removed.headers.location).toBe("/midnight-mango");
     expect((await get(`e2e-${run}.${platformDomain}`, "/")).status).toBe(404);
+  });
+
+  it("downloads an Artist's full export as a .zip archive", async () => {
+    const created = await post("/midnight-mango/artists", { name: `E2E Export ${run}` });
+    const artistPath = created.headers.location as string;
+    expect((await send(adminHost, artistPath, { cookie })).body).toContain("Download export");
+
+    const exported = await post(`${artistPath}/export`);
+    expect(exported.status).toBe(200);
+    expect(exported.headers["content-type"]).toBe("application/zip");
+    expect(exported.headers["content-disposition"]).toMatch(new RegExp(`^attachment; filename="e2e-export-${run}-export-\\d{4}-\\d{2}-\\d{2}\\.zip"$`));
+    expect(exported.headers["cache-control"]).toBe("no-store");
+    const files = readZip(exported.bytes);
+    expect(JSON.parse(files.get("artist.json")!.toString("utf8"))).toMatchObject({ name: `E2E Export ${run}` });
+    expect(JSON.parse(files.get("content/gigs.json")!.toString("utf8"))).toEqual([]);
+    expect((await send(adminHost, `${artistPath}/export`, { method: "POST", cookie, origin: "https://evil.example" })).status).toBe(403);
+
+    await post(`${artistPath}/remove/confirm`);
   });
 
   it("refuses Artist changes from signed-out visitors and other sites", async () => {

@@ -96,6 +96,18 @@ export default async function ArtistPage({ params, searchParams }: Props) {
             </form>
           </SectionCard>
 
+        <SectionCard title="Export">
+            <p className="max-w-prose text-sm text-muted-foreground">
+              Everything this Artist would take with it if it left: all its Content (news, gigs, releases, galleries, profile, Line-up and press
+              quotes) as JSON, and the original of every media file, in one .zip archive. A large Artist&apos;s archive can take a while to download.
+            </p>
+            <form method="post" action={`${base}/export`}>
+              <Button type="submit" variant="secondary">
+                Download export
+              </Button>
+            </form>
+          </SectionCard>
+
         <SectionCard title="Remove">
             <Button asChild variant="destructive-outline">
               <Link href={`${base}/remove`}>{`Remove ${artist.name}…`}</Link>
