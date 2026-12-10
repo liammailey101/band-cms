@@ -45,7 +45,7 @@ export const richTextComponent = defineComponent<RichTextProps>({
   ],
   classNames: [
     { selector: ".c-rich-text", description: "The whole block of text" },
-    { selector: ".c-rich-text h1 … h6", description: "Its headings" },
+    { selector: ".c-rich-text :is(h1, h2, h3, h4, h5, h6)", description: "Its headings" },
     { selector: ".c-rich-text p", description: "Its paragraphs" },
   ],
   css: `.c-rich-text {

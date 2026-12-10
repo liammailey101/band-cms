@@ -152,7 +152,7 @@ function cssForm(css: string) {
   return f;
 }
 
-describe("customer CSS", () => {
+describe("custom CSS", () => {
   const css = ".c-rich-text h1 { text-transform: uppercase; }";
 
   it("is saved as a Theme version that only previews show until the Theme is published", async () => {
@@ -191,6 +191,16 @@ describe("customer CSS", () => {
     expect((await loadSiteTheme(db, site.id, { preview: true })).customCss).toBe("");
     expect((await themeForDesign(db, designer, site.id)).failedCssAttempt).toBe(broken);
     await saveCustomCss(db, designer, site.id, cssForm(css));
+    expect((await themeForDesign(db, designer, site.id)).failedCssAttempt).toBeNull();
+  });
+
+  it("stops offering a failed attempt once anyone saves a newer version, so it can't overwrite later work", async () => {
+    const { designer, site } = await givenSite();
+    await saveCustomCss(db, designer, site.id, cssForm(".a {")).catch(() => undefined);
+    expect((await themeForDesign(db, designer, site.id)).failedCssAttempt).toBe(".a {");
+
+    await saveTheme(db, designer, site.id, form(green));
+
     expect((await themeForDesign(db, designer, site.id)).failedCssAttempt).toBeNull();
   });
 

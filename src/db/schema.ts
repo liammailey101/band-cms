@@ -199,7 +199,7 @@ export const themeVersions = pgTable(
     number: integer("number").notNull(),
     /** The design tokens; shape checked by src/themes/tokens.ts. */
     tokens: jsonb("tokens").notNull(),
-    /** Customer CSS, already checked by src/themes/custom-css.ts; served in the top cascade layer. */
+    /** Custom CSS, already checked by src/themes/custom-css.ts; served in the top cascade layer. */
     customCss: text("custom_css").notNull().default(""),
     createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
     createdAt: createdAt(),
@@ -208,7 +208,7 @@ export const themeVersions = pgTable(
 );
 
 /**
- * A Staff member's last customer CSS that failed its check, kept so the
+ * A Staff member's last custom CSS that failed its check, kept so the
  * editor can show it again with the problem instead of losing their work.
  * Never served; cleared when they next save successfully.
  */

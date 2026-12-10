@@ -113,7 +113,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["a Component setting", () => `/midnight-mango${builderPath}?error=settings-invalid&field=blocks&component=${componentId}`, () => `c-${componentId}-blocks`],
     ["a Page setting", () => `/midnight-mango${builderPath}?error=path-taken&field=slug`, () => "page-slug"],
     ["a Theme colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`, () => "theme-text"],
-    ["customer CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`, () => "theme-customCss"],
+    ["custom CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`, () => "theme-customCss"],
   ])("marks a refused %s as invalid, reads out why, and puts focus on it", async (_, path, fieldIdOf) => {
     const fieldId = fieldIdOf();
     const page = await signedIn.newPage();

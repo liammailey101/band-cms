@@ -5,11 +5,11 @@ import type { Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import { log } from "../observability/log";
 import { createPreviewLink, siteForDesign } from "../page-builder/page-builder";
-import { checkCustomCss, type CustomCssProblem } from "./custom-css";
+import { checkCustomCss, CUSTOM_CSS_MAX_LENGTH, type CustomCssProblem } from "./custom-css";
 import { DEFAULT_TOKENS, parseTokens, tokensFromForm, tokensOrDefaults, type ThemeTokens } from "./tokens";
 
 /**
- * A Site's Theme (CONTEXT.md): its design tokens and customer CSS, kept
+ * A Site's Theme (CONTEXT.md): its design tokens and custom CSS, kept
  * together as numbered versions. Saving either adds a version carrying the
  * other forward; publishing makes the newest one live. Like Page Drafts, changes
  * not yet published show only in previews. Every function that changes
@@ -22,11 +22,15 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export type SiteTheme = { tokens: ThemeTokens; customCss: string };
 const DEFAULT_THEME: SiteTheme = { tokens: DEFAULT_TOKENS, customCss: "" };
 
+/** A refused attempt is kept whole if it is up to twice the limit (so "too long" can still be trimmed in place). */
+const ATTEMPT_MAX_LENGTH = CUSTOM_CSS_MAX_LENGTH * 2;
+
 const CSS_ERROR_CODES = {
   syntax: "css-syntax",
   html: "css-html",
   script: "css-script",
   import: "css-import",
+  url: "css-url",
   "too-long": "css-too-long",
 } as const satisfies Record<CustomCssProblem, string>;
 
@@ -50,7 +54,7 @@ export async function loadSiteTheme(db: Db, siteId: string, options: { preview?:
 }
 
 /**
- * The Theme as its Designer edits it: the newest tokens and customer CSS,
+ * The Theme as its Designer edits it: the newest tokens and custom CSS,
  * every version, what is live, and their own last CSS that failed its check.
  */
 export async function themeForDesign(db: Db, actor: Actor, siteId: string) {
@@ -69,7 +73,7 @@ export async function themeForDesign(db: Db, actor: Actor, siteId: string) {
     .where(eq(themeVersions.siteId, siteId))
     .orderBy(desc(themeVersions.number));
   const [attempt] = await db
-    .select({ css: customCssAttempts.css })
+    .select({ css: customCssAttempts.css, createdAt: customCssAttempts.createdAt })
     .from(customCssAttempts)
     .where(and(eq(customCssAttempts.siteId, siteId), eq(customCssAttempts.staffId, actor.id)));
   const newest = rows[0]?.number ?? null;
@@ -77,7 +81,8 @@ export async function themeForDesign(db: Db, actor: Actor, siteId: string) {
     site,
     tokens: rows[0] ? tokensOrDefaults(rows[0].tokens) : DEFAULT_TOKENS,
     customCss: rows[0]?.customCss ?? "",
-    failedCssAttempt: attempt?.css ?? null,
+    // Only while nothing newer has been saved, by anyone: an old attempt must not overwrite later work.
+    failedCssAttempt: attempt && (!rows[0] || attempt.createdAt > rows[0].createdAt) ? attempt.css : null,
     versions: rows.map(
       (row): ThemeVersionSummary => ({
         number: row.number,
@@ -105,7 +110,7 @@ export async function saveTheme(db: Db, actor: Actor, siteId: string, form: Form
 }
 
 /**
- * Save customer CSS as a new Theme version and return its number, or null
+ * Save custom CSS as a new Theme version and return its number, or null
  * when nothing changed. CSS that fails its check is refused, naming the
  * line, and kept for its author to fix; it never reaches any Site.
  */
@@ -117,8 +122,11 @@ export async function saveCustomCss(db: Db, actor: Actor, siteId: string, form: 
   if (!checked.ok) {
     await db
       .insert(customCssAttempts)
-      .values({ siteId, staffId: actor.id, css: text.slice(0, 100_000) })
-      .onConflictDoUpdate({ target: [customCssAttempts.siteId, customCssAttempts.staffId], set: { css: text.slice(0, 100_000), createdAt: new Date() } });
+      .values({ siteId, staffId: actor.id, css: text.slice(0, ATTEMPT_MAX_LENGTH) })
+      .onConflictDoUpdate({
+        target: [customCssAttempts.siteId, customCssAttempts.staffId],
+        set: { css: text.slice(0, ATTEMPT_MAX_LENGTH), createdAt: new Date() },
+      });
     log.info("theme.custom_css_refused", { artistId: site.artistId, siteId, reason: checked.reason, line: checked.line ?? null });
     throw new WorkspaceError(CSS_ERROR_CODES[checked.reason], "customCss", checked.line === undefined ? undefined : String(checked.line));
   }

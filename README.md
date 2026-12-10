@@ -60,7 +60,7 @@ The Component library is `src/components/registry.ts`. To add a Component, write
 
 ## Themes and Site CSS
 
-Each Site's Theme (colours, fonts, spacing, corner radius, button style) is edited at **Theme** on its Pages screen, saved as versions and published separately from Pages. How the Site stylesheet is layered, and the `--bc-*` custom properties Components and customer CSS rely on, are in [docs/site-css.md](docs/site-css.md).
+Each Site's Theme (colours, fonts, spacing, corner radius, button style) is edited at **Theme** on its Pages screen, saved as versions and published separately from Pages. How the Site stylesheet is layered, and the `--bc-*` custom properties Components and custom CSS rely on, are in [docs/site-css.md](docs/site-css.md).
 
 ## Logs and errors
 

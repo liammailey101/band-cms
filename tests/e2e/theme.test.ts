@@ -77,7 +77,7 @@ describe("theming a Site", () => {
   });
 });
 
-describe("customer CSS", () => {
+describe("custom CSS", () => {
   beforeAll(async () => {
     cookie ||= await signInAs("midnight-mango", "owner@midnightmango.test");
   });

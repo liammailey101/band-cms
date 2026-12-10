@@ -54,6 +54,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "css-html": "CSS can't contain the < character.",
   "css-script": "CSS can't contain javascript:, expression() or -moz-binding.",
   "css-import": "CSS can't use @import, @charset or @namespace. Add the rules here instead.",
+  "css-url": "url() can point only at https addresses, data, or paths on the Site.",
   "css-too-long": "CSS must be 50,000 characters or fewer.",
   "theme-changed": "Someone saved a newer version of the Theme. Check it, then publish again.",
 } as const;

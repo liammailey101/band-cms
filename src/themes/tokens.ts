@@ -4,7 +4,7 @@ import { findFont, fontStack, SYSTEM_FONT_ID } from "./fonts";
 /**
  * A Theme's design tokens (CONTEXT.md: Theme): the colours, fonts, spacing,
  * corner radius and button style every Component reads as `--bc-*` CSS
- * custom properties. The property names are a public contract: customer CSS
+ * custom properties. The property names are a public contract: custom CSS
  * (#8) and Component CSS rely on them.
  */
 const hex = z

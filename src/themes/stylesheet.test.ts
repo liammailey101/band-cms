@@ -26,7 +26,7 @@ describe("a Site's stylesheet", () => {
     expect(css.split("\n")[0]).toBe("@layer reset, components, theme, custom;");
   });
 
-  it("puts each part in its own layer: reset, every Component's base CSS, Theme tokens, customer CSS", () => {
+  it("puts each part in its own layer: reset, every Component's base CSS, Theme tokens, custom CSS", () => {
     const css = siteStylesheet({
       tokens: { ...DEFAULT_TOKENS, primary: "#222222" },
       registry: new ComponentRegistry([banner]),
@@ -43,7 +43,7 @@ describe("a Site's stylesheet", () => {
     expect(at(".c-banner { font-weight: 700; }")).toBeGreaterThan(at("@layer custom {"));
   });
 
-  it("serves the Site without customer CSS that fails its check, rather than letting it escape its layer", () => {
+  it("serves the Site without custom CSS that fails its check, rather than letting it escape its layer", () => {
     const css = siteStylesheet({ tokens: DEFAULT_TOKENS, customCss: "} body { display: none }" });
 
     expect(css).not.toContain("display: none");
