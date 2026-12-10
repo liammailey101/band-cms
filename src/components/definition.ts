@@ -39,7 +39,7 @@ export type DetailItem = { type: "news"; post: SiteNewsPost } | { type: "gig"; g
  * `artistId` (ADR 0001).
  */
 export type ComponentContext = {
-  db: Pick<Db, "select" | "selectDistinct">;
+  db: Pick<Db, "select" | "selectDistinct" | "execute">;
   artistId: string;
   siteId: string;
   /** The Page's own address, without any page number, such as "/news". */

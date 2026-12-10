@@ -84,6 +84,10 @@ _Avoid_: Container, row, block group
 The Components shown around every Page of a Site, such as its header, announcement bar and footer, built and published like a Page. Each Page's own Components show where the frame's Page content Component sits. One per Site.
 _Avoid_: Layout (that is the Detail layout), master page, chrome, template
 
+**Site search**:
+Searching one Artist's published Content from one of its Sites; each result links to the item's address on that Site, through its Detail layout.
+_Avoid_: Global search, find
+
 **Base template**:
 A ready-made set of Pages and a Theme that a new Site starts from, built only from Components so it stays fully editable.
 _Avoid_: Theme (a Theme is only the look), starter, layout

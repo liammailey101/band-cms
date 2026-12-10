@@ -97,6 +97,22 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-social-icons__item` | Social icons: one icon |
 | `.c-social-icons__link` | Social icons: an icon's link (at least 44px square) |
 | `.c-social-icons__icon` | Social icons: the icon itself (coloured with currentColor) |
+| `.c-site-search` | Site search: the whole search, form and results |
+| `.c-site-search__heading` | Site search: its heading |
+| `.c-site-search__form` | Site search: the search form |
+| `.c-site-search__label` | Site search: the form's label |
+| `.c-site-search__input` | Site search: the search box |
+| `.c-site-search__button` | Site search: the Search button |
+| `.c-site-search__summary` | Site search: how many results were found |
+| `.c-site-search__results` | Site search: the list of results |
+| `.c-site-search__result` | Site search: one result |
+| `.c-site-search__title` | Site search: a result's title, linking to it |
+| `.c-site-search__meta` | Site search: a result's kind and date |
+| `.c-site-search__excerpt` | Site search: a piece of a result's text |
+| `.c-site-search__match` | Site search: a matched word in that text (a mark) |
+| `.c-search-box` | Search box: the form |
+| `.c-search-box__input` | Search box: the search box itself |
+| `.c-search-box__button` | Search box: the Search button |
 | `.c-rich-text` | Rich text: the whole block of text |
 | `.c-rich-text :is(h1, h2, h3, h4, h5, h6)` | Rich text: its headings |
 | `.c-rich-text p` | Rich text: its paragraphs |
