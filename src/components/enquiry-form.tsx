@@ -179,10 +179,11 @@ export const enquiryFormComponent = defineComponent<EnquiryFormSettings, Data>({
     // An out-of-date form can't say which form it was, so every enquiry form on the Page says so.
     const outcome = known && (context.query.get(FORM_PARAM) === context.componentId || known === "expired") ? known : null;
     const componentId = context.isPreview ? null : (context.componentId ?? null);
+    const questions = parseEnquiryFields(props.fields) ?? [];
     return {
-      questions: parseEnquiryFields(props.fields) ?? [],
+      questions,
       componentId,
-      started: componentId ? enquiryStartedToken(componentId, context.now) : "",
+      started: componentId ? enquiryStartedToken(componentId, questions, context.now) : "",
       outcome,
       returnPath: formReturnPath(context, [OUTCOME_PARAM, FORM_PARAM]),
     };

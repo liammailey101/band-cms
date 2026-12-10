@@ -1,3 +1,5 @@
+import type { EnquiryAnswer } from "../db/schema";
+
 /** Emails the admin sends: a sign-in link, or an invitation to join a Workspace (which also signs in). */
 export type AdminEmail =
   | { kind: "sign-in"; to: string; workspaceName: string; link: string }
@@ -19,7 +21,7 @@ export type EnquiryEmail = {
   artistName: string;
   siteName: string;
   formName: string;
-  answers: { label: string; value: string }[];
+  answers: EnquiryAnswer[];
   link: string;
 };
 

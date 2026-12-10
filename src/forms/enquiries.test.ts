@@ -20,6 +20,7 @@ const settings = {
   thanks: "Thanks!",
 };
 
+const questions = parseEnquiryFields(settings.fields)!;
 const shownAt = new Date("2026-12-10T12:00:00Z");
 const later = (ms: number) => new Date(shownAt.getTime() + ms);
 
@@ -51,7 +52,7 @@ async function given(props: Record<string, unknown> = settings) {
 function form(componentId: string, values: Record<string, string> = {}, startedAt = shownAt) {
   const data = new FormData();
   data.set("form", componentId);
-  data.set("started", enquiryStartedToken(componentId, startedAt));
+  data.set("started", enquiryStartedToken(componentId, questions, startedAt));
   data.set("email", "fan@example.com");
   data.set(answerName(0), "Sam");
   data.set(answerName(1), "2027-06-01");
@@ -179,7 +180,7 @@ describe("spam protection", () => {
       expect(await submit(site, mailer, form(componentId, { bc_leave_empty: "http://spam.test" }))).toEqual({ outcome: "sent", componentId });
       expect((await submit(site, mailer, form(componentId), later(1000))).outcome).toBe("sent");
       expect((await submit(site, mailer, form(componentId, { started: "123.forged" }))).outcome).toBe("sent");
-      const otherToken = enquiryStartedToken("11111111-1111-4111-8111-111111111111", shownAt);
+      const otherToken = enquiryStartedToken("11111111-1111-4111-8111-111111111111", questions, shownAt);
       expect((await submit(site, mailer, form(componentId, { started: otherToken }))).outcome).toBe("sent");
     } finally {
       logs.stop();
@@ -187,6 +188,14 @@ describe("spam protection", () => {
     expect(sent).toHaveLength(0);
     expect(await db.select().from(enquiries)).toHaveLength(0);
     expect(logs.events().filter((e) => e.event === "enquiry.ignored").map((e) => e.reason)).toEqual(["honeypot", "too-fast", "token", "token"]);
+  });
+
+  it("asks for a form to be filled in again when its questions changed since it was shown", async () => {
+    const { site, componentId } = await given();
+    await db.update(componentInstances).set({ props: { ...settings, fields: "Details | long text\nYour name | text | required" } });
+    const { mailer, sent } = recordingMailer();
+    expect((await submit(site, mailer, form(componentId))).outcome).toBe("expired");
+    expect(sent).toHaveLength(0);
   });
 
   it("asks for a form left open over a day to be filled in again", async () => {
@@ -201,9 +210,14 @@ describe("spam protection", () => {
     const { mailer, sent } = recordingMailer();
     for (let i = 0; i < ENQUIRIES_PER_SENDER; i++) expect((await submit(site, mailer, form(componentId))).outcome).toBe("sent");
     expect((await submit(site, mailer, form(componentId))).outcome).toBe("limited");
+    // Only enquiries that would be sent count: posts refused for a missing answer never lock anyone out.
+    const fresh = await givenSite(db, { subdomain: "fresh", pages: [{ path: "/", title: "Home", components: [{ type: "enquiry-form", props: settings }] }] });
+    const [freshForm] = await db.select({ id: componentInstances.id }).from(componentInstances).innerJoin(pages, eq(pages.id, componentInstances.pageId)).where(eq(pages.siteId, fresh.id));
+    for (let i = 0; i < ENQUIRIES_PER_SENDER + 2; i++) expect((await submit(fresh, mailer, form(freshForm.id, { [answerName(0)]: "" }))).outcome).toBe("invalid");
+    expect((await submit(fresh, mailer, form(freshForm.id))).outcome).toBe("sent");
     expect((await submit(site, mailer, form(componentId), later(60_000), "198.51.100.1")).outcome).toBe("sent");
     expect((await submit(site, mailer, form(componentId), later(11 * 60_000))).outcome).toBe("sent");
-    expect(sent).toHaveLength(ENQUIRIES_PER_SENDER + 2);
+    expect(sent).toHaveLength(ENQUIRIES_PER_SENDER + 3);
     const attempts = await db.select().from(enquiryAttempts);
     expect(attempts.map((a) => a.senderHash).join()).not.toContain("203.0.113.9");
   });

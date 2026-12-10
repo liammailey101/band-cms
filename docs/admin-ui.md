@@ -19,7 +19,7 @@ Each browser chooses in the staff menu at the foot of the sidebar. The choice is
 `src/admin/shell/` wraps every signed-in screen.
 
 - **Sidebar** (248px): the Workspace mark, the Artist switcher, the navigation and the staff menu.
-  - Navigation groups are Overview; Site (Pages, Theme, Media library) and Content for the current Artist; and Workspace (Approvals, Staff and roles).
+  - Navigation groups are Overview; Site (Pages, Theme, Privacy and cookies, Media library), Content, Fan club (Fans, Fan stories, Presale codes, Mailing list) and Inbox (Enquiries) for the current Artist; and Workspace (Approvals, Staff and roles). Each Staff member sees only what their role allows.
   - `adminNav` in `admin-nav.ts` decides what each role sees and which item is current.
 - **Top bar** (56px): the breadcrumb.
 - **Main**: up to 1180px wide.

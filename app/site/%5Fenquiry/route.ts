@@ -24,9 +24,13 @@ function adminOriginFor(request: Request) {
   return url.origin;
 }
 
-/** Who sent the request, as the hosting's proxy says: the first address it was forwarded for. */
+/**
+ * Who sent the request, as the hosting's proxy says: its own x-real-ip, else
+ * the last x-forwarded-for entry (the one the nearest proxy added; earlier
+ * entries come from the sender and can be made up).
+ */
 function senderOf(request: Request) {
-  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  return request.headers.get("x-real-ip")?.trim() || request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unknown";
 }
 
 /** Take an enquiry from an Enquiry form Component on this Site, then go back to the page it was on. */

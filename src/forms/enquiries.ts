@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, isNotNull, lt, sql } from "drizzle-orm";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
@@ -9,7 +9,7 @@ import type { Mailer } from "../email/mailer";
 import { isEmailAddress } from "../fans/fan-sign-in";
 import { log } from "../observability/log";
 import { keyedHash, signValue, verifySignedValue } from "../security/secrets";
-import { answerName, answerProblem, enquiryFormSchema, parseEnquiryFields } from "./enquiry-fields";
+import { answerName, answerProblem, enquiryFormSchema, parseEnquiryFields, type EnquiryField } from "./enquiry-fields";
 
 /**
  * Enquiries (CONTEXT.md: Enquiry): what visitors send with an enquiry form
@@ -41,9 +41,18 @@ const SENDER_WINDOW_MS = 10 * 60 * 1000;
 
 const TOKEN_PURPOSE = "enquiry-form-started";
 
-/** The signed moment a form was shown, sent back with it, so a post that comes too fast, or a day later, shows. */
-export function enquiryStartedToken(componentId: string, now: Date) {
-  return signValue(TOKEN_PURPOSE, `${componentId}:${now.getTime()}`);
+/** A short fingerprint of a form's questions, so answers to an older version of them are never filed under the new ones. */
+function questionsKey(questions: EnquiryField[]) {
+  return createHash("sha256").update(JSON.stringify(questions)).digest("base64url").slice(0, 16);
+}
+
+/**
+ * The signed moment a form was shown, with which form and which version of
+ * its questions, sent back with it: a post that comes too fast or a day
+ * later, or answers questions that have since changed, shows.
+ */
+export function enquiryStartedToken(componentId: string, questions: EnquiryField[], now: Date) {
+  return signValue(TOKEN_PURPOSE, `${componentId}:${questionsKey(questions)}:${now.getTime()}`);
 }
 
 type SubmitInput = {
@@ -79,7 +88,7 @@ export async function submitEnquiry(db: Db, mailer: Mailer, input: SubmitInput):
 
   if (text(form, ENQUIRY_FORM_NAMES.leaveEmpty) !== "") return ignore("honeypot");
   const started = verifySignedValue(TOKEN_PURPOSE, text(form, ENQUIRY_FORM_NAMES.started));
-  const [tokenComponent, at] = started?.split(":") ?? [];
+  const [tokenComponent, tokenQuestions, at] = started?.split(":") ?? [];
   if (!componentId || tokenComponent !== componentId || !/^\d+$/.test(at ?? "")) return ignore("token");
   const age = now.getTime() - Number(at);
   if (age < FASTEST_HUMAN_MS) return ignore("too-fast");
@@ -95,10 +104,10 @@ export async function submitEnquiry(db: Db, mailer: Mailer, input: SubmitInput):
     return { outcome: "expired", componentId };
   }
   const { settings, questions } = found;
-
-  if (!(await takeAttempt(db, site.id, keyedHash("enquiry-sender", input.sender), now))) {
-    log.info("enquiry.refused", { ...logged, reason: "limited" });
-    return { outcome: "limited", componentId };
+  if (tokenQuestions !== questionsKey(questions)) {
+    // The Designer changed the questions since the visitor opened the form: its answers would land under the wrong ones.
+    log.info("enquiry.refused", { ...logged, reason: "questions-changed" });
+    return { outcome: "expired", componentId };
   }
 
   const replyTo = text(form, ENQUIRY_FORM_NAMES.email);
@@ -107,13 +116,20 @@ export async function submitEnquiry(db: Db, mailer: Mailer, input: SubmitInput):
   if (!isEmailAddress(replyTo)) problems.push("email");
   questions.forEach((question, index) => {
     const value = text(form, answerName(index));
-    if (answerProblem(question, value)) problems.push(`${index}:${answerProblem(question, value)}`);
+    const problem = answerProblem(question, value);
+    if (problem) problems.push(`${index}:${problem}`);
     answers.push({ label: question.label, value });
   });
   if (problems.length > 0) {
     // Browsers check these before sending, so this is rare: which questions only, never the answers.
     log.info("enquiry.refused", { ...logged, reason: "invalid", problems });
     return { outcome: "invalid", componentId };
+  }
+
+  // Counted only for enquiries that would be sent, so a visitor fixing a mistake isn't locked out.
+  if (!(await takeAttempt(db, site.id, keyedHash("enquiry-sender", input.sender), now))) {
+    log.info("enquiry.refused", { ...logged, reason: "limited" });
+    return { outcome: "limited", componentId };
   }
 
   const [names] = await db

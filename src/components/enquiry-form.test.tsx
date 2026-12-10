@@ -66,7 +66,7 @@ describe("Enquiry form Component", () => {
   it("shows an answer only on the form it came from, and comes back without it", async () => {
     const mine = await enquiryFormComponent.load!(props, context(`enquiry=sent&form=${componentId}&x=1`));
     expect(mine).toMatchObject({ outcome: "sent", returnPath: "/contact?x=1", componentId });
-    expect((mine as { started: string }).started).toMatch(new RegExp(`^${componentId}:\\d+\\.`));
+    expect((mine as { started: string }).started).toMatch(new RegExp(`^${componentId}:[\\w-]{16}:\\d+\\.`));
     expect(await enquiryFormComponent.load!(props, context("enquiry=sent&form=22222222-2222-4222-8222-222222222222"))).toMatchObject({ outcome: null });
     expect(await enquiryFormComponent.load!(props, context("enquiry=expired&form=22222222-2222-4222-8222-222222222222"))).toMatchObject({ outcome: "expired" });
     expect(await enquiryFormComponent.load!(props, context("", { isPreview: true }))).toMatchObject({ componentId: null, started: "" });
