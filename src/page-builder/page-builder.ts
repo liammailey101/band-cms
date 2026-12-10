@@ -224,6 +224,25 @@ function asPage(draft: PageDraft): PublishedPage {
   return { title: draft.title, seoTitle: draft.seoTitle, seoDescription: draft.seoDescription, components: placedComponents(draft) };
 }
 
+/**
+ * Put a Draft's Components live on a Page that has none. Each keeps its
+ * Draft id from one publish to the next, so a form a visitor has open still names it.
+ */
+export async function insertLiveComponents(tx: Tx, pageId: string, draft: PageDraft) {
+  if (draft.components.length === 0) return;
+  await tx.insert(componentInstances).values(
+    placedComponents(draft).map((c, position) => ({
+      id: draft.components[position].id,
+      pageId,
+      position,
+      type: c.type,
+      props: c.props,
+      parentPosition: c.parent,
+      slot: c.slot,
+    })),
+  );
+}
+
 /** The Draft's Components as a Page holds them: each naming its parent by place in the list, not by id. */
 export function placedComponents(draft: PageDraft) {
   const positions = new Map(draft.components.map((c, i) => [c.id, i]));
@@ -407,20 +426,7 @@ export async function publishPage(db: Db, actor: Actor, pageId: string, options:
       })
       .where(eq(pages.id, pageId));
     await tx.delete(componentInstances).where(eq(componentInstances.pageId, pageId));
-    if (draft.components.length > 0) {
-      // Each live Component keeps its Draft id from one publish to the next, so a form a visitor has open still names it.
-      await tx.insert(componentInstances).values(
-        placedComponents(draft).map((c, position) => ({
-          id: draft.components[position].id,
-          pageId,
-          position,
-          type: c.type,
-          props: c.props,
-          parentPosition: c.parent,
-          slot: c.slot,
-        })),
-      );
-    }
+    await insertLiveComponents(tx, pageId, draft);
     await tx.delete(previewLinks).where(eq(previewLinks.pageId, pageId));
     return draft;
   });

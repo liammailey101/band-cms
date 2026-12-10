@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { componentRegistry } from "../components/registry";
+import { componentRegistry, mediaIdsOf } from "../components/registry";
 import { parseUrlPattern } from "../content/url-pattern";
 import { checkCustomCss } from "../themes/custom-css";
 import { parseTokens, themeCss } from "../themes/tokens";
@@ -53,6 +53,16 @@ describe("Base templates", () => {
           if (definition.detailOf) expect(definition.detailOf).toBe(type);
         }
       }
+    });
+
+    it("names no media, so nothing it makes can go live without alt text", () => {
+      for (const page of [{ components: template.frame }, ...template.pages, ...Object.values(template.detailLayouts)]) {
+        expect(mediaIdsOf({ components: componentsOf(page.components) })).toEqual([]);
+      }
+    });
+
+    it("has Page addresses the Page builder would accept", () => {
+      for (const page of template.pages) expect(page.path).toMatch(/^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/);
     });
 
     it("has a home Page, distinct addresses, and navigation that only links to its own Pages", () => {

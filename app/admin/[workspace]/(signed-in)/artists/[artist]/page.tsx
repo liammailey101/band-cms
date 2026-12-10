@@ -15,7 +15,7 @@ import { Label } from "@/admin/ui/label";
 import { workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
 import { platformDomain } from "@/routing/platform-domain";
-import { BASE_TEMPLATES } from "@/templates/base-templates";
+import { BASE_TEMPLATES, BLANK_CHOICE } from "@/templates/base-templates";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
@@ -63,14 +63,14 @@ export default async function ArtistPage({ params, searchParams }: Props) {
               />
               <fieldset className="grid gap-3">
                 <legend className="mb-1 text-sm font-medium">Start from</legend>
-                {[{ id: "blank", name: "Blank", description: "Just a home Page and the default Theme, to build yourself." }, ...BASE_TEMPLATES].map((template) => (
+                {[BLANK_CHOICE, ...BASE_TEMPLATES].map((template) => (
                   <div key={template.id} className="flex items-start gap-2">
                     <input
                       type="radio"
                       id={`site-template-${template.id}`}
                       name="template"
                       value={template.id}
-                      defaultChecked={template.id === "blank"}
+                      defaultChecked={template.id === BLANK_CHOICE.id}
                       aria-describedby={`site-template-${template.id}-about`}
                       className="mt-1 size-4 accent-primary"
                     />

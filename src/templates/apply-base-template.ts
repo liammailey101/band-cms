@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { componentRegistry, type ComponentRegistry } from "../components/registry";
 import type { Db } from "../db/client";
-import { componentInstances, pages, sites, themeVersions, type ContentType, type PageDraft } from "../db/schema";
-import { FRAME_PATH, placedComponents } from "../page-builder/page-builder";
+import { pages, sites, themeVersions, type ContentType, type PageDraft } from "../db/schema";
+import { FRAME_PATH, insertLiveComponents } from "../page-builder/page-builder";
 import { componentsOf, type BaseTemplate, type TemplatePage } from "./base-templates";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -22,25 +22,13 @@ export async function applyBaseTemplate(
   const registry = options.registry ?? componentRegistry;
   const now = new Date();
   const make = async (page: TemplatePage, extra: { detailOf?: ContentType; isFrame?: boolean } = {}) => {
-    const title = page.path === "/" && !extra.detailOf && !extra.isFrame ? site.name : page.title;
+    const title = page.path === "/" ? site.name : page.title;
     const draft: PageDraft = { path: page.path, title, seoTitle: null, seoDescription: null, components: componentsOf(page.components, registry) };
     const [created] = await tx
       .insert(pages)
       .values({ siteId: site.id, path: page.path, title, publishedAt: now, ...extra })
       .returning({ id: pages.id });
-    if (draft.components.length > 0) {
-      await tx.insert(componentInstances).values(
-        placedComponents(draft).map((c, position) => ({
-          id: draft.components[position].id,
-          pageId: created.id,
-          position,
-          type: c.type,
-          props: c.props,
-          parentPosition: c.parent,
-          slot: c.slot,
-        })),
-      );
-    }
+    await insertLiveComponents(tx, created.id, draft);
   };
 
   for (const page of template.pages) await make(page);

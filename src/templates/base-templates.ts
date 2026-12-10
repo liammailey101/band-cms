@@ -119,7 +119,8 @@ const PHOTO_HERO: BaseTemplate = {
   max-width: none;
   margin: 0;
   padding: var(--bc-space-6) max(var(--bc-space-3), calc((100% - 1200px) / 2 + var(--bc-space-3))) var(--bc-space-4);
-  background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0));
+  /* At least 75% black behind every line of text (WCAG 1.4.3 over any photo), fading out only above it. */
+  background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.75) calc(100% - var(--bc-space-6)), rgb(0 0 0 / 0));
   color: #ffffff;
 }
 .c-artist-hero:not(:has(.c-artist-hero__image)) .c-artist-hero__text {
@@ -197,10 +198,20 @@ h1, h2 {
   detailLayouts: DETAIL_LAYOUTS,
 };
 
+/** Starting a Site with no Base template: a home Page and the default Theme. Offered first. */
+export const BLANK_CHOICE = { id: "blank", name: "Blank", description: "Just a home Page and the default Theme, to build yourself." } as const;
+
 /** Every Base template, in the order owners see them. More join before Release 3. */
 export const BASE_TEMPLATES: readonly BaseTemplate[] = [PHOTO_HERO];
 
 /** The template with this id, or null for "blank" or an unknown id. */
 export function findBaseTemplate(id: string) {
   return BASE_TEMPLATES.find((template) => template.id === id) ?? null;
+}
+
+/** What an owner chose when adding a Site: a template, null for blank (or no choice), or "unknown". */
+export function templateChoice(raw: string | undefined): BaseTemplate | null | "unknown" {
+  const id = raw?.trim() ?? "";
+  if (id === "" || id === BLANK_CHOICE.id) return null;
+  return findBaseTemplate(id) ?? "unknown";
 }

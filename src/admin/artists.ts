@@ -5,7 +5,7 @@ import { ADMIN_LABEL } from "../routing/route-request";
 import { log } from "../observability/log";
 import { isUuid } from "./uuid";
 import { WorkspaceError } from "./workspace-error";
-import { findBaseTemplate } from "../templates/base-templates";
+import { templateChoice } from "../templates/base-templates";
 import { applyBaseTemplate } from "../templates/apply-base-template";
 
 
@@ -141,9 +141,8 @@ export async function createSite(
 ) {
   const name = requireName(input.name);
   const subdomain = requireSubdomain(input.subdomain);
-  const templateId = input.template?.trim() ?? "";
-  const template = templateId === "" || templateId === "blank" ? null : findBaseTemplate(templateId);
-  if (templateId && templateId !== "blank" && !template) throw new WorkspaceError("template-unknown", "template");
+  const template = templateChoice(input.template);
+  if (template === "unknown") throw new WorkspaceError("template-unknown", "template");
 
   const site = await db.transaction(async (tx) => {
     const [artist] = await tx
