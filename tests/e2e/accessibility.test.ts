@@ -52,7 +52,8 @@ let enquiryPath = "";
 let importPath = "";
 let importedPath = "";
 let enquiryPageUrl = "";
-const templateSubdomain = `a11y-hero-${Date.now().toString(36)}`;
+const templateSubdomain = (template: string) => `a11y-${template}-${Date.now().toString(36)}`.slice(0, 63);
+const templateSites = { "photo-hero": templateSubdomain("photo-hero"), "release-spotlight": templateSubdomain("release-spotlight"), "dark-stage": templateSubdomain("dark-stage") };
 
 async function violations(page: Page, url: string) {
   const res = await page.goto(url);
@@ -91,8 +92,10 @@ beforeAll(async () => {
 
   const home = await send(adminHost, "/midnight-mango", { cookie: ownerCookie });
   sitePath = /href="\/midnight-mango(\/sites\/[0-9a-f-]{36})"/.exec(home.body)![1];
-  // A Site from the Photo hero Base template, showing the Undertones' Content (named to sort after the seeded Site, which other checks use).
-  await send(adminHost, `/midnight-mango/artists/${undertonesId}/sites`, { form: { name: "Zz A11y Photo hero", subdomain: templateSubdomain, template: "photo-hero" }, cookie: ownerCookie });
+  // A Site from each Base template, showing the Undertones' Content (named to sort after the seeded Site, which other checks use).
+  for (const [template, subdomain] of Object.entries(templateSites)) {
+    await send(adminHost, `/midnight-mango/artists/${undertonesId}/sites`, { form: { name: `Zz A11y ${template}`, subdomain, template }, cookie: ownerCookie });
+  }
   // A Saved theme, so the Theme screen lists one.
   await send(adminHost, `/midnight-mango${sitePath}/theme/saved`, { form: { name: "A11y saved theme", replace: "on" }, cookie: ownerCookie });
   const created = await send(adminHost, `/midnight-mango${sitePath}/pages`, {
@@ -701,9 +704,11 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await page.close();
   });
 
-  it.each(["/", "/news", "/gigs", "/releases", "/photos", "/videos", "/about", "/search"])("Photo hero Base template Page %s", async (path) => {
+  it.each([
+    ...Object.keys(templateSites).flatMap((template) => ["/", "/news", "/gigs", "/releases", "/photos", "/videos", "/about", "/search"].map((path) => [template, path] as const)),
+  ])("Base template %s, Page %s", async (template, path) => {
     const page = await signedOut.newPage();
-    expect(await violations(page, `${baseUrl.protocol}//${templateSubdomain}.${platformDomain}${port}${path}`)).toEqual([]);
+    expect(await violations(page, `${baseUrl.protocol}//${templateSites[template as keyof typeof templateSites]}.${platformDomain}${port}${path}`)).toEqual([]);
     await page.close();
   });
 

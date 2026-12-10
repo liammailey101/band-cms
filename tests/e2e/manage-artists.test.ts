@@ -45,16 +45,19 @@ describe("Workspace owner adds Artists and Sites", () => {
     expect((await get(`e2e-${run}.${platformDomain}`, "/")).status).toBe(404);
   });
 
-  it("starts a Site from the Photo hero Base template, with every Page live", async () => {
+  it("starts a Site from each Base template, with every Page live", async () => {
     const created = await post("/midnight-mango/artists", { name: `E2E Template ${run}` });
     const artistPath = created.headers.location as string;
-    expect((await send(adminHost, artistPath, { cookie })).body).toContain("Photo hero");
-    const subdomain = `e2e-${run}-hero`;
-    expect((await post(`${artistPath}/sites`, { name: "Hero", subdomain, template: "photo-hero" })).headers.location).toBe(artistPath);
-    for (const path of ["/", "/news", "/gigs", "/releases", "/photos", "/videos", "/about", "/search"]) {
-      const page = await get(`${subdomain}.${platformDomain}`, path);
-      expect(page.status, path).toBe(200);
-      expect(page.body, path).toContain('href="/releases"');
+    const screen = (await send(adminHost, artistPath, { cookie })).body;
+    for (const [template, name] of [["photo-hero", "Photo hero"], ["release-spotlight", "Release spotlight"], ["dark-stage", "Dark stage"]]) {
+      expect(screen).toContain(name);
+      const subdomain = `e2e-${run}-${template}`;
+      expect((await post(`${artistPath}/sites`, { name, subdomain, template })).headers.location).toBe(artistPath);
+      for (const path of ["/", "/news", "/gigs", "/releases", "/photos", "/videos", "/about", "/search"]) {
+        const page = await get(`${subdomain}.${platformDomain}`, path);
+        expect(page.status, `${template} ${path}`).toBe(200);
+        expect(page.body, `${template} ${path}`).toContain('href="/releases"');
+      }
     }
     expect((await post(`${artistPath}/sites`, { name: "Odd", subdomain: `e2e-${run}-odd`, template: "nope" })).headers.location).toBe(`${artistPath}?error=template-unknown&field=template`);
     await post(`${artistPath}/remove/confirm`);
