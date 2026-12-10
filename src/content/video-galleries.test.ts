@@ -154,6 +154,20 @@ describe("Video galleries", () => {
     await expect(updateMedia(db, editor, artist.id, undescribed.id, { title: "x", altText: "", decorative: false })).rejects.toMatchObject({ code: "alt-text-in-use" });
   });
 
+  it("publish uploaded videos only with captions, and name the video at fault", async () => {
+    const { editor, artist, file } = await givenTeam();
+    const upload = await file(artist.id, "silent.mp4", MP4, "video/mp4");
+    const captions = await file(artist.id, "silent.vtt", VTT, "text/vtt");
+    const gallery = await createVideoGallery(db, editor, artist.id, { title: "Videos", date: "1979-12-10" });
+    await saveVideoGalleryDraft(db, editor, artist.id, gallery.id, form({ addLinks: "https://youtu.be/dQw4w9WgXcQ", addUploads: [upload.id] }));
+    await expect(publishVideoGallery(db, editor, artist.id, gallery.id)).rejects.toMatchObject({ code: "video-needs-captions", field: "videos", detail: "2" });
+    await expect(
+      saveVideoGalleryDraft(db, editor, artist.id, gallery.id, form({ videos: [video("youtube", "dQw4w9WgXcQ"), video("upload", upload.id, { captions: upload.id })] })),
+    ).rejects.toMatchObject({ code: "video-captions-invalid", detail: "2" });
+    await saveVideoGalleryDraft(db, editor, artist.id, gallery.id, form({ videos: [video("youtube", "dQw4w9WgXcQ"), video("upload", upload.id, { captions: captions.id })] }));
+    await publishVideoGallery(db, editor, artist.id, gallery.id);
+  });
+
   it.each([
     [{ title: "" }, "name-missing", "title"],
     [{ date: "1979-02-30" }, "gallery-date-invalid", "date"],

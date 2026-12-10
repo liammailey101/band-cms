@@ -47,8 +47,11 @@ const engine = draftEngine<VideoGalleryRow, VideoGalleryDraft>({
   notFound: "video-gallery-not-found",
   slugIndex: "video_galleries_artist_slug_unique",
   liveDraft,
-  // WCAG 1.1.1: the cover goes live only once described (or marked decorative) in the media library.
   async beforePublish(tx, artistId, draft) {
+    // WCAG 1.2.2: uploaded videos go live only with captions. YouTube and Vimeo carry their own.
+    const uncaptioned = draft.videos.findIndex((v) => v.source === "upload" && !v.captions);
+    if (uncaptioned >= 0) throw new WorkspaceError("video-needs-captions", "videos", String(uncaptioned + 1));
+    // WCAG 1.1.1: the cover goes live only once described (or marked decorative) in the media library.
     if (!draft.cover) return;
     const found = await loadArtistMedia(tx, artistId, [draft.cover]);
     if ([...found.values()].some(needsAltText)) throw new WorkspaceError("image-needs-alt");
@@ -133,35 +136,47 @@ export async function videoGalleryFieldsFromInput(db: Pick<Db, "select">, artist
   }
   for (const media of input.addUploads) added.push({ source: "upload", ref: media, title: "", description: "", captions: "" });
 
-  const videos: GalleryVideo[] = [];
+  // Each refusal names the video at fault by its place (1, 2, ...) in what is kept, for the editor to point at.
+  const refuse = (code: "video-invalid" | "video-captions-invalid", place: number): never => {
+    throw new WorkspaceError(code, "videos", String(place));
+  };
+  const rows: (GalleryVideo & { added: boolean })[] = [];
   const seen = new Set<string>();
-  for (const video of [...input.videos, ...added]) {
+  for (const [i, video] of [...input.videos, ...added].entries()) {
     const source = video.source;
     const ref = source === "upload" ? video.ref.trim().toLowerCase() : video.ref.trim();
     // A row with nothing in it (as a form can post) is no video.
     if (!ref) continue;
-    if (source !== "youtube" && source !== "vimeo" && source !== "upload") throw new WorkspaceError("video-invalid", "videos");
-    if (seen.has(`${source}:${ref}`)) continue;
-    seen.add(`${source}:${ref}`);
-    if (source !== "upload" && !isVideoRef(source, ref)) throw new WorkspaceError("video-invalid", "videos");
+    const place = rows.length + 1;
+    if (source !== "youtube" && source !== "vimeo" && source !== "upload") refuse("video-invalid", place);
+    const key = `${source}:${ref}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (source !== "upload" && !isVideoRef(source as "youtube" | "vimeo", ref)) refuse("video-invalid", place);
     const videoTitle = video.title.trim();
     const videoDescription = video.description.trim();
-    if (videoTitle.length > 200 || videoDescription.length > 2000) throw new WorkspaceError("video-invalid", "videos");
+    if (videoTitle.length > 200 || videoDescription.length > 2000) refuse("video-invalid", place);
     const captions = video.captions.trim().toLowerCase() || null;
-    if (captions && source !== "upload") throw new WorkspaceError("video-captions-invalid", "videos");
-    videos.push({ source, ref, title: videoTitle, description: videoDescription, captions });
+    if (captions && source !== "upload") refuse("video-captions-invalid", place);
+    rows.push({ source: source as GalleryVideo["source"], ref, title: videoTitle, description: videoDescription, captions, added: i >= input.videos.length });
   }
-  if (videos.length > MAX_VIDEOS) throw new WorkspaceError("gallery-too-many-videos", "videos");
+  if (rows.length > MAX_VIDEOS) throw new WorkspaceError("gallery-too-many-videos", "videos");
   const cover = input.cover.trim().toLowerCase() || null;
 
-  const uploads = videos.filter((v) => v.source === "upload");
+  const uploads = rows.filter((v) => v.source === "upload");
   const wanted = [...uploads.flatMap((v) => (v.captions ? [v.ref, v.captions] : [v.ref])), ...(cover ? [cover] : [])];
   const found = await loadArtistMedia(db, artistId, wanted);
   const isKind = (id: string, kind: "image" | "video") => isUuid(id) && found.get(id)?.kind === kind;
-  // Only the Artist's own media: anything else would never show on its Sites.
-  if (!uploads.every((v) => isKind(v.ref, "video"))) throw new WorkspaceError("video-invalid", "videos");
-  if (!uploads.every((v) => !v.captions || (isUuid(v.captions) && found.get(v.captions)?.contentType === CAPTIONS_CONTENT_TYPE))) {
-    throw new WorkspaceError("video-captions-invalid", "videos");
+  const videos: GalleryVideo[] = [];
+  for (const { added: justAdded, ...video } of rows) {
+    if (video.source === "upload") {
+      // A video already in the gallery but since deleted from the media library drops out, as it does on Sites.
+      if (!justAdded && !found.has(video.ref)) continue;
+      // Only the Artist's own media: anything else would never show on its Sites.
+      if (!isKind(video.ref, "video")) refuse("video-invalid", videos.length + 1);
+      if (video.captions && found.get(video.captions)?.contentType !== CAPTIONS_CONTENT_TYPE) refuse("video-captions-invalid", videos.length + 1);
+    }
+    videos.push(video);
   }
   if (cover && !isKind(cover, "image")) throw new WorkspaceError("media-not-found", "cover");
 

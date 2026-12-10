@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { formatSiteDay, middayOf } from "../content/dates";
 import { fillUrlPattern } from "../content/url-pattern";
+import { CAPTIONS_CONTENT_TYPE } from "../content/video-galleries";
 import { liveVideoGalleries, liveVideoGallery, type SiteVideoGallery } from "../content/video-galleries-public";
-import { embedUrl, watchUrl } from "../content/video-links";
+import { EMBED_SOURCE_NAMES as SOURCE_NAMES, embedUrl, watchUrl } from "../content/video-links";
 import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
@@ -28,8 +29,6 @@ function videoCount(n: number) {
 function shownGallery(context: ComponentContext) {
   return context.detail?.type === "video-gallery" ? context.detail.gallery : null;
 }
-
-const SOURCE_NAMES = { youtube: "YouTube", vimeo: "Vimeo" } as const;
 
 /** One video as the gallery shows it: ready to embed, or an uploaded file with its captions. */
 type ShownVideo = { title: string; description: string } & (
@@ -136,7 +135,7 @@ export const videoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
       const file = media.get(video.ref);
       // A video deleted from the media library (or no longer a video) simply drops out; so do captions.
       if (file?.kind !== "video") return [];
-      const captions = video.captions && media.get(video.captions)?.contentType === "text/vtt" ? mediaUrl(video.captions, "original") : null;
+      const captions = video.captions && media.get(video.captions)?.contentType === CAPTIONS_CONTENT_TYPE ? mediaUrl(video.captions, "original") : null;
       return [{ ...shown, kind: "upload", src: mediaUrl(file.id, "original"), captions }];
     });
     return { id: found.id, title: found.title, videos };

@@ -20,7 +20,7 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string; item: string }>;
-  searchParams: Promise<{ error?: string; field?: string; saved?: string; published?: string; unpublished?: string; discarded?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; detail?: string; saved?: string; published?: string; unpublished?: string; discarded?: string }>;
 };
 
 export const metadata: Metadata = { title: "Edit Video gallery" };
@@ -67,7 +67,11 @@ export default async function VideoGalleryScreen({ params, searchParams }: Props
           idPrefix="video-gallery"
           videos={editor.videos}
           captionFiles={editor.captionFiles}
-          error={invalid?.field === "videos" ? invalid.message : undefined}
+          error={
+            invalid?.field === "videos"
+              ? { message: invalid.message, video: Number(query.detail) || 0, captions: query.error === "video-captions-invalid" || query.error === "video-needs-captions" }
+              : undefined
+          }
         />
 
         <fieldset className="grid gap-3">

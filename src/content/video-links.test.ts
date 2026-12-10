@@ -23,6 +23,8 @@ describe("reading video links", () => {
     expect(parseVideoLink("https://vimeo.com/76979871")).toEqual({ source: "vimeo", ref: "76979871" });
     expect(parseVideoLink("https://vimeo.com/channels/staffpicks/76979871")).toEqual({ source: "vimeo", ref: "76979871" });
     expect(parseVideoLink("https://vimeo.com/76979871/ab12cd34ef")).toEqual({ source: "vimeo", ref: "76979871/ab12cd34ef" });
+    // A short word after the number is not a private hash.
+    expect(parseVideoLink("https://vimeo.com/76979871/facade")).toEqual({ source: "vimeo", ref: "76979871" });
     expect(parseVideoLink("https://player.vimeo.com/video/76979871?h=AB12CD34EF")).toEqual({ source: "vimeo", ref: "76979871/ab12cd34ef" });
   });
 

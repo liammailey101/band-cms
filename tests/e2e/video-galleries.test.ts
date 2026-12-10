@@ -77,15 +77,16 @@ describe("video galleries", () => {
     expect(captions.headers["content-type"]).toContain("text/vtt");
 
     // Ticking Remove takes a video out on save.
-    await post(`${editor}/publish`, {
+    const removed = await post(`${editor}/publish`, {
       ...base,
       videoSource: ["upload", "youtube", "vimeo"],
       videoRef: [mp4, "dQw4w9WgXcQ", "76979871"],
       videoTitle: ["", "", ""],
       videoDescription: ["", "", ""],
-      videoCaptions: ["", "", ""],
+      videoCaptions: [vtt, "", ""],
       videoRemove: ["vimeo:76979871"],
     });
+    expect(removed.headers.location).toBe(`${editor}?published=1`);
     expect((await get(host, "/video-list")).body).toContain("2 videos");
   });
 

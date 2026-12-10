@@ -107,7 +107,7 @@ Photos of an Artist from its media library, in an order Editors choose, each wit
 _Avoid_: Album (that is a Release), slideshow
 
 **Video gallery**:
-Videos of an Artist, each embedded from YouTube or Vimeo or uploaded to its media library, in an order Editors choose, each with a title and description, under a gallery title, date and description. Shown on Sites as players in a list or grid, and listed with covers, dates and descriptions. Uploaded videos can carry a WebVTT captions file. Deleting one leaves its uploads in the media library.
+Videos of an Artist, each embedded from YouTube or Vimeo or uploaded to its media library, in an order Editors choose, each with a title and description, under a gallery title, date and description. Shown on Sites as players in a list or grid, and listed with covers, dates and descriptions. Uploaded videos need a WebVTT captions file before the gallery can be published (WCAG 1.2.2). Deleting one leaves its uploads in the media library.
 _Avoid_: Playlist, channel
 
 **URL pattern**:

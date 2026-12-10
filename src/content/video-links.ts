@@ -8,6 +8,9 @@ import type { VideoSource } from "../db/schema";
 
 export type EmbeddedVideo = { source: Exclude<VideoSource, "upload">; ref: string };
 
+/** The sites videos are embedded from, by name. */
+export const EMBED_SOURCE_NAMES: Record<EmbeddedVideo["source"], string> = { youtube: "YouTube", vimeo: "Vimeo" };
+
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 const YOUTUBE_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com"]);
 const VIMEO_HOSTS = new Set(["vimeo.com", "www.vimeo.com", "player.vimeo.com"]);
@@ -37,7 +40,7 @@ export function parseVideoLink(text: string): EmbeddedVideo | null {
     if (at < 0) return null;
     const id = parts[at];
     const hash = url.searchParams.get("h") ?? parts[at + 1];
-    return { source: "vimeo", ref: hash && /^[0-9a-f]{6,20}$/i.test(hash) ? `${id}/${hash.toLowerCase()}` : id };
+    return { source: "vimeo", ref: hash && /^[0-9a-f]{8,20}$/i.test(hash) ? `${id}/${hash.toLowerCase()}` : id };
   }
   return null;
 }
@@ -48,7 +51,7 @@ function youtube(id: string | null | undefined): EmbeddedVideo | null {
 
 /** Whether a stored ref is one this source could hold, for refs posted back from the form. */
 export function isVideoRef(source: Exclude<VideoSource, "upload">, ref: string) {
-  return source === "youtube" ? YOUTUBE_ID.test(ref) : /^\d{1,15}(?:\/[0-9a-f]{6,20})?$/.test(ref);
+  return source === "youtube" ? YOUTUBE_ID.test(ref) : /^\d{1,15}(?:\/[0-9a-f]{8,20})?$/.test(ref);
 }
 
 /**

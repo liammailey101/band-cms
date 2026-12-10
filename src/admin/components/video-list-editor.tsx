@@ -30,8 +30,11 @@ type Props = {
   videos: EditorVideo[];
   /** The library's WebVTT files, to choose as an upload's captions. */
   captionFiles: { id: string; title: string }[];
-  /** The message to read out when the videos were refused; the first title gets focus. */
-  error?: string;
+  /**
+   * Why the videos were refused, and which video (1, 2, ...) when known: that
+   * video's captions (for a captions problem) or title gets focus, else the first title.
+   */
+  error?: { message: string; video: number; captions: boolean };
 };
 
 /**
@@ -47,6 +50,11 @@ export function VideoListEditor({ idPrefix, videos, captionFiles, error }: Props
     (row) => row.title || row.label,
   );
   const errorId = `${idPrefix}-videos-error`;
+  const errorIndex = error && error.video >= 1 && error.video <= videos.length ? error.video - 1 : 0;
+  const errorProps = (index: number, captions: boolean) =>
+    error && index === errorIndex && error.captions === captions
+      ? { "aria-invalid": true as const, "aria-describedby": errorId, autoFocus: true }
+      : {};
   const hintId = `${idPrefix}-videos-hint`;
 
   function update(index: number, change: Partial<Row>) {
@@ -61,7 +69,7 @@ export function VideoListEditor({ idPrefix, videos, captionFiles, error }: Props
       </p>
       {error ? (
         <p id={errorId} className="text-sm font-medium text-destructive">
-          {error}
+          {error.video ? `Video ${error.video}: ${error.message}` : error.message}
         </p>
       ) : null}
       {rows.length === 0 ? <p className="text-sm">No videos yet. Add links or uploaded videos below.</p> : null}
@@ -94,9 +102,7 @@ export function VideoListEditor({ idPrefix, videos, captionFiles, error }: Props
                     value={row.title}
                     maxLength={200}
                     onChange={(event) => update(index, { title: event.target.value })}
-                    aria-invalid={error && index === 0 ? true : undefined}
-                    aria-describedby={error && index === 0 ? errorId : undefined}
-                    autoFocus={!!error && index === 0}
+                    {...errorProps(index, false)}
                   />
                 </div>
                 <div className="grid gap-1">
@@ -117,7 +123,9 @@ export function VideoListEditor({ idPrefix, videos, captionFiles, error }: Props
                     <Label htmlFor={`${id}-captions`}>
                       Captions<span className="sr-only">{` of video ${index + 1}`}</span>
                     </Label>
-                    <NativeSelect id={`${id}-captions`} name="videoCaptions" value={row.captions} onChange={(event) => update(index, { captions: event.target.value })}>
+                    <NativeSelect id={`${id}-captions`} name="videoCaptions" value={row.captions} onChange={(event) => update(index, { captions: event.target.value })}
+                      {...errorProps(index, true)}
+                    >
                       <NativeSelectOption value="">None</NativeSelectOption>
                       {captionFiles.map((file) => (
                         <NativeSelectOption key={file.id} value={file.id}>

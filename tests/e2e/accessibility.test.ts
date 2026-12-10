@@ -357,6 +357,20 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await page.close();
   });
 
+  it("marks an uploaded video refused for captions, reads out which and why, and puts focus on its captions", async () => {
+    const page = await signedIn.newPage();
+    await page.goto(admin(`/midnight-mango${videoGalleryPath}?error=video-needs-captions&field=videos&detail=1`));
+    await page.waitForFunction(() => document.activeElement?.id === "video-gallery-video-0-captions", null, { timeout: 5000 }).catch(() => {});
+    const focused = await page.evaluate(() => {
+      const el = document.activeElement;
+      return el && { id: el.id, invalid: el.getAttribute("aria-invalid"), describedBy: el.getAttribute("aria-describedby") };
+    });
+    expect(focused).toEqual({ id: "video-gallery-video-0-captions", invalid: "true", describedBy: "video-gallery-videos-error" });
+    expect(await page.textContent("#video-gallery-videos-error")).toContain("Video 1: Uploaded videos need captions");
+    expect((await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()).violations.map((v) => v.id)).toEqual([]);
+    await page.close();
+  });
+
   it("marks a refused tracklist, reads out why, and puts focus on its first title", async () => {
     const page = await signedIn.newPage();
     await page.goto(admin(`/midnight-mango${releasePath}?error=release-track-invalid&field=tracks`));

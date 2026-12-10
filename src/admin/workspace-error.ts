@@ -97,6 +97,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "video-link-invalid": "Put each video link on its own line: a YouTube or Vimeo address, such as https://www.youtube.com/watch?v=… or https://vimeo.com/….",
   "video-invalid": "Video titles must be 200 characters or fewer, and descriptions 2,000. Uploaded videos must be videos from this Artist's media library.",
   "video-captions-invalid": "Captions must be a WebVTT (.vtt) file from this Artist's media library, on an uploaded video.",
+  "video-needs-captions": "Uploaded videos need captions before the gallery can be published: upload a WebVTT (.vtt) file to the media library and choose it for the video.",
   "gallery-too-many-videos": "A Video gallery can hold up to 200 videos. Split it into more than one gallery.",
   "description-too-long": "Descriptions must be 2,000 characters or fewer.",
   "summary-too-long": "Summaries must be 300 characters or fewer.",

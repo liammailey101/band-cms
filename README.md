@@ -84,7 +84,7 @@ Editors start a Photo gallery from **Photo galleries** on the admin home, then a
 
 ## Video galleries
 
-Editors start a Video gallery from **Video galleries** on the admin home, then paste YouTube or Vimeo links (one per line) or tick uploaded videos from the media library, put them in order and give each a title and description. Uploaded videos can have captions: upload a WebVTT (`.vtt`) file to the media library and choose it for the video. Designers add the **Video gallery** Component (a list or grid of players: YouTube's privacy-enhanced player, Vimeo with Do Not Track, or the browser's own player for uploads; a chosen gallery, or on a **Video gallery layout** the gallery at that address, such as `/videos/{slug}`) and the paged **Video gallery list** with covers, dates and descriptions.
+Editors start a Video gallery from **Video galleries** on the admin home, then paste YouTube or Vimeo links (one per line) or tick uploaded videos from the media library, put them in order and give each a title and description. Uploaded videos need captions before the gallery can be published: upload a WebVTT (`.vtt`) file to the media library and choose it for the video. Designers add the **Video gallery** Component (a list or grid of players: YouTube's privacy-enhanced player, Vimeo with Do Not Track, or the browser's own player for uploads; a chosen gallery, or on a **Video gallery layout** the gallery at that address, such as `/videos/{slug}`) and the paged **Video gallery list** with covers, dates and descriptions.
 
 ## Logs and errors
 

@@ -1,6 +1,6 @@
 import type { SettingsField } from "@/components/definition";
 import { CAPTIONS_CONTENT_TYPE, type VideoGalleryDraftInput } from "@/content/video-galleries";
-import { watchUrl } from "@/content/video-links";
+import { EMBED_SOURCE_NAMES, watchUrl } from "@/content/video-links";
 import type { Db } from "@/db/client";
 import type { GalleryVideo, VideoGalleryDraft } from "@/db/schema";
 import { listMedia, loadArtistMedia } from "@/media/media";
@@ -48,8 +48,6 @@ export function videoGalleryInput(form: FormData): VideoGalleryDraftInput {
   };
 }
 
-const SOURCE_NAMES = { youtube: "YouTube", vimeo: "Vimeo", upload: "Uploaded" } as const;
-
 /**
  * What the gallery screen shows: each video with where it comes from and a
  * link to it; the library's WebVTT files to choose as captions for uploads;
@@ -64,14 +62,14 @@ export async function videoGalleryEditorData(db: Db, actor: Actor, workspaceSlug
   ]);
   const editorVideos: EditorVideo[] = videos.map((video) => {
     if (video.source !== "upload") {
-      return { ...video, captions: "", removeKey: videoKey(video), label: `${SOURCE_NAMES[video.source]} video ${video.ref}`, href: watchUrl({ source: video.source, ref: video.ref }) };
+      return { ...video, captions: "", removeKey: videoKey(video), label: `${EMBED_SOURCE_NAMES[video.source]} video ${video.ref}`, href: watchUrl({ source: video.source, ref: video.ref }) };
     }
     const item = found.get(video.ref);
     return {
       ...video,
       captions: video.captions ?? "",
       removeKey: videoKey(video),
-      label: item ? `${SOURCE_NAMES.upload}: ${item.title}` : "Deleted from the media library",
+      label: item ? `Uploaded: ${item.title}` : "Deleted from the media library",
       href: `${libraryPath}/${video.ref}`,
     };
   });
