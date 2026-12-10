@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { reportRequestError, setErrorTracker, type TrackedError } from "./errors";
-import { setLogSink } from "./log";
+import { runWithLogContext, setLogSink } from "./log";
 
 afterEach(() => {
   setLogSink(null);
@@ -46,7 +46,7 @@ describe("reportRequestError", () => {
     reportRequestError(error, request, context);
 
     expect(tracked).toHaveLength(1);
-    expect(tracked[0].error).toBe(error);
+    expect((tracked[0].error as Error).message).toBe("db down");
     expect(tracked[0].tags).toMatchObject({ requestId: "req-9", routePath: "/admin/[workspace]/artists" });
   });
 
@@ -59,6 +59,32 @@ describe("reportRequestError", () => {
     reportRequestError(error, request, { ...context, routeType: "render" });
 
     expect(lines).toHaveLength(1);
+  });
+
+  it("gives the error tracker a copy without query parameters or email addresses", () => {
+    setLogSink(() => {});
+    const tracked: TrackedError[] = [];
+    setErrorTracker((e) => tracked.push(e));
+
+    reportRequestError(new Error("Failed query: select 1\nparams: dee@example.com,tok"), request, context);
+
+    const sent = tracked[0].error as Error;
+    expect(sent).toBeInstanceOf(Error);
+    expect(sent.message).toContain("Failed query: select 1");
+    expect(JSON.stringify({ m: sent.message, s: sent.stack })).not.toMatch(/dee@example\.com|,tok/);
+  });
+
+  it("tags the failure with the Workspace and Site the request had reached", () => {
+    const lines: Record<string, unknown>[] = [];
+    setLogSink((l) => lines.push(JSON.parse(l)));
+    const tracked: TrackedError[] = [];
+    setErrorTracker((e) => tracked.push(e));
+    runWithLogContext({ requestId: "req-9" }, () => runWithLogContext({ workspaceId: "w1", siteId: "s1" }, () => {}));
+
+    reportRequestError(new Error("boom"), request, context);
+
+    expect(lines[0]).toMatchObject({ requestId: "req-9", workspaceId: "w1", siteId: "s1" });
+    expect(tracked[0].tags).toMatchObject({ workspaceId: "w1", siteId: "s1" });
   });
 
   it("still logs when the error tracker itself fails", () => {

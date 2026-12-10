@@ -10,7 +10,7 @@ Code: `src/observability/log.ts` (logger, context, redaction), `src/observabilit
 |---|---|
 | `time` | ISO 8601 timestamp |
 | `level` | `debug`, `info`, `warn` or `error` |
-| `event` | Stable event name, from the catalogue below |
+| `event` | Stable event name, from the catalogue below. It is the message: events carry data fields, not prose. |
 | `requestId` | The request's id. Taken from an incoming well-formed `x-request-id` header, otherwise generated; returned in the response's `x-request-id` header. Present on everything logged while handling a request. |
 | `workspaceSlug`, `workspaceId`, `artistId`, `siteId`, `staffId` | Who and what the request concerns, where known |
 | `error` | On errors: `{ name, message, stack, digest?, cause? }` |
@@ -36,10 +36,10 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `site.page.served` | info | `path`, `durationMs`, Site tags | A Site Page was rendered |
 | `site.page.not_found` | info | `path`, `durationMs`, Site tags | The Site exists but has no published Page at the path |
 | `site.unknown_host` | info | `host`, `path`, `durationMs` | No Site answers at the host |
-| `admin.form.handled` | info | `method`, `path`, `status`, `durationMs` | An owner form was handled (any outcome) |
+| `admin.form.handled` | info | `method`, `path`, `status`, `durationMs` | An owner form was handled (any outcome; `status` 500 when it threw) |
 | `admin.form.refused` | info | `code` | A form was refused with a `WorkspaceError` code (see `src/admin/workspace-error.ts`) |
 | `admin.sign_in.send`, `admin.sign_in.confirm`, `admin.sign_out` | info | `method`, `path`, `status`, `durationMs` | Sign-in and sign-out requests |
-| `request.failed` | error | `method`, `path`, `host`, `routePath`, `routeType`, `error` | Any error no handler caught |
+| `request.failed` | error | `method`, `path`, `host`, `routePath`, `routeType`, `error`, plus the Workspace, Artist, Site and Staff the request had reached | Any error no handler caught. In the Edge runtime (none used today) only `error.name` is logged. |
 | `error_tracker.failed` | warn | `error` | Sentry itself threw while reporting |
 | `db.query.slow` | warn | `durationMs`, `sql` (text only, never parameters, first 500 characters) | A query took longer than `SLOW_QUERY_MS` |
 
@@ -51,6 +51,10 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `auth.signed_in` | `workspaceSlug`, `staffId` |
 | `auth.sign_in.failed` | `workspaceSlug`, `reason` (`unknown-link`, `link-used-or-expired`) |
 | `auth.signed_out` | `staffId` |
+
+Request context fields (request id, Workspace and so on) are added to domain events too.
+
+Not yet logged, because the features don't exist yet: publishing Pages and Content (#6 onwards adds `page.published` and similar), and request events for admin page views (admin pages still tag their errors with Workspace and Staff).
 | `artist.created`, `artist.renamed`, `artist.removed` | `workspaceId`, `artistId` |
 | `site.created` | `workspaceId`, `artistId`, `siteId`, `subdomain` |
 | `staff.invited` | `workspaceId`, `staffId`, `roles` (Artist id → role) |

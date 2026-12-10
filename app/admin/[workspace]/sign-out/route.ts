@@ -1,4 +1,3 @@
-import { withRequestLog } from "@/observability/request-log";
 import {
   adminPath,
   clearSessionCookie,
@@ -8,6 +7,7 @@ import {
 } from "@/admin/request-context";
 import { endSession } from "@/admin/sign-in";
 import { getDb } from "@/db/client";
+import { withRequestLog } from "@/observability/request-log";
 
 type Context = { params: Promise<{ workspace: string }> };
 

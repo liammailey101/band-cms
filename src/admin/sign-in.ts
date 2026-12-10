@@ -118,10 +118,11 @@ export async function redeemSignInLink(
     await tx
       .insert(staffSessions)
       .values({ staffId: link.staffId, tokenHash: hashToken(sessionToken), expiresAt });
-    log.info("auth.signed_in", { workspaceSlug: input.workspaceSlug, staffId: link.staffId });
-    return { sessionToken, expiresAt };
+    return { sessionToken, expiresAt, staffId: link.staffId };
   });
-  return session;
+  if (!session) return null;
+  log.info("auth.signed_in", { workspaceSlug: input.workspaceSlug, staffId: session.staffId });
+  return { sessionToken: session.sessionToken, expiresAt: session.expiresAt };
 }
 
 /**

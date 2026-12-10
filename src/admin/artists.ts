@@ -109,7 +109,7 @@ export async function createSite(
   const name = requireName(input.name);
   const subdomain = requireSubdomain(input.subdomain);
 
-  return db.transaction(async (tx) => {
+  const site = await db.transaction(async (tx) => {
     const [artist] = await tx
       .select({ id: artists.id })
       .from(artists)
@@ -125,10 +125,9 @@ export async function createSite(
 
     await tx.insert(pages).values({ siteId: site.id, path: "/", title: name, publishedAt: new Date() });
     return site;
-  }).then((site) => {
-    log.info("site.created", { workspaceId, artistId, siteId: site.id, subdomain: site.subdomain });
-    return site;
   });
+  log.info("site.created", { workspaceId, artistId, siteId: site.id, subdomain: site.subdomain });
+  return site;
 }
 
 /** Where-clause for one Artist of this Workspace; an id that cannot be one is not found. */

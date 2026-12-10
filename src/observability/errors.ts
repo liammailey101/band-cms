@@ -1,4 +1,4 @@
-import { describeError, log } from "./log";
+import { contextOfRequest, describeError, log, sanitizeError } from "./log";
 import { REQUEST_ID_HEADER } from "./request-id";
 
 /** What the error tracker receives: the error and the tags it can be searched by. */
@@ -19,8 +19,9 @@ type FailedRequest = { path: string; method: string; headers: Record<string, str
 type FailedRoute = { routerKind: string; routePath: string; routeType: string };
 
 /**
- * Report an error no handler caught: log it as `request.failed` and hand it to
- * the error tracker. The query string is dropped, as it can hold tokens.
+ * Report an error no handler caught: log it as `request.failed` and hand a
+ * cleaned copy to the error tracker, tagged with what the request had reached
+ * (Workspace, Artist, Site). The query string is dropped, as it can hold tokens.
  */
 export function reportRequestError(error: unknown, request: FailedRequest, route: FailedRoute) {
   if (error && typeof error === "object") {
@@ -28,8 +29,10 @@ export function reportRequestError(error: unknown, request: FailedRequest, route
     reported.add(error);
   }
   const header = (name: string) => [request.headers[name] ?? ""].flat()[0] ?? "";
-  const tags = {
-    requestId: header(REQUEST_ID_HEADER),
+  const requestId = header(REQUEST_ID_HEADER);
+  const tags: Record<string, string> = {
+    ...(requestId ? (contextOfRequest(requestId) as Record<string, string>) : {}),
+    requestId,
     method: request.method,
     path: request.path.split("?")[0],
     host: header("host"),
@@ -39,7 +42,7 @@ export function reportRequestError(error: unknown, request: FailedRequest, route
   log.error("request.failed", error, tags);
   if (!tracker) return;
   try {
-    tracker({ error, tags });
+    tracker({ error: sanitizeError(error), tags });
   } catch (trackerError) {
     log.warn("error_tracker.failed", { error: describeError(trackerError) });
   }

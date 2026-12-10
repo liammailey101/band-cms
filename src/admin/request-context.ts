@@ -4,8 +4,8 @@ import { NextResponse } from "next/server";
 import { cache } from "react";
 import { getDb } from "../db/client";
 import { adminPath } from "./paths";
-import { addLogContext, log } from "../observability/log";
-import { withRequestLog } from "../observability/request-log";
+import { addLogContext, log, tagRequest } from "../observability/log";
+import { currentRequestId, withRequestLog } from "../observability/request-log";
 import { WorkspaceError } from "./workspace-error";
 import { findSignedInStaff, findWorkspaceBySlug } from "./sign-in";
 
@@ -78,6 +78,12 @@ export const requireStaff = cache(async (workspaceSlug: string) => {
   const sessionToken = await sessionTokenFromCookie();
   const signedIn = await findSignedInStaff(getDb(), { workspaceSlug, sessionToken });
   if (!signedIn) redirect(adminPath(workspaceSlug, "/sign-in"));
+  tagRequest({
+    requestId: await currentRequestId(),
+    workspaceSlug,
+    workspaceId: signedIn.workspace.id,
+    staffId: signedIn.staff.id,
+  });
   return signedIn;
 });
 

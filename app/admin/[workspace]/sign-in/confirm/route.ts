@@ -1,7 +1,7 @@
-import { withRequestLog } from "@/observability/request-log";
 import { adminPath, isCrossSitePost, seeOther, setSessionCookie } from "@/admin/request-context";
 import { redeemSignInLink } from "@/admin/sign-in";
 import { getDb } from "@/db/client";
+import { withRequestLog } from "@/observability/request-log";
 
 type Context = { params: Promise<{ workspace: string }> };
 

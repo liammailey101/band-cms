@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { getDb } from "../db/client";
 import { log, runWithLogContext } from "../observability/log";
-import { REQUEST_ID_HEADER } from "../observability/request-id";
+import { currentRequestId } from "../observability/request-log";
 import { platformDomain } from "../routing/platform-domain";
 import { loadPublishedPage } from "./load-page";
 import { resolveSiteByHost } from "./resolve-site";
@@ -15,7 +15,7 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined)
   const started = performance.now();
   const durationMs = () => Math.round(performance.now() - started);
 
-  return runWithLogContext({ requestId: requestHeaders.get(REQUEST_ID_HEADER) ?? undefined }, async () => {
+  return runWithLogContext({ requestId: await currentRequestId() }, async () => {
     const db = getDb();
     const site = await resolveSiteByHost(db, host, platformDomain());
     if (!site) {

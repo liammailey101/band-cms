@@ -1,5 +1,6 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { AsyncResource } from "node:async_hooks";
 import path from "node:path";
 import { Pool, type PoolClient } from "pg";
 import { log } from "../observability/log";
@@ -12,25 +13,40 @@ const DEFAULT_SLOW_QUERY_MS = 200;
 
 export function createDb(connectionString: string, options: { slowQueryMs?: number } = {}) {
   const pool = new Pool({ connectionString });
-  const slowQueryMs = options.slowQueryMs ?? (Number(process.env.SLOW_QUERY_MS) || DEFAULT_SLOW_QUERY_MS);
-  // Every query, in a transaction or not, runs on a pooled client: time them all there.
-  pool.on("connect", (client) => timeQueries(client, slowQueryMs));
+  const fromEnv = Number.parseInt(process.env.SLOW_QUERY_MS ?? "", 10);
+  const slowQueryMs = options.slowQueryMs ?? (Number.isNaN(fromEnv) ? DEFAULT_SLOW_QUERY_MS : fromEnv);
+  // Time queries where the caller makes them, so slow-query events carry the caller's request context:
+  // Pool.query for single queries, and clients checked out for transactions.
+  pool.query = timed(pool.query.bind(pool), slowQueryMs) as typeof pool.query;
+  const connect = pool.connect.bind(pool) as (...args: unknown[]) => unknown;
+  (pool as { connect: unknown }).connect = (...args: unknown[]) => {
+    const result = connect(...args);
+    if (args.length > 0 || !(result instanceof Promise)) return result; // Pool.query's own checkout
+    return result.then((client: PoolClient) => {
+      if (!timedClients.has(client)) {
+        timedClients.add(client);
+        client.query = timed(client.query.bind(client), slowQueryMs) as typeof client.query;
+      }
+      return client;
+    });
+  };
   return drizzle(pool, { schema });
 }
 
-/** Log any query on this client slower than `slowQueryMs`, with its SQL text but never its parameters. */
-function timeQueries(client: PoolClient, slowQueryMs: number) {
-  const query = client.query.bind(client) as (...args: unknown[]) => unknown;
-  (client as { query: unknown }).query = (...args: unknown[]) => {
+const timedClients = new WeakSet<PoolClient>();
+
+/** Wrap a pg `query` function to log any query slower than `slowQueryMs`, with its SQL text but never its parameters. */
+function timed(query: (...args: unknown[]) => unknown, slowQueryMs: number) {
+  return (...args: unknown[]) => {
     const started = performance.now();
-    const done = () => {
+    // Bound to the caller's async context: pg may call back from the connection's own context.
+    const done = AsyncResource.bind(() => {
       const durationMs = Math.round(performance.now() - started);
       if (durationMs < slowQueryMs) return;
       const first = args[0];
       const text = typeof first === "string" ? first : (first as { text?: string } | undefined)?.text;
       log.warn("db.query.slow", { durationMs, sql: String(text ?? "").slice(0, 500) });
-    };
-    // pg calls back when given a callback (as Pool.query does) and returns a promise otherwise.
+    });
     const last = args.length - 1;
     if (typeof args[last] === "function") {
       const callback = args[last] as (...results: unknown[]) => void;

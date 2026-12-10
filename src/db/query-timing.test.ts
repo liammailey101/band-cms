@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../tests/db";
-import { setLogSink } from "../observability/log";
+import { runWithLogContext, setLogSink } from "../observability/log";
 import { createDb } from "./client";
 import { sql } from "drizzle-orm";
 
@@ -32,5 +32,24 @@ describe("query timing", () => {
     await db.$client.end();
 
     expect(lines.map((l) => l.event)).toEqual(["db.query.slow"]);
+  });
+});
+
+describe("query timing context", () => {
+  it("tags a slow query with the request that ran it, not the one that opened the connection", async () => {
+    const lines: Record<string, unknown>[] = [];
+    setLogSink((l) => lines.push(JSON.parse(l)));
+    const db = createDb(testDatabaseUrl(), { slowQueryMs: 50 });
+
+    // Drizzle queries start when awaited, so await inside the context, as request code does.
+    await runWithLogContext({ requestId: "first" }, async () => {
+      await db.execute(sql`select 1`);
+    });
+    await runWithLogContext({ requestId: "second" }, async () => {
+      await db.execute(sql`select pg_sleep(0.1)`);
+    });
+    await db.$client.end();
+
+    expect(lines.map((l) => l.requestId)).toEqual(["second"]);
   });
 });

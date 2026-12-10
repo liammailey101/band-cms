@@ -36,7 +36,22 @@ export async function register() {
 /** Every error no handler caught, from any page, route or proxy. */
 export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
   if (process.env.NEXT_RUNTIME !== "nodejs") {
-    console.error(JSON.stringify({ level: "error", event: "request.failed", routePath: context.routePath }));
+    // The logger needs Node.js; write the same shape by hand, without the stack's details.
+    const requestId = [request.headers["x-request-id"] ?? ""].flat()[0];
+    const name = error instanceof Error ? error.name : "Error";
+    console.error(
+      JSON.stringify({
+        requestId,
+        method: request.method,
+        path: request.path.split("?")[0],
+        routePath: context.routePath,
+        routeType: context.routeType,
+        error: { name },
+        time: new Date().toISOString(),
+        level: "error",
+        event: "request.failed",
+      }),
+    );
     return;
   }
   const { reportRequestError } = await import("@/observability/errors");

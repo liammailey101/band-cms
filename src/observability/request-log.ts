@@ -9,8 +9,8 @@ export async function currentRequestId() {
 
 /**
  * Run a route handler with the request's log context, then log `event` with
- * the response status and how long it took. Errors are left to
- * instrumentation.ts, which reports them with the same request id.
+ * the response status and how long it took (500 when it throws; the error
+ * itself is reported by instrumentation.ts with the same request id).
  */
 export async function withRequestLog(
   event: string,
@@ -19,14 +19,21 @@ export async function withRequestLog(
   handle: () => Promise<Response>,
 ) {
   const started = performance.now();
-  return runWithLogContext({ requestId: await currentRequestId(), ...context }, async () => {
-    const response = await handle();
+  const finished = (status: number) =>
     log.info(event, {
       method: request.method,
       path: new URL(request.url).pathname,
-      status: response.status,
+      status,
       durationMs: Math.round(performance.now() - started),
     });
-    return response;
+  return runWithLogContext({ requestId: await currentRequestId(), ...context }, async () => {
+    try {
+      const response = await handle();
+      finished(response.status);
+      return response;
+    } catch (error) {
+      finished(500);
+      throw error;
+    }
   });
 }

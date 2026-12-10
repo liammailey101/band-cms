@@ -32,15 +32,49 @@ export function setLogSink(next: ((line: string) => void) | null) {
   sink = next;
 }
 
+/**
+ * The latest context seen for each recent request id. Next.js reports
+ * unhandled errors outside the request's async context, so the error report
+ * looks the Workspace, Artist and Site up here by request id.
+ */
+const recentRequests = new Map<string, LogContext>();
+const RECENT_REQUESTS_KEPT = 1000;
+
+function remember(context: LogContext) {
+  if (!context.requestId) return;
+  recentRequests.delete(context.requestId);
+  recentRequests.set(context.requestId, { ...recentRequests.get(context.requestId), ...context });
+  if (recentRequests.size > RECENT_REQUESTS_KEPT) {
+    recentRequests.delete(recentRequests.keys().next().value!);
+  }
+}
+
+/**
+ * Tag a request without running inside its context, for code that renders
+ * rather than handles (admin pages): an error report for it then carries these tags.
+ */
+export function tagRequest(context: LogContext) {
+  remember(context);
+}
+
+/** What the request with this id had been tagged with, as far as is still remembered. */
+export function contextOfRequest(requestId: string): LogContext {
+  return { ...recentRequests.get(requestId) };
+}
+
 /** Run `fn` with this context attached to every event it logs, however deep. */
 export function runWithLogContext<T>(context: LogContext, fn: () => T): T {
-  return contextStore.run({ ...contextStore.getStore(), ...context }, fn);
+  const merged = { ...contextStore.getStore(), ...context };
+  remember(merged);
+  return contextStore.run(merged, fn);
 }
 
 /** Add to the current request's context, e.g. once the Site is known. */
 export function addLogContext(context: LogContext) {
   const store = contextStore.getStore();
-  if (store) Object.assign(store, context);
+  if (!store) return;
+  Object.assign(store, context);
+  remember(store);
 }
 
 export function currentLogContext(): LogContext {
@@ -89,9 +123,22 @@ export function describeError(error: unknown): Fields {
   return described;
 }
 
-/** Database errors quote the query's parameter values, which may be personal data: keep the SQL, drop the values. */
+/**
+ * Database errors quote the query's parameter values, which may be personal
+ * data: keep the SQL, drop the values (up to the stack trace, as values can
+ * span lines), and scrub email addresses.
+ */
 function withoutQueryParams(text: string) {
-  return text.replace(/\nparams: [^\n]*/g, "\nparams: [redacted]");
+  return text.replace(/\nparams: [\s\S]*?(?=\n\s+at |$)/g, "\nparams: [redacted]").replace(EMAIL, "[email]");
+}
+
+/** A copy of an error safe to send to a third party: same name, cleaned message and stack. */
+export function sanitizeError(error: unknown): Error {
+  if (!(error instanceof Error)) return new Error(withoutQueryParams(String(error)));
+  const copy = new Error(withoutQueryParams(error.message));
+  copy.name = error.name;
+  copy.stack = error.stack && withoutQueryParams(error.stack);
+  return copy;
 }
 
 function scrub(value: unknown, key = ""): unknown {

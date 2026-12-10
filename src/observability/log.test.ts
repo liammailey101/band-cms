@@ -90,6 +90,16 @@ describe("log", () => {
     expect((lines[0].error as { message: string }).message).toContain("Failed query: select * from staff");
   });
 
+  it("drops every parameter value, even ones containing line breaks", () => {
+    const lines = captured();
+    const error = new Error("Failed query: insert into notes values ($1, $2)\nparams: first line\nsecond-secret,third");
+
+    log.error("request.failed", error);
+
+    expect(JSON.stringify(lines)).not.toContain("second-secret");
+    expect((lines[0].error as { stack: string }).stack).toContain("log.test.ts");
+  });
+
   it("does not let fields overwrite the event, level or time", () => {
     const lines = captured();
 
