@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { listArtistsWithSites } from "@/admin/artists";
-import { listVisibleArtists } from "@/admin/permissions";
+import { listVisibleArtists, ROLE_NAMES } from "@/admin/permissions";
 import { workspaceErrorMessage } from "@/admin/workspace-error";
 import { SiteList } from "@/admin/site-list";
 import { adminOrigin, adminPath, requireStaff } from "@/admin/request-context";
@@ -15,8 +15,6 @@ type Props = {
 
 export const metadata: Metadata = { title: "Admin" };
 
-const ROLE_LABEL = { owner: "", designer: " (Designer)", editor: " (Editor)" } as const;
-
 /**
  * Admin home for one Workspace. Owners see every Artist; other Staff see only
  * the Artists they hold a role on.
@@ -25,12 +23,12 @@ export default async function AdminHome({ params, searchParams }: Props) {
   const { workspace: slug } = await params;
   const error = workspaceErrorMessage((await searchParams).error);
   const { staff, workspace } = await requireStaff(slug);
-  const [all, visible] = await Promise.all([
-    listArtistsWithSites(getDb(), workspace.id),
-    listVisibleArtists(getDb(), staff),
-  ]);
-  const roleOn = new Map(visible.map((a) => [a.id, a.role]));
-  const artists = all.filter((a) => roleOn.has(a.id));
+  const all = await listArtistsWithSites(getDb(), workspace.id);
+  // Owners see every Artist; everyone else only those they hold a role on.
+  const roleOn = staff.isOwner
+    ? null
+    : new Map((await listVisibleArtists(getDb(), staff)).map((a) => [a.id, a.role]));
+  const artists = roleOn ? all.filter((a) => roleOn.has(a.id)) : all;
   const origin = adminOrigin(await headers());
 
   return (
@@ -50,7 +48,7 @@ export default async function AdminHome({ params, searchParams }: Props) {
               {staff.isOwner ? (
                 <Link href={adminPath(slug, `/artists/${artist.id}`)}>{artist.name}</Link>
               ) : (
-                `${artist.name}${ROLE_LABEL[roleOn.get(artist.id)!]}`
+                `${artist.name} (${ROLE_NAMES[roleOn!.get(artist.id)!]})`
               )}
               {artist.sites.length > 0 ? <SiteList adminOrigin={origin} sites={artist.sites} /> : null}
             </li>

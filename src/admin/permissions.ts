@@ -5,22 +5,29 @@ import { isUuid } from "./uuid";
 import { WorkspaceError } from "./workspace-error";
 
 /**
- * What Staff may do to one Artist. Content (gigs, news, releases…) is the
- * Editor's; Pages and the Theme are the Designer's. Workspace owners may do
+ * What Staff may do to one Artist. "edit-content" (gigs, news, releases…) is
+ * the Editor's; "edit-design" (Pages and Theme) is the Designer's. Workspace owners may do
  * everything to every Artist in their Workspace.
  */
-export type ArtistAction = "edit-content" | "edit-pages";
+export type ArtistAction = "edit-content" | "edit-design";
 
 const ROLE_ALLOWS: Record<ArtistRole, readonly ArtistAction[]> = {
   editor: ["edit-content"],
-  designer: ["edit-pages"],
+  designer: ["edit-design"],
 };
 
 /** The signed-in Staff member, as far as permissions care. */
 export type Actor = { id: string; workspaceId: string; isOwner: boolean };
 
+/** What each role is called on admin screens. */
+export const ROLE_NAMES: Record<"owner" | ArtistRole, string> = {
+  owner: "Workspace owner",
+  designer: "Designer",
+  editor: "Editor",
+};
+
 /** How this Staff member relates to one Artist: "owner", their role, or null if they cannot see it. */
-async function standingOn(db: Db, actor: Actor, artistId: string): Promise<"owner" | ArtistRole | null> {
+async function accessToArtist(db: Db, actor: Actor, artistId: string): Promise<"owner" | ArtistRole | null> {
   if (!isUuid(artistId)) return null;
   const [found] = await db
     .select({ role: artistRoles.role })
@@ -33,8 +40,8 @@ async function standingOn(db: Db, actor: Actor, artistId: string): Promise<"owne
 
 /** Whether this Staff member may do `action` to the Artist. */
 export async function mayOnArtist(db: Db, actor: Actor, artistId: string, action: ArtistAction) {
-  const standing = await standingOn(db, actor, artistId);
-  return standing === "owner" || (standing !== null && ROLE_ALLOWS[standing].includes(action));
+  const access = await accessToArtist(db, actor, artistId);
+  return access === "owner" || (access !== null && ROLE_ALLOWS[access].includes(action));
 }
 
 /**
@@ -44,9 +51,9 @@ export async function mayOnArtist(db: Db, actor: Actor, artistId: string, action
  * not permitted.
  */
 export async function requireOnArtist(db: Db, actor: Actor, artistId: string, action: ArtistAction) {
-  const standing = await standingOn(db, actor, artistId);
-  if (standing === null) throw new WorkspaceError("artist-not-found");
-  if (standing !== "owner" && !ROLE_ALLOWS[standing].includes(action)) {
+  const access = await accessToArtist(db, actor, artistId);
+  if (access === null) throw new WorkspaceError("artist-not-found");
+  if (access !== "owner" && !ROLE_ALLOWS[access].includes(action)) {
     throw new WorkspaceError("not-permitted");
   }
 }

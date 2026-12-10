@@ -10,7 +10,10 @@ import { WorkspaceError } from "./workspace-error";
 export const INVITATION_LINK_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Roles to set, by Artist id: a role gives or changes it, null takes it away. */
+/**
+ * Roles to set, by Artist id: a role gives or changes it, null takes it away.
+ * Values may come straight from a form; they are checked when applied.
+ */
 export type RoleChanges = Record<string, ArtistRole | null>;
 
 export type StaffMember = {
@@ -52,10 +55,21 @@ export async function listStaff(db: Db, workspaceId: string): Promise<StaffMembe
     .sort((a, b) => Number(b.isOwner) - Number(a.isOwner));
 }
 
-/** One Staff member of the Workspace, or null. */
-export async function findStaffMember(db: Db, workspaceId: string, staffId: string) {
+/** One Staff member of the Workspace with their roles, or null. */
+export async function findStaffMember(db: Db, workspaceId: string, staffId: string): Promise<StaffMember | null> {
   if (!isUuid(staffId)) return null;
-  return (await listStaff(db, workspaceId)).find((s) => s.id === staffId) ?? null;
+  const [person] = await db
+    .select({ id: staff.id, email: staff.email, name: staff.name, isOwner: staff.isOwner })
+    .from(staff)
+    .where(and(eq(staff.id, staffId), eq(staff.workspaceId, workspaceId)));
+  if (!person) return null;
+  const roles = await db
+    .select({ artistId: artistRoles.artistId, artistName: artists.name, role: artistRoles.role })
+    .from(artistRoles)
+    .innerJoin(artists, eq(artistRoles.artistId, artists.id))
+    .where(eq(artistRoles.staffId, person.id))
+    .orderBy(asc(artists.name));
+  return { ...person, roles };
 }
 
 /**
@@ -80,8 +94,10 @@ export async function inviteStaff(
   const email = normaliseEmail(input.email);
   if (!EMAIL_PATTERN.test(email)) throw new WorkspaceError("email-invalid");
   const name = input.name.trim() || email;
+  if (name.length > 200) throw new WorkspaceError("name-too-long");
 
-  const token = await db.transaction(async (tx) => {
+  // Send inside the transaction: if the email cannot be sent, no account is left behind.
+  await db.transaction(async (tx) => {
     const [person] = await tx
       .insert(staff)
       .values({ workspaceId: input.workspace.id, email, name })
@@ -89,15 +105,14 @@ export async function inviteStaff(
       .returning({ id: staff.id });
     if (!person) throw new WorkspaceError("already-staff");
     await applyRoles(tx, input.workspace.id, person.id, input.roles);
-    return createSignInLink(tx, person.id, INVITATION_LINK_LIFETIME_MS, now);
-  });
-
-  await mailer.send({
-    kind: "invitation",
-    to: email,
-    workspaceName: input.workspace.name,
-    invitedByName: input.invitedBy.name,
-    link: signInLinkUrl(input.adminOrigin, input.workspace.slug, token),
+    const token = await createSignInLink(tx, person.id, INVITATION_LINK_LIFETIME_MS, now);
+    await mailer.send({
+      kind: "invitation",
+      to: email,
+      workspaceName: input.workspace.name,
+      invitedByName: input.invitedBy.name,
+      link: signInLinkUrl(input.adminOrigin, input.workspace.slug, token),
+    });
   });
 }
 
@@ -166,7 +181,7 @@ export const ROLE_FIELD_PREFIX = "role:";
  * empty choice takes the role away. Values are checked when applied.
  */
 export function roleChangesFromForm(form: FormData): RoleChanges {
-  const changes: RoleChanges = {};
+  const changes: RoleChanges = Object.create(null);
   for (const [key, value] of form.entries()) {
     if (!key.startsWith(ROLE_FIELD_PREFIX) || typeof value !== "string") continue;
     changes[key.slice(ROLE_FIELD_PREFIX.length)] = value === "" ? null : (value as ArtistRole);

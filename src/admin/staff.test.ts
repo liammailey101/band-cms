@@ -109,6 +109,19 @@ describe("inviting Staff", () => {
     ).not.toBeNull();
   });
 
+  it("leaves no account behind when the invitation cannot be sent, so it can be tried again", async () => {
+    const { workspace, owner } = await givenWorkspaceWithOwner();
+    const failing: Mailer = { send: async () => Promise.reject(new Error("mail down")) };
+    const input = { workspace, invitedBy: owner, email: "dee@example.com", name: "Dee", roles: {}, adminOrigin };
+
+    await expect(inviteStaff(db, failing, input)).rejects.toThrow("mail down");
+    expect((await listStaff(db, workspace.id)).map((s) => s.email)).not.toContain("dee@example.com");
+
+    const { mailer, sent } = recordingMailer();
+    await inviteStaff(db, mailer, input);
+    expect(sent).toHaveLength(1);
+  });
+
   it("refuses someone who already has a Staff account in this Workspace", async () => {
     const { workspace, owner } = await givenWorkspaceWithOwner();
     const { mailer, sent } = recordingMailer();
@@ -272,6 +285,20 @@ describe("roleChangesFromForm", () => {
     form.set("role:a3", "editor");
     form.set("name", "ignored");
 
-    expect(roleChangesFromForm(form)).toEqual({ a1: "designer", a2: null, a3: "editor" });
+    expect({ ...roleChangesFromForm(form) }).toEqual({ a1: "designer", a2: null, a3: "editor" });
+  });
+
+  it("keeps a field named after an object built-in as an ordinary Artist id, which is then refused", async () => {
+    const { workspace } = await givenWorkspaceWithOwner();
+    const dee = await givenStaff(db, { workspaceId: workspace.id, email: "dee@example.com" });
+    const form = new FormData();
+    form.set("role:__proto__", "editor");
+
+    const changes = roleChangesFromForm(form);
+
+    expect(Object.keys(changes)).toEqual(["__proto__"]);
+    await expect(setStaffRoles(db, workspace.id, dee.id, changes)).rejects.toMatchObject({
+      code: "artist-not-found",
+    });
   });
 });

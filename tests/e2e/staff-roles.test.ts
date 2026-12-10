@@ -40,6 +40,10 @@ describe("inviting Staff with per-Artist roles", () => {
       cookie: editorCookie,
     });
     expect(sneaky.status).toBe(403);
+    for (const path of ["/midnight-mango/staff/invite", `/midnight-mango/staff/${undertonesId}/roles`]) {
+      const refused = await send(adminHost, path, { form: { email: "x@example.com" }, cookie: editorCookie });
+      expect(refused.status).toBe(403);
+    }
 
     // The owner removes them, which signs them out.
     const listed = await send(adminHost, "/midnight-mango/staff", { cookie: ownerCookie });

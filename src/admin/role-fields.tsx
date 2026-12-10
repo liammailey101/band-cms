@@ -1,4 +1,5 @@
 import type { ArtistRole } from "../db/schema";
+import { ROLE_NAMES } from "./permissions";
 import { ROLE_FIELD_PREFIX } from "./staff";
 
 type Props = {
@@ -22,8 +23,8 @@ export function RoleFields({ artists, current = [] }: Props) {
                 defaultValue={current.find((r) => r.artistId === artist.id)?.role ?? ""}
               >
                 <option value="">No access</option>
-                <option value="designer">Designer (Pages and Theme)</option>
-                <option value="editor">Editor (Content)</option>
+                <option value="designer">{`${ROLE_NAMES.designer} (Pages and Theme)`}</option>
+                <option value="editor">{`${ROLE_NAMES.editor} (Content)`}</option>
               </select>
             </td>
           </tr>

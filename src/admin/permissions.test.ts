@@ -27,13 +27,13 @@ async function givenTeam() {
 describe("what each role may do on an Artist", () => {
   it.each<[string, ArtistAction, boolean]>([
     ["owner", "edit-content", true],
-    ["owner", "edit-pages", true],
-    ["designer", "edit-pages", true],
+    ["owner", "edit-design", true],
+    ["designer", "edit-design", true],
     ["designer", "edit-content", false],
     ["editor", "edit-content", true],
-    ["editor", "edit-pages", false],
+    ["editor", "edit-design", false],
     ["nobody", "edit-content", false],
-    ["nobody", "edit-pages", false],
+    ["nobody", "edit-design", false],
   ])("%s → %s on The Undertones: %s", async (who, action, allowed) => {
     const team = await givenTeam();
     const staff = team[who as "owner" | "designer" | "editor" | "nobody"];
@@ -44,8 +44,8 @@ describe("what each role may do on an Artist", () => {
   it("applies roles per Artist: an Editor of one may be the Designer of another", async () => {
     const { editor, undertones, ash } = await givenTeam();
 
-    expect(await mayOnArtist(db, editor, undertones.id, "edit-pages")).toBe(false);
-    expect(await mayOnArtist(db, editor, ash.id, "edit-pages")).toBe(true);
+    expect(await mayOnArtist(db, editor, undertones.id, "edit-design")).toBe(false);
+    expect(await mayOnArtist(db, editor, ash.id, "edit-design")).toBe(true);
   });
 
   it("gives an owner nothing on another Workspace's Artist", async () => {
@@ -63,11 +63,11 @@ describe("what each role may do on an Artist", () => {
   it("requireOnArtist refuses with not-permitted for a visible Artist and not-found for an invisible one", async () => {
     const { designer, undertones, ash } = await givenTeam();
 
-    await expect(requireOnArtist(db, designer, undertones.id, "edit-pages")).resolves.toBeUndefined();
+    await expect(requireOnArtist(db, designer, undertones.id, "edit-design")).resolves.toBeUndefined();
     await expect(requireOnArtist(db, designer, undertones.id, "edit-content")).rejects.toMatchObject({
       code: "not-permitted",
     });
-    await expect(requireOnArtist(db, designer, ash.id, "edit-pages")).rejects.toMatchObject({
+    await expect(requireOnArtist(db, designer, ash.id, "edit-design")).rejects.toMatchObject({
       code: "artist-not-found",
     });
   });

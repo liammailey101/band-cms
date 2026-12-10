@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { listArtistsWithSites } from "@/admin/artists";
+import { ROLE_NAMES } from "@/admin/permissions";
 import { adminPath, requireOwner } from "@/admin/request-context";
 import { RoleFields } from "@/admin/role-fields";
 import { listStaff } from "@/admin/staff";
@@ -13,8 +14,6 @@ type Props = {
 };
 
 export const metadata: Metadata = { title: "Staff" };
-
-const ROLE_LABEL = { designer: "Designer", editor: "Editor" } as const;
 
 /** Everyone in the Workspace and their roles; invite someone new. Workspace owners only. */
 export default async function StaffPage({ params, searchParams }: Props) {
@@ -44,7 +43,7 @@ export default async function StaffPage({ params, searchParams }: Props) {
                 <Link href={adminPath(slug, `/staff/${person.id}`)}>{person.name}</Link>
                 {` (${person.email}): `}
                 {person.roles.length > 0
-                  ? person.roles.map((r) => `${ROLE_LABEL[r.role]} of ${r.artistName}`).join(", ")
+                  ? person.roles.map((r) => `${ROLE_NAMES[r.role]} of ${r.artistName}`).join(", ")
                   : "no Artists yet"}
               </>
             )}
