@@ -39,7 +39,7 @@ describe("mailing list sign-up", () => {
     expect((await signUp({ email: "fan@example.com" })).headers.location).toBe("/news?mailing=unavailable");
     expect((await signUp({ email: "not an address" })).headers.location).toBe("/news?mailing=invalid");
     // A bot filling the hidden box is told it worked, and nothing is sent.
-    expect((await signUp({ email: "bot@example.com", website: "spam" })).headers.location).toBe("/news?mailing=sent");
+    expect((await signUp({ email: "bot@example.com", bc_leave_empty: "spam" })).headers.location).toBe("/news?mailing=sent");
     expect((await signUp({ email: "fan@example.com" }, { origin: "https://evil.example" })).status).toBe(403);
   });
 });

@@ -1,8 +1,9 @@
-import { eq } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, eq, gt, lt, sql } from "drizzle-orm";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
-import { artists, mailingListProvider, mailingLists, type MailingListProvider } from "../db/schema";
+import { artists, mailingListProvider, mailingLists, mailingSignUpAttempts, type MailingListProvider } from "../db/schema";
 import { isEmailAddress } from "../fans/fan-sign-in";
 import { log } from "../observability/log";
 import { decryptSecret, encryptSecret } from "../security/secrets";
@@ -15,11 +16,32 @@ import { PROVIDERS, ProviderError, type Fetch, type MailingList } from "./provid
  * hold the key or a visitor's address.
  */
 
-type Options = { fetch?: Fetch };
+type Options = { fetch?: Fetch; now?: Date };
+
+/** Sign-ups one address may make to one Artist's list in an hour. */
+export const SIGN_UPS_PER_ADDRESS_PER_HOUR = 3;
+
+/** Count a sign-up attempt for this address, by its hash only; false once it has had its share this hour. */
+async function takeAttempt(db: Db, artistId: string, email: string, now: Date) {
+  const emailHash = createHash("sha256").update(email.toLowerCase()).digest("hex");
+  const since = new Date(now.getTime() - 60 * 60 * 1000);
+  return db.transaction(async (tx) => {
+    // One at a time per address, so parallel posts can't all slip under the limit.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`mailing:${artistId}:${emailHash}`}))`);
+    await tx.delete(mailingSignUpAttempts).where(lt(mailingSignUpAttempts.createdAt, new Date(now.getTime() - 24 * 60 * 60 * 1000)));
+    const [{ count }] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(mailingSignUpAttempts)
+      .where(and(eq(mailingSignUpAttempts.artistId, artistId), eq(mailingSignUpAttempts.emailHash, emailHash), gt(mailingSignUpAttempts.createdAt, since)));
+    if (count >= SIGN_UPS_PER_ADDRESS_PER_HOUR) return false;
+    await tx.insert(mailingSignUpAttempts).values({ artistId, emailHash, createdAt: now });
+    return true;
+  });
+}
 const fetcherOf = (options: Options) => options.fetch ?? fetch;
 
 /** What a visitor's sign-up came to, as the Component tells them. */
-export const SIGN_UP_OUTCOMES = ["sent", "invalid", "refused", "unavailable"] as const;
+export const SIGN_UP_OUTCOMES = ["sent", "invalid", "refused", "unsubscribed", "unavailable", "limited"] as const;
 export type SignUpOutcome = (typeof SIGN_UP_OUTCOMES)[number];
 
 export type MailingConnection = { provider: MailingListProvider; listId: string | null; listName: string | null };
@@ -29,10 +51,13 @@ async function connectionRow(db: Pick<Db, "select">, artistId: string) {
   return row ?? null;
 }
 
-function keyOf(row: { apiKeyEncrypted: string }) {
+function keyOf(row: { artistId: string; provider: MailingListProvider; apiKeyEncrypted: string }) {
   const key = decryptSecret(row.apiKeyEncrypted);
-  // Saved under another SECRETS_KEY: the connection must be made again.
-  if (key === null) throw new WorkspaceError("mailing-key-invalid");
+  if (key === null) {
+    // Saved under another SECRETS_KEY: the connection must be made again.
+    log.error("mailing_list.key_unreadable", new Error("API key could not be decrypted"), { artistId: row.artistId, provider: row.provider });
+    throw new WorkspaceError("mailing-key-invalid");
+  }
   return key;
 }
 
@@ -64,7 +89,7 @@ export async function mailingListForStaff(db: Db, actor: Actor, artistId: string
 export async function connectMailingList(db: Db, actor: Actor, artistId: string, form: FormData, options: Options = {}) {
   await requireOnArtist(db, actor, artistId, "manage-mailing-list");
   const provider = mailingListProvider.enumValues.find((value) => value === form.get("provider"));
-  if (!provider) throw new WorkspaceError("mailing-key-invalid", "provider");
+  if (!provider) throw new WorkspaceError("mailing-provider-invalid", "provider");
   const key = String(form.get("apiKey") ?? "").trim();
   if (!PROVIDERS[provider].keyLooksRight(key)) throw new WorkspaceError("mailing-key-invalid", "apiKey");
   const lists = await listsOrRefusal(provider, key, fetcherOf(options), artistId).catch((error: unknown) => {
@@ -111,6 +136,11 @@ export async function signUpToMailingList(db: Db, site: { id: string; artistId: 
     log.warn("mailing_list.signup_failed", { ...fields, reason: "not-connected", status: null, detail: "" });
     return "unavailable";
   }
+  // Each sign-up makes the service email the address: cap how often one address can be sent to, so nobody can flood someone's inbox.
+  if (!(await takeAttempt(db, site.artistId, email, options.now ?? new Date()))) {
+    log.info("mailing_list.signup_failed", { ...fields, reason: "limited", status: null, detail: "" });
+    return "limited";
+  }
   const key = decryptSecret(row.apiKeyEncrypted);
   if (key === null) {
     log.error("mailing_list.signup_failed", new Error("API key could not be decrypted"), { ...fields, reason: "key-unreadable" });
@@ -122,8 +152,8 @@ export async function signUpToMailingList(db: Db, site: { id: string; artistId: 
     return "sent";
   }
   const logged = { ...fields, reason: result.reason, status: result.status, detail: result.detail };
-  // A refused address is the visitor's; an unavailable service needs Staff to look.
-  if (result.reason === "refused") log.info("mailing_list.signup_failed", logged);
+  // A refused or unsubscribed address is the visitor's; an unavailable service needs Staff to look.
+  if (result.reason !== "unavailable") log.info("mailing_list.signup_failed", logged);
   else log.warn("mailing_list.signup_failed", logged);
   return result.reason;
 }

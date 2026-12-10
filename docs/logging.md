@@ -97,8 +97,9 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `mailing_list.list_chosen` | `artistId`, `provider`, `staffId`, `listId` |
 | `mailing_list.disconnected` | `artistId`, `provider`, `staffId` |
 | `mailing_list.lists_failed` (warn) | `artistId`, `provider`, `reason` (`key-invalid`, `unavailable`), `status` (the service's HTTP status, or null when it didn't answer), `detail` (its error title) |
+| `mailing_list.key_unreadable` (error) | `artistId`, `provider`: the stored API key can't be decrypted (saved under another `SECRETS_KEY`); Staff must connect again |
 | `mailing_list.signed_up` | `artistId`, `siteId`, `provider`. Never the visitor's address. |
-| `mailing_list.signup_failed` (info when the service refused the address, warn when it or the connection failed, error when the key can't be decrypted) | `artistId`, `siteId`, `provider`, `reason` (`refused`, `unavailable`, `not-connected`, `key-unreadable`), `status`, `detail` (the service's error title, or the network error's name). Never the address. |
+| `mailing_list.signup_failed` (info when the service refused the address, it had unsubscribed before, or it hit the limit; warn when it or the connection failed, error when the key can't be decrypted) | `artistId`, `siteId`, `provider`, `reason` (`refused`, `unsubscribed`, `limited` (one address, three an hour), `unavailable`, `not-connected`, `key-unreadable`), `status`, `detail` (the service's error title, or the network error's name). Never the address. |
 | `mailing_list.signup_ignored` | `siteId`, `artistId`, `reason` (`honeypot`: a bot filled the hidden box) |
 | `secrets.dev_key` (warn) | `SECRETS_KEY` is not set, so local development's fixed key encrypts stored API keys |
 | `site.consent.chosen` | `siteId`, `artistId`, `choice` (`all` or `essential`). Never anything about the visitor. |

@@ -11,12 +11,13 @@ import type { MailingListProvider } from "../db/schema";
 export type MailingList = { id: string; name: string };
 
 /**
- * How a sign-up went: "refused" when the service won't take the address
- * (it looks fake, or its owner unsubscribed and must sign up through the
- * service itself); "unavailable" when the service failed or the connection
- * no longer works (a revoked key, a deleted list).
+ * How a sign-up went: "refused" when the service won't take the address (it
+ * looks fake); "unsubscribed" when its owner left the list before, so only
+ * the service's own sign-up can bring them back; "unavailable" when the
+ * service failed or the connection or list is set up so nobody can join (a
+ * revoked key, a deleted list, a required field we don't send).
  */
-export type SignUpResult = { ok: true } | { ok: false; reason: "refused" | "unavailable"; status: number | null; detail: string };
+export type SignUpResult = { ok: true } | { ok: false; reason: "refused" | "unsubscribed" | "unavailable"; status: number | null; detail: string };
 
 /** A service call that could not list: the key is wrong, or the service failed. */
 export class ProviderError extends Error {
@@ -33,6 +34,10 @@ export type Fetch = typeof fetch;
 
 type Provider = {
   name: string;
+  /** What the service calls a list, as Staff pick one: "audience", "form". */
+  listNoun: string;
+  /** For Staff: how sign-ups are confirmed. */
+  confirmHint: string;
   /** Whether a pasted key looks like this service's, before calling it. */
   keyLooksRight(key: string): boolean;
   lists(key: string, fetcher: Fetch): Promise<MailingList[]>;
@@ -72,6 +77,8 @@ const MAILCHIMP_KEY = /^[0-9a-f]{32}-([a-z]+\d+)$/;
 
 const mailchimp: Provider = {
   name: "Mailchimp",
+  listNoun: "audience",
+  confirmHint: "New sign-ups get an email from Mailchimp asking them to confirm.",
   keyLooksRight: (key) => MAILCHIMP_KEY.test(key),
   async lists(key, fetcher) {
     const dc = MAILCHIMP_KEY.exec(key)?.[1];
@@ -92,10 +99,21 @@ const mailchimp: Provider = {
       headers: { ...mailchimpHeaders(key), "content-type": "application/json" },
       body: JSON.stringify({ email_address: email, status_if_new: "pending" }),
     });
-    if (result.ok) return { ok: true };
+    const member = result.body as { status?: unknown; title?: unknown; detail?: unknown } | null;
+    if (result.ok) {
+      // Mailchimp leaves someone who unsubscribed (or bounced) as they are: they haven't joined.
+      if (member?.status === "unsubscribed" || member?.status === "cleaned") return { ok: false, reason: "unsubscribed", status: result.status, detail: `member ${member.status}` };
+      return { ok: true };
+    }
     const detail = detailOf(result);
-    // 400: Mailchimp won't take this address (looks fake, unsubscribed or forgotten). Anything else is on the connection or Mailchimp.
-    return { ok: false, reason: result.status === 400 ? "refused" : "unavailable", status: result.status, detail };
+    if (result.status === 400) {
+      const why = `${member?.title ?? ""} ${member?.detail ?? ""}`;
+      if (/compliance|forgotten|permanently deleted/i.test(why)) return { ok: false, reason: "unsubscribed", status: 400, detail };
+      // A required field the form doesn't send (such as a first name): nobody can join until Staff change the audience.
+      if (/merge field|required/i.test(why)) return { ok: false, reason: "unavailable", status: 400, detail: `${detail}: ${String(member?.detail ?? "").slice(0, 200)}` };
+      return { ok: false, reason: "refused", status: 400, detail };
+    }
+    return { ok: false, reason: "unavailable", status: result.status, detail };
   },
 };
 
@@ -107,6 +125,8 @@ const kitHeaders = (key: string) => ({ "x-kit-api-key": key, accept: "applicatio
 
 const kit: Provider = {
   name: "Kit",
+  listNoun: "form",
+  confirmHint: "Sign-ups are added to this form, and get its confirmation email if it uses double opt-in (in Kit: the form's Incentive settings).",
   keyLooksRight: (key) => /^[A-Za-z0-9_-]{16,200}$/.test(key),
   async lists(key, fetcher) {
     const result = await call(fetcher, "https://api.kit.com/v4/forms?per_page=1000", { headers: kitHeaders(key) });
@@ -116,8 +136,13 @@ const kit: Provider = {
     return forms.map((form) => ({ id: String(form.id), name: String(form.name) }));
   },
   async signUp(key, listId, email, fetcher) {
-    // Kit adds to a form only someone who is already a subscriber: create (or find) them first. The form's own settings decide on confirming by email.
-    const created = await call(fetcher, "https://api.kit.com/v4/subscribers", { method: "POST", headers: kitHeaders(key), body: JSON.stringify({ email_address: email }) });
+    // Kit adds to a form only someone who is already a subscriber: create them first, inactive until they confirm through
+    // the form's double opt-in email. Someone already in the account keeps their state (Kit's create only updates names).
+    const created = await call(fetcher, "https://api.kit.com/v4/subscribers", {
+      method: "POST",
+      headers: kitHeaders(key),
+      body: JSON.stringify({ email_address: email, state: "inactive" }),
+    });
     const failed = (result: CallResult): SignUpResult => ({
       ok: false,
       // 422 on creating: Kit won't take the address.
@@ -132,7 +157,7 @@ const kit: Provider = {
       body: JSON.stringify({ email_address: email }),
     });
     // 422 here is the form (archived or deleted), not the address.
-    if (!added.ok) return { ok: false, reason: "unavailable", status: added.status, detail: detailOf(added) };
+    if (!added.ok) return { ok: false, reason: "unavailable", status: added.status, detail: `adding to form: ${detailOf(added)}` };
     return { ok: true };
   },
 };

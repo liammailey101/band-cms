@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     if (!site) return new Response("Not found", { status: 404 });
     const form = await request.formData();
     const returnPath = String(form.get("returnPath") ?? "/");
-    if (String(form.get("website") ?? "") !== "") {
+    if (String(form.get("bc_leave_empty") ?? "") !== "") {
       // The hidden box was filled in: a bot. Look like success, send nothing.
       log.info("mailing_list.signup_ignored", { siteId: site.id, artistId: site.artistId, reason: "honeypot" });
       return seeOther(backWith(returnPath, "sent"));

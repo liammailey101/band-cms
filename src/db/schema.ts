@@ -936,3 +936,17 @@ export const mailingLists = pgTable("mailing_lists", {
   connectedBy: uuid("connected_by").references(() => staff.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Recent mailing list sign-ups, by a hash of the address only, to cap how often one address is emailed (src/mailing/mailing-lists.ts). Kept a day. */
+export const mailingSignUpAttempts = pgTable(
+  "mailing_sign_up_attempts",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    emailHash: text("email_hash").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("mailing_sign_up_attempts_lookup").on(t.artistId, t.emailHash, t.createdAt)],
+);

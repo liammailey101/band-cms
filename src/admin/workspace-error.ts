@@ -30,6 +30,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "email-invalid": "Enter a valid email address.",
   "mailing-key-invalid": "That API key didn't work. Check you copied all of it, from the right account.",
   "mailing-service-unavailable": "The mailing list service didn't answer. Try again in a few minutes.",
+  "mailing-provider-invalid": "Choose Mailchimp or Kit.",
   "mailing-not-connected": "Connect a Mailchimp or Kit account first.",
   "mailing-list-not-found": "That list isn't in the connected account any more. Pick another.",
   "legal-too-long": "That is too long: the name can be up to 200 characters, the email 320, the postal address 500 and other services 2,000.",

@@ -33,6 +33,7 @@ export default async function MailingListScreen({ params, searchParams }: Props)
   const { artist, connection, lists, listsError } = await mailingListForStaff(getDb(), staff, artistId).catch(notFoundOnRefusal);
   const base = adminPath(slug, `/artists/${artist.id}/mailing-list`);
   const listsProblem = workspaceErrorMessage(listsError ?? undefined);
+  const provider = connection ? PROVIDERS[connection.provider] : null;
 
   return (
     <>
@@ -46,7 +47,7 @@ export default async function MailingListScreen({ params, searchParams }: Props)
 
       <div className="grid gap-6">
         {connection ? (
-          <SectionCard title={`Connected to ${PROVIDERS[connection.provider].name}`}>
+          <SectionCard title={`Connected to ${provider!.name}`}>
             <p className="text-sm text-muted-foreground">
               {connection.listName ? `Sign-ups go to ${connection.listName}.` : "No list picked yet, so sign-up forms are hidden on the Sites."}
             </p>
@@ -60,10 +61,10 @@ export default async function MailingListScreen({ params, searchParams }: Props)
                 <SelectField
                   id="mailing-listId"
                   name="listId"
-                  label={connection.provider === "mailchimp" ? "Audience" : "Form"}
+                  label={provider!.listNoun[0].toUpperCase() + provider!.listNoun.slice(1)}
                   options={lists.map((list) => ({ value: list.id, label: list.name }))}
                   defaultValue={connection.listId ?? undefined}
-                  hint={connection.provider === "kit" ? "Kit adds sign-ups to this form, and its own settings decide whether they confirm by email." : "New sign-ups get an email from Mailchimp asking them to confirm."}
+                  hint={provider!.confirmHint}
                   error={errorOn("listId")}
                 />
                 <Button type="submit" className="justify-self-start">
@@ -71,7 +72,7 @@ export default async function MailingListScreen({ params, searchParams }: Props)
                 </Button>
               </form>
             ) : !listsProblem ? (
-              <p className="text-sm">{`This ${PROVIDERS[connection.provider].name} account has no ${connection.provider === "mailchimp" ? "audiences" : "forms"} yet. Make one there, then reload this page.`}</p>
+              <p className="text-sm">{`This ${provider!.name} account has no ${provider!.listNoun}s yet. Make one there, then reload this page.`}</p>
             ) : null}
             <form method="post" action={`${base}/disconnect`}>
               <Button type="submit" variant="destructive-outline">
@@ -87,10 +88,7 @@ export default async function MailingListScreen({ params, searchParams }: Props)
               id="mailing-provider"
               name="provider"
               label="Service"
-              options={[
-                { value: "mailchimp", label: "Mailchimp" },
-                { value: "kit", label: "Kit (ConvertKit)" },
-              ]}
+              options={Object.entries(PROVIDERS).map(([value, service]) => ({ value, label: service.name }))}
               defaultValue={connection?.provider}
               error={errorOn("provider")}
             />

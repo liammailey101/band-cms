@@ -15,7 +15,7 @@ describe("Mailing list sign-up Component", () => {
     expect(html).toContain('action="/_mailing-list"');
     expect(html).toMatch(/<label for="(c-mailing-list-[0-9a-f]{8})-email" class="c-mailing-list__label">Email address<\/label>/);
     expect(html).toContain('autoComplete="email"');
-    expect(html.match(/<input[^>]*name="website"[^>]*>/)?.[0]).toMatch(/tabindex="-1"/i);
+    expect(html.match(/<input[^>]*name="bc_leave_empty"[^>]*>/)?.[0]).toMatch(/tabindex="-1"/i);
     expect(html).toContain('href="/privacy"');
     expect(html).toContain('name="returnPath" value="/news/page/2"');
     expect(html).toContain(">Sign up</button>");

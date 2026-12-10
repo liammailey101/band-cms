@@ -128,7 +128,7 @@ describe("signing visitors up", () => {
   });
 
   it("turns the service's errors into kind outcomes, and logs them without the address", async () => {
-    const refused = await connected("mailchimp", () => ({ status: 400, body: { title: "Member In Compliance State" } }));
+    const refused = await connected("mailchimp", () => ({ status: 400, body: { title: "Invalid Resource", detail: "fan@example.com looks fake or invalid, please enter a real email address." } }));
     const logs = captureLogs();
     try {
       expect(await signUpToMailingList(db, refused.site, "fan@example.com", { fetch: refused.service.fetcher })).toBe("refused");
@@ -143,11 +143,36 @@ describe("signing visitors up", () => {
     expect(refused.service.calls).toHaveLength(1);
     const failures = logs.events().filter((event) => event.event === "mailing_list.signup_failed");
     expect(failures).toEqual([
-      expect.objectContaining({ level: "info", reason: "refused", status: 400, detail: "Member In Compliance State" }),
+      expect.objectContaining({ level: "info", reason: "refused", status: 400, detail: "Invalid Resource" }),
       expect.objectContaining({ level: "warn", reason: "unavailable", status: null, detail: "TypeError" }),
       expect.objectContaining({ level: "warn", reason: "unavailable", status: 404, detail: "Resource Not Found" }),
     ]);
     expect(logs.text()).not.toContain("fan@example.com");
+  });
+
+  it("tells someone who unsubscribed before that only the service can bring them back, and flags a list nobody can join", async () => {
+    const left = await connected("mailchimp", () => ({ status: 200, body: { status: "unsubscribed" } }));
+    expect(await signUpToMailingList(db, left.site, "fan@example.com", { fetch: left.service.fetcher })).toBe("unsubscribed");
+    const compliance = await connected("mailchimp", () => ({ status: 400, body: { title: "Member In Compliance State", detail: "fan@example.com is already a list member in compliance state" } }));
+    expect(await signUpToMailingList(db, compliance.site, "fan@example.com", { fetch: compliance.service.fetcher })).toBe("unsubscribed");
+    const required = await connected("mailchimp", () => ({ status: 400, body: { title: "Invalid Resource", detail: "Your merge fields were invalid. FNAME: Please enter a value" } }));
+    const logs = captureLogs();
+    try {
+      expect(await signUpToMailingList(db, required.site, "fan@example.com", { fetch: required.service.fetcher })).toBe("unavailable");
+    } finally {
+      logs.stop();
+    }
+    expect(logs.events()).toContainEqual(expect.objectContaining({ event: "mailing_list.signup_failed", level: "warn", reason: "unavailable", status: 400 }));
+  });
+
+  it("emails one address at most three times an hour, so nobody can flood someone's inbox", async () => {
+    const { site, service } = await connected("mailchimp", () => ({ status: 200, body: { status: "pending" } }));
+    const now = new Date("2026-12-10T12:00:00Z");
+    for (let i = 0; i < 3; i++) expect(await signUpToMailingList(db, site, "Fan@example.com", { fetch: service.fetcher, now })).toBe("sent");
+    expect(await signUpToMailingList(db, site, "fan@example.com", { fetch: service.fetcher, now })).toBe("limited");
+    expect(service.calls).toHaveLength(3);
+    expect(await signUpToMailingList(db, site, "other@example.com", { fetch: service.fetcher, now })).toBe("sent");
+    expect(await signUpToMailingList(db, site, "fan@example.com", { fetch: service.fetcher, now: new Date("2026-12-10T13:01:00Z") })).toBe("sent");
   });
 
   it("creates the Kit subscriber, then adds them to the form", async () => {
@@ -157,6 +182,8 @@ describe("signing visitors up", () => {
       ["POST", "https://api.kit.com/v4/subscribers", KIT_KEY],
       ["POST", "https://api.kit.com/v4/forms/41/subscribers", KIT_KEY],
     ]);
+    // Inactive until they confirm through the form's double opt-in email.
+    expect(service.calls[0].body).toEqual({ email_address: "fan@example.com", state: "inactive" });
     expect(service.calls[1].body).toEqual({ email_address: "fan@example.com" });
 
     const archived = await connected("kit", (call) => (call.url.includes("/forms/") ? { status: 422, body: { errors: ["Form is archived"] } } : { status: 201, body: {} }));

@@ -41,8 +41,10 @@ export function encryptSecret(plain: string) {
 export function decryptSecret(stored: string): string | null {
   const [version, iv, tag, data] = stored.split(":");
   if (version !== "v1" || !iv || !tag || data === undefined) return null;
+  // A missing or malformed SECRETS_KEY throws: a setup mistake, not an unreadable secret.
+  const secretsKey = key();
   try {
-    const decipher = createDecipheriv("aes-256-gcm", key(), Buffer.from(iv, "base64url"));
+    const decipher = createDecipheriv("aes-256-gcm", secretsKey, Buffer.from(iv, "base64url"));
     decipher.setAuthTag(Buffer.from(tag, "base64url"));
     return Buffer.concat([decipher.update(Buffer.from(data, "base64url")), decipher.final()]).toString("utf8");
   } catch {

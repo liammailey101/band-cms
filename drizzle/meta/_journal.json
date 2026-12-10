@@ -162,6 +162,13 @@
       "when": 1796908037079,
       "tag": "0022_mailing_lists",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796908866354,
+      "tag": "0023_mailing_sign_up_attempts",
+      "breakpoints": true
     }
   ]
 }

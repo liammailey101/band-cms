@@ -28,6 +28,8 @@ const MESSAGES: Record<SignUpOutcome, string> = {
   sent: "Thanks for signing up. Check your inbox: you may need to confirm your address by email.",
   invalid: "Enter an email address, such as name@example.com.",
   refused: "Sorry, the mailing list wouldn't accept that address. Check it's right, then try again.",
+  unsubscribed: "That address left this mailing list before, so it can't be added again here. To rejoin, use the sign-up link in one of our past emails, or contact us.",
+  limited: "That address has been sent several sign-up emails already. Check your inbox, or try again in an hour.",
   unavailable: "Sorry, we couldn't sign you up just now. Please try again later.",
 };
 
@@ -83,8 +85,8 @@ export function MailingListSignUp({ heading, intro, buttonLabel, data }: Props &
         </div>
         {/* Left empty by people; bots that fill every box are turned away. */}
         <div className="bc-visually-hidden" aria-hidden="true">
-          <label htmlFor={`${id}-website`}>Leave this empty</label>
-          <input id={`${id}-website`} type="text" name="website" tabIndex={-1} autoComplete="off" />
+          <label htmlFor={`${id}-leave-empty`}>Leave this empty</label>
+          <input id={`${id}-leave-empty`} type="text" name="bc_leave_empty" tabIndex={-1} autoComplete="off" />
         </div>
         <p id={`${id}-privacy`} className="c-mailing-list__privacy">
           We&apos;ll only use your address to send you news, and you can unsubscribe at any time. <a href={LEGAL_PATHS.privacy}>Privacy notice</a>
