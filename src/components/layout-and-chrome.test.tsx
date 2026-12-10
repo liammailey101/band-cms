@@ -1,0 +1,202 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { parseEmbed } from "./embeds";
+import { Embed, Button, HeroBanner } from "./media-blocks";
+import type { MediaLookup } from "./media";
+import { PageView } from "./page-view";
+import { AnnouncementBar, Footer, Header, SocialIconList } from "./site-chrome";
+import { linkTarget, parseLinkLines } from "./site-links";
+
+const text = (t: string) => ({ type: "rich-text", props: { blocks: [{ type: "paragraph", text: t }] } });
+
+describe("layout Components on a Page", () => {
+  it("renders Components inside sections and columns, in their slots", () => {
+    const html = renderToStaticMarkup(
+      <PageView
+        page={{
+          title: "Home",
+          components: [
+            { type: "section", props: { heading: "Tour", background: "surface", width: "wide" } },
+            { type: "columns", props: { count: "2", widths: "equal" }, parent: 0, slot: 0 },
+            { ...text("Right"), parent: 1, slot: 1 },
+            { ...text("Left"), parent: 1, slot: 0 },
+            text("After"),
+          ],
+        }}
+      />,
+    );
+    expect(html).toBe(
+      '<a class="bc-skip-link" href="#main">Skip to content</a><main id="main">' +
+        '<section class="c-section c-section--surface c-section--wide"><div class="c-section__inner"><h2 class="c-section__heading">Tour</h2>' +
+        '<div class="c-columns c-columns--2 c-columns--equal"><div class="c-columns__column"><div class="c-rich-text"><p>Left</p></div></div>' +
+        '<div class="c-columns__column"><div class="c-rich-text"><p>Right</p></div></div></div></div></section>' +
+        '<div class="c-rich-text"><p>After</p></div></main>',
+    );
+  });
+
+  it("shows Components saved in a removed column in the last one, and puts any whose holder is not a layout on the Page", () => {
+    const html = renderToStaticMarkup(
+      <PageView
+        page={{
+          title: "Home",
+          components: [
+            { type: "columns", props: { count: "2", widths: "equal" } },
+            { ...text("Third"), parent: 0, slot: 2 },
+            text("Plain"),
+            { ...text("Orphan"), parent: 2, slot: 0 },
+            { ...text("Self"), parent: 4, slot: 0 },
+          ],
+        }}
+      />,
+    );
+    expect(html).toContain('<div class="c-columns__column"></div><div class="c-columns__column"><div class="c-rich-text"><p>Third</p>');
+    expect(html).toContain("<p>Orphan</p>");
+    expect(html).toContain("<p>Self</p>");
+  });
+
+  it("uses the Site frame's page content as the main landmark", () => {
+    const html = renderToStaticMarkup(
+      <PageView
+        page={{
+          title: "Home",
+          components: [
+            { type: "announcement-bar", props: { message: "New single out now", linkLabel: "Listen", link: "/releases" } },
+            { type: "page-content", props: {} },
+            { ...text("Hello"), parent: 1, slot: 0 },
+          ],
+        }}
+      />,
+    );
+    expect(html.startsWith('<a class="bc-skip-link" href="#main">Skip to content</a><aside class="c-announcement-bar"')).toBe(true);
+    expect(html).toContain('<main id="main" class="c-page-content" tabindex="-1"><div class="c-rich-text"><p>Hello</p></div></main>');
+    expect(html.match(/<main/g)).toHaveLength(1);
+  });
+
+  it("renders a spacer hidden from screen readers and a divider", () => {
+    const html = renderToStaticMarkup(
+      <PageView page={{ title: "x", components: [{ type: "spacer", props: { size: "large" } }, { type: "divider", props: { width: "full" } }] }} />,
+    );
+    expect(html).toContain('<div class="c-spacer c-spacer--large" aria-hidden="true"></div><hr class="c-divider c-divider--full"/>');
+  });
+});
+
+describe("links Designers type", () => {
+  it("takes Site addresses and https addresses, and nothing else", () => {
+    expect(linkTarget("/tour")).toEqual({ href: "/tour", external: false });
+    expect(linkTarget("/news/archive#2024")).toBeNull();
+    expect(linkTarget("/news/archive#y2024")).toEqual({ href: "/news/archive#y2024", external: false });
+    expect(linkTarget("#signup")).toEqual({ href: "#signup", external: false });
+    expect(linkTarget("https://shop.example.com/merch")).toEqual({ href: "https://shop.example.com/merch", external: true });
+    for (const bad of ["javascript:alert(1)", "http://shop.example.com", "//evil.test", "/Tour", "tour", "https://user:pw@x.test", "https://localhost"]) {
+      expect(linkTarget(bad)).toBeNull();
+    }
+  });
+
+  it("reads navigation as one Label | address per line", () => {
+    expect(parseLinkLines("Home | /\n\n Tour|/tour \nShop | https://shop.example.com")).toEqual([
+      { label: "Home", href: "/", external: false },
+      { label: "Tour", href: "/tour", external: false },
+      { label: "Shop", href: "https://shop.example.com/", external: true },
+    ]);
+    expect(parseLinkLines("")).toEqual([]);
+    expect(parseLinkLines("Tour /tour")).toBeNull();
+    expect(parseLinkLines(" | /tour")).toBeNull();
+    expect(parseLinkLines("Bad | javascript:alert(1)")).toBeNull();
+  });
+});
+
+describe("Site chrome", () => {
+  const data = { name: "The Undertones", logo: null, basePath: "/tour" };
+
+  it("shows the header's navigation with the current Page marked and the shop link-out last", () => {
+    const html = renderToStaticMarkup(
+      <Header navigation={"Home | /\nTour | /tour"} shopLabel="Shop" shopLink="https://shop.example.com" showLogo showName data={data} />,
+    );
+    expect(html).toContain('<a href="/" class="c-header__brand"><span class="c-header__name">The Undertones</span></a>');
+    expect(html).toContain('<nav class="c-header__nav" aria-label="Main">');
+    expect(html).toContain('<a href="/tour" class="c-header__link" aria-current="page">Tour</a>');
+    expect(html).toContain('<li class="c-header__item c-header__item--shop"><a href="https://shop.example.com/" class="c-header__link">Shop</a>');
+    // Until its script runs, every link shows and there is no Menu button.
+    expect(html).toContain('data-open="true"');
+    expect(html).not.toContain("c-header__toggle");
+  });
+
+  it("names a logo-only header link for screen readers", () => {
+    const logo = { id: "x", kind: "image", src: "/m/logo.webp", srcSet: "", alt: "Logo", title: "Logo", width: 10, height: 10 } as never;
+    const html = renderToStaticMarkup(<Header navigation="" shopLabel="" shopLink="" showLogo showName={false} data={{ ...data, logo }} />);
+    expect(html).toContain('alt="The Undertones home"');
+    expect(html).not.toContain("c-header__name");
+    expect(html).not.toContain("<nav");
+  });
+
+  it("fills in the footer's year and name", () => {
+    const html = renderToStaticMarkup(
+      <Footer links="Privacy | /privacy" text="© {year} {name}" showSocial data={{ social: [], year: 2026, name: "The Undertones" }} />,
+    );
+    expect(html).toContain('<nav class="c-footer__nav" aria-label="Footer">');
+    expect(html).toContain('<p class="c-footer__text">© 2026 The Undertones</p>');
+  });
+
+  it("hides an empty announcement bar", () => {
+    expect(renderToStaticMarkup(<AnnouncementBar message="" linkLabel="" link="" />)).toBe("");
+    expect(renderToStaticMarkup(<AnnouncementBar message="Tour dates added" linkLabel="" link="/tour" />)).toContain(
+      '<a href="/tour" class="c-announcement-bar__link">Find out more</a>',
+    );
+  });
+
+  it("names each social icon for screen readers, with a plain icon for sites it doesn't know", () => {
+    const html = renderToStaticMarkup(
+      <SocialIconList
+        label="Follow us"
+        links={[
+          { label: "Instagram", url: "https://instagram.com/undertones" },
+          { label: "Patreon", url: "https://www.patreon.com/undertones" },
+          { label: "Fan forum", url: "https://forum.example.com" },
+        ]}
+      />,
+    );
+    expect(html).toContain('<ul class="c-social-icons" aria-label="Follow us">');
+    expect(html.match(/aria-hidden="true"/g)).toHaveLength(3);
+    expect(html).toContain('<span class="bc-visually-hidden">Patreon</span>');
+    expect(html).toContain('<span class="bc-visually-hidden">Fan forum</span>');
+  });
+});
+
+describe("media Components", () => {
+  it("links a button anywhere, such as the band's own shop, and hides it without a label or address", () => {
+    expect(renderToStaticMarkup(<Button label="Shop" link="https://shop.example.com" style="primary" align="center" />)).toBe(
+      '<p class="c-button c-button--center"><a href="https://shop.example.com/" class="bc-button c-button__link c-button__link--primary">Shop</a></p>',
+    );
+    expect(renderToStaticMarkup(<Button label="" link="/tour" style="primary" align="start" />)).toBe("");
+  });
+
+  it("lays a heading and button over a hero banner's picture", () => {
+    const media: MediaLookup = () => ({ id: "p", kind: "image", src: "/m/w1200.webp", srcSet: "/m/w1200.webp 1200w", alt: "The band live", title: "Live", width: 1200, height: 800 }) as never;
+    const html = renderToStaticMarkup(
+      <HeroBanner image="p" heading="Teenage Kicks" headingLevel="1" text="Out now" buttonLabel="Listen" buttonLink="/releases" height="tall" media={media} />,
+    );
+    expect(html).toContain('alt="The band live"');
+    expect(html).toContain('<h1 class="c-hero-banner__heading">Teenage Kicks</h1>');
+    expect(html).toContain('<a href="/releases" class="bc-button c-hero-banner__button">Listen</a>');
+  });
+
+  it("embeds Spotify, Bandcamp, YouTube and Vimeo players, and nothing else", () => {
+    expect(parseEmbed("https://open.spotify.com/intl-de/album/4uLU6hMCjMI75M1A2tKUQC?si=x")?.src).toBe(
+      "https://open.spotify.com/embed/album/4uLU6hMCjMI75M1A2tKUQC",
+    );
+    expect(
+      parseEmbed('<iframe style="border: 0;" src="https://bandcamp.com/EmbeddedPlayer/album=1234567/size=large/bgcol=ffffff/tracklist=false/transparent=true/" seamless></iframe>')?.src,
+    ).toBe("https://bandcamp.com/EmbeddedPlayer/album=1234567/size=large/bgcol=ffffff/tracklist=false/transparent=true/");
+    expect(parseEmbed("https://youtu.be/dQw4w9WgXcQ")?.src).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0");
+    expect(parseEmbed("https://vimeo.com/76979871")?.provider).toBe("vimeo");
+    for (const bad of ["https://evil.test/embed", "https://bandcamp.com/EmbeddedPlayer/size=large/", "https://open.spotify.com/album/short", "javascript:alert(1)"]) {
+      expect(parseEmbed(bad)).toBeNull();
+    }
+  });
+
+  it("titles each embedded player for screen readers", () => {
+    const html = renderToStaticMarkup(<Embed address="https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC" title="" size="compact" />);
+    expect(html).toContain('title="Spotify player"');
+    expect(html).toContain('class="c-embed c-embed--spotify c-embed--compact"');
+  });
+});

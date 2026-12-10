@@ -1,13 +1,24 @@
 import type { ReactNode } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 
-/** A titled card holding one section of an admin screen; its title is an h2. */
-export function SectionCard({ title, className, children }: { title: string; className?: string; children: ReactNode }) {
+/** A titled card holding one section of an admin screen; its title is an h2, or deeper for a card nested in another. */
+export function SectionCard({
+  title,
+  className,
+  children,
+  level = 2,
+}: {
+  title: string;
+  className?: string;
+  children: ReactNode;
+  level?: 2 | 3 | 4 | 5 | 6;
+}) {
+  const Heading = `h${level}` as const;
   return (
     <Card className={className}>
       <CardHeader>
         <CardTitle>
-          <h2 className="text-lg font-semibold">{title}</h2>
+          <Heading className="text-lg font-semibold">{title}</Heading>
         </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">{children}</CardContent>

@@ -6,6 +6,8 @@ import { artists, componentInstances, pages, previewLinks, sites, type ContentTy
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
+import type { ComponentDefinition } from "../components/definition";
+import { PAGE_CONTENT_TYPE, placeOf } from "../components/page-tree";
 import { componentRegistry, type ComponentRegistry } from "../components/registry";
 import { mediaIdsOf } from "../components/registry";
 import { settingsFromForm } from "../components/settings";
@@ -34,7 +36,12 @@ export type DraftChange = "settings" | "component_added" | "component_changed" |
 export type PreviewRefusal = "unknown" | "expired" | "other-site";
 
 export type PageStatus = "published" | "changed" | "unpublished";
-export type SitePage = { id: string; path: string; title: string; status: PageStatus; detailOf: ContentType | null };
+export type SitePage = { id: string; path: string; title: string; status: PageStatus; detailOf: ContentType | null; isFrame: boolean };
+
+type DraftComponent = PageDraft["components"][number];
+
+/** Where a Component is added: on the Page itself, or in a slot of a layout Component (by its id). */
+export type Placement = { parent: string; slot: number } | null;
 
 /** How each Content type's Detail layout starts: its URL pattern, name and Components. */
 const DETAIL_LAYOUT_STARTS: Record<ContentType, { pattern: string; title: string; components: string[] }> = {
@@ -52,11 +59,28 @@ const DETAIL_LAYOUT_STARTS: Record<ContentType, { pattern: string; title: string
 const SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const HOME_PATH = "/";
 
+/** The Site frame's address. Page addresses can't contain "_", so it never clashes, and it is never served. */
+const FRAME_PATH = "/_frame";
+
+/** How a new Site frame starts: a header, the place for each Page's own Components, and a footer. */
+const FRAME_START = ["header", PAGE_CONTENT_TYPE, "footer"];
+
+/** The most Components one Page may hold, so a Draft stays a sensible size. */
+const MAX_COMPONENTS = 200;
+
 /** The Site's Pages by address, with whether each is live, live with unpublished changes, or never published. */
 export async function listSitePages(db: Db, actor: Actor, siteId: string): Promise<SitePage[]> {
   await siteForDesign(db, actor, siteId);
   const rows = await db
-    .select({ id: pages.id, path: pages.path, title: pages.title, publishedAt: pages.publishedAt, draft: pages.draft, detailOf: pages.detailOf })
+    .select({
+      id: pages.id,
+      path: pages.path,
+      title: pages.title,
+      publishedAt: pages.publishedAt,
+      draft: pages.draft,
+      detailOf: pages.detailOf,
+      isFrame: pages.isFrame,
+    })
     .from(pages)
     .where(eq(pages.siteId, siteId))
     .orderBy(asc(pages.path));
@@ -66,6 +90,7 @@ export async function listSitePages(db: Db, actor: Actor, siteId: string): Promi
     title: row.draft?.title ?? row.title,
     status: !row.publishedAt ? "unpublished" : row.draft ? "changed" : "published",
     detailOf: row.detailOf,
+    isFrame: row.isFrame,
   }));
 }
 
@@ -140,6 +165,40 @@ export async function createDetailLayout(db: Db, actor: Actor, siteId: string, c
   return page;
 }
 
+/**
+ * The Site's Site frame (CONTEXT.md: Site frame), made the first time it is
+ * asked for: the Components shown around every Page, edited and published
+ * like a Page. It starts with a header, the place each Page's own Components
+ * go, and a footer; until it is first published, Pages show without them.
+ */
+export async function openSiteFrame(db: Db, actor: Actor, siteId: string, options: Options = {}) {
+  const site = await siteForDesign(db, actor, siteId);
+  const registry = options.registry ?? componentRegistry;
+  const [existing] = await db.select({ id: pages.id }).from(pages).where(and(eq(pages.siteId, siteId), eq(pages.isFrame, true)));
+  if (existing) return existing;
+  const draft: PageDraft = { path: FRAME_PATH, title: "Site frame", seoTitle: null, seoDescription: null, components: frameStart(registry) };
+  const [created] = await db
+    .insert(pages)
+    .values({ siteId, path: FRAME_PATH, title: draft.title, isFrame: true, draft })
+    .onConflictDoNothing()
+    .returning({ id: pages.id });
+  if (!created) {
+    // Another request made it first.
+    const [made] = await db.select({ id: pages.id }).from(pages).where(and(eq(pages.siteId, siteId), eq(pages.isFrame, true)));
+    return made;
+  }
+  log.info("page.created", { artistId: site.artistId, siteId, pageId: created.id, frame: true });
+  return created;
+}
+
+function frameStart(registry: ComponentRegistry) {
+  return FRAME_START.map((type) => {
+    const definition = registry.get(type);
+    if (!definition) throw new Error(`Site frame Component "${type}" is not in the library`);
+    return { id: randomUUID(), type, props: structuredClone(definition.defaults) };
+  });
+}
+
 /** A Page as its editor sees it: the Draft if there is one, else the live Page. */
 export async function editablePage(db: Db, actor: Actor, pageId: string) {
   const { row, site } = await pageForDesign(db, actor, pageId);
@@ -151,6 +210,7 @@ export async function editablePage(db: Db, actor: Actor, pageId: string) {
     isPublished: row.publishedAt !== null,
     isHome: row.path === HOME_PATH,
     detailOf: row.detailOf,
+    isFrame: row.isFrame,
   };
 }
 
@@ -161,12 +221,16 @@ export async function loadPreviewPage(db: Db, actor: Actor, pageId: string): Pro
 }
 
 function asPage(draft: PageDraft): PublishedPage {
-  return {
-    title: draft.title,
-    seoTitle: draft.seoTitle,
-    seoDescription: draft.seoDescription,
-    components: draft.components.map(({ type, props }) => ({ type, props })),
-  };
+  return { title: draft.title, seoTitle: draft.seoTitle, seoDescription: draft.seoDescription, components: placedComponents(draft) };
+}
+
+/** The Draft's Components as a Page holds them: each naming its parent by place in the list, not by id. */
+export function placedComponents(draft: PageDraft) {
+  const positions = new Map(draft.components.map((c, i) => [c.id, i]));
+  return draft.components.map(({ type, props, parent, slot }) => {
+    const at = parent ? positions.get(parent) : undefined;
+    return { type, props, parent: at ?? null, slot: at === undefined ? 0 : (slot ?? 0) };
+  });
 }
 
 export async function updatePageSettings(
@@ -176,6 +240,7 @@ export async function updatePageSettings(
   input: { title: string; slug: string; seoTitle: string; seoDescription: string },
 ) {
   await changeDraft(db, actor, pageId, "settings", async (draft, { row, tx }) => {
+    if (row.isFrame) throw new WorkspaceError("frame-has-no-settings");
     const path = row.detailOf ? parseUrlPattern(input.slug) : row.path === HOME_PATH ? homePath(input.slug) : pathFromSlug(input.slug);
     if (!row.detailOf && row.path !== HOME_PATH && path === HOME_PATH) throw new WorkspaceError("path-invalid", "slug");
     await requirePathFree(tx, row.siteId, path, row.id);
@@ -189,13 +254,26 @@ export async function updatePageSettings(
   });
 }
 
-/** Add a Component of this type, with its default settings, to the end of the Page. */
-export async function addComponent(db: Db, actor: Actor, pageId: string, type: string, options: Options = {}) {
-  const definition = (options.registry ?? componentRegistry).get(type);
+/**
+ * Add a Component of this type, with its default settings, at the end of the
+ * Page, or of a slot of a layout Component (`into`). Only layout Components
+ * hold others: a section holds Columns and the rest, Columns hold no layout
+ * Components. Site chrome goes only on the Site frame, once each.
+ */
+export async function addComponent(
+  db: Db,
+  actor: Actor,
+  pageId: string,
+  type: string,
+  options: Options & { into?: Placement } = {},
+) {
+  const registry = options.registry ?? componentRegistry;
+  const definition = registry.get(type);
   if (!definition) throw new WorkspaceError("component-type-unknown");
   const defaults = definition.schema.safeParse(structuredClone(definition.defaults));
   if (!defaults.success) throw new Error(`Component "${type}" has defaults its own schema refuses`);
   const id = randomUUID();
+  const into = options.into ?? null;
   await changeDraft(
     db,
     actor,
@@ -204,10 +282,34 @@ export async function addComponent(db: Db, actor: Actor, pageId: string, type: s
     async (draft, { row }) => {
       // Components that show an item belong only on that Content type's Detail layout.
       if (definition.detailOf && definition.detailOf !== row.detailOf) throw new WorkspaceError("component-not-allowed");
-      return { ...draft, components: [...draft.components, { id, type, props: defaults.data }] };
+      if (definition.frame === "fixed") throw new WorkspaceError("component-fixed");
+      if (definition.frame && !row.isFrame) throw new WorkspaceError("component-frame-only");
+      if (definition.frame && draft.components.some((c) => c.type === type)) throw new WorkspaceError("component-once");
+      if (draft.components.length >= MAX_COMPONENTS) throw new WorkspaceError("page-full");
+      if (into) requireRoomInside(draft, into, definition, registry);
+      const placed: DraftComponent = { id, type, props: defaults.data, ...(into ? { parent: into.parent, slot: into.slot } : {}) };
+      return { ...draft, components: [...draft.components, placed] };
     },
-    { componentId: id, type },
+    { componentId: id, type, ...(into ? { parentId: into.parent, slot: String(into.slot) } : {}) },
   );
+  return id;
+}
+
+/** A Component of this kind may go in this slot of this layout Component. */
+function requireRoomInside(draft: PageDraft, into: { parent: string; slot: number }, definition: ComponentDefinition, registry: ComponentRegistry) {
+  const holder = draft.components.find((c) => c.id === into.parent);
+  if (!holder) throw new WorkspaceError("component-not-found");
+  const holderDefinition = registry.get(holder.type);
+  const container = holderDefinition?.container;
+  if (!container || holderDefinition.frame) throw new WorkspaceError("component-not-a-layout");
+  if (definition.frame) throw new WorkspaceError("component-frame-only");
+  // One level of layouts inside another at most: a section may hold Columns, Columns hold none.
+  if (definition.container && (!container.holdsLayouts || definition.container.holdsLayouts)) {
+    throw new WorkspaceError("layout-not-allowed-here");
+  }
+  const parsed = holderDefinition.schema.safeParse(holder.props);
+  const slots = parsed.success ? container.slots(parsed.data) : 1;
+  if (!Number.isInteger(into.slot) || into.slot < 0 || into.slot >= slots) throw new WorkspaceError("slot-not-found");
 }
 
 /** Save one Component's settings from its settings form, validated against its schema. */
@@ -236,19 +338,46 @@ export async function updateComponent(
 export async function moveComponent(db: Db, actor: Actor, pageId: string, componentId: string, direction: "up" | "down") {
   await changeDraft(db, actor, pageId, "component_moved", async (draft, { logFields }) => {
     Object.assign(logFields, { componentId, type: findComponent(draft, componentId).type, direction });
-    const components = [...draft.components];
+    // A Component moves among those beside it as the Page shows them: on the Page itself, or in the same slot of a layout Component.
+    const components = draft.components;
     const from = components.findIndex((c) => c.id === componentId);
-    const to = direction === "up" ? from - 1 : from + 1;
-    if (to < 0 || to >= components.length) return draft;
-    [components[from], components[to]] = [components[to], components[from]];
-    return { ...draft, components };
+    const { siblings, parent, slot } = placeOf(placedComponents(draft), componentRegistry, from);
+    const at = siblings.indexOf(from);
+    const to = siblings[direction === "up" ? at - 1 : at + 1];
+    if (to === undefined) return draft;
+    // Both keep the place they show in (such as the last column, for one saved in a column since removed).
+    const place = (c: DraftComponent): DraftComponent => {
+      const { parent: _parent, slot: _slot, ...rest } = c;
+      return parent === null ? rest : { ...rest, parent: components[parent].id, slot };
+    };
+    // Swap the two as shown, then lay all of them back into the list positions they held between them.
+    const order = [...siblings];
+    [order[at], order[siblings.indexOf(to)]] = [to, from];
+    const spots = [...siblings].sort((x, y) => x - y);
+    const moved = [...components];
+    order.forEach((original, k) => (moved[spots[k]] = place(components[original])));
+    return { ...draft, components: moved };
   });
 }
 
 export async function removeComponent(db: Db, actor: Actor, pageId: string, componentId: string) {
   await changeDraft(db, actor, pageId, "component_removed", async (draft, { logFields }) => {
-    Object.assign(logFields, { componentId, type: findComponent(draft, componentId).type });
-    return { ...draft, components: draft.components.filter((c) => c.id !== componentId) };
+    const placed = findComponent(draft, componentId);
+    Object.assign(logFields, { componentId, type: placed.type });
+    if (placed.type === PAGE_CONTENT_TYPE) throw new WorkspaceError("component-fixed");
+    // A layout Component goes with everything in it.
+    const removed = new Set([componentId]);
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const c of draft.components) {
+        if (c.parent && removed.has(c.parent) && !removed.has(c.id)) {
+          removed.add(c.id);
+          grew = true;
+        }
+      }
+    }
+    if (removed.size > 1) logFields.removedInside = String(removed.size - 1);
+    return { ...draft, components: draft.components.filter((c) => !removed.has(c.id)) };
   });
 }
 
@@ -280,7 +409,7 @@ export async function publishPage(db: Db, actor: Actor, pageId: string, options:
     await tx.delete(componentInstances).where(eq(componentInstances.pageId, pageId));
     if (draft.components.length > 0) {
       await tx.insert(componentInstances).values(
-        draft.components.map((c, position) => ({ pageId, position, type: c.type, props: c.props })),
+        placedComponents(draft).map((c, position) => ({ pageId, position, type: c.type, props: c.props, parentPosition: c.parent, slot: c.slot })),
       );
     }
     await tx.delete(previewLinks).where(eq(previewLinks.pageId, pageId));
@@ -297,14 +426,16 @@ export async function publishPage(db: Db, actor: Actor, pageId: string, options:
 
 /**
  * Throw away unpublished changes, and stop the Page's preview links showing
- * them. A Page never published keeps an empty Draft, so it stays editable.
+ * them. A Page never published keeps an empty Draft, so it stays editable
+ * (a Site frame, its starting header, Page content and footer).
  */
 export async function discardDraft(db: Db, actor: Actor, pageId: string) {
   const { row, site } = await pageForDesign(db, actor, pageId);
   if (!row.draft) return;
+  // A Site frame never published goes back to how it starts.
   const reset = row.publishedAt
     ? null
-    : ({ ...row.draft, components: [] } satisfies PageDraft);
+    : ({ ...row.draft, components: row.isFrame ? frameStart(componentRegistry) : [] } satisfies PageDraft);
   await db.transaction(async (tx) => {
     await tx.update(pages).set({ draft: reset }).where(eq(pages.id, pageId));
     await tx.delete(previewLinks).where(eq(previewLinks.pageId, pageId));
@@ -344,7 +475,7 @@ export async function loadPreviewByToken(
   siteId: string,
   token: string,
   options: { now?: Date } = {},
-): Promise<{ page: PublishedPage; pageId: string; detailOf: ContentType | null } | { refused: PreviewRefusal }> {
+): Promise<{ page: PublishedPage; pageId: string; detailOf: ContentType | null; isFrame: boolean } | { refused: PreviewRefusal }> {
   if (!token) return { refused: "unknown" };
   const now = options.now ?? new Date();
   const [found] = await db
@@ -355,7 +486,7 @@ export async function loadPreviewByToken(
   if (!found) return { refused: "unknown" };
   if (found.row.siteId !== siteId) return { refused: "other-site" };
   if (found.expiresAt <= now) return { refused: "expired" };
-  return { page: asPage(found.row.draft ?? (await liveSnapshot(db, found.row))), pageId: found.row.id, detailOf: found.row.detailOf };
+  return { page: asPage(found.row.draft ?? (await liveSnapshot(db, found.row))), pageId: found.row.id, detailOf: found.row.detailOf, isFrame: found.row.isFrame };
 }
 
 async function pageForDesign(db: Db, actor: Actor, pageId: string) {
@@ -420,19 +551,32 @@ async function lockPage(tx: Tx, pageId: string) {
   return row;
 }
 
-/** The live Page as a Draft, with fresh ids for its Components. */
+/** The live Page as a Draft. */
 async function liveSnapshot(db: Db | Tx, row: PageRow): Promise<PageDraft> {
   const live = await db
-    .select({ type: componentInstances.type, props: componentInstances.props })
+    .select({
+      id: componentInstances.id,
+      type: componentInstances.type,
+      props: componentInstances.props,
+      parent: componentInstances.parentPosition,
+      slot: componentInstances.slot,
+    })
     .from(componentInstances)
     .where(eq(componentInstances.pageId, row.id))
     .orderBy(asc(componentInstances.position));
+  // Each live Component keeps its row's id, so the builder screen can name one before the Draft exists.
+  const ids = live.map((c) => c.id);
   return {
     path: row.path,
     title: row.title,
     seoTitle: row.seoTitle,
     seoDescription: row.seoDescription,
-    components: live.map((c) => ({ id: randomUUID(), type: c.type, props: c.props as Record<string, unknown> })),
+    components: live.map((c, i) => ({
+      id: ids[i],
+      type: c.type,
+      props: c.props as Record<string, unknown>,
+      ...(c.parent !== null && ids[c.parent] ? { parent: ids[c.parent], slot: c.slot } : {}),
+    })),
   };
 }
 

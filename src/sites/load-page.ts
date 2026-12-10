@@ -2,7 +2,12 @@ import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { componentInstances, pages, type ContentType } from "../db/schema";
 
-export type PlacedComponent = { type: string; props: unknown };
+/**
+ * One Component of a Page, in Page order. One inside a layout Component
+ * names that Component's place in the list as `parent`, and which of its
+ * slots it sits in; the rest have no parent.
+ */
+export type PlacedComponent = { type: string; props: unknown; parent?: number | null; slot?: number };
 export type PublishedPage = {
   title: string;
   seoTitle?: string | null;
@@ -19,7 +24,9 @@ export async function loadPublishedPage(db: Db, siteId: string, path: string): P
   const [page] = await db
     .select()
     .from(pages)
-    .where(and(eq(pages.siteId, siteId), eq(pages.path, path), isNotNull(pages.publishedAt), isNull(pages.detailOf)));
+    .where(
+      and(eq(pages.siteId, siteId), eq(pages.path, path), isNotNull(pages.publishedAt), isNull(pages.detailOf), eq(pages.isFrame, false)),
+    );
   if (!page) return null;
   return { title: page.title, seoTitle: page.seoTitle, seoDescription: page.seoDescription, components: await loadComponents(db, page.id) };
 }
@@ -33,10 +40,19 @@ export async function loadDetailLayouts(db: Db, siteId: string) {
   return rows as { id: string; pattern: string; detailOf: ContentType; title: string }[];
 }
 
+/** The Site's published Site frame (CONTEXT.md: Site frame), or null if it has none live. */
+export async function loadPublishedFrame(db: Db, siteId: string): Promise<PublishedPage | null> {
+  const [frame] = await db
+    .select({ id: pages.id, title: pages.title })
+    .from(pages)
+    .where(and(eq(pages.siteId, siteId), eq(pages.isFrame, true), isNotNull(pages.publishedAt)));
+  return frame ? { title: frame.title, components: await loadComponents(db, frame.id) } : null;
+}
+
 /** A published Page's Components, in order. */
 export async function loadComponents(db: Db, pageId: string): Promise<PlacedComponent[]> {
   return db
-    .select({ type: componentInstances.type, props: componentInstances.props })
+    .select({ type: componentInstances.type, props: componentInstances.props, parent: componentInstances.parentPosition, slot: componentInstances.slot })
     .from(componentInstances)
     .where(eq(componentInstances.pageId, pageId))
     .orderBy(asc(componentInstances.position));

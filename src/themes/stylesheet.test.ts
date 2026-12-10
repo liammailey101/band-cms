@@ -46,7 +46,7 @@ describe("a Site's stylesheet", () => {
   it("serves the Site without custom CSS that fails its check, rather than letting it escape its layer", () => {
     const css = siteStylesheet({ tokens: DEFAULT_TOKENS, customCss: "} body { display: none }" });
 
-    expect(css).not.toContain("display: none");
+    expect(css.slice(css.indexOf("@layer custom {"))).not.toContain("display: none");
     expect(css.trimEnd().endsWith("@layer custom {\n\n}")).toBe(true);
   });
 

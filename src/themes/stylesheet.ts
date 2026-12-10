@@ -26,6 +26,17 @@ p, ul, ol, figure, blockquote { margin: 0; }
 img, video, svg { display: block; max-width: 100%; height: auto; }
 a { color: var(--bc-color-link); }
 :focus-visible { outline: 2px solid var(--bc-color-link); outline-offset: 2px; }
+.bc-skip-link {
+  position: absolute;
+  inset-inline-start: var(--bc-space-2);
+  inset-block-start: var(--bc-space-2);
+  z-index: 100;
+  padding: var(--bc-space-1) var(--bc-space-2);
+  background: var(--bc-color-background);
+  color: var(--bc-color-link);
+  transform: translateY(-200%);
+}
+.bc-skip-link:focus { transform: none; }
 .bc-button {
   display: inline-block;
   padding: var(--bc-space-1) var(--bc-space-3);

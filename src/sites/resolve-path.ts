@@ -12,7 +12,8 @@ import { matchFitsDate, matchUrlPattern, type PatternMatch } from "../content/ur
 import type { Db } from "../db/client";
 import type { ContentType } from "../db/schema";
 import { loadPreviewByToken, type PreviewRefusal } from "../page-builder/page-builder";
-import { loadComponents, loadDetailLayouts, loadPublishedPage, type PublishedPage } from "./load-page";
+import { loadComponents, loadDetailLayouts, loadPublishedFrame, loadPublishedPage, type PublishedPage } from "./load-page";
+import { withSiteFrame } from "./site-frame";
 
 /** Paths under this prefix show a Page's Draft by private link. Page addresses can't contain "_", so none clash. */
 export const PREVIEW_PREFIX = "_preview";
@@ -94,10 +95,11 @@ export type PathRefusal = { refused: "not-found" } | { refused: "preview"; reaso
  * that address; page N of a Page's lists (`<address>/page/N`); an item of a
  * Content type through its Detail layout's URL pattern (such as
  * `/news/{slug}`). Private previews live under `/_preview/<token>`, also with
- * page numbers.
+ * page numbers. Every Page shows inside the Site's live Site frame; a preview
+ * of the frame itself shows its Draft around the live home Page.
  */
 export async function resolveSitePath(db: Db, site: Site, segments: string[], now: Date): Promise<ResolvedPath | PathRefusal> {
-  const layouts = await loadDetailLayouts(db, site.id);
+  const [layouts, frame] = await Promise.all([loadDetailLayouts(db, site.id), loadPublishedFrame(db, site.id)]);
   const detailPatterns = Object.fromEntries(layouts.map((l) => [l.detailOf, l.pattern])) as ResolvedPath["detailPatterns"];
 
   if (segments[0] === PREVIEW_PREFIX) {
@@ -107,8 +109,11 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
     const preview = await loadPreviewByToken(db, site.id, token, { now });
     if ("refused" in preview) return { refused: "preview", reason: preview.refused };
     const sample = preview.detailOf ? await DETAIL_ITEMS[preview.detailOf].sample(db, site.artistId, now) : null;
+    const page = preview.isFrame
+      ? withSiteFrame(preview.page, (await loadPublishedPage(db, site.id, "/")) ?? { title: preview.page.title, components: [] })
+      : withSiteFrame(frame, preview.page);
     return {
-      page: preview.page,
+      page: preview.isFrame ? { ...page, title: preview.page.title } : page,
       isPreview: true,
       basePath: `/${PREVIEW_PREFIX}/${token}`,
       pageNumber: paged?.pageNumber ?? 1,
@@ -120,12 +125,12 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
 
   const path = "/" + segments.join("/");
   const exact = await loadPublishedPage(db, site.id, path);
-  if (exact) return { page: exact, isPreview: false, basePath: path, pageNumber: 1, detail: null, detailPatterns, served: { kind: "page" } };
+  if (exact) return { page: withSiteFrame(frame, exact), isPreview: false, basePath: path, pageNumber: 1, detail: null, detailPatterns, served: { kind: "page" } };
 
   const paged = splitPagedPath(path);
   const base = paged && (await loadPublishedPage(db, site.id, paged.basePath));
   if (paged && base) {
-    return { page: base, isPreview: false, basePath: paged.basePath, pageNumber: paged.pageNumber, detail: null, detailPatterns, served: { kind: "page" } };
+    return { page: withSiteFrame(frame, base), isPreview: false, basePath: paged.basePath, pageNumber: paged.pageNumber, detail: null, detailPatterns, served: { kind: "page" } };
   }
 
   for (const layout of layouts) {
@@ -133,7 +138,12 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
     const found = match && (await DETAIL_ITEMS[layout.detailOf].find(db, site.artistId, match, now));
     if (!found) continue;
     return {
-      page: { title: found.title, seoTitle: null, seoDescription: found.description, components: await loadComponents(db, layout.id) },
+      page: withSiteFrame(frame, {
+        title: found.title,
+        seoTitle: null,
+        seoDescription: found.description,
+        components: await loadComponents(db, layout.id),
+      }),
       isPreview: false,
       basePath: path,
       pageNumber: 1,

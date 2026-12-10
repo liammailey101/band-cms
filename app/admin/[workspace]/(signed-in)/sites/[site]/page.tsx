@@ -34,7 +34,8 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
   const db = getDb();
   const site = await siteForDesign(db, staff, siteId).catch(notFoundOnRefusal);
   const all = await listSitePages(db, staff, siteId);
-  const pages = all.filter((page) => !page.detailOf);
+  const pages = all.filter((page) => !page.detailOf && !page.isFrame);
+  const frame = all.find((page) => page.isFrame);
   const layouts = contentType.enumValues.map((type) => ({ type, page: all.find((page) => page.detailOf === type) }));
   const address = siteAddress(adminOrigin(await headers()), site.subdomain, platformDomain());
 
@@ -74,6 +75,18 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
           ))}
         </TableBody>
       </Table>
+
+      <SectionCard title="Site frame" className="mt-10 max-w-xl">
+        <p className="text-sm text-muted-foreground">
+          The header, announcement bar and footer shown around every Page. Built from Components and published like a Page.
+        </p>
+        <form method="post" action={adminPath(slug, `/sites/${site.id}/frame`)} className="flex flex-wrap items-center gap-3">
+          <Button type="submit" variant="secondary">
+            {frame ? "Edit the Site frame" : "Create the Site frame"}
+          </Button>
+          {frame ? <PageStatusBadge status={frame.status} /> : null}
+        </form>
+      </SectionCard>
 
       <SectionCard title="Detail layouts" className="mt-10 max-w-xl">
         <p className="text-sm text-muted-foreground">

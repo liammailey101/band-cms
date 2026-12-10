@@ -76,6 +76,14 @@ _Avoid_: Template, single page, item page
 A configurable building block placed on a Page, such as a paged news list or photo gallery. Everything on a Site lives inside a Component.
 _Avoid_: Block, widget, module, section (section is one kind of Component)
 
+**Layout Component**:
+A Component that holds other Components: a section (a band across the Page) or columns. They are the only Components Designers can put others in, one level deep at most: a section can hold columns, columns hold no layout Components. (The Site frame's Page content holds each Page's own Components, but nothing can be added to it.)
+_Avoid_: Container, row, block group
+
+**Site frame**:
+The Components shown around every Page of a Site, such as its header, announcement bar and footer, built and published like a Page. Each Page's own Components show where the frame's Page content Component sits. One per Site.
+_Avoid_: Layout (that is the Detail layout), master page, chrome, template
+
 **Base template**:
 A ready-made set of Pages and a Theme that a new Site starts from, built only from Components so it stays fully editable.
 _Avoid_: Theme (a Theme is only the look), starter, layout
