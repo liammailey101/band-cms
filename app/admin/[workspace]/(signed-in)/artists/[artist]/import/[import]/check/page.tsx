@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { FormError } from "@/admin/components/form-error";
+import { ImportRowProblems } from "@/admin/components/import-row-problems";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { CONTENT_TYPES } from "@/admin/content-types";
@@ -37,19 +38,14 @@ export default async function ImportCheckScreen({ params, searchParams }: Props)
       </PageHeader>
       <FormError message={workspaceErrorMessage(query.error)} className="mb-6" />
       <div className="grid gap-6">
-        {failing.length > 0 ? (
-          <SectionCard title={`Rows that would be left out (${failed})`}>
-            <p className="text-sm text-muted-foreground">Fix these in the file and upload it again, or import the rest now and add these by hand. Rows are counted from the first row below the headers.</p>
-            <ul className="grid gap-1 text-sm">
-              {failing.map((p) => (
-                <li key={p.row}>
-                  <span className="font-medium">{`Row ${p.row}:`}</span>
-                  {` ${p.problem}`}
-                </li>
-              ))}
-            </ul>
-            {failed > failing.length ? <p className="text-sm text-muted-foreground">{`And ${failed - failing.length} more.`}</p> : null}
-          </SectionCard>
+        <ImportRowProblems title={`Rows that would be left out (${failed})`} problems={failing}>
+          <p className="text-sm text-muted-foreground">
+            Fix these in the file and upload it again, or import the rest now and add these by hand. Rows are numbered as in the spreadsheet.
+          </p>
+          {failed > failing.length ? <p className="text-sm text-muted-foreground">{`Only the first ${failing.length} are listed.`}</p> : null}
+        </ImportRowProblems>
+        {found.publish ? (
+          <p className="text-sm text-muted-foreground">Items whose images have no alt text yet are added as Drafts, to publish once the images are described.</p>
         ) : null}
         <SectionCard title="The first rows, as they will be read">
           <div className="overflow-x-auto">
@@ -70,7 +66,7 @@ export default async function ImportCheckScreen({ params, searchParams }: Props)
                   <TableRow key={row.row}>
                     <TableCell className="tabular-nums">{row.row}</TableCell>
                     {shownFields.map((field) => (
-                      <TableCell key={field.key} className="max-w-64 truncate">
+                      <TableCell key={field.key} className="max-w-64 whitespace-pre-wrap break-words align-top">
                         {row.values[field.key]}
                       </TableCell>
                     ))}

@@ -1,10 +1,10 @@
-import { and, desc, eq, lt } from "drizzle-orm";
+import { and, desc, eq, lt, ne } from "drizzle-orm";
 import { mayOnArtist, requireOnArtist, type Actor } from "../admin/permissions";
 import { CONTENT_TYPES } from "../admin/content-types";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError, type WorkspaceErrorCode } from "../admin/workspace-error";
 import type { Db } from "../db/client";
-import { artists, contentImports, media, type ContentImportResult, type ContentType } from "../db/schema";
+import { artists, contentImports, media, type ContentImportResult, type ContentType, type ImportRowProblem } from "../db/schema";
 import { log } from "../observability/log";
 import { IMPORT_TYPES, type ImportField, type ImportValues, type MediaByName } from "./import-types";
 import { readSpreadsheet, SpreadsheetError } from "./spreadsheet";
@@ -54,7 +54,8 @@ export async function uploadImport(
     throw error;
   }
   const now = input.now ?? new Date();
-  await db.delete(contentImports).where(and(eq(contentImports.artistId, artistId), lt(contentImports.createdAt, new Date(now.getTime() - KEPT_FOR_MS))));
+  // Imports never run are deleted after a week, whoever's they are.
+  await db.delete(contentImports).where(and(ne(contentImports.status, "done"), lt(contentImports.createdAt, new Date(now.getTime() - KEPT_FOR_MS))));
   const [created] = await db
     .insert(contentImports)
     .values({
@@ -63,6 +64,7 @@ export async function uploadImport(
       fileName: input.fileName.slice(0, 200),
       headers: sheet.headers,
       rows: sheet.rows,
+      rowNumbers: sheet.rowNumbers,
       createdBy: actor.id,
       createdAt: now,
     })
@@ -149,32 +151,45 @@ async function mediaByName(db: Db, artistId: string): Promise<MediaByName> {
   return byName;
 }
 
+/** A row's number in the spreadsheet, as Staff see it. */
+const rowNumberOf = (found: Found, index: number) => found.rowNumbers[index] ?? index + 2;
+
 /** Why a row was refused, in words, naming the field: "Venue: Give it a name." */
 function problemOf(found: Found, error: unknown) {
-  if (!(error instanceof WorkspaceError)) return "Something went wrong with this row. Try it again, or add it by hand.";
+  if (!(error instanceof WorkspaceError)) return "Something went wrong with this row. Try again, or add it by hand.";
   const definition = IMPORT_TYPES[found.contentType];
   const key = error.field ? (definition.fieldOf?.[error.field] ?? error.field) : undefined;
   const label = found.fields.find((field) => field.key === key)?.label;
   return label ? `${label}: ${error.message}` : error.message;
 }
 
-/** Every row checked as it would be imported, without saving anything: how many are ready, which would fail and why, and the first few as they'd be read. */
+/**
+ * Every row checked as it would be imported, without saving anything: how
+ * many are ready, which would be left out and why, and the first few as
+ * they'd be read. URL names typed twice in the file are caught here too;
+ * one already used by an existing item shows only when importing.
+ */
 export async function checkImport(db: Db, actor: Actor, artistId: string, importId: string) {
   const found = await findImport(db, actor, artistId, importId);
   const definition = IMPORT_TYPES[found.contentType];
   const library = await mediaByName(db, artistId);
-  const failing: { row: number; problem: string }[] = [];
+  const failing: ImportRowProblem[] = [];
+  const typedSlugs = new Set<string>();
   let failed = 0;
   for (const [index, row] of found.rows.entries()) {
+    const values = valuesOf(found, row);
     try {
-      await definition.check(db, artistId, definition.toInput(valuesOf(found, row), library));
+      await definition.check(db, artistId, definition.toInput(values, library));
+      const slug = values.slug?.trim().toLowerCase();
+      if (slug && typedSlugs.has(slug)) throw new WorkspaceError("slug-taken", "slug");
+      if (slug) typedSlugs.add(slug);
     } catch (error) {
-      if (!(error instanceof WorkspaceError)) throw error;
+      if (!(error instanceof WorkspaceError)) log.error("import.row_failed", error, { artistId, importId: found.id, row: rowNumberOf(found, index) });
       failed++;
-      if (failing.length < SHOWN_PROBLEMS) failing.push({ row: index + 1, problem: problemOf(found, error) });
+      if (failing.length < SHOWN_PROBLEMS) failing.push({ row: rowNumberOf(found, index), problem: problemOf(found, error) });
     }
   }
-  const sample = found.rows.slice(0, 5).map((row, index) => ({ row: index + 1, values: valuesOf(found, row) }));
+  const sample = found.rows.slice(0, 5).map((row, index) => ({ row: rowNumberOf(found, index), values: valuesOf(found, row) }));
   return { import: found, ready: found.rows.length - failed, failed, failing, sample };
 }
 
@@ -193,40 +208,46 @@ export async function runImport(db: Db, actor: Actor, artistId: string, importId
   if (!claimed) throw new WorkspaceError("import-already-run");
   const started = performance.now();
   const definition = IMPORT_TYPES[found.contentType];
-  const library = await mediaByName(db, artistId);
   const publish = found.publish && found.mayPublish;
-  const result: ContentImportResult = { created: 0, published: 0, keptAsDraft: [], failed: [] };
-  for (const [index, row] of found.rows.entries()) {
-    const values = valuesOf(found, row);
-    let created: { id: string };
-    try {
-      created = await definition.create(db, actor, artistId, definition.toInput(values, library));
-      result.created++;
-    } catch (error) {
-      if (!(error instanceof WorkspaceError)) log.error("import.row_failed", error, { artistId, importId: found.id, row: index + 1 });
-      result.failed.push({ row: index + 1, problem: problemOf(found, error) });
-      continue;
+  const result: ContentImportResult = { rows: found.rows.length, created: 0, published: 0, keptAsDraft: [], failed: [] };
+  const rowFailed = (index: number, error: unknown) => {
+    if (!(error instanceof WorkspaceError)) log.error("import.row_failed", error, { artistId, importId: found.id, row: rowNumberOf(found, index) });
+    return { row: rowNumberOf(found, index), problem: problemOf(found, error) };
+  };
+  try {
+    const library = await mediaByName(db, artistId);
+    for (const [index, row] of found.rows.entries()) {
+      const values = valuesOf(found, row);
+      let created: { id: string };
+      try {
+        created = await definition.create(db, actor, artistId, definition.toInput(values, library));
+        result.created++;
+      } catch (error) {
+        result.failed.push(rowFailed(index, error));
+        continue;
+      }
+      if (!publish) continue;
+      try {
+        await definition.publish(db, actor, artistId, created.id, values);
+        result.published++;
+      } catch (error) {
+        result.keptAsDraft.push(rowFailed(index, error));
+      }
     }
-    if (!publish) continue;
-    try {
-      await definition.publish(db, actor, artistId, created.id, values);
-      result.published++;
-    } catch (error) {
-      if (!(error instanceof WorkspaceError)) log.error("import.row_failed", error, { artistId, importId: found.id, row: index + 1 });
-      result.keptAsDraft.push({ row: index + 1, problem: problemOf(found, error) });
-    }
+  } finally {
+    // Whatever happens, the import ends: its result says how far it got, and its rows are no longer kept.
+    await db.update(contentImports).set({ status: "done", result, rows: [] }).where(eq(contentImports.id, found.id));
+    log.info("import.finished", {
+      artistId,
+      importId: found.id,
+      contentType: found.contentType,
+      rows: found.rows.length,
+      created: result.created,
+      published: result.published,
+      keptAsDraft: result.keptAsDraft.length,
+      failed: result.failed.length,
+      durationMs: Math.round(performance.now() - started),
+    });
   }
-  await db.update(contentImports).set({ status: "done", result }).where(eq(contentImports.id, found.id));
-  log.info("import.finished", {
-    artistId,
-    importId: found.id,
-    contentType: found.contentType,
-    rows: found.rows.length,
-    created: result.created,
-    published: result.published,
-    keptAsDraft: result.keptAsDraft.length,
-    failed: result.failed.length,
-    durationMs: Math.round(performance.now() - started),
-  });
   return result;
 }

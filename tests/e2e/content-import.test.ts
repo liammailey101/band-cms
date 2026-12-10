@@ -44,7 +44,7 @@ describe("importing Content from a spreadsheet", () => {
 
     const check = await send(adminHost, `${step}/check`, { cookie });
     expect(check.body).toContain("1 of 2 rows are ready to import and publish.");
-    expect(check.body).toMatch(/Row 2:<\/span> Date: /);
+    expect(check.body).toMatch(/Row 3:<\/span> Date: /);
 
     expect((await send(adminHost, `${step}/run`, { method: "POST", cookie })).headers.location).toBe(step);
     const done = await send(adminHost, step, { cookie });

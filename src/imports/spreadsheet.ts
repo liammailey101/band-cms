@@ -9,7 +9,8 @@ import { inflateRawSync } from "node:zlib";
  * and only cell values are needed.
  */
 
-export type Sheet = { headers: string[]; rows: string[][] };
+/** `rowNumbers` gives each row's number in the spreadsheet as Staff see it (the header row being row 1 if it is first). */
+export type Sheet = { headers: string[]; rows: string[][]; rowNumbers: number[] };
 
 export const MAX_ROWS = 5000;
 export const MAX_COLUMNS = 60;
@@ -33,17 +34,17 @@ export function readSpreadsheet(bytes: Buffer, fileName: string): Sheet {
 
 /** Headers from the first row with anything in it; rows with nothing in them dropped; every row as wide as the headers. */
 function tidy(grid: string[][]): Sheet {
-  const cleaned = grid.map((row) => row.map((cell) => cell.replace(/\r\n?/g, "\n").trim().slice(0, MAX_CELL)));
-  const filled = cleaned.filter((row) => row.some((cell) => cell !== ""));
+  const cleaned = grid.map((row, index) => ({ cells: row.map((cell) => cell.replace(/\r\n?/g, "\n").trim().slice(0, MAX_CELL)), number: index + 1 }));
+  const filled = cleaned.filter((row) => row.cells.some((cell) => cell !== ""));
   if (filled.length < 2) throw new SpreadsheetError("empty");
-  const [headerRow, ...rest] = filled;
+  const [{ cells: headerRow }, ...rest] = filled;
   let width = headerRow.length;
   while (width > 0 && headerRow[width - 1] === "") width--;
   if (width === 0) throw new SpreadsheetError("empty");
   if (width > MAX_COLUMNS) throw new SpreadsheetError("too-many-columns");
   if (rest.length > MAX_ROWS) throw new SpreadsheetError("too-many-rows");
   const pad = (row: string[]) => Array.from({ length: width }, (_, i) => row[i] ?? "");
-  return { headers: pad(headerRow), rows: rest.map(pad) };
+  return { headers: pad(headerRow), rows: rest.map((row) => pad(row.cells)), rowNumbers: rest.map((row) => row.number) };
 }
 
 // --- CSV -------------------------------------------------------------------
@@ -192,9 +193,15 @@ function cellFormats(stylesXml: string | null): CellFormat[] {
   });
 }
 
-/** An Excel day number (days since 30 December 1899) as Staff saw it. */
-function excelDate(serial: number, format: Exclude<CellFormat, null>) {
-  const ms = Math.round((serial - 25569) * 86_400_000);
+/**
+ * An Excel day number as Staff saw it: days since 30 December 1899, or since
+ * 1 January 1904 in workbooks set to the 1904 date system (older Mac Excel).
+ * Excel counts a 29 February 1900 that never was, so its day numbers before
+ * 1 March 1900 are one too high.
+ */
+function excelDate(serial: number, format: Exclude<CellFormat, null>, date1904: boolean) {
+  const days = date1904 ? serial + 1462 : serial < 61 && serial >= 1 ? serial + 1 : serial;
+  const ms = Math.round((days - 25569) * 86_400_000);
   const iso = new Date(ms).toISOString();
   if (format === "time") return iso.slice(11, 16);
   if (format === "date") return iso.slice(0, 10);
@@ -226,6 +233,8 @@ function readXlsx(bytes: Buffer): string[][] {
   if (!sheet) throw new SpreadsheetError("unreadable");
   const shared = [...(read("xl/sharedStrings.xml") ?? "").matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map((m) => stringItem(m[1]));
   const formats = cellFormats(read("xl/styles.xml"));
+  const workbookSettings = /<workbookPr\b([^>]*)\/?>/.exec(workbook)?.[1] ?? "";
+  const date1904 = ["1", "true"].includes(attribute(workbookSettings, "date1904") ?? "");
 
   const grid: string[][] = [];
   for (const rowMatch of sheet.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
@@ -250,7 +259,7 @@ function readXlsx(bytes: Buffer): string[][] {
       else if (value !== undefined) {
         text = xmlText(value);
         const format = formats[Number(attribute(attributes, "s") ?? 0)];
-        if (type === "n" && format && text !== "" && Number.isFinite(Number(text))) text = excelDate(Number(text), format);
+        if (type === "n" && format && text !== "" && Number.isFinite(Number(text))) text = excelDate(Number(text), format, date1904);
       }
       row[column] = text;
     }

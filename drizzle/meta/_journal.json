@@ -183,6 +183,13 @@
       "when": 1796912271049,
       "tag": "0025_content_imports",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796913240278,
+      "tag": "0026_content_import_row_numbers",
+      "breakpoints": true
     }
   ]
 }

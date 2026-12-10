@@ -60,14 +60,16 @@ describe("importing Gigs from a spreadsheet", () => {
       const checked = await checkImport(db, owner, artist.id, id);
       expect(checked.ready).toBe(2);
       expect(checked.failing).toEqual([
-        { row: 3, problem: expect.stringMatching(/^Date: /) },
-        { row: 4, problem: expect.stringMatching(/^Venue: /) },
+        { row: 4, problem: expect.stringMatching(/^Date: /) },
+        { row: 5, problem: expect.stringMatching(/^Venue: /) },
       ]);
       expect(checked.sample[0].values).toMatchObject({ date: "02/03/1979", venue: "Ulster Hall", status: "Sold out" });
       expect(await db.select().from(gigs)).toHaveLength(0);
 
       const result = await runImport(db, owner, artist.id, id);
-      expect(result).toMatchObject({ created: 2, published: 0, failed: [{ row: 3 }, { row: 4 }] });
+      expect(result).toMatchObject({ rows: 4, created: 2, published: 0, failed: [{ row: 4 }, { row: 5 }] });
+      // Once imported, only the result is kept.
+      expect((await findImport(db, owner, artist.id, id)).rows).toEqual([]);
       const saved = await db.select().from(gigs).orderBy(gigs.date);
       expect(saved.map((g) => [g.date, g.venue, g.city, g.status, g.publishedAt])).toEqual([
         ["1979-03-02", "Ulster Hall", "Belfast", "sold-out", null],
@@ -103,6 +105,15 @@ describe("importing Gigs from a spreadsheet", () => {
     await expect(uploadImport(db, owner, artist.id, { contentType: "fans", fileName: "gigs.csv", bytes: csv(GIGS) })).rejects.toMatchObject({ code: "import-type-invalid" });
     await expect(uploadImport(db, owner, artist.id, { contentType: "gig", fileName: "gigs.pdf", bytes: csv(GIGS) })).rejects.toMatchObject({ code: "import-file-unreadable" });
     await expect(uploadImport(db, owner, artist.id, { contentType: "gig", fileName: "gigs.csv", bytes: csv("Date,Venue\n") })).rejects.toMatchObject({ code: "import-file-empty" });
+  });
+
+  it("catches in the check a URL name typed twice in the file, or a date it can't read", async () => {
+    const { owner, artist } = await given();
+    const { id } = await uploadImport(db, owner, artist.id, { contentType: "news", fileName: "news.csv", bytes: csv("Title,URL name,Date\nOne,same,\nTwo,same,\nThree,,next Tuesday\n") });
+    expect((await checkImport(db, owner, artist.id, id)).failing).toEqual([
+      { row: 3, problem: expect.stringMatching(/^URL name: /) },
+      { row: 4, problem: expect.stringMatching(/^Date: Use a date such as/) },
+    ]);
   });
 
   it("reads an Excel workbook's dates as dates", async () => {
@@ -147,7 +158,7 @@ describe("importing every Content type", () => {
     expect(await run("news", "Title,Date,Text,Image,Tags\nReunion,10/12/2026,\"First line\n\nSecond\",sleeve.jpg,\"tour, news\"\nReunion,2026-12-11,More,,\nNo image,2026-12-12,,missing.jpg,")).toMatchObject({
       created: 2,
       published: 2,
-      failed: [{ row: 3, problem: expect.stringMatching(/^Cover image: No image with that file name/) }],
+      failed: [{ row: 4, problem: expect.stringMatching(/^Cover image: No image with that file name/) }],
     });
     const posts = await db.select().from(newsPosts).orderBy(newsPosts.slug);
     expect(posts.map((p) => p.slug)).toEqual(["reunion", "reunion-2"]);
@@ -156,14 +167,14 @@ describe("importing every Content type", () => {
 
     expect(await run("release", "Title,Type,Year,Artwork,Tracks,Spotify\nThe Undertones,Album,1979,Sleeve,Family Entertainment | 2:28; Girls Don't Like It,https://open.spotify.com/album/x\nBad,Mixtape,1980,,,")).toMatchObject({
       created: 1,
-      failed: [{ row: 2, problem: expect.stringMatching(/^Type: /) }],
+      failed: [{ row: 3, problem: expect.stringMatching(/^Type: /) }],
     });
     const [album] = await db.select().from(releases);
     expect(album).toMatchObject({ releaseDate: "1979-01-01", type: "album", streamingLinks: { spotify: "https://open.spotify.com/album/x" } });
     expect(album.tracks).toEqual([{ title: "Family Entertainment", length: "2:28", lyrics: "" }, { title: "Girls Don't Like It", length: null, lyrics: "" }]);
 
     // The crowd photo has no alt text yet: the gallery is kept as a Draft, and the import says why.
-    expect(await run("photo-gallery", "Title,Date,Photos\nUlster Hall,1979-03-02,sleeve.jpg; crowd.jpg")).toMatchObject({ created: 1, published: 0, keptAsDraft: [{ row: 1 }] });
+    expect(await run("photo-gallery", "Title,Date,Photos\nUlster Hall,1979-03-02,sleeve.jpg; crowd.jpg")).toMatchObject({ created: 1, published: 0, keptAsDraft: [{ row: 2 }] });
     expect((await db.select().from(photoGalleries))[0].draft?.photos).toHaveLength(2);
 
     expect(await run("video-gallery", "Title,Date,Videos\nLive,1979-03-02,https://www.youtube.com/watch?v=dQw4w9WgXcQ https://vimeo.com/76979871", false)).toMatchObject({ created: 1 });

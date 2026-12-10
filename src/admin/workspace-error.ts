@@ -148,6 +148,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "import-not-found": "That import is not one of this Artist's, or it has expired. Upload the file again.",
   "import-already-run": "That import has already been run.",
   "import-match-required": "Choose a column for every required field.",
+  "import-date-invalid": "Use a date such as 2026-12-10 or 10/12/2026 (day first), or leave it empty.",
   "fan-story-not-found": "That fan story is not one of this Artist's.",
   "presale-code-not-found": "That presale code is not in this Artist's presale codes.",
   "presale-code-invalid": "Give the presale code a title of up to 200 characters, a code of up to 100 and details of up to 1,000.",

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FormError } from "@/admin/components/form-error";
+import { ImportRowProblems } from "@/admin/components/import-row-problems";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { SelectField } from "@/admin/components/select-field";
@@ -17,23 +18,6 @@ type Props = {
 };
 
 export const metadata: Metadata = { title: "Import: match columns" };
-
-/** Problems listed after an import, each by its row. */
-function RowProblems({ title, problems }: { title: string; problems: { row: number; problem: string }[] }) {
-  if (problems.length === 0) return null;
-  return (
-    <SectionCard title={title}>
-      <ul className="grid gap-1 text-sm">
-        {problems.map((p) => (
-          <li key={p.row}>
-            <span className="font-medium">{`Row ${p.row}:`}</span>
-                  {` ${p.problem}`}
-          </li>
-        ))}
-      </ul>
-    </SectionCard>
-  );
-}
 
 /** Step 2 of a spreadsheet import, matching columns to fields; once imported, how it went. */
 export default async function ImportColumnsScreen({ params, searchParams }: Props) {
@@ -54,14 +38,14 @@ export default async function ImportColumnsScreen({ params, searchParams }: Prop
       <>
         <PageHeader title={`Imported ${found.fileName}`} back={back}>
           {result
-            ? `${result.created} of ${found.rows.length} rows added as ${type.items}${result.published > 0 ? `, ${result.published} published` : ", as Drafts"}.`
+            ? `${result.created} of ${result.rows} rows added as ${type.items}${result.published > 0 ? `, ${result.published} published` : ", as Drafts"}.`
             : "This import is still running. Reload this page in a moment."}
         </PageHeader>
         <FormError message={error} className="mb-6" />
         {result ? (
           <div className="grid gap-6">
-            <RowProblems title="Rows left out" problems={result.failed} />
-            <RowProblems title="Added, but kept as Drafts" problems={result.keptAsDraft} />
+            <ImportRowProblems title="Rows left out" problems={result.failed} />
+            <ImportRowProblems title="Added, but kept as Drafts" problems={result.keptAsDraft} />
             <p>
               <Link href={`${screens}/${type.section}`} className="underline underline-offset-4">
                 {`Go to ${type.items}`}
@@ -79,7 +63,7 @@ export default async function ImportColumnsScreen({ params, searchParams }: Prop
       <PageHeader title={`Import ${type.items}: match columns`} back={back}>
         {`${found.fileName}: ${found.rows.length} rows. Choose the column that fills each field; the best guesses are already chosen.`}
       </PageHeader>
-      <FormError message={error && !query.field ? error : null} className="mb-6" />
+      <FormError message={error && (!query.field || query.field === "publish") ? error : null} className="mb-6" />
       <form method="post" action={`${base}/columns`} className="grid gap-6">
         <SectionCard title="Columns">
           <div className="grid max-w-2xl gap-4 sm:grid-cols-2">

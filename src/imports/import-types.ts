@@ -57,6 +57,12 @@ function choice(labels: Record<string, string>, text: string, fallback: string) 
   return found ? found[0] : text;
 }
 
+/** A News post's date as its go-live time (midday UK, so the day is right in summer and winter), or null if empty or unreadable. */
+function newsGoLiveAt(text: string) {
+  const day = importDate(text);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(`${day}T12:00:00Z`) : null;
+}
+
 const slugField: ImportField = { key: "slug", label: "URL name", hint: "Made from the other columns when left empty.", aliases: ["slug", "url", "permalink"] };
 
 const gig: Definition<Parameters<typeof createGig>[3]> = {
@@ -94,21 +100,20 @@ const gig: Definition<Parameters<typeof createGig>[3]> = {
 const news: Definition<Parameters<typeof createNewsPostFrom>[3]> = {
   fields: [
     { key: "title", label: "Title", required: true, aliases: ["headline", "name"] },
-    { key: "date", label: "Date", hint: "When it was (or goes) live, if published. Today when left empty.", aliases: ["published", "publish date", "posted"] },
+    { key: "date", label: "Date", hint: "When it went (or goes) live, used when publishing. Today when left empty.", aliases: ["published", "publish date", "posted"] },
     { key: "summary", label: "Summary", aliases: ["excerpt", "intro", "standfirst"] },
     { key: "body", label: "Text", hint: "Blank lines start new paragraphs.", aliases: ["body", "content", "article", "story"] },
     { key: "coverImage", label: "Cover image", hint: "Its file name in the media library.", aliases: ["image", "cover", "photo", "picture"] },
     { key: "tags", label: "Tags", hint: "Separated by commas.", aliases: ["tag", "categories", "category"] },
     slugField,
   ],
-  toInput: (v, media) => ({ title: v.title, slug: v.slug, summary: v.summary, body: v.body, coverImage: image(media, v.coverImage, "coverImage"), tags: v.tags }),
+  toInput: (v, media) => {
+    if (v.date.trim() && newsGoLiveAt(v.date) === null) throw new WorkspaceError("import-date-invalid", "date");
+    return { title: v.title, slug: v.slug, summary: v.summary, body: v.body, coverImage: image(media, v.coverImage, "coverImage"), tags: v.tags };
+  },
   check: newsFieldsFromInput,
   create: createNewsPostFrom,
-  publish: (db, actor, artistId, id, values) => {
-    const day = importDate(values.date);
-    const goLiveAt = /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(`${day}T12:00:00Z`) : null;
-    return publishNewsPost(db, actor, artistId, id, { goLiveAt });
-  },
+  publish: (db, actor, artistId, id, values) => publishNewsPost(db, actor, artistId, id, { goLiveAt: newsGoLiveAt(values.date) }),
 };
 
 const release: Definition<Parameters<typeof createRelease>[3]> = {
