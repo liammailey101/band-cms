@@ -135,7 +135,7 @@ export default async function PhotoGalleryScreen({ params, searchParams }: Props
             </form>
           ) : null}
           {!published || canPublish ? (
-            <Button asChild variant="destructive">
+            <Button asChild variant="destructive-outline">
               <Link href={`${base}/delete`}>Delete…</Link>
             </Button>
           ) : null}

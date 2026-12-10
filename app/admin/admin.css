@@ -2,10 +2,11 @@
  * Admin styles only: Tailwind plus the shadcn/ui theme. Band Sites never load
  * this file; they use plain CSS in cascade layers (issues #7, #8).
  *
- * The theme is the variables below: shadcn's neutral base, with a few colours
- * darkened for WCAG AA contrast (marked). To use a theme from tweakcn or the
- * shadcn theme picker, replace the :root block and keep those fixes; the
- * accessibility checks in CI will catch contrast it breaks.
+ * The theme is "Studio" (issue #58): warm off-white ground, white panels,
+ * thin borders and one electric-blue accent. Light values on :root, dark ones
+ * under [data-theme=dark], or [data-theme=system] when the device prefers
+ * dark. Every text pair is WCAG AA (4.5:1) and form borders and the focus
+ * ring are 3:1; the accessibility checks in CI run in both modes.
  */
 @import "tailwindcss";
 
@@ -15,28 +16,64 @@
 @source not "../../src/sites";
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  /* Darker than shadcn's default (0.556) so muted text passes WCAG AA contrast on every surface. */
-  --muted-foreground: oklch(0.46 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  /* Darker than shadcn's default red so error text passes WCAG AA contrast. */
-  --destructive: oklch(0.505 0.213 27.518);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.6 0 0);
-  /* Focus outline colour: solid and dark enough for 3:1 against every admin surface (WCAG 1.4.11, 2.4.7). */
-  --ring: oklch(0.45 0 0);
+  --radius: 0.5rem;
+  --font-ui: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter Tight Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * Each colour is light-dark(light, dark), and color-scheme below picks one.
+ * They sit on the [data-theme] element, not :root, because the build turns
+ * light-dark() into variables that color-scheme sets on that element.
+ */
+[data-theme] {
+  --background: light-dark(#f7f7f5, #111113);
+  --foreground: light-dark(#18181b, #f4f4f5);
+  --card: light-dark(#ffffff, #18181b);
+  --card-foreground: light-dark(#18181b, #f4f4f5);
+  --popover: light-dark(#ffffff, #18181b);
+  --popover-foreground: light-dark(#18181b, #f4f4f5);
+  --primary: light-dark(#2f5bff, #6b8aff);
+  --primary-foreground: light-dark(#ffffff, #0b0b0d);
+  --primary-hover: light-dark(#1e40d6, #8da4ff);
+  --secondary: light-dark(#f1f1ee, #232327);
+  --secondary-foreground: light-dark(#18181b, #f4f4f5);
+  --muted: light-dark(#f1f1ee, #232327);
+  --muted-foreground: light-dark(#5f5f66, #a1a1aa);
+  --accent: light-dark(#eef2ff, #1e2440);
+  --accent-foreground: light-dark(#1e40d6, #a9bbff);
+  --destructive: light-dark(#c81e1e, #f87171);
+  --destructive-foreground: light-dark(#ffffff, #0b0b0d);
+  --success: light-dark(#15803d, #4ade80);
+  --warning: light-dark(#8a4b00, #fbbf24);
+  --warning-surface: light-dark(#fff4e5, #3a2a0f);
+  --border: light-dark(#e7e7e3, #27272a);
+  --input: light-dark(#8a8a90, #71717a);
+  --ring: light-dark(#2f5bff, #6b8aff);
+  --popover-shadow: 0 8px 24px light-dark(rgb(24 24 27 / 0.08), rgb(0 0 0 / 0.4));
+}
+
+/* The browser's choice (the staff menu's Light, Dark or System) sets which half of every light-dark() applies. */
+[data-theme="light"] {
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+[data-theme="system"] {
+  color-scheme: light dark;
+}
+
+/* shadcn's dark: classes follow the chosen theme, or the device for "system". */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-theme="system"], [data-theme="system"] *) {
+      @slot;
+    }
+  }
 }
 
 @theme inline {
@@ -59,9 +96,17 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-primary-hover: var(--primary-hover);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --font-sans: var(--font-ui);
+  --font-heading: var(--font-display);
+  --shadow-popover: var(--popover-shadow);
 }
 
 @layer base {
@@ -70,6 +115,16 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+  td,
+  th {
+    font-variant-numeric: tabular-nums;
   }
 }
 

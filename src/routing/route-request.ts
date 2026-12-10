@@ -14,3 +14,6 @@ export function isAdminHost(host: string, platformDomain: string) {
   const hostname = host.toLowerCase().replace(/:\d+$/, "");
   return hostname === `${ADMIN_LABEL}.${platformDomain.toLowerCase()}`;
 }
+
+/** The path a visitor asked for, before the rewrite: admin layouts read it to mark where they are in the navigation. */
+export const REQUESTED_PATH_HEADER = "x-bc-requested-path";

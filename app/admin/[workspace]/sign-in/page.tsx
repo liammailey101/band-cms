@@ -20,7 +20,7 @@ export default async function SignInPage({ params, searchParams }: Props) {
   const workspace = await requireWorkspace(slug);
 
   return (
-    <SignInCard title={`Sign in to ${workspace.name}`}>
+    <SignInCard title={`Sign in to ${workspace.name}`} workspaceName={workspace.name}>
       {sent ? (
         <Notice>If that address belongs to Staff of this Workspace, a sign-in link is on its way. It works once, for 15
             minutes.</Notice>

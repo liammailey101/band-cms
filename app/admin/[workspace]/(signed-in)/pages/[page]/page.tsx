@@ -192,7 +192,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
             </form>
             {fixed ? null : (
               <form method="post" action={`${componentBase}/remove`}>
-                <Button type="submit" variant="destructive" size="sm">
+                <Button type="submit" variant="destructive-outline" size="sm">
                   Remove
                   <span className="sr-only">{`: ${label}${container ? " and everything in it" : ""}`}</span>
                 </Button>
@@ -212,6 +212,27 @@ export default async function PageBuilder({ params, searchParams }: Props) {
           href: adminPath(slug, `/sites/${page.site.id}`),
           label: `${page.site.name}: Pages`,
         }}
+        actions={
+          <>
+            {page.hasDraft && page.isPublished ? (
+              <form method="post" action={`${base}/discard`}>
+                <Button type="submit" variant="ghost">
+                  Discard unpublished changes
+                </Button>
+              </form>
+            ) : null}
+            <form method="post" action={`${base}/preview`} target="_blank">
+              <Button type="submit" variant="outline">
+                Preview<span className="sr-only"> (opens in a new tab)</span>
+              </Button>
+            </form>
+            <form method="post" action={`${base}/publish`}>
+              <Button type="submit" disabled={!page.hasDraft}>
+                Publish
+              </Button>
+            </form>
+          </>
+        }
       >
         {page.detailOf ? <span className="mr-2">{`Detail layout for ${CONTENT_TYPES[page.detailOf].items}, shown at`}</span> : null}
         <span className="mr-2">{draft.path}</span>
@@ -224,26 +245,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
       {notice ? <Notice className="mb-6">{NOTICES[notice]}</Notice> : null}
       <FormError message={error} className="mb-6" />
 
-      <div className="mb-8 flex flex-wrap items-center gap-3">
-        <form method="post" action={`${base}/publish`}>
-          <Button type="submit" disabled={!page.hasDraft}>
-            Publish
-          </Button>
-        </form>
-        <form method="post" action={`${base}/preview`} target="_blank">
-          <Button type="submit" variant="outline">
-            Preview<span className="sr-only"> (opens in a new tab)</span>
-          </Button>
-        </form>
-        {page.hasDraft && page.isPublished ? (
-          <form method="post" action={`${base}/discard`}>
-            <Button type="submit" variant="ghost">
-              Discard unpublished changes
-            </Button>
-          </form>
-        ) : null}
-        <p className="text-sm text-muted-foreground">Changes are saved as a Draft. Visitors see them only after you publish.</p>
-      </div>
+      <p className="mb-8 text-sm text-muted-foreground">Changes are saved as a Draft. Visitors see them only after you publish.</p>
 
       <div className="grid gap-6">
         {page.isFrame ? (

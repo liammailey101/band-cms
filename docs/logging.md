@@ -46,6 +46,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `admin.form.handled` | info | `method`, `path`, `status`, `durationMs` | A Staff form was handled (any outcome; `status` 500 when it threw) |
 | `admin.form.refused` | info | `code`, `field` (the form field at fault, when known) | A form was refused with a `WorkspaceError` code (see `src/admin/workspace-error.ts`) |
 | `admin.sign_in.send`, `admin.sign_in.confirm`, `admin.sign_out` | info | `method`, `path`, `status`, `durationMs` | Sign-in and sign-out requests |
+| `admin.theme_chosen` | info | `method`, `path`, `status`, `durationMs` | A browser chose the admin's Light, Dark or System theme |
 | `request.failed` | error | `method`, `path`, `host`, `routePath`, `routeType`, `error`, plus the Workspace, Artist, Site and Staff the request had reached | Any error no handler caught. In the Edge runtime (none used today) only `error.name` is logged. |
 | `error_tracker.failed` | warn | `error` | Sentry itself threw while reporting |
 | `db.query.slow` | warn | `durationMs`, `sql` (text only, never parameters, first 500 characters) | A query took longer than `SLOW_QUERY_MS` |

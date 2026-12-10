@@ -141,7 +141,7 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
             </form>
           ) : null}
           {!post.publishedAt || canPublish ? (
-            <Button asChild variant="destructive">
+            <Button asChild variant="destructive-outline">
               <Link href={`${base}/delete`}>Delete…</Link>
             </Button>
           ) : null}
