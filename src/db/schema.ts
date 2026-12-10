@@ -16,6 +16,51 @@ const createdAt = () =>
 export const workspaces = pgTable("workspaces", {
   id: id(),
   name: text("name").notNull(),
+  /** Label of the Workspace's admin sign-in address: `admin.<PLATFORM_DOMAIN>/<slug>`. */
+  slug: text("slug").notNull().unique(),
+  createdAt: createdAt(),
+});
+
+/**
+ * A person who works in one Workspace (CONTEXT.md: Staff). The same email can
+ * hold separate Staff accounts in different Workspaces (ADR 0004).
+ */
+export const staff = pgTable(
+  "staff",
+  {
+    id: id(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    /** Always stored lower-case. */
+    email: text("email").notNull(),
+    name: text("name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("staff_workspace_email_unique").on(t.workspaceId, t.email)],
+);
+
+/** An emailed sign-in link. Only a hash of its token is kept. */
+export const signInLinks = pgTable("sign_in_links", {
+  id: id(),
+  staffId: uuid("staff_id")
+    .notNull()
+    .references(() => staff.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  /** Set when the link is used; a used link never works again. */
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+/** A signed-in admin session. Only a hash of its token is kept. */
+export const staffSessions = pgTable("staff_sessions", {
+  id: id(),
+  staffId: uuid("staff_id")
+    .notNull()
+    .references(() => staff.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: createdAt(),
 });
 

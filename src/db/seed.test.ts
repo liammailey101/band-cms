@@ -2,7 +2,9 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { loadPublishedPage } from "../sites/load-page";
 import { resolveSiteByHost } from "../sites/resolve-site";
-import { seed } from "./seed";
+import { eq } from "drizzle-orm";
+import { staff, workspaces } from "./schema";
+import { SEED_OWNER_EMAIL, seed } from "./seed";
 
 const db = useTestDb({ beforeEach, afterAll });
 
@@ -22,5 +24,26 @@ describe("seed", () => {
     await seed(db);
 
     expect(await resolveSiteByHost(db, "undertones.bandcms.test", "bandcms.test")).not.toBeNull();
+  });
+});
+
+describe("seed: Workspace owner", () => {
+  it("gives the pilot Workspace an owner who can request a sign-in link", async () => {
+    await seed(db);
+
+    const [owner] = await db
+      .select({ email: staff.email, slug: workspaces.slug })
+      .from(staff)
+      .innerJoin(workspaces, eq(staff.workspaceId, workspaces.id));
+    expect(owner).toEqual({ email: SEED_OWNER_EMAIL, slug: "midnight-mango" });
+  });
+
+  it("adds the owner to a database seeded before Staff existed", async () => {
+    await seed(db);
+    await db.delete(staff);
+
+    await seed(db);
+
+    expect(await db.select().from(staff)).toHaveLength(1);
   });
 });

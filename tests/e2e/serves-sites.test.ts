@@ -1,29 +1,10 @@
-import { request } from "node:http";
 import { describe, expect, it } from "vitest";
+import { get, platformDomain } from "./http";
 
 /**
  * Runs against the real app (`next start`) on a seeded database.
  * See the "End-to-end" step in .github/workflows/ci.yml.
  */
-const baseUrl = new URL(process.env.E2E_BASE_URL ?? "http://localhost:3000");
-const platformDomain = process.env.PLATFORM_DOMAIN ?? "bandcms.localhost";
-
-function get(host: string, path: string): Promise<{ status: number; body: string }> {
-  return new Promise((resolve, reject) => {
-    const req = request(
-      { hostname: baseUrl.hostname, port: baseUrl.port, path, headers: { host } },
-      (res) => {
-        let body = "";
-        res.setEncoding("utf8");
-        res.on("data", (chunk) => (body += chunk));
-        res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
-      },
-    );
-    req.on("error", reject);
-    req.end();
-  });
-}
-
 describe("the app serves Sites by host name", () => {
   it("renders the seeded Site's home Page at its free platform address", async () => {
     const res = await get(`undertones.${platformDomain}`, "/");
@@ -44,5 +25,12 @@ describe("the app serves Sites by host name", () => {
     const res = await get(`undertones.${platformDomain}`, "/no-such-page");
 
     expect(res.status).toBe(404);
+  });
+
+  it("keeps a Site's /admin path on the Site, away from the admin screens", async () => {
+    const res = await get(`undertones.${platformDomain}`, "/admin/midnight-mango");
+
+    expect(res.status).toBe(404);
+    expect(res.body).not.toContain("Sign in");
   });
 });
