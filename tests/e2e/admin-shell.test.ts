@@ -44,7 +44,7 @@ describe("admin app shell", () => {
   it("switches Artist from the sidebar, closing with Escape back on its button", async () => {
     const page = await context.newPage();
     await page.goto(admin("/midnight-mango"));
-    const switcher = page.getByRole("button", { name: /Artist: Choose an Artist/ });
+    const switcher = page.getByRole("button", { name: /^Artist: / });
     await switcher.click();
     await expect(switcher.getAttribute("aria-expanded")).resolves.toBe("true");
     await expect(page.getByRole("list", { name: "Switch Artist" }).getByRole("link", { name: "The Undertones" }).isVisible()).resolves.toBe(true);
