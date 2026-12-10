@@ -1,5 +1,6 @@
 import { createSite } from "@/admin/artists";
 import { field, handleOwnerForm } from "@/admin/request-context";
+import { syncBillingAfterChange } from "@/billing/billing";
 import { getDb } from "@/db/client";
 
 type Context = { params: Promise<{ workspace: string; artist: string }> };
@@ -16,6 +17,7 @@ export async function POST(request: Request, { params }: Context) {
       { name: field(form, "name"), subdomain: field(form, "subdomain"), template: field(form, "template") },
       { createdBy: owner.staff.id },
     );
+    await syncBillingAfterChange(getDb(), owner.workspace.id);
     return artistPath;
   });
 }

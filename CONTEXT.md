@@ -137,6 +137,10 @@ _Avoid_: Theme (a Theme is only the look), starter, layout
 The look of one Site: its design tokens and custom CSS.
 _Avoid_: Skin, style, template
 
+**Billed Site**:
+A Site the Workspace pays for this month: every Site, unless we have marked it free for a period (such as the pilot's free first year). The bill is the billed Sites at the plan's price, with volume discounts.
+_Avoid_: Seat, licence
+
 **Saved theme**:
 A Theme a Workspace has kept for reuse. Starting a Site from it copies it, so later changes to the Saved theme never alter existing Sites.
 _Avoid_: Shared theme, master theme

@@ -1,0 +1,94 @@
+import Stripe from "stripe";
+import type { BillingInterval } from "./pricing";
+
+/**
+ * What billing needs from Stripe, so the rest of the app (and its tests)
+ * never talks to Stripe directly. `stripeGateway()` is the real one; it is
+ * null until STRIPE_SECRET_KEY is set, and billing screens say so.
+ */
+export type BillingGateway = {
+  createCustomer(input: { name: string; workspaceId: string }): Promise<string>;
+  /** A Stripe Checkout page where the owner adds payment details and starts the subscription. */
+  checkoutUrl(input: { customerId: string; workspaceId: string; interval: BillingInterval; quantity: number; successUrl: string; cancelUrl: string }): Promise<string>;
+  /** Stripe's billing portal: payment details, invoices, cancelling. */
+  portalUrl(input: { customerId: string; returnUrl: string }): Promise<string>;
+  /** Bill this many Sites at this interval from now on, prorated. */
+  setSubscription(input: { subscriptionId: string; interval: BillingInterval; quantity: number }): Promise<void>;
+  /** A webhook call checked against STRIPE_WEBHOOK_SECRET, as the event billing acts on; throws when the signature is wrong. */
+  parseEvent(body: string, signature: string): BillingEvent;
+};
+
+export type BillingEvent =
+  | { type: "checkout-completed"; workspaceId: string; customerId: string; subscriptionId: string }
+  | { type: "subscription-changed"; subscriptionId: string; status: string; interval: BillingInterval | null }
+  | { type: "ignored"; stripeType: string };
+
+/** The Stripe prices billing uses, found by lookup key; `npm run billing:setup` makes them. */
+export const PRICE_LOOKUP_KEYS: Record<BillingInterval, string> = { month: "bandcms-site-month", year: "bandcms-site-year" };
+
+const intervalOfLookupKey = (key: string | null | undefined): BillingInterval | null =>
+  key === PRICE_LOOKUP_KEYS.month ? "month" : key === PRICE_LOOKUP_KEYS.year ? "year" : null;
+
+/** The real gateway, or null when Stripe isn't configured. */
+export function stripeGateway(): BillingGateway | null {
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) return null;
+  const stripe = new Stripe(key);
+  const prices = new Map<BillingInterval, string>();
+  async function priceId(interval: BillingInterval) {
+    const known = prices.get(interval);
+    if (known) return known;
+    const found = await stripe.prices.list({ lookup_keys: [PRICE_LOOKUP_KEYS[interval]], active: true, limit: 1 });
+    const id = found.data[0]?.id;
+    if (!id) throw new Error(`Stripe has no active price "${PRICE_LOOKUP_KEYS[interval]}": run npm run billing:setup`);
+    prices.set(interval, id);
+    return id;
+  }
+  return {
+    async createCustomer({ name, workspaceId }) {
+      const customer = await stripe.customers.create({ name, metadata: { workspaceId } });
+      return customer.id;
+    },
+    async checkoutUrl({ customerId, workspaceId, interval, quantity, successUrl, cancelUrl }) {
+      const session = await stripe.checkout.sessions.create({
+        mode: "subscription",
+        customer: customerId,
+        client_reference_id: workspaceId,
+        line_items: [{ price: await priceId(interval), quantity }],
+        subscription_data: { metadata: { workspaceId } },
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      });
+      if (!session.url) throw new Error("Stripe Checkout gave no address");
+      return session.url;
+    },
+    async portalUrl({ customerId, returnUrl }) {
+      return (await stripe.billingPortal.sessions.create({ customer: customerId, return_url: returnUrl })).url;
+    },
+    async setSubscription({ subscriptionId, interval, quantity }) {
+      const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+      const item = subscription.items.data[0];
+      await stripe.subscriptions.update(subscriptionId, {
+        items: [{ id: item.id, price: await priceId(interval), quantity }],
+        proration_behavior: "create_prorations",
+      });
+    },
+    parseEvent(body, signature) {
+      const secret = process.env.STRIPE_WEBHOOK_SECRET;
+      if (!secret) throw new Error("STRIPE_WEBHOOK_SECRET is not set");
+      const event = stripe.webhooks.constructEvent(body, signature, secret);
+      if (event.type === "checkout.session.completed") {
+        const session = event.data.object;
+        const workspaceId = session.client_reference_id;
+        const customerId = typeof session.customer === "string" ? session.customer : session.customer?.id;
+        const subscriptionId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
+        if (session.mode === "subscription" && workspaceId && customerId && subscriptionId) return { type: "checkout-completed", workspaceId, customerId, subscriptionId };
+      }
+      if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted" || event.type === "customer.subscription.created") {
+        const subscription = event.data.object;
+        return { type: "subscription-changed", subscriptionId: subscription.id, status: subscription.status, interval: intervalOfLookupKey(subscription.items.data[0]?.price.lookup_key) };
+      }
+      return { type: "ignored", stripeType: event.type };
+    },
+  };
+}

@@ -483,6 +483,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Theme with a refused Saved theme name", () => `/midnight-mango${sitePath}/theme?error=saved-theme-name-taken&field=name`],
     ["Bandsintown with a refused key", () => `/midnight-mango/artists/${undertonesId}/bandsintown?error=bandsintown-key-invalid&field=apiKey`],
     ["Privacy and cookies with an error", () => `/midnight-mango${sitePath}/legal?error=email-invalid&field=contactEmail`],
+    ["Billing", () => "/midnight-mango/billing?interval=1"],
+    ["Billing with an error", () => "/midnight-mango/billing?error=billing-not-configured"],
   ])("admin screen: %s", async (_, path) => {
     const page = await signedIn.newPage();
     expect(await violations(page, admin(path()))).toEqual([]);
@@ -733,6 +735,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Page builder", () => `/midnight-mango${builderPath}`, true],
     ["Theme", () => `/midnight-mango${sitePath}/theme`, true],
     ["Media library", () => `/midnight-mango/artists/${undertonesId}/media`, true],
+    ["Billing", () => "/midnight-mango/billing", true],
     ["Fans", () => `/midnight-mango/artists/${undertonesId}/fans`, true],
     ["Fan", () => `/midnight-mango${fanPath}`, true],
     ["Delete Fan", () => `/midnight-mango${fanPath}/delete`, true],

@@ -50,6 +50,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `admin.download` | info | `method`, `path`, `status`, `durationMs` | A Staff download, such as a Fan list, one Fan's data or a full Artist export (logged when the download starts; a streamed export logs `artist.exported` when it finishes) |
 | `admin.theme_chosen` | info | `method`, `path`, `status`, `durationMs` | A browser chose the admin's Light, Dark or System theme |
 | `job.bandsintown_sync` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the Bandsintown sync (404 without the right `CRON_SECRET`) |
+| `job.billing_sync` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the daily billing run (404 without the right `CRON_SECRET`) |
+| `billing.webhook` | info | `method`, `path`, `status`, `durationMs` | Stripe called the webhook (404 when Stripe isn't set up, 400 for a bad signature) |
 | `site.mailing_list` | info | `method`, `path`, `status`, `durationMs` | A visitor posted the Mailing list sign-up form |
 | `site.enquiry` | info | `method`, `path`, `status`, `durationMs` | A visitor posted an Enquiry form |
 | `site.consent` | info | `method`, `path`, `status`, `durationMs` | A visitor's cookie choice was posted (banner, player or cookie page) |
@@ -120,6 +122,17 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `bandsintown.sync_crashed` (error) | `artistId`, with the error: an unexpected error syncing one Artist in the scheduled run; the others still run |
 | `bandsintown.sync_all` | `artists` (connected), `failed`: one scheduled run finished |
 | `bandsintown.changes_decided` | `artistId`, `gigId`, `decision` (`take`: Bandsintown's changes merged into the Gig's Draft; `keep`: Staff's version kept), `staffId` |
+| `billing.checkout_started` | `workspaceId`, `interval`, `quantity` (billed Sites): an owner went to Stripe Checkout |
+| `billing.subscribed` | `workspaceId`: Checkout finished and the subscription is linked |
+| `billing.status_changed` | `workspaceId`, `status` (Stripe's subscription status) |
+| `billing.event_unmatched` (warn) | `status`: a subscription event for a subscription no Workspace has |
+| `billing.webhook_refused` (warn) | `reason` (the error's name): a webhook call whose signature didn't check out |
+| `billing.interval_chosen` | `workspaceId`, `interval` (`month`, `year`) |
+| `billing.synced` | `workspaceId`, `interval`, `quantity`, `previous`: Stripe's quantity changed to the billed Sites |
+| `billing.custom_needed` (warn) | `workspaceId`, `sites`: over 150 billed Sites, so the bill was left for us to agree by hand |
+| `billing.sync_failed` (error) | `workspaceId`, with the error: Stripe couldn't be updated (the Site change itself still happened; the daily run retries) |
+| `billing.sync_all` | `workspaces`, `failed`: one daily run finished |
+| `billing.site_free` | `siteId`, `until` (ISO time, or null when billed again) |
 | `secrets.dev_key` (warn) | `SECRETS_KEY` is not set, so local development's fixed key encrypts stored API keys |
 | `site.consent.chosen` | `siteId`, `artistId`, `choice` (`all` or `essential`). Never anything about the visitor. |
 | `site.legal_saved` | `artistId`, `siteId`, `staffId`: a Site's legal settings (who runs it, contact) were saved |

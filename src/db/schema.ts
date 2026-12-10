@@ -104,6 +104,8 @@ export const sites = pgTable("sites", {
   subdomain: text("subdomain").notNull().unique(),
   /** The Theme version visitors see (`theme_versions.number`); null shows the default Theme. */
   publishedThemeVersion: integer("published_theme_version"),
+  /** Not billed until this time (such as the pilot's free first year); null when billed as usual. Set by us, not by the Workspace. */
+  freeUntil: timestamp("free_until", { withTimezone: true }),
   createdAt: createdAt(),
 });
 
@@ -1097,4 +1099,25 @@ export const bandsintownConnections = pgTable("bandsintown_connections", {
   lastSyncCounts: jsonb("last_sync_counts").$type<{ added: number; updated: number; held: number }>(),
   connectedBy: uuid("connected_by").references(() => staff.id, { onDelete: "set null" }),
   createdAt: createdAt(),
+});
+
+export const billingInterval = pgEnum("billing_interval", ["month", "year"]);
+
+/**
+ * How a Workspace pays (src/billing): its Stripe customer and subscription,
+ * once its owner has added payment details. The subscription's quantity is
+ * the Workspace's billable Sites, kept in step as Sites come and go.
+ */
+export const billingAccounts = pgTable("billing_accounts", {
+  workspaceId: uuid("workspace_id")
+    .primaryKey()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  interval: billingInterval("interval").notNull().default("month"),
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  /** Stripe's subscription status (active, past_due, canceled...), or null before payment details are added. */
+  status: text("status"),
+  /** The billable Sites last sent to Stripe. */
+  quantity: integer("quantity"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
