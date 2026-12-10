@@ -14,7 +14,7 @@ describe("the admin sidebar", () => {
     expect(labels(groups)).toEqual([
       [null, ["Overview"]],
       ["Site", ["Pages", "Theme", "Privacy and cookies", "Media library"]],
-      ["Content", ["News", "Gigs", "Releases", "Photo galleries", "Video galleries", "Import", "Profile", "Line-up", "Press quotes"]],
+      ["Content", ["News", "Gigs", "Releases", "Photo galleries", "Video galleries", "Import", "Bandsintown", "Profile", "Line-up", "Press quotes"]],
       ["Fan club", ["Fans", "Fan stories", "Presale codes", "Mailing list"]],
       ["Inbox", ["Enquiries"]],
       ["Workspace", ["Approvals", "Staff and roles"]],

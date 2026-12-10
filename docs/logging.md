@@ -49,6 +49,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `admin.sign_in.send`, `admin.sign_in.confirm`, `admin.sign_out` | info | `method`, `path`, `status`, `durationMs` | Sign-in and sign-out requests |
 | `admin.download` | info | `method`, `path`, `status`, `durationMs` | A Staff download, such as a Fan list, one Fan's data or a full Artist export (logged when the download starts; a streamed export logs `artist.exported` when it finishes) |
 | `admin.theme_chosen` | info | `method`, `path`, `status`, `durationMs` | A browser chose the admin's Light, Dark or System theme |
+| `job.bandsintown_sync` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the Bandsintown sync (404 without the right `CRON_SECRET`) |
 | `site.mailing_list` | info | `method`, `path`, `status`, `durationMs` | A visitor posted the Mailing list sign-up form |
 | `site.enquiry` | info | `method`, `path`, `status`, `durationMs` | A visitor posted an Enquiry form |
 | `site.consent` | info | `method`, `path`, `status`, `durationMs` | A visitor's cookie choice was posted (banner, player or cookie page) |
@@ -111,6 +112,14 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `import.refused` | `artistId`, `contentType`, `reason` (`unreadable`, `empty`, `too-many-rows`, `too-many-columns`) |
 | `import.row_failed` (error) | `artistId`, `importId`, `row`: an unexpected error on one row (refusals by the Content type's checks are listed on the import's screen instead) |
 | `import.finished` | `artistId`, `importId`, `contentType`, `rows`, `created`, `published`, `keptAsDraft`, `failed`, `durationMs`. Each item also logs its own `<type>.created` / `<type>.published`. |
+| `bandsintown.connected` | `artistId`, `staffId`, `publishNew` (new Gigs go live rather than staying Drafts). Never the API key. |
+| `bandsintown.connect_failed` (warn) | `artistId`, `reason` (`bandsintown-key-invalid`, `bandsintown-artist-not-found`, `bandsintown-unavailable`), `status` (Bandsintown's HTTP status, or null when it didn't answer) |
+| `bandsintown.disconnected` | `artistId`, `staffId` |
+| `bandsintown.synced` | `artistId`, `events` (upcoming events Bandsintown listed), `added`, `updated`, `held` (Gigs edited by hand whose Bandsintown changes now wait for Staff), `durationMs` |
+| `bandsintown.sync_failed` (warn) | `artistId`, `reason` (as `connect_failed`; `bandsintown-key-invalid` with a null `status` means the stored key could not be decrypted, saved under another `SECRETS_KEY`), `status`. Shown on the Artist's Bandsintown screen too. |
+| `bandsintown.sync_crashed` (error) | `artistId`, with the error: an unexpected error syncing one Artist in the scheduled run; the others still run |
+| `bandsintown.sync_all` | `artists` (connected), `failed`: one scheduled run finished |
+| `bandsintown.changes_decided` | `artistId`, `gigId`, `decision` (`take`: Bandsintown's changes merged into the Gig's Draft; `keep`: Staff's version kept), `staffId` |
 | `secrets.dev_key` (warn) | `SECRETS_KEY` is not set, so local development's fixed key encrypts stored API keys |
 | `site.consent.chosen` | `siteId`, `artistId`, `choice` (`all` or `essential`). Never anything about the visitor. |
 | `site.legal_saved` | `artistId`, `siteId`, `staffId`: a Site's legal settings (who runs it, contact) were saved |

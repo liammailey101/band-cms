@@ -471,6 +471,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Enquiry", () => `/midnight-mango${enquiryPath}`],
     ["Delete enquiry", () => `/midnight-mango${enquiryPath}/delete`],
     ["Mailing list with a refused key", () => `/midnight-mango/artists/${undertonesId}/mailing-list?error=mailing-key-invalid&field=apiKey`],
+    ["Bandsintown", () => `/midnight-mango/artists/${undertonesId}/bandsintown`],
+    ["Bandsintown with a refused key", () => `/midnight-mango/artists/${undertonesId}/bandsintown?error=bandsintown-key-invalid&field=apiKey`],
     ["Privacy and cookies with an error", () => `/midnight-mango${sitePath}/legal?error=email-invalid&field=contactEmail`],
   ])("admin screen: %s", async (_, path) => {
     const page = await signedIn.newPage();
@@ -497,6 +499,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["a press quote field", () => `/midnight-mango${pressQuotePath}?error=press-link-invalid&field=link`, () => "press-link"],
     ["video links", () => `/midnight-mango${videoGalleryPath}?error=video-link-invalid&field=addLinks`, () => "video-gallery-addLinks"],
     ["a mailing list API key", () => `/midnight-mango/artists/${undertonesId}/mailing-list?error=mailing-key-invalid&field=apiKey`, () => "mailing-apiKey"],
+    ["a Bandsintown API key", () => `/midnight-mango/artists/${undertonesId}/bandsintown?error=bandsintown-key-invalid&field=apiKey`, () => "bandsintown-apiKey"],
     ["a contact email", () => `/midnight-mango${sitePath}/legal?error=email-invalid&field=contactEmail`, () => "legal-contactEmail"],
   ])("marks a refused %s as invalid, reads out why, and puts focus on it", async (_, path, fieldIdOf) => {
     const fieldId = fieldIdOf();

@@ -360,6 +360,9 @@ export const gigStatus = pgEnum("gig_status", ["tickets-soon", "on-sale", "sold-
 export type GigStatus = (typeof gigStatus.enumValues)[number];
 
 /** A Gig as an Editor is changing it; the shape of `gigs.draft`. */
+/** The fields of a Gig that Bandsintown sync fills in. */
+export type BandsintownGigFields = Pick<GigDraft, "date" | "time" | "venue" | "city" | "country" | "ticketUrl" | "status" | "supportActs">;
+
 export type GigDraft = {
   slug: string;
   /** "2026-12-10", the day in the UK. */
@@ -404,11 +407,18 @@ export const gigs = pgTable(
     galleryUrl: text("gallery_url"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     draft: jsonb("draft").$type<GigDraft>(),
+    /** The Bandsintown event this Gig is synced from (src/content/bandsintown.ts), or null for one added by hand. */
+    bandsintownId: text("bandsintown_id"),
+    /** The Gig's fields as Bandsintown last gave them: a Gig no longer matching them was edited by hand. */
+    bandsintownFields: jsonb("bandsintown_fields").$type<BandsintownGigFields>(),
+    /** Newer fields from Bandsintown not applied because the Gig was edited by hand, until Staff take or ignore them. */
+    bandsintownPending: jsonb("bandsintown_pending").$type<BandsintownGigFields>(),
     createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex("gigs_artist_slug_unique").on(t.artistId, t.slug),
+    uniqueIndex("gigs_artist_bandsintown_unique").on(t.artistId, t.bandsintownId),
     index("gigs_artist_date").on(t.artistId, t.date),
   ],
 );
@@ -1038,3 +1048,27 @@ export const contentImports = pgTable(
   },
   (t) => [index("content_imports_artist_created").on(t.artistId, t.createdAt)],
 );
+
+/**
+ * An Artist's Bandsintown connection (src/content/bandsintown.ts): the
+ * Artist as Bandsintown names it and the API key from Bandsintown for
+ * Artists (encrypted), and how the last sync went.
+ */
+export const bandsintownConnections = pgTable("bandsintown_connections", {
+  artistId: uuid("artist_id")
+    .primaryKey()
+    .references(() => artists.id, { onDelete: "cascade" }),
+  /** The Artist's name or "id_123" on Bandsintown. */
+  bandsintownArtist: text("bandsintown_artist").notNull(),
+  apiKeyEncrypted: text("api_key_encrypted").notNull(),
+  /** Whether new Gigs from Bandsintown go live at once, or wait as Drafts. */
+  publishNew: boolean("publish_new").notNull().default(true),
+  /** Every Bandsintown event id ever synced, so a Gig Staff delete isn't added back. */
+  seenEventIds: jsonb("seen_event_ids").$type<string[]>().notNull().default([]),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+  /** The last sync's refusal, as a WorkspaceError code, or null when it worked. */
+  lastSyncError: text("last_sync_error"),
+  lastSyncCounts: jsonb("last_sync_counts").$type<{ added: number; updated: number; held: number }>(),
+  connectedBy: uuid("connected_by").references(() => staff.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+});
