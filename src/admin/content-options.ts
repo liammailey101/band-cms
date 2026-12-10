@@ -1,7 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { requireOnArtist, type Actor } from "./permissions";
-import { photoGalleries } from "../db/schema";
+import { photoGalleries, videoGalleries } from "../db/schema";
 import type { ContentOptions } from "./components/settings-fields";
 
 /**
@@ -11,13 +11,16 @@ import type { ContentOptions } from "./components/settings-fields";
  */
 export async function contentPickerOptions(db: Db, actor: Actor, artistId: string): Promise<ContentOptions> {
   await requireOnArtist(db, actor, artistId, "edit-design");
-  const galleries = await db
-    .select({ id: photoGalleries.id, title: photoGalleries.title, draft: photoGalleries.draft, publishedAt: photoGalleries.publishedAt })
-    .from(photoGalleries)
-    .where(eq(photoGalleries.artistId, artistId))
-    .orderBy(desc(photoGalleries.date))
-    .limit(500);
-  return {
-    "photo-gallery": galleries.map((g) => ({ id: g.id, title: g.publishedAt ? g.title : `${g.draft?.title ?? g.title} (not published)` })),
-  };
+  const [photos, videos] = await Promise.all(
+    [photoGalleries, videoGalleries].map((table) =>
+      db
+        .select({ id: table.id, title: table.title, draft: table.draft, publishedAt: table.publishedAt })
+        .from(table)
+        .where(eq(table.artistId, artistId))
+        .orderBy(desc(table.date))
+        .limit(500),
+    ),
+  );
+  const option = (g: (typeof photos)[number]) => ({ id: g.id, title: g.publishedAt ? g.title : `${g.draft?.title ?? g.title} (not published)` });
+  return { "photo-gallery": photos.map(option), "video-gallery": videos.map(option) };
 }

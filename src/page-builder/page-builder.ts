@@ -46,6 +46,7 @@ const DETAIL_LAYOUT_STARTS: Record<ContentType, { pattern: string; title: string
     components: ["release-header", "release-artwork", "release-links", "release-tracklist", "release-story", "release-credits"],
   },
   "photo-gallery": { pattern: "/photos/{slug}", title: "Photo gallery", components: ["photo-gallery-header", "photo-gallery"] },
+  "video-gallery": { pattern: "/videos/{slug}", title: "Video gallery", components: ["video-gallery-header", "video-gallery"] },
 };
 
 const SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

@@ -11,7 +11,7 @@ import { adminOrigin, adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
-import { CONTENT_TYPE_NAMES } from "@/admin/content-types";
+import { CONTENT_TYPES } from "@/admin/content-types";
 import { getDb } from "@/db/client";
 import { contentType } from "@/db/schema";
 import { listSitePages, siteForDesign } from "@/page-builder/page-builder";
@@ -85,7 +85,7 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
               {page ? (
                 <p className="flex flex-wrap items-center gap-2">
                   <Link href={adminPath(slug, `/pages/${page.id}`)} className="font-medium underline underline-offset-4">
-                    {CONTENT_TYPE_NAMES[type].layout}
+                    {CONTENT_TYPES[type].layout}
                   </Link>
                   <span className="text-sm">{page.path}</span>
                   <PageStatusBadge status={page.status} />
@@ -94,7 +94,7 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
                 <form method="post" action={adminPath(slug, `/sites/${site.id}/detail-layouts`)}>
                   <input type="hidden" name="contentType" value={type} />
                   <Button type="submit" variant="secondary">
-                    {`Create the ${CONTENT_TYPE_NAMES[type].layout}`}
+                    {`Create the ${CONTENT_TYPES[type].layout}`}
                   </Button>
                 </form>
               )}

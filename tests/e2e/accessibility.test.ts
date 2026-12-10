@@ -32,6 +32,8 @@ let releasePath = "";
 let releaseLayoutPreviewUrl = "";
 let galleryPath = "";
 let galleryLayoutPreviewUrl = "";
+let videoGalleryPath = "";
+let videoLayoutPreviewUrl = "";
 let layoutPreviewUrl = "";
 const inviteeEmail = `a11y-${Date.now().toString(36)}@example.com`;
 let ownerCookie = "";
@@ -140,6 +142,34 @@ beforeAll(async () => {
     form: { title: "A11y gallery", slug: `a11y-${Date.now().toString(36)}`, date: "1979-12-10", cover: "", photoMedia: [mediaId, ""], addPhoto: [], photoCaption: ["On stage", ""], photoCredit: ["Someone", ""] },
     cookie: ownerCookie,
   });
+  // A Video gallery of an uploaded video with captions (no embeds: the check runs offline), for its screens and Components.
+  const uploadFile = async (name: string, bytes: Uint8Array<ArrayBuffer>, type: string) => {
+    const form = new FormData();
+    form.append("file", new File([bytes], name, { type }));
+    await send(adminHost, `/midnight-mango/artists/${undertonesId}/media/upload`, { method: "POST", multipart: form, cookie: ownerCookie });
+    const found = await send(adminHost, `/midnight-mango/artists/${undertonesId}/media?q=${name}`, { cookie: ownerCookie });
+    return /href="\/midnight-mango\/artists\/[0-9a-f-]{36}\/media\/([0-9a-f-]{36})"/.exec(found.body)![1];
+  };
+  const videoName = `a11y-video-${Date.now().toString(36)}`;
+  const videoId = await uploadFile(`${videoName}.mp4`, new Uint8Array(Buffer.from("\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00", "latin1")), "video/mp4");
+  const captionsId = await uploadFile(`${videoName}.vtt`, new TextEncoder().encode("WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n"), "text/vtt");
+  const videoCreated = await send(adminHost, `/midnight-mango/artists/${undertonesId}/video-galleries/create`, { form: { title: "A11y videos", date: "1979-12-10" }, cookie: ownerCookie });
+  videoGalleryPath = (videoCreated.headers.location as string).split("?")[0].replace("/midnight-mango", "");
+  await send(adminHost, `/midnight-mango${videoGalleryPath}/publish`, {
+    form: {
+      title: "A11y videos",
+      slug: `a11y-${Date.now().toString(36)}`,
+      date: "1979-12-10",
+      description: "Filmed live.",
+      cover: mediaId,
+      videoSource: ["upload", ""],
+      videoRef: [videoId, ""],
+      videoTitle: ["Encore", ""],
+      videoDescription: ["The last song.", ""],
+      videoCaptions: [captionsId, ""],
+    },
+    cookie: ownerCookie,
+  });
   previewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(preview.headers.location as string).pathname}`;
   // The Site's news Detail layout (created once; later runs reuse it) and its preview, filled with the newest post.
   await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "news" }, cookie: ownerCookie });
@@ -159,6 +189,10 @@ beforeAll(async () => {
   const galleryLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Photo gallery layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
   const galleryLayoutPreview = await send(adminHost, `/midnight-mango${galleryLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
   galleryLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(galleryLayoutPreview.headers.location as string).pathname}`;
+  await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "video-gallery" }, cookie: ownerCookie });
+  const videoLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Video gallery layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
+  const videoLayoutPreview = await send(adminHost, `/midnight-mango${videoLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
+  videoLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(videoLayoutPreview.headers.location as string).pathname}`;
 });
 
 afterAll(async () => {
@@ -167,6 +201,7 @@ afterAll(async () => {
   if (gigPath) await send(adminHost, `/midnight-mango${gigPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (releasePath) await send(adminHost, `/midnight-mango${releasePath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (galleryPath) await send(adminHost, `/midnight-mango${galleryPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
+  if (videoGalleryPath) await send(adminHost, `/midnight-mango${videoGalleryPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (inviteeId) {
     await send(adminHost, `/midnight-mango/staff/${inviteeId}/remove`, { method: "POST", cookie: ownerCookie });
   }
@@ -224,6 +259,11 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Photo gallery", () => `/midnight-mango${galleryPath}?published=1`],
     ["Photo gallery with refused photos", () => `/midnight-mango${galleryPath}?error=gallery-photo-invalid&field=photos`],
     ["Delete Photo gallery", () => `/midnight-mango${galleryPath}/delete`],
+    ["Video galleries", () => `/midnight-mango/artists/${undertonesId}/video-galleries`],
+    ["Add a Video gallery", () => `/midnight-mango/artists/${undertonesId}/video-galleries/new`],
+    ["Video gallery", () => `/midnight-mango${videoGalleryPath}?published=1`],
+    ["Video gallery with refused videos", () => `/midnight-mango${videoGalleryPath}?error=video-invalid&field=videos`],
+    ["Delete Video gallery", () => `/midnight-mango${videoGalleryPath}/delete`],
     ["Theme with an unreadable colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`],
     ["Theme with refused CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`],
   ])("admin screen: %s", async (_, path) => {
@@ -244,6 +284,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["a Gig field", () => `/midnight-mango${gigPath}?error=gig-venue-missing&field=venue`, () => "gig-venue"],
     ["a Release field", () => `/midnight-mango${releasePath}?error=release-link-invalid&field=smartLink`, () => "release-smartLink"],
     ["a Photo gallery field", () => `/midnight-mango${galleryPath}?error=gallery-date-invalid&field=date`, () => "gallery-date"],
+    ["a Video gallery description", () => `/midnight-mango${videoGalleryPath}?error=description-too-long&field=description`, () => "video-gallery-description"],
+    ["video links", () => `/midnight-mango${videoGalleryPath}?error=video-link-invalid&field=addLinks`, () => "video-gallery-addLinks"],
   ])("marks a refused %s as invalid, reads out why, and puts focus on it", async (_, path, fieldIdOf) => {
     const fieldId = fieldIdOf();
     const page = await signedIn.newPage();
@@ -305,6 +347,27 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await page.keyboard.press("Escape");
     expect(await lightbox.evaluate((d) => (d as HTMLDialogElement).open)).toBe(false);
     expect(await page.evaluate(() => document.activeElement?.classList.contains("c-photo-gallery__open"))).toBe(true);
+    await page.close();
+  });
+
+  it("Site preview of the Video gallery layout", async () => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, videoLayoutPreviewUrl)).toEqual([]);
+    expect(await page.locator("video.c-video-gallery__player track[kind=captions]").count()).toBe(1);
+    await page.close();
+  });
+
+  it("marks an uploaded video refused for captions, reads out which and why, and puts focus on its captions", async () => {
+    const page = await signedIn.newPage();
+    await page.goto(admin(`/midnight-mango${videoGalleryPath}?error=video-needs-captions&field=videos&detail=1`));
+    await page.waitForFunction(() => document.activeElement?.id === "video-gallery-video-0-captions", null, { timeout: 5000 }).catch(() => {});
+    const focused = await page.evaluate(() => {
+      const el = document.activeElement;
+      return el && { id: el.id, invalid: el.getAttribute("aria-invalid"), describedBy: el.getAttribute("aria-describedby") };
+    });
+    expect(focused).toEqual({ id: "video-gallery-video-0-captions", invalid: "true", describedBy: "video-gallery-videos-error" });
+    expect(await page.textContent("#video-gallery-videos-error")).toContain("Video 1: Uploaded videos need captions");
+    expect((await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()).violations.map((v) => v.id)).toEqual([]);
     await page.close();
   });
 

@@ -81,7 +81,7 @@ describe("Photo galleries", () => {
     await publishPhotoGallery(db, editor, artist.id, gallery.id);
     expect((await liveGallery(db, artist.id, { slug: "belfast-1979" }))?.photos.map((p) => p.media)).toEqual([two.id, one.id, three.id]);
     expect((await listPhotoGalleries(db, editor, artist.id))[0]).toMatchObject({ photoCount: 3, editStatus: "published" });
-    expect((await mediaWithUsage(db, editor, artist.id, one.id)).content).toEqual([{ section: "photo-galleries", id: gallery.id, title: "Belfast, 1979" }]);
+    expect((await mediaWithUsage(db, editor, artist.id, one.id)).content).toEqual([{ type: "photo-gallery", id: gallery.id, title: "Belfast, 1979" }]);
   });
 
   it("list galleries newest first with photo counts, using the first photo as cover unless one is chosen", async () => {

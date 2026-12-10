@@ -1,0 +1,164 @@
+"use client";
+
+import type { VideoSource } from "@/db/schema";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import { Label } from "../ui/label";
+import { NativeSelect, NativeSelectOption } from "../ui/native-select";
+import { Textarea } from "../ui/textarea";
+import { useReorderableRows } from "./use-reorderable-rows";
+
+export type EditorVideo = {
+  source: VideoSource;
+  ref: string;
+  title: string;
+  description: string;
+  /** Uploads: the captions file's media id, or "" for none. */
+  captions: string;
+  /** What its Remove checkbox posts (src/admin/video-gallery-form.ts). */
+  removeKey: string;
+  /** Where it comes from, such as "YouTube video dQw4w9WgXcQ" or the uploaded file's title. */
+  label: string;
+  /** Where to watch it (YouTube, Vimeo) or its media library page. */
+  href: string;
+};
+
+type Row = EditorVideo & { key: number };
+
+type Props = {
+  idPrefix: string;
+  videos: EditorVideo[];
+  /** The library's WebVTT files, to choose as an upload's captions. */
+  captionFiles: { id: string; title: string }[];
+  /**
+   * Why the videos were refused, and which video (1, 2, ...) when known: that
+   * video's captions (for a captions problem) or title gets focus, else the first title.
+   */
+  error?: { message: string; video: number; captions: boolean };
+};
+
+/**
+ * The videos of the Video gallery form, posted in order as repeated
+ * `videoSource`, `videoRef`, `videoTitle`, `videoDescription` and
+ * `videoCaptions` fields; a ticked `videoRemove` takes a video out on save.
+ * Reordered by dragging a video's handle or with Move up and Move down
+ * (src/admin/components/use-reorderable-rows.ts).
+ */
+export function VideoListEditor({ idPrefix, videos, captionFiles, error }: Props) {
+  const { rows, setRows, announcement, listRef, moveButton, dragHandle, dropTarget } = useReorderableRows<Row>(
+    () => videos.map((video, i) => ({ ...video, key: i })),
+    (row) => row.title || row.label,
+  );
+  const errorId = `${idPrefix}-videos-error`;
+  const errorIndex = error && error.video >= 1 && error.video <= videos.length ? error.video - 1 : 0;
+  const errorProps = (index: number, captions: boolean) =>
+    error && index === errorIndex && error.captions === captions
+      ? { "aria-invalid": true as const, "aria-describedby": errorId, autoFocus: true }
+      : {};
+  const hintId = `${idPrefix}-videos-hint`;
+
+  function update(index: number, change: Partial<Row>) {
+    setRows(rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
+  }
+
+  return (
+    <fieldset className="grid gap-3" aria-describedby={error ? `${hintId} ${errorId}` : hintId}>
+      <legend className="mb-1 text-base font-semibold">{`Videos (${rows.length})`}</legend>
+      <p id={hintId} className="text-sm text-muted-foreground">
+        In the order shown. Drag a video by its handle, or use Move up and Move down. Give each a title: screen readers use it to name the player. Uploaded videos need captions for visitors who can&apos;t hear them: upload a WebVTT (.vtt) file to the media library, then choose it. Tick Remove to take a video out when you save.
+      </p>
+      {error ? (
+        <p id={errorId} className="text-sm font-medium text-destructive">
+          {error.video ? `Video ${error.video}: ${error.message}` : error.message}
+        </p>
+      ) : null}
+      {rows.length === 0 ? <p className="text-sm">No videos yet. Add links or uploaded videos below.</p> : null}
+      <ol className="grid gap-3" ref={listRef}>
+        {rows.map((row, index) => {
+          const id = `${idPrefix}-video-${row.key}`;
+          const name = row.title || row.label;
+          return (
+            <li key={row.key} className="flex flex-wrap items-start gap-3 rounded-md border p-3" {...dropTarget(index)}>
+              <input type="hidden" name="videoSource" value={row.source} />
+              <input type="hidden" name="videoRef" value={row.ref} />
+              <span {...dragHandle(index)} className="cursor-grab select-none self-center px-1 text-muted-foreground" title="Drag to reorder" aria-hidden="true">
+                ⠿
+              </span>
+              <div className="grid min-w-56 flex-1 gap-2">
+                <p className="text-sm font-medium">
+                  {`${index + 1}. `}
+                  <a href={row.href} className="underline underline-offset-4" target={row.source === "upload" ? undefined : "_blank"} rel="noreferrer">
+                    {row.label}
+                    {row.source === "upload" ? null : <span className="sr-only"> (opens in a new tab)</span>}
+                  </a>
+                </p>
+                <div className="grid gap-1">
+                  <Label htmlFor={`${id}-title`}>
+                    Title<span className="sr-only">{` of video ${index + 1}`}</span>
+                  </Label>
+                  <Input
+                    id={`${id}-title`}
+                    name="videoTitle"
+                    value={row.title}
+                    maxLength={200}
+                    onChange={(event) => update(index, { title: event.target.value })}
+                    {...errorProps(index, false)}
+                  />
+                </div>
+                <div className="grid gap-1">
+                  <Label htmlFor={`${id}-description`}>
+                    Description<span className="sr-only">{` of video ${index + 1}`}</span>
+                  </Label>
+                  <Textarea
+                    id={`${id}-description`}
+                    name="videoDescription"
+                    value={row.description}
+                    maxLength={2000}
+                    rows={2}
+                    onChange={(event) => update(index, { description: event.target.value })}
+                  />
+                </div>
+                {row.source === "upload" ? (
+                  <div className="grid gap-1">
+                    <Label htmlFor={`${id}-captions`}>
+                      Captions<span className="sr-only">{` of video ${index + 1}`}</span>
+                    </Label>
+                    <NativeSelect id={`${id}-captions`} name="videoCaptions" value={row.captions} onChange={(event) => update(index, { captions: event.target.value })}
+                      {...errorProps(index, true)}
+                    >
+                      <NativeSelectOption value="">None</NativeSelectOption>
+                      {captionFiles.map((file) => (
+                        <NativeSelectOption key={file.id} value={file.id}>
+                          {file.title}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                  </div>
+                ) : (
+                  <input type="hidden" name="videoCaptions" value="" />
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="outline" size="sm" {...moveButton(index, "up")}>
+                  Move up
+                </Button>
+                <Button variant="outline" size="sm" {...moveButton(index, "down")}>
+                  Move down
+                </Button>
+                <span className="flex items-center gap-2">
+                  <input type="checkbox" id={`${id}-remove`} name="videoRemove" value={row.removeKey} className="size-4 accent-primary" />
+                  <Label htmlFor={`${id}-remove`}>
+                    Remove<span className="sr-only">{`: ${name}`}</span>
+                  </Label>
+                </span>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </p>
+    </fieldset>
+  );
+}

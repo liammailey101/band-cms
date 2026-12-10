@@ -22,6 +22,7 @@ import {
   releaseTracklistComponent,
 } from "./releases";
 import { photoGalleryComponent, photoGalleryHeaderComponent, photoGalleryListComponent } from "./photo-galleries";
+import { videoGalleryComponent, videoGalleryHeaderComponent, videoGalleryListComponent } from "./video-galleries";
 import { imageComponent } from "./image";
 import { newsLatestComponent, newsListComponent, newsPostBodyComponent, newsPostCoverComponent, newsPostHeaderComponent } from "./news";
 import { richTextComponent } from "./rich-text";
@@ -79,6 +80,9 @@ export const componentRegistry = new ComponentRegistry([
   photoGalleryComponent,
   photoGalleryListComponent,
   photoGalleryHeaderComponent,
+  videoGalleryComponent,
+  videoGalleryListComponent,
+  videoGalleryHeaderComponent,
 ]);
 
 /** The media ids a Page's Components refer to through their media settings, to load before rendering. */

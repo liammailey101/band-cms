@@ -61,10 +61,10 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
               aria-describedby={fileError ? "media-file-hint media-file-error" : "media-file-hint"}
               aria-invalid={fileError ? true : undefined}
               autoFocus={!!fileError}
-              accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/wav,audio/flac,audio/mp4,application/pdf,application/zip"
+              accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/wav,audio/flac,audio/mp4,application/pdf,application/zip,text/vtt,.vtt"
             />
             <p id="media-file-hint" className="text-sm text-muted-foreground">
-              Images (JPEG, PNG, WebP, GIF, AVIF, up to 25 MB), video (up to 250 MB), audio (up to 100 MB), PDF or ZIP (up to 50 MB).
+              Images (JPEG, PNG, WebP, GIF, AVIF, up to 25 MB), video (up to 250 MB), audio (up to 100 MB), PDF, ZIP or WebVTT captions for videos (up to 50 MB).
               Photos are resized for the web and their location data removed.
             </p>
             {fileError ? (

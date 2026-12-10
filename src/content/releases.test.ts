@@ -172,7 +172,7 @@ describe("Releases", () => {
     await updateMedia(db, editor, artist.id, sleeve.id, { title: "Sleeve", altText: "Five lads sitting on a wall", decorative: false });
     await publishRelease(db, editor, artist.id, release.id);
     expect((await liveRelease(db, artist.id, "the-undertones"))?.artwork).toBe(sleeve.id);
-    expect((await mediaWithUsage(db, editor, artist.id, sleeve.id)).content).toEqual([{ section: "releases", id: release.id, title: "The Undertones" }]);
+    expect((await mediaWithUsage(db, editor, artist.id, sleeve.id)).content).toEqual([{ type: "release", id: release.id, title: "The Undertones" }]);
     await expect(updateMedia(db, editor, artist.id, sleeve.id, { title: "Sleeve", altText: "", decorative: false })).rejects.toMatchObject({
       code: "alt-text-in-use",
     });
