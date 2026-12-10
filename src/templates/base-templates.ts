@@ -56,6 +56,51 @@ const titleBand = (heading: string, text = ""): ComponentSpec => ({ type: "hero-
 const NAVIGATION = ["Home | /", "News | /news", "Gigs | /gigs", "Music | /releases", "Photos | /photos", "Videos | /videos", "About | /about"].join("\n");
 const FOOTER_LINKS = ["Search | /search", "Privacy | /privacy", "Cookies | /cookies", "Accessibility | /accessibility"].join("\n");
 
+/** Lines everything up in one 1200px column, as the header and news lists already are. Shared by every template. */
+const ONE_COLUMN_CSS = `/* Everything lines up in one 1200px column, as the header and news do. */
+.c-hero-banner--medium {
+  min-height: 0;
+  background: var(--bc-color-surface);
+}
+.c-hero-banner__panel {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--bc-space-6) var(--bc-space-3) var(--bc-space-4);
+  background: none;
+}
+.c-gig-upcoming,
+.c-gig-archive,
+.c-gig-on-this-day {
+  max-width: 1200px;
+}
+.c-gig-next,
+.c-release-latest {
+  padding-inline: max(var(--bc-space-3), calc((100% - 1200px) / 2 + var(--bc-space-3)));
+}`;
+
+/** The frame every R1 template starts with: header with the main navigation, the Page content, footer with the legal pages. */
+const FRAME: ComponentSpec[] = [
+  { type: "header", props: { navigation: NAVIGATION } },
+  { type: "page-content" },
+  { type: "footer", props: { links: FOOTER_LINKS } },
+];
+
+/** The Pages every R1 template has besides its home Page, each under a title band. */
+const INNER_PAGES: TemplatePage[] = [
+  { path: "/news", title: "News", components: [titleBand("News"), { type: "news-list", props: { layout: "cards" } }] },
+  { path: "/gigs", title: "Gigs", components: [titleBand("Gigs"), { type: "gig-upcoming" }, { type: "gig-archive", props: { heading: "Past gigs" } }] },
+  { path: "/releases", title: "Music", components: [titleBand("Music"), { type: "release-discography", props: { heading: "" } }] },
+  { path: "/photos", title: "Photos", components: [titleBand("Photos"), { type: "photo-gallery-list", props: { heading: "" } }] },
+  { path: "/videos", title: "Videos", components: [titleBand("Videos"), { type: "video-gallery-list", props: { heading: "" } }] },
+  {
+    path: "/about",
+    title: "About",
+    components: [titleBand("About"), { type: "artist-bio" }, { type: "lineup-grid" }, { type: "press-quotes" }, { type: "artist-links", props: { heading: "Follow" } }],
+  },
+  { path: "/search", title: "Search", components: [titleBand("Search"), { type: "site-search", props: { aboutPage: "/about" } }] },
+];
+
 /** The Detail layouts every R1 template starts with: each Content type's item Components under its usual address. */
 const DETAIL_LAYOUTS: BaseTemplate["detailLayouts"] = {
   news: { path: "/news/{slug}", title: "News post", components: [{ type: "news-post-header" }, { type: "news-post-cover" }, { type: "news-post-body" }] },
@@ -136,37 +181,13 @@ const PHOTO_HERO: BaseTemplate = {
 .c-artist-hero__bio {
   font-size: 1.125rem;
 }
-/* Everything lines up in one 1200px column, as the header and news do. */
-.c-hero-banner--medium {
-  min-height: 0;
-  background: var(--bc-color-surface);
-}
-.c-hero-banner__panel {
-  width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: var(--bc-space-6) var(--bc-space-3) var(--bc-space-4);
-  background: none;
-}
-.c-gig-upcoming,
-.c-gig-archive,
-.c-gig-on-this-day {
-  max-width: 1200px;
-}
-.c-gig-next,
-.c-release-latest {
-  padding-inline: max(var(--bc-space-3), calc((100% - 1200px) / 2 + var(--bc-space-3)));
-}
+${ONE_COLUMN_CSS}
 h1, h2 {
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }`,
   },
-  frame: [
-    { type: "header", props: { navigation: NAVIGATION } },
-    { type: "page-content" },
-    { type: "footer", props: { links: FOOTER_LINKS } },
-  ],
+  frame: FRAME,
   pages: [
     {
       path: "/",
@@ -179,21 +200,7 @@ h1, h2 {
         { type: "mailing-list" },
       ],
     },
-    { path: "/news", title: "News", components: [titleBand("News"), { type: "news-list", props: { layout: "cards" } }] },
-    {
-      path: "/gigs",
-      title: "Gigs",
-      components: [titleBand("Gigs"), { type: "gig-upcoming" }, { type: "gig-archive", props: { heading: "Past gigs" } }],
-    },
-    { path: "/releases", title: "Music", components: [titleBand("Music"), { type: "release-discography", props: { heading: "" } }] },
-    { path: "/photos", title: "Photos", components: [titleBand("Photos"), { type: "photo-gallery-list", props: { heading: "" } }] },
-    { path: "/videos", title: "Videos", components: [titleBand("Videos"), { type: "video-gallery-list", props: { heading: "" } }] },
-    {
-      path: "/about",
-      title: "About",
-      components: [titleBand("About"), { type: "artist-bio" }, { type: "lineup-grid" }, { type: "press-quotes" }, { type: "artist-links", props: { heading: "Follow" } }],
-    },
-    { path: "/search", title: "Search", components: [titleBand("Search"), { type: "site-search", props: { aboutPage: "/about" } }] },
+    ...INNER_PAGES,
   ],
   detailLayouts: DETAIL_LAYOUTS,
 };
@@ -201,8 +208,183 @@ h1, h2 {
 /** Starting a Site with no Base template: a home Page and the default Theme. Offered first. */
 export const BLANK_CHOICE = { id: "blank", name: "Blank", description: "Just a home Page and the default Theme, to build yourself." } as const;
 
-/** Every Base template, in the order owners see them. More join before Release 3. */
-export const BASE_TEMPLATES: readonly BaseTemplate[] = [PHOTO_HERO];
+/**
+ * Release spotlight: the newest (or next) Release leads, big artwork and
+ * Listen first, under a plain masthead of the Artist's name; then gigs and
+ * news. Warm paper colours with serif headings.
+ */
+const RELEASE_SPOTLIGHT: BaseTemplate = {
+  id: "release-spotlight",
+  name: "Release spotlight",
+  description: "The newest or next Release leads, with big artwork, streaming links and a Pre-save before release day, then gigs and news. Warm, with serif headings.",
+  theme: {
+    tokens: {
+      ...DEFAULT_TOKENS,
+      background: "#fbf8f3",
+      surface: "#f1ebe1",
+      text: "#1f1b16",
+      mutedText: "#5c5348",
+      primary: "#0f5f58",
+      onPrimary: "#ffffff",
+      link: "#0f5f58",
+      headingFont: "dm-serif-display",
+      bodyFont: "lora",
+      spacing: 8,
+      radius: 4,
+      buttonStyle: "solid",
+    },
+    customCss: `/* Release spotlight: a quiet masthead, then the Release as the star. */
+.c-artist-hero {
+  margin-block-end: 0;
+  border-block-end: 1px solid var(--bc-color-text);
+}
+.c-artist-hero__image {
+  display: none;
+}
+.c-artist-hero__text {
+  margin: 0 auto;
+  padding: var(--bc-space-4) var(--bc-space-3);
+  text-align: center;
+}
+.c-artist-hero h1 {
+  font-size: clamp(2rem, 6vw, 4rem);
+  line-height: 1.1;
+}
+.c-release-latest {
+  justify-content: center;
+  gap: var(--bc-space-6);
+  padding-block: var(--bc-space-6);
+}
+.c-release-latest__artwork {
+  width: min(28rem, 100%);
+  box-shadow: 0 1rem 2.5rem rgb(31 27 22 / 0.25);
+}
+.c-release-latest__text {
+  max-width: 28rem;
+}
+.c-release-latest__title {
+  display: inline-block;
+  margin-block: var(--bc-space-1);
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  line-height: 1.1;
+}
+.c-release-links {
+  text-align: center;
+}
+${ONE_COLUMN_CSS}`,
+  },
+  frame: FRAME,
+  pages: [
+    {
+      path: "/",
+      title: "Home",
+      components: [
+        { type: "artist-hero", props: { showName: true, showShortBio: true } },
+        { type: "release-latest", props: { heading: "Out now", includeUpcoming: true } },
+        { type: "gig-upcoming", props: { heading: "On tour", limit: 5 } },
+        { type: "news-latest", props: { moreLink: "/news" } },
+        { type: "mailing-list", props: { heading: "Hear it first", intro: "New music and tour news, straight to your inbox." } },
+      ],
+    },
+    ...INNER_PAGES,
+  ],
+  detailLayouts: DETAIL_LAYOUTS,
+};
+
+/**
+ * Dark stage: black and neon, built round the live show: the next gig
+ * leads under a big condensed name, then upcoming dates, the latest
+ * release and news.
+ */
+const DARK_STAGE: BaseTemplate = {
+  id: "dark-stage",
+  name: "Dark stage",
+  description: "Dark and loud, built round the live show: the next gig and tour dates lead, then the latest release and news. Black with a hot pink accent and tall condensed headings.",
+  theme: {
+    tokens: {
+      ...DEFAULT_TOKENS,
+      background: "#0b0b0d",
+      surface: "#18181c",
+      text: "#f5f5f4",
+      mutedText: "#b4b4b8",
+      primary: "#e11d74",
+      onPrimary: "#ffffff",
+      link: "#ff7ab6",
+      headingFont: "bebas-neue",
+      bodyFont: "inter",
+      spacing: 8,
+      radius: 0,
+      buttonStyle: "solid",
+    },
+    customCss: `/* Dark stage: the name huge, the photo dimmed behind it like stage lights. */
+.c-artist-hero {
+  position: relative;
+  margin-block-end: 0;
+  background: #000000;
+}
+.c-artist-hero__image {
+  height: min(70vh, 44rem);
+  max-height: none;
+  opacity: 0.45;
+}
+.c-artist-hero__text {
+  position: absolute;
+  inset: auto 0 0;
+  max-width: none;
+  margin: 0;
+  padding: var(--bc-space-4) max(var(--bc-space-3), calc((100% - 1200px) / 2 + var(--bc-space-3)));
+  background: rgb(0 0 0 / 0.6);
+}
+.c-artist-hero:not(:has(.c-artist-hero__image)) .c-artist-hero__text {
+  position: static;
+}
+.c-artist-hero h1 {
+  font-size: clamp(3rem, 12vw, 9rem);
+  line-height: 0.9;
+  letter-spacing: 0.03em;
+}
+.c-gig-next {
+  border-block: 4px solid var(--bc-color-primary);
+  font-size: 1.125rem;
+}
+h1, h2 {
+  letter-spacing: 0.04em;
+}
+h2 {
+  font-size: 2.25rem;
+}
+/* Tall condensed letters need more size to read as easily as body text. */
+h3,
+.c-release-latest__title {
+  font-size: 1.625rem;
+  line-height: 1.1;
+}
+.c-release-latest__title {
+  font-size: 2.5rem;
+}
+${ONE_COLUMN_CSS}`,
+  },
+  frame: FRAME,
+  pages: [
+    {
+      path: "/",
+      title: "Home",
+      components: [
+        { type: "artist-hero", props: { showName: true, showShortBio: false } },
+        { type: "gig-next", props: { heading: "Next show" } },
+        { type: "gig-upcoming", props: { heading: "Tour dates", limit: 10 } },
+        { type: "release-latest", props: { includeUpcoming: true } },
+        { type: "news-latest", props: { moreLink: "/news" } },
+        { type: "mailing-list" },
+      ],
+    },
+    ...INNER_PAGES,
+  ],
+  detailLayouts: DETAIL_LAYOUTS,
+};
+
+/** Every Base template, in the order owners see them. The other five join before Release 3. */
+export const BASE_TEMPLATES: readonly BaseTemplate[] = [PHOTO_HERO, RELEASE_SPOTLIGHT, DARK_STAGE];
 
 /** The template with this id, or null for "blank" or an unknown id. */
 export function findBaseTemplate(id: string) {
