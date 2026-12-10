@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  index,
   integer,
   jsonb,
   pgEnum,
@@ -225,4 +226,43 @@ export const customCssAttempts = pgTable(
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.siteId, t.staffId] })],
+);
+
+/** What kind of thing a media item is; decides how it is checked, stored and shown. */
+export const mediaKind = pgEnum("media_kind", ["image", "video", "audio", "file"]);
+export type MediaKind = (typeof mediaKind.enumValues)[number];
+
+/**
+ * An image, video, audio clip or file in an Artist's media library (CONTEXT.md:
+ * Media). Usable on any of that Artist's Sites and nowhere else. The bytes
+ * live in media storage (src/media/storage.ts) under `<artistId>/<id>/`.
+ */
+export const media = pgTable(
+  "media",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    kind: mediaKind("kind").notNull(),
+    /** What Staff call it and search by; starts as the uploaded file's name. */
+    title: text("title").notNull(),
+    /** The uploaded file's name, for downloads. */
+    filename: text("filename").notNull(),
+    contentType: text("content_type").notNull(),
+    /** Size of the original, in bytes. */
+    size: integer("size").notNull(),
+    /** Images only: the original's size in pixels (after EXIF rotation). */
+    width: integer("width"),
+    height: integer("height"),
+    /** Images only: what the image shows, read out to screen reader users. Null while it has none. */
+    altText: text("alt_text"),
+    /** Images only: purely decorative, so it needs no alt text. */
+    decorative: boolean("decorative").notNull().default(false),
+    /** Resized widths stored as WebP (images only), smallest first. */
+    variants: jsonb("variants").$type<number[]>().notNull().default([]),
+    uploadedBy: uuid("uploaded_by").references(() => staff.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("media_artist_created").on(t.artistId, t.createdAt)],
 );

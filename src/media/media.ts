@@ -1,0 +1,218 @@
+import { randomUUID } from "node:crypto";
+import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import sharp from "sharp";
+import type { Db } from "../db/client";
+import { artists, componentInstances, media, pages, sites, type MediaKind } from "../db/schema";
+import { requireOnArtist, type Actor } from "../admin/permissions";
+import { isUuid } from "../admin/uuid";
+import { WorkspaceError } from "../admin/workspace-error";
+import { log } from "../observability/log";
+import { inspectUpload } from "./inspect";
+import { mediaKeys, mediaStorage, type MediaStorage } from "./storage";
+
+/**
+ * An Artist's media library (CONTEXT.md: Media). Editors and Designers of the
+ * Artist, and Workspace owners, upload and tidy it. Images are stored as
+ * resized WebP copies with their metadata (such as GPS) removed; only those
+ * copies are ever served. Other files are kept and served as uploaded.
+ */
+
+type Options = { storage?: MediaStorage };
+export type MediaItem = typeof media.$inferSelect;
+
+/** Widths images are resized to, as well as their own width when smaller than the largest. */
+export const MEDIA_VARIANT_WIDTHS = [320, 640, 1024, 1600, 2400] as const;
+const MAX_VARIANT_WIDTH = MEDIA_VARIANT_WIDTHS[MEDIA_VARIANT_WIDTHS.length - 1];
+
+/** Upload limits in bytes: images are resized, so a large one is wasted; videos may be long. */
+export const MEDIA_SIZE_LIMITS: Record<MediaKind, number> = {
+  image: 25 * 1024 * 1024,
+  audio: 100 * 1024 * 1024,
+  video: 250 * 1024 * 1024,
+  file: 50 * 1024 * 1024,
+};
+
+/** Add a file to the Artist's media library. Its bytes decide what it is; its name only becomes its title. */
+export async function uploadMedia(db: Db, actor: Actor, artistId: string, file: File, options: Options = {}): Promise<MediaItem> {
+  await requireOnArtist(db, actor, artistId, "use-media");
+  if (file.size === 0) throw new WorkspaceError("media-missing", "file");
+  if (file.size > Math.max(...Object.values(MEDIA_SIZE_LIMITS))) throw new WorkspaceError("media-too-large", "file");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const inspected = await inspectUpload(bytes);
+  if (!inspected.ok) throw new WorkspaceError(inspected.reason === "image-too-large" ? "media-too-large" : "media-unsupported", "file");
+  if (bytes.length > MEDIA_SIZE_LIMITS[inspected.kind]) throw new WorkspaceError("media-too-large", "file");
+
+  const storage = options.storage ?? mediaStorage();
+  const id = randomUUID();
+  const filename = cleanFilename(file.name);
+  let variants: number[] = [];
+  await storage.put(mediaKeys.original(artistId, id), bytes);
+  try {
+    if (inspected.kind === "image") {
+      const width = inspected.width!;
+      variants = [...MEDIA_VARIANT_WIDTHS.filter((w) => w < width), ...(width < MAX_VARIANT_WIDTH ? [width] : [])];
+      for (const variant of variants) {
+        // rotate() applies the EXIF orientation; WebP output keeps no metadata (EXIF, GPS) unless asked.
+        const resized = await sharp(bytes).rotate().resize({ width: variant, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+        await storage.put(mediaKeys.variant(artistId, id, variant), new Uint8Array(resized));
+      }
+    }
+    const [item] = await db
+      .insert(media)
+      .values({
+        id,
+        artistId,
+        kind: inspected.kind,
+        title: titleFromFilename(filename),
+        filename,
+        contentType: inspected.contentType,
+        size: bytes.length,
+        width: inspected.width ?? null,
+        height: inspected.height ?? null,
+        variants,
+        uploadedBy: actor.id,
+      })
+      .returning();
+    log.info("media.uploaded", { artistId, mediaId: id, kind: inspected.kind, size: bytes.length, variants: variants.length });
+    return item;
+  } catch (error) {
+    await storage.deleteFolder(mediaKeys.folder(artistId, id));
+    throw error;
+  }
+}
+
+/** The Artist's media, newest first; `query` matches titles and file names, `kind` narrows to one kind. */
+export async function listMedia(db: Db, actor: Actor, artistId: string, filter: { query?: string; kind?: MediaKind } = {}) {
+  await requireOnArtist(db, actor, artistId, "use-media");
+  const query = filter.query?.trim();
+  const pattern = query ? `%${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
+  return db
+    .select()
+    .from(media)
+    .where(
+      and(
+        eq(media.artistId, artistId),
+        filter.kind ? eq(media.kind, filter.kind) : undefined,
+        pattern ? or(ilike(media.title, pattern), ilike(media.filename, pattern)) : undefined,
+      ),
+    )
+    .orderBy(desc(media.createdAt), desc(media.id))
+    .limit(500);
+}
+
+/** One media item of the Artist, for those who may use its media library. */
+export async function findMedia(db: Db, actor: Actor, artistId: string, mediaId: string) {
+  await requireOnArtist(db, actor, artistId, "use-media");
+  return mediaOf(db, artistId, mediaId);
+}
+
+/** Rename a media item and, for images, say what it shows (or that it is decorative). */
+export async function updateMedia(
+  db: Db,
+  actor: Actor,
+  artistId: string,
+  mediaId: string,
+  input: { title: string; altText: string; decorative: boolean },
+) {
+  const item = await findMedia(db, actor, artistId, mediaId);
+  const title = input.title.trim();
+  if (!title) throw new WorkspaceError("name-missing", "title");
+  if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
+  const altText = input.altText.trim();
+  if (altText.length > 500) throw new WorkspaceError("alt-text-too-long", "altText");
+  const image = item.kind === "image";
+  await db
+    .update(media)
+    .set({
+      title,
+      altText: image && altText && !input.decorative ? altText : null,
+      decorative: image && input.decorative,
+    })
+    .where(eq(media.id, item.id));
+  log.info("media.updated", { artistId, mediaId: item.id });
+}
+
+/** The Pages (live or in a Draft) of the Artist's Sites that use this media item. */
+export async function mediaUsage(db: Db, actor: Actor, artistId: string, mediaId: string) {
+  const item = await findMedia(db, actor, artistId, mediaId);
+  const mentions = `%${item.id}%`;
+  const rows = await db
+    .selectDistinct({ pageId: pages.id, title: pages.title, path: pages.path, siteName: sites.name })
+    .from(pages)
+    .innerJoin(sites, eq(pages.siteId, sites.id))
+    .leftJoin(componentInstances, eq(componentInstances.pageId, pages.id))
+    .where(and(eq(sites.artistId, artistId), or(sql`${componentInstances.props}::text like ${mentions}`, sql`${pages.draft}::text like ${mentions}`)));
+  return rows;
+}
+
+/** Remove a media item and its files. Anything still using it simply stops showing it. */
+export async function deleteMedia(db: Db, actor: Actor, artistId: string, mediaId: string, options: Options = {}) {
+  const item = await findMedia(db, actor, artistId, mediaId);
+  await db.delete(media).where(eq(media.id, item.id));
+  await (options.storage ?? mediaStorage()).deleteFolder(mediaKeys.folder(artistId, item.id));
+  log.info("media.deleted", { artistId, mediaId: item.id });
+}
+
+/** What a Site needs to show media: the items among `ids` that belong to its Artist. */
+export async function loadMediaForSite(db: Pick<Db, "select">, artistId: string, ids: string[]) {
+  const wanted = [...new Set(ids.filter(isUuid))];
+  const rows = wanted.length ? await db.select().from(media).where(and(eq(media.artistId, artistId), inArray(media.id, wanted))) : [];
+  return new Map(rows.map((row) => [row.id, row]));
+}
+
+/**
+ * One stored file of a media item, if the item belongs to this Artist: a
+ * resized copy (`w640.webp`) of an image, or the original of anything else.
+ */
+export async function readMediaFile(db: Db, artistId: string, mediaId: string, file: string, options: Options = {}) {
+  if (!isUuid(mediaId) || !isUuid(artistId)) return null;
+  const [item] = await db.select().from(media).where(and(eq(media.id, mediaId), eq(media.artistId, artistId)));
+  if (!item) return null;
+  const width = /^w(\d{1,5})\.webp$/.exec(file)?.[1];
+  const storage = options.storage ?? mediaStorage();
+  if (item.kind === "image") {
+    if (!width || !item.variants.includes(Number(width))) return null;
+    const bytes = await storage.get(mediaKeys.variant(artistId, item.id, Number(width)));
+    return bytes && { bytes, contentType: "image/webp", item };
+  }
+  if (file !== "original") return null;
+  const bytes = await storage.get(mediaKeys.original(artistId, item.id));
+  return bytes && { bytes, contentType: item.contentType, item };
+}
+
+async function mediaOf(db: Db, artistId: string, mediaId: string) {
+  if (!isUuid(mediaId)) throw new WorkspaceError("media-not-found");
+  const [item] = await db.select().from(media).where(and(eq(media.id, mediaId), eq(media.artistId, artistId)));
+  if (!item) throw new WorkspaceError("media-not-found");
+  return item;
+}
+
+/** A file name safe to keep and offer for download: no paths, control characters or quotes. */
+function cleanFilename(name: string) {
+  const base = name.split(/[\\/]/).pop() ?? "";
+  const clean = base.replace(/[\u0000-\u001f\u007f"<>]/g, "").trim().slice(0, 200);
+  return clean || "upload";
+}
+
+function titleFromFilename(filename: string) {
+  return filename.replace(/\.[a-z0-9]{1,5}$/i, "").replace(/[_]+/g, " ").trim() || filename;
+}
+
+/** The Artist whose media library this is, for those who may use it. */
+export async function artistForMedia(db: Db, actor: Actor, artistId: string) {
+  await requireOnArtist(db, actor, artistId, "use-media");
+  const [artist] = await db.select({ id: artists.id, name: artists.name }).from(artists).where(eq(artists.id, artistId));
+  if (!artist) throw new WorkspaceError("artist-not-found");
+  return artist;
+}
+
+/** A file size as people read it: "820 KB", "3.4 MB". */
+export function formatSize(bytes: number) {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** Whether an image still needs alt text before it can be shown accessibly. */
+export function needsAltText(item: Pick<MediaItem, "kind" | "altText" | "decorative">) {
+  return item.kind === "image" && !item.altText && !item.decorative;
+}

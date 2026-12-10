@@ -11,7 +11,7 @@ import { resolveSiteByHost } from "./resolve-site";
 /** Paths under this prefix show a Page's Draft by private link. Page addresses can't contain "_", so none clash. */
 export const PREVIEW_PREFIX = "_preview";
 
-export type RequestedPage = { page: PublishedPage; isPreview: boolean; siteId: string };
+export type RequestedPage = { page: PublishedPage; isPreview: boolean; siteId: string; artistId: string };
 
 /**
  * The Page this request asks for, on the Site its host name points at: the
@@ -41,11 +41,11 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined)
             return null;
           }
           log.info("site.preview.served", { pageId: preview.pageId, durationMs: durationMs() });
-          return { page: preview.page, isPreview: true, siteId: site.id };
+          return { page: preview.page, isPreview: true, siteId: site.id, artistId: site.artistId };
         }
         const page = await loadPublishedPage(db, site.id, path);
         log.info(page ? "site.page.served" : "site.page.not_found", { path, durationMs: durationMs() });
-        return page ? { page, isPreview: false, siteId: site.id } : null;
+        return page ? { page, isPreview: false, siteId: site.id, artistId: site.artistId } : null;
       },
     );
   });

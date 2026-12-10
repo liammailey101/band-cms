@@ -58,6 +58,12 @@ export default async function AdminHome({ params, searchParams }: Props) {
                     </h2>
                   </CardTitle>
                   {roleOn ? <Badge variant="secondary">{ROLE_NAMES[roleOn.get(artist.id)!]}</Badge> : null}
+                  <Link
+                    href={adminPath(slug, `/artists/${artist.id}/media`)}
+                    className="ml-auto text-sm text-primary underline underline-offset-4"
+                  >
+                    Media library<span className="sr-only">{` of ${artist.name}`}</span>
+                  </Link>
                 </CardHeader>
                 <CardContent>
                   {artist.sites.length > 0 ? (

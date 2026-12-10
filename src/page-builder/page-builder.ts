@@ -7,7 +7,9 @@ import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { componentRegistry, type ComponentRegistry } from "../components/registry";
+import { mediaIdsOf } from "../components/page-view";
 import { settingsFromForm } from "../components/settings";
+import { loadMediaForSite, needsAltText } from "../media/media";
 import { log } from "../observability/log";
 import { trimSlashes } from "../routing/paths";
 import { hashToken, newToken } from "../security/tokens";
@@ -197,14 +199,16 @@ export async function removeComponent(db: Db, actor: Actor, pageId: string, comp
 /**
  * Make the Draft live: visitors see it from now on, at its (possibly new)
  * address. Preview links for the Page stop working, since what they showed is
- * now either live or gone.
+ * now either live or gone. Refused while an image on it has no alt text
+ * (WCAG 1.1.1): the media library is where that is added.
  */
-export async function publishPage(db: Db, actor: Actor, pageId: string) {
+export async function publishPage(db: Db, actor: Actor, pageId: string, options: Options = {}) {
   const { site } = await pageForDesign(db, actor, pageId);
   const published = await withPathConflictsRefused(db, async (tx) => {
     const row = await lockPage(tx, pageId);
     if (!row.draft) throw new WorkspaceError("nothing-to-publish");
     const draft = row.draft;
+    await requireImagesDescribed(tx, site.artistId, draft, options.registry ?? componentRegistry);
     await requirePathFree(tx, row.siteId, draft.path, row.id);
     await tx
       .update(pages)
@@ -388,6 +392,13 @@ async function requirePathFree(tx: Tx, siteId: string, path: string, exceptPageI
     .from(pages)
     .where(exceptPageId ? and(eq(pages.siteId, siteId), ne(pages.id, exceptPageId)) : eq(pages.siteId, siteId));
   if (others.some((p) => p.path === path || p.draft?.path === path)) throw new WorkspaceError("path-taken", "slug");
+}
+
+/** Every image the Draft shows must say what it shows, or be marked decorative. */
+async function requireImagesDescribed(tx: Tx, artistId: string, draft: PageDraft, registry: ComponentRegistry) {
+  const ids = mediaIdsOf({ title: draft.title, components: draft.components }, registry);
+  const used = await loadMediaForSite(tx, artistId, ids);
+  if ([...used.values()].some(needsAltText)) throw new WorkspaceError("image-needs-alt");
 }
 
 function findComponent(draft: PageDraft, componentId: string) {

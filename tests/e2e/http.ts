@@ -3,21 +3,28 @@ import { request } from "node:http";
 export const baseUrl = new URL(process.env.E2E_BASE_URL ?? "http://localhost:3000");
 export const platformDomain = process.env.PLATFORM_DOMAIN ?? "bandcms.localhost";
 
-export type HttpResponse = { status: number; headers: Record<string, string | string[] | undefined>; body: string };
+export type HttpResponse = { status: number; headers: Record<string, string | string[] | undefined>; body: string; bytes: Buffer };
 
-/** A request to the running app, as if sent to `host`. Redirects are not followed. */
-export function send(
+/** A request to the running app, as if sent to `host`. Redirects are not followed. `multipart` sends files. */
+export async function send(
   host: string,
   path: string,
   options: {
     method?: string;
     form?: Record<string, string>;
+    multipart?: FormData;
     cookie?: string;
     origin?: string;
     headers?: Record<string, string>;
   } = {},
 ): Promise<HttpResponse> {
-  const body = options.form ? new URLSearchParams(options.form).toString() : undefined;
+  let body: string | Buffer | undefined = options.form ? new URLSearchParams(options.form).toString() : undefined;
+  let contentType = body ? "application/x-www-form-urlencoded" : undefined;
+  if (options.multipart) {
+    const encoded = new Request("http://encode.invalid/", { method: "POST", body: options.multipart });
+    body = Buffer.from(await encoded.arrayBuffer());
+    contentType = encoded.headers.get("content-type") ?? undefined;
+  }
   return new Promise((resolve, reject) => {
     const req = request(
       {
@@ -27,17 +34,19 @@ export function send(
         method: options.method ?? (body ? "POST" : "GET"),
         headers: {
           host,
-          ...(body ? { "content-type": "application/x-www-form-urlencoded" } : {}),
+          ...(contentType ? { "content-type": contentType } : {}),
           ...(options.cookie ? { cookie: options.cookie } : {}),
           ...(options.origin ? { origin: options.origin } : {}),
           ...options.headers,
         },
       },
       (res) => {
-        let text = "";
-        res.setEncoding("utf8");
-        res.on("data", (chunk) => (text += chunk));
-        res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: text }));
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        res.on("end", () => {
+          const bytes = Buffer.concat(chunks);
+          resolve({ status: res.statusCode ?? 0, headers: res.headers, body: bytes.toString("utf8"), bytes });
+        });
       },
     );
     req.on("error", reject);

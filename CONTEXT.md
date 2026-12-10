@@ -82,6 +82,10 @@ _Avoid_: Shared theme, master theme
 The material an Artist publishes (gigs, releases, news, galleries and the like). It belongs to the Artist, so every one of that Artist's Sites can show it.
 _Avoid_: Site content, posts (as a catch-all)
 
+**Media**:
+Images, videos, audio and files in an Artist's media library. Like Content it belongs to the Artist: any of that Artist's Sites can use it, no other Artist's can.
+_Avoid_: Assets, uploads, files (as a catch-all)
+
 **Draft**:
 Content or a Page change saved but not visible on any Site.
 

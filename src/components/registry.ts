@@ -1,4 +1,5 @@
 import type { ComponentDefinition } from "./definition";
+import { imageComponent } from "./image";
 import { richTextComponent } from "./rich-text";
 
 /** A set of Component types, by stored type name. */
@@ -22,4 +23,4 @@ export class ComponentRegistry {
 }
 
 /** The Component library. To add a Component, define it (see definition.ts) and list it here; nothing else changes. */
-export const componentRegistry = new ComponentRegistry([richTextComponent]);
+export const componentRegistry = new ComponentRegistry([richTextComponent, imageComponent]);
