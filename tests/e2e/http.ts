@@ -9,7 +9,13 @@ export type HttpResponse = { status: number; headers: Record<string, string | st
 export function send(
   host: string,
   path: string,
-  options: { method?: string; form?: Record<string, string>; cookie?: string; origin?: string } = {},
+  options: {
+    method?: string;
+    form?: Record<string, string>;
+    cookie?: string;
+    origin?: string;
+    headers?: Record<string, string>;
+  } = {},
 ): Promise<HttpResponse> {
   const body = options.form ? new URLSearchParams(options.form).toString() : undefined;
   return new Promise((resolve, reject) => {
@@ -24,6 +30,7 @@ export function send(
           ...(body ? { "content-type": "application/x-www-form-urlencoded" } : {}),
           ...(options.cookie ? { cookie: options.cookie } : {}),
           ...(options.origin ? { origin: options.origin } : {}),
+          ...options.headers,
         },
       },
       (res) => {

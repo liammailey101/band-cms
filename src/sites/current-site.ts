@@ -1,16 +1,34 @@
 import { headers } from "next/headers";
 import { cache } from "react";
 import { getDb } from "../db/client";
-import { loadPublishedPage } from "./load-page";
+import { log, runWithLogContext } from "../observability/log";
+import { currentRequestId } from "../observability/request-log";
 import { platformDomain } from "../routing/platform-domain";
+import { loadPublishedPage } from "./load-page";
 import { resolveSiteByHost } from "./resolve-site";
 
 /** The published Page this request asks for, on the Site its host name points at. */
 export const getRequestedPage = cache(async (pathSegments: string[] | undefined) => {
-  const host = (await headers()).get("host") ?? "";
-  const db = getDb();
-  const site = await resolveSiteByHost(db, host, platformDomain());
-  if (!site) return null;
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("host") ?? "";
   const path = "/" + (pathSegments ?? []).join("/");
-  return loadPublishedPage(db, site.id, path);
+  const started = performance.now();
+  const durationMs = () => Math.round(performance.now() - started);
+
+  return runWithLogContext({ requestId: await currentRequestId() }, async () => {
+    const db = getDb();
+    const site = await resolveSiteByHost(db, host, platformDomain());
+    if (!site) {
+      log.info("site.unknown_host", { host, path, durationMs: durationMs() });
+      return null;
+    }
+    return runWithLogContext(
+      { workspaceId: site.workspaceId, artistId: site.artistId, siteId: site.id },
+      async () => {
+        const page = await loadPublishedPage(db, site.id, path);
+        log.info(page ? "site.page.served" : "site.page.not_found", { path, durationMs: durationMs() });
+        return page;
+      },
+    );
+  });
 });

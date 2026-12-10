@@ -47,6 +47,10 @@ Owners invite Staff from **Staff and roles**, giving each person a role per Arti
 
 CI (`.github/workflows/ci.yml`) runs all three on every push.
 
+## Logs and errors
+
+The server logs one JSON event per line, each tagged with a request id (also returned as `x-request-id`) and the Workspace, Artist and Site involved. Event names, fields and settings (`LOG_LEVEL`, `SLOW_QUERY_MS`, `SENTRY_DSN`) are in `docs/logging.md`. Without `SENTRY_DSN`, errors are only logged and nothing leaves your machine.
+
 ## Database changes
 
 Edit `src/db/schema.ts`, then `npm run db:generate` to write a new migration into `drizzle/`, and `npm run db:migrate` to apply it.

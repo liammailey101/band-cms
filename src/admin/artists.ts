@@ -2,6 +2,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { artists, pages, sites } from "../db/schema";
 import { ADMIN_LABEL } from "../routing/route-request";
+import { log } from "../observability/log";
 import { isUuid } from "./uuid";
 import { WorkspaceError } from "./workspace-error";
 
@@ -64,6 +65,7 @@ export async function createArtist(db: Db, workspaceId: string, input: { name: s
     .insert(artists)
     .values({ workspaceId, name: requireName(input.name) })
     .returning({ id: artists.id, name: artists.name });
+  log.info("artist.created", { workspaceId, artistId: artist.id });
   return artist;
 }
 
@@ -80,6 +82,7 @@ export async function renameArtist(
     .where(artistInWorkspace(workspaceId, artistId))
     .returning({ id: artists.id });
   if (updated.length === 0) throw notFound();
+  log.info("artist.renamed", { workspaceId, artistId });
 }
 
 /** Remove an Artist with all its Sites and everything on them. */
@@ -89,6 +92,7 @@ export async function removeArtist(db: Db, workspaceId: string, artistId: string
     .where(artistInWorkspace(workspaceId, artistId))
     .returning({ id: artists.id });
   if (removed.length === 0) throw notFound();
+  log.info("artist.removed", { workspaceId, artistId });
 }
 
 /**
@@ -105,7 +109,7 @@ export async function createSite(
   const name = requireName(input.name);
   const subdomain = requireSubdomain(input.subdomain);
 
-  return db.transaction(async (tx) => {
+  const site = await db.transaction(async (tx) => {
     const [artist] = await tx
       .select({ id: artists.id })
       .from(artists)
@@ -122,6 +126,8 @@ export async function createSite(
     await tx.insert(pages).values({ siteId: site.id, path: "/", title: name, publishedAt: new Date() });
     return site;
   });
+  log.info("site.created", { workspaceId, artistId, siteId: site.id, subdomain: site.subdomain });
+  return site;
 }
 
 /** Where-clause for one Artist of this Workspace; an id that cannot be one is not found. */

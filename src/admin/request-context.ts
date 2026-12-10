@@ -4,6 +4,8 @@ import { NextResponse } from "next/server";
 import { cache } from "react";
 import { getDb } from "../db/client";
 import { adminPath } from "./paths";
+import { addLogContext, log, tagRequest } from "../observability/log";
+import { currentRequestId, withRequestLog } from "../observability/request-log";
 import { WorkspaceError } from "./workspace-error";
 import { findSignedInStaff, findWorkspaceBySlug } from "./sign-in";
 
@@ -76,6 +78,12 @@ export const requireStaff = cache(async (workspaceSlug: string) => {
   const sessionToken = await sessionTokenFromCookie();
   const signedIn = await findSignedInStaff(getDb(), { workspaceSlug, sessionToken });
   if (!signedIn) redirect(adminPath(workspaceSlug, "/sign-in"));
+  tagRequest({
+    requestId: await currentRequestId(),
+    workspaceSlug,
+    workspaceId: signedIn.workspace.id,
+    staffId: signedIn.staff.id,
+  });
   return signedIn;
 });
 
@@ -119,16 +127,20 @@ export async function handleOwnerForm(
   onError: string,
   action: (owner: SignedIn, form: FormData) => Promise<string>,
 ) {
-  const { owner, refused } = await ownerForPost(request, workspaceSlug);
-  if (refused) return refused;
-  // A form with no fields may arrive with no body at all.
-  const form = await request.formData().catch(() => new FormData());
-  try {
-    return seeOther(adminPath(workspaceSlug, await action(owner, form)));
-  } catch (error) {
-    if (!(error instanceof WorkspaceError)) throw error;
-    return seeOther(adminPath(workspaceSlug, `${onError}?error=${error.code}`));
-  }
+  return withRequestLog("admin.form.handled", request, { workspaceSlug }, async () => {
+    const { owner, refused } = await ownerForPost(request, workspaceSlug);
+    if (refused) return refused;
+    addLogContext({ workspaceId: owner.workspace.id, staffId: owner.staff.id });
+    // A form with no fields may arrive with no body at all.
+    const form = await request.formData().catch(() => new FormData());
+    try {
+      return seeOther(adminPath(workspaceSlug, await action(owner, form)));
+    } catch (error) {
+      if (!(error instanceof WorkspaceError)) throw error;
+      log.info("admin.form.refused", { code: error.code });
+      return seeOther(adminPath(workspaceSlug, `${onError}?error=${error.code}`));
+    }
+  });
 }
 
 /** A text field from a posted form; missing fields read as "". */

@@ -3,6 +3,7 @@ import type { Db } from "../db/client";
 import { artistRole, artistRoles, artists, staff, type ArtistRole } from "../db/schema";
 import type { Mailer } from "../email/mailer";
 import { createSignInLink, normaliseEmail, signInLinkUrl } from "./sign-in";
+import { log } from "../observability/log";
 import { isUuid } from "./uuid";
 import { WorkspaceError } from "./workspace-error";
 
@@ -97,7 +98,7 @@ export async function inviteStaff(
   if (name.length > 200) throw new WorkspaceError("name-too-long");
 
   // Send inside the transaction: if the email cannot be sent, no account is left behind.
-  await db.transaction(async (tx) => {
+  const staffId = await db.transaction(async (tx) => {
     const [person] = await tx
       .insert(staff)
       .values({ workspaceId: input.workspace.id, email, name })
@@ -113,7 +114,9 @@ export async function inviteStaff(
       invitedByName: input.invitedBy.name,
       link: signInLinkUrl(input.adminOrigin, input.workspace.slug, token),
     });
+    return person.id;
   });
+  log.info("staff.invited", { workspaceId: input.workspace.id, staffId, roles: input.roles });
 }
 
 /** Give, change or take away a Staff member's roles on the Artists named. */
@@ -123,6 +126,7 @@ export async function setStaffRoles(db: Db, workspaceId: string, staffId: string
     if (person.isOwner) throw new WorkspaceError("owner-needs-no-roles");
     await applyRoles(tx, workspaceId, staffId, roles);
   });
+  log.info("staff.roles_changed", { workspaceId, staffId, roles });
 }
 
 /** Remove a Staff account from the Workspace; its sessions end with it. Owners stay. */
@@ -132,6 +136,7 @@ export async function removeStaff(db: Db, workspaceId: string, staffId: string) 
     if (person.isOwner) throw new WorkspaceError("owner-cannot-be-removed");
     await tx.delete(staff).where(eq(staff.id, staffId));
   });
+  log.info("staff.removed", { workspaceId, staffId });
 }
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
