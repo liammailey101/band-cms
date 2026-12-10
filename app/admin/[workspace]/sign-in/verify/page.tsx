@@ -8,7 +8,13 @@ type Props = {
   searchParams: Promise<{ token?: string }>;
 };
 
-export const metadata: Metadata = { title: "Sign in", referrer: "no-referrer" };
+/**
+ * "same-origin": the link's token never goes to another site in a referrer,
+ * while the Sign in post still carries this site's Origin. With
+ * "no-referrer" browsers send `Origin: null`, which the cross-site check
+ * (isCrossSitePost) rightly refuses.
+ */
+export const metadata: Metadata = { title: "Sign in", referrer: "same-origin" };
 
 /**
  * Where an emailed link lands. Signing in takes a button press, so email
