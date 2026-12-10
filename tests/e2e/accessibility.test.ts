@@ -484,6 +484,10 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Bandsintown with a refused key", () => `/midnight-mango/artists/${undertonesId}/bandsintown?error=bandsintown-key-invalid&field=apiKey`],
     ["Privacy and cookies with an error", () => `/midnight-mango${sitePath}/legal?error=email-invalid&field=contactEmail`],
     ["Billing", () => "/midnight-mango/billing?interval=1"],
+    ["Page builder, a Component chosen and saved", () => `/midnight-mango${builderPath}?component=${componentId}&saved=1`],
+    ["Page builder, Page settings tab", () => `/midnight-mango${builderPath}?tab=page&component=${componentId}`],
+    ["Search", () => "/midnight-mango/search?q=the"],
+    ["Search, nothing found", () => "/midnight-mango/search?q=zzqqxx"],
     ["Billing with an error", () => "/midnight-mango/billing?error=billing-not-configured"],
   ])("admin screen: %s", async (_, path) => {
     const page = await signedIn.newPage();
@@ -736,6 +740,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Theme", () => `/midnight-mango${sitePath}/theme`, true],
     ["Media library", () => `/midnight-mango/artists/${undertonesId}/media`, true],
     ["Billing", () => "/midnight-mango/billing", true],
+    ["Search", () => "/midnight-mango/search?q=the", true],
     ["Fans", () => `/midnight-mango/artists/${undertonesId}/fans`, true],
     ["Fan", () => `/midnight-mango${fanPath}`, true],
     ["Delete Fan", () => `/midnight-mango${fanPath}/delete`, true],
@@ -788,6 +793,23 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     );
     expect(css).not.toContain("--tw-");
     expect(css).not.toContain("tailwindcss");
+    await page.close();
+  });
+
+  it("reorders the Page builder's Components by keyboard alone, from More actions", async () => {
+    const page = await signedIn.newPage();
+    const added = await send(adminHost, `/midnight-mango${builderPath}/components`, { method: "POST", form: { type: "divider" }, cookie: ownerCookie });
+    const dividerId = /#c-([0-9a-f-]{36})$/.exec(added.headers.location as string)![1];
+    await page.goto(admin(`/midnight-mango${builderPath}`));
+    const menu = page.getByRole("button", { name: "More actions: 1. Rich text" });
+    await menu.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab"); // Move up is disabled for the first: focus goes to Move down.
+    await expect.poll(() => page.locator(":focus").textContent()).toBe("Move down: 1. Rich text");
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/component=/);
+    await expect.poll(() => page.locator("main ol > li").nth(1).getAttribute("id")).toBe(`c-${componentId}`);
+    await send(adminHost, `/midnight-mango${builderPath}/components/${dividerId}/remove`, { method: "POST", cookie: ownerCookie });
     await page.close();
   });
 

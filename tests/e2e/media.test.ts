@@ -44,7 +44,8 @@ describe("the media library", () => {
     await post(`${builder}/components`, { type: "image" });
     const builderPage = await send(adminHost, builder, { cookie });
     const componentId = /id="c-([0-9a-f-]{36})"/.exec(builderPage.body)![1];
-    expect(builderPage.body).toContain(`Stage ${run} (needs alt text)`);
+    // The chosen Component's settings, in the panel, offer the image.
+    expect((await send(adminHost, `${builder}?component=${componentId}`, { cookie })).body).toContain(`Stage ${run} (needs alt text)`);
     await post(`${builder}/components/${componentId}`, { image: mediaId, caption: "Encore", width: "wide" });
     expect((await post(`${builder}/publish`)).headers.location).toBe(`${builder}?error=image-needs-alt`);
 

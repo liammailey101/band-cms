@@ -24,8 +24,10 @@ import {
   UsersIcon,
   CreditCardIcon,
   type LucideIcon,
+  SearchIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { Input } from "../ui/input";
 import type { ReactNode } from "react";
 import type { ArtistAccess } from "../permissions";
 import { adminPath } from "../paths";
@@ -73,6 +75,8 @@ type Props = {
   artist: NavArtist | null;
   /** Whether the screen is about the Artist, so the breadcrumb names it. */
   artistInPath: boolean;
+  /** The Page or Content item the screen is about, so the breadcrumb ends with its name. */
+  item?: { label: string; href: string } | null;
   approves: boolean;
   children: ReactNode;
 };
@@ -83,7 +87,7 @@ type Props = {
  * Content and Workspace, the signed-in Staff member's menu (theme, sign out),
  * and a top bar with where you are.
  */
-export function AdminShell({ slug, path, workspace, staff, theme, artists, artist, artistInPath, approves, children }: Props) {
+export function AdminShell({ slug, path, workspace, staff, theme, artists, artist, artistInPath, item = null, approves, children }: Props) {
   const groups = adminNav({ path, slug, isOwner: staff.isOwner, approves, artist });
   const current = groups.flatMap((g) => g.items).find((item) => item.current);
   const site = artist?.sites.find((s) => s.id === artist.siteId) ?? null;
@@ -204,6 +208,7 @@ export function AdminShell({ slug, path, workspace, staff, theme, artists, artis
     ...(artist && artistInPath ? [{ label: artist.name, href: artistHref(slug, artist) }] : []),
     ...(site ? [{ label: site.name, href: adminPath(slug, `/sites/${site.id}`) }] : []),
     ...(current && current.href !== adminPath(slug) ? [{ label: current.label, href: current.href }] : []),
+    ...(item ? [item] : []),
   ].filter((crumb, i, all) => all.findIndex((other) => other.href === crumb.href) === i);
   const topBar = (
     <nav aria-label="Breadcrumb" className="min-w-0">
@@ -226,8 +231,26 @@ export function AdminShell({ slug, path, workspace, staff, theme, artists, artis
     </nav>
   );
 
+  const search = (
+    <form method="get" action={adminPath(slug, "/search")} role="search" className="ml-auto hidden w-64 shrink-0 sm:block">
+      <label htmlFor="admin-search" className="sr-only">
+        Search Pages and Content
+      </label>
+      <div className="relative">
+        <SearchIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input id="admin-search" type="search" name="q" maxLength={200} placeholder="Search Pages and Content" className="h-9 bg-background pl-8" />
+      </div>
+    </form>
+  );
+  const searchLink = (
+    <Link href={adminPath(slug, "/search")} className="ml-auto inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted sm:hidden">
+      <SearchIcon aria-hidden="true" className="size-[18px]" />
+      <span className="sr-only">Search</span>
+    </Link>
+  );
+
   return (
-    <ShellFrame sidebar={sidebar} topBar={topBar}>
+    <ShellFrame sidebar={sidebar} topBar={<>{topBar}{search}{searchLink}</>}>
       {children}
     </ShellFrame>
   );

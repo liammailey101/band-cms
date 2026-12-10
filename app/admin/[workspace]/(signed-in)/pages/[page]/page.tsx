@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { EllipsisIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
+import { componentIcon, componentSummary } from "@/admin/components/component-cards";
+import { SortableComponents } from "@/admin/components/sortable-components";
+import { Disclosure } from "@/admin/shell/disclosure";
+import { cn } from "@/admin/ui/utils";
 import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { PageStatusBadge } from "@/admin/components/page-status-badge";
-import { SectionCard } from "@/admin/components/section-card";
 import { SettingsFields } from "@/admin/components/settings-fields";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
@@ -63,6 +68,30 @@ function AddComponentForm({
   );
 }
 
+/** The dashed "Add a Component" button, opening the form to choose one. */
+function AddComponent(props: Parameters<typeof AddComponentForm>[0]) {
+  if (props.types.length === 0) return null;
+  return (
+    <Disclosure
+      className={cn(
+        "flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-input font-medium text-muted-foreground hover:border-primary hover:text-primary",
+        props.into ? "h-10 text-sm" : "h-12",
+      )}
+      panelClassName="mt-2 rounded-xl border bg-card p-4"
+      label={
+        <>
+          <PlusIcon aria-hidden="true" className="size-4" />
+          {props.label}
+        </>
+      }
+    >
+      <AddComponentForm {...props} label="Component" />
+    </Disclosure>
+  );
+}
+
+const tabClass = "-mb-px inline-flex h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium aria-[current]:border-primary aria-[current]:text-foreground";
+
 type Props = {
   params: Promise<{ workspace: string; page: string }>;
   searchParams: Promise<{
@@ -72,6 +101,8 @@ type Props = {
     published?: string;
     discarded?: string;
     removed?: string;
+    saved?: string;
+    tab?: string;
   }>;
 };
 
@@ -110,97 +141,155 @@ export default async function PageBuilder({ params, searchParams }: Props) {
   const present = new Set(draft.components.map((c) => c.type));
   const offeredAtTop = offered.filter((d) => !d.frame || (page.isFrame && !present.has(d.type)));
 
+  /** Where each Component shows, such as "2.1.3", and how many places it has among those beside it. */
+  const places = new Map<number, { number: string; position: number; siblings: number; slotCount: number }>();
+  const slotCountOf = (index: number) => {
+    const definition = componentRegistry.get(draft.components[index].type);
+    if (!definition?.container) return 0;
+    const parsed = definition.schema.safeParse(draft.components[index].props);
+    return definition.container.slots(parsed.success ? parsed.data : definition.defaults);
+  };
+  const number = (items: number[], prefix: string) =>
+    items.forEach((i, j) => {
+      const slotCount = slotCountOf(i);
+      places.set(i, { number: `${prefix}${j + 1}`, position: j, siblings: items.length, slotCount });
+      if (slotCount > 0) contentsBySlot(tree, i, slotCount).forEach((inside, slot) => number(inside, slotCount > 1 ? `${prefix}${j + 1}.${slot + 1}.` : `${prefix}${j + 1}.`));
+    });
+  number(tree.roots, "");
+
+  const selectedIndex = draft.components.findIndex((c) => c.id === (errorOnComponent ?? query.component));
+  const selected = selectedIndex >= 0 ? draft.components[selectedIndex] : null;
+  const tab = selected && query.tab !== "page" ? "component" : "page";
+  const labelOf = (index: number) => `${places.get(index)?.number ?? "?"}. ${componentRegistry.get(draft.components[index].type)?.name ?? draft.components[index].type}`;
+  const selectHref = (id: string) => `${base}?component=${encodeURIComponent(id)}#settings`;
+
   /**
-   * One Component's card: its settings, its contents if it is a layout
-   * Component, and its move and remove buttons. `number` is its place, such as
-   * "2.1.3"; `position` its place among `siblings`; `level` its heading level.
+   * One Component's card in the list: its handle, icon, name and summary, and
+   * its More actions menu; a layout Component lists what is in each of its
+   * slots below. `level` is its name's heading level.
    */
-  function renderCard(index: number, number: string, siblings: number, position: number, level: 2 | 4 | 6): React.ReactNode {
+  function renderCard(index: number, level: 3 | 5): React.ReactNode {
     const placed = draft.components[index];
     const definition = componentRegistry.get(placed.type);
-    const label = `${number}. ${definition?.name ?? placed.type}`;
+    const place = places.get(index)!;
+    const label = labelOf(index);
     const componentBase = `${base}/components/${placed.id}`;
-    const invalid = errorOnComponent === placed.id && query.field && error ? { field: query.field, message: error } : null;
     const container = definition?.container;
-    const parsed = definition?.schema.safeParse(placed.props);
-    const slotCount = container ? container.slots(parsed?.success ? parsed.data : definition.defaults) : 0;
     const fixed = definition?.frame === "fixed";
-    // Headings nest: this card's title, then each slot's name, then the cards in it.
-    const Slot = `h${level + 1}` as "h3" | "h5";
+    const isSelected = selected?.id === placed.id;
+    const Icon = componentIcon(placed.type);
+    const Name = `h${level}` as "h3" | "h5";
+    const Slot = `h${level + 1}` as "h4" | "h6";
     const offeredInside = container
       ? offered.filter((d) => !d.frame && (!d.container || (container.holdsLayouts && !d.container.holdsLayouts)))
       : [];
     return (
-      <li key={placed.id} id={`c-${placed.id}`} tabIndex={-1}>
-        <SectionCard title={label} level={level}>
-          {fixed ? (
-            <p className="text-sm text-muted-foreground">
-              Each Page&apos;s own Components show here. Move it to put Components above or below them.
-            </p>
-          ) : definition ? (
-            <form method="post" action={componentBase} className="grid gap-4">
-              <SettingsFields
-                idPrefix={`c-${placed.id}`}
-                fields={definition.fields}
-                values={settingsToForm(definition, placed.props)}
-                invalid={invalid}
-                media={media}
-                content={content}
-              />
-              <Button type="submit" variant="secondary" className="justify-self-start">
-                {`Save ${definition.name}`}
-              </Button>
-            </form>
-          ) : (
-            <p className="text-sm text-muted-foreground">This Component is no longer in the library and is not shown on the Site.</p>
+      <li key={placed.id} id={`c-${placed.id}`} tabIndex={-1} data-move={`${componentBase}/move`} className="grid gap-3 data-[dragging]:opacity-60">
+        <div
+          className={cn(
+            "flex items-center gap-3 rounded-xl border bg-card p-3 shadow-xs",
+            isSelected && "border-primary ring-[3px] ring-primary/14",
           )}
-          {container && !fixed
-            ? contentsBySlot(tree, index, slotCount).map((items, slot) => {
-                const where = slotCount > 1 ? `column ${slot + 1} of ${label}` : label;
-                const prefix = slotCount > 1 ? `${number}.${slot + 1}.` : `${number}.`;
-                return (
-                  <div key={slot} className="grid gap-3 border-l-2 border-border pl-4">
-                    <Slot className="text-sm font-semibold">{slotCount > 1 ? `Column ${slot + 1}` : "Inside this section"}</Slot>
-                    {items.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">Empty.</p>
-                    ) : (
-                      <ol className="grid gap-4">{items.map((i, j) => renderCard(i, `${prefix}${j + 1}`, items.length, j, (level + 2) as 4 | 6))}</ol>
-                    )}
-                    <AddComponentForm
-                      action={`${base}/components`}
-                      id={`add-${placed.id}-${slot}`}
-                      label={`Add a Component to ${where}`}
-                      types={offeredInside}
-                      into={{ parent: placed.id, slot }}
-                    />
-                  </div>
-                );
-              })
-            : null}
-          <div className="flex flex-wrap gap-2">
-            <form method="post" action={`${componentBase}/move`}>
-              <input type="hidden" name="direction" value="up" />
-              <Button type="submit" variant="outline" size="sm" disabled={position === 0}>
-                Move up<span className="sr-only">{`: ${label}`}</span>
-              </Button>
-            </form>
-            <form method="post" action={`${componentBase}/move`}>
-              <input type="hidden" name="direction" value="down" />
-              <Button type="submit" variant="outline" size="sm" disabled={position === siblings - 1}>
-                Move down<span className="sr-only">{`: ${label}`}</span>
-              </Button>
-            </form>
+        >
+          <span data-drag-handle className="cursor-grab text-muted-foreground active:cursor-grabbing" title="Drag to move">
+            <GripVerticalIcon aria-hidden="true" className="size-4" />
+          </span>
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+            <Icon aria-hidden="true" className="size-[18px]" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <Name className="text-sm font-semibold">
+              <Link href={selectHref(placed.id)} aria-current={isSelected ? "true" : undefined} className="underline-offset-4 hover:underline">
+                {label}
+                {isSelected ? <span className="sr-only"> (selected)</span> : null}
+              </Link>
+            </Name>
+            <p className="truncate text-sm text-muted-foreground">
+              {fixed ? "Each Page's own Components show here." : definition ? componentSummary(definition, placed.props) : "No longer in the library: not shown on the Site."}
+            </p>
+          </div>
+          <Disclosure
+            className="inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+            panelClassName="absolute top-10 right-0 z-30 grid w-48 gap-0.5 rounded-lg border bg-popover p-1 shadow-popover"
+            label={
+              <>
+                <EllipsisIcon aria-hidden="true" className="size-[18px]" />
+                <span className="sr-only">{`More actions: ${label}`}</span>
+              </>
+            }
+          >
+            {(["up", "down"] as const).map((direction) => (
+              <form key={direction} method="post" action={`${componentBase}/move`}>
+                <input type="hidden" name="direction" value={direction} />
+                <button
+                  type="submit"
+                  disabled={direction === "up" ? place.position === 0 : place.position === place.siblings - 1}
+                  className="flex h-9 w-full items-center rounded-md px-2 text-left text-sm hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
+                >
+                  {direction === "up" ? "Move up" : "Move down"}
+                  <span className="sr-only">{`: ${label}`}</span>
+                </button>
+              </form>
+            ))}
             {fixed ? null : (
               <form method="post" action={`${componentBase}/remove`}>
-                <Button type="submit" variant="destructive-outline" size="sm">
+                <button type="submit" className="flex h-9 w-full items-center rounded-md px-2 text-left text-sm text-destructive hover:bg-muted">
                   Remove
                   <span className="sr-only">{`: ${label}${container ? " and everything in it" : ""}`}</span>
-                </Button>
+                </button>
               </form>
             )}
-          </div>
-        </SectionCard>
+          </Disclosure>
+        </div>
+        {container && !fixed
+          ? contentsBySlot(tree, index, place.slotCount).map((items, slot) => {
+              const where = place.slotCount > 1 ? `column ${slot + 1} of ${label}` : label;
+              return (
+                <div key={slot} className="ml-6 grid gap-3 border-l-2 border-border pl-4">
+                  <Slot className="text-sm font-semibold">{place.slotCount > 1 ? `Column ${slot + 1}` : "Inside this section"}</Slot>
+                  {items.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">Empty.</p>
+                  ) : (
+                    <SortableComponents className="grid gap-3">{items.map((i) => renderCard(i, 5))}</SortableComponents>
+                  )}
+                  <AddComponent
+                    action={`${base}/components`}
+                    id={`add-${placed.id}-${slot}`}
+                    label={`Add a Component to ${where}`}
+                    types={offeredInside}
+                    into={{ parent: placed.id, slot }}
+                  />
+                </div>
+              );
+            })
+          : null}
       </li>
+    );
+  }
+
+  /** The settings panel's Component tab: the selected Component's settings form. */
+  function componentSettings(index: number) {
+    const placed = draft.components[index];
+    const definition = componentRegistry.get(placed.type);
+    const invalid = errorOnComponent === placed.id && query.field && error ? { field: query.field, message: error } : null;
+    if (definition?.frame === "fixed") {
+      return <p className="text-sm text-muted-foreground">Each Page&apos;s own Components show here. Move it to put Components above or below them.</p>;
+    }
+    if (!definition) return <p className="text-sm text-muted-foreground">This Component is no longer in the library and is not shown on the Site.</p>;
+    return (
+      <form method="post" action={`${base}/components/${placed.id}`} className="grid gap-4">
+        <SettingsFields
+          idPrefix={`c-${placed.id}`}
+          fields={definition.fields}
+          values={settingsToForm(definition, placed.props)}
+          invalid={invalid}
+          media={media}
+          content={content}
+        />
+        <Button type="submit" className="justify-self-start">
+          {`Save ${definition.name}`}
+        </Button>
+      </form>
     );
   }
 
@@ -245,16 +334,58 @@ export default async function PageBuilder({ params, searchParams }: Props) {
       {notice ? <Notice className="mb-6">{NOTICES[notice]}</Notice> : null}
       <FormError message={error} className="mb-6" />
 
-      <p className="mb-8 text-sm text-muted-foreground">Changes are saved as a Draft. Visitors see them only after you publish.</p>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <section aria-labelledby="components-heading" className="grid gap-3">
+          <h2 id="components-heading" className="text-lg font-semibold">
+            Components
+          </h2>
+          {page.isFrame ? (
+            <p className="text-sm text-muted-foreground">
+              The Site frame shows around every Page of the Site: put the header and announcement bar above the Page content, and the footer
+              below.
+            </p>
+          ) : null}
+          {draft.components.length === 0 ? (
+            <p className="text-sm text-muted-foreground">This Page has no Components yet. Add one below.</p>
+          ) : (
+            <SortableComponents className="grid gap-3">{tree.roots.map((i) => renderCard(i, 3))}</SortableComponents>
+          )}
+          <AddComponent action={`${base}/components`} id="add-component" label="Add a Component" types={offeredAtTop} />
+        </section>
 
-      <div className="grid gap-6">
-        {page.isFrame ? (
-          <p className="text-sm text-muted-foreground">
-            The Site frame shows around every Page of the Site: put the header and announcement bar above the Page content, and the footer
-            below. Visitors see changes once you publish.
-          </p>
-        ) : (
-          <SectionCard title="Page settings">
+        <aside id="settings" aria-labelledby="settings-heading" className="rounded-xl border bg-card shadow-xs lg:sticky lg:top-20">
+          <h2 id="settings-heading" className="sr-only">
+            Settings
+          </h2>
+          <nav aria-label="Settings" className="flex border-b px-2">
+            {selected ? (
+              <Link href={selectHref(selected.id)} aria-current={tab === "component" ? "true" : undefined} className={tabClass}>
+                Component
+              </Link>
+            ) : (
+              <span className={cn(tabClass, "text-muted-foreground")}>Component</span>
+            )}
+            <Link
+              href={`${base}?tab=page${selected ? `&component=${encodeURIComponent(selected.id)}` : ""}#settings`}
+              aria-current={tab === "page" ? "true" : undefined}
+              className={tabClass}
+            >
+              {page.isFrame ? "About the frame" : "Page settings"}
+            </Link>
+          </nav>
+          <div className="grid gap-4 p-5">
+            {tab === "component" && selected ? (
+              <>
+                <h3 className="font-heading text-base font-semibold">{labelOf(selectedIndex)}</h3>
+                {componentSettings(selectedIndex)}
+              </>
+            ) : (
+              <>
+                {selected ? null : <p className="text-sm text-muted-foreground">Choose a Component in the list to change its settings.</p>}
+                <h3 className="font-heading text-base font-semibold">{page.isFrame ? "About the frame" : "Page settings"}</h3>
+                {page.isFrame ? (
+                  <p className="text-sm text-muted-foreground">The Site frame has no settings of its own. Visitors see changes once you publish.</p>
+                ) : (
             <form method="post" action={`${base}/settings`} className="grid gap-4">
               <Field
                 id="page-title"
@@ -315,20 +446,14 @@ export default async function PageBuilder({ params, searchParams }: Props) {
                 Save settings
               </Button>
             </form>
-          </SectionCard>
-        )}
-
-        <section aria-labelledby="components-heading" className="grid gap-4">
-          <h2 id="components-heading" className="text-lg font-semibold">
-            Components
-          </h2>
-          {draft.components.length === 0 ? (
-            <p className="text-sm text-muted-foreground">This Page has no Components yet. Add one below.</p>
-          ) : (
-            <ol className="grid gap-4">{tree.roots.map((i, at) => renderCard(i, `${at + 1}`, tree.roots.length, at, 2))}</ol>
-          )}
-          <AddComponentForm action={`${base}/components`} id="add-component" label="Add a Component" types={offeredAtTop} />
-        </section>
+                )}
+              </>
+            )}
+          </div>
+          <p className="border-t px-5 py-3 text-sm text-muted-foreground" role="status">
+            {query.saved ? "Saved to Draft just now." : "Changes are saved as a Draft until you publish."}
+          </p>
+        </aside>
       </div>
     </>
   );

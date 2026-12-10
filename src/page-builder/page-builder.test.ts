@@ -252,6 +252,13 @@ describe("building a Page from Components", () => {
     await moveComponent(db, designer, page.id, await idOf("one"), "up"); // already first: no change
     await moveComponent(db, designer, page.id, await idOf("one"), "down");
     expect(await texts()).toEqual(["three", "one", "two"]);
+    // Dragged to a place, counted from 0.
+    await moveComponent(db, designer, page.id, await idOf("two"), 0);
+    expect(await texts()).toEqual(["two", "three", "one"]);
+    await moveComponent(db, designer, page.id, await idOf("two"), 2);
+    expect(await texts()).toEqual(["three", "one", "two"]);
+    await moveComponent(db, designer, page.id, await idOf("two"), 7); // no such place: no change
+    expect(await texts()).toEqual(["three", "one", "two"]);
     await removeComponent(db, designer, page.id, await idOf("one"));
     expect(await texts()).toEqual(["three", "two"]);
     await expect(removeComponent(db, designer, page.id, "nope")).rejects.toMatchObject({ code: "component-not-found" });

@@ -1,3 +1,5 @@
+import type { ContentType } from "../../db/schema";
+import { CONTENT_TYPES } from "../content-types";
 import { roleAllows, type ArtistAccess } from "../permissions";
 
 /** One link in the admin sidebar. `current` marks the screen being shown (or the section it belongs to). */
@@ -115,4 +117,15 @@ export function pathSubject(path: string, slug: string): { kind: "artist" | "sit
   if (!match) return null;
   const kind = match[1] === "artists" ? "artist" : match[1] === "sites" ? "site" : "page";
   return { kind, id: match[2].toLowerCase() };
+}
+
+/** The one item an admin path is about (a Page, or one Content item such as a Gig), so the breadcrumb can end with its name. */
+export function pathItem(path: string, slug: string): { kind: "page"; id: string; href: string } | { kind: ContentType; id: string; href: string } | null {
+  const at = `/${slug.replace(/[^a-z0-9-]/gi, "")}`;
+  const page = new RegExp(`^${at}/pages/([0-9a-f-]{36})(?:/|$)`, "i").exec(path);
+  if (page) return { kind: "page", id: page[1].toLowerCase(), href: `${at}/pages/${page[1].toLowerCase()}` };
+  const item = new RegExp(`^${at}/artists/([0-9a-f-]{36})/([a-z-]+)/([0-9a-f-]{36})(?:/|$)`, "i").exec(path);
+  if (!item) return null;
+  const type = (Object.keys(CONTENT_TYPES) as ContentType[]).find((t) => CONTENT_TYPES[t].section === item[2]);
+  return type ? { kind: type, id: item[3].toLowerCase(), href: `${at}/artists/${item[1].toLowerCase()}/${item[2]}/${item[3].toLowerCase()}` } : null;
 }

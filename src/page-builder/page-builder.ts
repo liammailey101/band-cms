@@ -354,24 +354,28 @@ export async function updateComponent(
   });
 }
 
-export async function moveComponent(db: Db, actor: Actor, pageId: string, componentId: string, direction: "up" | "down") {
+/**
+ * Move a Component among those beside it as the Page shows them (on the Page
+ * itself, or in the same slot of a layout Component): one place up or down,
+ * or to a place counted from 0 (as dragging does).
+ */
+export async function moveComponent(db: Db, actor: Actor, pageId: string, componentId: string, to: "up" | "down" | number) {
   await changeDraft(db, actor, pageId, "component_moved", async (draft, { logFields }) => {
-    Object.assign(logFields, { componentId, type: findComponent(draft, componentId).type, direction });
-    // A Component moves among those beside it as the Page shows them: on the Page itself, or in the same slot of a layout Component.
+    Object.assign(logFields, { componentId, type: findComponent(draft, componentId).type, direction: typeof to === "number" ? `to ${to}` : to });
     const components = draft.components;
     const from = components.findIndex((c) => c.id === componentId);
     const { siblings, parent, slot } = placeOf(placedComponents(draft), componentRegistry, from);
     const at = siblings.indexOf(from);
-    const to = siblings[direction === "up" ? at - 1 : at + 1];
-    if (to === undefined) return draft;
-    // Both keep the place they show in (such as the last column, for one saved in a column since removed).
+    const target = to === "up" ? at - 1 : to === "down" ? at + 1 : to;
+    if (!Number.isInteger(target) || target < 0 || target >= siblings.length || target === at) return draft;
+    // Each keeps the place it shows in (such as the last column, for one saved in a column since removed).
     const place = (c: DraftComponent): DraftComponent => {
       const { parent: _parent, slot: _slot, ...rest } = c;
       return parent === null ? rest : { ...rest, parent: components[parent].id, slot };
     };
-    // Swap the two as shown, then lay all of them back into the list positions they held between them.
-    const order = [...siblings];
-    [order[at], order[siblings.indexOf(to)]] = [to, from];
+    // Reorder them as shown, then lay all of them back into the list positions they held between them.
+    const order = siblings.filter((i) => i !== from);
+    order.splice(target, 0, from);
     const spots = [...siblings].sort((x, y) => x - y);
     const moved = [...components];
     order.forEach((original, k) => (moved[spots[k]] = place(components[original])));
