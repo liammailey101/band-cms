@@ -35,6 +35,8 @@ Each Workspace signs in at its own address, `admin.<PLATFORM_DOMAIN>/<workspace>
 
 Links work once, for 15 minutes. Sessions last 30 days and belong to one Workspace only.
 
+Workspace owners add Artists from the admin home, and give each Artist one or more Sites. A new Site is live straight away at `<address>.<PLATFORM_DOMAIN>` with an empty home Page.
+
 ## Tests
 
 - `npm test`: unit and integration tests against `TEST_DATABASE_URL` (wiped and rebuilt from the migrations on every run).

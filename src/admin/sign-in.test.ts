@@ -2,10 +2,10 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import type { Mailer, SignInEmail } from "../email/mailer";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { listArtistsWithSites } from "./artists";
 import {
   endSession,
   findSignedInStaff,
-  listWorkspaceArtists,
   redeemSignInLink,
   requestSignInLink,
   SESSION_LIFETIME_MS,
@@ -29,7 +29,7 @@ function tokenFrom(email: SignInEmail) {
 
 async function givenOwner(slug: string, email = "owner@example.com") {
   const workspace = await givenWorkspace(db, { slug, name: `${slug} Management` });
-  const person = await givenStaff(db, { workspaceId: workspace.id, email });
+  const person = await givenStaff(db, { workspaceId: workspace.id, email, isOwner: true });
   return { workspace, person };
 }
 
@@ -217,7 +217,7 @@ describe("Workspace isolation", () => {
       }))!.sessionToken,
     });
 
-    const seen = await listWorkspaceArtists(db, signedInToB!.workspace.id);
+    const seen = await listArtistsWithSites(db, signedInToB!.workspace.id);
     expect(seen.map((x) => x.name)).toEqual(["Someone Else"]);
   });
 

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { artists, signInLinks, staff, staffSessions, workspaces } from "../db/schema";
+import { signInLinks, staff, staffSessions, workspaces } from "../db/schema";
 import type { Mailer } from "../email/mailer";
 import { adminPath } from "./paths";
 
@@ -125,14 +125,6 @@ export async function endSession(db: Db, sessionToken: string) {
   await db.delete(staffSessions).where(eq(staffSessions.tokenHash, hashToken(sessionToken)));
 }
 
-/** The Artists of one Workspace, by name: all an admin screen may list. */
-export async function listWorkspaceArtists(db: Db, workspaceId: string) {
-  return db
-    .select({ id: artists.id, name: artists.name })
-    .from(artists)
-    .where(eq(artists.workspaceId, workspaceId))
-    .orderBy(asc(artists.name));
-}
 
 export function normaliseEmail(email: string) {
   return email.trim().toLowerCase();
