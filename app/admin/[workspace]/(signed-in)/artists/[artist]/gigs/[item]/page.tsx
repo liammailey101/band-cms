@@ -36,6 +36,11 @@ function shownValue(value: unknown) {
   return value === null || value === "" ? "None" : String(value);
 }
 
+const BANDSINTOWN_NOTICES = {
+  take: "Bandsintown's changes are in the Draft below. Check them, then publish.",
+  keep: "Kept your version. You'll be asked again if Bandsintown changes this Gig.",
+} as const;
+
 type Props = {
   params: Promise<{ workspace: string; artist: string; item: string }>;
   searchParams: Promise<{ error?: string; field?: string; saved?: string; published?: string; submitted?: string; unpublished?: string; discarded?: string; bandsintown?: string }>;
@@ -56,7 +61,7 @@ export default async function GigScreen({ params, searchParams }: Props) {
   const list = adminPath(slug, `/artists/${artist.id}/gigs`);
   const base = `${list}/${gig.id}`;
   const error = workspaceErrorMessage(query.error);
-  const notice = itemNotice(query);
+  const notice = query.bandsintown ? BANDSINTOWN_NOTICES[query.bandsintown as keyof typeof BANDSINTOWN_NOTICES] ?? null : itemNotice(query);
   const canPublish = roleAllows(artist.access, "publish-content");
   const published = gig.status !== "draft";
 
@@ -69,6 +74,43 @@ export default async function GigScreen({ params, searchParams }: Props) {
       {notice ? <Notice className="mb-6">{notice}</Notice> : null}
       <ApprovalNotice approval={approval} className="mb-6" />
       <FormError message={error} className="mb-6" />
+
+      {fromBandsintown ? (
+        <SectionCard title="Bandsintown has changed this Gig" className="mb-8 max-w-3xl">
+          <p className="mb-4 text-sm text-muted-foreground">This Gig was edited here, so Bandsintown&apos;s newer details were not copied over. Take them into the Draft, or keep your version.</p>
+          {fromBandsintown.length > 0 ? (
+            <table className="mb-4 w-full text-left text-sm">
+              <caption className="sr-only">Differences between this Gig and Bandsintown</caption>
+              <thead>
+                <tr className="border-b">
+                  <th scope="col" className="py-2 pr-4 font-medium">Field</th>
+                  <th scope="col" className="py-2 pr-4 font-medium">Here</th>
+                  <th scope="col" className="py-2 font-medium">On Bandsintown</th>
+                </tr>
+              </thead>
+              <tbody>
+                {fromBandsintown.map((change) => (
+                  <tr key={change.key} className="border-b last:border-0">
+                    <th scope="row" className="py-2 pr-4 font-medium">{BANDSINTOWN_FIELD_LABELS[change.key]}</th>
+                    <td className="py-2 pr-4">{shownValue(change.now)}</td>
+                    <td className="py-2">{shownValue(change.bandsintown)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : null}
+          <div className="flex flex-wrap gap-3">
+            <form method="post" action={`${base}/bandsintown/take`}>
+              <Button type="submit">Take Bandsintown&apos;s changes</Button>
+            </form>
+            <form method="post" action={`${base}/bandsintown/keep`}>
+              <Button type="submit" variant="outline">
+                Keep my version
+              </Button>
+            </form>
+          </div>
+        </SectionCard>
+      ) : null}
 
       <form method="post" action={`${base}/save`} className="grid max-w-3xl gap-4">
         <SettingsFields idPrefix="gig" fields={GIG_FIELDS} values={gigFormValues(gig.draft)} invalid={error && query.field ? { field: query.field, message: error } : null} />

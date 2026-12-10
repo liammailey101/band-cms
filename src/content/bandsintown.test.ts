@@ -63,7 +63,7 @@ const connectForm = form({ bandsintownArtist: "The Undertones", apiKey: KEY, pub
 
 describe("reading a Bandsintown event", () => {
   it("takes the local date and time, venue, ticket link, status and support acts", () => {
-    expect(gigFieldsOfEvent(event(1), "The Undertones", now)).toEqual({
+    expect(gigFieldsOfEvent(event(1), ["The Undertones"], now)).toEqual({
       date: "2027-03-02",
       time: "20:00",
       venue: "Ulster Hall",
@@ -73,9 +73,11 @@ describe("reading a Bandsintown event", () => {
       status: "on-sale",
       supportActs: ["Rudi"],
     });
-    expect(gigFieldsOfEvent(event(2, { offers: [{ type: "Tickets", url: "https://x.test/t", status: "sold out" }] }), "The Undertones", now)?.status).toBe("sold-out");
-    expect(gigFieldsOfEvent(event(3, { offers: [], on_sale_datetime: "2027-01-01T10:00:00" }), "The Undertones", now)).toMatchObject({ status: "tickets-soon", ticketUrl: "https://www.bandsintown.com/e/3" });
-    expect(gigFieldsOfEvent(event(4, { venue: {} }), "The Undertones", now)).toBeNull();
+    expect(gigFieldsOfEvent(event(2, { offers: [{ type: "Tickets", url: "https://x.test/t", status: "sold out" }] }), ["The Undertones"], now)?.status).toBe("sold-out");
+    expect(gigFieldsOfEvent(event(3, { offers: [], on_sale_datetime: "2027-01-01T10:00:00" }), ["The Undertones"], now)).toMatchObject({ status: "tickets-soon", ticketUrl: "https://www.bandsintown.com/e/3" });
+    expect(gigFieldsOfEvent(event(4, { venue: {} }), ["The Undertones"], now)).toBeNull();
+    // Tickets listed but not on sale yet, and the Artist under its Bandsintown name, left out of support.
+    expect(gigFieldsOfEvent(event(6, { on_sale_datetime: "2027-01-01T10:00:00", lineup: ["Undertones", "Rudi"] }), ["The Undertones", "Undertones"], now)).toMatchObject({ status: "tickets-soon", supportActs: ["Rudi"] });
   });
 });
 
@@ -192,7 +194,41 @@ describe("keeping Gigs in sync", () => {
     expect((await bandsintownForStaff(db, owner, artist.id)).connection?.lastSyncError).toBe("bandsintown-unavailable");
 
     await disconnectBandsintown(db, owner, artist.id);
-    expect(await db.select().from(bandsintownConnections)).toHaveLength(0);
+    expect((await bandsintownForStaff(db, owner, artist.id)).connection).toBeNull();
+    expect((await db.select().from(bandsintownConnections))[0].apiKeyEncrypted).toBeNull();
     await expect(syncBandsintownNow(db, owner, artist.id, { fetch: service.fetcher, now })).rejects.toMatchObject({ code: "bandsintown-not-connected" });
+    expect(await syncAllBandsintown(db, { fetch: service.fetcher, now })).toEqual({ artists: 0, failed: 0 });
+
+    // Reconnecting the same Bandsintown artist still remembers the deleted Gig.
+    state.status = undefined;
+    expect(await connectBandsintown(db, owner, artist.id, connectForm, { fetch: service.fetcher, now })).toEqual({ added: 0, updated: 0, held: 0 });
+    expect(await db.select().from(gigs)).toHaveLength(0);
+  });
+
+  it("takes Bandsintown's changes into a published Gig without publishing its unpublished Draft", async () => {
+    const { owner, artist } = await given();
+    const state = { events: [event(1)] as unknown[] };
+    const service = fakeBandsintown(state);
+    await connectBandsintown(db, owner, artist.id, connectForm, { fetch: service.fetcher, now });
+    const [gig] = await db.select().from(gigs);
+    await saveGigDraft(db, owner, artist.id, gig.id, {
+      slug: "renamed", date: gig.date, time: "20:00", venue: "Ulster Hall", city: "Belfast", country: "United Kingdom",
+      ticketUrl: gig.ticketUrl ?? "", status: "on-sale", supportActs: "Rudi", setList: "Teenage Kicks", galleryUrl: "",
+    });
+    state.events = [event(1, { datetime: "2027-03-02T21:00:00" })];
+    expect(await syncBandsintownNow(db, owner, artist.id, { fetch: service.fetcher, now })).toEqual({ added: 0, updated: 1, held: 0 });
+    const [synced] = await db.select().from(gigs);
+    expect(synced).toMatchObject({ slug: gig.slug, setList: [], time: "21:00", draft: { slug: "renamed", setList: ["Teenage Kicks"], time: "21:00" } });
+    // Draft and live now agree with Bandsintown, so the next change is taken too, not held.
+    state.events = [event(1, { datetime: "2027-03-02T22:00:00" })];
+    expect(await syncBandsintownNow(db, owner, artist.id, { fetch: service.fetcher, now })).toEqual({ added: 0, updated: 1, held: 0 });
+  });
+
+  it("says so when connecting worked but the first sync didn't", async () => {
+    const { owner, artist } = await given();
+    const service = fakeBandsintown({ events: [] });
+    const failing: Fetch = async (input, init) => (String(input).includes("/events") ? new Response("{}", { status: 500 }) : service.fetcher(input, init));
+    await expect(connectBandsintown(db, owner, artist.id, connectForm, { fetch: failing, now })).rejects.toMatchObject({ code: "bandsintown-unavailable" });
+    expect((await bandsintownForStaff(db, owner, artist.id)).connection?.lastSyncError).toBe("bandsintown-unavailable");
   });
 });

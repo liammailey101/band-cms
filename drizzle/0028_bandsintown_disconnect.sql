@@ -1,0 +1,1 @@
+ALTER TABLE "bandsintown_connections" ALTER COLUMN "api_key_encrypted" DROP NOT NULL;

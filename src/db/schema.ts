@@ -359,10 +359,10 @@ export const newsPosts = pgTable(
 export const gigStatus = pgEnum("gig_status", ["tickets-soon", "on-sale", "sold-out", "free", "postponed", "cancelled"]);
 export type GigStatus = (typeof gigStatus.enumValues)[number];
 
-/** A Gig as an Editor is changing it; the shape of `gigs.draft`. */
 /** The fields of a Gig that Bandsintown sync fills in. */
 export type BandsintownGigFields = Pick<GigDraft, "date" | "time" | "venue" | "city" | "country" | "ticketUrl" | "status" | "supportActs">;
 
+/** A Gig as an Editor is changing it; the shape of `gigs.draft`. */
 export type GigDraft = {
   slug: string;
   /** "2026-12-10", the day in the UK. */
@@ -1060,7 +1060,8 @@ export const bandsintownConnections = pgTable("bandsintown_connections", {
     .references(() => artists.id, { onDelete: "cascade" }),
   /** The Artist's name or "id_123" on Bandsintown. */
   bandsintownArtist: text("bandsintown_artist").notNull(),
-  apiKeyEncrypted: text("api_key_encrypted").notNull(),
+  /** Null once disconnected: the row stays so its seen events (and deleted Gigs) are remembered on reconnecting. */
+  apiKeyEncrypted: text("api_key_encrypted"),
   /** Whether new Gigs from Bandsintown go live at once, or wait as Drafts. */
   publishNew: boolean("publish_new").notNull().default(true),
   /** Every Bandsintown event id ever synced, so a Gig Staff delete isn't added back. */

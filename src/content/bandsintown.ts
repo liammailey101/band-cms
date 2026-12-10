@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
@@ -76,7 +76,7 @@ async function upcomingEvents(fetcher: Fetch, name: string, key: string): Promis
 }
 
 /** An event as the Gig fields sync fills in; null for one we can't place (no date or venue). */
-export function gigFieldsOfEvent(event: BandsintownEvent, artistName: string, now: Date): BandsintownGigFields | null {
+export function gigFieldsOfEvent(event: BandsintownEvent, artistNames: string[], now: Date): BandsintownGigFields | null {
   // Bandsintown gives the local date and time at the venue, as the Gig form takes them.
   const when = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(event.datetime ?? "");
   const venue = (event.venue?.name ?? "").trim().slice(0, 200);
@@ -84,8 +84,9 @@ export function gigFieldsOfEvent(event: BandsintownEvent, artistName: string, no
   const tickets = (event.offers ?? []).find((offer) => (offer.type ?? "").toLowerCase() === "tickets" && offer.url && isLink(offer.url));
   const soldOut = (event.offers ?? []).some((offer) => /sold.?out/i.test(offer.status ?? ""));
   const onSaleLater = event.on_sale_datetime ? Date.parse(event.on_sale_datetime) > now.getTime() : false;
-  const status: GigStatus = soldOut ? "sold-out" : tickets ? "on-sale" : onSaleLater ? "tickets-soon" : "on-sale";
-  const self = artistName.trim().toLowerCase();
+  const status: GigStatus = soldOut ? "sold-out" : onSaleLater ? "tickets-soon" : "on-sale";
+  // The Artist itself heads the lineup, under its name here or on Bandsintown.
+  const self = new Set(artistNames.map((name) => name.trim().toLowerCase()));
   return {
     date: when[1],
     time: when[2] === "00:00" ? null : when[2],
@@ -94,7 +95,7 @@ export function gigFieldsOfEvent(event: BandsintownEvent, artistName: string, no
     country: (event.venue?.country ?? "").trim().slice(0, 100),
     ticketUrl: tickets?.url ?? (event.url && isLink(event.url) ? event.url : null),
     status,
-    supportActs: (event.lineup ?? []).map((name) => name.trim()).filter((name) => name && name.toLowerCase() !== self).slice(0, 20),
+    supportActs: (event.lineup ?? []).map((name) => name.trim()).filter((name) => name && !self.has(name.toLowerCase())).slice(0, 20),
   };
 }
 
@@ -102,9 +103,12 @@ const SYNCED_KEYS = ["date", "time", "venue", "city", "country", "ticketUrl", "s
 const syncedPart = (gig: BandsintownGigFields): BandsintownGigFields => Object.fromEntries(SYNCED_KEYS.map((key) => [key, gig[key]])) as BandsintownGigFields;
 const same = (a: BandsintownGigFields, b: BandsintownGigFields) => JSON.stringify(syncedPart(a)) === JSON.stringify(syncedPart(b));
 
+const connected = isNotNull(bandsintownConnections.apiKeyEncrypted);
+
+/** The Artist's live connection, or null when never connected or disconnected. */
 async function connectionOf(db: Pick<Db, "select">, artistId: string) {
-  const [row] = await db.select().from(bandsintownConnections).where(eq(bandsintownConnections.artistId, artistId));
-  return row ?? null;
+  const [row] = await db.select().from(bandsintownConnections).where(and(eq(bandsintownConnections.artistId, artistId), connected));
+  return row ? { ...row, apiKeyEncrypted: row.apiKeyEncrypted! } : null;
 }
 
 const fetcherOf = (options: Options) => options.fetch ?? fetch;
@@ -153,15 +157,26 @@ export async function connectBandsintown(db: Db, actor: Actor, artistId: string,
   }
   const publishNew = form.get("publishNew") === "on";
   const values = { bandsintownArtist: name, apiKeyEncrypted: encryptSecret(key), publishNew, lastSyncError: null, connectedBy: actor.id };
-  await db.insert(bandsintownConnections).values({ artistId, ...values }).onConflictDoUpdate({ target: bandsintownConnections.artistId, set: values });
+  // Reconnecting the same Bandsintown artist remembers its events, so Gigs Staff deleted stay deleted.
+  const sameArtist = sql`lower(${bandsintownConnections.bandsintownArtist}) = lower(${name})`;
+  await db
+    .insert(bandsintownConnections)
+    .values({ artistId, ...values })
+    .onConflictDoUpdate({ target: bandsintownConnections.artistId, set: { ...values, seenEventIds: sql`case when ${sameArtist} then ${bandsintownConnections.seenEventIds} else '[]'::jsonb end` } });
   log.info("bandsintown.connected", { artistId, staffId: actor.id, publishNew });
-  return syncArtist(db, artistId, options);
+  const result = await syncArtist(db, artistId, options);
+  if (result && "error" in result) throw new WorkspaceError(result.error);
+  return result;
 }
 
-/** Forget the connection and its key. Synced Gigs stay, as ordinary Gigs. */
+/** Forget the connection's key. Synced Gigs stay, as ordinary Gigs; the events seen are kept for a reconnect. */
 export async function disconnectBandsintown(db: Db, actor: Actor, artistId: string) {
   await requireOnArtist(db, actor, artistId, "manage-gig-sync");
-  const removed = await db.delete(bandsintownConnections).where(eq(bandsintownConnections.artistId, artistId)).returning({ artistId: bandsintownConnections.artistId });
+  const removed = await db
+    .update(bandsintownConnections)
+    .set({ apiKeyEncrypted: null })
+    .where(and(eq(bandsintownConnections.artistId, artistId), connected))
+    .returning({ artistId: bandsintownConnections.artistId });
   if (removed.length > 0) log.info("bandsintown.disconnected", { artistId, staffId: actor.id });
 }
 
@@ -216,15 +231,19 @@ export async function syncArtist(db: Db, artistId: string, options: Options = {}
 
   const [artist] = await db.select({ name: artists.name }).from(artists).where(eq(artists.id, artistId));
   const counts = { added: 0, updated: 0, held: 0 };
-  const seen = new Set(connection.seenEventIds);
-  await db.transaction(async (tx) => {
+  const selfNames = [artist?.name ?? "", connection.bandsintownArtist];
+  const finished = await db.transaction(async (tx) => {
     await lockArtistForSlugs(tx, artistId);
+    // Read again under the lock: a sync running at the same time may have just recorded events.
+    const [current] = await tx.select({ seenEventIds: bandsintownConnections.seenEventIds }).from(bandsintownConnections).where(and(eq(bandsintownConnections.artistId, artistId), connected)).for("update");
+    if (!current) return false;
+    const seen = new Set(current.seenEventIds);
     const existing = await tx.select().from(gigs).where(and(eq(gigs.artistId, artistId), isNotNull(gigs.bandsintownId)));
     const byEvent = new Map(existing.map((gig) => [gig.bandsintownId!, gig]));
     const used = slugsInUse(await tx.select({ slug: gigs.slug, draft: gigs.draft }).from(gigs).where(eq(gigs.artistId, artistId)));
     for (const event of events) {
       const eventId = String(event.id);
-      const fields = gigFieldsOfEvent(event, artist?.name ?? connection.bandsintownArtist, now);
+      const fields = gigFieldsOfEvent(event, selfNames, now);
       if (!fields) continue;
       const gig = byEvent.get(eventId);
       if (!gig) {
@@ -256,28 +275,27 @@ export async function syncArtist(db: Db, artistId: string, options: Options = {}
         }
         continue;
       }
-      // Untouched since the last sync: take Bandsintown's version, live or as the Draft it is.
-      const updated: GigDraft = { ...shown, ...fields };
-      await tx
-        .update(gigs)
-        .set(gig.publishedAt ? { ...updated, bandsintownFields: fields, bandsintownPending: null } : { ...updated, draft: updated, bandsintownFields: fields, bandsintownPending: null })
-        .where(eq(gigs.id, gig.id));
+      // Untouched since the last sync: take Bandsintown's fields, live and in any Draft, changing nothing else.
+      const draft = gig.publishedAt ? gig.draft && { ...gig.draft, ...fields } : { ...shown, ...fields };
+      await tx.update(gigs).set({ ...fields, draft, bandsintownFields: fields, bandsintownPending: null }).where(eq(gigs.id, gig.id));
       counts.updated++;
     }
     await tx
       .update(bandsintownConnections)
       .set({ seenEventIds: [...seen], lastSyncedAt: now, lastSyncError: null, lastSyncCounts: counts })
       .where(eq(bandsintownConnections.artistId, artistId));
+    return true;
   });
+  if (!finished) return null;
   log.info("bandsintown.synced", { artistId, events: events.length, ...counts, durationMs: Math.round(performance.now() - started) });
   return counts;
 }
 
 /** Sync every connected Artist, one after another: the scheduled job. */
 export async function syncAllBandsintown(db: Db, options: Options = {}) {
-  const connected = await db.select({ artistId: bandsintownConnections.artistId }).from(bandsintownConnections);
+  const artistsConnected = await db.select({ artistId: bandsintownConnections.artistId }).from(bandsintownConnections).where(connected);
   let failed = 0;
-  for (const { artistId } of connected) {
+  for (const { artistId } of artistsConnected) {
     try {
       const result = await syncArtist(db, artistId, options);
       if (result && "error" in result) failed++;
@@ -286,8 +304,8 @@ export async function syncAllBandsintown(db: Db, options: Options = {}) {
       log.error("bandsintown.sync_crashed", error, { artistId });
     }
   }
-  log.info("bandsintown.sync_all", { artists: connected.length, failed });
-  return { artists: connected.length, failed };
+  log.info("bandsintown.sync_all", { artists: artistsConnected.length, failed });
+  return { artists: artistsConnected.length, failed };
 }
 
 /** A Gig's held Bandsintown changes, for its screen: what would change, field by field. */

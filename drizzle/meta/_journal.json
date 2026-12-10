@@ -197,6 +197,13 @@
       "when": 1796914620189,
       "tag": "0027_bandsintown",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796915672206,
+      "tag": "0028_bandsintown_disconnect",
+      "breakpoints": true
     }
   ]
 }

@@ -33,6 +33,17 @@ describe("Bandsintown gig sync", () => {
     expect(synced.headers.location).toBe(`${screen}?error=bandsintown-not-connected`);
   });
 
+  it("refuses to take or keep Bandsintown changes on a Gig that has none waiting", async () => {
+    const gigs = screen.replace("/bandsintown", "/gigs");
+    const created = await send(adminHost, `${gigs}/create`, { form: { slug: `bit-${Date.now().toString(36)}`, date: "2031-05-01", time: "", venue: "Sync Hall", city: "Derry", country: "UK", status: "on-sale", ticketUrl: "", supportActs: "", setList: "", galleryUrl: "" }, cookie });
+    const gig = (created.headers.location as string).split("?")[0];
+    const page = await send(adminHost, gig, { cookie });
+    expect(page.status).toBe(200);
+    expect(page.body).not.toContain("Bandsintown has changed this Gig");
+    expect((await send(adminHost, `${gig}/bandsintown/take`, { method: "POST", cookie })).headers.location).toBe(`${gig}?error=bandsintown-nothing-pending`);
+    expect((await send(adminHost, `${gig}/bandsintown/keep`, { method: "POST", cookie })).headers.location).toBe(`${gig}?error=bandsintown-nothing-pending`);
+  });
+
   it("hides the scheduled sync from anyone without the scheduler's secret", async () => {
     expect((await send(adminHost, "/_jobs/bandsintown-sync")).status).toBe(404);
     expect((await send(adminHost, "/_jobs/bandsintown-sync", { headers: { authorization: "Bearer wrong" } })).status).toBe(404);
