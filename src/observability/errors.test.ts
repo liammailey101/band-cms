@@ -37,6 +37,16 @@ describe("reportRequestError", () => {
     expect(JSON.stringify(lines)).not.toContain("token=abc");
   });
 
+  it("does not log the token of a private preview link", () => {
+    const lines: Record<string, unknown>[] = [];
+    setLogSink((l) => lines.push(JSON.parse(l)));
+
+    reportRequestError(new Error("render failed"), { ...request, path: "/_preview/s3cr3t-token" }, context);
+
+    expect(lines[0]).toMatchObject({ path: "/_preview/[redacted]" });
+    expect(JSON.stringify(lines)).not.toContain("s3cr3t-token");
+  });
+
   it("sends the error to the error tracker, with the same tags, when one is set up", () => {
     setLogSink(() => {});
     const tracked: TrackedError[] = [];

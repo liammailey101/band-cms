@@ -1,4 +1,4 @@
-import { contextOfRequest, describeError, log, sanitizeError } from "./log";
+import { contextOfRequest, describeError, log, loggablePath, sanitizeError } from "./log";
 import { REQUEST_ID_HEADER } from "./request-id";
 
 /** What the error tracker receives: the error and the tags it can be searched by. */
@@ -21,7 +21,7 @@ type FailedRoute = { routerKind: string; routePath: string; routeType: string };
 /**
  * Report an error no handler caught: log it as `request.failed` and hand a
  * cleaned copy to the error tracker, tagged with what the request had reached
- * (Workspace, Artist, Site). The query string is dropped, as it can hold tokens.
+ * (Workspace, Artist, Site). The path is logged without query string or preview token.
  */
 export function reportRequestError(error: unknown, request: FailedRequest, route: FailedRoute) {
   if (error && typeof error === "object") {
@@ -34,7 +34,7 @@ export function reportRequestError(error: unknown, request: FailedRequest, route
     ...(requestId ? (contextOfRequest(requestId) as Record<string, string>) : {}),
     requestId,
     method: request.method,
-    path: request.path.split("?")[0],
+    path: loggablePath(request.path),
     host: header("host"),
     routePath: route.routePath,
     routeType: route.routeType,

@@ -38,10 +38,14 @@ async function accessToArtist(db: Db, actor: Actor, artistId: string): Promise<"
   return actor.isOwner ? "owner" : found.role;
 }
 
+/** Whether someone with this relation to an Artist ("owner", a role, or none) may do `action` to it. */
+export function roleAllows(access: "owner" | ArtistRole | null | undefined, action: ArtistAction) {
+  return access === "owner" || (!!access && ROLE_ALLOWS[access].includes(action));
+}
+
 /** Whether this Staff member may do `action` to the Artist. */
 export async function mayOnArtist(db: Db, actor: Actor, artistId: string, action: ArtistAction) {
-  const access = await accessToArtist(db, actor, artistId);
-  return access === "owner" || (access !== null && ROLE_ALLOWS[access].includes(action));
+  return roleAllows(await accessToArtist(db, actor, artistId), action);
 }
 
 /**
@@ -53,9 +57,7 @@ export async function mayOnArtist(db: Db, actor: Actor, artistId: string, action
 export async function requireOnArtist(db: Db, actor: Actor, artistId: string, action: ArtistAction) {
   const access = await accessToArtist(db, actor, artistId);
   if (access === null) throw new WorkspaceError("artist-not-found");
-  if (access !== "owner" && !ROLE_ALLOWS[access].includes(action)) {
-    throw new WorkspaceError("not-permitted");
-  }
+  if (!roleAllows(access, action)) throw new WorkspaceError("not-permitted");
 }
 
 /** The Artists this Staff member sees, by name: all of them for an owner, else those they hold a role on. */

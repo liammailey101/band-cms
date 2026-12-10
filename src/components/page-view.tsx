@@ -1,20 +1,35 @@
-import type { ComponentType } from "react";
+import { log } from "../observability/log";
 import type { PublishedPage } from "../sites/load-page";
-import { RichText } from "./rich-text";
+import { componentRegistry, type ComponentRegistry } from "./registry";
 
-/** Every Component a Page can hold, by its stored type name. */
-const components: Record<string, ComponentType<any>> = {
-  "rich-text": RichText,
-};
-
-/** Renders a Page's ordered stack of Components. */
-export function PageView({ page }: { page: PublishedPage }) {
+/**
+ * Renders a Page's ordered stack of Components. A Component whose type is
+ * unknown, or whose stored settings no longer pass its schema, is skipped so
+ * the rest of the Page still shows, and logged as `component.render_skipped`.
+ */
+export function PageView({ page, registry = componentRegistry }: { page: PublishedPage; registry?: ComponentRegistry }) {
   return (
     <main>
       {page.components.map((placed, i) => {
-        const Component = components[placed.type];
-        if (!Component) return null;
-        return <Component key={i} {...(placed.props as object)} />;
+        const definition = registry.get(placed.type);
+        if (!definition) {
+          log.warn("component.render_skipped", { type: placed.type, position: i, reason: "type-unknown" });
+          return null;
+        }
+        const parsed = definition.schema.safeParse(placed.props);
+        if (!parsed.success) {
+          const issue = parsed.error.issues[0];
+          log.warn("component.render_skipped", {
+            type: placed.type,
+            position: i,
+            reason: "settings-invalid",
+            setting: issue?.path.join(".") ?? "",
+            problem: issue?.code ?? "",
+          });
+          return null;
+        }
+        const Component = definition.render;
+        return <Component key={i} {...parsed.data} />;
       })}
     </main>
   );

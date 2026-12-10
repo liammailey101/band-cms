@@ -50,7 +50,13 @@ CI (`.github/workflows/ci.yml`) runs all three on every push.
 
 ## Admin UI
 
-Admin screens use shadcn/ui (ADR 0007). Generated shadcn components live in `src/admin/ui` (add more with `npx shadcn@latest add <name>`); our own admin components live in `src/admin/components`, so shadcn never overwrites them. The theme is the `:root` block in `app/admin/admin.css`. Tailwind is scanned and loaded for the admin only, never for band Sites. Every screen must pass the accessibility checks (ADR 0006).
+Admin screens use shadcn/ui (ADR 0007). Generated shadcn components live in `src/admin/ui` (add more with `npx shadcn@latest add <name>`, then point its `cn` import at `@/admin/ui/utils` and remove the `cn` package the CLI adds); our own admin components live in `src/admin/components`, so shadcn never overwrites them. The theme is the `:root` block in `app/admin/admin.css`. Tailwind is scanned and loaded for the admin only, never for band Sites. Every screen must pass the accessibility checks (ADR 0006).
+
+## Pages and Components
+
+Designers (and owners) build a Site's Pages from Components in the admin: **Artists → Pages** next to a Site. Every change is saved to the Page's Draft; **Preview** opens a private link (`<site>/_preview/<token>`, valid 7 days, shareable) and **Publish** makes it live.
+
+The Component library is `src/components/registry.ts`. To add a Component, write its definition (type, name, zod settings schema, defaults, settings fields and renderer; see `src/components/definition.ts` and `rich-text.tsx`) and list it in the registry. The Page builder, validation and rendering need no change.
 
 ## Logs and errors
 

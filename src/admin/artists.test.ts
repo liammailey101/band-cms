@@ -85,7 +85,7 @@ describe("Sites", () => {
     const site = await resolveSiteByHost(db, "undertones.bandcms.test", "bandcms.test");
     expect(site).not.toBeNull();
     const home = await loadPublishedPage(db, site!.id, "/");
-    expect(home).toEqual({ title: "Main site", components: [] });
+    expect(home).toMatchObject({ title: "Main site", components: [] });
   });
 
   it("cannot take an address another Site already has, in any Workspace", async () => {

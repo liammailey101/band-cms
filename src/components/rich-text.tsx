@@ -1,8 +1,18 @@
-export type RichTextBlock =
-  | { type: "heading"; level: 1 | 2 | 3 | 4 | 5 | 6; text: string }
-  | { type: "paragraph"; text: string };
+import { z } from "zod";
+import { defineComponent } from "./definition";
 
-export type RichTextProps = { blocks: RichTextBlock[] };
+const blockSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("heading"),
+    level: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
+    text: z.string().max(500),
+  }),
+  z.object({ type: z.literal("paragraph"), text: z.string().max(20_000) }),
+]);
+const richTextSchema = z.object({ blocks: z.array(blockSchema).max(500) });
+
+export type RichTextBlock = z.infer<typeof blockSchema>;
+export type RichTextProps = z.infer<typeof richTextSchema>;
 
 /** The Rich text Component: formatted text written by Staff. */
 export function RichText({ blocks }: RichTextProps) {
@@ -18,3 +28,20 @@ export function RichText({ blocks }: RichTextProps) {
     </div>
   );
 }
+
+export const richTextComponent = defineComponent<RichTextProps>({
+  type: "rich-text",
+  name: "Rich text",
+  description: "Headings and paragraphs of text.",
+  schema: richTextSchema,
+  defaults: { blocks: [{ type: "paragraph", text: "Write something here." }] },
+  fields: [
+    {
+      name: "blocks",
+      label: "Text",
+      kind: "rich-text",
+      hint: "Leave a blank line between paragraphs. Start a line with # for a main heading, ## for a smaller one.",
+    },
+  ],
+  render: RichText,
+});

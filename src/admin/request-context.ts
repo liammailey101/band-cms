@@ -97,50 +97,66 @@ export const requireOwner = cache(async (workspaceSlug: string) => {
   return signedIn;
 });
 
+type SignedIn = NonNullable<Awaited<ReturnType<typeof findSignedInStaff>>>;
+
 /**
- * For a form posted to an owner-only route: the signed-in owner, or the
- * response to send instead (403 for a foreign form or a non-owner, a redirect
- * to sign in when signed out).
+ * For a posted admin form: the signed-in Staff member, or the response to send
+ * instead (403 for a foreign form, or a non-owner on an owner-only route; a
+ * redirect to sign in when signed out).
  */
-export async function ownerForPost(request: Request, workspaceSlug: string) {
-  const forbidden = { refused: new Response("Forbidden", { status: 403 }), owner: null };
+async function staffForPost(request: Request, workspaceSlug: string, ownerOnly: boolean) {
+  const forbidden = { refused: new Response("Forbidden", { status: 403 }), signedIn: null };
   if (isCrossSitePost(request)) return forbidden;
   const signedIn = await findSignedInStaff(getDb(), {
     workspaceSlug,
     sessionToken: await sessionTokenFromCookie(),
   });
-  if (!signedIn) return { refused: seeOther(adminPath(workspaceSlug, "/sign-in")), owner: null };
-  if (!signedIn.staff.isOwner) return forbidden;
-  return { owner: signedIn, refused: null };
+  if (!signedIn) return { refused: seeOther(adminPath(workspaceSlug, "/sign-in")), signedIn: null };
+  if (ownerOnly && !signedIn.staff.isOwner) return forbidden;
+  return { signedIn, refused: null };
 }
 
-type SignedIn = NonNullable<Awaited<ReturnType<typeof findSignedInStaff>>>;
-
 /**
- * Handle a form posted to an owner-only route. `action` does the work and
- * returns the admin subpath to go to next. A refused request (WorkspaceError)
- * goes back to `onError` with its code, for that screen to explain.
+ * Handle a posted admin form. `action` does the work (and its own per-Artist
+ * permission checks) and returns where to go next: an admin subpath, or a full
+ * URL. A refused request (WorkspaceError) goes back to `onError` with its code,
+ * and the setting at fault if any, for that screen to explain.
  */
-export async function handleOwnerForm(
+export async function handleStaffForm(
+  request: Request,
+  workspaceSlug: string,
+  onError: string,
+  action: (signedIn: SignedIn, form: FormData) => Promise<string>,
+  options: { ownerOnly?: boolean } = {},
+) {
+  return withRequestLog("admin.form.handled", request, { workspaceSlug }, async () => {
+    const { signedIn, refused } = await staffForPost(request, workspaceSlug, options.ownerOnly ?? false);
+    if (refused) return refused;
+    addLogContext({ workspaceId: signedIn.workspace.id, staffId: signedIn.staff.id });
+    // A form with no fields may arrive with no body at all.
+    const form = await request.formData().catch(() => new FormData());
+    try {
+      const next = await action(signedIn, form);
+      return seeOther(/^https?:\/\//.test(next) ? next : adminPath(workspaceSlug, next));
+    } catch (error) {
+      if (!(error instanceof WorkspaceError)) throw error;
+      log.info("admin.form.refused", { code: error.code, field: error.field });
+      const query = new URLSearchParams({ error: error.code, ...(error.field ? { field: error.field } : {}) });
+      const [path, hash] = onError.split("#");
+      const separator = path.includes("?") ? "&" : "?";
+      return seeOther(adminPath(workspaceSlug, `${path}${separator}${query}${hash ? `#${hash}` : ""}`));
+    }
+  });
+}
+
+/** Handle a form posted to an owner-only route (managing Artists, Sites and Staff). */
+export function handleOwnerForm(
   request: Request,
   workspaceSlug: string,
   onError: string,
   action: (owner: SignedIn, form: FormData) => Promise<string>,
 ) {
-  return withRequestLog("admin.form.handled", request, { workspaceSlug }, async () => {
-    const { owner, refused } = await ownerForPost(request, workspaceSlug);
-    if (refused) return refused;
-    addLogContext({ workspaceId: owner.workspace.id, staffId: owner.staff.id });
-    // A form with no fields may arrive with no body at all.
-    const form = await request.formData().catch(() => new FormData());
-    try {
-      return seeOther(adminPath(workspaceSlug, await action(owner, form)));
-    } catch (error) {
-      if (!(error instanceof WorkspaceError)) throw error;
-      log.info("admin.form.refused", { code: error.code });
-      return seeOther(adminPath(workspaceSlug, `${onError}?error=${error.code}`));
-    }
-  });
+  return handleStaffForm(request, workspaceSlug, onError, action, { ownerOnly: true });
 }
 
 /** A text field from a posted form; missing fields read as "". */

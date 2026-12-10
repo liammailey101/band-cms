@@ -17,6 +17,10 @@ let browser: Browser;
 let signedIn: BrowserContext;
 let signedOut: BrowserContext;
 let undertonesId = "";
+let sitePath = "";
+let builderPath = "";
+let componentId = "";
+let previewUrl = "";
 let inviteeId = "";
 const inviteeEmail = `a11y-${Date.now().toString(36)}@example.com`;
 let ownerCookie = "";
@@ -48,6 +52,20 @@ beforeAll(async () => {
   });
   const listed = await send(adminHost, "/midnight-mango/staff", { cookie: ownerCookie });
   inviteeId = /\/midnight-mango\/staff\/([0-9a-f-]{36})"[^>]*>A11y Check</.exec(listed.body)![1];
+
+  const home = await send(adminHost, "/midnight-mango", { cookie: ownerCookie });
+  sitePath = /href="\/midnight-mango(\/sites\/[0-9a-f-]{36})"/.exec(home.body)![1];
+  const created = await send(adminHost, `/midnight-mango${sitePath}/pages`, {
+    form: { title: "A11y Page", slug: `a11y-${Date.now().toString(36)}` },
+    cookie: ownerCookie,
+  });
+  builderPath = (created.headers.location as string).replace("/midnight-mango", "");
+  await send(adminHost, `/midnight-mango${builderPath}/components`, { form: { type: "rich-text" }, cookie: ownerCookie });
+  const builder = await send(adminHost, `/midnight-mango${builderPath}`, { cookie: ownerCookie });
+  componentId = /id="c-([0-9a-f-]{36})"/.exec(builder.body)![1];
+  const preview = await send(adminHost, `/midnight-mango${builderPath}/preview`, { method: "POST", cookie: ownerCookie });
+  // The app answers with the Site's address as the request named it; reach it on the test port.
+  previewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(preview.headers.location as string).pathname}`;
 });
 
 afterAll(async () => {
@@ -76,9 +94,39 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["remove Artist", () => `/midnight-mango/artists/${undertonesId}/remove`],
     ["Staff and roles", () => "/midnight-mango/staff?invited=1"],
     ["Staff member", () => `/midnight-mango/staff/${inviteeId}`],
+    ["Site Pages", () => `/midnight-mango${sitePath}`],
+    ["Site Pages with an error", () => `/midnight-mango${sitePath}?error=path-invalid`],
+    ["Page builder", () => `/midnight-mango${builderPath}`],
+    ["Page builder with a setting error", () => `/midnight-mango${builderPath}?error=settings-invalid&field=blocks&component=${componentId}`],
+    ["Page builder with a Page settings error", () => `/midnight-mango${builderPath}?error=path-taken&field=slug`],
+    ["Site Pages with a field error", () => `/midnight-mango${sitePath}?error=path-invalid&field=slug`],
   ])("admin screen: %s", async (_, path) => {
     const page = await signedIn.newPage();
     expect(await violations(page, admin(path()))).toEqual([]);
+    await page.close();
+  });
+
+  it.each([
+    ["a Component setting", () => `/midnight-mango${builderPath}?error=settings-invalid&field=blocks&component=${componentId}`, () => `c-${componentId}-blocks`],
+    ["a Page setting", () => `/midnight-mango${builderPath}?error=path-taken&field=slug`, () => "page-slug"],
+  ])("marks a refused %s as invalid, reads out why, and puts focus on it", async (_, path, fieldIdOf) => {
+    const fieldId = fieldIdOf();
+    const page = await signedIn.newPage();
+    await page.goto(admin(path()));
+    const field = await page.evaluate((id) => {
+      const el = document.getElementById(id);
+      return el && { invalid: el.getAttribute("aria-invalid"), describedBy: el.getAttribute("aria-describedby") ?? "" };
+    }, fieldId);
+    expect(field, fieldId).toMatchObject({ invalid: "true" });
+    expect(field!.describedBy.split(" ")).toContain(`${fieldId}-error`);
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe(fieldId);
+    await page.close();
+  });
+
+  it("Site preview", async () => {
+    expect(previewUrl).toContain("/_preview/");
+    const page = await signedOut.newPage();
+    expect(await violations(page, previewUrl)).toEqual([]);
     await page.close();
   });
 
@@ -95,6 +143,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["remove Artist", () => `/midnight-mango/artists/${undertonesId}/remove`, true],
     ["Staff and roles", () => "/midnight-mango/staff", true],
     ["Staff member", () => `/midnight-mango/staff/${inviteeId}`, true],
+    ["Site Pages", () => `/midnight-mango${sitePath}`, true],
+    ["Page builder", () => `/midnight-mango${builderPath}`, true],
   ])("shows a visible focus outline on every control of %s, by keyboard alone", async (_, path, needsSignIn) => {
     const page = await (needsSignIn ? signedIn : signedOut).newPage();
     await page.goto(admin(path()));

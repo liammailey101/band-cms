@@ -1,0 +1,13 @@
+import { getDb } from "@/db/client";
+import { updatePageSettings } from "@/page-builder/page-builder";
+import { pageAction } from "@/page-builder/page-routes";
+
+/** Save a Page's title, address and search settings to its Draft. */
+export const POST = pageAction(({ signedIn, pageId, field }) =>
+  updatePageSettings(getDb(), signedIn.staff, pageId, {
+    title: field("title"),
+    slug: field("slug"),
+    seoTitle: field("seoTitle"),
+    seoDescription: field("seoDescription"),
+  }),
+);

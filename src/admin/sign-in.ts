@@ -1,9 +1,9 @@
-import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { signInLinks, staff, staffSessions, workspaces } from "../db/schema";
 import type { Mailer } from "../email/mailer";
 import { log } from "../observability/log";
+import { hashToken, newToken } from "../security/tokens";
 import { adminPath } from "./paths";
 
 /** How long an emailed sign-in link works for. */
@@ -165,10 +165,3 @@ export function normaliseEmail(email: string) {
   return email.trim().toLowerCase();
 }
 
-function newToken() {
-  return randomBytes(32).toString("base64url");
-}
-
-function hashToken(token: string) {
-  return createHash("sha256").update(token).digest("hex");
-}
