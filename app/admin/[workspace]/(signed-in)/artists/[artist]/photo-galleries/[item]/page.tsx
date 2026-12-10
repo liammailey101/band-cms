@@ -1,0 +1,147 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ContentStatusBadge } from "@/admin/components/content-status-badge";
+import { FormError } from "@/admin/components/form-error";
+import { Notice } from "@/admin/components/notice";
+import { PageHeader } from "@/admin/components/page-header";
+import { PhotoListEditor } from "@/admin/components/photo-list-editor";
+import { SectionCard } from "@/admin/components/section-card";
+import { SettingsFields } from "@/admin/components/settings-fields";
+import { GALLERY_FIELDS, galleryEditorData, galleryFormValues } from "@/admin/gallery-form";
+import { mediaPickerOptions } from "@/admin/media-options";
+import { adminPath, requireStaff } from "@/admin/request-context";
+import { Button } from "@/admin/ui/button";
+import { Input } from "@/admin/ui/input";
+import { Label } from "@/admin/ui/label";
+import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
+import { formatSiteDay } from "@/content/dates";
+import { editablePhotoGallery, galleriesArtist } from "@/content/photo-galleries";
+import { getDb } from "@/db/client";
+
+type Props = {
+  params: Promise<{ workspace: string; artist: string; item: string }>;
+  searchParams: Promise<{ error?: string; field?: string; q?: string; saved?: string; published?: string; unpublished?: string; discarded?: string }>;
+};
+
+export const metadata: Metadata = { title: "Edit Photo gallery" };
+
+const NOTICES = {
+  saved: "Draft saved. Visitors see it only after you publish.",
+  published: "Published.",
+  unpublished: "Unpublished. It is no longer on any Site; it is kept as a Draft.",
+  discarded: "Unpublished changes discarded.",
+} as const;
+
+/** Edit a Photo gallery: its details, its photos in order, and photos to add from the media library. Editors of the Artist and owners only. */
+export default async function PhotoGalleryScreen({ params, searchParams }: Props) {
+  const { workspace: slug, artist: artistId, item: galleryId } = await params;
+  const query = await searchParams;
+  const { staff } = await requireStaff(slug);
+  const db = getDb();
+  const artist = await galleriesArtist(db, staff, artistId).catch(notFoundOnRefusal);
+  const gallery = await editablePhotoGallery(db, staff, artist.id, galleryId).catch(notFoundOnRefusal);
+  const search = (query.q ?? "").slice(0, 100);
+  const [editor, media] = await Promise.all([
+    galleryEditorData(db, staff, slug, artist.id, gallery.draft.photos, search),
+    mediaPickerOptions(db, staff, slug, artist.id, gallery.draft.cover ? [gallery.draft.cover] : []),
+  ]);
+  const list = adminPath(slug, `/artists/${artist.id}/photo-galleries`);
+  const base = `${list}/${gallery.id}`;
+  const error = workspaceErrorMessage(query.error);
+  const invalid = error && query.field ? { field: query.field, message: error } : null;
+  const notice = (Object.keys(NOTICES) as (keyof typeof NOTICES)[]).find((key) => query[key]);
+  const published = gallery.status !== "draft";
+
+  return (
+    <>
+      <PageHeader title={gallery.draft.title} back={{ href: list, label: `${artist.name}: Photo galleries` }}>
+        <span className="mr-2">{formatSiteDay(gallery.draft.date)}</span>
+        <ContentStatusBadge status={gallery.status} />
+      </PageHeader>
+      {notice ? <Notice className="mb-6">{NOTICES[notice]}</Notice> : null}
+      <FormError message={error} className="mb-6" />
+
+      {/* The library search is its own form; its fields sit by the photos to add, inside the gallery form, through form="". */}
+      <form id="gallery-library-search" method="get" action={base} role="search" aria-label="Search the media library" />
+
+      <form method="post" action={`${base}/save`} className="grid max-w-4xl gap-6">
+        <SettingsFields idPrefix="gallery" fields={GALLERY_FIELDS} values={galleryFormValues(gallery.draft)} invalid={invalid} media={media} />
+        <PhotoListEditor idPrefix="gallery" photos={editor.photos} error={invalid?.field === "photos" ? invalid.message : undefined} />
+
+        <fieldset className="grid gap-3">
+          <legend className="mb-1 text-base font-semibold">Add photos from the media library</legend>
+          <p className="text-sm text-muted-foreground">
+            Tick photos to add them at the end when you save. To add new photos,{" "}
+            <Link href={editor.libraryPath} className="underline underline-offset-4">
+              upload them to the media library
+            </Link>{" "}
+            first.
+          </p>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="gallery-library-q">Search the library</Label>
+              <Input id="gallery-library-q" name="q" type="search" form="gallery-library-search" defaultValue={search} className="w-64" />
+            </div>
+            <Button type="submit" variant="secondary" form="gallery-library-search">
+              Search
+            </Button>
+          </div>
+          {editor.addable.length === 0 ? (
+            <p className="text-sm">{search ? "No other images match." : "Every image in the library is in this gallery."}</p>
+          ) : (
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
+              {editor.addable.map((item) => (
+                <li key={item.id}>
+                  <label className="grid cursor-pointer gap-1 rounded-md border p-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-accent">
+                    {item.thumbnail ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={item.thumbnail} alt="" className="aspect-square w-full rounded object-cover" loading="lazy" />
+                    ) : null}
+                    <span className="flex items-start gap-2">
+                      <input type="checkbox" name="addPhoto" value={item.id} className="mt-0.5 size-4 accent-primary" />
+                      <span>
+                        {item.title}
+                        {item.needsAltText ? <span className="block text-destructive">Needs alt text</span> : null}
+                      </span>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+        </fieldset>
+
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" variant="secondary">
+            Save draft
+          </Button>
+          <Button type="submit" formAction={`${base}/publish`}>
+            Save and publish
+          </Button>
+        </div>
+      </form>
+
+      <SectionCard title="More" className="mt-10 max-w-xl">
+        <div className="flex flex-wrap gap-3">
+          {gallery.hasDraft && published ? (
+            <form method="post" action={`${base}/discard`}>
+              <Button type="submit" variant="outline">
+                Discard unpublished changes
+              </Button>
+            </form>
+          ) : null}
+          {published ? (
+            <form method="post" action={`${base}/unpublish`}>
+              <Button type="submit" variant="outline">
+                Unpublish
+              </Button>
+            </form>
+          ) : null}
+          <Button asChild variant="destructive">
+            <Link href={`${base}/delete`}>Delete…</Link>
+          </Button>
+        </div>
+      </SectionCard>
+    </>
+  );
+}

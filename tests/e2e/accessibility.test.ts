@@ -30,6 +30,8 @@ let gigPath = "";
 let gigLayoutPreviewUrl = "";
 let releasePath = "";
 let releaseLayoutPreviewUrl = "";
+let galleryPath = "";
+let galleryLayoutPreviewUrl = "";
 let layoutPreviewUrl = "";
 const inviteeEmail = `a11y-${Date.now().toString(36)}@example.com`;
 let ownerCookie = "";
@@ -129,6 +131,15 @@ beforeAll(async () => {
   await send(adminHost, `/midnight-mango/artists/${undertonesId}/media/upload`, { method: "POST", multipart: upload, cookie: ownerCookie });
   const library = await send(adminHost, `/midnight-mango/artists/${undertonesId}/media?q=a11y-check`, { cookie: ownerCookie });
   mediaItemPath = /href="\/midnight-mango(\/artists\/[0-9a-f-]{36}\/media\/[0-9a-f-]{36})"/.exec(library.body)![1];
+  // A Photo gallery of that image (described first, so it can be published), for the gallery screens and Components.
+  const mediaId = mediaItemPath.split("/").pop()!;
+  await send(adminHost, `/midnight-mango${mediaItemPath}/save`, { form: { title: "a11y-check", altText: "A blue rectangle" }, cookie: ownerCookie });
+  const galleryCreated = await send(adminHost, `/midnight-mango/artists/${undertonesId}/photo-galleries/create`, { form: { title: "A11y gallery", date: "1979-12-10" }, cookie: ownerCookie });
+  galleryPath = (galleryCreated.headers.location as string).split("?")[0].replace("/midnight-mango", "");
+  await send(adminHost, `/midnight-mango${galleryPath}/publish`, {
+    form: { title: "A11y gallery", slug: `a11y-${Date.now().toString(36)}`, date: "1979-12-10", cover: "", photoMedia: [mediaId, ""], addPhoto: [], photoCaption: ["On stage", ""], photoCredit: ["Someone", ""] },
+    cookie: ownerCookie,
+  });
   previewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(preview.headers.location as string).pathname}`;
   // The Site's news Detail layout (created once; later runs reuse it) and its preview, filled with the newest post.
   await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "news" }, cookie: ownerCookie });
@@ -144,6 +155,10 @@ beforeAll(async () => {
   const releaseLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Release layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
   const releaseLayoutPreview = await send(adminHost, `/midnight-mango${releaseLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
   releaseLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(releaseLayoutPreview.headers.location as string).pathname}`;
+  await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "photo-gallery" }, cookie: ownerCookie });
+  const galleryLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Photo gallery layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
+  const galleryLayoutPreview = await send(adminHost, `/midnight-mango${galleryLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
+  galleryLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(galleryLayoutPreview.headers.location as string).pathname}`;
 });
 
 afterAll(async () => {
@@ -151,6 +166,7 @@ afterAll(async () => {
   if (newsPostPath) await send(adminHost, `/midnight-mango${newsPostPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (gigPath) await send(adminHost, `/midnight-mango${gigPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (releasePath) await send(adminHost, `/midnight-mango${releasePath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
+  if (galleryPath) await send(adminHost, `/midnight-mango${galleryPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (inviteeId) {
     await send(adminHost, `/midnight-mango/staff/${inviteeId}/remove`, { method: "POST", cookie: ownerCookie });
   }
@@ -203,6 +219,11 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Release", () => `/midnight-mango${releasePath}?published=1`],
     ["Release with a refused tracklist", () => `/midnight-mango${releasePath}?error=release-track-invalid&field=tracks`],
     ["Delete Release", () => `/midnight-mango${releasePath}/delete`],
+    ["Photo galleries", () => `/midnight-mango/artists/${undertonesId}/photo-galleries`],
+    ["Add a Photo gallery", () => `/midnight-mango/artists/${undertonesId}/photo-galleries/new`],
+    ["Photo gallery", () => `/midnight-mango${galleryPath}?published=1`],
+    ["Photo gallery with refused photos", () => `/midnight-mango${galleryPath}?error=gallery-photo-invalid&field=photos`],
+    ["Delete Photo gallery", () => `/midnight-mango${galleryPath}/delete`],
     ["Theme with an unreadable colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`],
     ["Theme with refused CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`],
   ])("admin screen: %s", async (_, path) => {
@@ -222,6 +243,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["a go-live time", () => `/midnight-mango${newsPostPath}?error=go-live-invalid&field=goLiveAt`, () => "news-goLiveAt"],
     ["a Gig field", () => `/midnight-mango${gigPath}?error=gig-venue-missing&field=venue`, () => "gig-venue"],
     ["a Release field", () => `/midnight-mango${releasePath}?error=release-link-invalid&field=smartLink`, () => "release-smartLink"],
+    ["a Photo gallery field", () => `/midnight-mango${galleryPath}?error=gallery-date-invalid&field=date`, () => "gallery-date"],
   ])("marks a refused %s as invalid, reads out why, and puts focus on it", async (_, path, fieldIdOf) => {
     const fieldId = fieldIdOf();
     const page = await signedIn.newPage();
@@ -260,6 +282,19 @@ describe("accessibility (WCAG 2.2 AA)", () => {
   it("Site preview of the release Detail layout", async () => {
     const page = await signedOut.newPage();
     expect(await violations(page, releaseLayoutPreviewUrl)).toEqual([]);
+    await page.close();
+  });
+
+  it("Site preview of the Photo gallery layout, lightbox open", async () => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, galleryLayoutPreviewUrl)).toEqual([]);
+    await page.locator(".c-photo-gallery__open").first().click();
+    expect(await page.locator(".c-photo-gallery__lightbox:target").isVisible()).toBe(true);
+    const opened = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+    expect(opened.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    // Close goes back to the photo it opened from.
+    await page.locator(".c-photo-gallery__lightbox:target .c-photo-gallery__close").click();
+    expect(await page.locator(".c-photo-gallery__lightbox:target").count()).toBe(0);
     await page.close();
   });
 
@@ -319,6 +354,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Gigs", () => `/midnight-mango/artists/${undertonesId}/gigs`, true],
     ["Gig", () => `/midnight-mango${gigPath}`, true],
     ["Release", () => `/midnight-mango${releasePath}`, true],
+    ["Photo gallery", () => `/midnight-mango${galleryPath}`, true],
   ])("shows a visible focus outline on every control of %s, by keyboard alone", async (_, path, needsSignIn) => {
     const page = await (needsSignIn ? signedIn : signedOut).newPage();
     await page.goto(admin(path()));

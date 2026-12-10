@@ -1,0 +1,136 @@
+import { desc, eq, sql } from "drizzle-orm";
+import type { Db } from "../db/client";
+import { artists, photoGalleries, type GalleryPhoto, type PhotoGalleryDraft } from "../db/schema";
+import { requireOnArtist, type Actor } from "../admin/permissions";
+import { isUuid } from "../admin/uuid";
+import { WorkspaceError } from "../admin/workspace-error";
+import { loadArtistMedia, needsAltText } from "../media/media";
+import { draftEngine, editStatusOf, type EditStatus } from "./draft-engine";
+import { isRealDate } from "./fields";
+import { slugFromInput } from "./slugs";
+
+/**
+ * Photo galleries (CONTEXT.md: Photo gallery): photos from an Artist's media
+ * library, in an order Editors choose, with captions and credits. Shown on
+ * every Site of the Artist (ADR 0001) once published; changes go to a Draft
+ * first (src/content/draft-engine.ts).
+ */
+
+export type PhotoGalleryRow = typeof photoGalleries.$inferSelect;
+
+export type GalleryPhotoInput = { media: string; caption: string; credit: string };
+
+export type PhotoGalleryDraftInput = {
+  title: string;
+  slug: string;
+  date: string;
+  cover: string;
+  /** The gallery's photos in the order posted. */
+  photos: GalleryPhotoInput[];
+  /** Media ids to add at the end, as chosen from the library. */
+  add: string[];
+};
+
+export const MAX_PHOTOS = 500;
+
+const engine = draftEngine<PhotoGalleryRow, PhotoGalleryDraft>({
+  table: photoGalleries,
+  kind: "gallery",
+  notFound: "gallery-not-found",
+  slugIndex: "photo_galleries_artist_slug_unique",
+  liveDraft,
+  // WCAG 1.1.1: every photo goes live only once described (or marked decorative) in the media library.
+  async beforePublish(tx, artistId, draft) {
+    const ids = [...draft.photos.map((p) => p.media), ...(draft.cover ? [draft.cover] : [])];
+    const found = await loadArtistMedia(tx, artistId, ids);
+    if ([...found.values()].some(needsAltText)) throw new WorkspaceError("image-needs-alt");
+  },
+});
+
+/** The Artist's Photo galleries for the admin list, newest date first, with how many photos each has. */
+export async function listPhotoGalleries(db: Db, actor: Actor, artistId: string) {
+  await requireOnArtist(db, actor, artistId, "edit-content");
+  const shownDate = sql`coalesce((${photoGalleries.draft}->>'date')::date, ${photoGalleries.date})`;
+  const rows = await db
+    .select()
+    .from(photoGalleries)
+    .where(eq(photoGalleries.artistId, artistId))
+    .orderBy(desc(shownDate), desc(photoGalleries.id))
+    .limit(1000);
+  return rows.map((row) => {
+    const shown = row.draft ?? row;
+    return { id: row.id, title: shown.title, date: shown.date, photoCount: shown.photos.length, editStatus: galleryEditStatus(row) };
+  });
+}
+
+export const galleryEditStatus: (row: Pick<PhotoGalleryRow, "publishedAt" | "draft">) => EditStatus = editStatusOf;
+
+/** Start a Photo gallery from its title and date: a Draft with no photos yet. */
+export async function createPhotoGallery(db: Db, actor: Actor, artistId: string, input: { title: string; date: string }) {
+  await requireOnArtist(db, actor, artistId, "edit-content");
+  const fields = await galleryFieldsFromInput(db, artistId, { ...input, slug: "", cover: "", photos: [], add: [] });
+  return engine.create(db, actor, artistId, fields, { slugTyped: false });
+}
+
+/** A Photo gallery as its editor sees it: the Draft if there is one, else the live gallery. */
+export const editablePhotoGallery = engine.editable;
+
+/** Save the form to the gallery's Draft. */
+export async function savePhotoGalleryDraft(db: Db, actor: Actor, artistId: string, galleryId: string, input: PhotoGalleryDraftInput) {
+  // Checked before reading the form, which looks up the Artist's media; the engine checks again.
+  await requireOnArtist(db, actor, artistId, "edit-content");
+  await engine.save(db, actor, artistId, galleryId, await galleryFieldsFromInput(db, artistId, input));
+}
+
+/** Make the gallery's Draft live on every Site of the Artist. Refused while any photo has no alt text. */
+export const publishPhotoGallery = engine.publish;
+/** Take a gallery off every Site, keeping it as a Draft. */
+export const unpublishPhotoGallery = engine.unpublish;
+/** Throw away a live gallery's unpublished changes. */
+export const discardPhotoGalleryDraft = engine.discard;
+/** Delete a gallery for good, from every Site. Its photos stay in the media library. */
+export const deletePhotoGallery = engine.remove;
+
+/** The Artist whose galleries these are, for those who may manage them. */
+export async function galleriesArtist(db: Db, actor: Actor, artistId: string) {
+  await requireOnArtist(db, actor, artistId, "edit-content");
+  const [artist] = await db.select({ id: artists.id, name: artists.name }).from(artists).where(eq(artists.id, artistId));
+  if (!artist) throw new WorkspaceError("artist-not-found");
+  return artist;
+}
+
+/** The form's values, checked. Photos must be the Artist's own images; a photo added twice is kept once. */
+export async function galleryFieldsFromInput(db: Pick<Db, "select">, artistId: string, input: PhotoGalleryDraftInput): Promise<PhotoGalleryDraft> {
+  const title = input.title.trim();
+  if (!title) throw new WorkspaceError("name-missing", "title");
+  if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
+  const date = input.date.trim();
+  if (!isRealDate(date)) throw new WorkspaceError("gallery-date-invalid", "date");
+
+  const rows: GalleryPhoto[] = [];
+  const seen = new Set<string>();
+  for (const photo of [...input.photos, ...input.add.map((media) => ({ media, caption: "", credit: "" }))]) {
+    const media = photo.media.trim().toLowerCase();
+    if (!media || seen.has(media)) continue;
+    seen.add(media);
+    const caption = photo.caption.trim();
+    const credit = photo.credit.trim();
+    if (caption.length > 300 || credit.length > 200) throw new WorkspaceError("gallery-photo-invalid", "photos");
+    rows.push({ media, caption, credit });
+  }
+  if (rows.length > MAX_PHOTOS) throw new WorkspaceError("gallery-too-many-photos", "photos");
+  const cover = input.cover.trim().toLowerCase() || null;
+
+  const wanted = [...rows.map((r) => r.media), ...(cover ? [cover] : [])];
+  const found = await loadArtistMedia(db, artistId, wanted);
+  const isImage = (id: string) => isUuid(id) && found.get(id)?.kind === "image";
+  // Only the Artist's own images: anything else would never show on its Sites.
+  if (!rows.every((r) => isImage(r.media))) throw new WorkspaceError("media-not-found", "photos");
+  if (cover && !isImage(cover)) throw new WorkspaceError("media-not-found", "cover");
+
+  return { slug: slugFromInput(input.slug, title), title, date, cover, photos: rows };
+}
+
+function liveDraft(row: PhotoGalleryRow): PhotoGalleryDraft {
+  return { slug: row.slug, title: row.title, date: row.date, cover: row.cover, photos: row.photos };
+}

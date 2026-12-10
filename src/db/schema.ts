@@ -124,7 +124,7 @@ export const artistRoles = pgTable(
  * The Content types a Site can give a Detail layout (CONTEXT.md: Detail
  * layout). Each later Content type (releases, gigs...) joins this list.
  */
-export const contentType = pgEnum("content_type", ["news", "gig", "release"]);
+export const contentType = pgEnum("content_type", ["news", "gig", "release", "photo-gallery"]);
 export type ContentType = (typeof contentType.enumValues)[number];
 
 /** A Page as a Designer is editing it; the shape of `pages.draft`. */
@@ -473,5 +473,55 @@ export const releases = pgTable(
   (t) => [
     uniqueIndex("releases_artist_slug_unique").on(t.artistId, t.slug),
     index("releases_artist_date").on(t.artistId, t.releaseDate),
+  ],
+);
+
+/** One photo of a Photo gallery: a media item of the Artist's library, with what to say under it. */
+export type GalleryPhoto = {
+  /** A media id of the Artist's library (an image). */
+  media: string;
+  /** "" when none. */
+  caption: string;
+  /** Who took it; "" when none. */
+  credit: string;
+};
+
+/** A Photo gallery as an Editor is changing it; the shape of `photo_galleries.draft`. */
+export type PhotoGalleryDraft = {
+  slug: string;
+  title: string;
+  /** "1979-12-10": when the photos were taken, or the gallery's date. */
+  date: string;
+  /** A media id; null to use the first photo. */
+  cover: string | null;
+  /** In the order shown. */
+  photos: GalleryPhoto[];
+};
+
+/**
+ * A Photo gallery (CONTEXT.md: Photo gallery): photos of an Artist from the
+ * media library, in order, with captions and credits. Content, so every Site
+ * of the Artist shows it (ADR 0001). Changed through a Draft like Gigs.
+ */
+export const photoGalleries = pgTable(
+  "photo_galleries",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    cover: uuid("cover").references(() => media.id, { onDelete: "set null" }),
+    photos: jsonb("photos").$type<GalleryPhoto[]>().notNull().default([]),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    draft: jsonb("draft").$type<PhotoGalleryDraft>(),
+    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("photo_galleries_artist_slug_unique").on(t.artistId, t.slug),
+    index("photo_galleries_artist_date").on(t.artistId, t.date),
   ],
 );

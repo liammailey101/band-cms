@@ -102,6 +102,10 @@ _Avoid_: Record, album (for all kinds), product
 One link for a Release that sends each fan to their own streaming service. Where set, Listen buttons use it ahead of the per-service links.
 _Avoid_: Fan link, link-in-bio (a different, later feature)
 
+**Photo gallery**:
+Photos of an Artist from its media library, in an order Editors choose, each with a caption and credit, under a title and date. Shown on Sites as a grid, masonry or carousel with a lightbox, and listed with covers and photo counts. Deleting one leaves its photos in the media library.
+_Avoid_: Album (that is a Release), slideshow
+
 **URL pattern**:
 The address shape a Detail layout gives its items on a Site, such as `/news/{slug}` or `/news/{year}/{month}/{slug}`, where `{slug}` is the item's URL name.
 _Avoid_: Route, permalink
