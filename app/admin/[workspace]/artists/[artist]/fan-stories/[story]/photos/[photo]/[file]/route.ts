@@ -9,10 +9,10 @@ type Context = { params: Promise<{ workspace: string; artist: string; story: str
 
 /** A Fan story photo for Staff reviewing the story, whatever its status. */
 export async function GET(_request: Request, { params }: Context) {
-  const { workspace, artist, photo, file } = await params;
+  const { workspace, artist, story, photo, file } = await params;
   const db = getDb();
   const signedIn = await findSignedInStaff(db, { workspaceSlug: workspace, sessionToken: await sessionTokenFromCookie() });
-  const bytes = signedIn && (await mayOnArtist(db, signedIn.staff, artist, "approve-content")) ? await readFanStoryPhoto(db, artist, photo, file, { approvedOnly: false }) : null;
+  const bytes = signedIn && (await mayOnArtist(db, signedIn.staff, artist, "approve-content")) ? await readFanStoryPhoto(db, artist, photo, file, { approvedOnly: false, storyId: story }) : null;
   if (!bytes) return new Response("Not found", { status: 404, headers: { "content-type": "text/plain" } });
-  return imageResponse(bytes, { cache: "private" });
+  return imageResponse(bytes, { cache: "revalidate" });
 }

@@ -13,7 +13,7 @@ import {
   declineFanStory,
   deleteFanStory,
   FAN_STORY_LIMITS,
-  fanStoryForReview,
+  fanStoryForStaff,
   fanStoryQueue,
   readFanStoryPhoto,
   submitFanStory,
@@ -57,7 +57,7 @@ describe("sending a story", () => {
     const result = await submit(story({ photos: [{ file: await photo(), altText: "The crowd at the Ulster Hall" }] }));
     expect(result.ok).toBe(true);
     const owner = await givenStaff(db, { workspaceId, email: "owner@example.com", isOwner: true });
-    const review = await fanStoryForReview(db, owner, site.artistId, (result as { storyId: string }).storyId);
+    const review = await fanStoryForStaff(db, owner, site.artistId, (result as { storyId: string }).storyId);
     expect(review).toMatchObject({ status: "pending", authorName: "Sam", title: "My first gig" });
     expect(review.photos).toHaveLength(1);
     const copy = await readFanStoryPhoto(db, site.artistId, review.photos[0].id, "w640.webp", { storage, approvedOnly: false });
@@ -72,20 +72,31 @@ describe("sending a story", () => {
     expect((await submit(story({ gigId: draftOnly.id }))).ok).toBe(false);
     expect(await submit(story({ gigId: "not-a-gig" }))).toEqual({ ok: false, problem: "gig" });
     expect((await submit(story({ gigId: published.id }))).ok).toBe(true);
+    // Only Gigs that have happened, as the form offers.
+    const [upcoming] = await db.insert(gigs).values({ artistId: site.artistId, slug: "next-year", date: "2099-01-01", venue: "Somewhere", city: "Belfast", publishedAt: new Date() }).returning();
+    expect(await submit(story({ gigId: upcoming.id }))).toEqual({ ok: false, problem: "gig" });
   });
 
   it("refuses missing text, photos with no description, files that aren't images, too many photos, and too many stories a day", async () => {
     expect(await submit(story({ authorName: " " }))).toEqual({ ok: false, problem: "author-name" });
     expect(await submit(story({ title: "" }))).toEqual({ ok: false, problem: "title" });
     expect(await submit(story({ body: "x".repeat(FAN_STORY_LIMITS.body + 1) }))).toEqual({ ok: false, problem: "body" });
-    expect(await submit(story({ photos: [{ file: await photo(), altText: " " }] }))).toEqual({ ok: false, problem: "photo-alt" });
+    expect(await submit(story({ photos: [{ file: await photo(), altText: " " }] }))).toEqual({ ok: false, problem: "photo-alt", photo: 1 });
+    // The photo at fault is named by its place in the form, gaps and all.
+    const empty = new File([], "");
+    expect(await submit(story({ photos: [{ file: empty, altText: "" }], ...{} }))).toMatchObject({ ok: true });
+    expect(await submit(story({ photos: [{ file: await photo(), altText: "Fine" }, { file: empty, altText: "" }, { file: await photo(), altText: "" }] }))).toEqual({
+      ok: false,
+      problem: "photo-alt",
+      photo: 3,
+    });
     const notImage = new File([new TextEncoder().encode("%PDF-1.4 not a photo")], "x.pdf");
-    expect(await submit(story({ photos: [{ file: notImage, altText: "A document" }] }))).toEqual({ ok: false, problem: "photo" });
+    expect(await submit(story({ photos: [{ file: notImage, altText: "A document" }] }))).toEqual({ ok: false, problem: "photo", photo: 1 });
     const five = await Promise.all(Array.from({ length: 5 }, async () => ({ file: await photo(), altText: "A photo" })));
     expect(await submit(story({ photos: five }))).toEqual({ ok: false, problem: "too-many-photos" });
 
     const now = new Date();
-    for (let i = 0; i < FAN_STORY_LIMITS.perDay; i++) expect((await submit(story(), now)).ok).toBe(true);
+    for (let i = 1; i < FAN_STORY_LIMITS.perDay; i++) expect((await submit(story(), now)).ok).toBe(true);
     expect(await submit(story(), now)).toEqual({ ok: false, problem: "limit" });
   });
 });
@@ -103,7 +114,7 @@ describe("approving stories", () => {
     await expect(approveFanStory(db, designer, site.artistId, first.storyId)).rejects.toMatchObject({ code: "not-permitted" });
     expect((await approvedFanStories(db, site.artistId, { limit: 10, offset: 0 })).total).toBe(0);
 
-    const review = await fanStoryForReview(db, owner, site.artistId, first.storyId);
+    const review = await fanStoryForStaff(db, owner, site.artistId, first.storyId);
     expect(await readFanStoryPhoto(db, site.artistId, review.photos[0].id, "w640.webp", { storage, approvedOnly: true })).toBeNull();
     await approveFanStory(db, owner, site.artistId, first.storyId);
     await declineFanStory(db, owner, site.artistId, second.storyId);
@@ -124,12 +135,12 @@ describe("approving stories", () => {
     const owner = await givenStaff(db, { workspaceId, email: "owner@example.com", isOwner: true });
     const other = await givenArtist(db, { workspaceId, name: "Other Band" });
     const sent = (await submit(story({ photos: [{ file: await photo(), altText: "A photo" }] }))) as { storyId: string };
-    const review = await fanStoryForReview(db, owner, site.artistId, sent.storyId);
-    await expect(fanStoryForReview(db, owner, other.id, sent.storyId)).rejects.toMatchObject({ code: "fan-story-not-found" });
+    const review = await fanStoryForStaff(db, owner, site.artistId, sent.storyId);
+    await expect(fanStoryForStaff(db, owner, other.id, sent.storyId)).rejects.toMatchObject({ code: "fan-story-not-found" });
     await expect(readFanStoryPhoto(db, other.id, review.photos[0].id, "w640.webp", { storage, approvedOnly: false })).resolves.toBeNull();
 
     await deleteFanStory(db, owner, site.artistId, sent.storyId, { storage });
-    await expect(fanStoryForReview(db, owner, site.artistId, sent.storyId)).rejects.toMatchObject({ code: "fan-story-not-found" });
+    await expect(fanStoryForStaff(db, owner, site.artistId, sent.storyId)).rejects.toMatchObject({ code: "fan-story-not-found" });
     expect(await storage.get(`${site.artistId}/${review.photos[0].id}/w640.webp`)).toBeNull();
   });
 });

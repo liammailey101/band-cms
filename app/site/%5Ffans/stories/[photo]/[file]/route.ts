@@ -15,6 +15,6 @@ export async function GET(request: Request, { params }: Context) {
     log.info("site.fan_story_photo.not_found", { siteId: site?.id ?? null, photoId: photo });
     return new Response("Not found", { status: 404, headers: { "content-type": "text/plain" } });
   }
-  // Not cached in shared caches: Staff can take a story down at any time.
-  return imageResponse(bytes, { cache: "private" });
+  // Checked every time: Staff can take a story down at any moment.
+  return imageResponse(bytes, { cache: "revalidate" });
 }

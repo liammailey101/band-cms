@@ -674,7 +674,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await expect.poll(() => focused.textContent()).toBe("Skip to main content");
     expect(await focused.isVisible()).toBe(true);
     await page.keyboard.press("Enter");
-    expect(page.url()).toMatch(/#main$/);
+    await expect.poll(() => page.url()).toMatch(/#main$/);
     await page.close();
   });
 });

@@ -98,8 +98,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `fan.invite.refused` | `artistId`, `siteId`, `fanId`, `reason` (`invalid`, `limit`, `recently-invited`: the address was invited in the last week, so no second email went) |
 | `fan.invite.artist_missing` (warn) | `artistId`, `siteId`, `fanId`: the Site's Artist wasn't found |
 | `fan.story.submitted` | `artistId`, `siteId`, `fanId`, `storyId`, `photos` (how many). Never the story's text or the Fan's name. |
-| `fan.story.refused` | `artistId`, `siteId`, `fanId`, `problem` (`author-name`, `title`, `body`, `gig`, `photo`, `photo-alt`, `too-many-photos`, `limit`) |
-| `fan.story.approved`, `fan.story.declined`, `fan.story.deleted` | `artistId`, `storyId`, `staffId` (who decided). Declined also covers taking an approved story down. |
+| `fan.story.refused` | `artistId`, `siteId`, `fanId` (null when signed out), `problem` (`author-name`, `title`, `body`, `gig`, `photo`, `photo-alt`, `too-many-photos`, `limit`, `signed-out`), `photo` (which photo, 1 to 4, or null) |
+| `fan.story.approved`, `fan.story.declined`, `fan.story.deleted` | `artistId`, `storyId`, `staffId` (who decided); for approved and declined, `from` (the status before: `declined` from `approved` is a take-down) |
 | `presale.code_added`, `presale.code_updated`, `presale.code_deleted` | `artistId`, `presaleCodeId`. Never the code itself. |
 
 Request context fields (request id, Workspace and so on) are added to domain events too.

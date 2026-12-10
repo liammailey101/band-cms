@@ -8,7 +8,7 @@ import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { containing } from "../db/like";
 import { log } from "../observability/log";
-import { imageVariantWidths, MEDIA_VARIANT_WIDTHS, storeImageVariants } from "./image-variants";
+import { storeImageVariants } from "./image-variants";
 import { inspectUpload } from "./inspect";
 import { mediaKeys, mediaStorage, type MediaStorage } from "./storage";
 
@@ -21,8 +21,6 @@ import { mediaKeys, mediaStorage, type MediaStorage } from "./storage";
 
 type Options = { storage?: MediaStorage };
 export type MediaItem = typeof media.$inferSelect;
-
-export { imageVariantWidths, MEDIA_VARIANT_WIDTHS };
 
 /** Upload limits in bytes: images are resized, so a large one is wasted; videos may be long. */
 export const MEDIA_SIZE_LIMITS: Record<MediaKind, number> = {

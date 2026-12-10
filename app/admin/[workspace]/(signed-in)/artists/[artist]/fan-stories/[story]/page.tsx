@@ -10,7 +10,7 @@ import { Button } from "@/admin/ui/button";
 import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
 import { formatSiteDateTime, formatSiteDay } from "@/content/dates";
 import { getDb } from "@/db/client";
-import { fanStoryForReview } from "@/fans/fan-stories";
+import { fanStoryForStaff } from "@/fans/fan-stories";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string; story: string }>;
@@ -24,7 +24,7 @@ export default async function FanStoryScreen({ params, searchParams }: Props) {
   const { workspace: slug, artist: artistId, story: storyId } = await params;
   const query = await searchParams;
   const { staff } = await requireStaff(slug);
-  const story = await fanStoryForReview(getDb(), staff, artistId, storyId).catch(notFoundOnRefusal);
+  const story = await fanStoryForStaff(getDb(), staff, artistId, storyId).catch(notFoundOnRefusal);
   const list = adminPath(slug, `/artists/${story.artistId}/fan-stories`);
   const base = `${list}/${story.id}`;
   const status = FAN_STORY_STATUS[story.status];
@@ -54,7 +54,10 @@ export default async function FanStoryScreen({ params, searchParams }: Props) {
                 alt={photo.altText}
                 className="h-auto w-full rounded-md border"
               />
-              <p className="text-sm text-muted-foreground">Description: {photo.altText}</p>
+              {/* Shown so Staff can check the description; screen readers already hear it as the alt text. */}
+              <p className="text-sm text-muted-foreground" aria-hidden="true">
+                Description: {photo.altText}
+              </p>
             </li>
           ))}
         </ul>

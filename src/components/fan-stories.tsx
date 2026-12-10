@@ -4,7 +4,7 @@ import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
 import { gigName } from "../content/gig-names";
 import { pastGigs } from "../content/gigs-public";
 import { fillUrlPattern } from "../content/url-pattern";
-import { FAN_STORY_LIMITS, FAN_STORY_PROBLEMS, approvedFanStories, type FanStoryPhoto, type FanStoryProblem, type SiteFanStory } from "../fans/fan-stories";
+import { FAN_STORY_LIMITS, FAN_STORY_PROBLEMS, approvedFanStories, photoFieldNames, type FanStoryPhoto, type FanStoryProblem, type SiteFanStory } from "../fans/fan-stories";
 import { defineComponent } from "./definition";
 import { FocusOnLoad } from "./focus-on-load";
 import { Pager, pageWindow, type PagedData } from "./paging";
@@ -33,7 +33,7 @@ const schema = z.object({
 type Props = z.infer<typeof schema>;
 
 type ListedStory = Omit<SiteFanStory, "approvedAt" | "gig"> & { approvedOn: string; gig: { name: string; href: string | null } | null };
-type Form = { gigs: { id: string; label: string }[]; notice: "sent" | FanStoryProblem | null } | null;
+type Form = { gigs: { id: string; label: string }[]; notice: "sent" | FanStoryProblem | null; photo: number | null } | null;
 type Data = PagedData & { stories: ListedStory[]; total: number; basePath: string; form: Form };
 
 const PROBLEMS: Record<FanStoryProblem, { field: string | null; message: string }> = {
@@ -41,9 +41,9 @@ const PROBLEMS: Record<FanStoryProblem, { field: string | null; message: string 
   title: { field: "title", message: `Give your story a title of up to ${FAN_STORY_LIMITS.title} characters.` },
   body: { field: "body", message: `Write your story, up to ${FAN_STORY_LIMITS.body.toLocaleString("en-GB")} characters.` },
   gig: { field: "gigId", message: "Choose a gig from the list, or none." },
-  photo: { field: "photo1", message: "Photos must be JPEG, PNG, WebP, GIF or AVIF images of up to 10 MB each." },
-  "photo-alt": { field: "photo1", message: `Describe each photo you add, in up to ${FAN_STORY_LIMITS.altText} characters, for people who can't see it.` },
-  "too-many-photos": { field: "photo1", message: `Add up to ${FAN_STORY_LIMITS.photos} photos.` },
+  photo: { field: "photo", message: "Photos must be JPEG, PNG, WebP, GIF or AVIF images of up to 10 MB each." },
+  "photo-alt": { field: "alt", message: `Describe each photo you add, in up to ${FAN_STORY_LIMITS.altText} characters, for people who can't see it.` },
+  "too-many-photos": { field: null, message: `Add up to ${FAN_STORY_LIMITS.photos} photos.` },
   limit: { field: null, message: "You've sent a lot of stories today. Try again tomorrow." },
 };
 
@@ -73,16 +73,20 @@ function StoryForm({ form, signInPage, basePath, id }: { form: Form; signInPage:
   }
   const problem = form.notice && form.notice !== "sent" ? PROBLEMS[form.notice] : null;
   const errorId = `${id}-error`;
-  const invalid = (field: string) => (problem?.field === field ? { "aria-invalid": true, "aria-describedby": errorId } : {});
+  // A photo problem points at that photo's file or description box (photo 1 when the slot isn't known).
+  const faulty = (name: string) => (problem?.field === "photo" || problem?.field === "alt" ? `${problem.field}${form.photo ?? 1}` : problem?.field) === name;
+  const invalid = (field: string) => (faulty(field) ? { "aria-invalid": true, "aria-describedby": errorId } : {});
+  const message = problem && form.photo && (problem.field === "photo" || problem.field === "alt") ? `Photo ${form.photo}: ${problem.message}` : problem?.message;
   return (
-    <form method="post" action="/_fans/stories" encType="multipart/form-data" className="c-fan-stories__form" noValidate>
+    // Browser checks stay on here, so a missing field is caught before sending and nothing typed is lost.
+    <form method="post" action="/_fans/stories" encType="multipart/form-data" className="c-fan-stories__form">
       <h3 className="c-fan-stories__form-heading">Share your story</h3>
       {form.notice === "sent" ? (
         <FocusOnLoad className="c-fan-stories__notice">Thanks! Your story is waiting for the band&apos;s team to read it, and shows here once they approve it.</FocusOnLoad>
       ) : null}
       {problem ? (
         <FocusOnLoad id={errorId} className="c-fan-stories__error">
-          {problem.message}
+          {message}
         </FocusOnLoad>
       ) : null}
       <label htmlFor={`${id}-name`} className="c-fan-stories__label">
@@ -118,11 +122,11 @@ function StoryForm({ form, signInPage, basePath, id }: { form: Form; signInPage:
           <label htmlFor={`${id}-photo${i + 1}`} className="c-fan-stories__label">
             Choose a photo
           </label>
-          <input id={`${id}-photo${i + 1}`} type="file" name={`photo${i + 1}`} accept="image/jpeg,image/png,image/webp,image/gif,image/avif" {...(i === 0 ? invalid("photo1") : {})} />
+          <input id={`${id}-photo${i + 1}`} type="file" name={photoFieldNames(i + 1).file} accept="image/jpeg,image/png,image/webp,image/gif,image/avif" {...invalid(`photo${i + 1}`)} />
           <label htmlFor={`${id}-alt${i + 1}`} className="c-fan-stories__label">
             What the photo shows
           </label>
-          <input id={`${id}-alt${i + 1}`} className="c-fan-stories__input" name={`alt${i + 1}`} maxLength={FAN_STORY_LIMITS.altText} />
+          <input id={`${id}-alt${i + 1}`} className="c-fan-stories__input" name={photoFieldNames(i + 1).alt} maxLength={FAN_STORY_LIMITS.altText} {...invalid(`alt${i + 1}`)} />
         </fieldset>
       ))}
       <input type="hidden" name="returnPath" value={basePath} />
@@ -226,7 +230,9 @@ export const fanStoriesComponent = defineComponent<Props, Data>({
         approvedOn: isoSiteDate(approvedAt),
         gig: gig ? { name: gig.name, href: gigPattern ? fillUrlPattern(gigPattern, { slug: gig.slug, date: middayOf(gig.date) }) : null } : null,
       })),
-      form: past ? { gigs: past.gigs.map((gig) => ({ id: gig.id, label: `${gigName(gig)}, ${formatSiteDay(gig.date, "short")}` })), notice } : null,
+      form: past
+        ? { gigs: past.gigs.map((gig) => ({ id: gig.id, label: `${gigName(gig)}, ${formatSiteDay(gig.date, "short")}` })), notice, photo: Number(context.query.get("photo")) || null }
+        : null,
     };
   },
   classNames: [

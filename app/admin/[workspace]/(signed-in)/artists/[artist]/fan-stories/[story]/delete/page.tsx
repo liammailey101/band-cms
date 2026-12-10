@@ -5,7 +5,7 @@ import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
-import { fanStoryForReview } from "@/fans/fan-stories";
+import { fanStoryForStaff } from "@/fans/fan-stories";
 
 type Props = { params: Promise<{ workspace: string; artist: string; story: string }> };
 
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Delete fan story" };
 export default async function DeleteFanStoryScreen({ params }: Props) {
   const { workspace: slug, artist: artistId, story: storyId } = await params;
   const { staff } = await requireStaff(slug);
-  const story = await fanStoryForReview(getDb(), staff, artistId, storyId).catch(notFoundOnRefusal);
+  const story = await fanStoryForStaff(getDb(), staff, artistId, storyId).catch(notFoundOnRefusal);
   const storyPath = adminPath(slug, `/artists/${story.artistId}/fan-stories/${story.id}`);
 
   return (

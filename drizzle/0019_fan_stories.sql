@@ -2,7 +2,7 @@ CREATE TYPE "public"."fan_story_status" AS ENUM('pending', 'approved', 'declined
 CREATE TABLE "fan_stories" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"artist_id" uuid NOT NULL,
-	"fan_id" uuid,
+	"fan_id" uuid NOT NULL,
 	"site_id" uuid,
 	"author_name" text NOT NULL,
 	"title" text NOT NULL,
@@ -27,7 +27,7 @@ CREATE TABLE "fan_story_photos" (
 );
 --> statement-breakpoint
 ALTER TABLE "fan_stories" ADD CONSTRAINT "fan_stories_artist_id_artists_id_fk" FOREIGN KEY ("artist_id") REFERENCES "public"."artists"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "fan_stories" ADD CONSTRAINT "fan_stories_fan_id_fans_id_fk" FOREIGN KEY ("fan_id") REFERENCES "public"."fans"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "fan_stories" ADD CONSTRAINT "fan_stories_fan_id_fans_id_fk" FOREIGN KEY ("fan_id") REFERENCES "public"."fans"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "fan_stories" ADD CONSTRAINT "fan_stories_site_id_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."sites"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "fan_stories" ADD CONSTRAINT "fan_stories_gig_id_gigs_id_fk" FOREIGN KEY ("gig_id") REFERENCES "public"."gigs"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "fan_stories" ADD CONSTRAINT "fan_stories_decided_by_staff_id_fk" FOREIGN KEY ("decided_by") REFERENCES "public"."staff"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint

@@ -830,8 +830,10 @@ export const fanStories = pgTable(
     artistId: uuid("artist_id")
       .notNull()
       .references(() => artists.id, { onDelete: "cascade" }),
-    /** Null once the Fan's account is gone; the story stays, under the name they gave. */
-    fanId: uuid("fan_id").references(() => fans.id, { onDelete: "set null" }),
+    /** The Fan who sent it. Deleting the Fan's account deletes their stories too (UK GDPR erasure). */
+    fanId: uuid("fan_id")
+      .notNull()
+      .references(() => fans.id, { onDelete: "cascade" }),
     /** The Site it was sent from. */
     siteId: uuid("site_id").references(() => sites.id, { onDelete: "set null" }),
     /** The name the Fan wants shown with it. */

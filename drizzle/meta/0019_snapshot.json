@@ -914,7 +914,7 @@
           "name": "fan_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "site_id": {
           "name": "site_id",
@@ -1048,7 +1048,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         },
         "fan_stories_site_id_sites_id_fk": {
