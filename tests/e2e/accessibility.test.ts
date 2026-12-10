@@ -90,6 +90,8 @@ beforeAll(async () => {
 
   const home = await send(adminHost, "/midnight-mango", { cookie: ownerCookie });
   sitePath = /href="\/midnight-mango(\/sites\/[0-9a-f-]{36})"/.exec(home.body)![1];
+  // A Saved theme, so the Theme screen lists one.
+  await send(adminHost, `/midnight-mango${sitePath}/theme/saved`, { form: { name: "A11y saved theme", replace: "on" }, cookie: ownerCookie });
   const created = await send(adminHost, `/midnight-mango${sitePath}/pages`, {
     form: { title: "A11y Page", slug: `a11y-${Date.now().toString(36)}` },
     cookie: ownerCookie,
@@ -472,6 +474,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Delete enquiry", () => `/midnight-mango${enquiryPath}/delete`],
     ["Mailing list with a refused key", () => `/midnight-mango/artists/${undertonesId}/mailing-list?error=mailing-key-invalid&field=apiKey`],
     ["Bandsintown", () => `/midnight-mango/artists/${undertonesId}/bandsintown`],
+    ["Theme with a refused Saved theme name", () => `/midnight-mango${sitePath}/theme?error=saved-theme-name-taken&field=name`],
     ["Bandsintown with a refused key", () => `/midnight-mango/artists/${undertonesId}/bandsintown?error=bandsintown-key-invalid&field=apiKey`],
     ["Privacy and cookies with an error", () => `/midnight-mango${sitePath}/legal?error=email-invalid&field=contactEmail`],
   ])("admin screen: %s", async (_, path) => {
@@ -499,6 +502,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["a press quote field", () => `/midnight-mango${pressQuotePath}?error=press-link-invalid&field=link`, () => "press-link"],
     ["video links", () => `/midnight-mango${videoGalleryPath}?error=video-link-invalid&field=addLinks`, () => "video-gallery-addLinks"],
     ["a mailing list API key", () => `/midnight-mango/artists/${undertonesId}/mailing-list?error=mailing-key-invalid&field=apiKey`, () => "mailing-apiKey"],
+    ["a Saved theme name", () => `/midnight-mango${sitePath}/theme?error=saved-theme-name-taken&field=name`, () => "saved-theme-name"],
     ["a Bandsintown API key", () => `/midnight-mango/artists/${undertonesId}/bandsintown?error=bandsintown-key-invalid&field=apiKey`, () => "bandsintown-apiKey"],
     ["a contact email", () => `/midnight-mango${sitePath}/legal?error=email-invalid&field=contactEmail`, () => "legal-contactEmail"],
   ])("marks a refused %s as invalid, reads out why, and puts focus on it", async (_, path, fieldIdOf) => {

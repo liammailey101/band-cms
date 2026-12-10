@@ -16,12 +16,13 @@ import { componentRegistry } from "@/components/registry";
 import { getDb } from "@/db/client";
 import { CUSTOM_CSS_MAX_LENGTH } from "@/themes/custom-css";
 import { FONT_LIBRARY } from "@/themes/fonts";
+import { SAVED_THEME_NAME_MAX, savedThemesFor } from "@/themes/saved-themes";
 import { themeForDesign } from "@/themes/themes";
 import { tokensToForm, type TokenName } from "@/themes/tokens";
 
 type Props = {
   params: Promise<{ workspace: string; site: string }>;
-  searchParams: Promise<{ error?: string; field?: string; detail?: string; saved?: string; unchanged?: string; published?: string; restored?: string }>;
+  searchParams: Promise<Partial<Record<"error" | "field" | "detail" | keyof typeof NOTICES, string>>>;
 };
 
 export const metadata: Metadata = { title: "Theme" };
@@ -31,6 +32,10 @@ const NOTICES = {
   unchanged: "Nothing had changed, so no new version was saved.",
   published: "Theme published. Visitors now see it.",
   restored: "Earlier version restored as the newest. Publish to show it to visitors.",
+  "saved-theme-saved": "Saved to the Workspace. Other Sites' Themes can now start from it.",
+  "saved-theme-replaced": "Saved theme updated. Sites that already used it keep their own Theme.",
+  "saved-theme-applied": "Saved theme copied in as a new Theme version. Preview it, then publish to show it to visitors.",
+  "saved-theme-deleted": "Saved theme deleted. Sites that used it keep their own Theme.",
 } as const;
 
 const FONT_OPTIONS = FONT_LIBRARY.map((font) => ({ value: font.id, label: font.family }));
@@ -57,7 +62,9 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
   const { workspace: slug, site: siteId } = await params;
   const query = await searchParams;
   const { staff } = await requireStaff(slug);
-  const theme = await themeForDesign(getDb(), staff, siteId).catch(notFoundOnRefusal);
+  const db = getDb();
+  const theme = await themeForDesign(db, staff, siteId).catch(notFoundOnRefusal);
+  const saved = await savedThemesFor(db, staff, siteId);
   const values = tokensToForm(theme.tokens);
   const error = workspaceErrorMessage(query.error);
   const errorOn = (name: TokenName) => (error && query.field === name ? error : null);
@@ -227,6 +234,81 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
             </TableBody>
           </Table>
         </details>
+      </section>
+
+      <section id="saved-themes" aria-labelledby="saved-themes-heading" className="mt-10 grid gap-4 rounded-lg border bg-card p-4">
+        <h2 id="saved-themes-heading" className="text-lg font-semibold">
+          Saved themes
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Keep this Theme in the Workspace to start other Sites from it. Starting from one copies it, so changing a Saved theme later never changes a Site.
+        </p>
+        {saved.length > 0 ? (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Name</TableHead>
+                <TableHead scope="col">Saved from</TableHead>
+                <TableHead scope="col">By</TableHead>
+                <TableHead scope="col">Last saved</TableHead>
+                <TableHead scope="col">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {saved.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell className="font-medium">{item.name}</TableCell>
+                  <TableCell>{item.savedFrom ?? "A deleted Site"}</TableCell>
+                  <TableCell>{item.savedBy ?? "Former Staff"}</TableCell>
+                  <TableCell>{item.updatedAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" })}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap items-start gap-2">
+                      <form method="post" action={`${base}/saved/${item.id}/apply`}>
+                        <Button type="submit" variant="outline" size="sm">
+                          Start from this<span className="sr-only">{`: ${item.name}`}</span>
+                        </Button>
+                      </form>
+                      {item.canDelete ? (
+                        <details>
+                          <summary className="cursor-pointer rounded-md px-2 py-1 text-sm text-destructive">
+                            Delete…<span className="sr-only">{` ${item.name}`}</span>
+                          </summary>
+                          <form method="post" action={`${base}/saved/${item.id}/delete`} className="mt-2">
+                            <Button type="submit" variant="destructive-outline" size="sm">
+                              {`Delete ${item.name} for good`}
+                            </Button>
+                          </form>
+                        </details>
+                      ) : null}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
+          <p className="text-sm text-muted-foreground">The Workspace has no Saved themes yet.</p>
+        )}
+        <form method="post" action={`${base}/saved`} className="grid max-w-xl gap-4">
+          <Field
+            id="saved-theme-name"
+            label="Save this Theme as"
+            name="name"
+            required
+            maxLength={SAVED_THEME_NAME_MAX}
+            hint="A name for the Workspace, such as Dark stage. Saves the Theme as last saved here, published or not."
+            error={error && query.field === "name" ? error : null}
+          />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="replace" className="size-4 accent-primary" />
+            Replace a Saved theme with the same name
+          </label>
+          <Button type="submit" variant="secondary" className="justify-self-start">
+            Save to Workspace
+          </Button>
+        </form>
       </section>
 
       <SectionCard title="Versions" className="mt-10">

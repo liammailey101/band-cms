@@ -123,7 +123,9 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `secrets.dev_key` (warn) | `SECRETS_KEY` is not set, so local development's fixed key encrypts stored API keys |
 | `site.consent.chosen` | `siteId`, `artistId`, `choice` (`all` or `essential`). Never anything about the visitor. |
 | `site.legal_saved` | `artistId`, `siteId`, `staffId`: a Site's legal settings (who runs it, contact) were saved |
-| `theme.saved` | `artistId`, `siteId`, `version`, `change` (`tokens`, `custom_css`, `restored`), and `restoredFrom` for a restore |
+| `theme.saved` | `artistId`, `siteId`, `version`, `change` (`tokens`, `custom_css`, `restored`, `saved_theme`), and `restoredFrom` for a restore or `savedThemeId` for a Saved theme copied in |
+| `saved_theme.saved` | `artistId`, `siteId` (the Site it was saved from), `savedThemeId`, `replaced` (an existing Saved theme of that name was updated), `staffId` |
+| `saved_theme.deleted` | `artistId`, `siteId` (the Site whose screen it was deleted from), `savedThemeId`, `staffId` |
 | `theme.custom_css_refused` | `artistId`, `siteId`, `reason` (`syntax`, `html`, `script`, `import`, `url`, `too-long`), `line` (or null) |
 | `theme.published` | `artistId`, `siteId`, `version` |
 | `fan.sign_in_link.requested` | `artistId`, `siteId`, `existing` (already a Fan), `optIn`. Never the email address or the link. |

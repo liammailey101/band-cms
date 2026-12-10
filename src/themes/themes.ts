@@ -104,7 +104,7 @@ export async function saveTheme(db: Db, actor: Actor, siteId: string, form: Form
   const site = await siteForDesign(db, actor, siteId);
   const result = tokensFromForm(form);
   if (!result.ok) throw new WorkspaceError(result.code, result.field);
-  const number = await addVersion(db, actor, siteId, { tokens: result.tokens });
+  const number = await addThemeVersion(db, actor, siteId, { tokens: result.tokens });
   if (number !== null) log.info("theme.saved", { artistId: site.artistId, siteId, version: number, change: "tokens" });
   return number;
 }
@@ -130,7 +130,7 @@ export async function saveCustomCss(db: Db, actor: Actor, siteId: string, form: 
     log.info("theme.custom_css_refused", { artistId: site.artistId, siteId, reason: checked.reason, line: checked.line ?? null });
     throw new WorkspaceError(CSS_ERROR_CODES[checked.reason], "customCss", checked.line === undefined ? undefined : String(checked.line));
   }
-  const number = await addVersion(db, actor, siteId, { customCss: checked.css });
+  const number = await addThemeVersion(db, actor, siteId, { customCss: checked.css });
   await db.delete(customCssAttempts).where(and(eq(customCssAttempts.siteId, siteId), eq(customCssAttempts.staffId, actor.id)));
   if (number !== null) log.info("theme.saved", { artistId: site.artistId, siteId, version: number, change: "custom_css" });
   return number;
@@ -154,7 +154,7 @@ export async function restoreThemeVersion(db: Db, actor: Actor, siteId: string, 
   const tokens = parseTokens(version.tokens);
   const css = checkCustomCss(version.customCss);
   if (!tokens.ok || !css.ok) throw new WorkspaceError("theme-version-unusable");
-  const saved = await addVersion(db, actor, siteId, { tokens: tokens.tokens, customCss: css.css });
+  const saved = await addThemeVersion(db, actor, siteId, { tokens: tokens.tokens, customCss: css.css });
   if (saved !== null) log.info("theme.saved", { artistId: site.artistId, siteId, version: saved, change: "restored", restoredFrom: number });
 }
 
@@ -193,7 +193,7 @@ export async function createThemePreviewLink(db: Db, actor: Actor, siteId: strin
  * Add a version after the newest, taking from the newest whatever `change`
  * leaves out, or return null when nothing differs from the newest.
  */
-async function addVersion(db: Db, actor: Actor, siteId: string, change: Partial<SiteTheme>) {
+export async function addThemeVersion(db: Db, actor: Actor, siteId: string, change: Partial<SiteTheme>) {
   return db.transaction(async (tx) => {
     const { newest } = await lockSiteTheme(tx, siteId);
     const current: SiteTheme = newest ? { tokens: tokensOrDefaults(newest.tokens), customCss: newest.customCss } : DEFAULT_THEME;
