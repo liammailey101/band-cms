@@ -7,9 +7,9 @@ import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { componentRegistry, type ComponentRegistry } from "../components/registry";
-import { mediaIdsOf } from "../components/page-view";
+import { mediaIdsOf } from "../components/registry";
 import { settingsFromForm } from "../components/settings";
-import { loadMediaForSite, needsAltText } from "../media/media";
+import { loadArtistMedia, needsAltText } from "../media/media";
 import { log } from "../observability/log";
 import { trimSlashes } from "../routing/paths";
 import { hashToken, newToken } from "../security/tokens";
@@ -396,8 +396,8 @@ async function requirePathFree(tx: Tx, siteId: string, path: string, exceptPageI
 
 /** Every image the Draft shows must say what it shows, or be marked decorative. */
 async function requireImagesDescribed(tx: Tx, artistId: string, draft: PageDraft, registry: ComponentRegistry) {
-  const ids = mediaIdsOf({ title: draft.title, components: draft.components }, registry);
-  const used = await loadMediaForSite(tx, artistId, ids);
+  const ids = mediaIdsOf(draft, registry);
+  const used = await loadArtistMedia(tx, artistId, ids);
   if ([...used.values()].some(needsAltText)) throw new WorkspaceError("image-needs-alt");
 }
 

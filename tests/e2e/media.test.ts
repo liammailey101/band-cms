@@ -59,7 +59,7 @@ describe("the media library", () => {
     const copy = await get(siteHost, `/_media/${mediaId}/w640.webp`);
     expect(copy.status).toBe(200);
     expect(copy.headers["content-type"]).toBe("image/webp");
-    expect(copy.headers["cache-control"]).toContain("immutable");
+    expect(copy.headers["cache-control"]).toBe("public, max-age=86400");
     expect((await sharp(copy.bytes).metadata()).width).toBe(640);
     expect((await get(siteHost, `/_media/${mediaId}/original`)).status).toBe(404);
 

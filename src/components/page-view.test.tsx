@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { mediaIdsOf, PageView } from "./page-view";
+import { PageView } from "./page-view";
+import { mediaIdsOf } from "./registry";
 
 describe("PageView", () => {
   it("renders a Rich text Component's headings and paragraphs", () => {

@@ -2,7 +2,8 @@ import type { MediaItem } from "./media";
 
 /**
  * The HTTP response for one stored media file. Files never change once
- * stored (a new upload gets a new id), so they are cached for a year. Byte
+ * stored (a new upload gets a new id), but may be deleted, so public copies
+ * are cached for a day rather than for good. Byte
  * ranges are honoured so video and audio can seek. Nothing served can run
  * script: types are fixed by our own inspection, browsers are told not to
  * guess, and files other than images, video, audio and PDF are downloads.
@@ -17,7 +18,7 @@ export function mediaResponse(
   const headers = new Headers({
     "content-type": contentType,
     "accept-ranges": "bytes",
-    "cache-control": options.cache === "public" ? "public, max-age=31536000, immutable" : "private, max-age=3600",
+    "cache-control": options.cache === "public" ? "public, max-age=86400" : "private, max-age=3600",
     "x-content-type-options": "nosniff",
     "content-security-policy": "default-src 'none'; sandbox",
     "content-disposition": `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(item.filename)}`,

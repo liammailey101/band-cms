@@ -43,15 +43,3 @@ export function PageView({
     </main>
   );
 }
-
-/** The media ids a Page's Components refer to through their media settings, to load before rendering. */
-export function mediaIdsOf(page: PublishedPage, registry: ComponentRegistry = componentRegistry): string[] {
-  return page.components.flatMap((placed) => {
-    const definition = registry.get(placed.type);
-    const props = (placed.props ?? {}) as Record<string, unknown>;
-    return (definition?.fields ?? [])
-      .filter((field) => field.kind === "media")
-      .map((field) => props[field.name])
-      .filter((value): value is string => typeof value === "string" && value !== "");
-  });
-}

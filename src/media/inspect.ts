@@ -45,7 +45,9 @@ export async function inspectUpload(bytes: Uint8Array): Promise<Inspected> {
 
   try {
     const meta = await sharp(bytes, { limitInputPixels: false }).metadata();
-    const contentType = meta.format ? IMAGE_TYPES[meta.format] : undefined;
+    // HEIF holds AVIF (AV1) or iPhone HEIC (HEVC); only AVIF can be read here.
+    const heic = meta.format === "heif" && meta.compression !== "av1";
+    const contentType = meta.format && !heic ? IMAGE_TYPES[meta.format] : undefined;
     if (!contentType || !meta.width || !meta.height) return { ok: false, reason: "unsupported" };
     if (meta.width * meta.height > MAX_IMAGE_PIXELS) return { ok: false, reason: "image-too-large" };
     // EXIF orientations 5 to 8 turn the picture on its side.

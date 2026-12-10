@@ -11,11 +11,11 @@ import { Input } from "@/admin/ui/input";
 import { Label } from "@/admin/ui/label";
 import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
-import { artistForMedia, formatSize, listMedia, needsAltText } from "@/media/media";
+import { artistForMedia, formatSize, listMedia, needsAltText, mediaThumbnail } from "@/media/media";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ q?: string; error?: string; uploaded?: string; deleted?: string }>;
+  searchParams: Promise<{ q?: string; error?: string; field?: string; detail?: string; uploaded?: string; deleted?: string }>;
 };
 
 export const metadata: Metadata = { title: "Media library" };
@@ -32,6 +32,10 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
   const items = await listMedia(db, staff, artistId, { query: query.q });
   const base = adminPath(slug, `/artists/${artistId}/media`);
   const uploaded = Number(query.uploaded) || 0;
+  const error = workspaceErrorMessage(query.error);
+  const fileError = error && query.field === "file" ? error : null;
+  // An upload of several items that failed part way says how many got in first.
+  const addedBeforeError = error ? Number(query.detail) || 0 : 0;
 
   return (
     <>
@@ -39,12 +43,13 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
         Images, video, audio and files for any of {artist.name}&apos;s Sites.
       </PageHeader>
 
-      {uploaded ? <Notice className="mb-6">{uploaded === 1 ? "1 file added." : `${uploaded} files added.`}</Notice> : null}
+      {uploaded ? <Notice className="mb-6">{addedCount(uploaded)}</Notice> : null}
       {query.deleted ? <Notice className="mb-6">Media deleted.</Notice> : null}
 
       <SectionCard title="Add media" className="mb-8">
         <form method="post" action={`${base}/upload`} encType="multipart/form-data" className="grid gap-4">
-          <FormError message={workspaceErrorMessage(query.error)} />
+          <FormError message={fileError ? null : error} />
+          {addedBeforeError ? <Notice>{`${addedCount(addedBeforeError)} The next one was refused:`}</Notice> : null}
           <div className="grid gap-2">
             <Label htmlFor="media-file">Files</Label>
             <Input
@@ -53,13 +58,20 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
               type="file"
               multiple
               required
-              aria-describedby="media-file-hint"
+              aria-describedby={fileError ? "media-file-hint media-file-error" : "media-file-hint"}
+              aria-invalid={fileError ? true : undefined}
+              autoFocus={!!fileError}
               accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/wav,audio/flac,audio/mp4,application/pdf,application/zip"
             />
             <p id="media-file-hint" className="text-sm text-muted-foreground">
               Images (JPEG, PNG, WebP, GIF, AVIF, up to 25 MB), video (up to 250 MB), audio (up to 100 MB), PDF or ZIP (up to 50 MB).
               Photos are resized for the web and their location data removed.
             </p>
+            {fileError ? (
+              <p id="media-file-error" className="text-sm font-medium text-destructive">
+                {fileError}
+              </p>
+            ) : null}
           </div>
           <Button type="submit" className="justify-self-start">
             Upload
@@ -91,7 +103,7 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
               <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-md bg-muted">
                 {item.kind === "image" ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={`${base}/${item.id}/file/w${item.variants[0]}.webp`} alt="" className="h-full w-full object-cover" loading="lazy" />
+                  <img src={mediaThumbnail(base, item)!} alt="" className="h-full w-full object-cover" loading="lazy" />
                 ) : (
                   <span className="text-sm font-medium text-muted-foreground" aria-hidden="true">
                     {item.filename.split(".").pop()?.toUpperCase()}
@@ -112,4 +124,8 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
       )}
     </>
   );
+}
+
+function addedCount(count: number) {
+  return count === 1 ? "1 item added to the library." : `${count} items added to the library.`;
 }

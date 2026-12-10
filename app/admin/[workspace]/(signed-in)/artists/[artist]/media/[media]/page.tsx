@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
+import { MediaUsageList } from "@/admin/components/media-usage-list";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
@@ -11,7 +12,7 @@ import { Label } from "@/admin/ui/label";
 import { Textarea } from "@/admin/ui/textarea";
 import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
-import { artistForMedia, findMedia, formatSize, mediaUsage, needsAltText } from "@/media/media";
+import { artistForMedia, formatSize, mediaWithUsage, needsAltText } from "@/media/media";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string; media: string }>;
@@ -27,8 +28,7 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const artist = await artistForMedia(db, staff, artistId).catch(notFoundOnRefusal);
-  const item = await findMedia(db, staff, artistId, mediaId).catch(notFoundOnRefusal);
-  const usage = await mediaUsage(db, staff, artistId, mediaId);
+  const { item, usage } = await mediaWithUsage(db, staff, artistId, mediaId).catch(notFoundOnRefusal);
   const library = adminPath(slug, `/artists/${artistId}/media`);
   const files = `${library}/${item.id}/file`;
   const error = workspaceErrorMessage(query.error);
@@ -104,27 +104,12 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
       </div>
 
       <SectionCard title="Delete" className="mt-10 max-w-xl">
-        {usage.length > 0 ? (
-          <>
-            <p className="text-sm">These Pages use it, and will stop showing it:</p>
-            <ul className="list-disc pl-5 text-sm">
-              {usage.map((page) => (
-                <li key={page.pageId}>
-                  <Link href={adminPath(slug, `/pages/${page.pageId}`)} className="underline underline-offset-4">
-                    {`${page.siteName}: ${page.title} (${page.path})`}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">No Page uses it.</p>
-        )}
-        <form method="post" action={`${library}/${item.id}/delete`}>
-          <Button type="submit" variant="destructive">
-            Delete for good
-          </Button>
-        </form>
+        <div className="grid gap-2">
+          <MediaUsageList slug={slug} usage={usage} lead="These Pages use it, and will stop showing it if it is deleted:" />
+        </div>
+        <Button asChild variant="destructive" className="mt-4">
+          <Link href={`${library}/${item.id}/delete`}>Delete…</Link>
+        </Button>
       </SectionCard>
     </>
   );

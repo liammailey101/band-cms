@@ -64,6 +64,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "image-needs-alt":
     "An image on this Page has no alt text. Add it in the media library (or mark the image decorative), then publish.",
   "alt-text-too-long": "Alt text must be 500 characters or fewer.",
+  "alt-text-in-use": "This image is used on a Page, so it needs alt text. Describe it, or mark it decorative.",
   "theme-changed": "Someone saved a newer version of the Theme. Check it, then publish again.",
 } as const;
 export type WorkspaceErrorCode = keyof typeof WORKSPACE_ERROR_MESSAGES;

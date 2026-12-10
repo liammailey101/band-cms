@@ -84,7 +84,6 @@ export const imageComponent = defineComponent<ImageProps>({
 .c-image figcaption {
   margin-block-start: var(--bc-space-1);
   color: var(--bc-color-muted-text);
-  font-size: 0.875em;
 }`,
   render: Image,
 });

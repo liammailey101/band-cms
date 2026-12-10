@@ -10,10 +10,11 @@ import { setStaffRoles } from "../admin/staff";
 import { addComponent, createPage, editablePage, publishPage, updateComponent } from "../page-builder/page-builder";
 import {
   deleteMedia,
+  imageVariantWidths,
   listMedia,
-  loadMediaForSite,
+  loadArtistMedia,
   MEDIA_VARIANT_WIDTHS,
-  mediaUsage,
+  mediaWithUsage,
   readMediaFile,
   updateMedia,
   uploadMedia,
@@ -114,11 +115,19 @@ describe("the media library", () => {
     const { editor, artist } = await givenTeam();
     const item = await uploadMedia(db, editor, artist.id, await photo("old.jpg", 100, 100), { storage });
 
-    expect(await mediaUsage(db, editor, artist.id, item.id)).toEqual([]);
+    expect((await mediaWithUsage(db, editor, artist.id, item.id)).usage).toEqual([]);
     await deleteMedia(db, editor, artist.id, item.id, { storage });
 
     expect(await listMedia(db, editor, artist.id)).toEqual([]);
     expect(await readMediaFile(db, artist.id, item.id, "w100.webp", { storage })).toBeNull();
+  });
+
+  it("accepts an Artist id in capitals, as a URL may carry it", async () => {
+    const { editor, artist } = await givenTeam();
+    const item = await uploadMedia(db, editor, artist.id.toUpperCase(), await photo("caps.jpg", 100, 100), { storage });
+    expect(await readMediaFile(db, artist.id, item.id, "w100.webp", { storage })).not.toBeNull();
+    await deleteMedia(db, editor, artist.id.toUpperCase(), item.id, { storage });
+    expect(await storage.get(`${artist.id}/${item.id}/original`)).toBeNull();
   });
 });
 
@@ -137,9 +146,9 @@ describe("media on Sites", () => {
     const { editor, artist, otherArtist } = await givenTeam();
     const item = await uploadMedia(db, editor, artist.id, await photo("a.jpg", 700, 100), { storage });
 
-    const found = await loadMediaForSite(db, artist.id, [item.id, "junk"]);
+    const found = await loadArtistMedia(db, artist.id, [item.id, "junk"]);
     expect(found.get(item.id)).toMatchObject({ kind: "image", width: 700, variants: [320, 640, 700] });
-    expect((await loadMediaForSite(db, otherArtist.id, [item.id])).size).toBe(0);
+    expect((await loadArtistMedia(db, otherArtist.id, [item.id])).size).toBe(0);
   });
 });
 
@@ -162,8 +171,23 @@ describe("images on Pages", () => {
     await updateMedia(db, designer, artist.id, item.id, { title: "Stage", altText: "", decorative: true });
     await publishPage(db, designer, page.id);
 
-    expect(await mediaUsage(db, designer, artist.id, item.id)).toEqual([
+    expect((await mediaWithUsage(db, designer, artist.id, item.id)).usage).toEqual([
       expect.objectContaining({ pageId: page.id, title: "Gallery", path: "/gallery", siteName: "Main" }),
     ]);
+    // Once on a Page, its description can be changed but not taken away.
+    await expect(updateMedia(db, designer, artist.id, item.id, { title: "Stage", altText: "", decorative: false })).rejects.toMatchObject({
+      code: "alt-text-in-use",
+      field: "altText",
+    });
+    await updateMedia(db, designer, artist.id, item.id, { title: "Stage", altText: "The stage before the gig", decorative: false });
+  });
+});
+
+describe("image copy widths", () => {
+  it("are every standard width below the image's own, plus its own up to the largest", () => {
+    expect(imageVariantWidths(300)).toEqual([300]);
+    expect(imageVariantWidths(640)).toEqual([320, 640]);
+    expect(imageVariantWidths(2400)).toEqual([320, 640, 1024, 1600, 2400]);
+    expect(imageVariantWidths(4000)).toEqual([320, 640, 1024, 1600, 2400]);
   });
 });

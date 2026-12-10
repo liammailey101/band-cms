@@ -24,6 +24,11 @@ export type MediaItem = typeof media.$inferSelect;
 export const MEDIA_VARIANT_WIDTHS = [320, 640, 1024, 1600, 2400] as const;
 const MAX_VARIANT_WIDTH = MEDIA_VARIANT_WIDTHS[MEDIA_VARIANT_WIDTHS.length - 1];
 
+/** The widths an image of this width is stored at: every standard width below it, and its own up to the largest. */
+export function imageVariantWidths(width: number): number[] {
+  return [...MEDIA_VARIANT_WIDTHS.filter((w) => w < width), ...(width <= MAX_VARIANT_WIDTH ? [width] : [])];
+}
+
 /** Upload limits in bytes: images are resized, so a large one is wasted; videos may be long. */
 export const MEDIA_SIZE_LIMITS: Record<MediaKind, number> = {
   image: 25 * 1024 * 1024,
@@ -33,7 +38,9 @@ export const MEDIA_SIZE_LIMITS: Record<MediaKind, number> = {
 };
 
 /** Add a file to the Artist's media library. Its bytes decide what it is; its name only becomes its title. */
-export async function uploadMedia(db: Db, actor: Actor, artistId: string, file: File, options: Options = {}): Promise<MediaItem> {
+export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, file: File, options: Options = {}): Promise<MediaItem> {
+  // Storage keys are lower case; a UUID in a URL may not be.
+  const artistId = artistIdInput.toLowerCase();
   await requireOnArtist(db, actor, artistId, "use-media");
   if (file.size === 0) throw new WorkspaceError("media-missing", "file");
   if (file.size > Math.max(...Object.values(MEDIA_SIZE_LIMITS))) throw new WorkspaceError("media-too-large", "file");
@@ -50,10 +57,17 @@ export async function uploadMedia(db: Db, actor: Actor, artistId: string, file: 
   try {
     if (inspected.kind === "image") {
       const width = inspected.width!;
-      variants = [...MEDIA_VARIANT_WIDTHS.filter((w) => w < width), ...(width < MAX_VARIANT_WIDTH ? [width] : [])];
+      variants = imageVariantWidths(width);
       for (const variant of variants) {
         // rotate() applies the EXIF orientation; WebP output keeps no metadata (EXIF, GPS) unless asked.
-        const resized = await sharp(bytes).rotate().resize({ width: variant, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+        const resized = await sharp(bytes)
+          .rotate()
+          .resize({ width: variant, withoutEnlargement: true })
+          .webp({ quality: 80 })
+          .toBuffer()
+          .catch(() => {
+            throw new WorkspaceError("media-unsupported", "file");
+          });
         await storage.put(mediaKeys.variant(artistId, id, variant), new Uint8Array(resized));
       }
     }
@@ -121,6 +135,10 @@ export async function updateMedia(
   const altText = input.altText.trim();
   if (altText.length > 500) throw new WorkspaceError("alt-text-too-long", "altText");
   const image = item.kind === "image";
+  // Pages are only published once their images are described, so the description can't be taken away while in use.
+  if (image && !altText && !input.decorative && (item.altText || item.decorative)) {
+    if ((await pagesUsing(db, item)).length > 0) throw new WorkspaceError("alt-text-in-use", "altText");
+  }
   await db
     .update(media)
     .set({
@@ -132,29 +150,32 @@ export async function updateMedia(
   log.info("media.updated", { artistId, mediaId: item.id });
 }
 
-/** The Pages (live or in a Draft) of the Artist's Sites that use this media item. */
-export async function mediaUsage(db: Db, actor: Actor, artistId: string, mediaId: string) {
+/** A media item and the Pages (live or in a Draft) of the Artist's Sites that use it. */
+export async function mediaWithUsage(db: Db, actor: Actor, artistId: string, mediaId: string) {
   const item = await findMedia(db, actor, artistId, mediaId);
+  return { item, usage: await pagesUsing(db, item) };
+}
+
+async function pagesUsing(db: Db, item: MediaItem) {
   const mentions = `%${item.id}%`;
-  const rows = await db
+  return db
     .selectDistinct({ pageId: pages.id, title: pages.title, path: pages.path, siteName: sites.name })
     .from(pages)
     .innerJoin(sites, eq(pages.siteId, sites.id))
     .leftJoin(componentInstances, eq(componentInstances.pageId, pages.id))
-    .where(and(eq(sites.artistId, artistId), or(sql`${componentInstances.props}::text like ${mentions}`, sql`${pages.draft}::text like ${mentions}`)));
-  return rows;
+    .where(and(eq(sites.artistId, item.artistId), or(sql`${componentInstances.props}::text like ${mentions}`, sql`${pages.draft}::text like ${mentions}`)));
 }
 
 /** Remove a media item and its files. Anything still using it simply stops showing it. */
 export async function deleteMedia(db: Db, actor: Actor, artistId: string, mediaId: string, options: Options = {}) {
   const item = await findMedia(db, actor, artistId, mediaId);
   await db.delete(media).where(eq(media.id, item.id));
-  await (options.storage ?? mediaStorage()).deleteFolder(mediaKeys.folder(artistId, item.id));
-  log.info("media.deleted", { artistId, mediaId: item.id });
+  await (options.storage ?? mediaStorage()).deleteFolder(mediaKeys.folder(item.artistId, item.id));
+  log.info("media.deleted", { artistId: item.artistId, mediaId: item.id });
 }
 
-/** What a Site needs to show media: the items among `ids` that belong to its Artist. */
-export async function loadMediaForSite(db: Pick<Db, "select">, artistId: string, ids: string[]) {
+/** The items among `ids` that belong to this Artist: what a Site needs to show them, or publishing to check them. */
+export async function loadArtistMedia(db: Pick<Db, "select">, artistId: string, ids: string[]) {
   const wanted = [...new Set(ids.filter(isUuid))];
   const rows = wanted.length ? await db.select().from(media).where(and(eq(media.artistId, artistId), inArray(media.id, wanted))) : [];
   return new Map(rows.map((row) => [row.id, row]));
@@ -172,11 +193,11 @@ export async function readMediaFile(db: Db, artistId: string, mediaId: string, f
   const storage = options.storage ?? mediaStorage();
   if (item.kind === "image") {
     if (!width || !item.variants.includes(Number(width))) return null;
-    const bytes = await storage.get(mediaKeys.variant(artistId, item.id, Number(width)));
+    const bytes = await storage.get(mediaKeys.variant(item.artistId, item.id, Number(width)));
     return bytes && { bytes, contentType: "image/webp", item };
   }
   if (file !== "original") return null;
-  const bytes = await storage.get(mediaKeys.original(artistId, item.id));
+  const bytes = await storage.get(mediaKeys.original(item.artistId, item.id));
   return bytes && { bytes, contentType: item.contentType, item };
 }
 
@@ -215,4 +236,9 @@ export function formatSize(bytes: number) {
 /** Whether an image still needs alt text before it can be shown accessibly. */
 export function needsAltText(item: Pick<MediaItem, "kind" | "altText" | "decorative">) {
   return item.kind === "image" && !item.altText && !item.decorative;
+}
+
+/** The smallest stored copy of an image, for admin thumbnails; null for anything else. `libraryPath` is the admin media library's path. */
+export function mediaThumbnail(libraryPath: string, item: Pick<MediaItem, "id" | "kind" | "variants">) {
+  return item.kind === "image" && item.variants.length > 0 ? `${libraryPath}/${item.id}/file/w${item.variants[0]}.webp` : null;
 }
