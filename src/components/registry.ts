@@ -1,6 +1,8 @@
 import type { PublishedPage } from "../sites/load-page";
+import type { ContentType } from "../db/schema";
 import type { ComponentDefinition } from "./definition";
 import { imageComponent } from "./image";
+import { newsLatestComponent, newsListComponent, newsPostBodyComponent, newsPostCoverComponent, newsPostHeaderComponent } from "./news";
 import { richTextComponent } from "./rich-text";
 
 /** A set of Component types, by stored type name. */
@@ -21,10 +23,23 @@ export class ComponentRegistry {
   all() {
     return [...this.byType.values()];
   }
+
+  /** The Components a Designer may add to a Page: the general ones, plus those for the item when it is that Content type's Detail layout. */
+  offeredOn(detailOf: ContentType | null) {
+    return this.all().filter((definition) => !definition.detailOf || definition.detailOf === detailOf);
+  }
 }
 
 /** The Component library. To add a Component, define it (see definition.ts) and list it here; nothing else changes. */
-export const componentRegistry = new ComponentRegistry([richTextComponent, imageComponent]);
+export const componentRegistry = new ComponentRegistry([
+  richTextComponent,
+  imageComponent,
+  newsListComponent,
+  newsLatestComponent,
+  newsPostHeaderComponent,
+  newsPostCoverComponent,
+  newsPostBodyComponent,
+]);
 
 /** The media ids a Page's Components refer to through their media settings, to load before rendering. */
 export function mediaIdsOf(page: Pick<PublishedPage, "components">, registry: ComponentRegistry = componentRegistry): string[] {

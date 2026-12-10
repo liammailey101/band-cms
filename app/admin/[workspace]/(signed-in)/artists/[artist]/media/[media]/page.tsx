@@ -28,7 +28,7 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const artist = await artistForMedia(db, staff, artistId).catch(notFoundOnRefusal);
-  const { item, usage } = await mediaWithUsage(db, staff, artistId, mediaId).catch(notFoundOnRefusal);
+  const { item, usage, news } = await mediaWithUsage(db, staff, artistId, mediaId).catch(notFoundOnRefusal);
   const library = adminPath(slug, `/artists/${artistId}/media`);
   const files = `${library}/${item.id}/file`;
   const error = workspaceErrorMessage(query.error);
@@ -105,7 +105,7 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
 
       <SectionCard title="Delete" className="mt-10 max-w-xl">
         <div className="grid gap-2">
-          <MediaUsageList slug={slug} usage={usage} lead="These Pages use it, and will stop showing it if it is deleted:" />
+          <MediaUsageList slug={slug} artistId={item.artistId} usage={usage} news={news} lead="These use it, and will stop showing it if it is deleted:" />
         </div>
         <Button asChild variant="destructive" className="mt-4">
           <Link href={`${library}/${item.id}/delete`}>Delete…</Link>

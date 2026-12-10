@@ -58,12 +58,16 @@ export default async function AdminHome({ params, searchParams }: Props) {
                     </h2>
                   </CardTitle>
                   {roleOn ? <Badge variant="secondary">{ROLE_NAMES[roleOn.get(artist.id)!]}</Badge> : null}
-                  <Link
-                    href={adminPath(slug, `/artists/${artist.id}/media`)}
-                    className="ml-auto text-sm text-primary underline underline-offset-4"
-                  >
-                    Media library<span className="sr-only">{` of ${artist.name}`}</span>
-                  </Link>
+                  <div className="ml-auto flex gap-4">
+                    {roleAllows(roleOn ? roleOn.get(artist.id) : "owner", "edit-content") ? (
+                      <Link href={adminPath(slug, `/artists/${artist.id}/news`)} className="text-sm text-primary underline underline-offset-4">
+                        News<span className="sr-only">{` of ${artist.name}`}</span>
+                      </Link>
+                    ) : null}
+                    <Link href={adminPath(slug, `/artists/${artist.id}/media`)} className="text-sm text-primary underline underline-offset-4">
+                      Media library<span className="sr-only">{` of ${artist.name}`}</span>
+                    </Link>
+                  </div>
                 </CardHeader>
                 <CardContent>
                   {artist.sites.length > 0 ? (

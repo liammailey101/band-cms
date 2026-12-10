@@ -27,8 +27,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * Every Site's every Page: the host name picks the Site, the path picks the
- * Page (or a private preview). The Site's stylesheet comes with it: the
- * published Theme for visitors, unpublished Theme changes in previews.
+ * Page, a page of its lists, a Content item's Detail layout, or a private
+ * preview, with its Components' data already loaded. The Site's
+ * stylesheet comes with it: the published Theme for visitors, unpublished
+ * Theme changes in previews.
  */
 export default async function SitePage({ params }: Props) {
   const requested = await getRequestedPage((await params).path);
@@ -46,7 +48,7 @@ export default async function SitePage({ params }: Props) {
       <style href={`site-${requested.siteId}`} precedence="default">
         {siteStylesheet({ tokens, customCss })}
       </style>
-      <PageView page={requested.page} media={media} />
+      <PageView page={requested.page} media={media} data={requested.data} />
     </>
   );
 }

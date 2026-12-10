@@ -31,7 +31,9 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const site = await siteForDesign(db, staff, siteId).catch(notFoundOnRefusal);
-  const pages = await listSitePages(db, staff, siteId);
+  const all = await listSitePages(db, staff, siteId);
+  const pages = all.filter((page) => !page.detailOf);
+  const newsLayout = all.find((page) => page.detailOf === "news");
   const address = siteAddress(adminOrigin(await headers()), site.subdomain, platformDomain());
 
   return (
@@ -70,6 +72,28 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
           ))}
         </TableBody>
       </Table>
+
+      <SectionCard title="Detail layouts" className="mt-10 max-w-xl">
+        <p className="text-sm text-muted-foreground">
+          One Page design shows every item of a kind of Content, filled with that item, at the address its URL pattern gives.
+        </p>
+        {newsLayout ? (
+          <p className="flex flex-wrap items-center gap-2">
+            <Link href={adminPath(slug, `/pages/${newsLayout.id}`)} className="font-medium underline underline-offset-4">
+              News post layout
+            </Link>
+            <span className="text-sm">{newsLayout.path}</span>
+            <PageStatusBadge status={newsLayout.status} />
+          </p>
+        ) : (
+          <form method="post" action={adminPath(slug, `/sites/${site.id}/detail-layouts`)}>
+            <input type="hidden" name="contentType" value="news" />
+            <Button type="submit" variant="secondary">
+              Create the News post layout
+            </Button>
+          </form>
+        )}
+      </SectionCard>
 
       <SectionCard title="Create a Page" className="mt-10 max-w-xl">
         <form method="post" action={adminPath(slug, `/sites/${site.id}/pages`)} className="grid gap-4">

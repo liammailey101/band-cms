@@ -24,6 +24,9 @@ let componentId = "";
 let previewUrl = "";
 let mediaItemPath = "";
 let inviteeId = "";
+let newsPostPath = "";
+let layoutPath = "";
+let layoutPreviewUrl = "";
 const inviteeEmail = `a11y-${Date.now().toString(36)}@example.com`;
 let ownerCookie = "";
 
@@ -65,6 +68,16 @@ beforeAll(async () => {
   await send(adminHost, `/midnight-mango${builderPath}/components`, { form: { type: "rich-text" }, cookie: ownerCookie });
   const builder = await send(adminHost, `/midnight-mango${builderPath}`, { cookie: ownerCookie });
   componentId = /id="c-([0-9a-f-]{36})"/.exec(builder.body)![1];
+  // A News post for the news screens, and news lists on the previewed Page.
+  const news = `/midnight-mango/artists/${undertonesId}/news`;
+  newsPostPath = ((await send(adminHost, `${news}/create`, { form: { title: "A11y news" }, cookie: ownerCookie })).headers.location as string).replace("/midnight-mango", "");
+  await send(adminHost, `/midnight-mango${newsPostPath}/publish`, {
+    form: { title: "A11y news", slug: "", summary: "Checking news is accessible.", body: "Hello.", coverImage: "", tags: "a11y", goLiveAt: "" },
+    cookie: ownerCookie,
+  });
+  for (const type of ["news-list", "news-latest"]) {
+    await send(adminHost, `/midnight-mango${builderPath}/components`, { form: { type }, cookie: ownerCookie });
+  }
   const preview = await send(adminHost, `/midnight-mango${builderPath}/preview`, { method: "POST", cookie: ownerCookie });
   // The app answers with the Site's address as the request named it; reach it on the test port.
   const photo = await sharp({ create: { width: 400, height: 300, channels: 3, background: "#225588" } }).png().toBuffer();
@@ -74,10 +87,17 @@ beforeAll(async () => {
   const library = await send(adminHost, `/midnight-mango/artists/${undertonesId}/media?q=a11y-check`, { cookie: ownerCookie });
   mediaItemPath = /href="\/midnight-mango(\/artists\/[0-9a-f-]{36}\/media\/[0-9a-f-]{36})"/.exec(library.body)![1];
   previewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(preview.headers.location as string).pathname}`;
+  // The Site's news Detail layout (created once; later runs reuse it) and its preview, filled with the newest post.
+  await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "news" }, cookie: ownerCookie });
+  const sitePages = await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie });
+  layoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>News post layout</.exec(sitePages.body)![1];
+  const layoutPreview = await send(adminHost, `/midnight-mango${layoutPath}/preview`, { method: "POST", cookie: ownerCookie });
+  layoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(layoutPreview.headers.location as string).pathname}`;
 });
 
 afterAll(async () => {
   if (mediaItemPath) await send(adminHost, `/midnight-mango${mediaItemPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
+  if (newsPostPath) await send(adminHost, `/midnight-mango${newsPostPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (inviteeId) {
     await send(adminHost, `/midnight-mango/staff/${inviteeId}/remove`, { method: "POST", cookie: ownerCookie });
   }
@@ -115,6 +135,11 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Media library search", () => `/midnight-mango/artists/${undertonesId}/media?q=nothing-matches`],
     ["Media item", () => `/midnight-mango${mediaItemPath}?saved=1`],
     ["Delete media", () => `/midnight-mango${mediaItemPath}/delete`],
+    ["News", () => `/midnight-mango/artists/${undertonesId}/news`],
+    ["News post", () => `/midnight-mango${newsPostPath}?published=1`],
+    ["News post with an error", () => `/midnight-mango${newsPostPath}?error=go-live-invalid&field=goLiveAt`],
+    ["Delete News post", () => `/midnight-mango${newsPostPath}/delete`],
+    ["Detail layout builder", () => `/midnight-mango${layoutPath}`],
     ["Theme with an unreadable colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`],
     ["Theme with refused CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`],
   ])("admin screen: %s", async (_, path) => {
@@ -130,6 +155,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["custom CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`, () => "theme-customCss"],
     ["an upload", () => `/midnight-mango/artists/${undertonesId}/media?error=media-unsupported&field=file`, () => "media-file"],
     ["alt text", () => `/midnight-mango${mediaItemPath}?error=alt-text-in-use&field=altText`, () => "media-altText"],
+    ["a News post field", () => `/midnight-mango${newsPostPath}?error=slug-taken&field=slug`, () => "news-slug"],
+    ["a go-live time", () => `/midnight-mango${newsPostPath}?error=go-live-invalid&field=goLiveAt`, () => "news-goLiveAt"],
   ])("marks a refused %s as invalid, reads out why, and puts focus on it", async (_, path, fieldIdOf) => {
     const fieldId = fieldIdOf();
     const page = await signedIn.newPage();
@@ -148,6 +175,12 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     expect(previewUrl).toContain("/_preview/");
     const page = await signedOut.newPage();
     expect(await violations(page, previewUrl)).toEqual([]);
+    await page.close();
+  });
+
+  it("Site preview of the news Detail layout", async () => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, layoutPreviewUrl)).toEqual([]);
     await page.close();
   });
 
@@ -170,6 +203,9 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Media library", () => `/midnight-mango/artists/${undertonesId}/media`, true],
     ["Media item", () => `/midnight-mango${mediaItemPath}`, true],
     ["Delete media", () => `/midnight-mango${mediaItemPath}/delete`, true],
+    ["News", () => `/midnight-mango/artists/${undertonesId}/news`, true],
+    ["News post", () => `/midnight-mango${newsPostPath}`, true],
+    ["Delete News post", () => `/midnight-mango${newsPostPath}/delete`, true],
   ])("shows a visible focus outline on every control of %s, by keyboard alone", async (_, path, needsSignIn) => {
     const page = await (needsSignIn ? signedIn : signedOut).newPage();
     await page.goto(admin(path()));

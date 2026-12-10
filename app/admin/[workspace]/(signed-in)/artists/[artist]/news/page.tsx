@@ -1,0 +1,83 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Field } from "@/admin/components/field";
+import { FormError } from "@/admin/components/form-error";
+import { NewsStatusBadge } from "@/admin/components/news-status-badge";
+import { Notice } from "@/admin/components/notice";
+import { PageHeader } from "@/admin/components/page-header";
+import { SectionCard } from "@/admin/components/section-card";
+import { adminPath, requireStaff } from "@/admin/request-context";
+import { Button } from "@/admin/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
+import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
+import { formatSiteDate } from "@/content/dates";
+import { listNewsPosts, newsArtist } from "@/content/news";
+import { getDb } from "@/db/client";
+
+type Props = {
+  params: Promise<{ workspace: string; artist: string }>;
+  searchParams: Promise<{ error?: string; field?: string; deleted?: string }>;
+};
+
+export const metadata: Metadata = { title: "News" };
+
+/** An Artist's News posts, newest first, and a form to start one. For Editors of the Artist and owners. */
+export default async function NewsScreen({ params, searchParams }: Props) {
+  const { workspace: slug, artist: artistId } = await params;
+  const query = await searchParams;
+  const { staff } = await requireStaff(slug);
+  const db = getDb();
+  const artist = await newsArtist(db, staff, artistId).catch(notFoundOnRefusal);
+  const posts = await listNewsPosts(db, staff, artist.id);
+  const base = adminPath(slug, `/artists/${artist.id}/news`);
+  const error = workspaceErrorMessage(query.error);
+  const errorOn = (name: string) => (error && query.field === name ? error : null);
+
+  return (
+    <>
+      <PageHeader title={`${artist.name}: News`} back={{ href: adminPath(slug), label: "Artists" }}>
+        News posts show on every one of {artist.name}&apos;s Sites that lists news.
+      </PageHeader>
+      {query.deleted ? <Notice className="mb-6">News post deleted.</Notice> : null}
+
+      {posts.length > 0 ? (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">News post</TableHead>
+              <TableHead scope="col">Date</TableHead>
+              <TableHead scope="col">Status</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {posts.map((post) => (
+              <TableRow key={post.id}>
+                <TableCell className="font-medium">
+                  <Link href={`${base}/${post.id}`} className="underline underline-offset-4">
+                    {post.title}
+                  </Link>
+                </TableCell>
+                <TableCell>{post.publishedAt ? formatSiteDate(post.publishedAt) : "Not set"}</TableCell>
+                <TableCell>
+                  <NewsStatusBadge status={post.status} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : (
+        <p className="text-muted-foreground">No News posts yet.</p>
+      )}
+
+      <SectionCard title="Write a News post" className="mt-10 max-w-xl">
+        <form method="post" action={`${base}/create`} className="grid gap-4">
+          <FormError message={errorOn("title") ? null : error} />
+          <Field id="news-title" label="Title" name="title" required maxLength={200} error={errorOn("title")} />
+          <Button type="submit" className="justify-self-start">
+            Start writing
+          </Button>
+        </form>
+      </SectionCard>
+    </>
+  );
+}

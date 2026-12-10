@@ -86,6 +86,14 @@ _Avoid_: Site content, posts (as a catch-all)
 Images, videos, audio and files in an Artist's media library. Like Content it belongs to the Artist: any of that Artist's Sites can use it, no other Artist's can.
 _Avoid_: Assets, uploads, files (as a catch-all)
 
+**News post**:
+A dated piece of news (title, summary, text, cover image, tags) written for an Artist and shown on every Site of that Artist that lists news. Published with a time to come, it is scheduled and appears by itself when that time arrives.
+_Avoid_: Article, blog post, update
+
+**URL pattern**:
+The address shape a Detail layout gives its items on a Site, such as `/news/{slug}` or `/news/{year}/{month}/{slug}`, where `{slug}` is the item's URL name.
+_Avoid_: Route, permalink
+
 **Draft**:
 Content or a Page change saved but not visible on any Site.
 
