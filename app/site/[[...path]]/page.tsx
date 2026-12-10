@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageView } from "@/components/page-view";
+import { getDb } from "@/db/client";
 import { getRequestedPage } from "@/sites/current-site";
+import { fontCssOrigin } from "@/themes/fonts";
+import { siteStylesheet } from "@/themes/stylesheet";
+import { loadSiteTheme } from "@/themes/themes";
+import { fontStylesheetUrl } from "@/themes/tokens";
 
 type Props = { params: Promise<{ path?: string[] }> };
 
@@ -17,9 +22,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-/** Every Site's every Page: the host name picks the Site, the path picks the Page (or a private preview). */
+/**
+ * Every Site's every Page: the host name picks the Site, the path picks the
+ * Page (or a private preview). The Site's stylesheet comes with it: the
+ * published Theme for visitors, unpublished Theme changes in previews.
+ */
 export default async function SitePage({ params }: Props) {
   const requested = await getRequestedPage((await params).path);
   if (!requested) notFound();
-  return <PageView page={requested.page} />;
+  const tokens = await loadSiteTheme(getDb(), requested.siteId, { preview: requested.isPreview });
+  const fonts = fontStylesheetUrl(tokens, fontCssOrigin());
+  return (
+    <>
+      {fonts ? <link rel="stylesheet" href={fonts} precedence="default" /> : null}
+      <style href={`site-${requested.siteId}`} precedence="default">
+        {siteStylesheet({ tokens })}
+      </style>
+      <PageView page={requested.page} />
+    </>
+  );
 }

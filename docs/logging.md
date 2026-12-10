@@ -64,6 +64,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `page.published` | `artistId`, `siteId`, `pageId`, `path`, `components` (how many) |
 | `page.draft_discarded` | `artistId`, `siteId`, `pageId` |
 | `page.preview_link_created` | `artistId`, `siteId`, `pageId` |
+| `theme.saved` | `artistId`, `siteId`, `version`, and `restoredFrom` when an earlier version was restored |
+| `theme.published` | `artistId`, `siteId`, `version` |
 
 Request context fields (request id, Workspace and so on) are added to domain events too.
 

@@ -5,12 +5,12 @@ import { siteAddress } from "./paths";
 type Props = {
   adminOrigin: string;
   sites: { id: string; name: string; subdomain: string }[];
-  /** Where to edit a Site's Pages, for those who may. */
-  pagesHref?: (siteId: string) => string;
+  /** The admin address of a Site (its Pages; its Theme is under `/theme`), for those who may design it. */
+  designHref?: (siteId: string) => string;
 };
 
 /** An Artist's Sites, each linked at its free platform address. */
-export function SiteList({ adminOrigin, sites, pagesHref }: Props) {
+export function SiteList({ adminOrigin, sites, designHref }: Props) {
   return (
     <ul className="grid gap-1 text-sm">
       {sites.map((site) => {
@@ -21,11 +21,15 @@ export function SiteList({ adminOrigin, sites, pagesHref }: Props) {
             <a href={address} className="text-primary underline underline-offset-4">
               {address}
             </a>
-            {pagesHref ? (
+            {designHref ? (
               <>
                 {" · "}
-                <Link href={pagesHref(site.id)} className="text-primary underline underline-offset-4">
+                <Link href={designHref(site.id)} className="text-primary underline underline-offset-4">
                   Pages<span className="sr-only">{` of ${site.name}`}</span>
+                </Link>
+                {" · "}
+                <Link href={`${designHref(site.id)}/theme`} className="text-primary underline underline-offset-4">
+                  Theme<span className="sr-only">{` of ${site.name}`}</span>
                 </Link>
               </>
             ) : null}

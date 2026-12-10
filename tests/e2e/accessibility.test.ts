@@ -100,6 +100,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Page builder with a setting error", () => `/midnight-mango${builderPath}?error=settings-invalid&field=blocks&component=${componentId}`],
     ["Page builder with a Page settings error", () => `/midnight-mango${builderPath}?error=path-taken&field=slug`],
     ["Site Pages with a field error", () => `/midnight-mango${sitePath}?error=path-invalid&field=slug`],
+    ["Theme", () => `/midnight-mango${sitePath}/theme?saved=1`],
+    ["Theme with an unreadable colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`],
   ])("admin screen: %s", async (_, path) => {
     const page = await signedIn.newPage();
     expect(await violations(page, admin(path()))).toEqual([]);
@@ -109,6 +111,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
   it.each([
     ["a Component setting", () => `/midnight-mango${builderPath}?error=settings-invalid&field=blocks&component=${componentId}`, () => `c-${componentId}-blocks`],
     ["a Page setting", () => `/midnight-mango${builderPath}?error=path-taken&field=slug`, () => "page-slug"],
+    ["a Theme colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`, () => "theme-text"],
   ])("marks a refused %s as invalid, reads out why, and puts focus on it", async (_, path, fieldIdOf) => {
     const fieldId = fieldIdOf();
     const page = await signedIn.newPage();
@@ -145,6 +148,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Staff member", () => `/midnight-mango/staff/${inviteeId}`, true],
     ["Site Pages", () => `/midnight-mango${sitePath}`, true],
     ["Page builder", () => `/midnight-mango${builderPath}`, true],
+    ["Theme", () => `/midnight-mango${sitePath}/theme`, true],
   ])("shows a visible focus outline on every control of %s, by keyboard alone", async (_, path, needsSignIn) => {
     const page = await (needsSignIn ? signedIn : signedOut).newPage();
     await page.goto(admin(path()));
@@ -172,7 +176,11 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     const page = await signedOut.newPage();
     await page.goto(`${baseUrl.protocol}//undertones.${platformDomain}${port}/`);
     const css = await page.evaluate(() =>
-      [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText)).join("\n"),
+      [...document.styleSheets]
+        // Only our own stylesheets: the font service's can't be read, and isn't ours.
+        .filter((sheet) => !sheet.href || new URL(sheet.href).origin === location.origin)
+        .flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText))
+        .join("\n"),
     );
     expect(css).not.toContain("--tw-");
     expect(css).not.toContain("tailwindcss");

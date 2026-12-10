@@ -1,8 +1,7 @@
-import { field, handleStaffForm } from "../admin/request-context";
+import { field, handleStaffForm, type SignedIn } from "../admin/request-context";
 
 type Params = { workspace: string; page: string; component?: string };
 type Context = { params: Promise<Params> };
-type SignedIn = Parameters<Parameters<typeof handleStaffForm>[3]>[0];
 
 /**
  * A POST handler for one Page builder action. The action does the change

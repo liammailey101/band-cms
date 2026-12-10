@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { contrastRatio, DEFAULT_TOKENS, fontStylesheetUrl, parseTokens, themeCss, tokensFromForm, tokensToForm } from "./tokens";
+
+function form(values: Record<string, string>) {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(values)) f.set(k, v);
+  return f;
+}
+
+describe("design tokens", () => {
+  it("has defaults that meet WCAG AA contrast", () => {
+    expect(parseTokens(DEFAULT_TOKENS)).toEqual({ ok: true, tokens: DEFAULT_TOKENS });
+  });
+
+  it("round-trips through the Theme form", () => {
+    const edited = { ...tokensToForm(DEFAULT_TOKENS), primary: "#0B3D2E", headingFont: "playfair-display", radius: "0" };
+
+    expect(tokensFromForm(form(edited))).toEqual({
+      ok: true,
+      tokens: { ...DEFAULT_TOKENS, primary: "#0b3d2e", headingFont: "playfair-display", radius: 0 },
+    });
+  });
+
+  it("refuses colours that are not #rrggbb, fonts not in the library and sizes out of range", () => {
+    const base = tokensToForm(DEFAULT_TOKENS);
+    expect(tokensFromForm(form({ ...base, background: "red; } body { display: none" }))).toMatchObject({ ok: false, field: "background" });
+    expect(tokensFromForm(form({ ...base, bodyFont: "Comic Sans" }))).toMatchObject({ ok: false, field: "bodyFont" });
+    expect(tokensFromForm(form({ ...base, spacing: "99" }))).toMatchObject({ ok: false, field: "spacing" });
+    expect(tokensFromForm(form({ ...base, buttonStyle: "glow" }))).toMatchObject({ ok: false, field: "buttonStyle" });
+  });
+
+  it("refuses colour pairs below WCAG AA contrast, naming the colour to change", () => {
+    const base = tokensToForm(DEFAULT_TOKENS);
+
+    expect(tokensFromForm(form({ ...base, text: "#bbbbbb" }))).toEqual({ ok: false, field: "text", code: "theme-contrast" });
+    expect(tokensFromForm(form({ ...base, onPrimary: base.primary }))).toEqual({ ok: false, field: "onPrimary", code: "theme-contrast" });
+    expect(tokensFromForm(form({ ...base, link: "#f0f0f0" }))).toEqual({ ok: false, field: "link", code: "theme-contrast" });
+    // Quiet text must also be readable on panels, not only on the page background.
+    expect(tokensFromForm(form({ ...base, mutedText: "#707070", surface: "#e7e5e4" }))).toEqual({
+      ok: false,
+      field: "mutedText",
+      code: "theme-contrast",
+    });
+  });
+
+  it("measures contrast as WCAG defines it", () => {
+    expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21, 5);
+    expect(contrastRatio("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
+  });
+});
+
+describe("Theme CSS", () => {
+  it("puts every token in the theme layer as a --bc- custom property", () => {
+    const css = themeCss({ ...DEFAULT_TOKENS, primary: "#123456", spacing: 10, radius: 4, headingFont: "playfair-display" });
+
+    expect(css.startsWith("@layer theme {")).toBe(true);
+    expect(css).toContain("--bc-color-primary: #123456;");
+    expect(css).toContain("--bc-space-1: 10px;");
+    expect(css).toContain("--bc-space-6: 80px;");
+    expect(css).toContain("--bc-radius: 4px;");
+    expect(css).toContain(`--bc-font-heading: "Playfair Display", serif;`);
+  });
+
+  it("styles buttons solid or outlined", () => {
+    expect(themeCss({ ...DEFAULT_TOKENS, buttonStyle: "solid" })).toContain("--bc-button-background: var(--bc-color-primary);");
+    expect(themeCss({ ...DEFAULT_TOKENS, buttonStyle: "outline" })).toContain("--bc-button-background: transparent;");
+  });
+
+  it("asks the font service only for the fonts in use", () => {
+    expect(fontStylesheetUrl(DEFAULT_TOKENS, "https://fonts.example")).toBeNull();
+    expect(fontStylesheetUrl({ ...DEFAULT_TOKENS, headingFont: "playfair-display", bodyFont: "inter" }, "https://fonts.example")).toBe(
+      "https://fonts.example/css?family=playfair-display:400,700|inter:400,700&display=swap",
+    );
+    expect(fontStylesheetUrl({ ...DEFAULT_TOKENS, headingFont: "inter", bodyFont: "inter" }, "https://fonts.example")).toBe(
+      "https://fonts.example/css?family=inter:400,700&display=swap",
+    );
+  });
+});

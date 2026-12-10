@@ -1,0 +1,153 @@
+import { z } from "zod";
+import { findFont, fontStack, SYSTEM_FONT_ID } from "./fonts";
+
+/**
+ * A Theme's design tokens (CONTEXT.md: Theme): the colours, fonts, spacing,
+ * corner radius and button style every Component reads as `--bc-*` CSS
+ * custom properties. The property names are a public contract: customer CSS
+ * (#8) and Component CSS rely on them.
+ */
+const hex = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^#[0-9a-f]{6}$/);
+const font = z.string().refine((id) => findFont(id) !== null);
+
+const tokensSchema = z.object({
+  background: hex,
+  surface: hex,
+  text: hex,
+  mutedText: hex,
+  primary: hex,
+  onPrimary: hex,
+  link: hex,
+  headingFont: font,
+  bodyFont: font,
+  /** The smallest spacing step, in px; larger steps are multiples of it. */
+  spacing: z.coerce.number().int().min(2).max(16),
+  /** Corner radius of buttons, cards and images, in px. */
+  radius: z.coerce.number().int().min(0).max(32),
+  buttonStyle: z.enum(["solid", "outline"]),
+});
+
+export type ThemeTokens = z.infer<typeof tokensSchema>;
+export type TokenName = keyof ThemeTokens;
+
+export const DEFAULT_TOKENS: ThemeTokens = {
+  background: "#ffffff",
+  surface: "#f5f5f4",
+  text: "#1c1917",
+  mutedText: "#57534e",
+  primary: "#b91c1c",
+  onPrimary: "#ffffff",
+  link: "#1d4ed8",
+  headingFont: SYSTEM_FONT_ID,
+  bodyFont: SYSTEM_FONT_ID,
+  spacing: 8,
+  radius: 6,
+  buttonStyle: "solid",
+};
+
+export const TOKEN_NAMES = Object.keys(DEFAULT_TOKENS) as TokenName[];
+
+export type TokensResult =
+  | { ok: true; tokens: ThemeTokens }
+  | { ok: false; field?: TokenName; code: "theme-invalid" | "theme-contrast" };
+
+/** WCAG AA: 4.5:1 for text. Each pair names the colour to change when it fails. */
+const AA_TEXT = 4.5;
+function contrastChecks(t: ThemeTokens): [TokenName, string, string][] {
+  // Text, quiet text, links (and focus outlines, which use the link colour)
+  // may sit on the page or on a panel; outlined buttons show the main colour
+  // as text there too.
+  const onBothBackgrounds: TokenName[] = ["text", "mutedText", "link", ...(isOutline(t) ? ["primary" as const] : [])];
+  return [
+    ...onBothBackgrounds.flatMap((name): [TokenName, string, string][] => [
+      [name, t[name] as string, t.background],
+      [name, t[name] as string, t.surface],
+    ]),
+    ["onPrimary", t.onPrimary, t.primary],
+  ];
+}
+
+function isOutline(t: ThemeTokens) {
+  return t.buttonStyle === "outline";
+}
+
+/** Check stored or submitted tokens: valid values, and text colours readable at WCAG AA. */
+export function parseTokens(input: unknown): TokensResult {
+  const parsed = tokensSchema.safeParse(input);
+  if (!parsed.success) {
+    const name = parsed.error.issues[0]?.path[0];
+    return { ok: false, field: (TOKEN_NAMES as unknown[]).includes(name) ? (name as TokenName) : undefined, code: "theme-invalid" };
+  }
+  for (const [field, foreground, background] of contrastChecks(parsed.data)) {
+    if (contrastRatio(foreground, background) < AA_TEXT) return { ok: false, field, code: "theme-contrast" };
+  }
+  return { ok: true, tokens: parsed.data };
+}
+
+export function tokensFromForm(form: FormData): TokensResult {
+  const raw: Record<string, unknown> = {};
+  for (const name of TOKEN_NAMES) {
+    const value = form.get(name);
+    raw[name] = typeof value === "string" ? value : "";
+  }
+  return parseTokens(raw);
+}
+
+export function tokensToForm(tokens: ThemeTokens): Record<TokenName, string> {
+  return Object.fromEntries(TOKEN_NAMES.map((name) => [name, String(tokens[name])])) as Record<TokenName, string>;
+}
+
+/** Stored tokens, or the defaults if they no longer pass (say, after a font left the library). */
+export function tokensOrDefaults(stored: unknown): ThemeTokens {
+  const parsed = tokensSchema.safeParse(stored);
+  return parsed.success ? parsed.data : DEFAULT_TOKENS;
+}
+
+/** The WCAG 2 contrast ratio of two #rrggbb colours, from 1 to 21. */
+export function contrastRatio(a: string, b: string) {
+  const [lighter, darker] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function luminance(color: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(color.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+const SPACE_STEPS = [1, 2, 3, 4, 6, 8];
+
+/** The tokens as custom properties, in the `theme` cascade layer. */
+export function themeCss(t: ThemeTokens) {
+  const outline = isOutline(t);
+  const properties: [string, string][] = [
+    ["--bc-color-background", t.background],
+    ["--bc-color-surface", t.surface],
+    ["--bc-color-text", t.text],
+    ["--bc-color-muted-text", t.mutedText],
+    ["--bc-color-primary", t.primary],
+    ["--bc-color-on-primary", t.onPrimary],
+    ["--bc-color-link", t.link],
+    ["--bc-font-heading", fontStack(t.headingFont)],
+    ["--bc-font-body", fontStack(t.bodyFont)],
+    ...SPACE_STEPS.map((m, i): [string, string] => [`--bc-space-${i + 1}`, `${t.spacing * m}px`]),
+    ["--bc-radius", `${t.radius}px`],
+    ["--bc-button-background", outline ? "transparent" : "var(--bc-color-primary)"],
+    ["--bc-button-text", outline ? "var(--bc-color-primary)" : "var(--bc-color-on-primary)"],
+    ["--bc-button-border", "var(--bc-color-primary)"],
+  ];
+  return `@layer theme {\n  :root {\n${properties.map(([name, value]) => `    ${name}: ${value};`).join("\n")}\n  }\n}\n`;
+}
+
+/** The font service stylesheet for the Theme's fonts, or null when it uses only the system font. */
+export function fontStylesheetUrl(t: ThemeTokens, origin: string) {
+  const ids = [...new Set([t.headingFont, t.bodyFont])].filter((id) => id !== SYSTEM_FONT_ID);
+  if (ids.length === 0) return null;
+  return `${origin}/css?family=${ids.map((id) => `${id}:400,700`).join("|")}&display=swap`;
+}

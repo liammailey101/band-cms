@@ -43,6 +43,12 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "settings-invalid": "A Component setting is not valid. Correct it and save again.",
   "seo-too-long": "Search titles must be 70 characters or fewer, and descriptions 300.",
   "nothing-to-publish": "There are no unpublished changes to publish.",
+  "theme-invalid": "That value is not valid. Colours must be like #1a2b3c, and sizes within the range shown.",
+  "theme-contrast":
+    "That colour is too hard to read against its background. Text needs a contrast of at least 4.5 to 1 (WCAG AA).",
+  "theme-version-not-found": "That Theme version does not exist.",
+  "theme-version-unusable": "That Theme version uses something no longer available, such as a font, so it can't be restored.",
+  "theme-changed": "Someone saved a newer version of the Theme. Check it, then publish again.",
 } as const;
 export type WorkspaceErrorCode = keyof typeof WORKSPACE_ERROR_MESSAGES;
 

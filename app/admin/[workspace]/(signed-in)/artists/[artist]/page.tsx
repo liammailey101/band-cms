@@ -39,7 +39,7 @@ export default async function ArtistPage({ params, searchParams }: Props) {
       <div className="grid gap-6">
         <SectionCard title="Sites">
             {artist.sites.length > 0 ? (
-              <SiteList adminOrigin={origin} sites={artist.sites} pagesHref={(siteId) => adminPath(slug, `/sites/${siteId}`)} />
+              <SiteList adminOrigin={origin} sites={artist.sites} designHref={(siteId) => adminPath(slug, `/sites/${siteId}`)} />
             ) : (
               <p className="text-sm text-muted-foreground">No Sites yet.</p>
             )}

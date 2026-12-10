@@ -97,7 +97,8 @@ export const requireOwner = cache(async (workspaceSlug: string) => {
   return signedIn;
 });
 
-type SignedIn = NonNullable<Awaited<ReturnType<typeof findSignedInStaff>>>;
+/** The signed-in Staff member and their Workspace, as forms receive them. */
+export type SignedIn = NonNullable<Awaited<ReturnType<typeof findSignedInStaff>>>;
 
 /**
  * For a posted admin form: the signed-in Staff member, or the response to send

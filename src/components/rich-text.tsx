@@ -43,5 +43,19 @@ export const richTextComponent = defineComponent<RichTextProps>({
       hint: "Leave a blank line between paragraphs. Start a line with # for a main heading, ## for a smaller one.",
     },
   ],
+  css: `.c-rich-text {
+  max-width: 70ch;
+  margin-inline: auto;
+  padding: var(--bc-space-4) var(--bc-space-3);
+}
+.c-rich-text > * + * {
+  margin-block-start: var(--bc-space-2);
+}
+.c-rich-text > :is(h1, h2, h3, h4, h5, h6) {
+  margin-block-start: var(--bc-space-4);
+}
+.c-rich-text > :first-child {
+  margin-block-start: 0;
+}`,
   render: RichText,
 });
