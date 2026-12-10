@@ -3,9 +3,14 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findArtist } from "@/admin/artists";
-import { workspaceErrorMessage } from "@/admin/workspace-error";
-import { SiteList } from "@/admin/site-list";
+import { Field } from "@/admin/components/field";
+import { FormError } from "@/admin/components/form-error";
+import { PageHeader } from "@/admin/components/page-header";
+import { SectionCard } from "@/admin/components/section-card";
 import { adminOrigin, adminPath, requireOwner } from "@/admin/request-context";
+import { SiteList } from "@/admin/site-list";
+import { Button } from "@/admin/ui/button";
+import { workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
 import { platformDomain } from "@/routing/platform-domain";
 
@@ -28,46 +33,50 @@ export default async function ArtistPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <p>
-        <Link href={adminPath(slug)}>{`← ${workspace.name}`}</Link>
-      </p>
-      <h1>{artist.name}</h1>
-      {error ? <p role="alert">{error}</p> : null}
+      <PageHeader title={artist.name} back={{ href: adminPath(slug), label: workspace.name }} />
+      <FormError message={error} className="mb-6" />
 
-      <h2>Sites</h2>
-      {artist.sites.length > 0 ? (
-        <SiteList adminOrigin={origin} sites={artist.sites} />
-      ) : (
-        <p>No Sites yet.</p>
-      )}
-      <form method="post" action={`${base}/sites`}>
-        <h3>Add a Site</h3>
-        <p>
-          <label>
-            Name <input name="name" required maxLength={200} placeholder="Main site" />
-          </label>
-        </p>
-        <p>
-          <label>
-            Address <input name="subdomain" required maxLength={63} pattern="[A-Za-z0-9\-]+" />
-          </label>
-          {`.${platformDomain()}`}
-        </p>
-        <button type="submit">Add Site</button>
-      </form>
+      <div className="grid gap-6">
+        <SectionCard title="Sites">
+            {artist.sites.length > 0 ? (
+              <SiteList adminOrigin={origin} sites={artist.sites} />
+            ) : (
+              <p className="text-sm text-muted-foreground">No Sites yet.</p>
+            )}
+            <form method="post" action={`${base}/sites`} className="grid max-w-md gap-4">
+              <h3 className="font-medium">Add a Site</h3>
+              <Field id="site-name" label="Name" name="name" required maxLength={200} placeholder="Main site" />
+              <Field
+                id="site-subdomain"
+                label="Address"
+                name="subdomain"
+                required
+                maxLength={63}
+                pattern="[A-Za-z0-9\-]+"
+                suffix={`.${platformDomain()}`}
+                hint="Letters, numbers and hyphens."
+              />
+              <Button type="submit" className="justify-self-start">
+                Add Site
+              </Button>
+            </form>
+          </SectionCard>
 
-      <form method="post" action={`${base}/rename`}>
-        <h3>Rename</h3>
-        <label>
-          Name <input name="name" required maxLength={200} defaultValue={artist.name} />
-        </label>{" "}
-        <button type="submit">Rename</button>
-      </form>
+        <SectionCard title="Rename">
+            <form method="post" action={`${base}/rename`} className="grid max-w-md gap-4">
+              <Field id="artist-name" label="Name" name="name" required maxLength={200} defaultValue={artist.name} />
+              <Button type="submit" variant="secondary" className="justify-self-start">
+                Rename
+              </Button>
+            </form>
+          </SectionCard>
 
-      <h3>Remove</h3>
-      <p>
-        <Link href={`${base}/remove`}>{`Remove ${artist.name}…`}</Link>
-      </p>
+        <SectionCard title="Remove">
+            <Button asChild variant="destructive">
+              <Link href={`${base}/remove`}>{`Remove ${artist.name}…`}</Link>
+            </Button>
+          </SectionCard>
+      </div>
     </>
   );
 }

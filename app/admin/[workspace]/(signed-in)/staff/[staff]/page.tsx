@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { listArtistsWithSites } from "@/admin/artists";
+import { FormError } from "@/admin/components/form-error";
+import { PageHeader } from "@/admin/components/page-header";
+import { SectionCard } from "@/admin/components/section-card";
 import { adminPath, requireOwner } from "@/admin/request-context";
 import { RoleFields } from "@/admin/role-fields";
 import { findStaffMember } from "@/admin/staff";
+import { Button } from "@/admin/ui/button";
 import { workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
 
@@ -29,22 +32,26 @@ export default async function StaffMemberPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <p>
-        <Link href={adminPath(slug, "/staff")}>← Staff</Link>
-      </p>
-      <h1>{person.name}</h1>
-      <p>{person.email}</p>
-      {error ? <p role="alert">{error}</p> : null}
-      <form method="post" action={`${base}/roles`}>
-        <h2>Roles</h2>
-        <RoleFields artists={artists} current={person.roles} />
-        <button type="submit">Save roles</button>
-      </form>
-      <form method="post" action={`${base}/remove`}>
-        <h2>Remove</h2>
-        <p>{`${person.name} will be signed out and lose access to this Workspace.`}</p>
-        <button type="submit">{`Remove ${person.name}`}</button>
-      </form>
+      <PageHeader title={person.name} back={{ href: adminPath(slug, "/staff"), label: "Staff and roles" }}>
+        {person.email}
+      </PageHeader>
+      <FormError message={error} className="mb-6" />
+      <div className="grid max-w-xl gap-6">
+        <SectionCard title="Roles">
+            <form method="post" action={`${base}/roles`} className="grid gap-4">
+              <RoleFields artists={artists} current={person.roles} />
+              <Button type="submit" className="justify-self-start">
+                Save roles
+              </Button>
+            </form>
+          </SectionCard>
+        <SectionCard title="Remove">
+            <p className="text-sm text-muted-foreground">{`${person.name} will be signed out and lose access to this Workspace.`}</p>
+            <form method="post" action={`${base}/remove`}>
+              <Button type="submit" variant="destructive">{`Remove ${person.name}`}</Button>
+            </form>
+          </SectionCard>
+      </div>
     </>
   );
 }

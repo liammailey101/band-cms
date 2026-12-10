@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findArtist } from "@/admin/artists";
+import { PageHeader } from "@/admin/components/page-header";
 import { adminPath, requireOwner } from "@/admin/request-context";
+import { Button } from "@/admin/ui/button";
 import { getDb } from "@/db/client";
 
 type Props = { params: Promise<{ workspace: string; artist: string }> };
@@ -19,17 +21,18 @@ export default async function RemoveArtistPage({ params }: Props) {
 
   return (
     <>
-      <h1>{`Remove ${artist.name}?`}</h1>
-      <p>
+      <PageHeader title={`Remove ${artist.name}?`} back={{ href: base, label: artist.name }}>
         {artist.sites.length > 0
           ? `This removes ${artist.name} and takes ${
               artist.sites.length === 1 ? "its Site" : `all ${artist.sites.length} of its Sites`
             } offline for good: ${artist.sites.map((s) => s.name).join(", ")}. It cannot be undone.`
           : `This removes ${artist.name} for good. It cannot be undone.`}
-      </p>
-      <form method="post" action={`${base}/remove/confirm`}>
-        <button type="submit">{`Remove ${artist.name}`}</button>{" "}
-        <Link href={base}>Cancel</Link>
+      </PageHeader>
+      <form method="post" action={`${base}/remove/confirm`} className="flex items-center gap-3">
+        <Button type="submit" variant="destructive">{`Remove ${artist.name}`}</Button>
+        <Button asChild variant="outline">
+          <Link href={base}>Cancel</Link>
+        </Button>
       </form>
     </>
   );

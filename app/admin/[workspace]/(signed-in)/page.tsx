@@ -2,10 +2,16 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { listArtistsWithSites } from "@/admin/artists";
+import { Field } from "@/admin/components/field";
+import { FormError } from "@/admin/components/form-error";
+import { PageHeader } from "@/admin/components/page-header";
 import { listVisibleArtists, ROLE_NAMES } from "@/admin/permissions";
-import { workspaceErrorMessage } from "@/admin/workspace-error";
-import { SiteList } from "@/admin/site-list";
 import { adminOrigin, adminPath, requireStaff } from "@/admin/request-context";
+import { SiteList } from "@/admin/site-list";
+import { Badge } from "@/admin/ui/badge";
+import { Button } from "@/admin/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/admin/ui/card";
+import { workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
 
 type Props = {
@@ -13,7 +19,7 @@ type Props = {
   searchParams: Promise<{ error?: string }>;
 };
 
-export const metadata: Metadata = { title: "Admin" };
+export const metadata: Metadata = { title: "Artists" };
 
 /**
  * Admin home for one Workspace. Owners see every Artist; other Staff see only
@@ -33,43 +39,56 @@ export default async function AdminHome({ params, searchParams }: Props) {
 
   return (
     <>
-      <h1>{workspace.name}</h1>
-      <p>{`Signed in as ${staff.email}`}</p>
-      {staff.isOwner ? (
-        <p>
-          <Link href={adminPath(slug, "/staff")}>Staff and roles</Link>
-        </p>
-      ) : null}
-      <h2>Artists</h2>
+      <PageHeader title="Artists" />
       {artists.length > 0 ? (
-        <ul>
+        <ul className="grid gap-4" aria-label="Artists">
           {artists.map((artist) => (
             <li key={artist.id}>
-              {staff.isOwner ? (
-                <Link href={adminPath(slug, `/artists/${artist.id}`)}>{artist.name}</Link>
-              ) : (
-                `${artist.name} (${ROLE_NAMES[roleOn!.get(artist.id)!]})`
-              )}
-              {artist.sites.length > 0 ? <SiteList adminOrigin={origin} sites={artist.sites} /> : null}
+              <Card>
+                <CardHeader className="flex flex-row items-center gap-3">
+                  <CardTitle>
+                    <h2 className="text-lg font-semibold">
+                      {staff.isOwner ? (
+                        <Link href={adminPath(slug, `/artists/${artist.id}`)} className="underline-offset-4 hover:underline">
+                          {artist.name}
+                        </Link>
+                      ) : (
+                        artist.name
+                      )}
+                    </h2>
+                  </CardTitle>
+                  {roleOn ? <Badge variant="secondary">{ROLE_NAMES[roleOn.get(artist.id)!]}</Badge> : null}
+                </CardHeader>
+                <CardContent>
+                  {artist.sites.length > 0 ? (
+                    <SiteList adminOrigin={origin} sites={artist.sites} />
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No Sites yet.</p>
+                  )}
+                </CardContent>
+              </Card>
             </li>
           ))}
         </ul>
       ) : (
-        <p>{staff.isOwner ? "No Artists yet." : "You have no roles on any Artist yet."}</p>
+        <p className="text-muted-foreground">
+          {staff.isOwner ? "No Artists yet." : "You have no roles on any Artist yet."}
+        </p>
       )}
       {staff.isOwner ? (
-        <form method="post" action={adminPath(slug, "/artists")}>
-          <h3>Add an Artist</h3>
-          {error ? <p role="alert">{error}</p> : null}
-          <label>
-            Name <input name="name" required maxLength={200} />
-          </label>{" "}
-          <button type="submit">Add Artist</button>
-        </form>
+        <section aria-labelledby="add-artist" className="mt-10 max-w-md">
+          <h2 id="add-artist" className="mb-4 text-lg font-semibold">
+            Add an Artist
+          </h2>
+          <form method="post" action={adminPath(slug, "/artists")} className="grid gap-4">
+            <FormError message={error} />
+            <Field id="artist-name" label="Name" name="name" required maxLength={200} />
+            <Button type="submit" className="justify-self-start">
+              Add Artist
+            </Button>
+          </form>
+        </section>
       ) : null}
-      <form method="post" action={adminPath(slug, "/sign-out")}>
-        <button type="submit">Sign out</button>
-      </form>
     </>
   );
 }

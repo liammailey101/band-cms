@@ -1,0 +1,143 @@
+import AxeBuilder from "@axe-core/playwright";
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { baseUrl, platformDomain, send } from "./http";
+import { adminHost, signInAs } from "./outbox";
+
+/**
+ * WCAG 2.2 AA checks (docs/adr/0006-wcag-2-2-aa-for-all-ui.md) of every admin screen and a Site Page,
+ * in a real browser against the running app. Locally, set PLAYWRIGHT_CHROMIUM_PATH
+ * if Playwright's own browser is not installed.
+ */
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const port = baseUrl.port ? `:${baseUrl.port}` : "";
+const admin = (path: string) => `${baseUrl.protocol}//${adminHost}${port}${path}`;
+
+let browser: Browser;
+let signedIn: BrowserContext;
+let signedOut: BrowserContext;
+let undertonesId = "";
+let inviteeId = "";
+const inviteeEmail = `a11y-${Date.now().toString(36)}@example.com`;
+let ownerCookie = "";
+
+async function violations(page: Page, url: string) {
+  const res = await page.goto(url);
+  expect(res?.status(), url).toBeLessThan(400);
+  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  return results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`);
+}
+
+beforeAll(async () => {
+  browser = await chromium.launch({
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
+    // Chromium sends *.localhost to this machine; point any other platform domain at the app too.
+    args: [`--host-resolver-rules=MAP *.${platformDomain} ${baseUrl.hostname}`],
+  });
+  ownerCookie = await signInAs("midnight-mango", "owner@midnightmango.test");
+  const [name, value] = ownerCookie.split("=");
+  signedIn = await browser.newContext();
+  await signedIn.addCookies([{ name, value, domain: adminHost, path: "/midnight-mango" }]);
+  signedOut = await browser.newContext();
+
+  const staffPage = await send(adminHost, "/midnight-mango/staff", { cookie: ownerCookie });
+  undertonesId = /for="role:([0-9a-f-]{36})"[^>]*>The Undertones</.exec(staffPage.body)![1];
+  await send(adminHost, "/midnight-mango/staff/invite", {
+    form: { email: inviteeEmail, name: "A11y Check", [`role:${undertonesId}`]: "designer" },
+    cookie: ownerCookie,
+  });
+  const listed = await send(adminHost, "/midnight-mango/staff", { cookie: ownerCookie });
+  inviteeId = /\/midnight-mango\/staff\/([0-9a-f-]{36})"[^>]*>A11y Check</.exec(listed.body)![1];
+});
+
+afterAll(async () => {
+  if (inviteeId) {
+    await send(adminHost, `/midnight-mango/staff/${inviteeId}/remove`, { method: "POST", cookie: ownerCookie });
+  }
+  await browser?.close();
+});
+
+describe("accessibility (WCAG 2.2 AA)", () => {
+  it.each([
+    ["sign-in", "/midnight-mango/sign-in"],
+    ["sign-in, link sent", "/midnight-mango/sign-in?sent=1"],
+    ["sign-in, link failed", "/midnight-mango/sign-in?failed=1"],
+    ["sign-in link landing", "/midnight-mango/sign-in/verify?token=x"],
+  ])("signed-out screen: %s", async (_, path) => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, admin(path))).toEqual([]);
+    await page.close();
+  });
+
+  it.each([
+    ["admin home", () => "/midnight-mango"],
+    ["admin home with an error", () => "/midnight-mango?error=name-missing"],
+    ["Artist", () => `/midnight-mango/artists/${undertonesId}`],
+    ["remove Artist", () => `/midnight-mango/artists/${undertonesId}/remove`],
+    ["Staff and roles", () => "/midnight-mango/staff?invited=1"],
+    ["Staff member", () => `/midnight-mango/staff/${inviteeId}`],
+  ])("admin screen: %s", async (_, path) => {
+    const page = await signedIn.newPage();
+    expect(await violations(page, admin(path()))).toEqual([]);
+    await page.close();
+  });
+
+  it("Site Page", async () => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, `${baseUrl.protocol}//undertones.${platformDomain}${port}/`)).toEqual([]);
+    await page.close();
+  });
+
+  it.each([
+    ["sign-in", () => "/midnight-mango/sign-in", false],
+    ["admin home", () => "/midnight-mango", true],
+    ["Artist", () => `/midnight-mango/artists/${undertonesId}`, true],
+    ["remove Artist", () => `/midnight-mango/artists/${undertonesId}/remove`, true],
+    ["Staff and roles", () => "/midnight-mango/staff", true],
+    ["Staff member", () => `/midnight-mango/staff/${inviteeId}`, true],
+  ])("shows a visible focus outline on every control of %s, by keyboard alone", async (_, path, needsSignIn) => {
+    const page = await (needsSignIn ? signedIn : signedOut).newPage();
+    await page.goto(admin(path()));
+    const seen = new Set<string>();
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press("Tab");
+      const focused = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        if (!el || el === document.body) return null;
+        const style = getComputedStyle(el);
+        return {
+          name: `${el.tagName} ${el.getAttribute("name") ?? el.textContent?.trim().slice(0, 40)}`,
+          outline: style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2,
+        };
+      });
+      if (!focused || seen.has(focused.name)) break; // wrapped round to the start
+      seen.add(focused.name);
+      expect(focused.outline, `${focused.name} has no visible focus outline`).toBe(true);
+    }
+    expect(seen.size).toBeGreaterThan(1);
+    await page.close();
+  });
+
+  it("loads no admin (Tailwind) CSS on a Site Page", async () => {
+    const page = await signedOut.newPage();
+    await page.goto(`${baseUrl.protocol}//undertones.${platformDomain}${port}/`);
+    const css = await page.evaluate(() =>
+      [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText)).join("\n"),
+    );
+    expect(css).not.toContain("--tw-");
+    expect(css).not.toContain("tailwindcss");
+    await page.close();
+  });
+
+  it("offers a skip link as the first thing keyboard users reach, with visible focus", async () => {
+    const page = await signedIn.newPage();
+    await page.goto(admin("/midnight-mango"));
+    await page.keyboard.press("Tab");
+    const focused = page.locator(":focus");
+    await expect.poll(() => focused.textContent()).toBe("Skip to main content");
+    expect(await focused.isVisible()).toBe(true);
+    await page.keyboard.press("Enter");
+    expect(page.url()).toMatch(/#main$/);
+    await page.close();
+  });
+});
