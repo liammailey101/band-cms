@@ -216,7 +216,7 @@ export const BLANK_CHOICE = { id: "blank", name: "Blank", description: "Just a h
 const RELEASE_SPOTLIGHT: BaseTemplate = {
   id: "release-spotlight",
   name: "Release spotlight",
-  description: "The newest or next Release leads, with big artwork, streaming links and a Pre-save before release day, then gigs and news. Warm, with serif headings.",
+  description: "The newest or next Release leads, with big artwork and a Listen button (Pre-save before release day), then gigs and news. Warm, with serif headings.",
   theme: {
     tokens: {
       ...DEFAULT_TOKENS,
@@ -233,13 +233,13 @@ const RELEASE_SPOTLIGHT: BaseTemplate = {
       radius: 4,
       buttonStyle: "solid",
     },
-    customCss: `/* Release spotlight: a quiet masthead, then the Release as the star. */
+    customCss: `/* Release spotlight: a slim photo masthead with the name below, then the Release as the star. */
 .c-artist-hero {
   margin-block-end: 0;
   border-block-end: 1px solid var(--bc-color-text);
 }
 .c-artist-hero__image {
-  display: none;
+  height: min(36vh, 22rem);
 }
 .c-artist-hero__text {
   margin: 0 auto;
@@ -268,9 +268,6 @@ const RELEASE_SPOTLIGHT: BaseTemplate = {
   font-size: clamp(2rem, 5vw, 3.25rem);
   line-height: 1.1;
 }
-.c-release-links {
-  text-align: center;
-}
 ${ONE_COLUMN_CSS}`,
   },
   frame: FRAME,
@@ -280,7 +277,7 @@ ${ONE_COLUMN_CSS}`,
       title: "Home",
       components: [
         { type: "artist-hero", props: { showName: true, showShortBio: true } },
-        { type: "release-latest", props: { heading: "Out now", includeUpcoming: true } },
+        { type: "release-latest", props: { heading: "New music", includeUpcoming: true } },
         { type: "gig-upcoming", props: { heading: "On tour", limit: 5 } },
         { type: "news-latest", props: { moreLink: "/news" } },
         { type: "mailing-list", props: { heading: "Hear it first", intro: "New music and tour news, straight to your inbox." } },
@@ -354,13 +351,13 @@ h2 {
   font-size: 2.25rem;
 }
 /* Tall condensed letters need more size to read as easily as body text. */
-h3,
-.c-release-latest__title {
+h3 {
   font-size: 1.625rem;
   line-height: 1.1;
 }
 .c-release-latest__title {
   font-size: 2.5rem;
+  line-height: 1.1;
 }
 ${ONE_COLUMN_CSS}`,
   },

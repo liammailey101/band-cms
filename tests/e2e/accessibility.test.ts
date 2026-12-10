@@ -705,8 +705,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
   });
 
   it.each([
-    ...["/", "/news", "/gigs", "/releases", "/photos", "/videos", "/about", "/search"].map((path) => ["photo-hero", path] as const),
-    ...["release-spotlight", "dark-stage"].flatMap((template) => ["/", "/gigs", "/releases", "/about"].map((path) => [template, path] as const)),
+    ...Object.keys(templateSites).flatMap((template) => ["/", "/news", "/gigs", "/releases", "/photos", "/videos", "/about", "/search"].map((path) => [template, path] as const)),
   ])("Base template %s, Page %s", async (template, path) => {
     const page = await signedOut.newPage();
     expect(await violations(page, `${baseUrl.protocol}//${templateSites[template as keyof typeof templateSites]}.${platformDomain}${port}${path}`)).toEqual([]);
