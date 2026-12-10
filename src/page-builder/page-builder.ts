@@ -40,6 +40,11 @@ export type SitePage = { id: string; path: string; title: string; status: PageSt
 const DETAIL_LAYOUT_STARTS: Record<ContentType, { pattern: string; title: string; components: string[] }> = {
   news: { pattern: "/news/{slug}", title: "News post", components: ["news-post-header", "news-post-cover", "news-post-body"] },
   gig: { pattern: "/gigs/{slug}", title: "Gig", components: ["gig-header", "gig-support", "gig-setlist", "gig-gallery"] },
+  release: {
+    pattern: "/releases/{slug}",
+    title: "Release",
+    components: ["release-header", "release-artwork", "release-links", "release-tracklist", "release-story", "release-credits"],
+  },
 };
 
 const SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

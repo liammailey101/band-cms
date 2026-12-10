@@ -127,6 +127,53 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-gig-setlist h2` | Gig set list: its heading |
 | `.c-gig-setlist ol` | Gig set list: the numbered songs |
 | `.c-gig-gallery` | Gig photo gallery link (Detail layout): the link's paragraph |
+| `.c-release-discography` | Discography grid: the whole block |
+| `.c-release-discography__heading` | Discography grid: its heading |
+| `.c-release-discography__filter` | Discography grid: the visitor's choice of kind |
+| `.c-release-discography__group` | Discography grid: one kind's Releases, when grouped |
+| `.c-release-discography__group-heading` | Discography grid: a group's heading, such as Albums |
+| `.c-release-discography__items` | Discography grid: the grid of Releases |
+| `.c-release-discography__item` | Discography grid: one Release |
+| `.c-release-discography__artwork` | Discography grid: a Release's artwork |
+| `.c-release-discography__title` | Discography grid: its title, linking to the Release |
+| `.c-release-discography__meta` | Discography grid: its kind and year (or release date, when still to come) |
+| `.c-release-discography__empty` | Discography grid: shown when there are no Releases |
+| `.c-release-latest` | Latest release banner: the whole banner |
+| `.c-release-latest__artwork` | Latest release banner: the artwork |
+| `.c-release-latest__text` | Latest release banner: everything beside the artwork |
+| `.c-release-latest__heading` | Latest release banner: its label |
+| `.c-release-latest__title` | Latest release banner: the title, linking to the Release |
+| `.c-release-latest__meta` | Latest release banner: its kind and release date |
+| `.c-release-latest__button` | Latest release banner: the Listen (or Pre-save) button |
+| `.c-release-links` | Streaming links: the whole block |
+| `.c-release-links__heading` | Streaming links: its heading |
+| `.c-release-links__main` | Streaming links: the Listen (smart link) or Pre-save button |
+| `.c-release-links__services` | Streaming links: the list of services |
+| `.c-release-links__service` | Streaming links: one service's link |
+| `.c-release-links__service--spotify, .c-release-links__service--bandcamp` | Streaming links: one service (also --apple-music, --youtube-music, --amazon-music, --tidal, --deezer, --soundcloud) |
+| `.c-release-links__buy` | Streaming links: where to buy |
+| `.c-release-header` | Release title and date (Detail layout): the whole header |
+| `.c-release-header h1` | Release title and date: the title |
+| `.c-release-header__meta` | Release title and date: its kind and release date |
+| `.c-release-header__label` | Release title and date: the record label |
+| `.c-release-artwork` | Release artwork (Detail layout): the figure holding it |
+| `.c-release-artwork--half, .c-release-artwork--content` | Release artwork: its width setting |
+| `.c-release-artwork img` | Release artwork: the image itself |
+| `.c-release-tracklist` | Release tracklist (Detail layout): the whole block |
+| `.c-release-tracklist h2` | Release tracklist: its heading |
+| `.c-release-tracklist__tracks` | Release tracklist: the numbered tracks |
+| `.c-release-tracklist__track` | Release tracklist: one track |
+| `.c-release-tracklist__title` | Release tracklist: a track's title |
+| `.c-release-tracklist__length` | Release tracklist: a track's length |
+| `.c-release-tracklist__lyrics` | Release tracklist: a track's lyrics, opened by the visitor |
+| `.c-release-story` | Release story (Detail layout): the whole text |
+| `.c-release-story h2` | Release story: its heading, and headings in the text |
+| `.c-release-credits` | Release credits (Detail layout): the whole block |
+| `.c-release-credits h2` | Release credits: its heading |
+| `.c-release-credits__personnel` | Release credits: the people and their roles |
+| `.c-release-credits__personnel dt` | Release credits: a person's name |
+| `.c-release-credits__personnel dd` | Release credits: their role |
+| `.c-release-credits__text` | Release credits: the other credits |
 
 ## Custom CSS
 

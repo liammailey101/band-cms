@@ -1,24 +1,27 @@
 import Link from "next/link";
 import { adminPath } from "@/admin/request-context";
 
-type Usage = { pageId: string; title: string; path: string; siteName: string };
-type NewsUsage = { postId: string; title: string };
+import type { ContentUsage } from "@/media/media";
 
-/** The Pages and News posts that use a media item, each linked to where it is edited. */
+type Usage = { pageId: string; title: string; path: string; siteName: string };
+
+const SECTION_NAMES: Record<ContentUsage["section"], string> = { news: "News post", releases: "Release" };
+
+/** The Pages and Content items (News posts, Releases) that use a media item, each linked to where it is edited. */
 export function MediaUsageList({
   slug,
   artistId,
   usage,
-  news = [],
+  content = [],
   lead,
 }: {
   slug: string;
   artistId: string;
   usage: Usage[];
-  news?: NewsUsage[];
+  content?: ContentUsage[];
   lead: string;
 }) {
-  if (usage.length === 0 && news.length === 0) return <p className="text-sm text-muted-foreground">Nothing uses it.</p>;
+  if (usage.length === 0 && content.length === 0) return <p className="text-sm text-muted-foreground">Nothing uses it.</p>;
   return (
     <>
       <p className="text-sm">{lead}</p>
@@ -30,10 +33,10 @@ export function MediaUsageList({
             </Link>
           </li>
         ))}
-        {news.map((post) => (
-          <li key={post.postId}>
-            <Link href={adminPath(slug, `/artists/${artistId}/news/${post.postId}`)} className="underline underline-offset-4">
-              {`News post: ${post.title}`}
+        {content.map((item) => (
+          <li key={item.id}>
+            <Link href={adminPath(slug, `/artists/${artistId}/${item.section}/${item.id}`)} className="underline underline-offset-4">
+              {`${SECTION_NAMES[item.section]}: ${item.title}`}
             </Link>
           </li>
         ))}

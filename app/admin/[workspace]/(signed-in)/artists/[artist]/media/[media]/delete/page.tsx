@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Delete media" };
 export default async function DeleteMediaScreen({ params }: Props) {
   const { workspace: slug, artist: artistId, media: mediaId } = await params;
   const { staff } = await requireStaff(slug);
-  const { item, usage, news } = await mediaWithUsage(getDb(), staff, artistId, mediaId).catch(notFoundOnRefusal);
+  const { item, usage, content } = await mediaWithUsage(getDb(), staff, artistId, mediaId).catch(notFoundOnRefusal);
   const itemPath = adminPath(slug, `/artists/${item.artistId}/media/${item.id}`);
 
   return (
@@ -25,7 +25,7 @@ export default async function DeleteMediaScreen({ params }: Props) {
         This deletes it and its files for good. It cannot be undone.
       </PageHeader>
       <div className="mb-6 grid gap-2">
-        <MediaUsageList slug={slug} artistId={item.artistId} usage={usage} news={news} lead="These use it, and will stop showing it:" />
+        <MediaUsageList slug={slug} artistId={item.artistId} usage={usage} content={content} lead="These use it, and will stop showing it:" />
       </div>
       <form method="post" action={`${itemPath}/delete/confirm`} className="flex items-center gap-3">
         <Button type="submit" variant="destructive">{`Delete ${item.title}`}</Button>

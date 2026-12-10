@@ -124,7 +124,7 @@ export const artistRoles = pgTable(
  * The Content types a Site can give a Detail layout (CONTEXT.md: Detail
  * layout). Each later Content type (releases, gigs...) joins this list.
  */
-export const contentType = pgEnum("content_type", ["news", "gig"]);
+export const contentType = pgEnum("content_type", ["news", "gig", "release"]);
 export type ContentType = (typeof contentType.enumValues)[number];
 
 /** A Page as a Designer is editing it; the shape of `pages.draft`. */
@@ -387,5 +387,91 @@ export const gigs = pgTable(
   (t) => [
     uniqueIndex("gigs_artist_slug_unique").on(t.artistId, t.slug),
     index("gigs_artist_date").on(t.artistId, t.date),
+  ],
+);
+
+/** What kind of record a Release is; discographies group and filter by it. */
+export const releaseType = pgEnum("release_type", ["album", "ep", "single", "live", "compilation", "other"]);
+export type ReleaseType = (typeof releaseType.enumValues)[number];
+
+/** The streaming services a Release can link to, in the order Sites list them. */
+export const STREAMING_SERVICES = ["spotify", "apple-music", "youtube-music", "amazon-music", "tidal", "deezer", "bandcamp", "soundcloud"] as const;
+export type StreamingService = (typeof STREAMING_SERVICES)[number];
+
+export type ReleaseTrack = {
+  title: string;
+  /** "3:45", or null when not given. */
+  length: string | null;
+  /** Plain text, lines kept; "" when none. */
+  lyrics: string;
+};
+
+/** A labelled https link, such as where to buy the vinyl. */
+export type ReleaseLink = { label: string; url: string };
+
+/** One person who played on or worked on a Release. */
+export type ReleasePerson = { name: string; role: string };
+
+/** A Release as an Editor is changing it; the shape of `releases.draft`. */
+export type ReleaseDraft = {
+  slug: string;
+  title: string;
+  type: ReleaseType;
+  /** "1979-04-23", the day it came or comes out. */
+  releaseDate: string;
+  /** The record label, or "". */
+  label: string;
+  /** A media id of the Artist's library, or null. */
+  artwork: string | null;
+  /** In running order. */
+  tracks: ReleaseTrack[];
+  streamingLinks: Partial<Record<StreamingService, string>>;
+  buyLinks: ReleaseLink[];
+  /** One link that sends fans to their own streaming service, used before the per-service links where set. */
+  smartLink: string | null;
+  /** Where fans pre-save it before it comes out. */
+  preSaveLink: string | null;
+  /** Rich text blocks (src/components/rich-text.tsx): the story behind it. */
+  story: unknown[];
+  /** Plain text, such as "Produced by Roger Bechirian". */
+  credits: string;
+  personnel: ReleasePerson[];
+};
+
+/**
+ * A Release (CONTEXT.md: Release): an album, EP, single or other record of
+ * an Artist. Content, so every Site of the Artist shows it (ADR 0001).
+ * Changed through a Draft like Gigs; `published_at` is when it was first put
+ * live, not its release date.
+ */
+export const releases = pgTable(
+  "releases",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    type: releaseType("type").notNull().default("album"),
+    releaseDate: date("release_date", { mode: "string" }).notNull(),
+    label: text("label").notNull().default(""),
+    artwork: uuid("artwork").references(() => media.id, { onDelete: "set null" }),
+    tracks: jsonb("tracks").$type<ReleaseTrack[]>().notNull().default([]),
+    streamingLinks: jsonb("streaming_links").$type<Partial<Record<StreamingService, string>>>().notNull().default({}),
+    buyLinks: jsonb("buy_links").$type<ReleaseLink[]>().notNull().default([]),
+    smartLink: text("smart_link"),
+    preSaveLink: text("pre_save_link"),
+    story: jsonb("story").$type<unknown[]>().notNull().default([]),
+    credits: text("credits").notNull().default(""),
+    personnel: jsonb("personnel").$type<ReleasePerson[]>().notNull().default([]),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    draft: jsonb("draft").$type<ReleaseDraft>(),
+    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("releases_artist_slug_unique").on(t.artistId, t.slug),
+    index("releases_artist_date").on(t.artistId, t.releaseDate),
   ],
 );

@@ -11,6 +11,16 @@ import {
   gigSupportComponent,
   gigUpcomingComponent,
 } from "./gigs";
+import {
+  releaseArtworkComponent,
+  releaseCreditsComponent,
+  releaseDiscographyComponent,
+  releaseHeaderComponent,
+  releaseLatestComponent,
+  releaseLinksComponent,
+  releaseStoryComponent,
+  releaseTracklistComponent,
+} from "./releases";
 import { imageComponent } from "./image";
 import { newsLatestComponent, newsListComponent, newsPostBodyComponent, newsPostCoverComponent, newsPostHeaderComponent } from "./news";
 import { richTextComponent } from "./rich-text";
@@ -57,6 +67,14 @@ export const componentRegistry = new ComponentRegistry([
   gigSupportComponent,
   gigSetListComponent,
   gigGalleryComponent,
+  releaseDiscographyComponent,
+  releaseLatestComponent,
+  releaseLinksComponent,
+  releaseHeaderComponent,
+  releaseArtworkComponent,
+  releaseTracklistComponent,
+  releaseStoryComponent,
+  releaseCreditsComponent,
 ]);
 
 /** The media ids a Page's Components refer to through their media settings, to load before rendering. */

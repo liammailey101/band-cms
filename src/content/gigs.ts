@@ -1,27 +1,26 @@
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { isUniqueViolation } from "../db/errors";
 import { artists, gigs, gigStatus, type GigDraft, type GigStatus } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
-import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { containing } from "../db/like";
-import { log } from "../observability/log";
+import { draftEngine, editStatusOf, type EditStatus } from "./draft-engine";
+import { isRealDate, linesOf, optionalLink } from "./fields";
 import { gigName } from "./gig-names";
+import { slugFromInput, slugify } from "./slugs";
 
 export { GIG_STATUS_LABELS, gigName } from "./gig-names";
-import { firstFreeSlug, lockArtistForSlugs, slugFromInput, slugify, slugsInUse } from "./slugs";
 
 /**
  * Gigs (CONTEXT.md: Gig), managed by Editors and owners for an Artist and
- * shown on every Site of that Artist (ADR 0001). Like News posts, changes go
- * to a Draft first and visitors see a Gig only once it is published. Whether
- * a Gig is upcoming or in the archive follows from its date (UK time).
+ * shown on every Site of that Artist (ADR 0001). Changes go to a Draft first
+ * (src/content/draft-engine.ts) and visitors see a Gig only once it is
+ * published. Whether a Gig is upcoming or in the archive follows from its
+ * date (UK time).
  */
 
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export type GigRow = typeof gigs.$inferSelect;
-export type GigEditStatus = "draft" | "published" | "changed";
+export type GigEditStatus = EditStatus;
 
 export type GigDraftInput = {
   slug: string;
@@ -73,96 +72,37 @@ export async function listGigs(db: Db, actor: Actor, artistId: string, filter: {
   };
 }
 
-export function gigEditStatus(row: Pick<GigRow, "publishedAt" | "draft">): GigEditStatus {
-  if (!row.publishedAt) return "draft";
-  return row.draft ? "changed" : "published";
-}
+export const gigEditStatus: (row: Pick<GigRow, "publishedAt" | "draft">) => GigEditStatus = editStatusOf;
+
+const engine = draftEngine<GigRow, GigDraft>({
+  table: gigs,
+  kind: "gig",
+  notFound: "gig-not-found",
+  slugIndex: "gigs_artist_slug_unique",
+  liveDraft,
+});
 
 /** Add a Gig: a Draft only, until published. */
 export async function createGig(db: Db, actor: Actor, artistId: string, input: GigDraftInput) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
-  const fields = gigFieldsFromInput(input);
-  const gig = await withSlugConflictsRefused(db, async (tx) => {
-    await lockArtistForSlugs(tx, artistId);
-    const used = slugsInUse(await tx.select({ slug: gigs.slug, draft: gigs.draft }).from(gigs).where(eq(gigs.artistId, artistId)));
-    const slug = input.slug.trim() ? fields.slug : firstFreeSlug(used, fields.slug);
-    if (input.slug.trim() && used.has(slug)) throw new WorkspaceError("slug-taken", "slug");
-    const draft: GigDraft = { ...fields, slug };
-    const [created] = await tx
-      .insert(gigs)
-      .values({ artistId, ...draft, draft, createdBy: actor.id })
-      .returning({ id: gigs.id });
-    return created;
-  });
-  log.info("gig.created", { artistId, gigId: gig.id });
-  return gig;
+  return engine.create(db, actor, artistId, gigFieldsFromInput(input), { slugTyped: input.slug.trim() !== "" });
 }
 
 /** A Gig as its editor sees it: the Draft if there is one, else the live Gig. */
-export async function editableGig(db: Db, actor: Actor, artistId: string, gigId: string) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
-  const row = await gigOf(db, artistId, gigId);
-  return { id: row.id, artistId: row.artistId, draft: row.draft ?? liveDraft(row), hasDraft: row.draft !== null, status: gigEditStatus(row) };
-}
+export const editableGig = engine.editable;
 
-/** Save the form to the Gig's Draft. A Gig never published follows its Draft everywhere, as News posts do. */
+/** Save the form to the Gig's Draft. */
 export async function saveGigDraft(db: Db, actor: Actor, artistId: string, gigId: string, input: GigDraftInput) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
-  await withSlugConflictsRefused(db, async (tx) => {
-    await lockArtistForSlugs(tx, artistId);
-    const row = await gigOf(tx, artistId, gigId, { lock: true });
-    const draft = gigFieldsFromInput(input);
-    await requireSlugFree(tx, artistId, draft.slug, row.id);
-    await tx.update(gigs).set(row.publishedAt ? { draft } : { ...draft, draft }).where(eq(gigs.id, row.id));
-  });
-  log.info("gig.draft_saved", { artistId, gigId });
+  return engine.save(db, actor, artistId, gigId, gigFieldsFromInput(input));
 }
 
 /** Make the Gig's Draft live on every Site of the Artist. */
-export async function publishGig(db: Db, actor: Actor, artistId: string, gigId: string, options: { now?: Date } = {}) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
-  await withSlugConflictsRefused(db, async (tx) => {
-    await lockArtistForSlugs(tx, artistId);
-    const row = await gigOf(tx, artistId, gigId, { lock: true });
-    if (!row.draft && row.publishedAt) throw new WorkspaceError("nothing-to-publish");
-    const draft = row.draft ?? liveDraft(row);
-    await requireSlugFree(tx, artistId, draft.slug, row.id);
-    await tx
-      .update(gigs)
-      .set({ ...draft, publishedAt: row.publishedAt ?? options.now ?? new Date(), draft: null })
-      .where(eq(gigs.id, row.id));
-  });
-  log.info("gig.published", { artistId, gigId });
-}
-
+export const publishGig = engine.publish;
 /** Take a Gig off every Site, keeping it as a Draft. */
-export async function unpublishGig(db: Db, actor: Actor, artistId: string, gigId: string) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
-  await db.transaction(async (tx) => {
-    const row = await gigOf(tx, artistId, gigId, { lock: true });
-    if (!row.publishedAt) return;
-    const draft = row.draft ?? liveDraft(row);
-    await tx.update(gigs).set({ ...draft, publishedAt: null, draft }).where(eq(gigs.id, row.id));
-  });
-  log.info("gig.unpublished", { artistId, gigId });
-}
-
+export const unpublishGig = engine.unpublish;
 /** Throw away a live Gig's unpublished changes. */
-export async function discardGigDraft(db: Db, actor: Actor, artistId: string, gigId: string) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
-  const row = await gigOf(db, artistId, gigId);
-  if (!row.publishedAt || !row.draft) return;
-  await db.update(gigs).set({ draft: null }).where(eq(gigs.id, row.id));
-  log.info("gig.draft_discarded", { artistId, gigId });
-}
-
+export const discardGigDraft = engine.discard;
 /** Delete a Gig for good, from every Site. */
-export async function deleteGig(db: Db, actor: Actor, artistId: string, gigId: string) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
-  const row = await gigOf(db, artistId, gigId);
-  await db.delete(gigs).where(eq(gigs.id, row.id));
-  log.info("gig.deleted", { artistId, gigId });
-}
+export const deleteGig = engine.remove;
 
 /** The Artist whose Gigs these are, for those who may manage them. */
 export async function gigsArtist(db: Db, actor: Actor, artistId: string) {
@@ -199,37 +139,12 @@ export function gigFieldsFromInput(input: GigDraftInput): GigDraft {
     venue,
     city,
     country,
-    ticketUrl: optionalLink(input.ticketUrl, "ticketUrl", { httpsOnly: true }),
+    ticketUrl: optionalLink(input.ticketUrl, "ticket-link-invalid", "ticketUrl"),
     status,
-    supportActs: lines(input.supportActs, 20, 200, "supportActs"),
-    setList: lines(input.setList, 100, 200, "setList"),
-    galleryUrl: optionalLink(input.galleryUrl, "galleryUrl", { httpsOnly: false }),
+    supportActs: linesOf(input.supportActs, { maxLines: 20, maxLength: 200 }, "gig-list-too-long", "supportActs"),
+    setList: linesOf(input.setList, { maxLines: 100, maxLength: 200 }, "gig-list-too-long", "setList"),
+    galleryUrl: optionalLink(input.galleryUrl, "gallery-link-invalid", "galleryUrl", { sitePaths: true }),
   };
-}
-
-function lines(text: string, maxLines: number, maxLength: number, field: string) {
-  const found = text
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-  if (found.length > maxLines || found.some((line) => line.length > maxLength)) throw new WorkspaceError("gig-list-too-long", field);
-  return found;
-}
-
-/** An https address, or (unless `httpsOnly`) a path on the Site such as /gallery/belfast-1979; null when empty. */
-function optionalLink(text: string, field: string, { httpsOnly }: { httpsOnly: boolean }) {
-  const link = text.trim();
-  if (!link) return null;
-  const ok = link.length <= 500 && (/^https:\/\/[^\s"<>]+$/.test(link) || (!httpsOnly && /^\/(?!\/)[^\s"<>]*$/.test(link)));
-  if (!ok) throw new WorkspaceError(httpsOnly ? "ticket-link-invalid" : "gallery-link-invalid", field);
-  return link;
-}
-
-function isRealDate(text: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
-  const date = new Date(`${text}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
 }
 
 function liveDraft(row: GigRow): GigDraft {
@@ -247,29 +162,3 @@ function liveDraft(row: GigRow): GigDraft {
     galleryUrl: row.galleryUrl,
   };
 }
-
-async function gigOf(db: Db | Tx, artistId: string, gigId: string, options: { lock?: boolean } = {}) {
-  if (!isUuid(gigId)) throw new WorkspaceError("gig-not-found");
-  const query = db.select().from(gigs).where(and(eq(gigs.id, gigId), eq(gigs.artistId, artistId)));
-  const [row] = options.lock ? await query.for("update") : await query;
-  if (!row) throw new WorkspaceError("gig-not-found");
-  return row;
-}
-
-async function requireSlugFree(tx: Tx, artistId: string, slug: string, exceptGigId: string) {
-  const others = await tx
-    .select({ slug: gigs.slug, draft: gigs.draft })
-    .from(gigs)
-    .where(and(eq(gigs.artistId, artistId), ne(gigs.id, exceptGigId)));
-  if (slugsInUse(others).has(slug)) throw new WorkspaceError("slug-taken", "slug");
-}
-
-async function withSlugConflictsRefused<T>(db: Db, work: (tx: Tx) => Promise<T>): Promise<T> {
-  try {
-    return await db.transaction(work);
-  } catch (error) {
-    if (isUniqueViolation(error, "gigs_artist_slug_unique")) throw new WorkspaceError("slug-taken", "slug");
-    throw error;
-  }
-}
-

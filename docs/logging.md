@@ -73,6 +73,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `news.created`, `news.draft_saved`, `news.unpublished`, `news.draft_discarded`, `news.deleted` | `artistId`, `newsPostId` |
 | `news.published` | `artistId`, `newsPostId`, `scheduled` (whether its time is still to come) |
 | `gig.created`, `gig.draft_saved`, `gig.published`, `gig.unpublished`, `gig.draft_discarded`, `gig.deleted` | `artistId`, `gigId` |
+| `release.created`, `release.draft_saved`, `release.published`, `release.unpublished`, `release.draft_discarded`, `release.deleted` | `artistId`, `releaseId` |
 | `theme.saved` | `artistId`, `siteId`, `version`, `change` (`tokens`, `custom_css`, `restored`), and `restoredFrom` for a restore |
 | `theme.custom_css_refused` | `artistId`, `siteId`, `reason` (`syntax`, `html`, `script`, `import`, `url`, `too-long`), `line` (or null) |
 | `theme.published` | `artistId`, `siteId`, `version` |

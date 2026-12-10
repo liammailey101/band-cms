@@ -6,7 +6,7 @@ import { containing } from "../db/like";
 /**
  * Gigs as Sites show them: published Gigs of the Site's own Artist. Upcoming
  * means on or after today, the archive before today, both by the UK date
- * (`today` is "2026-12-10", from src/content/dates.ts).
+ * (`today` is a day such as "2026-12-10", from isoSiteDate in src/content/dates.ts).
  */
 
 export type SiteGig = {

@@ -1,0 +1,73 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ContentStatusBadge } from "@/admin/components/content-status-badge";
+import { Notice } from "@/admin/components/notice";
+import { PageHeader } from "@/admin/components/page-header";
+import { adminPath, requireStaff } from "@/admin/request-context";
+import { Button } from "@/admin/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
+import { notFoundOnRefusal } from "@/admin/workspace-error";
+import { formatSiteDay } from "@/content/dates";
+import { RELEASE_TYPE_LABELS } from "@/content/release-names";
+import { listReleases, releasesArtist } from "@/content/releases";
+import { getDb } from "@/db/client";
+
+type Props = {
+  params: Promise<{ workspace: string; artist: string }>;
+  searchParams: Promise<{ deleted?: string }>;
+};
+
+export const metadata: Metadata = { title: "Releases" };
+
+/** An Artist's discography, newest release first. For Editors of the Artist and owners. */
+export default async function ReleasesScreen({ params, searchParams }: Props) {
+  const { workspace: slug, artist: artistId } = await params;
+  const query = await searchParams;
+  const { staff } = await requireStaff(slug);
+  const db = getDb();
+  const artist = await releasesArtist(db, staff, artistId).catch(notFoundOnRefusal);
+  const found = await listReleases(db, staff, artist.id);
+  const base = adminPath(slug, `/artists/${artist.id}/releases`);
+
+  return (
+    <>
+      <PageHeader title={`${artist.name}: Releases`} back={{ href: adminPath(slug), label: "Artists" }}>
+        Releases show on every one of {artist.name}&apos;s Sites that has a discography.
+      </PageHeader>
+      {query.deleted ? <Notice className="mb-6">Release deleted.</Notice> : null}
+      <Button asChild className="mb-6">
+        <Link href={`${base}/new`}>Add a Release</Link>
+      </Button>
+      {found.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No Releases yet.</p>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Release date</TableHead>
+              <TableHead scope="col">Title</TableHead>
+              <TableHead scope="col">Kind</TableHead>
+              <TableHead scope="col">Publishing</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {found.map((release) => (
+              <TableRow key={release.id}>
+                <TableCell className="whitespace-nowrap">{formatSiteDay(release.releaseDate, "short")}</TableCell>
+                <TableCell className="font-medium">
+                  <Link href={`${base}/${release.id}`} className="underline underline-offset-4">
+                    {release.title}
+                  </Link>
+                </TableCell>
+                <TableCell>{RELEASE_TYPE_LABELS[release.type]}</TableCell>
+                <TableCell>
+                  <ContentStatusBadge status={release.editStatus} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </>
+  );
+}

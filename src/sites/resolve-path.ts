@@ -4,6 +4,8 @@ import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
 import { gigName } from "../content/gig-names";
 import { liveGig, sampleGig } from "../content/gigs-public";
 import { liveNewsPost, sampleNewsPost } from "../content/news-public";
+import { RELEASE_TYPE_LABELS } from "../content/release-names";
+import { liveRelease, sampleRelease } from "../content/releases-public";
 import { matchFitsDate, matchUrlPattern, type PatternMatch } from "../content/url-pattern";
 import type { Db } from "../db/client";
 import type { ContentType } from "../db/schema";
@@ -42,6 +44,15 @@ const DETAIL_ITEMS: Record<ContentType, {
       return { detail: { type: "gig", gig }, id: gig.id, title: `${gigName(gig)}, ${formatSiteDay(gig.date)}`, description: null };
     },
     sample: async (db, artistId, now) => ({ type: "gig", gig: await sampleGig(db, artistId, isoSiteDate(now)) }),
+  },
+  release: {
+    async find(db, artistId, match) {
+      const release = await liveRelease(db, artistId, match.slug);
+      if (!release || !matchFitsDate(match, middayOf(release.releaseDate))) return null;
+      const description = `${RELEASE_TYPE_LABELS[release.type]}, ${formatSiteDay(release.releaseDate)}`;
+      return { detail: { type: "release", release }, id: release.id, title: release.title, description };
+    },
+    sample: async (db, artistId, now) => ({ type: "release", release: await sampleRelease(db, artistId, isoSiteDate(now)) }),
   },
 };
 
