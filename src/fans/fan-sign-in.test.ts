@@ -7,6 +7,7 @@ import type { Email, Mailer } from "../email/mailer";
 import {
   endFanSession,
   FAN_LINK_LIFETIME_MS,
+  FAN_LINKS_PER_LIFETIME,
   FAN_SESSION_LIFETIME_MS,
   findSignedInFan,
   isEmailAddress,
@@ -97,6 +98,20 @@ describe("joining the Fan club", () => {
     expect(again?.joined).toBe(false);
     const [fan] = await db.select().from(fans);
     expect(fan).toMatchObject({ newsletterOptIn: true, newsletterConsentAt: first, lastSignedInAt: later });
+  });
+});
+
+describe("asking for links again and again", () => {
+  it("sends at most three working links an hour to one address for one Artist", async () => {
+    const { sites: [site] } = await givenArtistWithSites(workspaceId, "The Undertones", ["undertones"]);
+    const { mailer, sent } = recordingMailer();
+    const ask = (now: Date) =>
+      requestFanSignInLink(db, mailer, { site, siteOrigin: "https://undertones.bandcms.test", email: "fan@example.com", optIn: false, returnPath: "/", now });
+    const now = new Date("2026-12-10T10:00:00Z");
+    for (let i = 0; i < FAN_LINKS_PER_LIFETIME + 2; i++) await ask(now);
+    expect(sent).toHaveLength(FAN_LINKS_PER_LIFETIME);
+    await ask(new Date(now.getTime() + FAN_LINK_LIFETIME_MS + 1));
+    expect(sent).toHaveLength(FAN_LINKS_PER_LIFETIME + 1);
   });
 });
 
@@ -202,6 +217,11 @@ describe("addresses", () => {
     expect(safeReturnPath("//evil.example")).toBe("/");
     expect(safeReturnPath("/\\evil.example")).toBe("/");
     expect(safeReturnPath("https://evil.example")).toBe("/");
+    // Dot segments that normalise into another site's address.
+    expect(safeReturnPath("/.//evil.example")).toBe("/");
+    expect(safeReturnPath("/a/..//evil.example")).toBe("/");
+    expect(safeReturnPath("/%2e//evil.example")).toBe("/");
+    expect(withFanNotice("/.//evil.example", "sent")).toBe("/?fan=sent");
   });
 
   it("adds a notice to a path, replacing any earlier one", () => {

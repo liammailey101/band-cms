@@ -9,6 +9,8 @@ import { hashToken, newToken } from "../security/tokens";
 
 /** How long an emailed Fan sign-in link works for. */
 export const FAN_LINK_LIFETIME_MS = 60 * 60 * 1000;
+/** At most this many unused sign-in links per address and Artist in a link's lifetime: more asks send nothing, so the form can't flood an inbox. */
+export const FAN_LINKS_PER_LIFETIME = 3;
 /** How long a Fan stays signed in on a Site. */
 export const FAN_SESSION_LIFETIME_MS = 90 * 24 * 60 * 60 * 1000;
 
@@ -25,13 +27,14 @@ export type FanNotice = (typeof FAN_NOTICES)[number];
 /** A Site path with a Fan club notice added to its query, replacing any earlier one. */
 export function withFanNotice(path: string, notice: FanNotice) {
   const url = new URL(safeReturnPath(path), "http://site.invalid");
+  // safeReturnPath has already normalised the path, so setting the query can't reshape it.
   url.searchParams.set("fan", notice);
   return url.pathname + url.search;
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** A Site, as far as Fan sign-in cares: whose it is, and the address its links use. */
+/** A Site, as far as Fan sign-in cares: which one, and whose it is. */
 export type FanSite = { id: string; artistId: string };
 
 /** Whether an address looks like an email address, before sending to it. */
@@ -40,9 +43,17 @@ export function isEmailAddress(email: string) {
   return trimmed.length <= 320 && EMAIL_PATTERN.test(trimmed);
 }
 
-/** A Site path a link may send a Fan back to: one of the Site's own paths, never another site's. */
+/**
+ * A Site path a link may send a Fan back to: one of the Site's own paths,
+ * never another site's. Checked after the URL is normalised too, since
+ * dot segments ("/.//evil.example") can turn into "//evil.example".
+ */
 export function safeReturnPath(path: string) {
-  return /^\/(?![/\\])[\x21-\x7e]*$/.test(path) && path.length <= 500 ? path : "/";
+  if (path.length > 500 || !/^\/(?![/\\])[\x21-\x7e]*$/.test(path)) return "/";
+  const base = "http://site.invalid";
+  const url = new URL(path, base);
+  const normalised = url.pathname + url.search;
+  return url.origin === base && !/^\/[/\\]/.test(normalised) ? normalised : "/";
 }
 
 /**
@@ -58,11 +69,29 @@ export async function requestFanSignInLink(
   const now = input.now ?? new Date();
   const email = normaliseEmail(input.email);
   const [artist] = await db.select({ name: artists.name }).from(artists).where(eq(artists.id, input.site.artistId));
-  if (!artist) return;
+  if (!artist) {
+    log.warn("fan.sign_in_link.artist_missing", { artistId: input.site.artistId, siteId: input.site.id });
+    return;
+  }
   const [existing] = await db
     .select({ id: fans.id })
     .from(fans)
     .where(and(eq(fans.artistId, input.site.artistId), eq(fans.email, email)));
+  const [recent] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(fanSignInLinks)
+    .where(
+      and(
+        eq(fanSignInLinks.artistId, input.site.artistId),
+        eq(fanSignInLinks.email, email),
+        isNull(fanSignInLinks.usedAt),
+        gt(fanSignInLinks.expiresAt, now),
+      ),
+    );
+  if (recent.count >= FAN_LINKS_PER_LIFETIME) {
+    log.info("fan.sign_in_link.throttled", { artistId: input.site.artistId, siteId: input.site.id });
+    return;
+  }
   const token = newToken();
   await db.insert(fanSignInLinks).values({
     artistId: input.site.artistId,
@@ -108,7 +137,7 @@ export async function redeemFanSignInLink(db: Db, input: { site: FanSite; token:
         target: [fans.artistId, fans.email],
         set: {
           lastSignedInAt: now,
-          // Opting in again keeps the first consent date; an unticked box withdraws nothing (that is in the member area).
+          // Opting in again keeps the first consent date; an unticked box withdraws nothing (withdrawing is a later feature).
           newsletterOptIn: sql`${fans.newsletterOptIn} or ${link.optIn}`,
           newsletterConsentAt: sql`coalesce(${fans.newsletterConsentAt}, ${link.optIn ? now : null}::timestamptz)`,
         },

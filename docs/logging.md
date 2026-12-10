@@ -89,6 +89,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `theme.published` | `artistId`, `siteId`, `version` |
 | `fan.sign_in_link.requested` | `artistId`, `siteId`, `existing` (already a Fan), `optIn`. Never the email address or the link. |
 | `fan.joined`, `fan.signed_in` | `artistId`, `siteId`, `fanId` |
+| `fan.sign_in_link.throttled` | `artistId`, `siteId`: an address already had three working links, so no email was sent |
+| `fan.sign_in_link.artist_missing` (warn) | `artistId`, `siteId`: the Site's Artist wasn't found |
 | `fan.sign_in.failed` | `artistId`, `siteId`, `reason` (`link-unknown-used-or-expired`) |
 | `fan.signed_out` | `fanId` |
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/admin/components/page-header";
 import { adminPath, requireStaff } from "@/admin/request-context";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { formatSiteDay, isoSiteDate } from "@/content/dates";
 import { getDb } from "@/db/client";
@@ -11,7 +11,7 @@ type Props = { params: Promise<{ workspace: string; artist: string }> };
 
 export const metadata: Metadata = { title: "Fans" };
 
-/** The Artist's Fan club members, newest first, with their email opt-in and its consent date. For owners and Editors. */
+/** The Artist's Fans, newest first, with their email opt-in and its consent date. For owners and Editors. */
 export default async function FansScreen({ params }: Props) {
   const { workspace: slug, artist: artistId } = await params;
   const { staff } = await requireStaff(slug);
@@ -27,7 +27,7 @@ export default async function FansScreen({ params }: Props) {
         <p className="text-sm text-muted-foreground">No Fans yet.</p>
       ) : (
         <Table>
-          <caption className="sr-only">Fans of {artist.name}, newest first</caption>
+          <TableCaption className="sr-only">Fans of {artist.name}, newest first</TableCaption>
           <TableHeader>
             <TableRow>
               <TableHead scope="col">Email</TableHead>

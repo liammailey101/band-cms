@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { FAN_NOTICES, type FanNotice } from "../fans/fan-sign-in";
 import { defineComponent } from "./definition";
+import { FocusOnLoad } from "./focus-on-load";
 
 /**
  * The Fan club Component: visitors join the Artist's Fan club, or sign in to
@@ -38,9 +39,7 @@ export function FanClub({ heading, intro, optInLabel, data }: FanClubProps & { d
         </h2>
       ) : null}
       {notice && !invalid ? (
-        <p role="status" className="c-fan-club__notice">
-          {NOTICES[notice]}
-        </p>
+        <FocusOnLoad className="c-fan-club__notice">{NOTICES[notice]}</FocusOnLoad>
       ) : null}
       {fan ? (
         <form method="post" action="/_fans/sign-out" className="c-fan-club__signed-in">
@@ -59,9 +58,9 @@ export function FanClub({ heading, intro, optInLabel, data }: FanClubProps & { d
             Email address
           </label>
           {invalid ? (
-            <p id={`${id}-error`} className="c-fan-club__error">
+            <FocusOnLoad id={`${id}-error`} className="c-fan-club__error">
               {NOTICES.invalid}
-            </p>
+            </FocusOnLoad>
           ) : null}
           <input
             id={`${id}-email`}
@@ -96,7 +95,7 @@ export const fanClubComponent = defineComponent<FanClubProps, FanClubData>({
   defaults: { heading: "Join the fan club", intro: "", optInLabel: "Email me news and announcements" },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
-    { name: "intro", label: "Introduction", kind: "textarea", hint: "Optional. Shown above the form, such as what members get." },
+    { name: "intro", label: "Introduction", kind: "textarea", hint: "Optional. Shown above the form, such as what Fans get." },
     { name: "optInLabel", label: "Email sign-up wording", kind: "text", hint: "The tick box Fans choose to get emails. It starts unticked." },
   ],
   async load(_props, context) {

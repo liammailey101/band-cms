@@ -461,6 +461,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     const page = await signedOut.newPage();
     expect(await violations(page, `${previewUrl}${query}`)).toEqual([]);
     expect(await page.getByRole("checkbox", { name: "Email me news" }).isChecked()).toBe(false);
+    // The message after the form takes focus, so screen readers read it out.
+    await expect.poll(() => page.evaluate(() => document.activeElement?.className ?? "")).toMatch(/c-fan-club__(notice|error)/);
     await page.close();
   });
 
