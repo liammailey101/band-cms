@@ -29,6 +29,12 @@ export type ComponentDefinition<Props extends Record<string, unknown> = Record<s
   defaults: Props;
   /** One form field per setting, in order. */
   fields: SettingsField[];
+  /**
+   * Base CSS, emitted in the `components` cascade layer. Use only the
+   * Component's own `c-<type>` class names (a public contract customer CSS
+   * targets) and Theme tokens (`var(--bc-*)`), never fixed colours or fonts.
+   */
+  css?: string;
   render: ComponentType<Props>;
 };
 

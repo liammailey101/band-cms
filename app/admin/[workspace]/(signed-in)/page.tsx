@@ -64,7 +64,7 @@ export default async function AdminHome({ params, searchParams }: Props) {
                     <SiteList
                       adminOrigin={origin}
                       sites={artist.sites}
-                      pagesHref={
+                      designHref={
                         roleAllows(roleOn ? roleOn.get(artist.id) : "owner", "edit-design")
                           ? (siteId) => adminPath(slug, `/sites/${siteId}`)
                           : undefined

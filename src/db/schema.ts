@@ -93,6 +93,8 @@ export const sites = pgTable("sites", {
   name: text("name").notNull(),
   /** Label of the free platform address: `<subdomain>.<PLATFORM_DOMAIN>`. */
   subdomain: text("subdomain").notNull().unique(),
+  /** The Theme version visitors see (`theme_versions.number`); null shows the default Theme. */
+  publishedThemeVersion: integer("published_theme_version"),
   createdAt: createdAt(),
 });
 
@@ -180,3 +182,25 @@ export const previewLinks = pgTable("preview_links", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: createdAt(),
 });
+
+/**
+ * One saved state of a Site's Theme design tokens (CONTEXT.md: Theme). Every
+ * save adds a version, numbered from 1 per Site, so any earlier look can be
+ * restored. Versions above the Site's published one are its unpublished
+ * Theme changes, shown only in previews.
+ */
+export const themeVersions = pgTable(
+  "theme_versions",
+  {
+    id: id(),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    /** The design tokens; shape checked by src/themes/tokens.ts. */
+    tokens: jsonb("tokens").notNull(),
+    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("theme_versions_site_number_unique").on(t.siteId, t.number)],
+);

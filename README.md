@@ -58,6 +58,10 @@ Designers (and owners) build a Site's Pages from Components in the admin: **Arti
 
 The Component library is `src/components/registry.ts`. To add a Component, write its definition (type, name, zod settings schema, defaults, settings fields and renderer; see `src/components/definition.ts` and `rich-text.tsx`) and list it in the registry. The Page builder, validation and rendering need no change.
 
+## Themes and Site CSS
+
+Each Site's Theme (colours, fonts, spacing, corner radius, button style) is edited at **Theme** on its Pages screen, saved as versions and published separately from Pages. How the Site stylesheet is layered, and the `--bc-*` custom properties Components and customer CSS rely on, are in [docs/site-css.md](docs/site-css.md).
+
 ## Logs and errors
 
 The server logs one JSON event per line, each tagged with a request id (also returned as `x-request-id`) and the Workspace, Artist and Site involved. Event names, fields and settings (`LOG_LEVEL`, `SLOW_QUERY_MS`, `SENTRY_DSN`) are in `docs/logging.md`. Without `SENTRY_DSN`, errors are only logged and nothing leaves your machine.
