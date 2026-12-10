@@ -35,6 +35,6 @@ describe("Saved themes", () => {
 
     expect((await post(`${themePath}/saved/${id}/delete`)).headers.location).toBe(`${themePath}?saved-theme-deleted=1`);
     expect((await send(adminHost, themePath, { cookie })).body).not.toContain(name);
-    expect((await post(`${themePath}/saved/${id}/apply`)).headers.location).toBe(`${themePath}?error=saved-theme-not-found#saved-themes`);
+    expect((await post(`${themePath}/saved/${id}/apply`)).headers.location).toBe(`${themePath}?error=saved-theme-not-found`);
   });
 });

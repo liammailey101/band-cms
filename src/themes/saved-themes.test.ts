@@ -56,7 +56,7 @@ describe("Saved themes", () => {
     }
     // Listed from any Site in the Workspace, with who saved it.
     const listed = await savedThemesFor(db, designer, second.id);
-    expect(listed).toMatchObject([{ name: "Green stage", savedBy: "Dee Signer", canDelete: true }]);
+    expect(listed).toMatchObject([{ name: "Green stage", savedBy: "Dee Signer", canChange: true }]);
     expect(logs.join("\n")).toContain("saved_theme.saved");
   });
 
@@ -88,6 +88,9 @@ describe("Saved themes", () => {
     await saveThemeToWorkspace(db, designer, main.id, form({ name: "Green stage", replace: "on" }));
     expect((await themeForDesign(db, designer, second.id)).tokens).toEqual(green);
     expect((await loadSiteTheme(db, second.id)).tokens).toEqual(green);
+    // The Saved theme itself did change: a Site starting from it now gets the new version.
+    expect(await applySavedTheme(db, designer, second.id, id)).toBe(2);
+    expect((await loadSiteTheme(db, second.id, { preview: true })).tokens).toEqual({ ...green, radius: 0 });
   });
 
   it("is for those who design the Site, and never crosses Workspaces", async () => {
@@ -105,7 +108,7 @@ describe("Saved themes", () => {
     await saveTheme(db, designer, main.id, tokensForm(green));
     const { id } = await saveThemeToWorkspace(db, designer, main.id, form({ name: "Green stage" }));
     await applySavedTheme(db, designer, second.id, id);
-    expect((await savedThemesFor(db, other, main.id))[0].canDelete).toBe(false);
+    expect((await savedThemesFor(db, other, main.id))[0].canChange).toBe(false);
     await expect(deleteSavedTheme(db, other, main.id, id)).rejects.toMatchObject({ code: "saved-theme-not-yours" });
     await expect(saveThemeToWorkspace(db, other, main.id, form({ name: "Green stage", replace: "on" }))).rejects.toMatchObject({ code: "saved-theme-not-yours" });
     await deleteSavedTheme(db, designer, main.id, id);

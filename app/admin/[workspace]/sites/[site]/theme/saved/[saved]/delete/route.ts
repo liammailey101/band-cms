@@ -7,6 +7,5 @@ export const POST = themeAction(
   async ({ signedIn, siteId, savedThemeId }) => {
     await deleteSavedTheme(getDb(), signedIn.staff, siteId, savedThemeId);
     return "saved-theme-deleted";
-  },
-  { errorAnchor: "saved-themes" },
+  }
 );

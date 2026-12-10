@@ -21,7 +21,7 @@ import { parseTokens } from "./tokens";
 
 export const SAVED_THEME_NAME_MAX = 80;
 
-export type SavedThemeSummary = { id: string; name: string; savedBy: string | null; savedFrom: string | null; updatedAt: Date; canDelete: boolean };
+export type SavedThemeSummary = { id: string; name: string; savedBy: string | null; savedFrom: string | null; updatedAt: Date; canChange: boolean };
 
 const mayChange = (actor: Actor, savedBy: string | null) => actor.isOwner || savedBy === actor.id;
 
@@ -35,7 +35,7 @@ export async function savedThemesFor(db: Db, actor: Actor, siteId: string): Prom
     .leftJoin(sites, eq(savedThemes.savedFromSiteId, sites.id))
     .where(eq(savedThemes.workspaceId, actor.workspaceId))
     .orderBy(asc(sql`lower(${savedThemes.name})`));
-  return rows.map(({ savedById, ...row }) => ({ ...row, canDelete: mayChange(actor, savedById) }));
+  return rows.map(({ savedById, ...row }) => ({ ...row, canChange: mayChange(actor, savedById) }));
 }
 
 /**
@@ -59,7 +59,8 @@ export async function saveThemeToWorkspace(db: Db, actor: Actor, siteId: string,
     if (existing) {
       if (!replace) throw new WorkspaceError("saved-theme-name-taken", "name");
       if (!mayChange(actor, existing.savedBy)) throw new WorkspaceError("saved-theme-not-yours", "name");
-      await tx.update(savedThemes).set({ ...values, name, updatedAt: new Date() }).where(eq(savedThemes.id, existing.id));
+      const updated = await tx.update(savedThemes).set({ ...values, name, updatedAt: new Date() }).where(eq(savedThemes.id, existing.id)).returning({ id: savedThemes.id });
+      if (updated.length === 0) throw new WorkspaceError("saved-theme-not-found");
       return { id: existing.id, replaced: true };
     }
     const [row] = await tx

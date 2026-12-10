@@ -270,13 +270,13 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
                           Start from this<span className="sr-only">{`: ${item.name}`}</span>
                         </Button>
                       </form>
-                      {item.canDelete ? (
+                      {item.canChange ? (
                         <details>
                           <summary className="cursor-pointer rounded-md px-2 py-1 text-sm text-destructive">
                             Delete…<span className="sr-only">{` ${item.name}`}</span>
                           </summary>
                           <form method="post" action={`${base}/saved/${item.id}/delete`} className="mt-2">
-                            <Button type="submit" variant="destructive-outline" size="sm">
+                            <Button type="submit" variant="destructive" size="sm">
                               {`Delete ${item.name} for good`}
                             </Button>
                           </form>
