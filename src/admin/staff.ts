@@ -159,10 +159,20 @@ async function applyRoles(tx: Tx, workspaceId: string, staffId: string, roles: R
   }
   if (!artistIds.every(isUuid)) throw new WorkspaceError("artist-not-found");
   const owned = await tx
-    .select({ id: artists.id })
+    .select({ id: artists.id, contributorsEnabled: artists.contributorsEnabled })
     .from(artists)
     .where(and(inArray(artists.id, artistIds), eq(artists.workspaceId, workspaceId)));
   if (owned.length !== artistIds.length) throw new WorkspaceError("artist-not-found");
+  // An Artist contributor role can be given only where the owner has turned contributors on; one already held may be kept.
+  const closed = new Set(owned.filter((artist) => !artist.contributorsEnabled).map((artist) => artist.id));
+  const asked = Object.entries(roles).filter(([artistId, role]) => role === "contributor" && closed.has(artistId));
+  if (asked.length > 0) {
+    const held = await tx
+      .select({ artistId: artistRoles.artistId })
+      .from(artistRoles)
+      .where(and(eq(artistRoles.staffId, staffId), eq(artistRoles.role, "contributor"), inArray(artistRoles.artistId, asked.map(([artistId]) => artistId))));
+    if (held.length !== asked.length) throw new WorkspaceError("contributors-off");
+  }
 
   for (const [artistId, role] of Object.entries(roles)) {
     if (role === null) {

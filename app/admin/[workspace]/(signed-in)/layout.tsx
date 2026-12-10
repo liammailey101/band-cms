@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { listVisibleArtists, roleAllows } from "@/admin/permissions";
 import { adminPath, requireStaff } from "@/admin/request-context";
+import { getDb } from "@/db/client";
 import { Button } from "@/admin/ui/button";
 
 type Props = { children: ReactNode; params: Promise<{ workspace: string }> };
@@ -9,6 +11,7 @@ type Props = { children: ReactNode; params: Promise<{ workspace: string }> };
 export default async function SignedInLayout({ children, params }: Props) {
   const slug = (await params).workspace;
   const { staff, workspace } = await requireStaff(slug);
+  const approves = staff.isOwner || (await listVisibleArtists(getDb(), staff)).some((artist) => roleAllows(artist.access, "approve-content"));
 
   return (
     <>
@@ -21,6 +24,11 @@ export default async function SignedInLayout({ children, params }: Props) {
             <Link href={adminPath(slug)} className="underline-offset-4 hover:underline">
               Artists
             </Link>
+            {approves ? (
+              <Link href={adminPath(slug, "/approvals")} className="underline-offset-4 hover:underline">
+                Approvals
+              </Link>
+            ) : null}
             {staff.isOwner ? (
               <Link href={adminPath(slug, "/staff")} className="underline-offset-4 hover:underline">
                 Staff and roles

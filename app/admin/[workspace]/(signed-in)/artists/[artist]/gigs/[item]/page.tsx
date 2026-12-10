@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ApprovalNotice, itemNotice, PublishButton } from "@/admin/components/approval-controls";
+import { roleAllows } from "@/admin/permissions";
+import { approvalOf } from "@/content/approvals";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { FormError } from "@/admin/components/form-error";
 import { Notice } from "@/admin/components/notice";
@@ -16,17 +19,10 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string; item: string }>;
-  searchParams: Promise<{ error?: string; field?: string; saved?: string; published?: string; unpublished?: string; discarded?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; saved?: string; published?: string; submitted?: string; unpublished?: string; discarded?: string }>;
 };
 
 export const metadata: Metadata = { title: "Edit Gig" };
-
-const NOTICES = {
-  saved: "Draft saved. Visitors see it only after you publish.",
-  published: "Published.",
-  unpublished: "Unpublished. It is no longer on any Site; it is kept as a Draft.",
-  discarded: "Unpublished changes discarded.",
-} as const;
 
 /** Edit and publish one Gig. Editors of the Artist and owners only. */
 export default async function GigScreen({ params, searchParams }: Props) {
@@ -36,10 +32,12 @@ export default async function GigScreen({ params, searchParams }: Props) {
   const db = getDb();
   const artist = await gigsArtist(db, staff, artistId).catch(notFoundOnRefusal);
   const gig = await editableGig(db, staff, artist.id, gigId).catch(notFoundOnRefusal);
+  const approval = await approvalOf(db, "gig", gig.id);
   const list = adminPath(slug, `/artists/${artist.id}/gigs`);
   const base = `${list}/${gig.id}`;
   const error = workspaceErrorMessage(query.error);
-  const notice = (Object.keys(NOTICES) as (keyof typeof NOTICES)[]).find((key) => query[key]);
+  const notice = itemNotice(query);
+  const canPublish = roleAllows(artist.access, "publish-content");
   const published = gig.status !== "draft";
 
   return (
@@ -48,7 +46,8 @@ export default async function GigScreen({ params, searchParams }: Props) {
         <span className="mr-2">{formatSiteDay(gig.draft.date)}</span>
         <ContentStatusBadge status={gig.status} />
       </PageHeader>
-      {notice ? <Notice className="mb-6">{NOTICES[notice]}</Notice> : null}
+      {notice ? <Notice className="mb-6">{notice}</Notice> : null}
+      <ApprovalNotice approval={approval} className="mb-6" />
       <FormError message={error} className="mb-6" />
 
       <form method="post" action={`${base}/save`} className="grid max-w-3xl gap-4">
@@ -57,9 +56,7 @@ export default async function GigScreen({ params, searchParams }: Props) {
           <Button type="submit" variant="secondary">
             Save draft
           </Button>
-          <Button type="submit" formAction={`${base}/publish`}>
-            Save and publish
-          </Button>
+          <PublishButton base={base} access={artist.access} />
         </div>
       </form>
 
@@ -72,16 +69,18 @@ export default async function GigScreen({ params, searchParams }: Props) {
               </Button>
             </form>
           ) : null}
-          {published ? (
+          {published && canPublish ? (
             <form method="post" action={`${base}/unpublish`}>
               <Button type="submit" variant="outline">
                 Unpublish
               </Button>
             </form>
           ) : null}
-          <Button asChild variant="destructive">
-            <Link href={`${base}/delete`}>Delete…</Link>
-          </Button>
+          {!published || canPublish ? (
+            <Button asChild variant="destructive">
+              <Link href={`${base}/delete`}>Delete…</Link>
+            </Button>
+          ) : null}
         </div>
       </SectionCard>
     </>

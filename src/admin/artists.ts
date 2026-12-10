@@ -14,13 +14,23 @@ const SUBDOMAIN_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 export type ArtistWithSites = {
   id: string;
   name: string;
+  /** Whether Artist contributors may sign in for this Artist, and whether their Drafts need Approval. */
+  contributorsEnabled: boolean;
+  contributorApproval: boolean;
   sites: { id: string; name: string; subdomain: string }[];
+};
+
+const ARTIST_FIELDS = {
+  id: artists.id,
+  name: artists.name,
+  contributorsEnabled: artists.contributorsEnabled,
+  contributorApproval: artists.contributorApproval,
 };
 
 /** The Workspace's Artists by name, each with its Sites by name. */
 export async function listArtistsWithSites(db: Db, workspaceId: string): Promise<ArtistWithSites[]> {
   const found = await db
-    .select({ id: artists.id, name: artists.name })
+    .select(ARTIST_FIELDS)
     .from(artists)
     .where(eq(artists.workspaceId, workspaceId))
     .orderBy(asc(artists.name));
@@ -48,7 +58,7 @@ export async function findArtist(
 ): Promise<ArtistWithSites | null> {
   if (!isUuid(artistId)) return null;
   const [artist] = await db
-    .select({ id: artists.id, name: artists.name })
+    .select(ARTIST_FIELDS)
     .from(artists)
     .where(and(eq(artists.id, artistId), eq(artists.workspaceId, workspaceId)));
   if (!artist) return null;
@@ -83,6 +93,26 @@ export async function renameArtist(
     .returning({ id: artists.id });
   if (updated.length === 0) throw notFound();
   log.info("artist.renamed", { workspaceId, artistId });
+}
+
+/**
+ * Turn Artist contributors on or off for an Artist, and choose whether their
+ * Drafts need Approval. Turning contributors off keeps their roles but stops
+ * them counting: those people lose the Artist until it is turned on again.
+ */
+export async function setContributorSettings(
+  db: Db,
+  workspaceId: string,
+  artistId: string,
+  input: { enabled: boolean; approval: boolean },
+) {
+  const updated = await db
+    .update(artists)
+    .set({ contributorsEnabled: input.enabled, contributorApproval: input.approval })
+    .where(artistInWorkspace(workspaceId, artistId))
+    .returning({ id: artists.id });
+  if (updated.length === 0) throw notFound();
+  log.info("artist.contributor_settings_changed", { workspaceId, artistId, enabled: input.enabled, approval: input.approval });
 }
 
 /** Remove an Artist with all its Sites and everything on them. */

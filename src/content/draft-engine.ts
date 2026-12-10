@@ -6,6 +6,8 @@ import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError, type WorkspaceErrorCode } from "../admin/workspace-error";
 import { log } from "../observability/log";
+import type { ContentType } from "../db/schema";
+import { clearApproval } from "./approval-records";
 import { firstFreeSlug, lockArtistForSlugs, slugsInUse } from "./slugs";
 
 /**
@@ -29,6 +31,8 @@ type ContentTable = PgTable & { id: PgColumn; artistId: PgColumn; slug: PgColumn
 
 type Config<Row, Draft> = {
   table: ContentTable;
+  /** Which Content type, for its Approvals. */
+  contentType: ContentType;
   /** The log prefix and id key: "gig" logs `gig.published` with `gigId`. */
   kind: string;
   notFound: WorkspaceErrorCode;
@@ -130,9 +134,9 @@ export function draftEngine<Row extends BaseRow<Draft>, Draft extends { slug: st
       done("draft_saved", artistId, itemId);
     },
 
-    /** Make the Draft live on every Site of the Artist. */
+    /** Make the Draft live on every Site of the Artist. Any Approval waiting for it is over. */
     async publish(db: Db, actor: Actor, artistId: string, itemId: string, options: { now?: Date } = {}) {
-      await requireOnArtist(db, actor, artistId, "edit-content");
+      await requireOnArtist(db, actor, artistId, "publish-content");
       await slugSafe(db, async (tx) => {
         await lockArtistForSlugs(tx, artistId);
         const row = await rowOf(tx, artistId, itemId, { lock: true });
@@ -144,13 +148,14 @@ export function draftEngine<Row extends BaseRow<Draft>, Draft extends { slug: st
           .update(table)
           .set({ ...draft, publishedAt: row.publishedAt ?? options.now ?? new Date(), draft: null } as never)
           .where(eq(table.id, row.id));
+        await clearApproval(tx, config.contentType, row.id);
       });
       done("published", artistId, itemId);
     },
 
     /** Take an item off every Site, keeping it as a Draft. */
     async unpublish(db: Db, actor: Actor, artistId: string, itemId: string) {
-      await requireOnArtist(db, actor, artistId, "edit-content");
+      await requireOnArtist(db, actor, artistId, "publish-content");
       await db.transaction(async (tx) => {
         const row = await rowOf(tx, artistId, itemId, { lock: true });
         if (!row.publishedAt) return;
@@ -172,11 +177,15 @@ export function draftEngine<Row extends BaseRow<Draft>, Draft extends { slug: st
       done("draft_discarded", artistId, itemId);
     },
 
-    /** Delete an item for good, from every Site. */
+    /** Delete an item for good, from every Site. Deleting a live one takes the right to publish; a Draft never published, only the right to edit. */
     async remove(db: Db, actor: Actor, artistId: string, itemId: string) {
       await requireOnArtist(db, actor, artistId, "edit-content");
       const row = await rowOf(db, artistId, itemId);
-      await db.delete(table).where(eq(table.id, row.id));
+      if (row.publishedAt) await requireOnArtist(db, actor, artistId, "publish-content");
+      await db.transaction(async (tx) => {
+        await tx.delete(table).where(eq(table.id, row.id));
+        await clearApproval(tx, config.contentType, row.id);
+      });
       done("deleted", artistId, itemId);
     },
   };

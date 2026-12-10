@@ -21,6 +21,8 @@ type Props = {
 
 export const metadata: Metadata = { title: "Artists" };
 
+const OWNER = { role: "owner", approval: true } as const;
+
 /**
  * Admin home for one Workspace. Owners see every Artist; other Staff see only
  * the Artists they hold a role on.
@@ -33,7 +35,7 @@ export default async function AdminHome({ params, searchParams }: Props) {
   // Owners see every Artist; everyone else only those they hold a role on.
   const roleOn = staff.isOwner
     ? null
-    : new Map((await listVisibleArtists(getDb(), staff)).map((a) => [a.id, a.role]));
+    : new Map((await listVisibleArtists(getDb(), staff)).map((a) => [a.id, a.access]));
   const artists = roleOn ? all.filter((a) => roleOn.has(a.id)) : all;
   const origin = adminOrigin(await headers());
 
@@ -57,9 +59,9 @@ export default async function AdminHome({ params, searchParams }: Props) {
                       )}
                     </h2>
                   </CardTitle>
-                  {roleOn ? <Badge variant="secondary">{ROLE_NAMES[roleOn.get(artist.id)!]}</Badge> : null}
+                  {roleOn ? <Badge variant="secondary">{ROLE_NAMES[roleOn.get(artist.id)!.role]}</Badge> : null}
                   <div className="ml-auto flex gap-4">
-                    {roleAllows(roleOn ? roleOn.get(artist.id) : "owner", "edit-content") ? (
+                    {roleAllows(roleOn ? roleOn.get(artist.id) : OWNER, "edit-content") ? (
                       <>
                         <Link href={adminPath(slug, `/artists/${artist.id}/news`)} className="text-sm text-primary underline underline-offset-4">
                           News<span className="sr-only">{` of ${artist.name}`}</span>
@@ -76,6 +78,10 @@ export default async function AdminHome({ params, searchParams }: Props) {
                         <Link href={adminPath(slug, `/artists/${artist.id}/video-galleries`)} className="text-sm text-primary underline underline-offset-4">
                           Video galleries<span className="sr-only">{` of ${artist.name}`}</span>
                         </Link>
+                      </>
+                    ) : null}
+                    {roleAllows(roleOn ? roleOn.get(artist.id) : OWNER, "edit-live-content") ? (
+                      <>
                         <Link href={adminPath(slug, `/artists/${artist.id}/profile`)} className="text-sm text-primary underline underline-offset-4">
                           Profile<span className="sr-only">{` of ${artist.name}`}</span>
                         </Link>
@@ -98,7 +104,7 @@ export default async function AdminHome({ params, searchParams }: Props) {
                       adminOrigin={origin}
                       sites={artist.sites}
                       designHref={
-                        roleAllows(roleOn ? roleOn.get(artist.id) : "owner", "edit-design")
+                        roleAllows(roleOn ? roleOn.get(artist.id) : OWNER, "edit-design")
                           ? (siteId) => adminPath(slug, `/sites/${siteId}`)
                           : undefined
                       }

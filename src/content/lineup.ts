@@ -38,7 +38,7 @@ export async function findLineupMember(db: Db, actor: Actor, artistId: string, m
 
 /** Add a Line-up member at the end of the line-up. */
 export async function addLineupMember(db: Db, actor: Actor, artistId: string, input: LineupMemberInput) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
+  await requireOnArtist(db, actor, artistId, "edit-live-content");
   const values = await memberFields(db, artistId, input);
   const member = await db.transaction(async (tx) => {
     // Locked so two members added at once don't take the same place.
@@ -56,7 +56,7 @@ export async function addLineupMember(db: Db, actor: Actor, artistId: string, in
 }
 
 export async function updateLineupMember(db: Db, actor: Actor, artistId: string, memberId: string, input: LineupMemberInput) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
+  await requireOnArtist(db, actor, artistId, "edit-live-content");
   await memberOf(db, artistId, memberId);
   const values = await memberFields(db, artistId, input);
   await db.update(lineupMembers).set(values).where(and(eq(lineupMembers.id, memberId), eq(lineupMembers.artistId, artistId)));
@@ -64,7 +64,7 @@ export async function updateLineupMember(db: Db, actor: Actor, artistId: string,
 }
 
 export async function deleteLineupMember(db: Db, actor: Actor, artistId: string, memberId: string) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
+  await requireOnArtist(db, actor, artistId, "edit-live-content");
   await memberOf(db, artistId, memberId);
   await db.delete(lineupMembers).where(and(eq(lineupMembers.id, memberId), eq(lineupMembers.artistId, artistId)));
   log.info("lineup.member_deleted", { artistId, memberId });
@@ -76,7 +76,7 @@ export async function deleteLineupMember(db: Db, actor: Actor, artistId: string,
  * member added or deleted in another tab isn't lost or misplaced.
  */
 export async function reorderLineup(db: Db, actor: Actor, artistId: string, order: string[]) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
+  await requireOnArtist(db, actor, artistId, "edit-live-content");
   await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`lineup:${artistId}`}))`);
     const rows = await tx.select({ id: lineupMembers.id }).from(lineupMembers).where(eq(lineupMembers.artistId, artistId));

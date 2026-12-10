@@ -1,8 +1,10 @@
 import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
 import { isUniqueViolation } from "../db/errors";
 import { artists, newsPosts, type NewsPostDraft } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
+import { clearApproval } from "./approval-records";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { richTextBlocksSchema } from "../components/rich-text";
@@ -130,7 +132,7 @@ export async function publishNewsPost(
   postId: string,
   options: { goLiveAt?: Date | null; now?: Date } = {},
 ) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
+  await requireOnArtist(db, actor, artistId, "publish-content");
   const published = await withSlugConflictsRefused(db, async (tx) => {
     await lockArtistForSlugs(tx, artistId);
     const row = await lockPost(tx, artistId, postId);
@@ -157,6 +159,7 @@ export async function publishNewsPost(
         draft: null,
       })
       .where(eq(newsPosts.id, row.id));
+    await clearApproval(tx, "news", row.id);
     return { publishedAt };
   });
   const now = options.now ?? new Date();
@@ -166,7 +169,7 @@ export async function publishNewsPost(
 
 /** Take a post off every Site. What it said is kept as its Draft, to edit and publish again. */
 export async function unpublishNewsPost(db: Db, actor: Actor, artistId: string, postId: string) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
+  await requireOnArtist(db, actor, artistId, "publish-content");
   await db.transaction(async (tx) => {
     const row = await lockPost(tx, artistId, postId);
     if (!row.publishedAt) return;
@@ -187,11 +190,15 @@ export async function discardNewsDraft(db: Db, actor: Actor, artistId: string, p
   log.info("news.draft_discarded", { artistId, newsPostId: postId });
 }
 
-/** Delete a post for good, from every Site. */
+/** Delete a post for good, from every Site. Deleting a live one takes the right to publish; a Draft never published, only the right to edit. */
 export async function deleteNewsPost(db: Db, actor: Actor, artistId: string, postId: string) {
   await requireOnArtist(db, actor, artistId, "edit-content");
   const row = await postOf(db, artistId, postId);
-  await db.delete(newsPosts).where(eq(newsPosts.id, row.id));
+  if (row.publishedAt) await requireOnArtist(db, actor, artistId, "publish-content");
+  await db.transaction(async (tx) => {
+    await tx.delete(newsPosts).where(eq(newsPosts.id, row.id));
+    await clearApproval(tx, "news", row.id);
+  });
   log.info("news.deleted", { artistId, newsPostId: postId });
 }
 
@@ -282,9 +289,4 @@ function requireTitle(raw: string) {
 }
 
 /** The Artist whose news this is, for those who may write it. */
-export async function newsArtist(db: Db, actor: Actor, artistId: string) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
-  const [artist] = await db.select({ id: artists.id, name: artists.name }).from(artists).where(eq(artists.id, artistId));
-  if (!artist) throw new WorkspaceError("artist-not-found");
-  return artist;
-}
+export const newsArtist = contentArtist;

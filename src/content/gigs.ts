@@ -1,4 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
+import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
 import { artists, gigs, gigStatus, type GigDraft, type GigStatus } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
@@ -75,6 +76,7 @@ export async function listGigs(db: Db, actor: Actor, artistId: string, filter: {
 export const gigEditStatus: (row: Pick<GigRow, "publishedAt" | "draft">) => GigEditStatus = editStatusOf;
 
 const engine = draftEngine<GigRow, GigDraft>({
+  contentType: "gig",
   table: gigs,
   kind: "gig",
   notFound: "gig-not-found",
@@ -105,12 +107,7 @@ export const discardGigDraft = engine.discard;
 export const deleteGig = engine.remove;
 
 /** The Artist whose Gigs these are, for those who may manage them. */
-export async function gigsArtist(db: Db, actor: Actor, artistId: string) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
-  const [artist] = await db.select({ id: artists.id, name: artists.name }).from(artists).where(eq(artists.id, artistId));
-  if (!artist) throw new WorkspaceError("artist-not-found");
-  return artist;
-}
+export const gigsArtist = contentArtist;
 
 /** "2026-12-10-ulster-hall": a Gig's usual URL name, from its date and venue. */
 export function defaultGigSlug(gig: Pick<GigDraft, "date" | "venue">) {

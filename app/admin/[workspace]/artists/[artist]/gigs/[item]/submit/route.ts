@@ -1,0 +1,11 @@
+import { contentItemAction } from "@/admin/content-routes";
+import { gigInput } from "@/admin/gig-form";
+import { saveGigDraft } from "@/content/gigs";
+import { submitForApproval } from "@/content/approvals";
+import { getDb } from "@/db/client";
+
+/** Save the Gig form, then ask Staff to approve it (an Artist contributor's way to publish). */
+export const POST = contentItemAction("gigs", "submitted", async ({ signedIn, artistId, itemId, field }) => {
+  await saveGigDraft(getDb(), signedIn.staff, artistId, itemId, gigInput(field));
+  await submitForApproval(getDb(), signedIn.staff, artistId, "gig", itemId);
+});

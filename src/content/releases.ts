@@ -1,4 +1,5 @@
 import { desc, eq, sql } from "drizzle-orm";
+import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
 import {
   artists,
@@ -60,6 +61,7 @@ const MAX_TRACKS = 100;
 const TRACK_LENGTH = /^(?:\d{1,2}:)?[0-5]?\d:[0-5]\d$/;
 
 const engine = draftEngine<ReleaseRow, ReleaseDraft>({
+  contentType: "release",
   table: releases,
   kind: "release",
   notFound: "release-not-found",
@@ -119,12 +121,7 @@ export const discardReleaseDraft = engine.discard;
 export const deleteRelease = engine.remove;
 
 /** The Artist whose discography this is, for those who may manage it. */
-export async function releasesArtist(db: Db, actor: Actor, artistId: string) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
-  const [artist] = await db.select({ id: artists.id, name: artists.name }).from(artists).where(eq(artists.id, artistId));
-  if (!artist) throw new WorkspaceError("artist-not-found");
-  return artist;
-}
+export const releasesArtist = contentArtist;
 
 /** The form's values, checked. The URL name is made from the title when left empty. */
 export async function releaseFieldsFromInput(db: Pick<Db, "select">, artistId: string, input: ReleaseDraftInput): Promise<ReleaseDraft> {
