@@ -1,0 +1,206 @@
+import { randomUUID } from "node:crypto";
+import { componentRegistry, type ComponentRegistry } from "../components/registry";
+import type { ContentType, PageDraft } from "../db/schema";
+import type { SiteTheme } from "../themes/themes";
+import { DEFAULT_TOKENS } from "../themes/tokens";
+
+/**
+ * Base templates (CONTEXT.md): ready-made Pages, Detail layouts, a Site frame
+ * and a Theme that a new Site starts from. They are built only from library
+ * Components with ordinary settings, so everything a template makes is an
+ * editable copy, with no link back to the template. Each one is checked by
+ * base-templates.test.ts against the Component library and Theme rules.
+ */
+
+/** One Component in a template: its type, the settings that differ from its defaults, and what each slot holds (layout Components only). */
+export type ComponentSpec = { type: string; props?: Record<string, unknown>; slots?: ComponentSpec[][] };
+
+export type TemplatePage = { path: string; title: string; components: ComponentSpec[] };
+
+export type BaseTemplate = {
+  id: string;
+  name: string;
+  /** What it looks like, for the owner choosing one. */
+  description: string;
+  theme: SiteTheme;
+  /** The Site frame: header, the Page content place, footer and the rest. */
+  frame: ComponentSpec[];
+  /** The Pages, including the home Page at "/" (titled with the Site's name when made). */
+  pages: TemplatePage[];
+  detailLayouts: Partial<Record<ContentType, TemplatePage>>;
+};
+
+type DraftComponent = PageDraft["components"][number];
+
+/**
+ * A template's Components as a Page's Draft holds them: in order, each with
+ * a new id, its defaults overlaid with the template's settings, and those in
+ * a layout Component naming it as parent.
+ */
+export function componentsOf(specs: ComponentSpec[], registry: ComponentRegistry = componentRegistry, newId: () => string = randomUUID): DraftComponent[] {
+  const placed: DraftComponent[] = [];
+  const add = (spec: ComponentSpec, inside?: { parent: string; slot: number }) => {
+    const definition = registry.get(spec.type);
+    if (!definition) throw new Error(`Base template Component "${spec.type}" is not in the library`);
+    const id = newId();
+    placed.push({ id, type: spec.type, props: { ...structuredClone(definition.defaults), ...spec.props }, ...(inside ?? {}) });
+    spec.slots?.forEach((slot, index) => slot.forEach((child) => add(child, { parent: id, slot: index })));
+  };
+  specs.forEach((spec) => add(spec));
+  return placed;
+}
+
+/** A Page's title band: its name as the main heading, over the Theme's colours. */
+const titleBand = (heading: string, text = ""): ComponentSpec => ({ type: "hero-banner", props: { heading, headingLevel: "1", text } });
+
+const NAVIGATION = ["Home | /", "News | /news", "Gigs | /gigs", "Music | /releases", "Photos | /photos", "Videos | /videos", "About | /about"].join("\n");
+const FOOTER_LINKS = ["Search | /search", "Privacy | /privacy", "Cookies | /cookies", "Accessibility | /accessibility"].join("\n");
+
+/** The Detail layouts every R1 template starts with: each Content type's item Components under its usual address. */
+const DETAIL_LAYOUTS: BaseTemplate["detailLayouts"] = {
+  news: { path: "/news/{slug}", title: "News post", components: [{ type: "news-post-header" }, { type: "news-post-cover" }, { type: "news-post-body" }] },
+  gig: {
+    path: "/gigs/{slug}",
+    title: "Gig",
+    components: [{ type: "gig-header" }, { type: "gig-support" }, { type: "gig-setlist" }, { type: "gig-gallery" }],
+  },
+  release: {
+    path: "/releases/{slug}",
+    title: "Release",
+    components: [
+      { type: "release-header" },
+      { type: "columns", props: { count: "2", widths: "equal" }, slots: [[{ type: "release-artwork", props: { width: "content" } }], [{ type: "release-links" }, { type: "release-tracklist" }]] },
+      { type: "release-story" },
+      { type: "release-credits" },
+    ],
+  },
+  "photo-gallery": { path: "/photos/{slug}", title: "Photo gallery", components: [{ type: "photo-gallery-header" }, { type: "photo-gallery", props: { layout: "masonry" } }] },
+  "video-gallery": { path: "/videos/{slug}", title: "Video gallery", components: [{ type: "video-gallery-header" }, { type: "video-gallery" }] },
+};
+
+/**
+ * Photo hero: the Artist's own photo full width under its name, then what's
+ * next (gig, release, news), on a clean light page with bold condensed headings.
+ */
+const PHOTO_HERO: BaseTemplate = {
+  id: "photo-hero",
+  name: "Photo hero",
+  description: "A full-width photo of the Artist with its name over it, then the next gig, latest release and news. Light, with bold condensed headings.",
+  theme: {
+    tokens: {
+      ...DEFAULT_TOKENS,
+      background: "#ffffff",
+      surface: "#f4f4f5",
+      text: "#18181b",
+      mutedText: "#52525b",
+      primary: "#c2410c",
+      onPrimary: "#ffffff",
+      link: "#9a3412",
+      headingFont: "oswald",
+      bodyFont: "inter",
+      spacing: 8,
+      radius: 2,
+      buttonStyle: "solid",
+    },
+    customCss: `/* Photo hero: the Artist's name sits on the photo, over a dark fade so it stays readable. */
+.c-artist-hero {
+  position: relative;
+  margin-block-end: 0;
+  background: #18181b;
+}
+.c-artist-hero__image {
+  height: min(80vh, 52rem);
+  max-height: none;
+}
+.c-artist-hero__text {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  max-width: none;
+  margin: 0;
+  padding: var(--bc-space-6) max(var(--bc-space-3), calc((100% - 1200px) / 2 + var(--bc-space-3))) var(--bc-space-4);
+  background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0));
+  color: #ffffff;
+}
+.c-artist-hero:not(:has(.c-artist-hero__image)) .c-artist-hero__text {
+  position: static;
+  background: #18181b;
+}
+.c-artist-hero h1 {
+  font-size: clamp(2.5rem, 8vw, 6rem);
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.c-artist-hero__bio {
+  font-size: 1.125rem;
+}
+/* Everything lines up in one 1200px column, as the header and news do. */
+.c-hero-banner--medium {
+  min-height: 0;
+  background: var(--bc-color-surface);
+}
+.c-hero-banner__panel {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--bc-space-6) var(--bc-space-3) var(--bc-space-4);
+  background: none;
+}
+.c-gig-upcoming,
+.c-gig-archive,
+.c-gig-on-this-day {
+  max-width: 1200px;
+}
+.c-gig-next,
+.c-release-latest {
+  padding-inline: max(var(--bc-space-3), calc((100% - 1200px) / 2 + var(--bc-space-3)));
+}
+h1, h2 {
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}`,
+  },
+  frame: [
+    { type: "header", props: { navigation: NAVIGATION } },
+    { type: "page-content" },
+    { type: "footer", props: { links: FOOTER_LINKS } },
+  ],
+  pages: [
+    {
+      path: "/",
+      title: "Home",
+      components: [
+        { type: "artist-hero", props: { showName: true, showShortBio: true } },
+        { type: "gig-next" },
+        { type: "release-latest" },
+        { type: "news-latest", props: { moreLink: "/news" } },
+        { type: "mailing-list" },
+      ],
+    },
+    { path: "/news", title: "News", components: [titleBand("News"), { type: "news-list", props: { layout: "cards" } }] },
+    {
+      path: "/gigs",
+      title: "Gigs",
+      components: [titleBand("Gigs"), { type: "gig-upcoming" }, { type: "gig-archive", props: { heading: "Past gigs" } }],
+    },
+    { path: "/releases", title: "Music", components: [titleBand("Music"), { type: "release-discography", props: { heading: "" } }] },
+    { path: "/photos", title: "Photos", components: [titleBand("Photos"), { type: "photo-gallery-list", props: { heading: "" } }] },
+    { path: "/videos", title: "Videos", components: [titleBand("Videos"), { type: "video-gallery-list", props: { heading: "" } }] },
+    {
+      path: "/about",
+      title: "About",
+      components: [titleBand("About"), { type: "artist-bio" }, { type: "lineup-grid" }, { type: "press-quotes" }, { type: "artist-links", props: { heading: "Follow" } }],
+    },
+    { path: "/search", title: "Search", components: [titleBand("Search"), { type: "site-search", props: { aboutPage: "/about" } }] },
+  ],
+  detailLayouts: DETAIL_LAYOUTS,
+};
+
+/** Every Base template, in the order owners see them. More join before Release 3. */
+export const BASE_TEMPLATES: readonly BaseTemplate[] = [PHOTO_HERO];
+
+/** The template with this id, or null for "blank" or an unknown id. */
+export function findBaseTemplate(id: string) {
+  return BASE_TEMPLATES.find((template) => template.id === id) ?? null;
+}

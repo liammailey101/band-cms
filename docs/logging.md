@@ -73,7 +73,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `artist.export.file_missing` (warn) | `artistId`, `mediaId`: a media file listed for the Artist was not in storage, so the export left it out. |
 | `artist.export.failed` (error) | `artistId`, `staffId`, `mediaFiles`, `filesWritten`, `mediaId` (the file being read, or null), `durationMs`, `error`: the archive stopped part way; the download ends early and is not a valid .zip. |
 | `artist.contributor_settings_changed` | `workspaceId`, `artistId`, `enabled` (Artist contributors allowed), `approval` (their Drafts need Approval) |
-| `site.created` | `workspaceId`, `artistId`, `siteId`, `subdomain` |
+| `site.created` | `workspaceId`, `artistId`, `siteId`, `subdomain`, `template` (the Base template id, or `blank`) |
 | `staff.invited` | `workspaceId`, `staffId`, `roles` (Artist id → role) |
 | `staff.roles_changed` | `workspaceId`, `staffId`, `roles` (Artist id → role, or null when taken away) |
 | `staff.removed` | `workspaceId`, `staffId` |

@@ -60,7 +60,7 @@ const SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const HOME_PATH = "/";
 
 /** The Site frame's address. Page addresses can't contain "_", so it never clashes, and it is never served. */
-const FRAME_PATH = "/_frame";
+export const FRAME_PATH = "/_frame";
 
 /** How a new Site frame starts: a header, the place for each Page's own Components, and a footer. */
 const FRAME_START = ["header", PAGE_CONTENT_TYPE, "footer"];
