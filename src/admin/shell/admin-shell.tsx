@@ -22,6 +22,7 @@ import {
   UserCogIcon,
   UserRoundIcon,
   UsersIcon,
+  CreditCardIcon,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -57,6 +58,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   stories: MessageSquareQuoteIcon,
   approvals: CircleCheckIcon,
   staff: UserCogIcon,
+  billing: CreditCardIcon,
 };
 
 const THEME_NAMES: Record<ThemePreference, string> = { light: "Light", dark: "Dark", system: "System" };

@@ -17,7 +17,7 @@ describe("the admin sidebar", () => {
       ["Content", ["News", "Gigs", "Releases", "Photo galleries", "Video galleries", "Import", "Bandsintown", "Profile", "Line-up", "Press quotes"]],
       ["Fan club", ["Fans", "Fan stories", "Presale codes", "Mailing list"]],
       ["Inbox", ["Enquiries"]],
-      ["Workspace", ["Approvals", "Staff and roles"]],
+      ["Workspace", ["Approvals", "Staff and roles", "Billing"]],
     ]);
     expect(current(groups)).toEqual(["Overview"]);
   });

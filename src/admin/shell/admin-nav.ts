@@ -25,7 +25,8 @@ export type NavIcon =
   | "enquiries"
   | "stories"
   | "approvals"
-  | "staff";
+  | "staff"
+  | "billing";
 
 /** The Artist the admin is working on, with its Sites, and the Site in view if any. */
 export type NavArtist = { id: string; name: string; access: ArtistAccess; sites: { id: string; name: string }[]; siteId: string | null };
@@ -42,7 +43,7 @@ type NavInput = {
 /**
  * The sidebar's groups for one screen: Overview; the current Artist's Site
  * (Pages, Theme, Privacy and cookies, Media library), Content, Fan club and Inbox (Enquiries); and the Workspace (Approvals,
- * Staff and roles). Each Staff member sees only what their role allows.
+ * Staff and roles, Billing). Each Staff member sees only what their role allows.
  */
 export function adminNav({ path, slug, isOwner, approves, artist }: NavInput): NavGroup[] {
   const base = `/${slug}`;
@@ -82,6 +83,7 @@ export function adminNav({ path, slug, isOwner, approves, artist }: NavInput): N
   }
   if (approves) draft.push({ group: "Workspace", label: "Approvals", href: `${base}/approvals`, icon: "approvals" });
   if (isOwner) draft.push({ group: "Workspace", label: "Staff and roles", href: `${base}/staff`, icon: "staff" });
+  if (isOwner) draft.push({ group: "Workspace", label: "Billing", href: `${base}/billing`, icon: "billing" });
 
   // The current item is the longest link the path starts with; Overview only on the home screen itself.
   // A Page's builder (/pages/<id>) belongs under its Site's Pages.
