@@ -93,8 +93,12 @@ describe("admin app shell", () => {
     await expect(menu.getAttribute("aria-expanded")).resolves.toBe("true");
     // A modal over an inert page: Tab stays inside it, and axe finds nothing.
     await expect(page.getByRole("dialog", { name: "Menu" }).isVisible()).resolves.toBe(true);
-    for (let i = 0; i < 40; i++) await page.keyboard.press("Tab");
-    await expect(page.evaluate(() => !!document.activeElement?.closest("#admin-sidebar"))).resolves.toBe(true);
+    // Past the last item focus may leave for the browser's own controls (the body), then comes back round; it never reaches the page behind.
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press("Tab");
+      const where = await page.evaluate(() => (document.activeElement?.closest("#admin-sidebar") ? "sidebar" : document.activeElement === document.body ? "browser" : "page"));
+      expect(where, `after ${i + 1} presses of Tab`).not.toBe("page");
+    }
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
     expect(axe.violations.map((v) => v.id)).toEqual([]);
     // No sideways scrolling at 320px (WCAG 1.4.10 Reflow).

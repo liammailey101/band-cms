@@ -10,7 +10,7 @@ export async function resolveSiteByHost(db: Db, host: string, platformDomain: st
   const subdomain = platformSubdomain(host, platformDomain);
   if (!subdomain) return null;
   const [site] = await db
-    .select({ ...getTableColumns(sites), workspaceId: artists.workspaceId })
+    .select({ ...getTableColumns(sites), workspaceId: artists.workspaceId, artistName: artists.name })
     .from(sites)
     .innerJoin(artists, eq(sites.artistId, artists.id))
     .where(eq(sites.subdomain, subdomain));

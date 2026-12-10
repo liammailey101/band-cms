@@ -239,6 +239,7 @@ beforeAll(async () => {
   await addTo("embed", { address: "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", title: "Listen to A11y", size: "compact" });
   await addTo("search-box", { resultsPage: "/search", label: "Search this site" });
   await addTo("site-search", { heading: "Search", pageSize: "10", aboutPage: "/about" });
+  await addTo("fan-club", { heading: "Join the fan club", intro: "Presale codes first.", optInLabel: "Email me news" });
   // The Site frame's Draft (never published here, so other tests' Sites are unchanged) and its preview.
   const frame = await send(adminHost, `/midnight-mango${sitePath}/frame`, { method: "POST", cookie: ownerCookie });
   framePath = (frame.headers.location as string).replace("/midnight-mango", "");
@@ -453,6 +454,27 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await page.close();
   });
 
+  it.each([
+    ["sent", "?fan=sent"],
+    ["invalid email", "?fan=invalid"],
+  ])("Site preview with the Fan club form: %s", async (_, query) => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, `${previewUrl}${query}`)).toEqual([]);
+    expect(await page.getByRole("checkbox", { name: "Email me news" }).isChecked()).toBe(false);
+    // The message after the form takes focus, so screen readers read it out.
+    await expect.poll(() => page.evaluate(() => document.activeElement?.className ?? "")).toMatch(/c-fan-club__(notice|error)/);
+    await page.close();
+  });
+
+  it.each([
+    ["sign-in link landing", "/_fans/verify?token=x"],
+    ["used sign-in link", "/_fans/verify?failed=1"],
+  ])("Fan club page: %s", async (_, path) => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, `${baseUrl.protocol}//undertones.${platformDomain}${port}${path}`)).toEqual([]);
+    await page.close();
+  });
+
   it("Site preview of the Site frame", async () => {
     const page = await signedOut.newPage();
     expect(await violations(page, framePreviewUrl)).toEqual([]);
@@ -592,6 +614,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Page builder", () => `/midnight-mango${builderPath}`, true],
     ["Theme", () => `/midnight-mango${sitePath}/theme`, true],
     ["Media library", () => `/midnight-mango/artists/${undertonesId}/media`, true],
+    ["Fans", () => `/midnight-mango/artists/${undertonesId}/fans`, true],
     ["Media item", () => `/midnight-mango${mediaItemPath}`, true],
     ["Delete media", () => `/midnight-mango${mediaItemPath}/delete`, true],
     ["News", () => `/midnight-mango/artists/${undertonesId}/news`, true],

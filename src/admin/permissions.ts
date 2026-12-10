@@ -11,10 +11,11 @@ import { WorkspaceError } from "./workspace-error";
  * - "edit-live-content": change what goes live as soon as it is saved (profile, Line-up, press quotes);
  * - "approve-content": approve or send back an Artist contributor's Drafts;
  * - "edit-design": Pages and Theme;
- * - "use-media": upload, pick and tidy the media library.
+ * - "use-media": upload, pick and tidy the media library;
+ * - "view-fans": see the Artist's Fans (personal data: owners and Editors only).
  * Workspace owners may do everything to every Artist in their Workspace.
  */
-export type ArtistAction = "edit-content" | "publish-content" | "edit-live-content" | "approve-content" | "edit-design" | "use-media";
+export type ArtistAction = "edit-content" | "publish-content" | "edit-live-content" | "approve-content" | "edit-design" | "use-media" | "view-fans";
 
 /**
  * How one Staff member relates to one Artist. `approval` is the Artist's
@@ -25,7 +26,7 @@ export type ArtistAccess = { role: "owner" | ArtistRole; approval: boolean };
 
 /** "use-media" belongs to every role: Content and Pages both show media. */
 const ROLE_ALLOWS: Record<ArtistRole, readonly ArtistAction[]> = {
-  editor: ["edit-content", "publish-content", "edit-live-content", "approve-content", "use-media"],
+  editor: ["edit-content", "publish-content", "edit-live-content", "approve-content", "use-media", "view-fans"],
   designer: ["edit-design", "use-media"],
   contributor: ["edit-content", "use-media"],
 };

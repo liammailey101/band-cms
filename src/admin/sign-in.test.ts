@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
-import type { Mailer, AdminEmail } from "../email/mailer";
+import type { Mailer, Email } from "../email/mailer";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { listArtistsWithSites } from "./artists";
 import {
@@ -17,12 +17,12 @@ const adminOrigin = "https://admin.bandcms.test";
 
 /** A Mailer that keeps what it sends, so tests can follow the link. */
 function recordingMailer() {
-  const sent: AdminEmail[] = [];
+  const sent: Email[] = [];
   const mailer: Mailer = { send: async (email) => void sent.push(email) };
   return { mailer, sent };
 }
 
-function tokenFrom(email: AdminEmail) {
+function tokenFrom(email: Email) {
   const url = new URL(email.link);
   return url.searchParams.get("token") ?? "";
 }

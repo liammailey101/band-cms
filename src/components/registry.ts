@@ -40,6 +40,7 @@ import { announcementBarComponent, footerComponent, headerComponent, socialIcons
 import { newsLatestComponent, newsListComponent, newsPostBodyComponent, newsPostCoverComponent, newsPostHeaderComponent } from "./news";
 import { richTextComponent } from "./rich-text";
 import { searchBoxComponent, siteSearchComponent } from "./search";
+import { fanClubComponent } from "./fan-club";
 
 /** A set of Component types, by stored type name. */
 export class ComponentRegistry {
@@ -83,6 +84,7 @@ export const componentRegistry = new ComponentRegistry([
   embedComponent,
   socialIconsComponent,
   siteSearchComponent,
+  fanClubComponent,
   searchBoxComponent,
   newsListComponent,
   newsLatestComponent,

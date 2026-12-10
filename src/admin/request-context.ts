@@ -4,40 +4,19 @@ import { NextResponse } from "next/server";
 import { cache } from "react";
 import { getDb } from "../db/client";
 import { adminPath } from "./paths";
+import { isCrossSitePost, requestOrigin, seeOther } from "../routing/http";
 import { addLogContext, log, tagRequest } from "../observability/log";
 import { currentRequestId, withRequestLog } from "../observability/request-log";
 import { WorkspaceError } from "./workspace-error";
 import { findSignedInStaff, findWorkspaceBySlug } from "./sign-in";
 
-export { adminPath };
+export { adminPath, isCrossSitePost, seeOther };
 
 /** Name of the admin session cookie. Each Workspace's cookie is scoped to its own path. */
 const SESSION_COOKIE = "bandcms_session";
 
 /** "https://admin.bandcms.com", from the request (the proxy has already checked the host). */
-export function adminOrigin(requestHeaders: Headers) {
-  const host = requestHeaders.get("host") ?? "";
-  const proto =
-    requestHeaders.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
-    (process.env.NODE_ENV === "production" ? "https" : "http");
-  return `${proto}://${host}`;
-}
-
-/** A 303 redirect to a path on the admin host. */
-export function seeOther(location: string) {
-  return new NextResponse(null, { status: 303, headers: { location } });
-}
-
-/**
- * True when a form was posted from another site. Browsers send Origin on
- * form posts; refusing a foreign one stops other sites signing a visitor in
- * or out behind their back.
- */
-export function isCrossSitePost(request: Request) {
-  const origin = request.headers.get("origin");
-  if (!origin || origin === "null") return origin === "null";
-  return new URL(origin).host !== request.headers.get("host");
-}
+export const adminOrigin = requestOrigin;
 
 export async function sessionTokenFromCookie() {
   return (await cookies()).get(SESSION_COOKIE)?.value ?? "";

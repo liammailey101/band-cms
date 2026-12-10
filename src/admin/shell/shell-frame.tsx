@@ -34,6 +34,9 @@ export function ShellFrame({ sidebar, topBar, children }: { sidebar: ReactNode; 
 
   useEffect(() => {
     if (!open) return;
+    // The skip link sits outside the shell (it serves signed-out screens too): it goes inert with the rest of the page.
+    const skipLinks = document.querySelectorAll<HTMLElement>("[data-skip-link]");
+    skipLinks.forEach((link) => (link.inert = true));
     panel.current?.querySelector<HTMLElement>("a, button")?.focus();
     const onKey = (event: KeyboardEvent) => {
       // A menu open inside the sidebar handles its own Escape first.
@@ -47,6 +50,7 @@ export function ShellFrame({ sidebar, topBar, children }: { sidebar: ReactNode; 
     document.addEventListener("keydown", onKey);
     wide.addEventListener("change", onWide);
     return () => {
+      skipLinks.forEach((link) => (link.inert = false));
       document.removeEventListener("keydown", onKey);
       wide.removeEventListener("change", onWide);
     };

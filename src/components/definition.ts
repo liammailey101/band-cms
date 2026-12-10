@@ -57,6 +57,8 @@ export type ComponentContext = {
   detail: DetailItem | null;
   /** Where this Site shows each Content type's items: the URL pattern of its Detail layout, if it has one. */
   detailPatterns: Partial<Record<ContentType, string>>;
+  /** The Fan signed in to this Artist's Fan club on this Site, if any (never set in previews). */
+  fan?: { email: string } | null;
 };
 
 /**

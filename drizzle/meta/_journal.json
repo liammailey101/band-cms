@@ -120,6 +120,13 @@
       "when": 1796892924723,
       "tag": "0016_contributors_and_approvals",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796897191250,
+      "tag": "0017_fans",
+      "breakpoints": true
     }
   ]
 }

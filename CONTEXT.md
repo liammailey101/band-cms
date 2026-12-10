@@ -52,7 +52,7 @@ _Avoid_: Press page, one-sheet
 ### Fans
 
 **Fan**:
-A member of the public with an account on one Artist's fan club. The account works on every Site of that Artist and on no other Artist's Sites.
+A member of the public with an account on one Artist's fan club. The account works on every Site of that Artist and on no other Artist's Sites. Fans join and sign in with an emailed link (no passwords); the same email on another Artist is a separate Fan. A Fan's email opt-in is stored with the date they confirmed it by using their emailed link (double opt-in).
 _Avoid_: Member, user, subscriber
 
 **Fan club**:

@@ -47,6 +47,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `admin.form.refused` | info | `code`, `field` (the form field at fault, when known) | A form was refused with a `WorkspaceError` code (see `src/admin/workspace-error.ts`) |
 | `admin.sign_in.send`, `admin.sign_in.confirm`, `admin.sign_out` | info | `method`, `path`, `status`, `durationMs` | Sign-in and sign-out requests |
 | `admin.theme_chosen` | info | `method`, `path`, `status`, `durationMs` | A browser chose the admin's Light, Dark or System theme |
+| `site.fan.sign_in`, `site.fan.confirm`, `site.fan.sign_out` | info | `method`, `path`, `status`, `durationMs` | A Fan club form on a Site: asking for a sign-in link, using it, signing out |
 | `request.failed` | error | `method`, `path`, `host`, `routePath`, `routeType`, `error`, plus the Workspace, Artist, Site and Staff the request had reached | Any error no handler caught. In the Edge runtime (none used today) only `error.name` is logged. |
 | `error_tracker.failed` | warn | `error` | Sentry itself threw while reporting |
 | `db.query.slow` | warn | `durationMs`, `sql` (text only, never parameters, first 500 characters) | A query took longer than `SLOW_QUERY_MS` |
@@ -86,6 +87,12 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `theme.saved` | `artistId`, `siteId`, `version`, `change` (`tokens`, `custom_css`, `restored`), and `restoredFrom` for a restore |
 | `theme.custom_css_refused` | `artistId`, `siteId`, `reason` (`syntax`, `html`, `script`, `import`, `url`, `too-long`), `line` (or null) |
 | `theme.published` | `artistId`, `siteId`, `version` |
+| `fan.sign_in_link.requested` | `artistId`, `siteId`, `existing` (already a Fan), `optIn`. Never the email address or the link. |
+| `fan.joined`, `fan.signed_in` | `artistId`, `siteId`, `fanId` |
+| `fan.sign_in_link.throttled` | `artistId`, `siteId`: an address already had three working links, so no email was sent |
+| `fan.sign_in_link.artist_missing` (warn) | `artistId`, `siteId`: the Site's Artist wasn't found |
+| `fan.sign_in.failed` | `artistId`, `siteId`, `reason` (`link-unknown-used-or-expired`) |
+| `fan.signed_out` | `fanId` |
 
 Request context fields (request id, Workspace and so on) are added to domain events too.
 

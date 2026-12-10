@@ -114,6 +114,19 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-search-box` | Search box: the form |
 | `.c-search-box__input` | Search box: the search box itself |
 | `.c-search-box__button` | Search box: the Search button |
+| `.c-fan-club` | Fan club: the whole fan club box |
+| `.c-fan-club__heading` | Fan club: its heading |
+| `.c-fan-club__notice` | Fan club: a message after a form, such as “Check your email” |
+| `.c-fan-club__form` | Fan club: the join or sign-in form |
+| `.c-fan-club__intro` | Fan club: the introduction above the form |
+| `.c-fan-club__label` | Fan club: the email box's label |
+| `.c-fan-club__error` | Fan club: the message when the email address isn't right |
+| `.c-fan-club__input` | Fan club: the email box |
+| `.c-fan-club__opt-in` | Fan club: the email sign-up tick box and its wording |
+| `.c-fan-club__checkbox` | Fan club: the email sign-up tick box itself |
+| `.c-fan-club__button` | Fan club: the form's button (sign in, or sign out) |
+| `.c-fan-club__signed-in` | Fan club: what a signed-in Fan sees |
+| `.c-fan-club__who` | Fan club: who is signed in |
 | `.c-rich-text` | Rich text: the whole block of text |
 | `.c-rich-text :is(h1, h2, h3, h4, h5, h6)` | Rich text: its headings |
 | `.c-rich-text p` | Rich text: its paragraphs |

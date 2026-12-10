@@ -1,4 +1,4 @@
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import { loadPageData } from "../components/page-data";
 import { pageNumberOutOfRange } from "../components/paging";
@@ -6,6 +6,7 @@ import { getDb } from "../db/client";
 import { log, loggablePath, runWithLogContext } from "../observability/log";
 import { currentRequestId } from "../observability/request-log";
 import { platformDomain } from "../routing/platform-domain";
+import { findSignedInFan, FAN_COOKIE } from "../fans/fan-sign-in";
 import { resolveSiteByHost } from "./resolve-site";
 import { resolveSitePath, type ResolvedPath } from "./resolve-path";
 
@@ -43,7 +44,11 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined,
         else log.info("site.page.not_found", { path: loggablePath(path), durationMs: durationMs() });
         return null;
       }
+      // Previews show the Page as a signed-out visitor sees it.
+      const fanToken = resolved.isPreview ? "" : ((await cookies()).get(FAN_COOKIE)?.value ?? "");
+      const fan = fanToken ? await findSignedInFan(db, { artistId: site.artistId, sessionToken: fanToken, now }) : null;
       const data = await loadPageData(resolved.page, {
+        fan: fan ? { email: fan.email } : null,
         db,
         artistId: site.artistId,
         siteId: site.id,
