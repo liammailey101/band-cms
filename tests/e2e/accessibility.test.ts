@@ -408,6 +408,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Delete press quote", () => `/midnight-mango${pressQuotePath}/delete`],
     ["Theme with an unreadable colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`],
     ["Theme with refused CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`],
+    ["Privacy and cookies", () => `/midnight-mango${sitePath}/legal?saved=1`],
+    ["Privacy and cookies with an error", () => `/midnight-mango${sitePath}/legal?error=email-invalid&field=contactEmail`],
   ])("admin screen: %s", async (_, path) => {
     const page = await signedIn.newPage();
     expect(await violations(page, admin(path()))).toEqual([]);
@@ -432,6 +434,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["a Line-up member field", () => `/midnight-mango${memberPath}?error=name-missing&field=name`, () => "member-name"],
     ["a press quote field", () => `/midnight-mango${pressQuotePath}?error=press-link-invalid&field=link`, () => "press-link"],
     ["video links", () => `/midnight-mango${videoGalleryPath}?error=video-link-invalid&field=addLinks`, () => "video-gallery-addLinks"],
+    ["a contact email", () => `/midnight-mango${sitePath}/legal?error=email-invalid&field=contactEmail`, () => "legal-contactEmail"],
   ])("marks a refused %s as invalid, reads out why, and puts focus on it", async (_, path, fieldIdOf) => {
     const fieldId = fieldIdOf();
     const page = await signedIn.newPage();
@@ -482,6 +485,18 @@ describe("accessibility (WCAG 2.2 AA)", () => {
   ])("Fan club page: %s", async (_, path) => {
     const page = await signedOut.newPage();
     expect(await violations(page, `${baseUrl.protocol}//undertones.${platformDomain}${port}${path}`)).toEqual([]);
+    await page.close();
+  });
+
+  it.each([
+    ["home Page with the cookie banner", "/"],
+    ["privacy notice", "/privacy"],
+    ["cookie page", "/cookies"],
+    ["accessibility statement", "/accessibility"],
+  ])("live Site page: %s", async (_, path) => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, `${baseUrl.protocol}//undertones.${platformDomain}${port}${path}`)).toEqual([]);
+    if (path === "/") expect(await page.getByRole("region", { name: "Cookies on this site" }).count()).toBe(1);
     await page.close();
   });
 

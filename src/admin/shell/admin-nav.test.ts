@@ -13,7 +13,7 @@ describe("the admin sidebar", () => {
     const groups = adminNav({ path: "/mm", slug: "mm", isOwner: true, approves: true, artist: artist({ role: "owner", approval: true }) });
     expect(labels(groups)).toEqual([
       [null, ["Overview"]],
-      ["Site", ["Pages", "Theme", "Media library"]],
+      ["Site", ["Pages", "Theme", "Privacy and cookies", "Media library"]],
       ["Content", ["News", "Gigs", "Releases", "Photo galleries", "Video galleries", "Profile", "Line-up", "Press quotes"]],
       ["Fan club", ["Fans", "Fan stories", "Presale codes"]],
       ["Workspace", ["Approvals", "Staff and roles"]],
@@ -23,7 +23,7 @@ describe("the admin sidebar", () => {
 
   it("shows each role only what it may open", () => {
     const designer = adminNav({ path: "/mm", slug: "mm", isOwner: false, approves: false, artist: artist({ role: "designer", approval: true }) });
-    expect(labels(designer)).toEqual([[null, ["Overview"]], ["Site", ["Pages", "Theme", "Media library"]]]);
+    expect(labels(designer)).toEqual([[null, ["Overview"]], ["Site", ["Pages", "Theme", "Privacy and cookies", "Media library"]]]);
     const contributor = adminNav({ path: "/mm", slug: "mm", isOwner: false, approves: false, artist: artist({ role: "contributor", approval: true }) });
     expect(labels(contributor)).toEqual([
       [null, ["Overview"]],

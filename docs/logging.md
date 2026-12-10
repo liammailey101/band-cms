@@ -34,6 +34,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | Event | Level | Fields | When |
 |---|---|---|---|
 | `site.page.served` | info | `path`, `pageNumber` (above 1 for `<address>/page/N`), `durationMs`, Site tags | A Site Page was rendered |
+| `site.legal.served` | info | `document` (`privacy`, `cookies`, `accessibility`), `durationMs`, Site tags | A generated legal page was rendered (the Site has no Page of its own there) |
 | `site.page.not_found` | info | `path`, `durationMs`, Site tags, and `reason: "page-number"` for a page number past every list's end | The Site exists but nothing is at the path: no Page, no page of a Page's lists, no live item under a Detail layout's URL pattern; or a page number past every list's end |
 | `site.detail.served` | info | `path`, `contentType` (`news`, `gig`), `itemId`, `durationMs`, Site tags | A Content item was shown through the Site's Detail layout |
 | `site.preview.served` | info | `pageId`, `durationMs`, Site tags | A private preview link showed a Page's Draft |
@@ -48,6 +49,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `admin.sign_in.send`, `admin.sign_in.confirm`, `admin.sign_out` | info | `method`, `path`, `status`, `durationMs` | Sign-in and sign-out requests |
 | `admin.download` | info | `method`, `path`, `status`, `durationMs` | A Staff download, such as a Fan list, one Fan's data or a full Artist export (logged when the download starts; a streamed export logs `artist.exported` when it finishes) |
 | `admin.theme_chosen` | info | `method`, `path`, `status`, `durationMs` | A browser chose the admin's Light, Dark or System theme |
+| `site.consent` | info | `method`, `path`, `status`, `durationMs` | A visitor's cookie choice was posted (banner, player or cookie page) |
 | `site.fan.sign_in`, `site.fan.confirm`, `site.fan.sign_out`, `site.fan.invite`, `site.fan.story` | info | `method`, `path`, `status`, `durationMs` | A Fan club form on a Site: asking for a sign-in link, using it, signing out, inviting a friend, sending a Fan story |
 | `site.fan_story_photo.not_found` | info | `siteId` (or null), `photoId` | A Site was asked for a Fan story photo that isn't its Artist's, isn't approved, or doesn't exist |
 | `request.failed` | error | `method`, `path`, `host`, `routePath`, `routeType`, `error`, plus the Workspace, Artist, Site and Staff the request had reached | Any error no handler caught. In the Edge runtime (none used today) only `error.name` is logged. |
@@ -90,6 +92,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `lineup.reordered` | `artistId` |
 | `press.quote_added`, `press.quote_updated`, `press.quote_deleted` | `artistId`, `quoteId` (a press quote) |
 | `approval.submitted`, `approval.approved`, `approval.sent_back` | `artistId`, `contentType` (`news`, `gig`, `release`, `photo-gallery`, `video-gallery`), `itemId`, `staffId` (who submitted or decided). The note sent back is never logged. |
+| `site.consent.chosen` | `siteId`, `artistId`, `choice` (`all` or `essential`). Never anything about the visitor. |
+| `site.legal_saved` | `artistId`, `siteId`, `staffId`: a Site's legal settings (who runs it, contact) were saved |
 | `theme.saved` | `artistId`, `siteId`, `version`, `change` (`tokens`, `custom_css`, `restored`), and `restoredFrom` for a restore |
 | `theme.custom_css_refused` | `artistId`, `siteId`, `reason` (`syntax`, `html`, `script`, `import`, `url`, `too-long`), `line` (or null) |
 | `theme.published` | `artistId`, `siteId`, `version` |

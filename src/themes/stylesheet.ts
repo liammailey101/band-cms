@@ -1,3 +1,4 @@
+import { CONSENT_CSS } from "../components/consent-banner";
 import { PAGING_CSS } from "../components/paging";
 import { componentRegistry as library, type ComponentRegistry } from "../components/registry";
 import { log } from "../observability/log";
@@ -101,7 +102,7 @@ export function siteStylesheet({
     .join("\n");
   return [
     `@layer ${CSS_LAYERS.join(", ")};`,
-    layer("reset", `${RESET_CSS}\n${PAGING_CSS}`),
+    layer("reset", `${RESET_CSS}\n${PAGING_CSS}\n${CONSENT_CSS}`),
     layer("components", componentCss),
     themeCss(tokens),
     layer("custom", custom),

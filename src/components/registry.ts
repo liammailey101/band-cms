@@ -40,6 +40,7 @@ import { announcementBarComponent, footerComponent, headerComponent, socialIcons
 import { newsLatestComponent, newsListComponent, newsPostBodyComponent, newsPostCoverComponent, newsPostHeaderComponent } from "./news";
 import { richTextComponent } from "./rich-text";
 import { searchBoxComponent, siteSearchComponent } from "./search";
+import { legalPageComponent } from "./legal";
 import { fanClubComponent } from "./fan-club";
 import { fanStoriesComponent } from "./fan-stories";
 import { fanInviteComponent, membershipCardComponent, presaleCodesComponent } from "./fan-member-area";
@@ -92,6 +93,7 @@ export const componentRegistry = new ComponentRegistry([
   fanInviteComponent,
   fanStoriesComponent,
   searchBoxComponent,
+  legalPageComponent,
   newsListComponent,
   newsLatestComponent,
   newsPostHeaderComponent,

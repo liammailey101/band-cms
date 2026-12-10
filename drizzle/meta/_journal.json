@@ -148,6 +148,13 @@
       "when": 1796903632474,
       "tag": "0020_fan_data_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796906289465,
+      "tag": "0021_site_legal",
+      "breakpoints": true
     }
   ]
 }
