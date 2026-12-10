@@ -45,6 +45,7 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
     const preview = await loadPreviewByToken(db, site.id, token, { now });
     if ("refused" in preview) return { refused: "preview", reason: preview.refused };
     const sample = preview.detailOf === "news" ? await sampleNewsPost(db, site.artistId, now) : null;
+
     return {
       page: preview.page,
       isPreview: true,

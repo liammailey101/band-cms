@@ -1,4 +1,5 @@
-import { and, arrayContains, desc, eq, isNotNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, lte, sql } from "drizzle-orm";
+import { withTag } from "./filters";
 import type { Db } from "../db/client";
 import { newsPosts } from "../db/schema";
 import type { RichTextBlock } from "../components/rich-text";
@@ -42,7 +43,7 @@ function asSitePost(row: { [K in keyof typeof columns]: unknown }): SiteNewsPost
 
 /** One page of the Artist's live news, newest first, optionally only posts with `tag`; and how many there are in all. */
 export async function liveNews(db: Reader, artistId: string, query: { now: Date; tag?: string; limit: number; offset?: number }) {
-  const where = and(live(artistId, query.now), query.tag ? arrayContains(newsPosts.tags, [query.tag]) : undefined);
+  const where = and(live(artistId, query.now), withTag(newsPosts.tags, query.tag));
   const [rows, [{ total }]] = await Promise.all([
     db
       .select(columns)
@@ -66,29 +67,26 @@ export async function liveNewsPost(db: Reader, artistId: string, slug: string, n
 }
 
 /**
- * A post to fill a news Detail layout's preview: the newest live one, else
- * the newest of any (as its Draft would publish), so a Designer can build the
- * layout before anything is published. Null when the Artist has no news.
+ * A post to fill a news Detail layout's preview: the newest live one, else a
+ * made-up example, so a Designer can build the layout before anything is
+ * published. Never an unpublished or scheduled post: preview links can be
+ * passed on, and those must not show before their time.
  */
-export async function sampleNewsPost(db: Reader, artistId: string, now: Date): Promise<SiteNewsPost | null> {
+export async function sampleNewsPost(db: Reader, artistId: string, now: Date): Promise<SiteNewsPost> {
   const { posts } = await liveNews(db, artistId, { now, limit: 1 });
-  if (posts[0]) return posts[0];
-  const [row] = await db
-    .select()
-    .from(newsPosts)
-    .where(eq(newsPosts.artistId, artistId))
-    .orderBy(desc(newsPosts.createdAt))
-    .limit(1);
-  if (!row) return null;
-  const shown = row.draft ?? row;
-  return {
-    id: row.id,
-    slug: shown.slug,
-    title: shown.title,
-    summary: shown.summary,
-    body: shown.body as RichTextBlock[],
-    coverImage: shown.coverImage,
-    tags: shown.tags,
-    publishedAt: row.publishedAt ?? now,
-  };
+  return posts[0] ?? EXAMPLE_POST(now);
 }
+
+const EXAMPLE_POST = (now: Date): SiteNewsPost => ({
+  id: "00000000-0000-0000-0000-000000000000",
+  slug: "example-news-post",
+  title: "Example News post",
+  summary: "Once a News post is published, the preview shows the newest one here.",
+  body: [
+    { type: "heading", level: 2, text: "A heading in the text" },
+    { type: "paragraph", text: "This is how a News post's text will look on this Site." },
+  ],
+  coverImage: null,
+  tags: ["example"],
+  publishedAt: now,
+});

@@ -6,6 +6,7 @@ import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
 import { resolveMedia, type ResolvedMedia } from "./media";
+import { tagFilterField, tagFilterSchema } from "./list-filter";
 import { Pager, pageWindow, type PagedData } from "./paging";
 import { RichTextBlocks } from "./rich-text";
 
@@ -26,7 +27,6 @@ export type ListedPost = {
   cover: ResolvedMedia | null;
 };
 
-const tagFilter = z.string().trim().toLowerCase().max(40);
 
 /** Posts ready to list: each with its address on this Site and its cover image, if it has them. */
 async function listed(posts: SiteNewsPost[], context: ComponentContext): Promise<ListedPost[]> {
@@ -99,7 +99,7 @@ const LIST_LAYOUTS = [
 const newsListSchema = z.object({
   heading: z.string().trim().max(200),
   pageSize: z.number().int().min(1).max(50),
-  tag: tagFilter,
+  tag: tagFilterSchema,
   layout: z.enum(["list", "cards", "headlines"]),
 });
 type NewsListProps = z.infer<typeof newsListSchema>;
@@ -146,7 +146,7 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional, such as News." },
     { name: "pageSize", label: "Posts per page", kind: "number", hint: "From 1 to 50." },
-    { name: "tag", label: "Only posts tagged", kind: "text", hint: "Optional: one tag, such as tour. Leave empty for every post." },
+    tagFilterField("posts"),
     { name: "layout", label: "Layout", kind: "select", options: [...LIST_LAYOUTS] },
   ],
   async load({ pageSize, tag }, context) {
@@ -215,7 +215,7 @@ const moreLink = z
 const newsLatestSchema = z.object({
   heading: z.string().trim().max(200),
   count: z.number().int().min(1).max(12),
-  tag: tagFilter,
+  tag: tagFilterSchema,
   moreLink,
   moreLabel: z.string().trim().max(60),
 });
@@ -253,7 +253,7 @@ export const newsLatestComponent = defineComponent<NewsLatestProps, NewsLatestDa
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
     { name: "count", label: "How many posts", kind: "number", hint: "From 1 to 12." },
-    { name: "tag", label: "Only posts tagged", kind: "text", hint: "Optional: one tag. Leave empty for every post." },
+    tagFilterField("posts"),
     { name: "moreLink", label: "Link to all news", kind: "text", hint: "Optional: the news Page's address, such as /news." },
     { name: "moreLabel", label: "Link text", kind: "text", hint: "Such as All news." },
   ],
@@ -460,7 +460,8 @@ export function NewsPostBody({ showSummary, data }: NewsPostBodyProps & { data: 
   return (
     <div className="c-news-post-body">
       {showSummary && data.summary ? <p className="c-news-post-body__summary">{data.summary}</p> : null}
-      <RichTextBlocks blocks={data.body} />
+      {/* The post's title is the Page's h1, so headings in its text start at h2. */}
+      <RichTextBlocks blocks={data.body.map((b) => (b.type === "heading" && b.level === 1 ? { ...b, level: 2 } : b))} />
     </div>
   );
 }

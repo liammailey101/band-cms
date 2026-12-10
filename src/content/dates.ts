@@ -16,6 +16,11 @@ export function formatSiteDate(date: Date) {
   return new Intl.DateTimeFormat("en-GB", { timeZone: SITE_TIME_ZONE, day: "numeric", month: "long", year: "numeric" }).format(date);
 }
 
+/** "10 December 2026, 09:30". */
+export function formatSiteDateTime(date: Date) {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: SITE_TIME_ZONE, day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
+}
+
 /** "2026-12-10": for `<time datetime>`. */
 export function isoSiteDate(date: Date) {
   const { year, month, day } = siteDateParts(date);

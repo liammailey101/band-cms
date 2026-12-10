@@ -142,7 +142,9 @@ export async function publishNewsPost(
       if (cover && needsAltText(cover)) throw new WorkspaceError("image-needs-alt");
     }
     await requireSlugFree(tx, artistId, draft.slug, row.id);
-    const publishedAt = options.goLiveAt ?? row.publishedAt ?? options.now ?? new Date();
+    // The form shows times to the minute: the same minute sent back keeps the exact time, and so the order of posts.
+    const unchanged = options.goLiveAt && row.publishedAt && sameMinute(options.goLiveAt, row.publishedAt);
+    const publishedAt = (unchanged ? row.publishedAt : options.goLiveAt) ?? row.publishedAt ?? options.now ?? new Date();
     await tx
       .update(newsPosts)
       .set({
@@ -243,22 +245,21 @@ function liveDraft(row: NewsPostRow): NewsPostDraft {
   };
 }
 
-async function postOf(db: Db | Tx, artistId: string, postId: string) {
+/** The Artist's post; only ever reached through its own Artist. */
+async function postOf(db: Db | Tx, artistId: string, postId: string, options: { lock?: boolean } = {}) {
   if (!isUuid(postId)) throw new WorkspaceError("news-not-found");
-  const [row] = await db.select().from(newsPosts).where(and(eq(newsPosts.id, postId), eq(newsPosts.artistId, artistId)));
+  const query = db.select().from(newsPosts).where(and(eq(newsPosts.id, postId), eq(newsPosts.artistId, artistId)));
+  const [row] = options.lock ? await query.for("update") : await query;
   if (!row) throw new WorkspaceError("news-not-found");
   return row;
 }
 
-async function lockPost(tx: Tx, artistId: string, postId: string) {
-  if (!isUuid(postId)) throw new WorkspaceError("news-not-found");
-  const [row] = await tx
-    .select()
-    .from(newsPosts)
-    .where(and(eq(newsPosts.id, postId), eq(newsPosts.artistId, artistId)))
-    .for("update");
-  if (!row) throw new WorkspaceError("news-not-found");
-  return row;
+function lockPost(tx: Tx, artistId: string, postId: string) {
+  return postOf(tx, artistId, postId, { lock: true });
+}
+
+function sameMinute(a: Date, b: Date) {
+  return Math.floor(a.getTime() / 60_000) === Math.floor(b.getTime() / 60_000);
 }
 
 /** URL name changes for one Artist happen one at a time, so two Drafts can't claim the same one at once. */

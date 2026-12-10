@@ -155,16 +155,21 @@ describe("news on Sites", () => {
     expect((await visit(main, "/news/not-yet")).status).toBe(404);
   });
 
-  it("previews a news Detail layout filled with a post, before anything is published", async () => {
+  it("previews a news Detail layout with the newest live post, or an example, never an unpublished one", async () => {
     const { owner, artist, main } = await givenArtistWithTwoSites();
-    const draftOnly = await createNewsPost(db, owner, artist.id, { title: "Work in progress" });
-    expect(draftOnly.id).toBeTruthy();
+    await createNewsPost(db, owner, artist.id, { title: "Work in progress" });
+    await publishPost(owner, artist.id, "Surprise tour", new Date(now.getTime() + 3600_000));
     const layout = await createDetailLayout(db, owner, main.id, "news");
     const token = await createPreviewLink(db, owner, layout.id, { now: day(1) });
 
     const preview = await visit(main, `/_preview/${token}`);
     expect(preview.resolved).toMatchObject({ isPreview: true });
-    expect(preview.html).toContain("<h1>Work in progress</h1>");
+    expect(preview.html).toContain("<h1>Example News post</h1>");
+    expect(preview.html).not.toContain("Work in progress");
+    expect(preview.html).not.toContain("Surprise tour");
+
+    await publishPost(owner, artist.id, "Album out now", day(1));
+    expect((await visit(main, `/_preview/${token}`)).html).toContain("<h1>Album out now</h1>");
   });
 
   it("allows one Detail layout per Content type per Site, and its item Components only there", async () => {
@@ -172,6 +177,6 @@ describe("news on Sites", () => {
     await createDetailLayout(db, owner, main.id, "news");
     await expect(createDetailLayout(db, owner, main.id, "news")).rejects.toMatchObject({ code: "detail-layout-exists" });
     const page = await createPage(db, owner, main.id, { title: "About", slug: "about" });
-    await expect(addComponent(db, owner, page.id, "news-post-body")).rejects.toMatchObject({ code: "component-type-unknown" });
+    await expect(addComponent(db, owner, page.id, "news-post-body")).rejects.toMatchObject({ code: "component-not-allowed" });
   });
 });

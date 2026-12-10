@@ -11,7 +11,7 @@ export async function POST(request: Request, { params }: Context) {
   const { workspace, site } = await params;
   return handleStaffForm(request, workspace, `/sites/${encodeURIComponent(site)}`, async (signedIn, form) => {
     const type = field(form, "contentType");
-    if (!(contentType.enumValues as readonly string[]).includes(type)) throw new WorkspaceError("component-type-unknown");
+    if (!(contentType.enumValues as readonly string[]).includes(type)) throw new WorkspaceError("content-type-unknown");
     const page = await createDetailLayout(getDb(), signedIn.staff, site, type as ContentType);
     return `/pages/${page.id}`;
   });

@@ -195,7 +195,7 @@ export async function addComponent(db: Db, actor: Actor, pageId: string, type: s
     "component_added",
     async (draft, { row }) => {
       // Components that show an item belong only on that Content type's Detail layout.
-      if (definition.detailOf && definition.detailOf !== row.detailOf) throw new WorkspaceError("component-type-unknown");
+      if (definition.detailOf && definition.detailOf !== row.detailOf) throw new WorkspaceError("component-not-allowed");
       return { ...draft, components: [...draft.components, { id, type, props: defaults.data }] };
     },
     { componentId: id, type },

@@ -25,6 +25,8 @@ let previewUrl = "";
 let mediaItemPath = "";
 let inviteeId = "";
 let newsPostPath = "";
+let layoutPath = "";
+let layoutPreviewUrl = "";
 const inviteeEmail = `a11y-${Date.now().toString(36)}@example.com`;
 let ownerCookie = "";
 
@@ -85,6 +87,12 @@ beforeAll(async () => {
   const library = await send(adminHost, `/midnight-mango/artists/${undertonesId}/media?q=a11y-check`, { cookie: ownerCookie });
   mediaItemPath = /href="\/midnight-mango(\/artists\/[0-9a-f-]{36}\/media\/[0-9a-f-]{36})"/.exec(library.body)![1];
   previewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(preview.headers.location as string).pathname}`;
+  // The Site's news Detail layout (created once; later runs reuse it) and its preview, filled with the newest post.
+  await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "news" }, cookie: ownerCookie });
+  const sitePages = await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie });
+  layoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>News post layout</.exec(sitePages.body)![1];
+  const layoutPreview = await send(adminHost, `/midnight-mango${layoutPath}/preview`, { method: "POST", cookie: ownerCookie });
+  layoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(layoutPreview.headers.location as string).pathname}`;
 });
 
 afterAll(async () => {
@@ -131,6 +139,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["News post", () => `/midnight-mango${newsPostPath}?published=1`],
     ["News post with an error", () => `/midnight-mango${newsPostPath}?error=go-live-invalid&field=goLiveAt`],
     ["Delete News post", () => `/midnight-mango${newsPostPath}/delete`],
+    ["Detail layout builder", () => `/midnight-mango${layoutPath}`],
     ["Theme with an unreadable colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`],
     ["Theme with refused CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`],
   ])("admin screen: %s", async (_, path) => {
@@ -169,6 +178,12 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await page.close();
   });
 
+  it("Site preview of the news Detail layout", async () => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, layoutPreviewUrl)).toEqual([]);
+    await page.close();
+  });
+
   it("Site Page", async () => {
     const page = await signedOut.newPage();
     expect(await violations(page, `${baseUrl.protocol}//undertones.${platformDomain}${port}/`)).toEqual([]);
@@ -190,6 +205,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Delete media", () => `/midnight-mango${mediaItemPath}/delete`, true],
     ["News", () => `/midnight-mango/artists/${undertonesId}/news`, true],
     ["News post", () => `/midnight-mango${newsPostPath}`, true],
+    ["Delete News post", () => `/midnight-mango${newsPostPath}/delete`, true],
   ])("shows a visible focus outline on every control of %s, by keyboard alone", async (_, path, needsSignIn) => {
     const page = await (needsSignIn ? signedIn : signedOut).newPage();
     await page.goto(admin(path()));

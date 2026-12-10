@@ -15,7 +15,7 @@ import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-erro
 import type { SettingsField } from "@/components/definition";
 import type { RichTextBlock } from "@/components/rich-text";
 import { textFromBlocks } from "@/components/rich-text-format";
-import { formatSiteDate, siteDateTimeValue } from "@/content/dates";
+import { formatSiteDateTime, siteDateTimeValue } from "@/content/dates";
 import { editableNewsPost, newsArtist } from "@/content/news";
 import { getDb } from "@/db/client";
 
@@ -71,7 +71,7 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
         <NewsStatusBadge status={post.status} />
         {post.publishedAt ? (
           <span className="ml-2">
-            {post.status === "scheduled" ? `Goes live ${formatSiteDate(post.publishedAt)}` : `Dated ${formatSiteDate(post.publishedAt)}`}
+            {`${post.status === "scheduled" ? "Goes live" : "Dated"} ${formatSiteDateTime(post.publishedAt)} (UK time)`}
           </span>
         ) : null}
       </PageHeader>
@@ -107,7 +107,7 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
             autoFocus={!!goLiveError}
           />
           <p id="news-goLiveAt-hint" className="text-sm text-muted-foreground">
-            Used when you publish. Leave empty to publish now. A time to come schedules the post; a past one back-dates it.
+            Used by Save and publish only. Leave empty to publish now. A time to come schedules the post; a past one back-dates it.
           </p>
           {goLiveError ? (
             <p id="news-goLiveAt-error" className="text-sm font-medium text-destructive">

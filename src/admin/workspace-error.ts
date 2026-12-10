@@ -41,6 +41,8 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "path-taken": "Another Page on this Site already uses that address.",
   "home-path-fixed": "The home Page always lives at the Site's main address.",
   "component-type-unknown": "That Component is not in the library.",
+  "component-not-allowed": "That Component shows a Content item, so it belongs only on that kind of Detail layout.",
+  "content-type-unknown": "That kind of Content can't have a Detail layout.",
   "component-not-found": "That Component is no longer on the Page.",
   "settings-invalid": "A Component setting is not valid. Correct it and save again.",
   "seo-too-long": "Search titles must be 70 characters or fewer, and descriptions 300.",
@@ -63,7 +65,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "media-not-found": "That media is not in this Artist's library.",
   "image-needs-alt": "An image here has no alt text. Add it in the media library (or mark the image decorative), then publish.",
   "alt-text-too-long": "Alt text must be 500 characters or fewer.",
-  "alt-text-in-use": "This image is used on a Page, so it needs alt text. Describe it, or mark it decorative.",
+  "alt-text-in-use": "This image is used on a Page or News post, so it needs alt text. Describe it, or mark it decorative.",
   "pattern-invalid":
     "A URL pattern needs {slug} once, and may use {year} and {month} (with the year); other parts are lower-case letters, numbers and hyphens, such as news/{slug}.",
   "detail-layout-exists": "This Site already has a Detail layout for that kind of Content.",
