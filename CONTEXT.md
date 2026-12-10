@@ -77,7 +77,7 @@ A configurable building block placed on a Page, such as a paged news list or pho
 _Avoid_: Block, widget, module, section (section is one kind of Component)
 
 **Layout Component**:
-A Component that holds other Components: a section (a band across the Page) or columns. They are the only Components that hold others, one level deep at most: a section can hold columns, columns hold no layout Components.
+A Component that holds other Components: a section (a band across the Page) or columns. They are the only Components Designers can put others in, one level deep at most: a section can hold columns, columns hold no layout Components. (The Site frame's Page content holds each Page's own Components, but nothing can be added to it.)
 _Avoid_: Container, row, block group
 
 **Site frame**:

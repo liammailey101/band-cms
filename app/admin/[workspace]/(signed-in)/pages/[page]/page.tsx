@@ -18,7 +18,7 @@ import { CONTENT_TYPES } from "@/admin/content-types";
 import { contentPickerOptions } from "@/admin/content-options";
 import { mediaPickerOptions } from "@/admin/media-options";
 import { mediaIdsOf } from "@/components/registry";
-import { editablePage } from "@/page-builder/page-builder";
+import { editablePage, placedComponents } from "@/page-builder/page-builder";
 import { contentsBySlot, pageTree } from "@/components/page-tree";
 import type { ComponentDefinition } from "@/components/definition";
 
@@ -105,21 +105,17 @@ export default async function PageBuilder({ params, searchParams }: Props) {
   const notice = (Object.keys(NOTICES) as (keyof typeof NOTICES)[]).find((key) => query[key]);
   const base = adminPath(slug, `/pages/${page.id}`);
   const status = !page.isPublished ? "unpublished" : page.hasDraft ? "changed" : "published";
-  const positions = new Map(draft.components.map((c, i) => [c.id, i]));
-  const tree = pageTree(
-    draft.components.map((c) => ({
-      type: c.type,
-      parent: c.parent ? (positions.get(c.parent) ?? null) : null,
-      slot: c.slot,
-    })),
-    componentRegistry,
-  );
+  const tree = pageTree(placedComponents(draft), componentRegistry);
   const offered = componentRegistry.offeredOn(page.detailOf);
   const present = new Set(draft.components.map((c) => c.type));
   const offeredAtTop = offered.filter((d) => !d.frame || (page.isFrame && !present.has(d.type)));
 
-  /** One Component's card: its settings, its contents if it is a layout Component, and its move and remove buttons. */
-  function renderCard(index: number, number: string, siblings: number, at: number): React.ReactNode {
+  /**
+   * One Component's card: its settings, its contents if it is a layout
+   * Component, and its move and remove buttons. `number` is its place, such as
+   * "2.1.3"; `position` its place among `siblings`; `level` its heading level.
+   */
+  function renderCard(index: number, number: string, siblings: number, position: number, level: 2 | 4 | 6): React.ReactNode {
     const placed = draft.components[index];
     const definition = componentRegistry.get(placed.type);
     const label = `${number}. ${definition?.name ?? placed.type}`;
@@ -129,12 +125,14 @@ export default async function PageBuilder({ params, searchParams }: Props) {
     const parsed = definition?.schema.safeParse(placed.props);
     const slotCount = container ? container.slots(parsed?.success ? parsed.data : definition.defaults) : 0;
     const fixed = definition?.frame === "fixed";
+    // Headings nest: this card's title, then each slot's name, then the cards in it.
+    const Slot = `h${level + 1}` as "h3" | "h5";
     const offeredInside = container
       ? offered.filter((d) => !d.frame && (!d.container || (container.holdsLayouts && !d.container.holdsLayouts)))
       : [];
     return (
       <li key={placed.id} id={`c-${placed.id}`} tabIndex={-1}>
-        <SectionCard title={label}>
+        <SectionCard title={label} level={level}>
           {fixed ? (
             <p className="text-sm text-muted-foreground">
               Each Page&apos;s own Components show here. Move it to put Components above or below them.
@@ -162,11 +160,11 @@ export default async function PageBuilder({ params, searchParams }: Props) {
                 const prefix = slotCount > 1 ? `${number}.${slot + 1}.` : `${number}.`;
                 return (
                   <div key={slot} className="grid gap-3 border-l-2 border-border pl-4">
-                    <h3 className="text-sm font-semibold">{slotCount > 1 ? `Column ${slot + 1}` : "Inside this section"}</h3>
+                    <Slot className="text-sm font-semibold">{slotCount > 1 ? `Column ${slot + 1}` : "Inside this section"}</Slot>
                     {items.length === 0 ? (
                       <p className="text-sm text-muted-foreground">Empty.</p>
                     ) : (
-                      <ol className="grid gap-4">{items.map((i, j) => renderCard(i, `${prefix}${j + 1}`, items.length, j))}</ol>
+                      <ol className="grid gap-4">{items.map((i, j) => renderCard(i, `${prefix}${j + 1}`, items.length, j, (level + 2) as 4 | 6))}</ol>
                     )}
                     <AddComponentForm
                       action={`${base}/components`}
@@ -182,13 +180,13 @@ export default async function PageBuilder({ params, searchParams }: Props) {
           <div className="flex flex-wrap gap-2">
             <form method="post" action={`${componentBase}/move`}>
               <input type="hidden" name="direction" value="up" />
-              <Button type="submit" variant="outline" size="sm" disabled={at === 0}>
+              <Button type="submit" variant="outline" size="sm" disabled={position === 0}>
                 Move up<span className="sr-only">{`: ${label}`}</span>
               </Button>
             </form>
             <form method="post" action={`${componentBase}/move`}>
               <input type="hidden" name="direction" value="down" />
-              <Button type="submit" variant="outline" size="sm" disabled={at === siblings - 1}>
+              <Button type="submit" variant="outline" size="sm" disabled={position === siblings - 1}>
                 Move down<span className="sr-only">{`: ${label}`}</span>
               </Button>
             </form>
@@ -325,7 +323,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
           {draft.components.length === 0 ? (
             <p className="text-sm text-muted-foreground">This Page has no Components yet. Add one below.</p>
           ) : (
-            <ol className="grid gap-4">{tree.roots.map((i, at) => renderCard(i, `${at + 1}`, tree.roots.length, at))}</ol>
+            <ol className="grid gap-4">{tree.roots.map((i, at) => renderCard(i, `${at + 1}`, tree.roots.length, at, 2))}</ol>
           )}
           <AddComponentForm action={`${base}/components`} id="add-component" label="Add a Component" types={offeredAtTop} />
         </section>

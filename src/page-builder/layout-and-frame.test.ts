@@ -76,7 +76,7 @@ describe("layout Components", () => {
     await expect(addComponent(db, owner, page.id, "section", { into: { parent: section, slot: 0 } })).rejects.toMatchObject({ code: "layout-not-allowed-here" });
     await expect(addComponent(db, owner, page.id, "columns", { into: { parent: columns, slot: 0 } })).rejects.toMatchObject({ code: "layout-not-allowed-here" });
     await expect(addComponent(db, owner, page.id, "section", { into: { parent: columns, slot: 1 } })).rejects.toMatchObject({ code: "layout-not-allowed-here" });
-    await expect(addComponent(db, owner, page.id, "image", { into: { parent: columns, slot: 2 } })).rejects.toMatchObject({ code: "component-not-found" });
+    await expect(addComponent(db, owner, page.id, "image", { into: { parent: columns, slot: 2 } })).rejects.toMatchObject({ code: "slot-not-found" });
     await expect(addComponent(db, owner, page.id, "image", { into: { parent: "nope", slot: 0 } })).rejects.toMatchObject({ code: "component-not-found" });
     expect(await types(owner, page.id)).toEqual(["rich-text", "section", "columns"]);
   });
@@ -120,6 +120,16 @@ describe("layout Components", () => {
 
     const { draft } = await editablePage(db, owner, page.id);
     expect(draft.components[1]).toMatchObject({ type: "rich-text", slot: 2 });
+
+    // It moves among what shows in the last column, and takes that column as its own.
+    const button = await addComponent(db, owner, page.id, "button", { into: { parent: columns, slot: 1 } });
+    await moveComponent(db, owner, page.id, button, "down");
+    const moved = (await editablePage(db, owner, page.id)).draft.components;
+    expect(moved.map((c) => [c.type, c.slot])).toEqual([
+      ["columns", undefined],
+      ["rich-text", 1],
+      ["button", 1],
+    ]);
   });
 });
 
@@ -161,13 +171,14 @@ describe("the Site frame", () => {
     await addComponent(db, owner, frame.id, "social-icons", { into: { parent: section, slot: 0 } });
   });
 
-  it("has no address or search settings, and keeps its Page content when its changes are discarded", async () => {
+  it("has no address or search settings, and starts again when its changes are discarded before publishing", async () => {
     const { owner, site } = await givenPage();
     const frame = await openSiteFrame(db, owner, site.id);
     await expect(updatePageSettings(db, owner, frame.id, { title: "X", slug: "x", seoTitle: "", seoDescription: "" })).rejects.toMatchObject({
       code: "frame-has-no-settings",
     });
+    await addComponent(db, owner, frame.id, "announcement-bar");
     await discardDraft(db, owner, frame.id);
-    expect(await types(owner, frame.id)).toEqual(["page-content"]);
+    expect(await types(owner, frame.id)).toEqual(["header", "page-content", "footer"]);
   });
 });

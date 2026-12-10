@@ -59,3 +59,27 @@ export function contentsBySlot(tree: PageTree, index: number, count: number): nu
   for (const [slot, items] of saved) slots[Math.min(slot, slots.length - 1)].push(...items);
   return slots;
 }
+
+/**
+ * Where a Component shows, as the Page renders it: the Components beside it
+ * in order (itself included), and the layout Component and slot holding them
+ * (null on the Page itself). A slot past a layout Component's last counts as
+ * its last, as when shown.
+ */
+export function placeOf(
+  components: (Placed & { props: unknown })[],
+  registry: ComponentRegistry,
+  index: number,
+): { siblings: number[]; parent: number | null; slot: number } {
+  const tree = pageTree(components, registry);
+  if (tree.roots.includes(index)) return { siblings: tree.roots, parent: null, slot: 0 };
+  for (const parent of tree.children.keys()) {
+    const definition = registry.get(components[parent].type)!;
+    const parsed = definition.schema.safeParse(components[parent].props);
+    const count = parsed.success ? definition.container!.slots(parsed.data) : 1;
+    const slots = contentsBySlot(tree, parent, count);
+    const slot = slots.findIndex((items) => items.includes(index));
+    if (slot >= 0) return { siblings: slots[slot], parent, slot };
+  }
+  return { siblings: [index], parent: null, slot: 0 };
+}

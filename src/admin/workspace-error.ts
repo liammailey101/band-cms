@@ -47,6 +47,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "component-once": "The Site frame already has that Component. Each Site has only one.",
   "component-not-a-layout": "Only layout Components (sections and columns) can hold other Components.",
   "layout-not-allowed-here": "A section can hold columns, but columns can't hold sections or other columns.",
+  "slot-not-found": "That column is no longer there. Check the layout Component's settings, then try again.",
   "page-full": "This Page has as many Components as it can hold. Remove one before adding another.",
   "frame-has-no-settings": "The Site frame has no address or search settings: each Page keeps its own.",
   "content-type-unknown": "That kind of Content can't have a Detail layout.",

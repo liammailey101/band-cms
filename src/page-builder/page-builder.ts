@@ -7,7 +7,7 @@ import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { ComponentDefinition } from "../components/definition";
-import { PAGE_CONTENT_TYPE } from "../components/page-tree";
+import { PAGE_CONTENT_TYPE, placeOf } from "../components/page-tree";
 import { componentRegistry, type ComponentRegistry } from "../components/registry";
 import { mediaIdsOf } from "../components/registry";
 import { settingsFromForm } from "../components/settings";
@@ -176,12 +176,7 @@ export async function openSiteFrame(db: Db, actor: Actor, siteId: string, option
   const registry = options.registry ?? componentRegistry;
   const [existing] = await db.select({ id: pages.id }).from(pages).where(and(eq(pages.siteId, siteId), eq(pages.isFrame, true)));
   if (existing) return existing;
-  const components = FRAME_START.map((type) => {
-    const definition = registry.get(type);
-    if (!definition) throw new Error(`Site frame Component "${type}" is not in the library`);
-    return { id: randomUUID(), type, props: structuredClone(definition.defaults) };
-  });
-  const draft: PageDraft = { path: FRAME_PATH, title: "Site frame", seoTitle: null, seoDescription: null, components };
+  const draft: PageDraft = { path: FRAME_PATH, title: "Site frame", seoTitle: null, seoDescription: null, components: frameStart(registry) };
   const [created] = await db
     .insert(pages)
     .values({ siteId, path: FRAME_PATH, title: draft.title, isFrame: true, draft })
@@ -194,6 +189,14 @@ export async function openSiteFrame(db: Db, actor: Actor, siteId: string, option
   }
   log.info("page.created", { artistId: site.artistId, siteId, pageId: created.id, frame: true });
   return created;
+}
+
+function frameStart(registry: ComponentRegistry) {
+  return FRAME_START.map((type) => {
+    const definition = registry.get(type);
+    if (!definition) throw new Error(`Site frame Component "${type}" is not in the library`);
+    return { id: randomUUID(), type, props: structuredClone(definition.defaults) };
+  });
 }
 
 /** A Page as its editor sees it: the Draft if there is one, else the live Page. */
@@ -218,18 +221,16 @@ export async function loadPreviewPage(db: Db, actor: Actor, pageId: string): Pro
 }
 
 function asPage(draft: PageDraft): PublishedPage {
+  return { title: draft.title, seoTitle: draft.seoTitle, seoDescription: draft.seoDescription, components: placedComponents(draft) };
+}
+
+/** The Draft's Components as a Page holds them: each naming its parent by place in the list, not by id. */
+export function placedComponents(draft: PageDraft) {
   const positions = new Map(draft.components.map((c, i) => [c.id, i]));
-  return {
-    title: draft.title,
-    seoTitle: draft.seoTitle,
-    seoDescription: draft.seoDescription,
-    components: draft.components.map(({ type, props, parent, slot }) => ({
-      type,
-      props,
-      parent: parent ? (positions.get(parent) ?? null) : null,
-      slot: slot ?? 0,
-    })),
-  };
+  return draft.components.map(({ type, props, parent, slot }) => {
+    const at = parent ? positions.get(parent) : undefined;
+    return { type, props, parent: at ?? null, slot: at === undefined ? 0 : (slot ?? 0) };
+  });
 }
 
 export async function updatePageSettings(
@@ -308,7 +309,7 @@ function requireRoomInside(draft: PageDraft, into: { parent: string; slot: numbe
   }
   const parsed = holderDefinition.schema.safeParse(holder.props);
   const slots = parsed.success ? container.slots(parsed.data) : 1;
-  if (!Number.isInteger(into.slot) || into.slot < 0 || into.slot >= slots) throw new WorkspaceError("component-not-found");
+  if (!Number.isInteger(into.slot) || into.slot < 0 || into.slot >= slots) throw new WorkspaceError("slot-not-found");
 }
 
 /** Save one Component's settings from its settings form, validated against its schema. */
@@ -337,15 +338,25 @@ export async function updateComponent(
 export async function moveComponent(db: Db, actor: Actor, pageId: string, componentId: string, direction: "up" | "down") {
   await changeDraft(db, actor, pageId, "component_moved", async (draft, { logFields }) => {
     Object.assign(logFields, { componentId, type: findComponent(draft, componentId).type, direction });
-    // A Component moves among its siblings: those on the Page itself, or in the same slot of the same layout Component.
-    const components = [...draft.components];
+    // A Component moves among those beside it as the Page shows them: on the Page itself, or in the same slot of a layout Component.
+    const components = draft.components;
     const from = components.findIndex((c) => c.id === componentId);
-    const siblings = components.flatMap((c, i) => (sameSlot(c, components[from]) ? [i] : []));
+    const { siblings, parent, slot } = placeOf(placedComponents(draft), componentRegistry, from);
     const at = siblings.indexOf(from);
     const to = siblings[direction === "up" ? at - 1 : at + 1];
     if (to === undefined) return draft;
-    [components[from], components[to]] = [components[to], components[from]];
-    return { ...draft, components };
+    // Both keep the place they show in (such as the last column, for one saved in a column since removed).
+    const place = (c: DraftComponent): DraftComponent => {
+      const { parent: _parent, slot: _slot, ...rest } = c;
+      return parent === null ? rest : { ...rest, parent: components[parent].id, slot };
+    };
+    // Swap the two as shown, then lay all of them back into the list positions they held between them.
+    const order = [...siblings];
+    [order[at], order[siblings.indexOf(to)]] = [to, from];
+    const spots = [...siblings].sort((x, y) => x - y);
+    const moved = [...components];
+    order.forEach((original, k) => (moved[spots[k]] = place(components[original])));
+    return { ...draft, components: moved };
   });
 }
 
@@ -397,16 +408,8 @@ export async function publishPage(db: Db, actor: Actor, pageId: string, options:
       .where(eq(pages.id, pageId));
     await tx.delete(componentInstances).where(eq(componentInstances.pageId, pageId));
     if (draft.components.length > 0) {
-      const positions = new Map(draft.components.map((c, i) => [c.id, i]));
       await tx.insert(componentInstances).values(
-        draft.components.map((c, position) => ({
-          pageId,
-          position,
-          type: c.type,
-          props: c.props,
-          parentPosition: c.parent ? (positions.get(c.parent) ?? null) : null,
-          slot: c.parent ? (c.slot ?? 0) : 0,
-        })),
+        placedComponents(draft).map((c, position) => ({ pageId, position, type: c.type, props: c.props, parentPosition: c.parent, slot: c.slot })),
       );
     }
     await tx.delete(previewLinks).where(eq(previewLinks.pageId, pageId));
@@ -423,15 +426,16 @@ export async function publishPage(db: Db, actor: Actor, pageId: string, options:
 
 /**
  * Throw away unpublished changes, and stop the Page's preview links showing
- * them. A Page never published keeps an empty Draft, so it stays editable.
+ * them. A Page never published keeps an empty Draft, so it stays editable
+ * (a Site frame, its starting header, Page content and footer).
  */
 export async function discardDraft(db: Db, actor: Actor, pageId: string) {
   const { row, site } = await pageForDesign(db, actor, pageId);
   if (!row.draft) return;
-  // A Site frame never published keeps its page-content, which it always holds.
+  // A Site frame never published goes back to how it starts.
   const reset = row.publishedAt
     ? null
-    : ({ ...row.draft, components: row.draft.components.filter((c) => c.type === PAGE_CONTENT_TYPE) } satisfies PageDraft);
+    : ({ ...row.draft, components: row.isFrame ? frameStart(componentRegistry) : [] } satisfies PageDraft);
   await db.transaction(async (tx) => {
     await tx.update(pages).set({ draft: reset }).where(eq(pages.id, pageId));
     await tx.delete(previewLinks).where(eq(previewLinks.pageId, pageId));
@@ -595,10 +599,6 @@ async function requireImagesDescribed(tx: Tx, artistId: string, draft: PageDraft
   const ids = mediaIdsOf(draft, registry);
   const used = await loadArtistMedia(tx, artistId, ids);
   if ([...used.values()].some(needsAltText)) throw new WorkspaceError("image-needs-alt");
-}
-
-function sameSlot(a: DraftComponent, b: DraftComponent) {
-  return (a.parent ?? null) === (b.parent ?? null) && (a.parent ? (a.slot ?? 0) === (b.slot ?? 0) : true);
 }
 
 function findComponent(draft: PageDraft, componentId: string) {
