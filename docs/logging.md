@@ -46,7 +46,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `admin.form.handled` | info | `method`, `path`, `status`, `durationMs` | A Staff form was handled (any outcome; `status` 500 when it threw) |
 | `admin.form.refused` | info | `code`, `field` (the form field at fault, when known) | A form was refused with a `WorkspaceError` code (see `src/admin/workspace-error.ts`) |
 | `admin.sign_in.send`, `admin.sign_in.confirm`, `admin.sign_out` | info | `method`, `path`, `status`, `durationMs` | Sign-in and sign-out requests |
-| `admin.download` | info | `method`, `path`, `status`, `durationMs` | A Staff download, such as a Fan list or one Fan's data |
+| `admin.download` | info | `method`, `path`, `status`, `durationMs` | A Staff download, such as a Fan list, one Fan's data or a full Artist export (logged when the download starts; a streamed export logs `artist.exported` when it finishes) |
 | `admin.theme_chosen` | info | `method`, `path`, `status`, `durationMs` | A browser chose the admin's Light, Dark or System theme |
 | `site.fan.sign_in`, `site.fan.confirm`, `site.fan.sign_out`, `site.fan.invite`, `site.fan.story` | info | `method`, `path`, `status`, `durationMs` | A Fan club form on a Site: asking for a sign-in link, using it, signing out, inviting a friend, sending a Fan story |
 | `site.fan_story_photo.not_found` | info | `siteId` (or null), `photoId` | A Site was asked for a Fan story photo that isn't its Artist's, isn't approved, or doesn't exist |
@@ -63,6 +63,10 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `auth.sign_in.failed` | `workspaceSlug`, `reason` (`unknown-link`, `link-used-or-expired`) |
 | `auth.signed_out` | `staffId` |
 | `artist.created`, `artist.renamed`, `artist.removed` | `workspaceId`, `artistId` |
+| `artist.exported` | `artistId`, `staffId`, `mediaFiles`, `missingFiles` (media rows whose file was not in storage; listed in the archive's missing-files.json), `durationMs`. Logged once the whole archive has been sent. |
+| `artist.export.stopped` | `artistId`, `staffId`, `mediaFiles`, `filesWritten`, `durationMs`: the download was closed part way (cancelled by the browser), so the export stopped. Not a fault. |
+| `artist.export.file_missing` (warn) | `artistId`, `mediaId`: a media file listed for the Artist was not in storage, so the export left it out. |
+| `artist.export.failed` (error) | `artistId`, `staffId`, `mediaFiles`, `filesWritten`, `mediaId` (the file being read, or null), `durationMs`, `error`: the archive stopped part way; the download ends early and is not a valid .zip. |
 | `artist.contributor_settings_changed` | `workspaceId`, `artistId`, `enabled` (Artist contributors allowed), `approval` (their Drafts need Approval) |
 | `site.created` | `workspaceId`, `artistId`, `siteId`, `subdomain` |
 | `staff.invited` | `workspaceId`, `staffId`, `roles` (Artist id → role) |

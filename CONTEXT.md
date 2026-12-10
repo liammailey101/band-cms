@@ -33,6 +33,10 @@ Staff who add and change Content for the Artists they are assigned.
 A member of the Artist given a login to edit that Artist's Content, but not its Pages or Theme. Off unless the Workspace turns it on for that Artist. While their Drafts need Approval they submit rather than publish, and cannot change what goes live on save (Artist profile, Line-up, press quotes).
 _Avoid_: Band user, artist login
 
+**Artist export**:
+Everything an Artist takes with it when it leaves its management company: all its Content as JSON plus the original of every media file, in one .zip archive a Workspace owner downloads. Not its Pages, Theme or Fans.
+_Avoid_: Backup, data dump
+
 **Line-up member**:
 A person in an Artist's line-up, shown on its Sites with name, role, photo and bio, in an order Editors choose. Current or past. Content, not a login. Live as soon as saved (no Draft).
 _Avoid_: Member, band member
