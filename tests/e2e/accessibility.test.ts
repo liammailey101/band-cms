@@ -240,7 +240,7 @@ beforeAll(async () => {
   await addTo("search-box", { resultsPage: "/search", label: "Search this site" });
   await addTo("site-search", { heading: "Search", pageSize: "10", aboutPage: "/about" });
   await addTo("fan-club", { heading: "Join the fan club", intro: "Presale codes first.", optInLabel: "Email me news" });
-  for (const type of ["membership-card", "presale-codes", "fan-invite"]) await addTo(type, {});
+  for (const type of ["membership-card", "presale-codes", "fan-invite", "fan-stories"]) await addTo(type, {});
   // The Site frame's Draft (never published here, so other tests' Sites are unchanged) and its preview.
   const frame = await send(adminHost, `/midnight-mango${sitePath}/frame`, { method: "POST", cookie: ownerCookie });
   framePath = (frame.headers.location as string).replace("/midnight-mango", "");
@@ -617,6 +617,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Media library", () => `/midnight-mango/artists/${undertonesId}/media`, true],
     ["Fans", () => `/midnight-mango/artists/${undertonesId}/fans`, true],
     ["Presale codes", () => `/midnight-mango/artists/${undertonesId}/presale-codes`, true],
+    ["Fan stories", () => `/midnight-mango/artists/${undertonesId}/fan-stories`, true],
     ["Add a presale code", () => `/midnight-mango/artists/${undertonesId}/presale-codes/new`, true],
     ["Media item", () => `/midnight-mango${mediaItemPath}`, true],
     ["Delete media", () => `/midnight-mango${mediaItemPath}/delete`, true],
@@ -673,7 +674,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await expect.poll(() => focused.textContent()).toBe("Skip to main content");
     expect(await focused.isVisible()).toBe(true);
     await page.keyboard.press("Enter");
-    expect(page.url()).toMatch(/#main$/);
+    await expect.poll(() => page.url()).toMatch(/#main$/);
     await page.close();
   });
 });

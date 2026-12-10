@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import sharp from "sharp";
 import type { Db } from "../db/client";
 import { artists, componentInstances, media, newsPosts, pages, photoGalleries, releases, sites, videoGalleries, artistProfiles, lineupMembers, type ContentType, type MediaKind } from "../db/schema";
 import { accessToArtist, requireOnArtist, roleAllows, type Actor } from "../admin/permissions";
@@ -9,6 +8,7 @@ import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { containing } from "../db/like";
 import { log } from "../observability/log";
+import { storeImageVariants } from "./image-variants";
 import { inspectUpload } from "./inspect";
 import { mediaKeys, mediaStorage, type MediaStorage } from "./storage";
 
@@ -21,15 +21,6 @@ import { mediaKeys, mediaStorage, type MediaStorage } from "./storage";
 
 type Options = { storage?: MediaStorage };
 export type MediaItem = typeof media.$inferSelect;
-
-/** Widths images are resized to, as well as their own width when smaller than the largest. */
-export const MEDIA_VARIANT_WIDTHS = [320, 640, 1024, 1600, 2400] as const;
-const MAX_VARIANT_WIDTH = MEDIA_VARIANT_WIDTHS[MEDIA_VARIANT_WIDTHS.length - 1];
-
-/** The widths an image of this width is stored at: every standard width below it, and its own up to the largest. */
-export function imageVariantWidths(width: number): number[] {
-  return [...MEDIA_VARIANT_WIDTHS.filter((w) => w < width), ...(width <= MAX_VARIANT_WIDTH ? [width] : [])];
-}
 
 /** Upload limits in bytes: images are resized, so a large one is wasted; videos may be long. */
 export const MEDIA_SIZE_LIMITS: Record<MediaKind, number> = {
@@ -58,20 +49,7 @@ export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, f
   await storage.put(mediaKeys.original(artistId, id), bytes);
   try {
     if (inspected.kind === "image") {
-      const width = inspected.width!;
-      variants = imageVariantWidths(width);
-      for (const variant of variants) {
-        // rotate() applies the EXIF orientation; WebP output keeps no metadata (EXIF, GPS) unless asked.
-        const resized = await sharp(bytes)
-          .rotate()
-          .resize({ width: variant, withoutEnlargement: true })
-          .webp({ quality: 80 })
-          .toBuffer()
-          .catch(() => {
-            throw new WorkspaceError("media-unsupported", "file");
-          });
-        await storage.put(mediaKeys.variant(artistId, id, variant), new Uint8Array(resized));
-      }
+      variants = await storeImageVariants(storage, artistId, id, bytes, inspected.width!, () => new WorkspaceError("media-unsupported", "file"));
     }
     const [item] = await db
       .insert(media)

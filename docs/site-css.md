@@ -156,6 +156,25 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-fan-invite__error` | Invite a friend: the message when the address isn't right |
 | `.c-fan-invite__input` | Invite a friend: the email box |
 | `.c-fan-invite__button` | Invite a friend: the Send invitation button |
+| `.c-fan-stories` | Fan stories: the whole list and form |
+| `.c-fan-stories__heading` | Fan stories: its heading |
+| `.c-fan-stories__empty` | Fan stories: the message when there are none yet |
+| `.c-fan-stories__list` | Fan stories: the list of stories |
+| `.c-fan-stories__story` | Fan stories: one story |
+| `.c-fan-stories__title` | Fan stories: a story's title |
+| `.c-fan-stories__meta` | Fan stories: who wrote it, its gig and date |
+| `.c-fan-stories__body` | Fan stories: a paragraph of a story |
+| `.c-fan-stories__photos` | Fan stories: a story's photos |
+| `.c-fan-stories__photo` | Fan stories: one photo |
+| `.c-fan-stories__sign-in` | Fan stories: the sign-in link signed-out visitors see instead of the form |
+| `.c-fan-stories__form` | Fan stories: the form to send a story |
+| `.c-fan-stories__form-heading` | Fan stories: the form's heading |
+| `.c-fan-stories__notice` | Fan stories: the message after sending |
+| `.c-fan-stories__error` | Fan stories: the message when something in the form isn't right |
+| `.c-fan-stories__label` | Fan stories: a form label |
+| `.c-fan-stories__input` | Fan stories: a form box (text, story, gig, photo description) |
+| `.c-fan-stories__photo-field` | Fan stories: one photo's file and description in the form |
+| `.c-fan-stories__button` | Fan stories: the Send story button |
 | `.c-rich-text` | Rich text: the whole block of text |
 | `.c-rich-text :is(h1, h2, h3, h4, h5, h6)` | Rich text: its headings |
 | `.c-rich-text p` | Rich text: its paragraphs |

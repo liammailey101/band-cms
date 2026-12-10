@@ -7,13 +7,12 @@ import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
 import { setStaffRoles } from "../admin/staff";
+import { imageVariantWidths, MEDIA_VARIANT_WIDTHS } from "./image-variants";
 import { addComponent, createPage, editablePage, publishPage, updateComponent } from "../page-builder/page-builder";
 import {
   deleteMedia,
-  imageVariantWidths,
   listMedia,
   loadArtistMedia,
-  MEDIA_VARIANT_WIDTHS,
   mediaWithUsage,
   readMediaFile,
   updateMedia,

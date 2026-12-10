@@ -66,6 +66,10 @@ A Fan's number in their Artist's Fan club, given in the order Fans join (from 1;
 A code Staff give an Artist's Fans for early tickets. Only signed-in Fans of that Artist see it, on any of its Sites, until its last day.
 _Avoid_: Discount code, voucher
 
+**Fan story**:
+A story a signed-in Fan sends from an Artist's Site, with up to four photos (each described for screen readers) and optionally the Gig it is about. It shows on the Artist's Sites only once an owner or Editor approves it, and they can decline it or take it down later.
+_Avoid_: Memory, testimonial, post
+
 **Fan invitation**:
 A Fan's email to a friend with a link to join the Artist's Fan club. The friend, once joined with that address, is recorded as invited by that Fan. The email never names the Fan who sent it, and an address gets at most one a week per Fan club.
 
@@ -152,7 +156,7 @@ _Avoid_: Route, permalink
 Content or a Page change saved but not visible on any Site.
 
 **Approval**:
-A Staff decision that lets a Draft from an Artist contributor (or a Fan story) go live. Whether contributors need it is set per Artist (on by default). Owners and the Artist's Editors approve or send back, with a note, from the Approval queue.
+A Staff decision that lets a Draft from an Artist contributor (or a Fan story) go live. Whether contributors need it is set per Artist (on by default). Owners and the Artist's Editors approve or send back, with a note, from the Approval queue; Fan stories there are approved or declined (Fans get no note).
 _Avoid_: Moderation, review
 
 ### Shop

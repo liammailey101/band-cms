@@ -38,6 +38,8 @@ export async function send(
         headers: {
           host,
           ...(contentType ? { "content-type": contentType } : {}),
+          // As browsers do for forms; the app refuses uploads of unstated size.
+          ...(body !== undefined ? { "content-length": String(Buffer.byteLength(body)) } : {}),
           ...(options.cookie ? { cookie: options.cookie } : {}),
           ...(options.origin ? { origin: options.origin } : {}),
           ...options.headers,

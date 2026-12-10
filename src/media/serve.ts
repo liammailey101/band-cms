@@ -40,3 +40,21 @@ export function mediaResponse(
   headers.set("content-length", String(bytes.length));
   return new Response(Buffer.from(bytes), { status: 200, headers });
 }
+
+/**
+ * The HTTP response for one resized WebP copy of an image that isn't a media
+ * library item, such as a Fan story photo. `revalidate`: browsers check back
+ * every time, for images that can be taken down at any moment.
+ */
+export function imageResponse(bytes: Uint8Array, options: { cache: "public" | "revalidate" }) {
+  return new Response(Buffer.from(bytes), {
+    status: 200,
+    headers: {
+      "content-type": "image/webp",
+      "content-length": String(bytes.length),
+      "cache-control": options.cache === "public" ? "public, max-age=86400" : "private, no-cache",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; sandbox",
+    },
+  });
+}

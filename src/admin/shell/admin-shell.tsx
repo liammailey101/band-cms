@@ -5,6 +5,7 @@ import {
   FilmIcon,
   HeartIcon,
   KeyRoundIcon,
+  MessageSquareQuoteIcon,
   FilesIcon,
   ImageIcon,
   ImagesIcon,
@@ -43,6 +44,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   press: QuoteIcon,
   fans: HeartIcon,
   presale: KeyRoundIcon,
+  stories: MessageSquareQuoteIcon,
   approvals: CircleCheckIcon,
   staff: UserCogIcon,
 };
