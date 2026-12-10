@@ -25,6 +25,8 @@ jobs:
       DATABASE_URL: postgres://bandcms:bandcms@localhost:5432/bandcms
       TEST_DATABASE_URL: postgres://bandcms:bandcms@localhost:5432/bandcms_test
       PLATFORM_DOMAIN: bandcms.localhost
+      # The app writes sign-in emails here; the end-to-end tests read links from it.
+      EMAIL_OUTBOX_DIR: ${{ github.workspace }}/.outbox
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -1,0 +1,147 @@
+import { createHash, randomBytes } from "node:crypto";
+import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import type { Db } from "../db/client";
+import { artists, signInLinks, staff, staffSessions, workspaces } from "../db/schema";
+import type { Mailer } from "../email/mailer";
+import { adminPath } from "./paths";
+
+/** How long an emailed sign-in link works for. */
+export const SIGN_IN_LINK_LIFETIME_MS = 15 * 60 * 1000;
+/** How long Staff stay signed in after using a link. */
+export const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
+
+export async function findWorkspaceBySlug(db: Db, slug: string) {
+  const [workspace] = await db.select().from(workspaces).where(eq(workspaces.slug, slug));
+  return workspace ?? null;
+}
+
+/**
+ * Email a single-use sign-in link to the Staff account with this address in
+ * this Workspace. Sends nothing, and says nothing different, when there is no
+ * such account, so the sign-in form never reveals who has one.
+ */
+export async function requestSignInLink(
+  db: Db,
+  mailer: Mailer,
+  input: { workspaceSlug: string; email: string; adminOrigin: string; now?: Date },
+) {
+  const now = input.now ?? new Date();
+  const [found] = await db
+    .select({ staffId: staff.id, email: staff.email, workspaceName: workspaces.name })
+    .from(staff)
+    .innerJoin(workspaces, eq(staff.workspaceId, workspaces.id))
+    .where(
+      and(eq(workspaces.slug, input.workspaceSlug), eq(staff.email, normaliseEmail(input.email))),
+    );
+  if (!found) return;
+
+  const token = newToken();
+  await db.insert(signInLinks).values({
+    staffId: found.staffId,
+    tokenHash: hashToken(token),
+    expiresAt: new Date(now.getTime() + SIGN_IN_LINK_LIFETIME_MS),
+  });
+  const link = `${input.adminOrigin}${adminPath(input.workspaceSlug, "/sign-in/verify")}?token=${token}`;
+  await mailer.send({ to: found.email, workspaceName: found.workspaceName, link });
+}
+
+/**
+ * Use a sign-in link at a Workspace's sign-in address. Returns a new session,
+ * or null when the link is unknown, expired, already used or belongs to
+ * another Workspace.
+ */
+export async function redeemSignInLink(
+  db: Db,
+  input: { workspaceSlug: string; token: string; now?: Date },
+) {
+  const now = input.now ?? new Date();
+  if (!input.token) return null;
+
+  return db.transaction(async (tx) => {
+    const [link] = await tx
+      .select({ id: signInLinks.id, staffId: signInLinks.staffId })
+      .from(signInLinks)
+      .innerJoin(staff, eq(signInLinks.staffId, staff.id))
+      .innerJoin(workspaces, eq(staff.workspaceId, workspaces.id))
+      .where(
+        and(
+          eq(signInLinks.tokenHash, hashToken(input.token)),
+          eq(workspaces.slug, input.workspaceSlug),
+        ),
+      );
+    if (!link) return null;
+
+    // Claim the link in one statement so two simultaneous uses cannot both win.
+    const claimed = await tx
+      .update(signInLinks)
+      .set({ usedAt: now })
+      .where(
+        and(
+          eq(signInLinks.id, link.id),
+          isNull(signInLinks.usedAt),
+          gt(signInLinks.expiresAt, now),
+        ),
+      )
+      .returning({ id: signInLinks.id });
+    if (claimed.length === 0) return null;
+
+    const sessionToken = newToken();
+    const expiresAt = new Date(now.getTime() + SESSION_LIFETIME_MS);
+    await tx
+      .insert(staffSessions)
+      .values({ staffId: link.staffId, tokenHash: hashToken(sessionToken), expiresAt });
+    return { sessionToken, expiresAt };
+  });
+}
+
+/**
+ * The Staff member a session token signs in, provided the session is live and
+ * belongs to this Workspace. Null otherwise.
+ */
+export async function findSignedInStaff(
+  db: Db,
+  input: { workspaceSlug: string; sessionToken: string; now?: Date },
+) {
+  const now = input.now ?? new Date();
+  if (!input.sessionToken) return null;
+  const [found] = await db
+    .select({ staff, workspace: workspaces })
+    .from(staffSessions)
+    .innerJoin(staff, eq(staffSessions.staffId, staff.id))
+    .innerJoin(workspaces, eq(staff.workspaceId, workspaces.id))
+    .where(
+      and(
+        eq(staffSessions.tokenHash, hashToken(input.sessionToken)),
+        eq(workspaces.slug, input.workspaceSlug),
+        gt(staffSessions.expiresAt, now),
+      ),
+    );
+  return found ?? null;
+}
+
+/** Sign out: the session token stops working. */
+export async function endSession(db: Db, sessionToken: string) {
+  if (!sessionToken) return;
+  await db.delete(staffSessions).where(eq(staffSessions.tokenHash, hashToken(sessionToken)));
+}
+
+/** The Artists of one Workspace, by name: all an admin screen may list. */
+export async function listWorkspaceArtists(db: Db, workspaceId: string) {
+  return db
+    .select({ id: artists.id, name: artists.name })
+    .from(artists)
+    .where(eq(artists.workspaceId, workspaceId))
+    .orderBy(asc(artists.name));
+}
+
+export function normaliseEmail(email: string) {
+  return email.trim().toLowerCase();
+}
+
+function newToken() {
+  return randomBytes(32).toString("base64url");
+}
+
+function hashToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}

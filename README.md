@@ -26,10 +26,19 @@ Needs Node.js 22+ and PostgreSQL 16.
 
 3. Open <http://undertones.bandcms.localhost:3000>. Each Site answers at `<subdomain>.<PLATFORM_DOMAIN>`; any other host gets a not-found page. Chrome, Edge and Firefox send `*.localhost` to your own machine without any hosts-file changes.
 
+## Sign in to the admin
+
+Each Workspace signs in at its own address, `admin.<PLATFORM_DOMAIN>/<workspace>`. Locally, the seeded Workspace owner is `owner@midnightmango.test`:
+
+1. Open <http://admin.bandcms.localhost:3000/midnight-mango/sign-in> and ask for a link for that address.
+2. No email is sent yet: the sign-in link is printed in the terminal running `npm run dev`. Open it and press **Sign in**.
+
+Links work once, for 15 minutes. Sessions last 30 days and belong to one Workspace only.
+
 ## Tests
 
 - `npm test`: unit and integration tests against `TEST_DATABASE_URL` (wiped and rebuilt from the migrations on every run).
-- `npm run test:e2e`: requests against a running app (`npm run build && npm start`) on the seeded database.
+- `npm run test:e2e`: requests against a running app (`npm run build && npm start`) on the seeded database. Start the app and run the tests with the same `EMAIL_OUTBOX_DIR` so the sign-in tests can read their links.
 - `npm run typecheck`
 
 CI (`.github/workflows/ci.yml`) runs all three on every push.

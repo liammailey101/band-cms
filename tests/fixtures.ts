@@ -1,9 +1,11 @@
+import { normaliseEmail } from "../src/admin/sign-in";
 import type { Db } from "../src/db/client";
 import {
   artists,
   componentInstances,
   pages,
   sites,
+  staff,
   workspaces,
 } from "../src/db/schema";
 
@@ -20,10 +22,7 @@ export async function givenSite(
   db: Db,
   input: { subdomain: string; name?: string; pages?: PageInput[] },
 ) {
-  const [workspace] = await db
-    .insert(workspaces)
-    .values({ name: "Test Management" })
-    .returning();
+  const workspace = await givenWorkspace(db);
   const [artist] = await db
     .insert(artists)
     .values({ workspaceId: workspace.id, name: "Test Artist" })
@@ -60,4 +59,41 @@ export async function givenSite(
     }
   }
   return site;
+}
+
+let workspaceCount = 0;
+
+/** Insert a Workspace for a test; its slug defaults to a unique one. */
+export async function givenWorkspace(db: Db, input: { name?: string; slug?: string } = {}) {
+  workspaceCount += 1;
+  const [workspace] = await db
+    .insert(workspaces)
+    .values({
+      name: input.name ?? "Test Management",
+      slug: input.slug ?? `test-workspace-${workspaceCount}`,
+    })
+    .returning();
+  return workspace;
+}
+
+/** Insert a Staff account in a Workspace for a test. */
+export async function givenStaff(
+  db: Db,
+  input: { workspaceId: string; email: string; name?: string },
+) {
+  const [person] = await db
+    .insert(staff)
+    .values({
+      workspaceId: input.workspaceId,
+      email: normaliseEmail(input.email),
+      name: input.name ?? "Test Staff",
+    })
+    .returning();
+  return person;
+}
+
+/** Insert an Artist in a Workspace for a test, with no Site. */
+export async function givenArtist(db: Db, input: { workspaceId: string; name: string }) {
+  const [artist] = await db.insert(artists).values(input).returning();
+  return artist;
 }
