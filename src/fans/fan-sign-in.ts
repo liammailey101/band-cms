@@ -1,6 +1,6 @@
-import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { artists, fanSessions, fanSignInLinks, fans } from "../db/schema";
+import { artists, fanInvites, fanSessions, fanSignInLinks, fans } from "../db/schema";
 import type { Mailer } from "../email/mailer";
 import { normaliseEmail } from "../admin/sign-in";
 import { requireOnArtist, type Actor } from "../admin/permissions";
@@ -130,20 +130,7 @@ export async function redeemFanSignInLink(db: Db, input: { site: FanSite; token:
       )
       .returning();
     if (!link) return null;
-    const [fan] = await tx
-      .insert(fans)
-      .values({ artistId: link.artistId, email: link.email, newsletterOptIn: link.optIn, newsletterConsentAt: link.optIn ? now : null, lastSignedInAt: now })
-      .onConflictDoUpdate({
-        target: [fans.artistId, fans.email],
-        set: {
-          lastSignedInAt: now,
-          // Opting in again keeps the first consent date; an unticked box withdraws nothing (withdrawing is a later feature).
-          newsletterOptIn: sql`${fans.newsletterOptIn} or ${link.optIn}`,
-          newsletterConsentAt: sql`coalesce(${fans.newsletterConsentAt}, ${link.optIn ? now : null}::timestamptz)`,
-        },
-      })
-      // xmax is 0 only on a freshly inserted row: a new Fan, not one signing in again.
-      .returning({ id: fans.id, joined: sql<boolean>`(xmax = 0)` });
+    const fan = await joinOrSignIn(tx as unknown as Db, link, now);
     const sessionToken = newToken();
     const expiresAt = new Date(now.getTime() + FAN_SESSION_LIFETIME_MS);
     await tx.insert(fanSessions).values({ fanId: fan.id, tokenHash: hashToken(sessionToken), expiresAt });
@@ -157,11 +144,57 @@ export async function redeemFanSignInLink(db: Db, input: { site: FanSite; token:
   return result;
 }
 
+/**
+ * The Fan for a used link: an existing Fan signing in again, or a new one,
+ * who gets the Artist's next member number and is linked to the Fan who
+ * invited them, if any. Runs inside the link's transaction.
+ */
+async function joinOrSignIn(tx: Db, link: typeof fanSignInLinks.$inferSelect, now: Date): Promise<{ id: string; joined: boolean }> {
+  const [existing] = await tx
+    .update(fans)
+    .set({
+      lastSignedInAt: now,
+      // Opting in again keeps the first consent date; an unticked box withdraws nothing (withdrawing is a later feature).
+      newsletterOptIn: sql`${fans.newsletterOptIn} or ${link.optIn}`,
+      newsletterConsentAt: sql`coalesce(${fans.newsletterConsentAt}, ${link.optIn ? now : null}::timestamptz)`,
+    })
+    .where(and(eq(fans.artistId, link.artistId), eq(fans.email, link.email)))
+    .returning({ id: fans.id });
+  if (existing) return { id: existing.id, joined: false };
+  // The Artist's row is locked until the transaction ends, so two Fans joining at once get different numbers.
+  const [counter] = await tx
+    .update(artists)
+    .set({ lastMemberNumber: sql`${artists.lastMemberNumber} + 1` })
+    .where(eq(artists.id, link.artistId))
+    .returning({ memberNumber: artists.lastMemberNumber });
+  const [invite] = await tx
+    .select({ fanId: fanInvites.fanId })
+    .from(fanInvites)
+    .where(and(eq(fanInvites.artistId, link.artistId), eq(fanInvites.email, link.email)))
+    .orderBy(desc(fanInvites.createdAt))
+    .limit(1);
+  const [fan] = await tx
+    .insert(fans)
+    .values({
+      artistId: link.artistId,
+      email: link.email,
+      memberNumber: counter.memberNumber,
+      invitedByFanId: invite?.fanId ?? null,
+      newsletterOptIn: link.optIn,
+      newsletterConsentAt: link.optIn ? now : null,
+      lastSignedInAt: now,
+    })
+    // The same address joining from two links at once: the other won, so this is a sign-in (its number goes unused).
+    .onConflictDoNothing({ target: [fans.artistId, fans.email] })
+    .returning({ id: fans.id });
+  return fan ? { id: fan.id, joined: true } : joinOrSignIn(tx, link, now);
+}
+
 /** The Fan signed in by this session token, on a Site of their own Artist; null otherwise. */
 export async function findSignedInFan(db: Pick<Db, "select">, input: { artistId: string; sessionToken: string; now?: Date }) {
   if (!input.sessionToken) return null;
   const [found] = await db
-    .select({ id: fans.id, email: fans.email, newsletterOptIn: fans.newsletterOptIn })
+    .select({ id: fans.id, email: fans.email, memberNumber: fans.memberNumber, joinedAt: fans.createdAt, newsletterOptIn: fans.newsletterOptIn })
     .from(fanSessions)
     .innerJoin(fans, eq(fanSessions.fanId, fans.id))
     .where(and(eq(fanSessions.tokenHash, hashToken(input.sessionToken)), eq(fans.artistId, input.artistId), gt(fanSessions.expiresAt, input.now ?? new Date())));
@@ -180,7 +213,7 @@ export async function listFans(db: Db, actor: Actor, artistId: string) {
   await requireOnArtist(db, actor, artistId, "view-fans");
   const [artist] = await db.select({ id: artists.id, name: artists.name }).from(artists).where(eq(artists.id, artistId));
   const rows = await db
-    .select({ id: fans.id, email: fans.email, newsletterOptIn: fans.newsletterOptIn, newsletterConsentAt: fans.newsletterConsentAt, createdAt: fans.createdAt, lastSignedInAt: fans.lastSignedInAt })
+    .select({ id: fans.id, email: fans.email, memberNumber: fans.memberNumber, newsletterOptIn: fans.newsletterOptIn, newsletterConsentAt: fans.newsletterConsentAt, createdAt: fans.createdAt, lastSignedInAt: fans.lastSignedInAt })
     .from(fans)
     .where(eq(fans.artistId, artistId))
     .orderBy(sql`${fans.createdAt} desc`, asc(fans.email));

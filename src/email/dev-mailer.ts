@@ -1,6 +1,6 @@
 import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
-import type { Mailer } from "./mailer";
+import type { Email, Mailer } from "./mailer";
 
 /**
  * Development stand-in for an email service: prints each sign-in link to the
@@ -11,8 +11,7 @@ import type { Mailer } from "./mailer";
 export function devMailer(outboxDir = process.env.EMAIL_OUTBOX_DIR): Mailer {
   return {
     async send(email) {
-      const what = email.kind === "invitation" ? `Invitation from ${email.invitedByName}` : email.kind === "fan-sign-in" ? "Fan sign-in link" : "Sign-in link";
-      const from = email.kind === "fan-sign-in" ? email.artistName : email.workspaceName;
+      const { what, from } = describe(email);
       console.log(`\n[email] ${what} for ${email.to} (${from}):\n  ${email.link}\n`);
       if (outboxDir) {
         await mkdir(outboxDir, { recursive: true });
@@ -20,4 +19,18 @@ export function devMailer(outboxDir = process.env.EMAIL_OUTBOX_DIR): Mailer {
       }
     },
   };
+}
+
+/** What the terminal says an email is, and who it is from. */
+function describe(email: Email): { what: string; from: string } {
+  switch (email.kind) {
+    case "sign-in":
+      return { what: "Sign-in link", from: email.workspaceName };
+    case "invitation":
+      return { what: `Invitation from ${email.invitedByName}`, from: email.workspaceName };
+    case "fan-sign-in":
+      return { what: "Fan sign-in link", from: email.artistName };
+    case "fan-invite":
+      return { what: "Fan club invitation from a friend", from: email.artistName };
+  }
 }

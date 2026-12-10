@@ -47,7 +47,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `admin.form.refused` | info | `code`, `field` (the form field at fault, when known) | A form was refused with a `WorkspaceError` code (see `src/admin/workspace-error.ts`) |
 | `admin.sign_in.send`, `admin.sign_in.confirm`, `admin.sign_out` | info | `method`, `path`, `status`, `durationMs` | Sign-in and sign-out requests |
 | `admin.theme_chosen` | info | `method`, `path`, `status`, `durationMs` | A browser chose the admin's Light, Dark or System theme |
-| `site.fan.sign_in`, `site.fan.confirm`, `site.fan.sign_out` | info | `method`, `path`, `status`, `durationMs` | A Fan club form on a Site: asking for a sign-in link, using it, signing out |
+| `site.fan.sign_in`, `site.fan.confirm`, `site.fan.sign_out`, `site.fan.invite` | info | `method`, `path`, `status`, `durationMs` | A Fan club form on a Site: asking for a sign-in link, using it, signing out, inviting a friend |
 | `request.failed` | error | `method`, `path`, `host`, `routePath`, `routeType`, `error`, plus the Workspace, Artist, Site and Staff the request had reached | Any error no handler caught. In the Edge runtime (none used today) only `error.name` is logged. |
 | `error_tracker.failed` | warn | `error` | Sentry itself threw while reporting |
 | `db.query.slow` | warn | `durationMs`, `sql` (text only, never parameters, first 500 characters) | A query took longer than `SLOW_QUERY_MS` |
@@ -93,6 +93,10 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `fan.sign_in_link.artist_missing` (warn) | `artistId`, `siteId`: the Site's Artist wasn't found |
 | `fan.sign_in.failed` | `artistId`, `siteId`, `reason` (`link-unknown-used-or-expired`) |
 | `fan.signed_out` | `fanId` |
+| `fan.invite.sent` | `artistId`, `siteId`, `fanId` (who invited). Never the friend's address. |
+| `fan.invite.refused` | `artistId`, `siteId`, `fanId`, `reason` (`invalid`, `limit`, `recently-invited`: the address was invited in the last week, so no second email went) |
+| `fan.invite.artist_missing` (warn) | `artistId`, `siteId`, `fanId`: the Site's Artist wasn't found |
+| `presale.code_added`, `presale.code_updated`, `presale.code_deleted` | `artistId`, `presaleCodeId`. Never the code itself. |
 
 Request context fields (request id, Workspace and so on) are added to domain events too.
 

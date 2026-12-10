@@ -2,11 +2,12 @@ import type { SettingsField } from "@/components/definition";
 import type { ArtistProfile, ArtistProfileInput } from "@/content/artist-profile";
 import type { LineupMember, LineupMemberInput } from "@/content/lineup";
 import type { PressQuote, PressQuoteInput } from "@/content/press";
+import type { PresaleCode, PresaleCodeInput } from "@/fans/presale-codes";
 import { textFromBlocks } from "@/components/rich-text-format";
 import { field } from "./request-context";
 
 /**
- * The admin forms for an Artist's profile, Line-up members and press quotes:
+ * The admin forms for an Artist's profile, Line-up members, press quotes and presale codes:
  * their fields (src/admin/components/settings-fields.tsx), the values they
  * start with, and what they post.
  */
@@ -92,4 +93,21 @@ export function pressFormValues(quote: PressQuote | null): Record<string, string
 
 export function pressInput(form: FormData): PressQuoteInput {
   return { outlet: field(form, "outlet"), quote: field(form, "quote"), link: field(form, "link"), date: field(form, "date") };
+}
+
+export const PRESALE_FIELDS: SettingsField[] = [
+  { name: "title", label: "What it's for", kind: "text", hint: "Such as Belfast Ulster Hall presale." },
+  { name: "code", label: "Code", kind: "text", hint: "What Fans type in at the ticket shop." },
+  { name: "details", label: "Details", kind: "textarea", hint: "Optional: when the presale opens, ticket limits and so on." },
+  { name: "link", label: "Ticket link", kind: "url", hint: "Optional: an https address where Fans use the code." },
+  { name: "showUntil", label: "Last day shown", kind: "date", hint: "Optional: Fans stop seeing it after this day." },
+];
+
+export function presaleFormValues(code: PresaleCode | null): Record<string, string> {
+  if (!code) return {};
+  return { title: code.title, code: code.code, details: code.details, link: code.link ?? "", showUntil: code.showUntil ?? "" };
+}
+
+export function presaleInput(form: FormData): PresaleCodeInput {
+  return { title: field(form, "title"), code: field(form, "code"), details: field(form, "details"), link: field(form, "link"), showUntil: field(form, "showUntil") };
 }

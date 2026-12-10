@@ -17,6 +17,7 @@ export type NavIcon =
   | "lineup"
   | "press"
   | "fans"
+  | "presale"
   | "approvals"
   | "staff";
 
@@ -65,6 +66,7 @@ export function adminNav({ path, slug, isOwner, approves, artist }: NavInput): N
       );
     }
     if (roleAllows(artist.access, "view-fans")) draft.push({ group: "Fan club", label: "Fans", href: `${at}/fans`, icon: "fans" });
+    if (roleAllows(artist.access, "manage-presale-codes")) draft.push({ group: "Fan club", label: "Presale codes", href: `${at}/presale-codes`, icon: "presale" });
   }
   if (approves) draft.push({ group: "Workspace", label: "Approvals", href: `${base}/approvals`, icon: "approvals" });
   if (isOwner) draft.push({ group: "Workspace", label: "Staff and roles", href: `${base}/staff`, icon: "staff" });

@@ -1,5 +1,7 @@
+import AxeBuilder from "@axe-core/playwright";
+import { chromium } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { get, platformDomain, send, type HttpResponse } from "./http";
+import { baseUrl, get, platformDomain, send, type HttpResponse } from "./http";
 import { adminHost, latestLinkFor, signInAs } from "./outbox";
 
 /**
@@ -24,7 +26,7 @@ async function givenArtistWithFanClub(name: string, subdomains: string[]) {
   const sitePaths = [...artistPage.matchAll(/href="(\/midnight-mango\/sites\/[0-9a-f-]{36})"/g)].map((m) => m[1]);
   for (const sitePath of new Set(sitePaths)) {
     const builder = (await post(`${sitePath}/pages`, { title: "Fan club", slug: "fan-club" })).headers.location as string;
-    await post(`${builder}/components`, { type: "fan-club" });
+    for (const type of ["fan-club", "membership-card", "presale-codes", "fan-invite"]) await post(`${builder}/components`, { type });
     await post(`${builder}/publish`);
   }
   return artistPath;
@@ -121,6 +123,57 @@ describe("Fan club", () => {
 
     const foreign = await send(main, "/_fans/sign-in", { form: { email: fanEmail }, origin: "https://evil.example" });
     expect(foreign.status).toBe(403);
+  });
+
+  it("shows the member area only to signed-in Fans: membership card, presale codes and inviting a friend", async () => {
+    const code = `PRE${run}`.toUpperCase();
+    const added = await post(`${artistPath}/presale-codes/create`, { title: "Belfast presale", code, details: "Opens Friday", link: "https://tickets.example/belfast", showUntil: "" });
+    expect(added.headers.location).toMatch(/\/presale-codes\/[0-9a-f-]{36}\?added=1$/);
+
+    // Signed out: sign-in links, and no member content anywhere in the page.
+    const signedOut = await get(main, "/fan-club");
+    expect(signedOut.body).toContain("Your membership card shows here once you");
+    expect(signedOut.body).not.toContain(code);
+    expect(signedOut.body).not.toContain('action="/_fans/invite"');
+
+    const fan = await joinOn(main);
+    const signedIn = (await send(main, "/fan-club", { cookie: fan.cookie })).body;
+    expect(signedIn).toContain(code);
+    expect(signedIn).toMatch(/Member number<\/span> <strong>\d+<\/strong>/);
+    // Another Artist's Fan session shows nothing of this one's.
+    expect((await send(other, "/fan-club", { cookie: fan.cookie })).body).not.toContain(code);
+
+    const friend = `friend-${run}@example.com`;
+    const invited = await send(main, "/_fans/invite", { form: { email: friend, returnPath: "/fan-club", invitePage: "/fan-club" }, cookie: fan.cookie, origin: `http://${main}` });
+    expect(invited.headers.location).toBe("/fan-club?invite=sent");
+    const invitation = await latestLinkFor(friend);
+    expect(invitation.pathname).toBe("/fan-club");
+    // Signed out, the invite form does nothing.
+    const anonymous = await send(main, "/_fans/invite", { form: { email: `x-${friend}`, returnPath: "/fan-club" }, origin: `http://${main}` });
+    expect(anonymous.headers.location).toBe("/fan-club");
+  });
+
+  it("meets WCAG 2.2 AA for a signed-in Fan, and reads out the invitation's outcome", async () => {
+    const fan = await joinOn(main);
+    const browser = await chromium.launch({
+      executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
+      args: [`--host-resolver-rules=MAP *.${platformDomain} ${baseUrl.hostname}`],
+    });
+    try {
+      const context = await browser.newContext();
+      const [name, value] = fan.cookie.split("=");
+      await context.addCookies([{ name, value, domain: main, path: "/" }]);
+      const page = await context.newPage();
+      const port = baseUrl.port ? `:${baseUrl.port}` : "";
+      for (const query of ["?invite=sent", "?invite=invalid"]) {
+        await page.goto(`${baseUrl.protocol}//${main}${port}/fan-club${query}`);
+        const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+        expect(results.violations.map((v) => `${v.id} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`), query).toEqual([]);
+        await expect.poll(() => page.evaluate(() => document.activeElement?.className ?? "")).toMatch(/c-fan-invite__(notice|error)/);
+      }
+    } finally {
+      await browser.close();
+    }
   });
 
   it("shows the Fans list only to Staff who may see Fans", async () => {

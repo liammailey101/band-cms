@@ -33,6 +33,9 @@ export type DetailItem = { type: "news"; post: SiteNewsPost } | { type: "gig"; g
   | { type: "photo-gallery"; gallery: SitePhotoGallery }
   | { type: "video-gallery"; gallery: SiteVideoGallery };
 
+/** A Fan signed in to the Artist's Fan club, as Components see them. */
+export type SignedInFan = { id: string; email: string; memberNumber: number; joinedAt: Date };
+
 /**
  * What a Component's `load` gets to fetch its data: the Site being shown and
  * which part of it was asked for. Everything it reads must belong to
@@ -58,7 +61,7 @@ export type ComponentContext = {
   /** Where this Site shows each Content type's items: the URL pattern of its Detail layout, if it has one. */
   detailPatterns: Partial<Record<ContentType, string>>;
   /** The Fan signed in to this Artist's Fan club on this Site, if any (never set in previews). */
-  fan?: { email: string } | null;
+  fan?: SignedInFan | null;
 };
 
 /**
