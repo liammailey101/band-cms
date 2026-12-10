@@ -22,6 +22,13 @@
       "when": 1796862189381,
       "tag": "0002_workspace_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796862597870,
+      "tag": "0003_artist_roles",
+      "breakpoints": true
     }
   ]
 }

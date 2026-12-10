@@ -37,6 +37,8 @@ Links work once, for 15 minutes. Sessions last 30 days and belong to one Workspa
 
 Workspace owners add Artists from the admin home, and give each Artist one or more Sites. A new Site is live straight away at `<address>.<PLATFORM_DOMAIN>` with an empty home Page.
 
+Owners invite Staff from **Staff and roles**, giving each person a role per Artist: Designer (Pages and Theme) or Editor (Content). The invitation email holds a sign-in link that works for 7 days (printed in the terminal locally). Staff see only the Artists they hold a role on, and every action is checked on the server by `src/admin/permissions.ts`.
+
 ## Tests
 
 - `npm test`: unit and integration tests against `TEST_DATABASE_URL` (wiped and rebuilt from the migrations on every run).

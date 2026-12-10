@@ -1,0 +1,175 @@
+import { and, asc, eq, inArray } from "drizzle-orm";
+import type { Db } from "../db/client";
+import { artistRole, artistRoles, artists, staff, type ArtistRole } from "../db/schema";
+import type { Mailer } from "../email/mailer";
+import { createSignInLink, normaliseEmail, signInLinkUrl } from "./sign-in";
+import { isUuid } from "./uuid";
+import { WorkspaceError } from "./workspace-error";
+
+/** How long the sign-in link in an invitation works for. */
+export const INVITATION_LINK_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Roles to set, by Artist id: a role gives or changes it, null takes it away. */
+export type RoleChanges = Record<string, ArtistRole | null>;
+
+export type StaffMember = {
+  id: string;
+  email: string;
+  name: string;
+  isOwner: boolean;
+  roles: { artistId: string; artistName: string; role: ArtistRole }[];
+};
+
+/** Everyone in the Workspace, owners first then by email, each with their roles by Artist name. */
+export async function listStaff(db: Db, workspaceId: string): Promise<StaffMember[]> {
+  const people = await db
+    .select({ id: staff.id, email: staff.email, name: staff.name, isOwner: staff.isOwner })
+    .from(staff)
+    .where(eq(staff.workspaceId, workspaceId))
+    .orderBy(asc(staff.email));
+  if (people.length === 0) return [];
+
+  const roles = await db
+    .select({
+      staffId: artistRoles.staffId,
+      artistId: artistRoles.artistId,
+      artistName: artists.name,
+      role: artistRoles.role,
+    })
+    .from(artistRoles)
+    .innerJoin(artists, eq(artistRoles.artistId, artists.id))
+    .where(inArray(artistRoles.staffId, people.map((p) => p.id)))
+    .orderBy(asc(artists.name));
+
+  return people
+    .map((person) => ({
+      ...person,
+      roles: roles
+        .filter((r) => r.staffId === person.id)
+        .map(({ artistId, artistName, role }) => ({ artistId, artistName, role })),
+    }))
+    .sort((a, b) => Number(b.isOwner) - Number(a.isOwner));
+}
+
+/** One Staff member of the Workspace, or null. */
+export async function findStaffMember(db: Db, workspaceId: string, staffId: string) {
+  if (!isUuid(staffId)) return null;
+  return (await listStaff(db, workspaceId)).find((s) => s.id === staffId) ?? null;
+}
+
+/**
+ * Invite a person into this Workspace: create their Staff account with its
+ * roles, and email them a link that signs them in (ADR 0004: the account is
+ * in this Workspace only, whatever accounts the same email has elsewhere).
+ */
+export async function inviteStaff(
+  db: Db,
+  mailer: Mailer,
+  input: {
+    workspace: { id: string; slug: string; name: string };
+    invitedBy: { name: string };
+    email: string;
+    name: string;
+    roles: RoleChanges;
+    adminOrigin: string;
+    now?: Date;
+  },
+) {
+  const now = input.now ?? new Date();
+  const email = normaliseEmail(input.email);
+  if (!EMAIL_PATTERN.test(email)) throw new WorkspaceError("email-invalid");
+  const name = input.name.trim() || email;
+
+  const token = await db.transaction(async (tx) => {
+    const [person] = await tx
+      .insert(staff)
+      .values({ workspaceId: input.workspace.id, email, name })
+      .onConflictDoNothing({ target: [staff.workspaceId, staff.email] })
+      .returning({ id: staff.id });
+    if (!person) throw new WorkspaceError("already-staff");
+    await applyRoles(tx, input.workspace.id, person.id, input.roles);
+    return createSignInLink(tx, person.id, INVITATION_LINK_LIFETIME_MS, now);
+  });
+
+  await mailer.send({
+    kind: "invitation",
+    to: email,
+    workspaceName: input.workspace.name,
+    invitedByName: input.invitedBy.name,
+    link: signInLinkUrl(input.adminOrigin, input.workspace.slug, token),
+  });
+}
+
+/** Give, change or take away a Staff member's roles on the Artists named. */
+export async function setStaffRoles(db: Db, workspaceId: string, staffId: string, roles: RoleChanges) {
+  await db.transaction(async (tx) => {
+    const person = await staffInWorkspace(tx, workspaceId, staffId);
+    if (person.isOwner) throw new WorkspaceError("owner-needs-no-roles");
+    await applyRoles(tx, workspaceId, staffId, roles);
+  });
+}
+
+/** Remove a Staff account from the Workspace; its sessions end with it. Owners stay. */
+export async function removeStaff(db: Db, workspaceId: string, staffId: string) {
+  await db.transaction(async (tx) => {
+    const person = await staffInWorkspace(tx, workspaceId, staffId);
+    if (person.isOwner) throw new WorkspaceError("owner-cannot-be-removed");
+    await tx.delete(staff).where(eq(staff.id, staffId));
+  });
+}
+
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+async function staffInWorkspace(tx: Tx, workspaceId: string, staffId: string) {
+  if (!isUuid(staffId)) throw new WorkspaceError("staff-not-found");
+  const [person] = await tx
+    .select({ isOwner: staff.isOwner })
+    .from(staff)
+    .where(and(eq(staff.id, staffId), eq(staff.workspaceId, workspaceId)));
+  if (!person) throw new WorkspaceError("staff-not-found");
+  return person;
+}
+
+async function applyRoles(tx: Tx, workspaceId: string, staffId: string, roles: RoleChanges) {
+  const artistIds = Object.keys(roles);
+  if (artistIds.length === 0) return;
+  for (const role of Object.values(roles)) {
+    if (role !== null && !artistRole.enumValues.includes(role)) throw new WorkspaceError("role-invalid");
+  }
+  if (!artistIds.every(isUuid)) throw new WorkspaceError("artist-not-found");
+  const owned = await tx
+    .select({ id: artists.id })
+    .from(artists)
+    .where(and(inArray(artists.id, artistIds), eq(artists.workspaceId, workspaceId)));
+  if (owned.length !== artistIds.length) throw new WorkspaceError("artist-not-found");
+
+  for (const [artistId, role] of Object.entries(roles)) {
+    if (role === null) {
+      await tx
+        .delete(artistRoles)
+        .where(and(eq(artistRoles.staffId, staffId), eq(artistRoles.artistId, artistId)));
+    } else {
+      await tx
+        .insert(artistRoles)
+        .values({ staffId, artistId, role })
+        .onConflictDoUpdate({ target: [artistRoles.staffId, artistRoles.artistId], set: { role } });
+    }
+  }
+}
+
+/** The prefix of a role choice's field name in admin forms: `role:<artistId>`. */
+export const ROLE_FIELD_PREFIX = "role:";
+
+/**
+ * Role choices from a posted form, one `role:<artistId>` field per Artist; an
+ * empty choice takes the role away. Values are checked when applied.
+ */
+export function roleChangesFromForm(form: FormData): RoleChanges {
+  const changes: RoleChanges = {};
+  for (const [key, value] of form.entries()) {
+    if (!key.startsWith(ROLE_FIELD_PREFIX) || typeof value !== "string") continue;
+    changes[key.slice(ROLE_FIELD_PREFIX.length)] = value === "" ? null : (value as ArtistRole);
+  }
+  return changes;
+}

@@ -1,0 +1,73 @@
+import { and, asc, eq } from "drizzle-orm";
+import type { Db } from "../db/client";
+import { artistRoles, artists, type ArtistRole } from "../db/schema";
+import { isUuid } from "./uuid";
+import { WorkspaceError } from "./workspace-error";
+
+/**
+ * What Staff may do to one Artist. Content (gigs, news, releases…) is the
+ * Editor's; Pages and the Theme are the Designer's. Workspace owners may do
+ * everything to every Artist in their Workspace.
+ */
+export type ArtistAction = "edit-content" | "edit-pages";
+
+const ROLE_ALLOWS: Record<ArtistRole, readonly ArtistAction[]> = {
+  editor: ["edit-content"],
+  designer: ["edit-pages"],
+};
+
+/** The signed-in Staff member, as far as permissions care. */
+export type Actor = { id: string; workspaceId: string; isOwner: boolean };
+
+/** How this Staff member relates to one Artist: "owner", their role, or null if they cannot see it. */
+async function standingOn(db: Db, actor: Actor, artistId: string): Promise<"owner" | ArtistRole | null> {
+  if (!isUuid(artistId)) return null;
+  const [found] = await db
+    .select({ role: artistRoles.role })
+    .from(artists)
+    .leftJoin(artistRoles, and(eq(artistRoles.artistId, artists.id), eq(artistRoles.staffId, actor.id)))
+    .where(and(eq(artists.id, artistId), eq(artists.workspaceId, actor.workspaceId)));
+  if (!found) return null;
+  return actor.isOwner ? "owner" : found.role;
+}
+
+/** Whether this Staff member may do `action` to the Artist. */
+export async function mayOnArtist(db: Db, actor: Actor, artistId: string, action: ArtistAction) {
+  const standing = await standingOn(db, actor, artistId);
+  return standing === "owner" || (standing !== null && ROLE_ALLOWS[standing].includes(action));
+}
+
+/**
+ * Refuse unless this Staff member may do `action` to the Artist. Every admin
+ * action on an Artist's Content, Pages or Theme calls this on the server.
+ * An Artist they cannot see is not found; one they can see but not change is
+ * not permitted.
+ */
+export async function requireOnArtist(db: Db, actor: Actor, artistId: string, action: ArtistAction) {
+  const standing = await standingOn(db, actor, artistId);
+  if (standing === null) throw new WorkspaceError("artist-not-found");
+  if (standing !== "owner" && !ROLE_ALLOWS[standing].includes(action)) {
+    throw new WorkspaceError("not-permitted");
+  }
+}
+
+/** The Artists this Staff member sees, by name: all of them for an owner, else those they hold a role on. */
+export async function listVisibleArtists(
+  db: Db,
+  actor: Actor,
+): Promise<{ id: string; name: string; role: "owner" | ArtistRole }[]> {
+  if (actor.isOwner) {
+    const all = await db
+      .select({ id: artists.id, name: artists.name })
+      .from(artists)
+      .where(eq(artists.workspaceId, actor.workspaceId))
+      .orderBy(asc(artists.name));
+    return all.map((a) => ({ ...a, role: "owner" as const }));
+  }
+  return db
+    .select({ id: artists.id, name: artists.name, role: artistRoles.role })
+    .from(artistRoles)
+    .innerJoin(artists, eq(artistRoles.artistId, artists.id))
+    .where(and(eq(artistRoles.staffId, actor.id), eq(artists.workspaceId, actor.workspaceId)))
+    .orderBy(asc(artists.name));
+}
