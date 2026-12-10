@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Db } from "../db/client";
 import { CONSENT_DAYS, CONSENT_PATH, type ConsentChoice } from "../sites/consent";
 import { LEGAL_DOCUMENTS, LEGAL_PATHS, LEGAL_TITLES } from "../sites/legal-documents";
-import { legalForSite, type SiteLegalInfo } from "../sites/site-legal";
+import type { SiteLegalInfo } from "../sites/site-legal";
 import { FAN_SESSION_LIFETIME_MS } from "../fans/fan-sign-in";
 import { defineComponent } from "./definition";
 
@@ -58,6 +58,12 @@ function Privacy({ info }: { info: SiteLegalInfo }) {
         ) : null}
         <li>We keep your cookie choice in a cookie on your device (see Cookies).</li>
       </ul>
+      {info.fanClub ? (
+        <p>
+          We run your fan club membership because you asked to join (a contract with you), and send you emails only with your consent, which you
+          can take back at any time.
+        </p>
+      ) : null}
       <h2>Services we use</h2>
       {info.services.length > 0 ? (
         <ul>
@@ -72,6 +78,12 @@ function Privacy({ info }: { info: SiteLegalInfo }) {
       ) : (
         <p>This Site uses no other services beyond its hosting.</p>
       )}
+      {info.services.some((service) => service.consent) ? (
+        <p>
+          Some of these services are based outside the UK, such as in the United States, so data about your use of their players may be handled
+          there under their own privacy policies.
+        </p>
+      ) : null}
       <h2>Your rights</h2>
       <p>
         You can ask for a copy of your data, to correct it or delete it, to restrict or object to how we use it, and to take back consent you gave
@@ -90,7 +102,7 @@ function Cookies({ info, consent, path }: Data) {
       <h2>Cookies this Site needs</h2>
       <ul>
         <li>{`bc_consent: remembers your cookie choice, for ${Math.round(CONSENT_DAYS / 30.4)} months.`}</li>
-        {info.fanClub ? <li>{`bc_fan: keeps you signed in to the fan club, until you sign out or for up to ${Math.round(FAN_SESSION_LIFETIME_MS / DAY_MS)} days.`}</li> : null}
+        <li>{`bc_fan: only if you join or sign in to the fan club, keeps you signed in until you sign out or for up to ${Math.round(FAN_SESSION_LIFETIME_MS / DAY_MS)} days.`}</li>
       </ul>
       <h2>Cookies you can allow</h2>
       {players.length > 0 ? (
@@ -107,6 +119,10 @@ function Cookies({ info, consent, path }: Data) {
       )}
       <h2>Your choice</h2>
       <p>
+        You can change your mind at any time here. Choosing essential cookies only stops players loading from then on; cookies they set before
+        stay until you clear them in your browser&apos;s settings.
+      </p>
+      <p>
         {consent === "all"
           ? "You have allowed all cookies."
           : consent === "essential"
@@ -116,7 +132,7 @@ function Cookies({ info, consent, path }: Data) {
       <form method="post" action={CONSENT_PATH} className="c-legal-page__choice">
         <input type="hidden" name="returnPath" value={path} />
         <button type="submit" name="choice" value="all" className="bc-button">
-          Allow all cookies
+          Accept all cookies
         </button>
         <button type="submit" name="choice" value="essential" className="bc-button">
           Essential cookies only
@@ -182,7 +198,8 @@ export const legalPageComponent = defineComponent<Props, Data>({
     },
   ],
   load: async (_props, context) => ({
-    info: await legalForSite(context.db as Db, { id: context.siteId, artistId: context.artistId }),
+    // Imported when used: site-legal reads Themes, which read the Component registry this Component is in.
+    info: await (await import("../sites/site-legal")).legalForSite(context.db as Db, { id: context.siteId, artistId: context.artistId }),
     consent: context.consent ?? null,
     path: context.basePath,
   }),

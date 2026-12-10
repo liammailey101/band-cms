@@ -15,8 +15,8 @@ export function ConsentBanner({ returnPath }: { returnPath: string }) {
         Cookies on this site
       </h2>
       <p>
-        This site uses the cookies it needs to work. If you allow it, it also loads players from services such as YouTube, Vimeo, Spotify and
-        Bandcamp, which set their own cookies. <a href={LEGAL_PATHS.cookies}>Read about cookies</a>
+        This site uses the cookies it needs to work. If you allow it, it also loads things from other services, such as video and music
+        players, which set their own cookies. <a href={LEGAL_PATHS.cookies}>Read about cookies</a>
       </p>
       <form method="post" action={CONSENT_PATH} className="bc-consent__choices">
         <input type="hidden" name="returnPath" value={returnPath} />
@@ -28,6 +28,15 @@ export function ConsentBanner({ returnPath }: { returnPath: string }) {
         </button>
       </form>
     </section>
+  );
+}
+
+/** After every Page: the way back to the cookie choice, so withdrawing consent is as easy as giving it. */
+export function CookieSettingsLink() {
+  return (
+    <p className="bc-cookie-settings">
+      <a href={LEGAL_PATHS.cookies}>Cookie settings</a>
+    </p>
   );
 }
 
@@ -47,4 +56,9 @@ export const CONSENT_CSS = `.bc-consent {
   flex-wrap: wrap;
   gap: var(--bc-space-2);
 }
-.bc-consent__choices .bc-button { min-height: 44px; }`;
+.bc-consent__choices .bc-button { min-height: 44px; }
+.bc-cookie-settings {
+  padding: var(--bc-space-2) var(--bc-space-3);
+  font-size: 0.875rem;
+  text-align: center;
+}`;

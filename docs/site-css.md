@@ -10,7 +10,7 @@ A later layer always wins over an earlier one, whatever the selectors' specifici
 
 | Layer | Holds | From |
 |---|---|---|
-| `reset` | Box sizing, plain-element defaults, shared `bc-` classes (`.bc-button`, `.bc-pager`, `.bc-skip-link`, `.bc-consent`), reduced motion | `src/themes/stylesheet.ts`, `src/components/paging.tsx`, `src/components/consent-banner.tsx` |
+| `reset` | Box sizing, plain-element defaults, shared `bc-` classes (`.bc-button`, `.bc-pager`, `.bc-skip-link`, `.bc-consent`, `.bc-cookie-settings`), reduced motion | `src/themes/stylesheet.ts`, `src/components/paging.tsx`, `src/components/consent-banner.tsx` |
 | `components` | Each Component's base CSS | the `css` of each definition in the Component library |
 | `theme` | The Site's design tokens as custom properties on `:root` | the Site's Theme (`src/themes/tokens.ts`) |
 | `custom` | The Site's own custom CSS | the Site's Theme (see below) |
@@ -47,6 +47,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.bc-consent` | The cookie banner, at the top of every Page until the visitor chooses (a region landmark) |
 | `.bc-consent__title` | The cookie banner's heading |
 | `.bc-consent__choices` | The cookie banner's two buttons |
+| `.bc-cookie-settings` | The Cookie settings link after every Page, to change the cookie choice |
 | `.c-section` | Section: the whole band |
 | `.c-section--none, .c-section--surface, .c-section--primary` | Section: its background |
 | `.c-section--content, .c-section--wide, .c-section--full` | Section: how wide its contents go |

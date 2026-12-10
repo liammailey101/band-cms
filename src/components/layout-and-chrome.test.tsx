@@ -1,4 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import type { ComponentContext } from "./definition";
+import { playerConsent } from "./player-consent";
 import { describe, expect, it } from "vitest";
 import { parseEmbed } from "./embeds";
 import { Embed, Button, HeroBanner } from "./media-blocks";
@@ -213,5 +215,11 @@ describe("media Components", () => {
     expect(html).toContain('name="returnPath" value="/music?x=1"');
     expect(html).toContain('<span class="bc-visually-hidden">: Teenage Kicks</span>');
     expect(html).toContain('href="/cookies"');
+  });
+
+  it("brings a visitor who allows a player back to the same page of a paged list, with its filters", () => {
+    const context = { basePath: "/news", pageNumber: 3, query: new URLSearchParams("tag=tour"), consent: null } as unknown as ComponentContext;
+    expect(playerConsent(context)).toEqual({ allowed: false, returnPath: "/news/page/3?tag=tour" });
+    expect(playerConsent({ ...context, basePath: "/", pageNumber: 2, query: new URLSearchParams(), consent: "all" })).toEqual({ allowed: true, returnPath: "/page/2" });
   });
 });

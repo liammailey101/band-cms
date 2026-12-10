@@ -1,4 +1,5 @@
 import { CONSENT_PATH } from "../sites/consent";
+import { LEGAL_PATHS } from "../sites/legal-documents";
 import type { ComponentContext } from "./definition";
 
 /** What a Component with third-party players needs to know: whether they may load, and where a choice should return to. */
@@ -7,7 +8,8 @@ export type PlayerConsentData = { allowed: boolean; returnPath: string };
 /** Players load only once the visitor accepts all cookies (previews always show them). */
 export function playerConsent(context: ComponentContext): PlayerConsentData {
   const query = context.query.toString();
-  return { allowed: context.consent === "all", returnPath: context.basePath + (query ? `?${query}` : "") };
+  const page = context.pageNumber > 1 ? `${context.basePath === "/" ? "" : context.basePath}/page/${context.pageNumber}` : context.basePath;
+  return { allowed: context.consent === "all", returnPath: page + (query ? `?${query}` : "") };
 }
 
 /**
@@ -21,7 +23,7 @@ export function PlayerConsent({ block, service, title, returnPath }: { block: st
     <div className={`${block}__consent`}>
       <p>
         {`This ${service} player sets cookies, so it loads only if you allow them. `}
-        <a href="/cookies">About cookies</a>
+        <a href={LEGAL_PATHS.cookies}>About cookies</a>
       </p>
       <form method="post" action={CONSENT_PATH}>
         <input type="hidden" name="choice" value="all" />

@@ -83,7 +83,8 @@ describe("privacy, cookie and accessibility pages", () => {
     expect(privacy).toContain("Last updated 10 December 2026.");
 
     const cookies = (await visit(site, "/cookies", "essential"))!.html;
-    expect(cookies).toContain("bc_fan: keeps you signed in to the fan club");
+    expect(cookies).toContain("bc_fan: only if you join or sign in to the fan club");
+    expect(privacy).toContain("based outside the UK");
     expect(cookies).toContain("<li>Spotify</li>");
     expect(cookies).toContain("You have chosen essential cookies only.");
     expect(cookies).toContain('name="returnPath" value="/cookies"');

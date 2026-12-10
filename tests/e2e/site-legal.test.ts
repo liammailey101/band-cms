@@ -29,6 +29,7 @@ describe("cookie choices on Sites", () => {
 
     const again = await send(siteHost, "/", { cookie });
     expect(again.body).not.toContain('class="bc-consent"');
+    expect(again.body).toContain('<p class="bc-cookie-settings"><a href="/cookies">Cookie settings</a></p>');
     const cookiesPage = await send(siteHost, "/cookies", { cookie });
     expect(cookiesPage.status).toBe(200);
     expect(cookiesPage.body).toContain("You have chosen essential cookies only.");
