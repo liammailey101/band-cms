@@ -77,6 +77,10 @@ _Avoid_: Memory, testimonial, post
 **Fan data request**:
 A Fan's UK GDPR request handled by Staff: the Artist's whole Fan list downloaded with consent records, one Fan's data downloaded to send them, or one Fan deleted with their personal data. Each is recorded, naming the Fan only by member number.
 
+**Mailing list**:
+An Artist's list in its own Mailchimp account (an audience) or Kit account (a form), connected by Staff with the account's API key. The Mailing list sign-up Component sends visitors' addresses there. Separate from the Fan club: signing up makes nobody a Fan.
+_Avoid_: Newsletter (as a separate concept), subscribers list
+
 **Fan invitation**:
 A Fan's email to a friend with a link to join the Artist's Fan club. The friend, once joined with that address, is recorded as invited by that Fan. The email never names the Fan who sent it, and an address gets at most one a week per Fan club.
 

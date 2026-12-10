@@ -14,10 +14,11 @@ import { WorkspaceError } from "./workspace-error";
  * - "use-media": upload, pick and tidy the media library;
  * - "view-fans": see the Artist's Fans (personal data: owners and Editors only);
  * - "delete-fans": permanently delete a Fan and their personal data on request (owners and Editors only);
+ * - "manage-mailing-list": connect the Artist's Mailchimp or Kit account and pick its list (owners and Editors only);
  * - "manage-presale-codes": add, change and delete presale codes for the Artist's Fans (owners and Editors only).
  * Workspace owners may do everything to every Artist in their Workspace.
  */
-export type ArtistAction = "edit-content" | "publish-content" | "edit-live-content" | "approve-content" | "edit-design" | "use-media" | "view-fans" | "delete-fans" | "manage-presale-codes";
+export type ArtistAction = "edit-content" | "publish-content" | "edit-live-content" | "approve-content" | "edit-design" | "use-media" | "view-fans" | "delete-fans" | "manage-presale-codes" | "manage-mailing-list";
 
 /**
  * How one Staff member relates to one Artist. `approval` is the Artist's
@@ -28,7 +29,7 @@ export type ArtistAccess = { role: "owner" | ArtistRole; approval: boolean };
 
 /** "use-media" belongs to every role: Content and Pages both show media. */
 const ROLE_ALLOWS: Record<ArtistRole, readonly ArtistAction[]> = {
-  editor: ["edit-content", "publish-content", "edit-live-content", "approve-content", "use-media", "view-fans", "delete-fans", "manage-presale-codes"],
+  editor: ["edit-content", "publish-content", "edit-live-content", "approve-content", "use-media", "view-fans", "delete-fans", "manage-presale-codes", "manage-mailing-list"],
   designer: ["edit-design", "use-media"],
   contributor: ["edit-content", "use-media"],
 };

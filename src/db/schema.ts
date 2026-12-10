@@ -915,3 +915,24 @@ export const siteLegal = pgTable("site_legal", {
   otherServices: text("other_services").notNull().default(""),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const mailingListProvider = pgEnum("mailing_list_provider", ["mailchimp", "kit"]);
+export type MailingListProvider = (typeof mailingListProvider.enumValues)[number];
+
+/**
+ * An Artist's connected mailing list (src/mailing/mailing-lists.ts): the
+ * Mailchimp audience or Kit form its sign-up Components send visitors to.
+ * The API key is stored encrypted (src/security/secrets.ts). One per Artist.
+ */
+export const mailingLists = pgTable("mailing_lists", {
+  artistId: uuid("artist_id")
+    .primaryKey()
+    .references(() => artists.id, { onDelete: "cascade" }),
+  provider: mailingListProvider("provider").notNull(),
+  apiKeyEncrypted: text("api_key_encrypted").notNull(),
+  /** The Mailchimp audience id or Kit form id; null until Staff pick one. */
+  listId: text("list_id"),
+  listName: text("list_name"),
+  connectedBy: uuid("connected_by").references(() => staff.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

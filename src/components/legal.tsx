@@ -78,10 +78,10 @@ function Privacy({ info }: { info: SiteLegalInfo }) {
       ) : (
         <p>This Site uses no other services beyond its hosting.</p>
       )}
-      {info.services.some((service) => service.consent) ? (
+      {info.services.some((service) => service.outsideUk) ? (
         <p>
-          Some of these services are based outside the UK, such as in the United States, so data about your use of their players may be handled
-          there under their own privacy policies.
+          Some of these services are based outside the UK, such as in the United States, so data they get from you may be handled there under
+          their own privacy policies.
         </p>
       ) : null}
       <h2>Your rights</h2>
