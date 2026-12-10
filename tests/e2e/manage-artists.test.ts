@@ -1,25 +1,12 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { get, platformDomain, send } from "./http";
+import { adminHost, signInAs } from "./outbox";
 
 /** A Workspace owner manages Artists and Sites against the real app on the seeded database. */
-const adminHost = `admin.${platformDomain}`;
 const ownerEmail = "owner@midnightmango.test";
-const outboxDir = process.env.EMAIL_OUTBOX_DIR ?? ".outbox";
 const run = Date.now().toString(36);
 
 let cookie = "";
-
-async function signIn() {
-  await send(adminHost, "/midnight-mango/sign-in/send", { form: { email: ownerEmail } });
-  const lines = (await readFile(path.join(outboxDir, "outbox.jsonl"), "utf8")).trim().split("\n");
-  const mine = lines.map((l) => JSON.parse(l) as { to: string; link: string }).filter((m) => m.to === ownerEmail);
-  const token = new URL(mine[mine.length - 1].link).searchParams.get("token")!;
-  const confirm = await send(adminHost, "/midnight-mango/sign-in/confirm", { form: { token } });
-  const setCookie = [confirm.headers["set-cookie"] ?? []].flat();
-  return setCookie.find((c) => c.startsWith("bandcms_session="))!.split(";")[0];
-}
 
 function post(pathname: string, form: Record<string, string> = {}) {
   return send(adminHost, pathname, { method: "POST", form, cookie });
@@ -27,7 +14,7 @@ function post(pathname: string, form: Record<string, string> = {}) {
 
 describe("Workspace owner adds Artists and Sites", () => {
   beforeAll(async () => {
-    cookie = await signIn();
+    cookie = await signInAs("midnight-mango", ownerEmail);
   });
 
   it("adds an Artist with two Sites, each live at its own address, then removes it", async () => {

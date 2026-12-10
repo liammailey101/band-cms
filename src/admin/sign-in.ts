@@ -35,14 +35,34 @@ export async function requestSignInLink(
     );
   if (!found) return;
 
+  const token = await createSignInLink(db, found.staffId, SIGN_IN_LINK_LIFETIME_MS, now);
+  await mailer.send({
+    kind: "sign-in",
+    to: found.email,
+    workspaceName: found.workspaceName,
+    link: signInLinkUrl(input.adminOrigin, input.workspaceSlug, token),
+  });
+}
+
+/** Store a new single-use sign-in link for a Staff account and return its token. */
+export async function createSignInLink(
+  db: Pick<Db, "insert">,
+  staffId: string,
+  lifetimeMs: number,
+  now: Date,
+) {
   const token = newToken();
   await db.insert(signInLinks).values({
-    staffId: found.staffId,
+    staffId,
     tokenHash: hashToken(token),
-    expiresAt: new Date(now.getTime() + SIGN_IN_LINK_LIFETIME_MS),
+    expiresAt: new Date(now.getTime() + lifetimeMs),
   });
-  const link = `${input.adminOrigin}${adminPath(input.workspaceSlug, "/sign-in/verify")}?token=${token}`;
-  await mailer.send({ to: found.email, workspaceName: found.workspaceName, link });
+  return token;
+}
+
+/** Where a sign-in link token is used: the Workspace's own verify page. */
+export function signInLinkUrl(adminOrigin: string, workspaceSlug: string, token: string) {
+  return `${adminOrigin}${adminPath(workspaceSlug, "/sign-in/verify")}?token=${token}`;
 }
 
 /**

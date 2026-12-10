@@ -4,7 +4,9 @@ import {
   check,
   integer,
   jsonb,
+  pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -93,6 +95,26 @@ export const sites = pgTable("sites", {
   subdomain: text("subdomain").notNull().unique(),
   createdAt: createdAt(),
 });
+
+/** What a Staff member may do for one Artist (CONTEXT.md: Designer, Editor). */
+export const artistRole = pgEnum("artist_role", ["designer", "editor"]);
+export type ArtistRole = (typeof artistRole.enumValues)[number];
+
+/** A Staff member's role on one Artist. Workspace owners need none: they can do everything. */
+export const artistRoles = pgTable(
+  "artist_roles",
+  {
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    role: artistRole("role").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.staffId, t.artistId] })],
+);
 
 /** A single addressable page of a Site (CONTEXT.md: Page). */
 export const pages = pgTable(

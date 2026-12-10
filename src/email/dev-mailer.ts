@@ -11,7 +11,8 @@ import type { Mailer } from "./mailer";
 export function devMailer(outboxDir = process.env.EMAIL_OUTBOX_DIR): Mailer {
   return {
     async send(email) {
-      console.log(`\n[email] Sign-in link for ${email.to} (${email.workspaceName}):\n  ${email.link}\n`);
+      const what = email.kind === "invitation" ? `Invitation from ${email.invitedByName}` : "Sign-in link";
+      console.log(`\n[email] ${what} for ${email.to} (${email.workspaceName}):\n  ${email.link}\n`);
       if (outboxDir) {
         await mkdir(outboxDir, { recursive: true });
         await appendFile(path.join(outboxDir, "outbox.jsonl"), JSON.stringify(email) + "\n");

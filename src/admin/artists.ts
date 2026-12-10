@@ -2,13 +2,13 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { artists, pages, sites } from "../db/schema";
 import { ADMIN_LABEL } from "../routing/route-request";
+import { isUuid } from "./uuid";
 import { WorkspaceError } from "./workspace-error";
 
 
 /** Labels that can never be a Site's free address: they belong to the platform itself. */
 const RESERVED_SUBDOMAINS = new Set([ADMIN_LABEL, "www", "api", "app", "mail", "static", "assets"]);
 const SUBDOMAIN_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type ArtistWithSites = {
   id: string;
@@ -128,10 +128,6 @@ export async function createSite(
 function artistInWorkspace(workspaceId: string, artistId: string) {
   if (!isUuid(artistId)) throw notFound();
   return and(eq(artists.id, artistId), eq(artists.workspaceId, workspaceId));
-}
-
-function isUuid(value: string) {
-  return UUID_PATTERN.test(value);
 }
 
 function notFound() {
