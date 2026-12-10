@@ -60,7 +60,7 @@ const SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const HOME_PATH = "/";
 
 /** The Site frame's address. Page addresses can't contain "_", so it never clashes, and it is never served. */
-const FRAME_PATH = "/_frame";
+export const FRAME_PATH = "/_frame";
 
 /** How a new Site frame starts: a header, the place for each Page's own Components, and a footer. */
 const FRAME_START = ["header", PAGE_CONTENT_TYPE, "footer"];
@@ -222,6 +222,25 @@ export async function loadPreviewPage(db: Db, actor: Actor, pageId: string): Pro
 
 function asPage(draft: PageDraft): PublishedPage {
   return { title: draft.title, seoTitle: draft.seoTitle, seoDescription: draft.seoDescription, components: placedComponents(draft) };
+}
+
+/**
+ * Put a Draft's Components live on a Page that has none. Each keeps its
+ * Draft id from one publish to the next, so a form a visitor has open still names it.
+ */
+export async function insertLiveComponents(tx: Tx, pageId: string, draft: PageDraft) {
+  if (draft.components.length === 0) return;
+  await tx.insert(componentInstances).values(
+    placedComponents(draft).map((c, position) => ({
+      id: draft.components[position].id,
+      pageId,
+      position,
+      type: c.type,
+      props: c.props,
+      parentPosition: c.parent,
+      slot: c.slot,
+    })),
+  );
 }
 
 /** The Draft's Components as a Page holds them: each naming its parent by place in the list, not by id. */
@@ -407,20 +426,7 @@ export async function publishPage(db: Db, actor: Actor, pageId: string, options:
       })
       .where(eq(pages.id, pageId));
     await tx.delete(componentInstances).where(eq(componentInstances.pageId, pageId));
-    if (draft.components.length > 0) {
-      // Each live Component keeps its Draft id from one publish to the next, so a form a visitor has open still names it.
-      await tx.insert(componentInstances).values(
-        placedComponents(draft).map((c, position) => ({
-          id: draft.components[position].id,
-          pageId,
-          position,
-          type: c.type,
-          props: c.props,
-          parentPosition: c.parent,
-          slot: c.slot,
-        })),
-      );
-    }
+    await insertLiveComponents(tx, pageId, draft);
     await tx.delete(previewLinks).where(eq(previewLinks.pageId, pageId));
     return draft;
   });

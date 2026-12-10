@@ -73,6 +73,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
     "That colour is too hard to read against its background. Text needs a contrast of at least 4.5 to 1 (WCAG AA).",
   "theme-version-not-found": "That Theme version does not exist.",
   "theme-version-unusable": "That Theme version uses something no longer available, such as a font, so it can't be restored.",
+  "template-unknown": "That Base template is not available. Choose another, or start blank.",
   "saved-theme-name-missing": "Give the Saved theme a name of 80 characters or fewer.",
   "saved-theme-name-taken": "The Workspace already has a Saved theme with that name. Choose another name, or tick Replace to update it.",
   "saved-theme-not-found": "That Saved theme is no longer in this Workspace.",

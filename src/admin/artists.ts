@@ -5,6 +5,8 @@ import { ADMIN_LABEL } from "../routing/route-request";
 import { log } from "../observability/log";
 import { isUuid } from "./uuid";
 import { WorkspaceError } from "./workspace-error";
+import { templateChoice } from "../templates/base-templates";
+import { applyBaseTemplate } from "../templates/apply-base-template";
 
 
 /** Labels that can never be a Site's free address: they belong to the platform itself. */
@@ -134,10 +136,13 @@ export async function createSite(
   db: Db,
   workspaceId: string,
   artistId: string,
-  input: { name: string; subdomain: string },
+  input: { name: string; subdomain: string; template?: string },
+  options: { createdBy?: string | null } = {},
 ) {
   const name = requireName(input.name);
   const subdomain = requireSubdomain(input.subdomain);
+  const template = templateChoice(input.template);
+  if (template === "unknown") throw new WorkspaceError("template-unknown", "template");
 
   const site = await db.transaction(async (tx) => {
     const [artist] = await tx
@@ -153,10 +158,11 @@ export async function createSite(
       .returning({ id: sites.id, name: sites.name, subdomain: sites.subdomain });
     if (!site) throw new WorkspaceError("address-taken");
 
-    await tx.insert(pages).values({ siteId: site.id, path: "/", title: name, publishedAt: new Date() });
+    if (template) await applyBaseTemplate(tx, site, template, { createdBy: options.createdBy });
+    else await tx.insert(pages).values({ siteId: site.id, path: "/", title: name, publishedAt: new Date() });
     return site;
   });
-  log.info("site.created", { workspaceId, artistId, siteId: site.id, subdomain: site.subdomain });
+  log.info("site.created", { workspaceId, artistId, siteId: site.id, subdomain: site.subdomain, template: template?.id ?? "blank" });
   return site;
 }
 

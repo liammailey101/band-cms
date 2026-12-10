@@ -4,15 +4,18 @@ import { getDb } from "@/db/client";
 
 type Context = { params: Promise<{ workspace: string; artist: string }> };
 
-/** Add a Site to an Artist; it is live at its free address straight away. */
+/** Add a Site to an Artist, blank or from a Base template; it is live at its free address straight away. */
 export async function POST(request: Request, { params }: Context) {
   const { workspace, artist } = await params;
   const artistPath = `/artists/${encodeURIComponent(artist)}`;
   return handleOwnerForm(request, workspace, artistPath, async (owner, form) => {
-    await createSite(getDb(), owner.workspace.id, artist, {
-      name: field(form, "name"),
-      subdomain: field(form, "subdomain"),
-    });
+    await createSite(
+      getDb(),
+      owner.workspace.id,
+      artist,
+      { name: field(form, "name"), subdomain: field(form, "subdomain"), template: field(form, "template") },
+      { createdBy: owner.staff.id },
+    );
     return artistPath;
   });
 }

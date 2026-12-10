@@ -52,6 +52,7 @@ let enquiryPath = "";
 let importPath = "";
 let importedPath = "";
 let enquiryPageUrl = "";
+const templateSubdomain = `a11y-hero-${Date.now().toString(36)}`;
 
 async function violations(page: Page, url: string) {
   const res = await page.goto(url);
@@ -90,6 +91,8 @@ beforeAll(async () => {
 
   const home = await send(adminHost, "/midnight-mango", { cookie: ownerCookie });
   sitePath = /href="\/midnight-mango(\/sites\/[0-9a-f-]{36})"/.exec(home.body)![1];
+  // A Site from the Photo hero Base template, showing the Undertones' Content (named to sort after the seeded Site, which other checks use).
+  await send(adminHost, `/midnight-mango/artists/${undertonesId}/sites`, { form: { name: "Zz A11y Photo hero", subdomain: templateSubdomain, template: "photo-hero" }, cookie: ownerCookie });
   // A Saved theme, so the Theme screen lists one.
   await send(adminHost, `/midnight-mango${sitePath}/theme/saved`, { form: { name: "A11y saved theme", replace: "on" }, cookie: ownerCookie });
   const created = await send(adminHost, `/midnight-mango${sitePath}/pages`, {
@@ -695,6 +698,12 @@ describe("accessibility (WCAG 2.2 AA)", () => {
   it("Site Page", async () => {
     const page = await signedOut.newPage();
     expect(await violations(page, `${baseUrl.protocol}//undertones.${platformDomain}${port}/`)).toEqual([]);
+    await page.close();
+  });
+
+  it.each(["/", "/news", "/gigs", "/releases", "/photos", "/videos", "/about", "/search"])("Photo hero Base template Page %s", async (path) => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, `${baseUrl.protocol}//${templateSubdomain}.${platformDomain}${port}${path}`)).toEqual([]);
     await page.close();
   });
 

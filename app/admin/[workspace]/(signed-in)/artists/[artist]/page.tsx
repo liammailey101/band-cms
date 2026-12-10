@@ -15,6 +15,7 @@ import { Label } from "@/admin/ui/label";
 import { workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
 import { platformDomain } from "@/routing/platform-domain";
+import { BASE_TEMPLATES, BLANK_CHOICE } from "@/templates/base-templates";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
@@ -60,6 +61,32 @@ export default async function ArtistPage({ params, searchParams }: Props) {
                 suffix={`.${platformDomain()}`}
                 hint="Letters, numbers and hyphens."
               />
+              <fieldset className="grid gap-3">
+                <legend className="mb-1 text-sm font-medium">Start from</legend>
+                {[BLANK_CHOICE, ...BASE_TEMPLATES].map((template) => (
+                  <div key={template.id} className="flex items-start gap-2">
+                    <input
+                      type="radio"
+                      id={`site-template-${template.id}`}
+                      name="template"
+                      value={template.id}
+                      defaultChecked={template.id === BLANK_CHOICE.id}
+                      aria-describedby={`site-template-${template.id}-about`}
+                      className="mt-1 size-4 accent-primary"
+                    />
+                    <div className="grid gap-0.5">
+                      <Label htmlFor={`site-template-${template.id}`}>{template.name}</Label>
+                      <p id={`site-template-${template.id}-about`} className="text-sm text-muted-foreground">
+                        {template.description}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+                <p className="text-sm text-muted-foreground">
+                  A Base template gives the Site ready-made Pages, a Site frame, Detail layouts and a Theme, all live and showing this Artist&apos;s
+                  Content. They are copies: change anything.
+                </p>
+              </fieldset>
               <Button type="submit" className="justify-self-start">
                 Add Site
               </Button>
