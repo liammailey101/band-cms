@@ -98,7 +98,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `fan.invite.sent` | `artistId`, `siteId`, `fanId` (who invited). Never the friend's address. |
 | `fan.invite.refused` | `artistId`, `siteId`, `fanId`, `reason` (`invalid`, `limit`, `recently-invited`: the address was invited in the last week, so no second email went) |
 | `fan.invite.artist_missing` (warn) | `artistId`, `siteId`, `fanId`: the Site's Artist wasn't found |
-| `fan.data_request` | `artistId`, `staffId`, `kind` (`list-export`, `fan-export`, `fan-deletion`), `memberNumber` (one Fan's requests; never their email), `fanCount` (list exports). Also kept in the `fan_data_requests` table as the UK GDPR record. |
+| `fan.data_request` | `artistId`, `staffId`, `kind` (`list-export`, `fan-export`, `fan-deletion`), `memberNumber` (one Fan's requests; never their email), `fanCount` (list exports), `photos` (deletions: how many photo files are being removed). Written once the request is committed. Also kept in the `fan_data_requests` table as the UK GDPR record. |
+| `fan.deletion.files_left` (error) | `artistId`, `memberNumber`, `photoId`, `error`: a deleted Fan's photo files could not be removed from storage; remove the folder `<artistId>/<photoId>/` by hand. |
 | `fan.story.submitted` | `artistId`, `siteId`, `fanId`, `storyId`, `photos` (how many). Never the story's text or the Fan's name. |
 | `fan.story.refused` | `artistId`, `siteId`, `fanId` (null when signed out), `problem` (`author-name`, `title`, `body`, `gig`, `photo`, `photo-alt`, `too-many-photos`, `limit`, `signed-out`), `photo` (which photo, 1 to 4, or null) |
 | `fan.story.approved`, `fan.story.declined`, `fan.story.deleted` | `artistId`, `storyId`, `staffId` (who decided); for approved and declined, `from` (the status before: `declined` from `approved` is a take-down) |

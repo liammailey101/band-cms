@@ -2,6 +2,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { eq } from "drizzle-orm";
+import { setLogSink } from "../observability/log";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
@@ -86,9 +87,9 @@ describe("one Fan's data", () => {
     const data = JSON.parse(json);
     expect(data).toMatchObject({
       fanClub: "The Undertones fan club",
-      account: { email: "fan@example.com", memberNumber: 1, signedInDevices: 1 },
+      account: { email: "fan@example.com", memberNumber: 1, invitedByMemberNumber: null, signedInDevices: [{ signedInAt: expect.any(String) }] },
       emailSignUp: { agreed: true },
-      fanStories: [{ title: "First gig", nameShown: "Sam", story: "Loud.", status: "pending" }],
+      fanStories: [{ title: "First gig", nameShown: "Sam", story: "Loud.", status: "pending", decidedAt: null, site: "The Undertones" }],
     });
     expect(data.invitationsSent).toHaveLength(1);
     expect(json).not.toContain("friend@example.com");
@@ -128,6 +129,31 @@ describe("one Fan's data", () => {
 
     // Their number is never given to the next Fan.
     expect((await join(site, "new@example.com")).memberNumber).toBe(3);
+  });
+
+  it("still deletes the Fan when a photo file can't be removed, and logs the folder left behind", async () => {
+    const owner = await givenStaff(db, { workspaceId, email: "owner@example.com", isOwner: true });
+    const fan = await join(site, "fan@example.com");
+    const bytes = await sharp({ create: { width: 400, height: 300, channels: 3, background: "#123456" } }).jpeg().toBuffer();
+    await submitFanStory(
+      db,
+      { site, fan, story: { authorName: "Sam", title: "Gig", body: "Great.", gigId: "", photos: [{ file: new File([new Uint8Array(bytes)], "a.jpg"), altText: "Crowd" }] } },
+      { storage },
+    );
+    const [photoRow] = await db.select().from(fanStoryPhotos);
+    const lines: string[] = [];
+    setLogSink((line) => lines.push(line));
+    try {
+      const broken = { ...storage, deleteFolder: async () => Promise.reject(new Error("disk gone")) };
+      expect(await deleteFan(db, owner, site.artistId, fan.id, { storage: broken })).toEqual({ memberNumber: 1 });
+    } finally {
+      setLogSink(null);
+    }
+    expect(await db.select().from(fans)).toEqual([]);
+    const events = lines.map((line) => JSON.parse(line));
+    expect(events).toContainEqual(expect.objectContaining({ event: "fan.data_request", kind: "fan-deletion", photos: 1 }));
+    expect(events).toContainEqual(expect.objectContaining({ event: "fan.deletion.files_left", level: "error", photoId: photoRow.id }));
+    expect(lines.join("")).not.toContain("fan@example.com");
   });
 });
 
