@@ -1,5 +1,6 @@
 import { log } from "../observability/log";
 import type { PublishedPage } from "../sites/load-page";
+import { noMedia, type MediaLookup } from "./media";
 import { componentRegistry, type ComponentRegistry } from "./registry";
 
 /**
@@ -7,7 +8,15 @@ import { componentRegistry, type ComponentRegistry } from "./registry";
  * unknown, or whose stored settings no longer pass its schema, is skipped so
  * the rest of the Page still shows, and logged as `component.render_skipped`.
  */
-export function PageView({ page, registry = componentRegistry }: { page: PublishedPage; registry?: ComponentRegistry }) {
+export function PageView({
+  page,
+  registry = componentRegistry,
+  media = noMedia,
+}: {
+  page: PublishedPage;
+  registry?: ComponentRegistry;
+  media?: MediaLookup;
+}) {
   return (
     <main>
       {page.components.map((placed, i) => {
@@ -29,7 +38,7 @@ export function PageView({ page, registry = componentRegistry }: { page: Publish
           return null;
         }
         const Component = definition.render;
-        return <Component key={i} {...parsed.data} />;
+        return <Component key={i} {...parsed.data} media={media} />;
       })}
     </main>
   );

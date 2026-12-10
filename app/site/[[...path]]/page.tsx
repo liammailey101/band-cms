@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { resolveMedia, type MediaLookup } from "@/components/media";
 import { PageView } from "@/components/page-view";
+import { mediaIdsOf } from "@/components/registry";
+import { loadArtistMedia } from "@/media/media";
 import { getDb } from "@/db/client";
 import { getRequestedPage } from "@/sites/current-site";
 import { fontCssOrigin } from "@/themes/fonts";
@@ -32,13 +35,18 @@ export default async function SitePage({ params }: Props) {
   if (!requested) notFound();
   const { tokens, customCss } = await loadSiteTheme(getDb(), requested.siteId, { preview: requested.isPreview });
   const fonts = fontStylesheetUrl(tokens, fontCssOrigin());
+  const found = await loadArtistMedia(getDb(), requested.artistId, mediaIdsOf(requested.page));
+  const media: MediaLookup = (id) => {
+    const item = typeof id === "string" ? found.get(id) : undefined;
+    return item ? resolveMedia(item) : null;
+  };
   return (
     <>
       {fonts ? <link rel="stylesheet" href={fonts} precedence="default" /> : null}
       <style href={`site-${requested.siteId}`} precedence="default">
         {siteStylesheet({ tokens, customCss })}
       </style>
-      <PageView page={requested.page} />
+      <PageView page={requested.page} media={media} />
     </>
   );
 }

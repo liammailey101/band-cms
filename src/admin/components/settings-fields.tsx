@@ -1,4 +1,5 @@
 import type { SettingsField } from "@/components/definition";
+import type { MediaKind } from "@/db/schema";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { NativeSelect, NativeSelectOption } from "../ui/native-select";
@@ -11,13 +12,17 @@ type Props = {
   values: Record<string, string>;
   /** The field to mark as wrong, with the message to read out. It gets focus when the screen loads. */
   invalid?: { field: string; message: string } | null;
+  /** For media settings: the Artist's media library, and where to show a thumbnail of the chosen item. */
+  media?: { options: MediaOption[]; thumbnail: (id: string) => string | null };
 };
+
+export type MediaOption = { id: string; title: string; kind: MediaKind; needsAltText: boolean };
 
 /**
  * The settings form of any Component, built from its field list: the Page
  * builder never needs to know which Component it is editing.
  */
-export function SettingsFields({ idPrefix, fields, values, invalid }: Props) {
+export function SettingsFields({ idPrefix, fields, values, invalid, media }: Props) {
   return (
     <>
       {fields.map((field) => {
@@ -47,6 +52,8 @@ export function SettingsFields({ idPrefix, fields, values, invalid }: Props) {
             <Label htmlFor={id}>{field.label}</Label>
             {field.kind === "textarea" || field.kind === "rich-text" ? (
               <Textarea rows={field.kind === "rich-text" ? 8 : 4} defaultValue={value} {...common} />
+            ) : field.kind === "media" ? (
+              <MediaPicker field={field} value={value} common={common} media={media} />
             ) : field.kind === "select" ? (
               <NativeSelect defaultValue={value} {...common}>
                 {field.options.map((option) => (
@@ -84,5 +91,41 @@ function FieldNotes({ id, hint, error }: { id: string; hint?: string; error?: st
         </p>
       ) : null}
     </>
+  );
+}
+
+function MediaPicker({
+  field,
+  value,
+  common,
+  media,
+}: {
+  field: Extract<SettingsField, { kind: "media" }>;
+  value: string;
+  common: Record<string, unknown>;
+  media: Props["media"];
+}) {
+  const options = (media?.options ?? []).filter((option) => option.kind === field.accept);
+  const chosen = options.find((option) => option.id === value);
+  const thumbnail = chosen ? media?.thumbnail(chosen.id) : null;
+  return (
+    <div className="grid gap-2">
+      <NativeSelect defaultValue={chosen ? value : ""} {...common}>
+        <NativeSelectOption value="">None</NativeSelectOption>
+        {options.map((option) => (
+          <NativeSelectOption key={option.id} value={option.id}>
+            {option.needsAltText ? `${option.title} (needs alt text)` : option.title}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      {thumbnail ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={thumbnail} alt="" className="h-24 w-auto self-start rounded-md border object-cover" />
+      ) : null}
+      {chosen?.needsAltText ? (
+        <p className="text-sm font-medium text-destructive">This image needs alt text in the media library before the Page can be published.</p>
+      ) : null}
+      {options.length === 0 ? <p className="text-sm text-muted-foreground">The media library has nothing of this kind yet.</p> : null}
+    </div>
   );
 }

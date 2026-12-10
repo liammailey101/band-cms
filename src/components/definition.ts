@@ -1,5 +1,7 @@
 import type { ComponentType } from "react";
 import type { z } from "zod";
+import type { MediaKind } from "../db/schema";
+import type { MediaLookup } from "./media";
 
 /** How one setting is edited in the Page builder. Each kind maps a form value to a prop and back. */
 export type SettingsField = {
@@ -10,6 +12,8 @@ export type SettingsField = {
 } & (
   | { kind: "text" | "textarea" | "url" | "number" | "checkbox" | "rich-text" }
   | { kind: "select"; options: { value: string; label: string }[] }
+  /** Picks an item of the Artist's media library; the setting holds its id, or "" for none. */
+  | { kind: "media"; accept: MediaKind }
 );
 
 /**
@@ -41,7 +45,8 @@ export type ComponentDefinition<Props extends Record<string, unknown> = Record<s
    * rename one once released.
    */
   classNames: { selector: string; description: string }[];
-  render: ComponentType<Props>;
+  /** Renders the Component. `media` finds the Artist's media by id, for settings of kind "media". */
+  render: ComponentType<Props & { media: MediaLookup }>;
 };
 
 /** Declare a Component, keeping its props type checked across schema, defaults and renderer. */

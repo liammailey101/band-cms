@@ -37,6 +37,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `site.page.not_found` | info | `path`, `durationMs`, Site tags | The Site exists but has no published Page at the path |
 | `site.preview.served` | info | `pageId`, `durationMs`, Site tags | A private preview link showed a Page's Draft |
 | `site.preview.refused` | info | `reason` (`unknown`, `expired`, `other-site`), `durationMs`, Site tags | A preview link showed nothing. `unknown` also covers links ended by publishing or discarding. |
+| `site.media.not_found` | info | `siteId` (or null), `mediaId` | A Site was asked for media that isn't its Artist's, doesn't exist, or isn't served (such as an image's original) |
 | `component.render_skipped` | warn | `type`, `position`, `reason` (`type-unknown`, `settings-invalid`), and for invalid settings `setting` and `problem` (the schema's issue code) | A Component on a Page or preview was left out because it is not in the library or its saved settings no longer fit its schema |
 | `theme.custom_css_skipped` | warn (error if the check itself threw) | `reason` (as `theme.custom_css_refused`, or `check-failed`), `line`, Site tags | Saved custom CSS failed its check when the Site was served, so the Site was served without it. Logged once per distinct CSS per server. |
 | `site.unknown_host` | info | `host`, `path`, `durationMs` | No Site answers at the host |
@@ -65,6 +66,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `page.published` | `artistId`, `siteId`, `pageId`, `path`, `components` (how many) |
 | `page.draft_discarded` | `artistId`, `siteId`, `pageId` |
 | `page.preview_link_created` | `artistId`, `siteId`, `pageId` |
+| `media.uploaded` | `artistId`, `mediaId`, `kind`, `size` (bytes), `variants` (how many resized copies) |
+| `media.updated`, `media.deleted` | `artistId`, `mediaId` |
 | `theme.saved` | `artistId`, `siteId`, `version`, `change` (`tokens`, `custom_css`, `restored`), and `restoredFrom` for a restore |
 | `theme.custom_css_refused` | `artistId`, `siteId`, `reason` (`syntax`, `html`, `script`, `import`, `url`, `too-long`), `line` (or null) |
 | `theme.published` | `artistId`, `siteId`, `version` |

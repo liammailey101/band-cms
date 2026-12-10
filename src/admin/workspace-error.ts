@@ -56,6 +56,15 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "css-import": "CSS can't use @import, @charset or @namespace. Add the rules here instead.",
   "css-url": "url() can point only at https addresses, data, or paths on the Site.",
   "css-too-long": "CSS must be 50,000 characters or fewer.",
+  "media-missing": "Choose a file to upload.",
+  "media-unsupported":
+    "That kind of file can't be added. Use JPEG, PNG, WebP, GIF or AVIF images; MP4, WebM or MOV video; MP3, WAV, FLAC or M4A audio; or PDF or ZIP files.",
+  "media-too-large": "That file is too large. Images can be up to 25 MB and 50 million pixels, video 250 MB, audio 100 MB and other files 50 MB.",
+  "media-not-found": "That media is not in this Artist's library.",
+  "image-needs-alt":
+    "An image on this Page has no alt text. Add it in the media library (or mark the image decorative), then publish.",
+  "alt-text-too-long": "Alt text must be 500 characters or fewer.",
+  "alt-text-in-use": "This image is used on a Page, so it needs alt text. Describe it, or mark it decorative.",
   "theme-changed": "Someone saved a newer version of the Theme. Check it, then publish again.",
 } as const;
 export type WorkspaceErrorCode = keyof typeof WORKSPACE_ERROR_MESSAGES;

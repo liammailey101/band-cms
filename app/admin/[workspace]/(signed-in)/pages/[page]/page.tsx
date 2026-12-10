@@ -14,6 +14,8 @@ import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-erro
 import { componentRegistry } from "@/components/registry";
 import { settingsToForm } from "@/components/settings";
 import { getDb } from "@/db/client";
+import { loadArtistMedia, listMedia, mediaThumbnail, needsAltText } from "@/media/media";
+import { mediaIdsOf } from "@/components/registry";
 import { editablePage } from "@/page-builder/page-builder";
 
 type Props = {
@@ -47,6 +49,18 @@ export default async function PageBuilder({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const page = await editablePage(getDb(), staff, pageId).catch(notFoundOnRefusal);
   const { draft } = page;
+  const newest = await listMedia(getDb(), staff, page.site.artistId);
+  // The library list is capped, so media already chosen on the Page is added in case it is older than the cap.
+  const chosen = await loadArtistMedia(getDb(), page.site.artistId, mediaIdsOf(draft));
+  const library = [...newest, ...[...chosen.values()].filter((item) => !newest.some((m) => m.id === item.id))];
+  const mediaBase = adminPath(slug, `/artists/${page.site.artistId}/media`);
+  const media = {
+    options: library.map((item) => ({ id: item.id, title: item.title, kind: item.kind, needsAltText: needsAltText(item) })),
+    thumbnail: (id: string) => {
+      const item = library.find((m) => m.id === id);
+      return item ? mediaThumbnail(mediaBase, item) : null;
+    },
+  };
   const error = workspaceErrorMessage(query.error);
   const errorOnComponent = query.component && draft.components.some((c) => c.id === query.component) ? query.component : null;
   // A refused Page setting is marked on its field; the banner above sums it up either way.
@@ -163,6 +177,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
                             fields={definition.fields}
                             values={settingsToForm(definition, placed.props)}
                             invalid={invalid}
+                            media={media}
                           />
                           <Button type="submit" variant="secondary" className="justify-self-start">
                             {`Save ${definition.name}`}

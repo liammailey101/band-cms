@@ -9,11 +9,12 @@ import { WorkspaceError } from "./workspace-error";
  * the Editor's; "edit-design" (Pages and Theme) is the Designer's. Workspace owners may do
  * everything to every Artist in their Workspace.
  */
-export type ArtistAction = "edit-content" | "edit-design";
+export type ArtistAction = "edit-content" | "edit-design" | "use-media";
 
+/** "use-media" (upload, pick and tidy the media library) belongs to both roles: Content and Pages both show media. */
 const ROLE_ALLOWS: Record<ArtistRole, readonly ArtistAction[]> = {
-  editor: ["edit-content"],
-  designer: ["edit-design"],
+  editor: ["edit-content", "use-media"],
+  designer: ["edit-design", "use-media"],
 };
 
 /** The signed-in Staff member, as far as permissions care. */

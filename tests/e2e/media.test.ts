@@ -1,0 +1,90 @@
+import sharp from "sharp";
+import { beforeAll, describe, expect, it } from "vitest";
+import { get, platformDomain, send } from "./http";
+import { adminHost, signInAs } from "./outbox";
+
+/** Staff upload to an Artist's media library, put an image on a Page, and visitors get resized copies. */
+const run = Date.now().toString(36);
+const siteHost = `undertones.${platformDomain}`;
+let cookie = "";
+let library = "";
+let sitePath = "";
+
+function post(path: string, form: Record<string, string> = {}) {
+  return send(adminHost, path, { method: "POST", form, cookie });
+}
+
+async function upload(name: string, bytes: Uint8Array<ArrayBuffer>, type: string) {
+  const form = new FormData();
+  form.append("file", new File([bytes], name, { type }));
+  return send(adminHost, `${library}/upload`, { method: "POST", multipart: form, cookie });
+}
+
+describe("the media library", () => {
+  beforeAll(async () => {
+    cookie = await signInAs("midnight-mango", "owner@midnightmango.test");
+    const home = await send(adminHost, "/midnight-mango", { cookie });
+    library = /href="(\/midnight-mango\/artists\/[0-9a-f-]{36}\/media)"/.exec(home.body)![1];
+    sitePath = /href="(\/midnight-mango\/sites\/[0-9a-f-]{36})"/.exec(home.body)![1];
+  });
+
+  it("uploads an image, puts it on a Page once it has alt text, and serves resized copies on the Site only", async () => {
+    const photo = await sharp({ create: { width: 1200, height: 800, channels: 3, background: "#225588" } }).jpeg().toBuffer();
+    const uploaded = await upload(`Stage ${run}.jpg`, new Uint8Array(photo), "image/jpeg");
+    expect(uploaded.headers.location).toBe(`${library}?uploaded=1`);
+
+    const listing = await send(adminHost, `${library}?q=${run}`, { cookie });
+    const itemPath = new RegExp(`href="(${library}/[0-9a-f-]{36})"[^>]*>Stage ${run}<`).exec(listing.body)![1];
+    const mediaId = itemPath.split("/").pop()!;
+    expect(listing.body).toContain("Needs alt text");
+
+    // A Page with the image can't be published until the image has alt text.
+    const created = await post(`${sitePath}/pages`, { title: `Gallery ${run}`, slug: `gallery-${run}` });
+    const builder = created.headers.location as string;
+    await post(`${builder}/components`, { type: "image" });
+    const builderPage = await send(adminHost, builder, { cookie });
+    const componentId = /id="c-([0-9a-f-]{36})"/.exec(builderPage.body)![1];
+    expect(builderPage.body).toContain(`Stage ${run} (needs alt text)`);
+    await post(`${builder}/components/${componentId}`, { image: mediaId, caption: "Encore", width: "wide" });
+    expect((await post(`${builder}/publish`)).headers.location).toBe(`${builder}?error=image-needs-alt`);
+
+    await post(`${itemPath}/save`, { title: `Stage ${run}`, altText: "The band on stage under blue lights" });
+    expect((await post(`${builder}/publish`)).headers.location).toBe(`${builder}?published=1`);
+
+    const page = await get(siteHost, `/gallery-${run}`);
+    expect(page.body).toContain('alt="The band on stage under blue lights"');
+    expect(page.body).toContain(`/_media/${mediaId}/w640.webp 640w`);
+    expect(page.body).toContain("<figcaption>Encore</figcaption>");
+
+    const copy = await get(siteHost, `/_media/${mediaId}/w640.webp`);
+    expect(copy.status).toBe(200);
+    expect(copy.headers["content-type"]).toBe("image/webp");
+    expect(copy.headers["cache-control"]).toBe("public, max-age=86400");
+    expect((await sharp(copy.bytes).metadata()).width).toBe(640);
+    expect((await get(siteHost, `/_media/${mediaId}/original`)).status).toBe(404);
+
+    // The item screen lists where it is used before deleting.
+    const item = await send(adminHost, itemPath, { cookie });
+    expect(item.body).toContain(`Gallery ${run}`);
+  });
+
+  it("serves media only on its own Artist's Sites", async () => {
+    const pdf = new TextEncoder().encode(`%PDF-1.7 press kit ${run}`);
+    await upload(`EPK ${run}.pdf`, pdf, "application/pdf");
+    const listing = await send(adminHost, `${library}?q=${encodeURIComponent(`EPK ${run}`)}`, { cookie });
+    const mediaId = new RegExp(`${library}/([0-9a-f-]{36})"`).exec(listing.body)![1];
+    expect((await get(siteHost, `/_media/${mediaId}/original`)).body).toContain(`press kit ${run}`);
+
+    const other = `media-${run}`;
+    const artistPath = (await post("/midnight-mango/artists", { name: `Media check ${run}` })).headers.location as string;
+    await post(`${artistPath}/sites`, { name: other, subdomain: other });
+    const elsewhere = await get(`${other}.${platformDomain}`, `/_media/${mediaId}/original`);
+    await post(`${artistPath}/remove/confirm`);
+    expect(elsewhere.status).toBe(404);
+  });
+
+  it("refuses files it can't vouch for", async () => {
+    const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+    expect((await upload("logo.svg", svg, "image/svg+xml")).headers.location).toBe(`${library}?error=media-unsupported&field=file`);
+  });
+});

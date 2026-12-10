@@ -62,6 +62,10 @@ The Component library is `src/components/registry.ts`. To add a Component, write
 
 Each Site's Theme (colours, fonts, spacing, corner radius, button style) is edited at **Theme** on its Pages screen, saved as versions and published separately from Pages. How the Site stylesheet is layered, and the `--bc-*` custom properties Components and custom CSS rely on, are in [docs/site-css.md](docs/site-css.md).
 
+## Media library
+
+Each Artist has a media library (open it from **Media library** on the admin home). Uploads are checked by their bytes, not their names; images are stored as resized WebP copies with location data removed, and only those copies are served, at `/_media/<id>/w<width>.webp` on that Artist's Sites. Files are kept in `MEDIA_DIR` (default `.media`, not committed) until cloud storage is set up. A Page with an image can't be published until the image has alt text.
+
 ## Logs and errors
 
 The server logs one JSON event per line, each tagged with a request id (also returned as `x-request-id`) and the Workspace, Artist and Site involved. Event names, fields and settings (`LOG_LEVEL`, `SLOW_QUERY_MS`, `SENTRY_DSN`) are in `docs/logging.md`. Without `SENTRY_DSN`, errors are only logged and nothing leaves your machine.

@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import sharp from "sharp";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { baseUrl, platformDomain, send } from "./http";
@@ -21,6 +22,7 @@ let sitePath = "";
 let builderPath = "";
 let componentId = "";
 let previewUrl = "";
+let mediaItemPath = "";
 let inviteeId = "";
 const inviteeEmail = `a11y-${Date.now().toString(36)}@example.com`;
 let ownerCookie = "";
@@ -65,10 +67,17 @@ beforeAll(async () => {
   componentId = /id="c-([0-9a-f-]{36})"/.exec(builder.body)![1];
   const preview = await send(adminHost, `/midnight-mango${builderPath}/preview`, { method: "POST", cookie: ownerCookie });
   // The app answers with the Site's address as the request named it; reach it on the test port.
+  const photo = await sharp({ create: { width: 400, height: 300, channels: 3, background: "#225588" } }).png().toBuffer();
+  const upload = new FormData();
+  upload.append("file", new File([new Uint8Array(photo)], "a11y-check.png", { type: "image/png" }));
+  await send(adminHost, `/midnight-mango/artists/${undertonesId}/media/upload`, { method: "POST", multipart: upload, cookie: ownerCookie });
+  const library = await send(adminHost, `/midnight-mango/artists/${undertonesId}/media?q=a11y-check`, { cookie: ownerCookie });
+  mediaItemPath = /href="\/midnight-mango(\/artists\/[0-9a-f-]{36}\/media\/[0-9a-f-]{36})"/.exec(library.body)![1];
   previewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(preview.headers.location as string).pathname}`;
 });
 
 afterAll(async () => {
+  if (mediaItemPath) await send(adminHost, `/midnight-mango${mediaItemPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (inviteeId) {
     await send(adminHost, `/midnight-mango/staff/${inviteeId}/remove`, { method: "POST", cookie: ownerCookie });
   }
@@ -101,6 +110,11 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Page builder with a Page settings error", () => `/midnight-mango${builderPath}?error=path-taken&field=slug`],
     ["Site Pages with a field error", () => `/midnight-mango${sitePath}?error=path-invalid&field=slug`],
     ["Theme", () => `/midnight-mango${sitePath}/theme?saved=1`],
+    ["Media library", () => `/midnight-mango/artists/${undertonesId}/media?uploaded=1`],
+    ["Media library with an error", () => `/midnight-mango/artists/${undertonesId}/media?error=media-unsupported&field=file`],
+    ["Media library search", () => `/midnight-mango/artists/${undertonesId}/media?q=nothing-matches`],
+    ["Media item", () => `/midnight-mango${mediaItemPath}?saved=1`],
+    ["Delete media", () => `/midnight-mango${mediaItemPath}/delete`],
     ["Theme with an unreadable colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`],
     ["Theme with refused CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`],
   ])("admin screen: %s", async (_, path) => {
@@ -114,6 +128,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["a Page setting", () => `/midnight-mango${builderPath}?error=path-taken&field=slug`, () => "page-slug"],
     ["a Theme colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`, () => "theme-text"],
     ["custom CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`, () => "theme-customCss"],
+    ["an upload", () => `/midnight-mango/artists/${undertonesId}/media?error=media-unsupported&field=file`, () => "media-file"],
+    ["alt text", () => `/midnight-mango${mediaItemPath}?error=alt-text-in-use&field=altText`, () => "media-altText"],
   ])("marks a refused %s as invalid, reads out why, and puts focus on it", async (_, path, fieldIdOf) => {
     const fieldId = fieldIdOf();
     const page = await signedIn.newPage();
@@ -151,6 +167,9 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Site Pages", () => `/midnight-mango${sitePath}`, true],
     ["Page builder", () => `/midnight-mango${builderPath}`, true],
     ["Theme", () => `/midnight-mango${sitePath}/theme`, true],
+    ["Media library", () => `/midnight-mango/artists/${undertonesId}/media`, true],
+    ["Media item", () => `/midnight-mango${mediaItemPath}`, true],
+    ["Delete media", () => `/midnight-mango${mediaItemPath}/delete`, true],
   ])("shows a visible focus outline on every control of %s, by keyboard alone", async (_, path, needsSignIn) => {
     const page = await (needsSignIn ? signedIn : signedOut).newPage();
     await page.goto(admin(path()));

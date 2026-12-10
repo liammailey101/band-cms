@@ -1,4 +1,6 @@
+import type { PublishedPage } from "../sites/load-page";
 import type { ComponentDefinition } from "./definition";
+import { imageComponent } from "./image";
 import { richTextComponent } from "./rich-text";
 
 /** A set of Component types, by stored type name. */
@@ -22,4 +24,16 @@ export class ComponentRegistry {
 }
 
 /** The Component library. To add a Component, define it (see definition.ts) and list it here; nothing else changes. */
-export const componentRegistry = new ComponentRegistry([richTextComponent]);
+export const componentRegistry = new ComponentRegistry([richTextComponent, imageComponent]);
+
+/** The media ids a Page's Components refer to through their media settings, to load before rendering. */
+export function mediaIdsOf(page: Pick<PublishedPage, "components">, registry: ComponentRegistry = componentRegistry): string[] {
+  return page.components.flatMap((placed) => {
+    const definition = registry.get(placed.type);
+    const props = (placed.props ?? {}) as Record<string, unknown>;
+    return (definition?.fields ?? [])
+      .filter((field) => field.kind === "media")
+      .map((field) => props[field.name])
+      .filter((value): value is string => typeof value === "string" && value !== "");
+  });
+}
