@@ -151,7 +151,7 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
         </Button>
       </form>
 
-      <section id="custom-css" aria-labelledby="custom-css-heading" className="mt-10 grid gap-4 rounded-xl border bg-card p-6 shadow-sm">
+      <section id="custom-css" aria-labelledby="custom-css-heading" className="mt-10 grid gap-4 rounded-lg border bg-card p-4">
         <h2 id="custom-css-heading" className="text-lg font-semibold">
           Custom CSS
         </h2>

@@ -18,7 +18,7 @@ export function SectionCard({
     <Card className={className}>
       <CardHeader>
         <CardTitle>
-          <Heading className="text-lg font-semibold">{title}</Heading>
+          <Heading className="text-base font-semibold">{title}</Heading>
         </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">{children}</CardContent>

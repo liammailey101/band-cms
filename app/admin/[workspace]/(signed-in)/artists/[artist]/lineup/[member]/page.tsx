@@ -42,7 +42,7 @@ export default async function LineupMemberScreen({ params, searchParams }: Props
         <SettingsFields idPrefix="member" fields={MEMBER_FIELDS} values={memberFormValues(member)} invalid={error && query.field ? { field: query.field, message: error } : null} media={media} />
         <div className="flex flex-wrap gap-3">
           <Button type="submit">Save</Button>
-          <Button asChild variant="destructive">
+          <Button asChild variant="destructive-outline">
             <Link href={`${base}/delete`}>Delete…</Link>
           </Button>
         </div>

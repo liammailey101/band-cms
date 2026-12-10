@@ -192,7 +192,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
             </form>
             {fixed ? null : (
               <form method="post" action={`${componentBase}/remove`}>
-                <Button type="submit" variant="destructive" size="sm">
+                <Button type="submit" variant="destructive-outline" size="sm">
                   Remove
                   <span className="sr-only">{`: ${label}${container ? " and everything in it" : ""}`}</span>
                 </Button>

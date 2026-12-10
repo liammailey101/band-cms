@@ -40,7 +40,7 @@ export default async function PressQuoteScreen({ params, searchParams }: Props) 
         <SettingsFields idPrefix="press" fields={PRESS_FIELDS} values={pressFormValues(quote)} invalid={error && query.field ? { field: query.field, message: error } : null} />
         <div className="flex flex-wrap gap-3">
           <Button type="submit">Save</Button>
-          <Button asChild variant="destructive">
+          <Button asChild variant="destructive-outline">
             <Link href={`${base}/delete`}>Delete…</Link>
           </Button>
         </div>

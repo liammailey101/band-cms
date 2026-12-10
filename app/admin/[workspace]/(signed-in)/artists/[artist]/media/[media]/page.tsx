@@ -107,7 +107,7 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
         <div className="grid gap-2">
           <MediaUsageList slug={slug} artistId={item.artistId} usage={usage} content={content} lead="These use it, and will stop showing it if it is deleted:" />
         </div>
-        <Button asChild variant="destructive" className="mt-4">
+        <Button asChild variant="destructive-outline" className="mt-4">
           <Link href={`${library}/${item.id}/delete`}>Delete…</Link>
         </Button>
       </SectionCard>

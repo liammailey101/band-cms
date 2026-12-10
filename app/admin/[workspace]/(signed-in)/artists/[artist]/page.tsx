@@ -97,7 +97,7 @@ export default async function ArtistPage({ params, searchParams }: Props) {
           </SectionCard>
 
         <SectionCard title="Remove">
-            <Button asChild variant="destructive">
+            <Button asChild variant="destructive-outline">
               <Link href={`${base}/remove`}>{`Remove ${artist.name}…`}</Link>
             </Button>
           </SectionCard>
