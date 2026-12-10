@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ApprovalNotice, itemNotice, PublishButton } from "@/admin/components/approval-controls";
+import { roleAllows } from "@/admin/permissions";
+import { approvalOf } from "@/content/approvals";
 import { FormError } from "@/admin/components/form-error";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { Notice } from "@/admin/components/notice";
@@ -21,7 +24,7 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string; item: string }>;
-  searchParams: Promise<{ error?: string; field?: string; saved?: string; published?: string; unpublished?: string; discarded?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; saved?: string; published?: string; submitted?: string; unpublished?: string; discarded?: string }>;
 };
 
 export const metadata: Metadata = { title: "Edit News post" };
@@ -41,13 +44,6 @@ const POST_FIELDS: SettingsField[] = [
   { name: "tags", label: "Tags", kind: "text", hint: "Optional, separated by commas, such as tour, new music. Lists can show only one tag." },
 ];
 
-const NOTICES = {
-  saved: "Draft saved. Visitors see it only after you publish.",
-  published: "Published.",
-  unpublished: "Unpublished. It is no longer on any Site; what it said is kept as a Draft.",
-  discarded: "Unpublished changes discarded.",
-} as const;
-
 /** Write and publish one News post. Editors of the Artist and owners only. */
 export default async function NewsPostScreen({ params, searchParams }: Props) {
   const { workspace: slug, artist: artistId, item: postId } = await params;
@@ -56,6 +52,7 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
   const db = getDb();
   const artist = await newsArtist(db, staff, artistId).catch(notFoundOnRefusal);
   const post = await editableNewsPost(db, staff, artist.id, postId).catch(notFoundOnRefusal);
+  const approval = await approvalOf(db, "news", post.id);
   const { draft } = post;
   const media = await mediaPickerOptions(db, staff, slug, artist.id, draft.coverImage ? [draft.coverImage] : []);
   const list = adminPath(slug, `/artists/${artist.id}/news`);
@@ -63,7 +60,8 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
   const error = workspaceErrorMessage(query.error);
   const invalid = error && query.field ? { field: query.field, message: error } : null;
   const goLiveError = invalid?.field === "goLiveAt" ? invalid.message : null;
-  const notice = (Object.keys(NOTICES) as (keyof typeof NOTICES)[]).find((key) => query[key]);
+  const notice = itemNotice(query);
+  const canPublish = roleAllows(artist.access, "publish-content");
 
   return (
     <>
@@ -76,7 +74,8 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
         ) : null}
       </PageHeader>
 
-      {notice ? <Notice className="mb-6">{NOTICES[notice]}</Notice> : null}
+      {notice ? <Notice className="mb-6">{notice}</Notice> : null}
+      <ApprovalNotice approval={approval} className="mb-6" />
       <FormError message={error} className="mb-6" />
 
       <form method="post" action={`${base}/save`} className="grid max-w-3xl gap-4">
@@ -94,34 +93,34 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
           invalid={invalid?.field === "goLiveAt" ? null : invalid}
           media={media}
         />
-        <div className="grid gap-2">
-          <Label htmlFor="news-goLiveAt">Date and time it goes live (UK time)</Label>
-          <Input
-            id="news-goLiveAt"
-            name="goLiveAt"
-            type="datetime-local"
-            className="max-w-xs"
-            defaultValue={post.publishedAt ? siteDateTimeValue(post.publishedAt) : ""}
-            aria-describedby={goLiveError ? "news-goLiveAt-hint news-goLiveAt-error" : "news-goLiveAt-hint"}
-            aria-invalid={goLiveError ? true : undefined}
-            autoFocus={!!goLiveError}
-          />
-          <p id="news-goLiveAt-hint" className="text-sm text-muted-foreground">
-            Used by Save and publish only. Leave empty to publish now. A time to come schedules the post; a past one back-dates it.
-          </p>
-          {goLiveError ? (
-            <p id="news-goLiveAt-error" className="text-sm font-medium text-destructive">
-              {goLiveError}
+        {canPublish ? (
+          <div className="grid gap-2">
+            <Label htmlFor="news-goLiveAt">Date and time it goes live (UK time)</Label>
+            <Input
+              id="news-goLiveAt"
+              name="goLiveAt"
+              type="datetime-local"
+              className="max-w-xs"
+              defaultValue={post.publishedAt ? siteDateTimeValue(post.publishedAt) : ""}
+              aria-describedby={goLiveError ? "news-goLiveAt-hint news-goLiveAt-error" : "news-goLiveAt-hint"}
+              aria-invalid={goLiveError ? true : undefined}
+              autoFocus={!!goLiveError}
+            />
+            <p id="news-goLiveAt-hint" className="text-sm text-muted-foreground">
+              Used by Save and publish only. Leave empty to publish now. A time to come schedules the post; a past one back-dates it.
             </p>
-          ) : null}
-        </div>
+            {goLiveError ? (
+              <p id="news-goLiveAt-error" className="text-sm font-medium text-destructive">
+                {goLiveError}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" variant="secondary">
             Save draft
           </Button>
-          <Button type="submit" formAction={`${base}/publish`}>
-            Save and publish
-          </Button>
+          <PublishButton base={base} access={artist.access} />
         </div>
       </form>
 
@@ -134,16 +133,18 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
               </Button>
             </form>
           ) : null}
-          {post.publishedAt ? (
+          {post.publishedAt && canPublish ? (
             <form method="post" action={`${base}/unpublish`}>
               <Button type="submit" variant="outline">
                 Unpublish
               </Button>
             </form>
           ) : null}
-          <Button asChild variant="destructive">
-            <Link href={`${base}/delete`}>Delete…</Link>
-          </Button>
+          {!post.publishedAt || canPublish ? (
+            <Button asChild variant="destructive">
+              <Link href={`${base}/delete`}>Delete…</Link>
+            </Button>
+          ) : null}
         </div>
       </SectionCard>
     </>

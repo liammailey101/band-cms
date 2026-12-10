@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import sharp from "sharp";
 import type { Db } from "../db/client";
 import { artists, componentInstances, media, newsPosts, pages, photoGalleries, releases, sites, videoGalleries, artistProfiles, lineupMembers, type ContentType, type MediaKind } from "../db/schema";
-import { requireOnArtist, type Actor } from "../admin/permissions";
+import { accessToArtist, requireOnArtist, roleAllows, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { containing } from "../db/like";
@@ -130,6 +131,7 @@ export async function updateMedia(
   input: { title: string; altText: string; decorative: boolean },
 ) {
   const item = await findMedia(db, actor, artistId, mediaId);
+  await requireMayChangeMedia(db, actor, item);
   const title = input.title.trim();
   if (!title) throw new WorkspaceError("name-missing", "title");
   if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
@@ -221,6 +223,61 @@ async function contentUsing(db: Db, item: MediaItem): Promise<ContentUsage[]> {
   ];
 }
 
+/**
+ * Changing or deleting a media item changes every live Site using it at once.
+ * An Artist contributor whose changes need Approval may do it only to their own
+ * uploads that nothing live uses yet; everyone else who may use the library may.
+ */
+async function requireMayChangeMedia(db: Db, actor: Actor, item: MediaItem) {
+  const access = await accessToArtist(db, actor, item.artistId);
+  if (access?.role !== "contributor" || roleAllows(access, "edit-live-content")) return;
+  if (item.uploadedBy !== actor.id || (await inLiveUse(db, item))) throw new WorkspaceError("media-live-needs-staff");
+}
+
+/** Whether a live Site shows the media item: on a published Page or live Content, the Artist profile or a Line-up member. */
+async function inLiveUse(db: Db, item: MediaItem) {
+  const mentions = `%${item.id}%`;
+  const live = (table: { artistId: PgColumn; publishedAt: PgColumn }) => and(eq(table.artistId, item.artistId), isNotNull(table.publishedAt));
+  const checks = await Promise.all([
+    db.select({ id: newsPosts.id }).from(newsPosts).where(and(live(newsPosts), eq(newsPosts.coverImage, item.id))).limit(1),
+    db.select({ id: releases.id }).from(releases).where(and(live(releases), eq(releases.artwork, item.id))).limit(1),
+    db
+      .select({ id: photoGalleries.id })
+      .from(photoGalleries)
+      .where(and(live(photoGalleries), or(eq(photoGalleries.cover, item.id), sql`${photoGalleries.photos}::text like ${mentions}`)))
+      .limit(1),
+    db
+      .select({ id: videoGalleries.id })
+      .from(videoGalleries)
+      .where(and(live(videoGalleries), or(eq(videoGalleries.cover, item.id), sql`${videoGalleries.videos}::text like ${mentions}`)))
+      .limit(1),
+    db
+      .select({ id: artistProfiles.artistId })
+      .from(artistProfiles)
+      .where(
+        and(
+          eq(artistProfiles.artistId, item.artistId),
+          or(
+            eq(artistProfiles.logo, item.id),
+            eq(artistProfiles.techRider, item.id),
+            sql`${artistProfiles.heroImages}::text like ${mentions}`,
+            sql`${artistProfiles.pressPhotos}::text like ${mentions}`,
+          ),
+        ),
+      )
+      .limit(1),
+    db.select({ id: lineupMembers.id }).from(lineupMembers).where(and(eq(lineupMembers.artistId, item.artistId), eq(lineupMembers.photo, item.id))).limit(1),
+    db
+      .select({ id: componentInstances.id })
+      .from(componentInstances)
+      .innerJoin(pages, eq(componentInstances.pageId, pages.id))
+      .innerJoin(sites, eq(pages.siteId, sites.id))
+      .where(and(eq(sites.artistId, item.artistId), sql`${componentInstances.props}::text like ${mentions}`))
+      .limit(1),
+  ]);
+  return checks.some((rows) => rows.length > 0);
+}
+
 async function pagesUsing(db: Db, item: MediaItem) {
   const mentions = `%${item.id}%`;
   return db
@@ -234,6 +291,7 @@ async function pagesUsing(db: Db, item: MediaItem) {
 /** Remove a media item and its files. Anything still using it simply stops showing it. */
 export async function deleteMedia(db: Db, actor: Actor, artistId: string, mediaId: string, options: Options = {}) {
   const item = await findMedia(db, actor, artistId, mediaId);
+  await requireMayChangeMedia(db, actor, item);
   await db.delete(media).where(eq(media.id, item.id));
   await (options.storage ?? mediaStorage()).deleteFolder(mediaKeys.folder(item.artistId, item.id));
   log.info("media.deleted", { artistId: item.artistId, mediaId: item.id });

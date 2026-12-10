@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ApprovalNotice, itemNotice, PublishButton } from "@/admin/components/approval-controls";
+import { roleAllows } from "@/admin/permissions";
+import { approvalOf } from "@/content/approvals";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { FormError } from "@/admin/components/form-error";
 import { Notice } from "@/admin/components/notice";
@@ -20,17 +23,10 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string; item: string }>;
-  searchParams: Promise<{ error?: string; field?: string; q?: string; saved?: string; published?: string; unpublished?: string; discarded?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; q?: string; saved?: string; published?: string; submitted?: string; unpublished?: string; discarded?: string }>;
 };
 
 export const metadata: Metadata = { title: "Edit Photo gallery" };
-
-const NOTICES = {
-  saved: "Draft saved. Visitors see it only after you publish.",
-  published: "Published.",
-  unpublished: "Unpublished. It is no longer on any Site; it is kept as a Draft.",
-  discarded: "Unpublished changes discarded.",
-} as const;
 
 /** Edit a Photo gallery: its details, its photos in order, and photos to add from the media library. Editors of the Artist and owners only. */
 export default async function PhotoGalleryScreen({ params, searchParams }: Props) {
@@ -40,6 +36,7 @@ export default async function PhotoGalleryScreen({ params, searchParams }: Props
   const db = getDb();
   const artist = await galleriesArtist(db, staff, artistId).catch(notFoundOnRefusal);
   const gallery = await editablePhotoGallery(db, staff, artist.id, galleryId).catch(notFoundOnRefusal);
+  const approval = await approvalOf(db, "photo-gallery", gallery.id);
   const search = (query.q ?? "").slice(0, 100);
   const [editor, media] = await Promise.all([
     galleryEditorData(db, staff, slug, artist.id, gallery.draft.photos, search),
@@ -49,7 +46,8 @@ export default async function PhotoGalleryScreen({ params, searchParams }: Props
   const base = `${list}/${gallery.id}`;
   const error = workspaceErrorMessage(query.error);
   const invalid = error && query.field ? { field: query.field, message: error } : null;
-  const notice = (Object.keys(NOTICES) as (keyof typeof NOTICES)[]).find((key) => query[key]);
+  const notice = itemNotice(query);
+  const canPublish = roleAllows(artist.access, "publish-content");
   const published = gallery.status !== "draft";
 
   return (
@@ -58,7 +56,8 @@ export default async function PhotoGalleryScreen({ params, searchParams }: Props
         <span className="mr-2">{formatSiteDay(gallery.draft.date)}</span>
         <ContentStatusBadge status={gallery.status} />
       </PageHeader>
-      {notice ? <Notice className="mb-6">{NOTICES[notice]}</Notice> : null}
+      {notice ? <Notice className="mb-6">{notice}</Notice> : null}
+      <ApprovalNotice approval={approval} className="mb-6" />
       <FormError message={error} className="mb-6" />
 
       {/* The library search is its own form; its fields sit by the photos to add, inside the gallery form, through form="". */}
@@ -115,9 +114,7 @@ export default async function PhotoGalleryScreen({ params, searchParams }: Props
           <Button type="submit" variant="secondary">
             Save draft
           </Button>
-          <Button type="submit" formAction={`${base}/publish`}>
-            Save and publish
-          </Button>
+          <PublishButton base={base} access={artist.access} />
         </div>
       </form>
 
@@ -130,16 +127,18 @@ export default async function PhotoGalleryScreen({ params, searchParams }: Props
               </Button>
             </form>
           ) : null}
-          {published ? (
+          {published && canPublish ? (
             <form method="post" action={`${base}/unpublish`}>
               <Button type="submit" variant="outline">
                 Unpublish
               </Button>
             </form>
           ) : null}
-          <Button asChild variant="destructive">
-            <Link href={`${base}/delete`}>Delete…</Link>
-          </Button>
+          {!published || canPublish ? (
+            <Button asChild variant="destructive">
+              <Link href={`${base}/delete`}>Delete…</Link>
+            </Button>
+          ) : null}
         </div>
       </SectionCard>
     </>

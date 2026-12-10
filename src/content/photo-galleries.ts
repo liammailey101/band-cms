@@ -1,6 +1,7 @@
 import { desc, eq, sql } from "drizzle-orm";
+import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
-import { artists, photoGalleries, type GalleryPhoto, type PhotoGalleryDraft } from "../db/schema";
+import { photoGalleries, type GalleryPhoto, type PhotoGalleryDraft } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
@@ -34,6 +35,7 @@ export type PhotoGalleryDraftInput = {
 export const MAX_PHOTOS = 500;
 
 const engine = draftEngine<PhotoGalleryRow, PhotoGalleryDraft>({
+  contentType: "photo-gallery",
   table: photoGalleries,
   kind: "gallery",
   notFound: "gallery-not-found",
@@ -97,12 +99,7 @@ export const discardPhotoGalleryDraft = engine.discard;
 export const deletePhotoGallery = engine.remove;
 
 /** The Artist whose galleries these are, for those who may manage them. */
-export async function galleriesArtist(db: Db, actor: Actor, artistId: string) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
-  const [artist] = await db.select({ id: artists.id, name: artists.name }).from(artists).where(eq(artists.id, artistId));
-  if (!artist) throw new WorkspaceError("artist-not-found");
-  return artist;
-}
+export const galleriesArtist = contentArtist;
 
 /** The form's values, checked. Photos must be the Artist's own images; a photo added twice is kept once. */
 export async function galleryFieldsFromInput(db: Pick<Db, "select">, artistId: string, input: PhotoGalleryDraftInput): Promise<PhotoGalleryDraft> {

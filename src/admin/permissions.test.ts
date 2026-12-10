@@ -83,10 +83,10 @@ describe("which Artists Staff see", () => {
   it("shows other Staff only the Artists they hold a role on, with that role", async () => {
     const { designer, editor, nobody } = await givenTeam();
 
-    expect((await listVisibleArtists(db, designer)).map((a) => [a.name, a.role])).toEqual([
+    expect((await listVisibleArtists(db, designer)).map((a) => [a.name, a.access.role])).toEqual([
       ["The Undertones", "designer"],
     ]);
-    expect((await listVisibleArtists(db, editor)).map((a) => [a.name, a.role])).toEqual([
+    expect((await listVisibleArtists(db, editor)).map((a) => [a.name, a.access.role])).toEqual([
       ["Ash", "designer"],
       ["The Undertones", "editor"],
     ]);

@@ -59,6 +59,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `auth.sign_in.failed` | `workspaceSlug`, `reason` (`unknown-link`, `link-used-or-expired`) |
 | `auth.signed_out` | `staffId` |
 | `artist.created`, `artist.renamed`, `artist.removed` | `workspaceId`, `artistId` |
+| `artist.contributor_settings_changed` | `workspaceId`, `artistId`, `enabled` (Artist contributors allowed), `approval` (their Drafts need Approval) |
 | `site.created` | `workspaceId`, `artistId`, `siteId`, `subdomain` |
 | `staff.invited` | `workspaceId`, `staffId`, `roles` (Artist id → role) |
 | `staff.roles_changed` | `workspaceId`, `staffId`, `roles` (Artist id → role, or null when taken away) |
@@ -80,6 +81,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `lineup.member_added`, `lineup.member_updated`, `lineup.member_deleted` | `artistId`, `memberId` (a Line-up member) |
 | `lineup.reordered` | `artistId` |
 | `press.quote_added`, `press.quote_updated`, `press.quote_deleted` | `artistId`, `quoteId` (a press quote) |
+| `approval.submitted`, `approval.approved`, `approval.sent_back` | `artistId`, `contentType` (`news`, `gig`, `release`, `photo-gallery`, `video-gallery`), `itemId`, `staffId` (who submitted or decided). The note sent back is never logged. |
 | `theme.saved` | `artistId`, `siteId`, `version`, `change` (`tokens`, `custom_css`, `restored`), and `restoredFrom` for a restore |
 | `theme.custom_css_refused` | `artistId`, `siteId`, `reason` (`syntax`, `html`, `script`, `import`, `url`, `too-long`), `line` (or null) |
 | `theme.published` | `artistId`, `siteId`, `version` |

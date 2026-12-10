@@ -38,21 +38,21 @@ export async function findPressQuote(db: Db, actor: Actor, artistId: string, quo
 }
 
 export async function addPressQuote(db: Db, actor: Actor, artistId: string, input: PressQuoteInput) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
+  await requireOnArtist(db, actor, artistId, "edit-live-content");
   const [row] = await db.insert(pressQuotes).values({ artistId, ...quoteFields(input) }).returning();
   log.info("press.quote_added", { artistId, quoteId: row.id });
   return row;
 }
 
 export async function updatePressQuote(db: Db, actor: Actor, artistId: string, quoteId: string, input: PressQuoteInput) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
+  await requireOnArtist(db, actor, artistId, "edit-live-content");
   await quoteOf(db, artistId, quoteId);
   await db.update(pressQuotes).set(quoteFields(input)).where(and(eq(pressQuotes.id, quoteId), eq(pressQuotes.artistId, artistId)));
   log.info("press.quote_updated", { artistId, quoteId });
 }
 
 export async function deletePressQuote(db: Db, actor: Actor, artistId: string, quoteId: string) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
+  await requireOnArtist(db, actor, artistId, "edit-live-content");
   await quoteOf(db, artistId, quoteId);
   await db.delete(pressQuotes).where(and(eq(pressQuotes.id, quoteId), eq(pressQuotes.artistId, artistId)));
   log.info("press.quote_deleted", { artistId, quoteId });

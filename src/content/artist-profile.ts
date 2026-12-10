@@ -101,9 +101,14 @@ export async function liveArtistProfile(db: Pick<Db, "select">, artistId: string
   };
 }
 
-/** The profile for its editor: Editors of the Artist and owners. */
+/**
+ * The profile for its editor: Editors of the Artist, owners, and Artist
+ * contributors whose changes need no Approval. Profile, Line-up and press
+ * quotes go live as soon as they are saved, with no Draft to approve, so a
+ * contributor who needs Approval cannot open them.
+ */
 export async function editableArtistProfile(db: Db, actor: Actor, artistId: string) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
+  await requireOnArtist(db, actor, artistId, "edit-live-content");
   const profile = await liveArtistProfile(db, artistId);
   if (!profile) throw new WorkspaceError("artist-not-found");
   return { id: artistId, ...profile };
@@ -115,7 +120,7 @@ export async function editableArtistProfile(db: Db, actor: Actor, artistId: stri
  * straight away; the tech rider must be one of its files.
  */
 export async function saveArtistProfile(db: Db, actor: Actor, artistId: string, input: ArtistProfileInput) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
+  await requireOnArtist(db, actor, artistId, "edit-live-content");
   const shortBio = input.shortBio.trim();
   if (shortBio.length > 500) throw new WorkspaceError("short-bio-too-long", "shortBio");
   const longBio = richTextBlocksSchema.safeParse(blocksFromText(input.longBio));

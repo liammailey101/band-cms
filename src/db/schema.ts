@@ -83,6 +83,10 @@ export const artists = pgTable("artists", {
     .notNull()
     .references(() => workspaces.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
+  /** Whether Artist contributors (CONTEXT.md) may be given logins for this Artist. Off unless an owner turns it on. */
+  contributorsEnabled: boolean("contributors_enabled").notNull().default(false),
+  /** Whether a contributor's Drafts need a Staff Approval to go live (the default), or they publish directly. */
+  contributorApproval: boolean("contributor_approval").notNull().default(true),
   createdAt: createdAt(),
 });
 
@@ -101,7 +105,7 @@ export const sites = pgTable("sites", {
 });
 
 /** What a Staff member may do for one Artist (CONTEXT.md: Designer, Editor). */
-export const artistRole = pgEnum("artist_role", ["designer", "editor"]);
+export const artistRole = pgEnum("artist_role", ["designer", "editor", "contributor"]);
 export type ArtistRole = (typeof artistRole.enumValues)[number];
 
 /** A Staff member's role on one Artist. Workspace owners need none: they can do everything. */
@@ -680,4 +684,33 @@ export const pressQuotes = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("press_quotes_artist_date").on(t.artistId, t.date)],
+);
+
+/** Where an Approval stands: waiting for Staff, or sent back to the contributor with a note. */
+export const approvalStatus = pgEnum("approval_status", ["pending", "sent-back"]);
+export type ApprovalStatus = (typeof approvalStatus.enumValues)[number];
+
+/**
+ * A contributor's Draft waiting for Staff Approval (CONTEXT.md: Approval), or
+ * sent back with a note. One per Content item; gone once the item is
+ * published or deleted.
+ */
+export const approvals = pgTable(
+  "approvals",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    contentType: contentType("content_type").notNull(),
+    itemId: uuid("item_id").notNull(),
+    status: approvalStatus("status").notNull().default("pending"),
+    submittedBy: uuid("submitted_by").references(() => staff.id, { onDelete: "set null" }),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Why it was sent back; "" while pending. */
+    note: text("note").notNull().default(""),
+    decidedBy: uuid("decided_by").references(() => staff.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("approvals_item_unique").on(t.contentType, t.itemId), index("approvals_artist_status").on(t.artistId, t.status)],
 );

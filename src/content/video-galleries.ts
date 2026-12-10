@@ -1,6 +1,7 @@
 import { desc, eq, sql } from "drizzle-orm";
+import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
-import { artists, videoGalleries, type GalleryVideo, type VideoGalleryDraft } from "../db/schema";
+import { videoGalleries, type GalleryVideo, type VideoGalleryDraft } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
@@ -42,6 +43,7 @@ export const MAX_VIDEOS = 200;
 export const CAPTIONS_CONTENT_TYPE = "text/vtt";
 
 const engine = draftEngine<VideoGalleryRow, VideoGalleryDraft>({
+  contentType: "video-gallery",
   table: videoGalleries,
   kind: "videoGallery",
   notFound: "video-gallery-not-found",
@@ -106,12 +108,7 @@ export const discardVideoGalleryDraft = engine.discard;
 export const deleteVideoGallery = engine.remove;
 
 /** The Artist whose galleries these are, for those who may manage them. */
-export async function videoGalleriesArtist(db: Db, actor: Actor, artistId: string) {
-  await requireOnArtist(db, actor, artistId, "edit-content");
-  const [artist] = await db.select({ id: artists.id, name: artists.name }).from(artists).where(eq(artists.id, artistId));
-  if (!artist) throw new WorkspaceError("artist-not-found");
-  return artist;
-}
+export const videoGalleriesArtist = contentArtist;
 
 /**
  * The form's values, checked. Links must name a YouTube or Vimeo video;

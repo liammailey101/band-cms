@@ -35,6 +35,9 @@ let galleryLayoutPreviewUrl = "";
 let videoGalleryPath = "";
 let memberPath = "";
 let pressQuotePath = "";
+let approvalId = "";
+let sentBackPostPath = "";
+const sentBackTitle = `A11y sent back ${Date.now().toString(36)}`;
 let videoLayoutPreviewUrl = "";
 let layoutPreviewUrl = "";
 let framePath = "";
@@ -104,6 +107,14 @@ beforeAll(async () => {
   const gigCreated = await send(adminHost, `/midnight-mango/artists/${undertonesId}/gigs/create`, { form: gigForm, cookie: ownerCookie });
   gigPath = (gigCreated.headers.location as string).split("?")[0].replace("/midnight-mango", "");
   await send(adminHost, `/midnight-mango${gigPath}/publish`, { form: gigForm, cookie: ownerCookie });
+  // Changes to the Gig waiting for Approval, and a News post sent back, for the Approval screens and notices.
+  await send(adminHost, `/midnight-mango${gigPath}/submit`, { form: { ...gigForm, venue: "A11y Hall, upstairs" }, cookie: ownerCookie });
+  sentBackPostPath = ((await send(adminHost, `${news}/create`, { form: { title: sentBackTitle }, cookie: ownerCookie })).headers.location as string).replace("/midnight-mango", "");
+  await send(adminHost, `/midnight-mango${sentBackPostPath}/submit`, { form: { title: sentBackTitle, slug: "", summary: "", body: "", coverImage: "", tags: "" }, cookie: ownerCookie });
+  const queue = (await send(adminHost, "/midnight-mango/approvals", { cookie: ownerCookie })).body;
+  const sentBackId = new RegExp(String.raw`id="approval-([0-9a-f-]{36})"(?:(?!id="approval-)[\s\S])*?${sentBackTitle}`).exec(queue)![1];
+  await send(adminHost, `/midnight-mango/approvals/${sentBackId}/send-back`, { form: { note: "Add a summary." }, cookie: ownerCookie });
+  approvalId = /id="approval-([0-9a-f-]{36})"(?:(?!id="approval-)[\s\S])*?A11y Hall, upstairs/.exec(queue)![1];
   // A Release for the release screens and the discography, latest release and streaming links on the previewed Page.
   const releaseForm = {
     title: "A11y Album",
@@ -317,6 +328,10 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Site frame builder", () => `/midnight-mango${framePath}`],
     ["Gigs", () => `/midnight-mango/artists/${undertonesId}/gigs`],
     ["Add a Gig", () => `/midnight-mango/artists/${undertonesId}/gigs/new`],
+    ["Gig, waiting for Approval", () => `/midnight-mango${gigPath}?submitted=1`],
+    ["News post sent back", () => `/midnight-mango${sentBackPostPath}`],
+    ["Approvals", () => "/midnight-mango/approvals?sentBack=1"],
+    ["Approvals with a note error", () => `/midnight-mango/approvals?error=note-missing&field=note&approval=${approvalId}`],
     ["Gig", () => `/midnight-mango${gigPath}?published=1`],
     ["Gig with an error", () => `/midnight-mango${gigPath}?error=gig-venue-missing&field=venue`],
     ["Delete Gig", () => `/midnight-mango${gigPath}/delete`],

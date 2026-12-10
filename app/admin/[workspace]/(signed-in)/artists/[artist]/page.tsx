@@ -5,18 +5,20 @@ import { notFound } from "next/navigation";
 import { findArtist } from "@/admin/artists";
 import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
+import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { adminOrigin, adminPath, requireOwner } from "@/admin/request-context";
 import { SiteList } from "@/admin/site-list";
 import { Button } from "@/admin/ui/button";
+import { Label } from "@/admin/ui/label";
 import { workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
 import { platformDomain } from "@/routing/platform-domain";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; contributors?: string }>;
 };
 
 export const metadata: Metadata = { title: "Artist" };
@@ -24,7 +26,8 @@ export const metadata: Metadata = { title: "Artist" };
 /** One Artist: rename it, add Sites, or remove it. Workspace owners only. */
 export default async function ArtistPage({ params, searchParams }: Props) {
   const { workspace: slug, artist: artistId } = await params;
-  const error = workspaceErrorMessage((await searchParams).error);
+  const query = await searchParams;
+  const error = workspaceErrorMessage(query.error);
   const { workspace } = await requireOwner(slug);
   const artist = await findArtist(getDb(), workspace.id, artistId);
   if (!artist) notFound();
@@ -34,6 +37,7 @@ export default async function ArtistPage({ params, searchParams }: Props) {
   return (
     <>
       <PageHeader title={artist.name} back={{ href: adminPath(slug), label: workspace.name }} />
+      {query.contributors ? <Notice className="mb-6">Artist contributor settings saved.</Notice> : null}
       <FormError message={error} className="mb-6" />
 
       <div className="grid gap-6">
@@ -58,6 +62,27 @@ export default async function ArtistPage({ params, searchParams }: Props) {
               />
               <Button type="submit" className="justify-self-start">
                 Add Site
+              </Button>
+            </form>
+          </SectionCard>
+
+        <SectionCard title="Artist contributors">
+            <p className="max-w-prose text-sm text-muted-foreground">
+              People from the Artist with their own login, who may edit this Artist&apos;s Content (news, gigs, releases, galleries) but not its
+              Pages or Theme. While their changes need Approval they submit them to Staff, and cannot change the profile, Line-up or press
+              quotes, which go live as soon as they are saved. Give someone the role on the Staff screen once this is on.
+            </p>
+            <form method="post" action={`${base}/contributors`} className="grid max-w-md gap-4">
+              <div className="flex items-center gap-2">
+                <input id="contributors-enabled" name="enabled" type="checkbox" defaultChecked={artist.contributorsEnabled} className="size-4 accent-primary" />
+                <Label htmlFor="contributors-enabled">Allow Artist contributors</Label>
+              </div>
+              <div className="flex items-center gap-2">
+                <input id="contributors-approval" name="approval" type="checkbox" defaultChecked={artist.contributorApproval} className="size-4 accent-primary" />
+                <Label htmlFor="contributors-approval">Their changes need Staff Approval before going live</Label>
+              </div>
+              <Button type="submit" variant="secondary" className="justify-self-start">
+                Save contributor settings
               </Button>
             </form>
           </SectionCard>

@@ -30,7 +30,7 @@ Staff who shape Pages and Themes.
 Staff who add and change Content for the Artists they are assigned.
 
 **Artist contributor**:
-A member of the Artist given a login to edit that Artist's Content, but not its Pages or Theme. Off unless the Workspace turns it on for that Artist.
+A member of the Artist given a login to edit that Artist's Content, but not its Pages or Theme. Off unless the Workspace turns it on for that Artist. While their Drafts need Approval they submit rather than publish, and cannot change what goes live on save (Artist profile, Line-up, press quotes).
 _Avoid_: Band user, artist login
 
 **Line-up member**:
@@ -142,7 +142,7 @@ _Avoid_: Route, permalink
 Content or a Page change saved but not visible on any Site.
 
 **Approval**:
-A Staff decision that lets a Draft from an Artist contributor (or a Fan story) go live. Whether contributors need it is set per Artist.
+A Staff decision that lets a Draft from an Artist contributor (or a Fan story) go live. Whether contributors need it is set per Artist (on by default). Owners and the Artist's Editors approve or send back, with a note, from the Approval queue.
 _Avoid_: Moderation, review
 
 ### Shop
