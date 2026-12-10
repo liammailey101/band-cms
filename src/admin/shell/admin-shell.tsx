@@ -22,6 +22,7 @@ import type { ArtistAccess } from "../permissions";
 import { adminPath } from "../paths";
 import { THEME_PREFERENCES, type ThemePreference } from "../theme-preference";
 import { adminNav, artistHref, type NavArtist, type NavIcon } from "./admin-nav";
+import { WorkspaceMark } from "../components/workspace-mark";
 import { Disclosure } from "./disclosure";
 import { ShellFrame } from "./shell-frame";
 
@@ -56,12 +57,6 @@ type Props = {
   children: ReactNode;
 };
 
-/** The two letters on the Workspace's mark: "Midnight Mango" → "MM". */
-function initials(name: string) {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? "?").slice(0, 2)).toUpperCase();
-}
-
 /**
  * Every signed-in admin screen's app shell (issue #58, "Studio"): a sidebar
  * with the Workspace, an Artist switcher and the navigation grouped as Site,
@@ -76,9 +71,7 @@ export function AdminShell({ slug, path, workspace, staff, theme, artists, artis
   const sidebar = (
     <>
       <div className="flex items-center gap-3 px-4 pt-4 pb-3">
-        <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-foreground font-heading text-xs font-semibold text-background">
-          {initials(workspace.name)}
-        </span>
+        <WorkspaceMark name={workspace.name} />
         <Link href={adminPath(slug)} className="truncate font-heading text-[15px] font-semibold">
           {workspace.name}
         </Link>
@@ -99,7 +92,7 @@ export function AdminShell({ slug, path, workspace, staff, theme, artists, artis
               </>
             }
           >
-            <ul aria-label="Artists">
+            <ul aria-label="Switch Artist">
               {artists.map((a) => (
                 <li key={a.id}>
                   <Link

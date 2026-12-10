@@ -29,7 +29,8 @@ describe("inviting Staff with per-Artist roles", () => {
 
     const editorCookie = await signInWithLink("midnight-mango", await latestLinkFor(inviteeEmail));
     const home = await send(adminHost, "/midnight-mango", { cookie: editorCookie });
-    const undertonesCard = home.body.split("<li").find((item) => item.includes(">The Undertones<"));
+    // The Artists list on the page itself, not the sidebar's Artist switcher.
+    const undertonesCard = home.body.split('id="main"')[1].split("<li").find((item) => item.includes(">The Undertones<"));
     expect(undertonesCard).toMatch(/data-slot="badge"[^>]*>Editor</);
     expect(home.body).not.toContain("Staff and roles");
 

@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import type { ArtistAccess } from "../permissions";
+import { adminNav, artistHref, pathSubject, type NavArtist } from "./admin-nav";
+
+const id = "11111111-1111-4111-8111-111111111111";
+const siteId = "22222222-2222-4222-8222-222222222222";
+const artist = (access: ArtistAccess, sites = [{ id: siteId, name: "Main" }]): NavArtist => ({ id, name: "The Undertones", access, sites, siteId: null });
+const labels = (groups: ReturnType<typeof adminNav>) => groups.map((g) => [g.label, g.items.map((i) => i.label)]);
+const current = (groups: ReturnType<typeof adminNav>) => groups.flatMap((g) => g.items).filter((i) => i.current).map((i) => i.label);
+
+describe("the admin sidebar", () => {
+  it("shows an owner everything, grouped as Site, Content and Workspace", () => {
+    const groups = adminNav({ path: "/mm", slug: "mm", isOwner: true, approves: true, artist: artist({ role: "owner", approval: true }) });
+    expect(labels(groups)).toEqual([
+      [null, ["Overview"]],
+      ["Site", ["Pages", "Theme", "Media library"]],
+      ["Content", ["News", "Gigs", "Releases", "Photo galleries", "Video galleries", "Profile", "Line-up", "Press quotes"]],
+      ["Workspace", ["Approvals", "Staff and roles"]],
+    ]);
+    expect(current(groups)).toEqual(["Overview"]);
+  });
+
+  it("shows each role only what it may open", () => {
+    const designer = adminNav({ path: "/mm", slug: "mm", isOwner: false, approves: false, artist: artist({ role: "designer", approval: true }) });
+    expect(labels(designer)).toEqual([[null, ["Overview"]], ["Site", ["Pages", "Theme", "Media library"]]]);
+    const contributor = adminNav({ path: "/mm", slug: "mm", isOwner: false, approves: false, artist: artist({ role: "contributor", approval: true }) });
+    expect(labels(contributor)).toEqual([
+      [null, ["Overview"]],
+      ["Site", ["Media library"]],
+      ["Content", ["News", "Gigs", "Releases", "Photo galleries", "Video galleries"]],
+    ]);
+  });
+
+  it("marks the section a screen belongs to: an item under Gigs, the Theme over Pages, a Page's builder under Pages", () => {
+    const owner = (path: string) => current(adminNav({ path, slug: "mm", isOwner: true, approves: true, artist: artist({ role: "owner", approval: true }) }));
+    expect(owner(`/mm/artists/${id}/gigs/${siteId}`)).toEqual(["Gigs"]);
+    expect(owner(`/mm/sites/${siteId}/theme`)).toEqual(["Theme"]);
+    expect(owner(`/mm/pages/${siteId}`)).toEqual(["Pages"]);
+    expect(owner(`/mm/artists/${id}`)).toEqual([]);
+  });
+
+  it("leaves out Pages and Theme for an Artist with no Site", () => {
+    const groups = adminNav({ path: "/mm", slug: "mm", isOwner: true, approves: false, artist: artist({ role: "owner", approval: true }, []) });
+    expect(labels(groups)[1]).toEqual(["Site", ["Media library"]]);
+  });
+});
+
+describe("admin paths", () => {
+  it("name the Artist, Site or Page a screen is about", () => {
+    expect(pathSubject(`/mm/artists/${id}/gigs`, "mm")).toEqual({ kind: "artist", id });
+    expect(pathSubject(`/mm/sites/${siteId}`, "mm")).toEqual({ kind: "site", id: siteId });
+    expect(pathSubject(`/mm/pages/${siteId}`, "mm")).toEqual({ kind: "page", id: siteId });
+    expect(pathSubject("/mm/staff", "mm")).toBeNull();
+    expect(pathSubject(`/other/artists/${id}`, "mm")).toBeNull();
+  });
+
+  it("send the Artist switcher to the first screen each role opens", () => {
+    expect(artistHref("mm", { id, access: { role: "owner", approval: true } })).toBe(`/mm/artists/${id}`);
+    expect(artistHref("mm", { id, access: { role: "editor", approval: true } })).toBe(`/mm/artists/${id}/news`);
+    expect(artistHref("mm", { id, access: { role: "designer", approval: true } })).toBe(`/mm/artists/${id}/media`);
+  });
+});

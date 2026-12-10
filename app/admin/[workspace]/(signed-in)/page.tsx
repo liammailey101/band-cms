@@ -10,7 +10,6 @@ import { adminOrigin, adminPath, requireStaff } from "@/admin/request-context";
 import { SiteList } from "@/admin/site-list";
 import { Badge } from "@/admin/ui/badge";
 import { Button } from "@/admin/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/admin/ui/card";
 import { workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
 
@@ -43,13 +42,11 @@ export default async function AdminHome({ params, searchParams }: Props) {
     <>
       <PageHeader title="Artists" />
       {artists.length > 0 ? (
-        <ul className="grid gap-4" aria-label="Artists">
+        <ul className="divide-y rounded-lg border bg-card" aria-label="Artists">
           {artists.map((artist) => (
-            <li key={artist.id}>
-              <Card>
-                <CardHeader className="flex flex-row items-center gap-3">
-                  <CardTitle>
-                    <h2 className="text-lg font-semibold">
+            <li key={artist.id} className="grid gap-2 px-4 py-3.5">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <h2 className="text-base font-semibold">
                       {staff.isOwner ? (
                         <Link href={adminPath(slug, `/artists/${artist.id}`)} className="underline-offset-4 hover:underline">
                           {artist.name}
@@ -58,47 +55,46 @@ export default async function AdminHome({ params, searchParams }: Props) {
                         artist.name
                       )}
                     </h2>
-                  </CardTitle>
-                  {roleOn ? <Badge variant="secondary">{ROLE_NAMES[roleOn.get(artist.id)!.role]}</Badge> : null}
-                  <div className="ml-auto flex gap-4">
+                  {roleOn ? <Badge variant="muted">{ROLE_NAMES[roleOn.get(artist.id)!.role]}</Badge> : null}
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 lg:ml-auto">
                     {roleAllows(roleOn ? roleOn.get(artist.id) : OWNER, "edit-content") ? (
                       <>
-                        <Link href={adminPath(slug, `/artists/${artist.id}/news`)} className="text-sm text-primary underline underline-offset-4">
+                        <Link href={adminPath(slug, `/artists/${artist.id}/news`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                           News<span className="sr-only">{` of ${artist.name}`}</span>
                         </Link>
-                        <Link href={adminPath(slug, `/artists/${artist.id}/gigs`)} className="text-sm text-primary underline underline-offset-4">
+                        <Link href={adminPath(slug, `/artists/${artist.id}/gigs`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                           Gigs<span className="sr-only">{` of ${artist.name}`}</span>
                         </Link>
-                        <Link href={adminPath(slug, `/artists/${artist.id}/releases`)} className="text-sm text-primary underline underline-offset-4">
+                        <Link href={adminPath(slug, `/artists/${artist.id}/releases`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                           Releases<span className="sr-only">{` of ${artist.name}`}</span>
                         </Link>
-                        <Link href={adminPath(slug, `/artists/${artist.id}/photo-galleries`)} className="text-sm text-primary underline underline-offset-4">
+                        <Link href={adminPath(slug, `/artists/${artist.id}/photo-galleries`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                           Photo galleries<span className="sr-only">{` of ${artist.name}`}</span>
                         </Link>
-                        <Link href={adminPath(slug, `/artists/${artist.id}/video-galleries`)} className="text-sm text-primary underline underline-offset-4">
+                        <Link href={adminPath(slug, `/artists/${artist.id}/video-galleries`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                           Video galleries<span className="sr-only">{` of ${artist.name}`}</span>
                         </Link>
                       </>
                     ) : null}
                     {roleAllows(roleOn ? roleOn.get(artist.id) : OWNER, "edit-live-content") ? (
                       <>
-                        <Link href={adminPath(slug, `/artists/${artist.id}/profile`)} className="text-sm text-primary underline underline-offset-4">
+                        <Link href={adminPath(slug, `/artists/${artist.id}/profile`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                           Profile<span className="sr-only">{` of ${artist.name}`}</span>
                         </Link>
-                        <Link href={adminPath(slug, `/artists/${artist.id}/lineup`)} className="text-sm text-primary underline underline-offset-4">
+                        <Link href={adminPath(slug, `/artists/${artist.id}/lineup`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                           Line-up<span className="sr-only">{` of ${artist.name}`}</span>
                         </Link>
-                        <Link href={adminPath(slug, `/artists/${artist.id}/press`)} className="text-sm text-primary underline underline-offset-4">
+                        <Link href={adminPath(slug, `/artists/${artist.id}/press`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                           Press quotes<span className="sr-only">{` of ${artist.name}`}</span>
                         </Link>
                       </>
                     ) : null}
-                    <Link href={adminPath(slug, `/artists/${artist.id}/media`)} className="text-sm text-primary underline underline-offset-4">
+                    <Link href={adminPath(slug, `/artists/${artist.id}/media`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                       Media library<span className="sr-only">{` of ${artist.name}`}</span>
                     </Link>
                   </div>
-                </CardHeader>
-                <CardContent>
+                </div>
+                <div className="text-muted-foreground">
                   {artist.sites.length > 0 ? (
                     <SiteList
                       adminOrigin={origin}
@@ -112,8 +108,7 @@ export default async function AdminHome({ params, searchParams }: Props) {
                   ) : (
                     <p className="text-sm text-muted-foreground">No Sites yet.</p>
                   )}
-                </CardContent>
-              </Card>
+                </div>
             </li>
           ))}
         </ul>

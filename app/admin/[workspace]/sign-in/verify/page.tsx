@@ -26,7 +26,7 @@ export default async function VerifyPage({ params, searchParams }: Props) {
   const workspace = await requireWorkspace(slug);
 
   return (
-    <SignInCard title={`Sign in to ${workspace.name}`}>
+    <SignInCard title={`Sign in to ${workspace.name}`} workspaceName={workspace.name}>
       <form method="post" action={adminPath(slug, "/sign-in/confirm")}>
         <input type="hidden" name="token" value={token} />
         <Button type="submit" className="w-full">

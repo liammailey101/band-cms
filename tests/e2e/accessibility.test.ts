@@ -17,6 +17,8 @@ const admin = (path: string) => `${baseUrl.protocol}//${adminHost}${port}${path}
 let browser: Browser;
 let signedIn: BrowserContext;
 let signedOut: BrowserContext;
+let signedInDark: BrowserContext;
+let signedOutSystemDark: BrowserContext;
 let undertonesId = "";
 let sitePath = "";
 let builderPath = "";
@@ -63,6 +65,13 @@ beforeAll(async () => {
   signedIn = await browser.newContext();
   await signedIn.addCookies([{ name, value, domain: adminHost, path: "/midnight-mango" }]);
   signedOut = await browser.newContext();
+  // Dark mode both ways: chosen in the staff menu (the cookie), and followed from the device ("System", the default).
+  signedInDark = await browser.newContext();
+  await signedInDark.addCookies([
+    { name, value, domain: adminHost, path: "/midnight-mango" },
+    { name: "bc-admin-theme", value: "dark", domain: adminHost, path: "/" },
+  ]);
+  signedOutSystemDark = await browser.newContext({ colorScheme: "dark" });
 
   const staffPage = await send(adminHost, "/midnight-mango/staff", { cookie: ownerCookie });
   undertonesId = /for="role:([0-9a-f-]{36})"[^>]*>The Undertones</.exec(staffPage.body)![1];
@@ -290,6 +299,33 @@ afterAll(async () => {
 });
 
 describe("accessibility (WCAG 2.2 AA)", () => {
+  it.each([
+    ["admin home", () => "/midnight-mango"],
+    ["Artist", () => `/midnight-mango/artists/${undertonesId}`],
+    ["Page builder", () => `/midnight-mango${builderPath}`],
+    ["Theme", () => `/midnight-mango${sitePath}/theme?saved=1`],
+    ["Gig, waiting for Approval", () => `/midnight-mango${gigPath}?submitted=1`],
+    ["News post sent back", () => `/midnight-mango${sentBackPostPath}`],
+    ["Approvals", () => "/midnight-mango/approvals?sentBack=1"],
+    ["Media library", () => `/midnight-mango/artists/${undertonesId}/media?uploaded=1`],
+    ["Staff and roles", () => "/midnight-mango/staff?invited=1"],
+    ["Delete Gig", () => `/midnight-mango${gigPath}/delete`],
+  ])("dark mode, signed-in screen: %s", async (_, path) => {
+    const page = await signedInDark.newPage();
+    expect(await page.goto(admin(path())).then(() => page.locator("[data-theme]").first().getAttribute("data-theme"))).toBe("dark");
+    expect(await violations(page, admin(path()))).toEqual([]);
+    await page.close();
+  });
+
+  it.each([
+    ["sign-in", "/midnight-mango/sign-in?failed=1"],
+    ["sign-in link landing", "/midnight-mango/sign-in/verify?token=x"],
+  ])("dark mode from the device, signed-out screen: %s", async (_, path) => {
+    const page = await signedOutSystemDark.newPage();
+    expect(await violations(page, admin(path))).toEqual([]);
+    await page.close();
+  });
+
   it.each([
     ["sign-in", "/midnight-mango/sign-in"],
     ["sign-in, link sent", "/midnight-mango/sign-in?sent=1"],
