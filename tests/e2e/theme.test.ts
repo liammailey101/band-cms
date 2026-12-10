@@ -55,13 +55,19 @@ describe("theming a Site", () => {
     expect(previewPage.body).toContain(`--bc-color-primary: ${primary};`);
     expect(previewPage.body).toContain("fonts.bunny.net/css?family=playfair-display:400,700");
 
-    expect((await post(`${themePath}/publish`)).headers.location).toBe(`${themePath}?published=1`);
+    const screenBefore = await send(adminHost, themePath, { cookie });
+    const version = /name="version" value="(\d+)"/.exec(screenBefore.body)![1];
+    expect((await post(`${themePath}/publish`, { version })).headers.location).toBe(`${themePath}?published=1`);
     const live = await get(siteHost, "/");
     expect(live.body).toContain(`--bc-color-primary: ${primary};`);
     expect(live.body).toContain(`--bc-font-heading: "Playfair Display", serif;`);
 
     const screen = await send(adminHost, themePath, { cookie });
     expect(screen.body).toMatch(/Version \d+ is live\./);
+  });
+
+  it("says when a save changed nothing", async () => {
+    expect((await post(`${themePath}/save`, tokens)).headers.location).toBe(`${themePath}?unchanged=1`);
   });
 
   it("refuses unreadable colours and says which one", async () => {

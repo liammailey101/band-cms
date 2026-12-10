@@ -53,20 +53,26 @@ export const TOKEN_NAMES = Object.keys(DEFAULT_TOKENS) as TokenName[];
 
 export type TokensResult =
   | { ok: true; tokens: ThemeTokens }
-  | { ok: false; field: TokenName; code: "theme-invalid" | "theme-contrast" };
+  | { ok: false; field?: TokenName; code: "theme-invalid" | "theme-contrast" };
 
 /** WCAG AA: 4.5:1 for text. Each pair names the colour to change when it fails. */
 const AA_TEXT = 4.5;
 function contrastChecks(t: ThemeTokens): [TokenName, string, string][] {
+  // Text, quiet text, links (and focus outlines, which use the link colour)
+  // may sit on the page or on a panel; outlined buttons show the main colour
+  // as text there too.
+  const onBothBackgrounds: TokenName[] = ["text", "mutedText", "link", ...(isOutline(t) ? ["primary" as const] : [])];
   return [
-    ["text", t.text, t.background],
-    ["text", t.text, t.surface],
-    ["mutedText", t.mutedText, t.background],
-    ["link", t.link, t.background],
+    ...onBothBackgrounds.flatMap((name): [TokenName, string, string][] => [
+      [name, t[name] as string, t.background],
+      [name, t[name] as string, t.surface],
+    ]),
     ["onPrimary", t.onPrimary, t.primary],
-    // Outlined buttons show the primary colour as text on the page background.
-    ...(t.buttonStyle === "outline" ? [["primary", t.primary, t.background] as [TokenName, string, string]] : []),
   ];
+}
+
+function isOutline(t: ThemeTokens) {
+  return t.buttonStyle === "outline";
 }
 
 /** Check stored or submitted tokens: valid values, and text colours readable at WCAG AA. */
@@ -74,7 +80,7 @@ export function parseTokens(input: unknown): TokensResult {
   const parsed = tokensSchema.safeParse(input);
   if (!parsed.success) {
     const name = parsed.error.issues[0]?.path[0];
-    return { ok: false, field: (TOKEN_NAMES as unknown[]).includes(name) ? (name as TokenName) : "background", code: "theme-invalid" };
+    return { ok: false, field: (TOKEN_NAMES as unknown[]).includes(name) ? (name as TokenName) : undefined, code: "theme-invalid" };
   }
   for (const [field, foreground, background] of contrastChecks(parsed.data)) {
     if (contrastRatio(foreground, background) < AA_TEXT) return { ok: false, field, code: "theme-contrast" };
@@ -119,7 +125,7 @@ const SPACE_STEPS = [1, 2, 3, 4, 6, 8];
 
 /** The tokens as custom properties, in the `theme` cascade layer. */
 export function themeCss(t: ThemeTokens) {
-  const outline = t.buttonStyle === "outline";
+  const outline = isOutline(t);
   const properties: [string, string][] = [
     ["--bc-color-background", t.background],
     ["--bc-color-surface", t.surface],

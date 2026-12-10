@@ -43,7 +43,11 @@ function layer(name: (typeof CSS_LAYERS)[number], css: string) {
   return `@layer ${name} {\n${css.trim()}\n}\n`;
 }
 
-/** The whole stylesheet of one Site: layer order, reset, Component base CSS, Theme tokens and customer CSS. */
+/**
+ * The whole stylesheet of one Site: layer order, reset, Component base CSS,
+ * Theme tokens and customer CSS. Customer CSS must be checked before it gets
+ * here (#8): a stray `}` would end its layer, and unlayered CSS beats them all.
+ */
 export function siteStylesheet({
   tokens,
   registry = library,

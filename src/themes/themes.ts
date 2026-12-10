@@ -5,7 +5,7 @@ import type { Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import { log } from "../observability/log";
 import { createPreviewLink, siteForDesign } from "../page-builder/page-builder";
-import { DEFAULT_TOKENS, tokensFromForm, tokensOrDefaults, type ThemeTokens } from "./tokens";
+import { DEFAULT_TOKENS, parseTokens, tokensFromForm, tokensOrDefaults, type ThemeTokens } from "./tokens";
 
 /**
  * A Site's Theme design tokens, kept as numbered versions. Saving adds a
@@ -62,50 +62,69 @@ export async function themeForDesign(db: Db, actor: Actor, siteId: string) {
   };
 }
 
-/** Save the Theme form as a new version, unless nothing changed. Refuses invalid or unreadable tokens. */
+/**
+ * Save the Theme form as a new version and return its number, or null when
+ * nothing changed. Refuses invalid or unreadable tokens.
+ */
 export async function saveTheme(db: Db, actor: Actor, siteId: string, form: FormData) {
   const site = await siteForDesign(db, actor, siteId);
   const result = tokensFromForm(form);
   if (!result.ok) throw new WorkspaceError(result.code, result.field);
   const number = await addVersion(db, actor, siteId, result.tokens);
   if (number !== null) log.info("theme.saved", { artistId: site.artistId, siteId, version: number });
+  return number;
 }
 
-/** Save an earlier version's tokens again as the newest version. */
-export async function restoreThemeVersion(db: Db, actor: Actor, siteId: string, number: number) {
+/**
+ * Save an earlier version's tokens again as the newest version. A version
+ * that no longer passes today's rules (say, its font left the library) is
+ * refused rather than quietly replaced by the defaults.
+ */
+export async function restoreThemeVersion(db: Db, actor: Actor, siteId: string, versionNumber: string) {
   const site = await siteForDesign(db, actor, siteId);
-  const [version] = Number.isInteger(number)
+  const number = /^\d{1,9}$/.test(versionNumber) ? Number(versionNumber) : null;
+  const [version] = number !== null
     ? await db
         .select({ tokens: themeVersions.tokens })
         .from(themeVersions)
         .where(and(eq(themeVersions.siteId, siteId), eq(themeVersions.number, number)))
     : [];
   if (!version) throw new WorkspaceError("theme-version-not-found");
-  const saved = await addVersion(db, actor, siteId, tokensOrDefaults(version.tokens));
+  const tokens = parseTokens(version.tokens);
+  if (!tokens.ok) throw new WorkspaceError("theme-version-unusable");
+  const saved = await addVersion(db, actor, siteId, tokens.tokens);
   if (saved !== null) log.info("theme.saved", { artistId: site.artistId, siteId, version: saved, restoredFrom: number });
 }
 
-/** Make the newest version live. */
-export async function publishTheme(db: Db, actor: Actor, siteId: string) {
+/**
+ * Make the newest version live. `seenVersion` is the newest version when the
+ * Designer last looked; if a colleague saved since, publishing is refused so
+ * nothing goes live unseen.
+ */
+export async function publishTheme(db: Db, actor: Actor, siteId: string, seenVersion: string) {
   const site = await siteForDesign(db, actor, siteId);
   const version = await db.transaction(async (tx) => {
     const { published, newest } = await lockSiteTheme(tx, siteId);
     if (newest === null || newest.number === published) throw new WorkspaceError("nothing-to-publish");
+    if (String(newest.number) !== seenVersion) throw new WorkspaceError("theme-changed");
     await tx.update(sites).set({ publishedThemeVersion: newest.number }).where(eq(sites.id, siteId));
     return newest.number;
   });
   log.info("theme.published", { artistId: site.artistId, siteId, version });
 }
 
-/** A preview link for the Site's home Page, which shows unpublished Theme changes too. */
+/**
+ * A preview link for the Site's home Page. Like every preview, it shows both
+ * unpublished Theme changes and the Page's own Draft, if it has one.
+ */
 export async function createThemePreviewLink(db: Db, actor: Actor, siteId: string) {
-  await siteForDesign(db, actor, siteId);
+  const site = await siteForDesign(db, actor, siteId);
   const [home] = await db
     .select({ id: pages.id })
     .from(pages)
     .where(and(eq(pages.siteId, siteId), eq(pages.path, "/")));
   if (!home) throw new WorkspaceError("page-not-found");
-  return createPreviewLink(db, actor, home.id);
+  return { token: await createPreviewLink(db, actor, home.id), subdomain: site.subdomain };
 }
 
 /** Add a version after the newest, or return null when the tokens equal the newest's. */

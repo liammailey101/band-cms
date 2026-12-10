@@ -4,11 +4,11 @@ import { FormError } from "@/admin/components/form-error";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
+import { SelectField } from "@/admin/components/select-field";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Badge } from "@/admin/ui/badge";
 import { Button } from "@/admin/ui/button";
 import { Label } from "@/admin/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/admin/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
@@ -18,25 +18,32 @@ import { tokensToForm, type TokenName } from "@/themes/tokens";
 
 type Props = {
   params: Promise<{ workspace: string; site: string }>;
-  searchParams: Promise<{ error?: string; field?: string; saved?: string; published?: string; restored?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; saved?: string; unchanged?: string; published?: string; restored?: string }>;
 };
 
 export const metadata: Metadata = { title: "Theme" };
 
 const NOTICES = {
   saved: "Theme saved as a new version. Preview it, then publish to show it to visitors.",
+  unchanged: "Nothing had changed, so no new version was saved.",
   published: "Theme published. Visitors now see it.",
   restored: "Earlier version restored as the newest. Publish to show it to visitors.",
 } as const;
+
+const FONT_OPTIONS = FONT_LIBRARY.map((font) => ({ value: font.id, label: font.family }));
+const BUTTON_STYLES = [
+  { value: "solid", label: "Solid (main colour fill)" },
+  { value: "outline", label: "Outline (main colour border and text)" },
+];
 
 const COLOURS: { name: TokenName; label: string; hint: string }[] = [
   { name: "background", label: "Page background", hint: "Behind everything." },
   { name: "surface", label: "Panel background", hint: "Cards and boxed areas." },
   { name: "text", label: "Text", hint: "Must be readable on both backgrounds." },
-  { name: "mutedText", label: "Quiet text", hint: "Dates, captions and other secondary text." },
+  { name: "mutedText", label: "Quiet text", hint: "Dates and captions. Must be readable on both backgrounds." },
   { name: "primary", label: "Main colour", hint: "Buttons and highlights." },
   { name: "onPrimary", label: "Text on main colour", hint: "Button labels." },
-  { name: "link", label: "Links", hint: "Also used for focus outlines." },
+  { name: "link", label: "Links", hint: "Also used for focus outlines. Must be readable on both backgrounds." },
 ];
 
 /**
@@ -65,6 +72,7 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
 
       <div className="mb-8 flex flex-wrap items-center gap-3">
         <form method="post" action={`${base}/publish`}>
+          <input type="hidden" name="version" value={theme.versions[0]?.number ?? ""} />
           <Button type="submit" disabled={!theme.hasUnpublished}>
             Publish Theme
           </Button>
@@ -74,6 +82,7 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
             Preview home Page<span className="sr-only"> (opens in a new tab)</span>
           </Button>
         </form>
+        <p className="text-sm text-muted-foreground">Save first: previews show the newest saved version, with any unpublished Page changes.</p>
       </div>
 
       <form method="post" action={`${base}/save`} className="grid gap-6">
@@ -90,8 +99,8 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
             Google Fonts, served without tracking visitors. Uploading your own fonts comes with the media library.
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FontSelect name="headingFont" label="Headings" value={values.headingFont} error={errorOn("headingFont")} />
-            <FontSelect name="bodyFont" label="Body text" value={values.bodyFont} error={errorOn("bodyFont")} />
+            <SelectField id="theme-headingFont" name="headingFont" label="Headings" options={FONT_OPTIONS} defaultValue={values.headingFont} error={errorOn("headingFont")} />
+            <SelectField id="theme-bodyFont" name="bodyFont" label="Body text" options={FONT_OPTIONS} defaultValue={values.bodyFont} error={errorOn("bodyFont")} />
           </div>
         </SectionCard>
 
@@ -121,18 +130,14 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
               hint="0 for square corners, up to 32."
               error={errorOn("radius")}
             />
-            <div className="grid content-start gap-2">
-              <Label htmlFor="theme-buttonStyle">Buttons</Label>
-              <NativeSelect
-                id="theme-buttonStyle"
-                name="buttonStyle"
-                defaultValue={values.buttonStyle}
-                aria-invalid={errorOn("buttonStyle") ? true : undefined}
-              >
-                <NativeSelectOption value="solid">Solid (main colour fill)</NativeSelectOption>
-                <NativeSelectOption value="outline">Outline (main colour border and text)</NativeSelectOption>
-              </NativeSelect>
-            </div>
+            <SelectField
+              id="theme-buttonStyle"
+              name="buttonStyle"
+              label="Buttons"
+              options={BUTTON_STYLES}
+              defaultValue={values.buttonStyle}
+              error={errorOn("buttonStyle")}
+            />
           </div>
         </SectionCard>
 
@@ -200,7 +205,6 @@ function ColourField({ name, label, hint, value, error }: { name: TokenName; lab
           autoFocus={!!error}
           className="h-10 w-14 cursor-pointer rounded-md border border-input bg-transparent p-1"
         />
-        <code className="text-sm text-muted-foreground">{value}</code>
       </div>
       <p id={`${id}-hint`} className="text-sm text-muted-foreground">
         {hint}
@@ -210,22 +214,6 @@ function ColourField({ name, label, hint, value, error }: { name: TokenName; lab
           {error}
         </p>
       ) : null}
-    </div>
-  );
-}
-
-function FontSelect({ name, label, value, error }: { name: TokenName; label: string; value: string; error: string | null }) {
-  const id = `theme-${name}`;
-  return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <NativeSelect id={id} name={name} defaultValue={value} aria-invalid={error ? true : undefined} autoFocus={!!error}>
-        {FONT_LIBRARY.map((font) => (
-          <NativeSelectOption key={font.id} value={font.id}>
-            {font.family}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
     </div>
   );
 }

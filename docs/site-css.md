@@ -15,7 +15,7 @@ A later layer always wins over an earlier one, whatever the selectors' specifici
 | `theme` | The Site's design tokens as custom properties on `:root` | the Site's Theme (`src/themes/tokens.ts`) |
 | `custom` | The Site's own customer CSS | #8 (empty until then) |
 
-Visitors get the published Theme version; private preview links show the newest saved version, so a Designer can check a Theme change before publishing it.
+Visitors get the published Theme version; private preview links show the newest saved version, so a Designer can check a Theme change before publishing it. A preview shows everything unpublished together: the Theme screen's preview opens the home Page with its own Draft, if it has one, and a Page's preview shows unpublished Theme changes too. Publishing a Theme is refused if someone saved a newer version after the Designer loaded the screen.
 
 ## Design tokens (public contract)
 

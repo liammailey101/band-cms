@@ -35,6 +35,12 @@ describe("design tokens", () => {
     expect(tokensFromForm(form({ ...base, text: "#bbbbbb" }))).toEqual({ ok: false, field: "text", code: "theme-contrast" });
     expect(tokensFromForm(form({ ...base, onPrimary: base.primary }))).toEqual({ ok: false, field: "onPrimary", code: "theme-contrast" });
     expect(tokensFromForm(form({ ...base, link: "#f0f0f0" }))).toEqual({ ok: false, field: "link", code: "theme-contrast" });
+    // Quiet text must also be readable on panels, not only on the page background.
+    expect(tokensFromForm(form({ ...base, mutedText: "#707070", surface: "#e7e5e4" }))).toEqual({
+      ok: false,
+      field: "mutedText",
+      code: "theme-contrast",
+    });
   });
 
   it("measures contrast as WCAG defines it", () => {

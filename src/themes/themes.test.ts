@@ -60,7 +60,7 @@ describe("Theme tokens", () => {
     expect(await loadSiteTheme(db, site.id, { preview: true })).toEqual(green);
     expect(await themeForDesign(db, designer, site.id)).toMatchObject({ tokens: green, hasUnpublished: true });
 
-    await publishTheme(db, designer, site.id);
+    await publishTheme(db, designer, site.id, "1");
 
     expect(await loadSiteTheme(db, site.id)).toEqual(green);
     expect(await themeForDesign(db, designer, site.id)).toMatchObject({ publishedVersion: 1, hasUnpublished: false });
@@ -72,12 +72,36 @@ describe("Theme tokens", () => {
     await saveTheme(db, designer, site.id, form({ ...green, radius: 0 }));
     await saveTheme(db, designer, site.id, form({ ...green, radius: 0 })); // unchanged: no new version
 
-    await restoreThemeVersion(db, designer, site.id, 1);
+    await restoreThemeVersion(db, designer, site.id, "1");
 
     const theme = await themeForDesign(db, designer, site.id);
     expect(theme.versions.map((v) => v.number)).toEqual([3, 2, 1]);
     expect(theme.tokens).toEqual(green);
-    await expect(restoreThemeVersion(db, designer, site.id, 9)).rejects.toMatchObject({ code: "theme-version-not-found" });
+    await expect(restoreThemeVersion(db, designer, site.id, "9")).rejects.toMatchObject({ code: "theme-version-not-found" });
+  });
+
+  it("are not published if a colleague saved a newer version since the Designer looked", async () => {
+    const { designer, site } = await givenSite();
+    await saveTheme(db, designer, site.id, form(green));
+    await saveTheme(db, designer, site.id, form({ ...green, radius: 0 }));
+
+    await expect(publishTheme(db, designer, site.id, "1")).rejects.toMatchObject({ code: "theme-changed" });
+    expect(await loadSiteTheme(db, site.id)).toEqual(DEFAULT_TOKENS);
+  });
+
+  it("say when a save changed nothing", async () => {
+    const { designer, site } = await givenSite();
+
+    expect(await saveTheme(db, designer, site.id, form(green))).toBe(1);
+    expect(await saveTheme(db, designer, site.id, form(green))).toBeNull();
+  });
+
+  it("refuse to restore a version that no longer passes, rather than saving the defaults", async () => {
+    const { designer, site } = await givenSite();
+    await saveTheme(db, designer, site.id, form(green));
+    await db.update(themeVersions).set({ tokens: { ...green, headingFont: "a-font-since-removed" } });
+
+    await expect(restoreThemeVersion(db, designer, site.id, "1")).rejects.toMatchObject({ code: "theme-version-unusable" });
   });
 
   it("refuse unreadable colours, naming the field", async () => {
@@ -92,7 +116,7 @@ describe("Theme tokens", () => {
   it("have nothing to publish without unpublished changes", async () => {
     const { designer, site } = await givenSite();
 
-    await expect(publishTheme(db, designer, site.id)).rejects.toMatchObject({ code: "nothing-to-publish" });
+    await expect(publishTheme(db, designer, site.id, "")).rejects.toMatchObject({ code: "nothing-to-publish" });
   });
 
   it("can be changed only by a Designer of the Artist or an owner of its Workspace", async () => {
@@ -106,7 +130,8 @@ describe("Theme tokens", () => {
     const { designer, site } = await givenSite();
     await saveTheme(db, designer, site.id, form(green));
 
-    const token = await createThemePreviewLink(db, designer, site.id);
+    const { token, subdomain } = await createThemePreviewLink(db, designer, site.id);
+    expect(subdomain).toBe("undertones");
 
     expect(await loadPreviewByToken(db, site.id, token)).toMatchObject({ page: { title: "Main" } });
   });

@@ -47,6 +47,8 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "theme-contrast":
     "That colour is too hard to read against its background. Text needs a contrast of at least 4.5 to 1 (WCAG AA).",
   "theme-version-not-found": "That Theme version does not exist.",
+  "theme-version-unusable": "That Theme version uses something no longer available, such as a font, so it can't be restored.",
+  "theme-changed": "Someone saved a newer version of the Theme. Check it, then publish again.",
 } as const;
 export type WorkspaceErrorCode = keyof typeof WORKSPACE_ERROR_MESSAGES;
 
