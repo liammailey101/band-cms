@@ -49,6 +49,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `admin.sign_in.send`, `admin.sign_in.confirm`, `admin.sign_out` | info | `method`, `path`, `status`, `durationMs` | Sign-in and sign-out requests |
 | `admin.download` | info | `method`, `path`, `status`, `durationMs` | A Staff download, such as a Fan list, one Fan's data or a full Artist export (logged when the download starts; a streamed export logs `artist.exported` when it finishes) |
 | `admin.theme_chosen` | info | `method`, `path`, `status`, `durationMs` | A browser chose the admin's Light, Dark or System theme |
+| `site.mailing_list` | info | `method`, `path`, `status`, `durationMs` | A visitor posted the Mailing list sign-up form |
 | `site.consent` | info | `method`, `path`, `status`, `durationMs` | A visitor's cookie choice was posted (banner, player or cookie page) |
 | `site.fan.sign_in`, `site.fan.confirm`, `site.fan.sign_out`, `site.fan.invite`, `site.fan.story` | info | `method`, `path`, `status`, `durationMs` | A Fan club form on a Site: asking for a sign-in link, using it, signing out, inviting a friend, sending a Fan story |
 | `site.fan_story_photo.not_found` | info | `siteId` (or null), `photoId` | A Site was asked for a Fan story photo that isn't its Artist's, isn't approved, or doesn't exist |
@@ -92,6 +93,15 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `lineup.reordered` | `artistId` |
 | `press.quote_added`, `press.quote_updated`, `press.quote_deleted` | `artistId`, `quoteId` (a press quote) |
 | `approval.submitted`, `approval.approved`, `approval.sent_back` | `artistId`, `contentType` (`news`, `gig`, `release`, `photo-gallery`, `video-gallery`), `itemId`, `staffId` (who submitted or decided). The note sent back is never logged. |
+| `mailing_list.connected` | `artistId`, `provider` (`mailchimp`, `kit`), `staffId`, `lists` (how many the account has). Never the API key. |
+| `mailing_list.list_chosen` | `artistId`, `provider`, `staffId`, `listId` |
+| `mailing_list.disconnected` | `artistId`, `provider`, `staffId` |
+| `mailing_list.lists_failed` (warn) | `artistId`, `provider`, `reason` (`key-invalid`, `unavailable`), `status` (the service's HTTP status, or null when it didn't answer), `detail` (its error title) |
+| `mailing_list.key_unreadable` (error) | `artistId`, `provider`: the stored API key can't be decrypted (saved under another `SECRETS_KEY`); Staff must connect again |
+| `mailing_list.signed_up` | `artistId`, `siteId`, `provider`. Never the visitor's address. |
+| `mailing_list.signup_failed` (info when the service refused the address, it had unsubscribed before, or it hit the limit; warn when it or the connection failed, error when the key can't be decrypted) | `artistId`, `siteId`, `provider`, `reason` (`refused`, `unsubscribed`, `limited` (one address, three an hour), `unavailable`, `not-connected`, `key-unreadable`), `status`, `detail` (the service's error title, or the network error's name). Never the address. |
+| `mailing_list.signup_ignored` | `siteId`, `artistId`, `reason` (`honeypot`: a bot filled the hidden box) |
+| `secrets.dev_key` (warn) | `SECRETS_KEY` is not set, so local development's fixed key encrypts stored API keys |
 | `site.consent.chosen` | `siteId`, `artistId`, `choice` (`all` or `essential`). Never anything about the visitor. |
 | `site.legal_saved` | `artistId`, `siteId`, `staffId`: a Site's legal settings (who runs it, contact) were saved |
 | `theme.saved` | `artistId`, `siteId`, `version`, `change` (`tokens`, `custom_css`, `restored`), and `restoredFrom` for a restore |

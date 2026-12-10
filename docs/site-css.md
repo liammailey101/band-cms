@@ -120,6 +120,18 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-search-box` | Search box: the form |
 | `.c-search-box__input` | Search box: the search box itself |
 | `.c-search-box__button` | Search box: the Search button |
+| `.c-mailing-list` | Mailing list sign-up: the whole box |
+| `.c-mailing-list__heading` | Mailing list sign-up: its heading |
+| `.c-mailing-list__notice` | Mailing list sign-up: the message after signing up |
+| `.c-mailing-list__notice--problem` | Mailing list sign-up: that message when it didn't work |
+| `.c-mailing-list__form` | Mailing list sign-up: the form |
+| `.c-mailing-list__intro` | Mailing list sign-up: the introduction above the form |
+| `.c-mailing-list__label` | Mailing list sign-up: the email box's label |
+| `.c-mailing-list__error` | Mailing list sign-up: the message when the email address isn't right |
+| `.c-mailing-list__row` | Mailing list sign-up: the email box and button together |
+| `.c-mailing-list__input` | Mailing list sign-up: the email box |
+| `.c-mailing-list__button` | Mailing list sign-up: the button |
+| `.c-mailing-list__privacy` | Mailing list sign-up: the note on how the address is used |
 | `.c-legal-page` | Privacy, cookies or accessibility: the whole page |
 | `.c-legal-page--privacy, .c-legal-page--cookies, .c-legal-page--accessibility` | Privacy, cookies or accessibility: which page |
 | `.c-legal-page__address` | Privacy, cookies or accessibility: the postal address |

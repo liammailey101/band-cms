@@ -41,6 +41,7 @@ import { newsLatestComponent, newsListComponent, newsPostBodyComponent, newsPost
 import { richTextComponent } from "./rich-text";
 import { searchBoxComponent, siteSearchComponent } from "./search";
 import { legalPageComponent } from "./legal";
+import { mailingListComponent } from "./mailing-list";
 import { fanClubComponent } from "./fan-club";
 import { fanStoriesComponent } from "./fan-stories";
 import { fanInviteComponent, membershipCardComponent, presaleCodesComponent } from "./fan-member-area";
@@ -94,6 +95,7 @@ export const componentRegistry = new ComponentRegistry([
   fanStoriesComponent,
   searchBoxComponent,
   legalPageComponent,
+  mailingListComponent,
   newsListComponent,
   newsLatestComponent,
   newsPostHeaderComponent,

@@ -155,6 +155,20 @@
       "when": 1796906289465,
       "tag": "0021_site_legal",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796908037079,
+      "tag": "0022_mailing_lists",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796908866354,
+      "tag": "0023_mailing_sign_up_attempts",
+      "breakpoints": true
     }
   ]
 }

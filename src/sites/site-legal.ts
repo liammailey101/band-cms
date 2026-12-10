@@ -4,7 +4,8 @@ import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { parseEmbed, type EmbedPlayer } from "../components/embeds";
 import type { Db } from "../db/client";
-import { artists, componentInstances, pages, siteLegal, sites, videoGalleries, workspaces } from "../db/schema";
+import { artists, componentInstances, pages, siteLegal, sites, videoGalleries, workspaces, type MailingListProvider } from "../db/schema";
+import { liveMailingList } from "../mailing/mailing-lists";
 import { isEmailAddress } from "../fans/fan-sign-in";
 import { log } from "../observability/log";
 import { fontCssOrigin } from "../themes/fonts";
@@ -26,7 +27,7 @@ export { legalDocumentAt, LEGAL_DOCUMENTS, LEGAL_PATHS, LEGAL_TITLES, type Legal
  * A third party the Site's visitors' browsers talk to. `consent` marks
  * those that set cookies or track, so load only once a visitor accepts.
  */
-export type SiteService = { name: string; purpose: string; consent: boolean };
+export type SiteService = { name: string; purpose: string; consent: boolean; outsideUk?: boolean };
 
 /** Everything the generated pages say about one Site. */
 export type SiteLegalInfo = {
@@ -45,10 +46,15 @@ const FAN_CLUB_TYPES = ["fan-club", "membership-card", "presale-codes", "fan-inv
 const VIDEO_GALLERY_TYPES = ["video-gallery"];
 
 const PLAYERS: Record<EmbedPlayer["provider"], SiteService> = {
-  youtube: { name: "YouTube (Google)", purpose: "Plays videos on this Site. The player sets cookies and may record what you watch.", consent: true },
-  vimeo: { name: "Vimeo", purpose: "Plays videos on this Site. The player sets cookies.", consent: true },
-  spotify: { name: "Spotify", purpose: "Plays music on this Site. The player sets cookies.", consent: true },
-  bandcamp: { name: "Bandcamp", purpose: "Plays music on this Site. The player sets cookies.", consent: true },
+  youtube: { name: "YouTube (Google)", purpose: "Plays videos on this Site. The player sets cookies and may record what you watch.", consent: true, outsideUk: true },
+  vimeo: { name: "Vimeo", purpose: "Plays videos on this Site. The player sets cookies.", consent: true, outsideUk: true },
+  spotify: { name: "Spotify", purpose: "Plays music on this Site. The player sets cookies.", consent: true, outsideUk: true },
+  bandcamp: { name: "Bandcamp", purpose: "Plays music on this Site. The player sets cookies.", consent: true, outsideUk: true },
+};
+
+const MAILING_SERVICES: Record<MailingListProvider, SiteService> = {
+  mailchimp: { name: "Mailchimp (Intuit)", purpose: "Keeps the mailing list and sends its emails, if you sign up.", consent: false, outsideUk: true },
+  kit: { name: "Kit", purpose: "Keeps the mailing list and sends its emails, if you sign up.", consent: false, outsideUk: true },
 };
 
 /** The third parties the Site's live Pages use now, in a fixed order. */
@@ -80,6 +86,8 @@ async function detectServices(db: Db, site: { id: string; artistId: string }) {
     services.push({ name: "Bunny Fonts", purpose: "Serves this Site's fonts. It sees your IP address but sets no cookies.", consent: false });
   }
   for (const provider of ["youtube", "vimeo", "spotify", "bandcamp"] as const) if (players.has(provider)) services.push(PLAYERS[provider]);
+  const list = types.has("mailing-list") ? await liveMailingList(db, site.artistId) : null;
+  if (list) services.push(MAILING_SERVICES[list.provider]);
   return { services, fanClub: FAN_CLUB_TYPES.some((type) => types.has(type)) };
 }
 
