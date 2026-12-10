@@ -1,0 +1,173 @@
+import { desc, eq, sql } from "drizzle-orm";
+import type { Db } from "../db/client";
+import { artists, videoGalleries, type GalleryVideo, type VideoGalleryDraft } from "../db/schema";
+import { requireOnArtist, type Actor } from "../admin/permissions";
+import { isUuid } from "../admin/uuid";
+import { WorkspaceError } from "../admin/workspace-error";
+import { loadArtistMedia, needsAltText } from "../media/media";
+import { draftEngine, editStatusOf } from "./draft-engine";
+import { isRealDate } from "./fields";
+import { slugFromInput } from "./slugs";
+import { isVideoRef, parseVideoLink } from "./video-links";
+
+/**
+ * Video galleries (CONTEXT.md: Video gallery): videos embedded from YouTube
+ * or Vimeo, or uploaded to the Artist's media library, in an order Editors
+ * choose, with titles and descriptions. Shown on every Site of the Artist
+ * (ADR 0001) once published; changes go to a Draft first
+ * (src/content/draft-engine.ts).
+ */
+
+export type VideoGalleryRow = typeof videoGalleries.$inferSelect;
+
+export type GalleryVideoInput = { source: string; ref: string; title: string; description: string; captions: string };
+
+export type VideoGalleryDraftInput = {
+  title: string;
+  slug: string;
+  date: string;
+  description: string;
+  cover: string;
+  /** The gallery's videos in the order posted. */
+  videos: GalleryVideoInput[];
+  /** YouTube or Vimeo links to add at the end, one per line. */
+  addLinks: string;
+  /** Media ids of uploaded videos to add at the end, as chosen from the library. */
+  addUploads: string[];
+};
+
+export const MAX_VIDEOS = 200;
+
+/** The WebVTT captions files of a media library, as inspect.ts recognises them. */
+export const CAPTIONS_CONTENT_TYPE = "text/vtt";
+
+const engine = draftEngine<VideoGalleryRow, VideoGalleryDraft>({
+  table: videoGalleries,
+  kind: "videoGallery",
+  notFound: "video-gallery-not-found",
+  slugIndex: "video_galleries_artist_slug_unique",
+  liveDraft,
+  // WCAG 1.1.1: the cover goes live only once described (or marked decorative) in the media library.
+  async beforePublish(tx, artistId, draft) {
+    if (!draft.cover) return;
+    const found = await loadArtistMedia(tx, artistId, [draft.cover]);
+    if ([...found.values()].some(needsAltText)) throw new WorkspaceError("image-needs-alt");
+  },
+});
+
+/** The Artist's Video galleries for the admin list, newest date first, with how many videos each has. */
+export async function listVideoGalleries(db: Db, actor: Actor, artistId: string) {
+  await requireOnArtist(db, actor, artistId, "edit-content");
+  const shownDate = sql`coalesce((${videoGalleries.draft}->>'date')::date, ${videoGalleries.date})`;
+  // Counted in the database, so the list never reads every gallery's videos.
+  const rows = await db
+    .select({
+      id: videoGalleries.id,
+      title: sql<string>`coalesce(${videoGalleries.draft}->>'title', ${videoGalleries.title})`,
+      date: sql<string>`${shownDate}::text`,
+      videoCount: sql<number>`jsonb_array_length(coalesce(${videoGalleries.draft}->'videos', ${videoGalleries.videos}))::int`,
+      publishedAt: videoGalleries.publishedAt,
+      hasDraft: sql<boolean>`${videoGalleries.draft} is not null`,
+    })
+    .from(videoGalleries)
+    .where(eq(videoGalleries.artistId, artistId))
+    .orderBy(desc(shownDate), desc(videoGalleries.id))
+    .limit(1000);
+  return rows.map(({ publishedAt, hasDraft, ...row }) => ({ ...row, editStatus: editStatusOf({ publishedAt, draft: hasDraft || null }) }));
+}
+
+/** Start a Video gallery from its title and date: a Draft with no videos yet. */
+export async function createVideoGallery(db: Db, actor: Actor, artistId: string, input: { title: string; date: string }) {
+  await requireOnArtist(db, actor, artistId, "edit-content");
+  const fields = await videoGalleryFieldsFromInput(db, artistId, { ...input, slug: "", description: "", cover: "", videos: [], addLinks: "", addUploads: [] });
+  return engine.create(db, actor, artistId, fields, { slugTyped: false });
+}
+
+/** A Video gallery as its editor sees it: the Draft if there is one, else the live gallery. */
+export const editableVideoGallery = engine.editable;
+
+/** Save the form to the gallery's Draft. */
+export async function saveVideoGalleryDraft(db: Db, actor: Actor, artistId: string, galleryId: string, input: VideoGalleryDraftInput) {
+  // Checked before reading the form, which looks up the Artist's media; the engine checks again.
+  await requireOnArtist(db, actor, artistId, "edit-content");
+  await engine.save(db, actor, artistId, galleryId, await videoGalleryFieldsFromInput(db, artistId, input));
+}
+
+/** Make the gallery's Draft live on every Site of the Artist. Refused while its cover has no alt text. */
+export const publishVideoGallery = engine.publish;
+/** Take a gallery off every Site, keeping it as a Draft. */
+export const unpublishVideoGallery = engine.unpublish;
+/** Throw away a live gallery's unpublished changes. */
+export const discardVideoGalleryDraft = engine.discard;
+/** Delete a gallery for good, from every Site. Its uploaded videos stay in the media library. */
+export const deleteVideoGallery = engine.remove;
+
+/** The Artist whose galleries these are, for those who may manage them. */
+export async function videoGalleriesArtist(db: Db, actor: Actor, artistId: string) {
+  await requireOnArtist(db, actor, artistId, "edit-content");
+  const [artist] = await db.select({ id: artists.id, name: artists.name }).from(artists).where(eq(artists.id, artistId));
+  if (!artist) throw new WorkspaceError("artist-not-found");
+  return artist;
+}
+
+/**
+ * The form's values, checked. Links must name a YouTube or Vimeo video;
+ * uploads must be the Artist's own videos, captions its own WebVTT files.
+ * A video added twice is kept once.
+ */
+export async function videoGalleryFieldsFromInput(db: Pick<Db, "select">, artistId: string, input: VideoGalleryDraftInput): Promise<VideoGalleryDraft> {
+  const title = input.title.trim();
+  if (!title) throw new WorkspaceError("name-missing", "title");
+  if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
+  const date = input.date.trim();
+  if (!isRealDate(date)) throw new WorkspaceError("gallery-date-invalid", "date");
+  const description = input.description.trim();
+  if (description.length > 2000) throw new WorkspaceError("description-too-long", "description");
+
+  const added: GalleryVideoInput[] = [];
+  for (const line of input.addLinks.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const video = parseVideoLink(line);
+    if (!video) throw new WorkspaceError("video-link-invalid", "addLinks");
+    added.push({ ...video, title: "", description: "", captions: "" });
+  }
+  for (const media of input.addUploads) added.push({ source: "upload", ref: media, title: "", description: "", captions: "" });
+
+  const videos: GalleryVideo[] = [];
+  const seen = new Set<string>();
+  for (const video of [...input.videos, ...added]) {
+    const source = video.source;
+    const ref = source === "upload" ? video.ref.trim().toLowerCase() : video.ref.trim();
+    // A row with nothing in it (as a form can post) is no video.
+    if (!ref) continue;
+    if (source !== "youtube" && source !== "vimeo" && source !== "upload") throw new WorkspaceError("video-invalid", "videos");
+    if (seen.has(`${source}:${ref}`)) continue;
+    seen.add(`${source}:${ref}`);
+    if (source !== "upload" && !isVideoRef(source, ref)) throw new WorkspaceError("video-invalid", "videos");
+    const videoTitle = video.title.trim();
+    const videoDescription = video.description.trim();
+    if (videoTitle.length > 200 || videoDescription.length > 2000) throw new WorkspaceError("video-invalid", "videos");
+    const captions = video.captions.trim().toLowerCase() || null;
+    if (captions && source !== "upload") throw new WorkspaceError("video-captions-invalid", "videos");
+    videos.push({ source, ref, title: videoTitle, description: videoDescription, captions });
+  }
+  if (videos.length > MAX_VIDEOS) throw new WorkspaceError("gallery-too-many-videos", "videos");
+  const cover = input.cover.trim().toLowerCase() || null;
+
+  const uploads = videos.filter((v) => v.source === "upload");
+  const wanted = [...uploads.flatMap((v) => (v.captions ? [v.ref, v.captions] : [v.ref])), ...(cover ? [cover] : [])];
+  const found = await loadArtistMedia(db, artistId, wanted);
+  const isKind = (id: string, kind: "image" | "video") => isUuid(id) && found.get(id)?.kind === kind;
+  // Only the Artist's own media: anything else would never show on its Sites.
+  if (!uploads.every((v) => isKind(v.ref, "video"))) throw new WorkspaceError("video-invalid", "videos");
+  if (!uploads.every((v) => !v.captions || (isUuid(v.captions) && found.get(v.captions)?.contentType === CAPTIONS_CONTENT_TYPE))) {
+    throw new WorkspaceError("video-captions-invalid", "videos");
+  }
+  if (cover && !isKind(cover, "image")) throw new WorkspaceError("media-not-found", "cover");
+
+  return { slug: slugFromInput(input.slug, title), title, date, description, cover, videos };
+}
+
+function liveDraft(row: VideoGalleryRow): VideoGalleryDraft {
+  return { slug: row.slug, title: row.title, date: row.date, description: row.description, cover: row.cover, videos: row.videos };
+}

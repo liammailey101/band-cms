@@ -1,0 +1,380 @@
+import { z } from "zod";
+import { formatSiteDay, middayOf } from "../content/dates";
+import { fillUrlPattern } from "../content/url-pattern";
+import { liveVideoGalleries, liveVideoGallery, type SiteVideoGallery } from "../content/video-galleries-public";
+import { embedUrl, watchUrl } from "../content/video-links";
+import { loadArtistMedia } from "../media/media";
+import type { ComponentContext } from "./definition";
+import { defineComponent } from "./definition";
+import { mediaUrl, resolveMedia, type ResolvedMedia } from "./media";
+import { Pager, pageWindow, type PagedData } from "./paging";
+
+/**
+ * Video gallery Components: the video gallery itself (players in a list or
+ * grid, with titles and descriptions), the paged list of galleries, and the
+ * header of the Video gallery Detail layout.
+ *
+ * YouTube videos play in YouTube's privacy-enhanced player and Vimeo videos
+ * with Do Not Track (src/content/video-links.ts); players past the first
+ * load as they scroll into view. Uploaded videos play in the browser's own
+ * player, with their captions file when they have one (WCAG 1.2.2).
+ */
+
+function videoCount(n: number) {
+  return n === 1 ? "1 video" : `${n.toLocaleString("en-GB")} videos`;
+}
+
+/** The gallery a Video gallery layout is showing, if any. */
+function shownGallery(context: ComponentContext) {
+  return context.detail?.type === "video-gallery" ? context.detail.gallery : null;
+}
+
+const SOURCE_NAMES = { youtube: "YouTube", vimeo: "Vimeo" } as const;
+
+/** One video as the gallery shows it: ready to embed, or an uploaded file with its captions. */
+type ShownVideo = { title: string; description: string } & (
+  | { kind: "embed"; source: keyof typeof SOURCE_NAMES; embed: string; watch: string }
+  | { kind: "upload"; src: string; captions: string | null }
+);
+type GalleryData = { id: string; title: string; videos: ShownVideo[] } | null;
+
+const LAYOUTS = ["list", "grid"] as const;
+
+const gallerySchema = z.object({
+  gallery: z.union([z.literal(""), z.uuid()]),
+  heading: z.string().trim().max(200),
+  layout: z.enum(LAYOUTS),
+  showDescriptions: z.boolean(),
+});
+type GalleryProps = z.infer<typeof gallerySchema>;
+
+function Player({ video, index }: { video: ShownVideo; index: number }) {
+  if (video.kind === "upload") {
+    return (
+      <video className="c-video-gallery__player" controls preload="metadata" src={video.src} aria-label={video.title}>
+        {video.captions ? <track kind="captions" src={video.captions} srcLang="en" label="English" default /> : null}
+        <a href={video.src}>{`Download ${video.title}`}</a>
+      </video>
+    );
+  }
+  return (
+    <iframe
+      className="c-video-gallery__player"
+      src={video.embed}
+      title={`${video.title} (${SOURCE_NAMES[video.source]} video)`}
+      // The first player loads at once; the rest as they scroll into view.
+      loading={index === 0 ? undefined : "lazy"}
+      allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture; web-share"
+      allowFullScreen
+      referrerPolicy="strict-origin-when-cross-origin"
+    />
+  );
+}
+
+/** A video gallery: its videos in order, each playable on the page, with its title and description. */
+export function VideoGallery({ heading, layout, showDescriptions, data }: GalleryProps & { data: GalleryData }) {
+  if (!data || data.videos.length === 0) return null;
+  const Title = heading ? ("h3" as const) : ("h2" as const);
+  return (
+    <section className={`c-video-gallery c-video-gallery--${layout}`} aria-label={heading ? undefined : `${data.title}: videos`}>
+      {heading ? <h2 className="c-video-gallery__heading">{heading}</h2> : null}
+      <ul className="c-video-gallery__items">
+        {data.videos.map((video, i) => (
+          <li key={i} className="c-video-gallery__item">
+            <div className="c-video-gallery__frame">
+              <Player video={video} index={i} />
+            </div>
+            <Title className="c-video-gallery__title">{video.title}</Title>
+            {showDescriptions && video.description ? <p className="c-video-gallery__description">{video.description}</p> : null}
+            {video.kind === "embed" ? (
+              <p className="c-video-gallery__watch">
+                <a href={video.watch}>
+                  {`Watch on ${SOURCE_NAMES[video.source]}`}
+                  <span className="bc-visually-hidden">{`: ${video.title}`}</span>
+                </a>
+              </p>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export const videoGalleryComponent = defineComponent<GalleryProps, GalleryData>({
+  type: "video-gallery",
+  name: "Video gallery",
+  description: "A gallery's videos from YouTube, Vimeo or the media library, playable on the page, with titles and descriptions. On a Video gallery layout it can show that gallery.",
+  schema: gallerySchema,
+  defaults: { gallery: "", heading: "", layout: "list", showDescriptions: true },
+  fields: [
+    { name: "gallery", label: "Gallery", kind: "content", contentType: "video-gallery", emptyLabel: "The gallery this Video gallery layout shows" },
+    { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
+    {
+      name: "layout",
+      label: "Layout",
+      kind: "select",
+      options: [
+        { value: "list", label: "List: one large video after another" },
+        { value: "grid", label: "Grid: smaller videos side by side" },
+      ],
+    },
+    { name: "showDescriptions", label: "Show descriptions", kind: "checkbox" },
+  ],
+  async load({ gallery }, context) {
+    const found: SiteVideoGallery | null = gallery ? await liveVideoGallery(context.db, context.artistId, { id: gallery }) : shownGallery(context);
+    if (!found) return null;
+    const uploads = found.videos.filter((v) => v.source === "upload");
+    const media = await loadArtistMedia(context.db, context.artistId, uploads.flatMap((v) => (v.captions ? [v.ref, v.captions] : [v.ref])));
+    const videos = found.videos.flatMap((video, i): ShownVideo[] => {
+      const title = video.title || `${found.title}: video ${i + 1}`;
+      const shown = { title, description: video.description };
+      if (video.source !== "upload") {
+        const embedded = { source: video.source, ref: video.ref };
+        return [{ ...shown, kind: "embed", source: video.source, embed: embedUrl(embedded), watch: watchUrl(embedded) }];
+      }
+      const file = media.get(video.ref);
+      // A video deleted from the media library (or no longer a video) simply drops out; so do captions.
+      if (file?.kind !== "video") return [];
+      const captions = video.captions && media.get(video.captions)?.contentType === "text/vtt" ? mediaUrl(video.captions, "original") : null;
+      return [{ ...shown, kind: "upload", src: mediaUrl(file.id, "original"), captions }];
+    });
+    return { id: found.id, title: found.title, videos };
+  },
+  classNames: [
+    { selector: ".c-video-gallery", description: "Video gallery: the whole gallery" },
+    { selector: ".c-video-gallery--list, .c-video-gallery--grid", description: "Video gallery: its layout setting" },
+    { selector: ".c-video-gallery__heading", description: "Video gallery: its heading" },
+    { selector: ".c-video-gallery__items", description: "Video gallery: the videos" },
+    { selector: ".c-video-gallery__item", description: "Video gallery: one video, with its title and description" },
+    { selector: ".c-video-gallery__frame", description: "Video gallery: the 16:9 box holding a player" },
+    { selector: ".c-video-gallery__player", description: "Video gallery: the player (embedded or the browser's own)" },
+    { selector: ".c-video-gallery__title", description: "Video gallery: a video's title" },
+    { selector: ".c-video-gallery__description", description: "Video gallery: a video's description" },
+    { selector: ".c-video-gallery__watch", description: "Video gallery: the link to watch on YouTube or Vimeo" },
+  ],
+  css: `.c-video-gallery {
+  max-width: 1200px;
+  margin: var(--bc-space-4) auto;
+  padding-inline: var(--bc-space-3);
+}
+.c-video-gallery__heading {
+  margin-block-end: var(--bc-space-3);
+}
+.c-video-gallery__items {
+  display: grid;
+  gap: var(--bc-space-4);
+  padding: 0;
+  list-style: none;
+}
+.c-video-gallery--list .c-video-gallery__items {
+  max-width: 960px;
+}
+.c-video-gallery--grid .c-video-gallery__items {
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--bc-space-3);
+}
+.c-video-gallery__frame {
+  aspect-ratio: 16 / 9;
+  background: var(--bc-color-text);
+}
+.c-video-gallery__player {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.c-video-gallery__title {
+  margin-block-start: var(--bc-space-2);
+}
+.c-video-gallery__description {
+  margin-block-start: var(--bc-space-1);
+  white-space: pre-line;
+}
+.c-video-gallery__watch {
+  margin-block-start: var(--bc-space-1);
+  color: var(--bc-color-muted-text);
+}`,
+  render: VideoGallery,
+});
+
+const headerSchema = z.object({ showCount: z.boolean(), showDescription: z.boolean() });
+type HeaderProps = z.infer<typeof headerSchema>;
+
+/** The gallery's title as the Page's main heading, with its date, how many videos it has, and its description. */
+export function VideoGalleryHeader({ showCount, showDescription, data }: HeaderProps & { data: SiteVideoGallery | null }) {
+  if (!data) return null;
+  return (
+    <header className="c-video-gallery-header">
+      <h1>{data.title}</h1>
+      <p className="c-video-gallery-header__meta">
+        <time dateTime={data.date}>{formatSiteDay(data.date)}</time>
+        {showCount ? `, ${videoCount(data.videos.length)}` : ""}
+      </p>
+      {showDescription && data.description ? <p className="c-video-gallery-header__description">{data.description}</p> : null}
+    </header>
+  );
+}
+
+export const videoGalleryHeaderComponent = defineComponent<HeaderProps, SiteVideoGallery | null>({
+  type: "video-gallery-header",
+  name: "Video gallery: title and date",
+  description: "The gallery's title, date, how many videos it has, and its description.",
+  detailOf: "video-gallery",
+  schema: headerSchema,
+  defaults: { showCount: true, showDescription: true },
+  fields: [
+    { name: "showCount", label: "Show how many videos", kind: "checkbox" },
+    { name: "showDescription", label: "Show the gallery's description", kind: "checkbox" },
+  ],
+  load: async (_, context) => shownGallery(context),
+  classNames: [
+    { selector: ".c-video-gallery-header", description: "Video gallery title and date (Detail layout): the whole header" },
+    { selector: ".c-video-gallery-header h1", description: "Video gallery title and date: the title" },
+    { selector: ".c-video-gallery-header__meta", description: "Video gallery title and date: its date and video count" },
+    { selector: ".c-video-gallery-header__description", description: "Video gallery title and date: the gallery's description" },
+  ],
+  css: `.c-video-gallery-header {
+  max-width: 1200px;
+  margin: var(--bc-space-4) auto var(--bc-space-3);
+  padding-inline: var(--bc-space-3);
+}
+.c-video-gallery-header__meta {
+  margin-block-start: var(--bc-space-1);
+  color: var(--bc-color-muted-text);
+}
+.c-video-gallery-header__description {
+  margin-block-start: var(--bc-space-2);
+  max-width: 70ch;
+  white-space: pre-line;
+}`,
+  render: VideoGalleryHeader,
+});
+
+const listSchema = z.object({ heading: z.string().trim().max(200), pageSize: z.number().int().min(1).max(50), showDescriptions: z.boolean() });
+type ListProps = z.infer<typeof listSchema>;
+type ListedGallery = { id: string; title: string; date: string; description: string; videoCount: number; href: string | null; cover: ResolvedMedia | null };
+type ListData = PagedData & { galleries: ListedGallery[]; basePath: string };
+
+/** The video gallery list: the Artist's Video galleries, newest first, a page at a time, each with its cover, date and description. */
+export function VideoGalleryList({ heading, showDescriptions, data }: ListProps & { data: ListData }) {
+  const { galleries, paging } = data;
+  const Heading = heading ? ("h3" as const) : ("h2" as const);
+  return (
+    <section className="c-video-gallery-list" aria-label={heading ? undefined : "Video galleries"}>
+      {heading ? <h2 className="c-video-gallery-list__heading">{heading}</h2> : null}
+      {galleries.length === 0 ? (
+        <p className="c-video-gallery-list__empty">No video galleries yet.</p>
+      ) : (
+        <ul className="c-video-gallery-list__items">
+          {galleries.map((gallery) => (
+            <li key={gallery.id} className="c-video-gallery-list__item">
+              {gallery.cover ? (
+                // Decorative: the linked title beside it says what the gallery is.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  className="c-video-gallery-list__cover"
+                  src={gallery.cover.src}
+                  srcSet={gallery.cover.srcSet}
+                  sizes="(min-width: 40rem) 20rem, 100vw"
+                  alt=""
+                  width={gallery.cover.width ?? undefined}
+                  height={gallery.cover.height ?? undefined}
+                  loading="lazy"
+                  decoding="async"
+                />
+              ) : null}
+              <Heading className="c-video-gallery-list__title">{gallery.href ? <a href={gallery.href}>{gallery.title}</a> : gallery.title}</Heading>
+              <p className="c-video-gallery-list__meta">
+                <time dateTime={gallery.date}>{formatSiteDay(gallery.date)}</time>
+                {`, ${videoCount(gallery.videoCount)}`}
+              </p>
+              {showDescriptions && gallery.description ? <p className="c-video-gallery-list__description">{gallery.description}</p> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      <Pager basePath={data.basePath} pageNumber={paging.pageNumber} pageCount={paging.pageCount} label={heading ? `${heading}: pages` : "Video gallery pages"} />
+    </section>
+  );
+}
+
+export const videoGalleryListComponent = defineComponent<ListProps, ListData>({
+  type: "video-gallery-list",
+  name: "Video gallery list",
+  description: "The Artist's Video galleries, newest first, with covers, dates and descriptions, a page at a time.",
+  schema: listSchema,
+  defaults: { heading: "Videos", pageSize: 12, showDescriptions: true },
+  fields: [
+    { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
+    { name: "pageSize", label: "Galleries per page", kind: "number", hint: "From 1 to 50." },
+    { name: "showDescriptions", label: "Show descriptions", kind: "checkbox" },
+  ],
+  async load({ pageSize }, context) {
+    const { offset, limit } = pageWindow(0, pageSize, context.pageNumber);
+    const found = await liveVideoGalleries(context.db, context.artistId, { limit, offset });
+    const covers = await loadArtistMedia(
+      context.db,
+      context.artistId,
+      found.galleries.map((g) => g.cover).filter((id): id is string => !!id),
+    );
+    const pattern = context.detailPatterns["video-gallery"];
+    const { pageCount } = pageWindow(found.total, pageSize, context.pageNumber);
+    return {
+      galleries: found.galleries.map((g) => {
+        const cover = g.cover ? covers.get(g.cover) : undefined;
+        return {
+          id: g.id,
+          title: g.title,
+          date: g.date,
+          description: g.description,
+          videoCount: g.videoCount,
+          href: pattern ? fillUrlPattern(pattern, { slug: g.slug, date: middayOf(g.date) }) : null,
+          cover: cover?.kind === "image" ? resolveMedia(cover) : null,
+        };
+      }),
+      basePath: context.basePath,
+      paging: { pageNumber: context.pageNumber, pageCount },
+    };
+  },
+  classNames: [
+    { selector: ".c-video-gallery-list", description: "Video gallery list: the whole list" },
+    { selector: ".c-video-gallery-list__heading", description: "Video gallery list: its heading" },
+    { selector: ".c-video-gallery-list__items", description: "Video gallery list: the grid of galleries" },
+    { selector: ".c-video-gallery-list__item", description: "Video gallery list: one gallery" },
+    { selector: ".c-video-gallery-list__cover", description: "Video gallery list: a gallery's cover" },
+    { selector: ".c-video-gallery-list__title", description: "Video gallery list: its title, linking to the gallery" },
+    { selector: ".c-video-gallery-list__meta", description: "Video gallery list: its date and video count" },
+    { selector: ".c-video-gallery-list__description", description: "Video gallery list: its description" },
+    { selector: ".c-video-gallery-list__empty", description: "Video gallery list: shown when there are no galleries" },
+  ],
+  css: `.c-video-gallery-list {
+  max-width: 1200px;
+  margin: var(--bc-space-4) auto;
+  padding-inline: var(--bc-space-3);
+}
+.c-video-gallery-list__heading {
+  margin-block-end: var(--bc-space-3);
+}
+.c-video-gallery-list__items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--bc-space-3);
+  padding: 0;
+  list-style: none;
+}
+.c-video-gallery-list__cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  margin-block-end: var(--bc-space-1);
+}
+.c-video-gallery-list__meta {
+  color: var(--bc-color-muted-text);
+}
+.c-video-gallery-list__description {
+  margin-block-start: var(--bc-space-1);
+}`,
+  render: VideoGalleryList,
+});

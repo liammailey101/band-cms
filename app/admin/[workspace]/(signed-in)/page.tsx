@@ -73,6 +73,9 @@ export default async function AdminHome({ params, searchParams }: Props) {
                         <Link href={adminPath(slug, `/artists/${artist.id}/photo-galleries`)} className="text-sm text-primary underline underline-offset-4">
                           Photo galleries<span className="sr-only">{` of ${artist.name}`}</span>
                         </Link>
+                        <Link href={adminPath(slug, `/artists/${artist.id}/video-galleries`)} className="text-sm text-primary underline underline-offset-4">
+                          Video galleries<span className="sr-only">{` of ${artist.name}`}</span>
+                        </Link>
                       </>
                     ) : null}
                     <Link href={adminPath(slug, `/artists/${artist.id}/media`)} className="text-sm text-primary underline underline-offset-4">

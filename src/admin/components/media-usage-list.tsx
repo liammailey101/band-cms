@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { adminPath } from "@/admin/request-context";
 
+import { CONTENT_TYPES } from "@/admin/content-types";
 import type { ContentUsage } from "@/media/media";
 
 type Usage = { pageId: string; title: string; path: string; siteName: string };
 
-const SECTION_NAMES: Record<ContentUsage["section"], string> = { news: "News post", releases: "Release", "photo-galleries": "Photo gallery" };
-
-/** The Pages and Content items (News posts, Releases) that use a media item, each linked to where it is edited. */
+/** The Pages and Content items (News posts, Releases, galleries) that use a media item, each linked to where it is edited. */
 export function MediaUsageList({
   slug,
   artistId,
@@ -28,15 +27,15 @@ export function MediaUsageList({
       <ul className="list-disc pl-5 text-sm">
         {usage.map((page) => (
           <li key={page.pageId}>
-            <Link href={adminPath(slug, `/pages/${page.pageId}`)} className="underline underline-offset-4">
+            <Link href={adminPath(slug, `/pages/${page.pageId}`)} className="inline-block py-1 underline underline-offset-4">
               {`${page.siteName}: ${page.title} (${page.path})`}
             </Link>
           </li>
         ))}
         {content.map((item) => (
           <li key={item.id}>
-            <Link href={adminPath(slug, `/artists/${artistId}/${item.section}/${item.id}`)} className="underline underline-offset-4">
-              {`${SECTION_NAMES[item.section]}: ${item.title}`}
+            <Link href={adminPath(slug, `/artists/${artistId}/${CONTENT_TYPES[item.type].section}/${item.id}`)} className="inline-block py-1 underline underline-offset-4">
+              {`${CONTENT_TYPES[item.type].item}: ${item.title}`}
             </Link>
           </li>
         ))}

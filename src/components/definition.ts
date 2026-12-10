@@ -6,6 +6,7 @@ import type { SiteGig } from "../content/gigs-public";
 import type { SiteNewsPost } from "../content/news-public";
 import type { SiteRelease } from "../content/releases-public";
 import type { SitePhotoGallery } from "../content/photo-galleries-public";
+import type { SiteVideoGallery } from "../content/video-galleries-public";
 import type { MediaLookup } from "./media";
 
 /** How one setting is edited in the Page builder. Each kind maps a form value to a prop and back. */
@@ -29,7 +30,8 @@ export type SettingsField = {
 
 /** The item a Detail layout is showing, for the Components on it. */
 export type DetailItem = { type: "news"; post: SiteNewsPost } | { type: "gig"; gig: SiteGig } | { type: "release"; release: SiteRelease }
-  | { type: "photo-gallery"; gallery: SitePhotoGallery };
+  | { type: "photo-gallery"; gallery: SitePhotoGallery }
+  | { type: "video-gallery"; gallery: SiteVideoGallery };
 
 /**
  * What a Component's `load` gets to fetch its data: the Site being shown and

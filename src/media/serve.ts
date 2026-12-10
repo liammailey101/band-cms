@@ -14,7 +14,7 @@ export function mediaResponse(
   options: { cache: "public" | "private" },
 ) {
   const { bytes, contentType, item } = file;
-  const inline = item.kind !== "file" || contentType === "application/pdf";
+  const inline = item.kind !== "file" || contentType === "application/pdf" || contentType === "text/vtt";
   const headers = new Headers({
     "content-type": contentType,
     "accept-ranges": "bytes",

@@ -196,6 +196,29 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-photo-gallery-header` | Photo gallery title and date (Detail layout): the whole header |
 | `.c-photo-gallery-header h1` | Photo gallery title and date: the title |
 | `.c-photo-gallery-header__meta` | Photo gallery title and date: its date and photo count |
+| `.c-video-gallery` | Video gallery: the whole gallery |
+| `.c-video-gallery--list, .c-video-gallery--grid` | Video gallery: its layout setting |
+| `.c-video-gallery__heading` | Video gallery: its heading |
+| `.c-video-gallery__items` | Video gallery: the videos |
+| `.c-video-gallery__item` | Video gallery: one video, with its title and description |
+| `.c-video-gallery__frame` | Video gallery: the 16:9 box holding a player |
+| `.c-video-gallery__player` | Video gallery: the player (embedded or the browser's own) |
+| `.c-video-gallery__title` | Video gallery: a video's title |
+| `.c-video-gallery__description` | Video gallery: a video's description |
+| `.c-video-gallery__watch` | Video gallery: the link to watch on YouTube or Vimeo |
+| `.c-video-gallery-list` | Video gallery list: the whole list |
+| `.c-video-gallery-list__heading` | Video gallery list: its heading |
+| `.c-video-gallery-list__items` | Video gallery list: the grid of galleries |
+| `.c-video-gallery-list__item` | Video gallery list: one gallery |
+| `.c-video-gallery-list__cover` | Video gallery list: a gallery's cover |
+| `.c-video-gallery-list__title` | Video gallery list: its title, linking to the gallery |
+| `.c-video-gallery-list__meta` | Video gallery list: its date and video count |
+| `.c-video-gallery-list__description` | Video gallery list: its description |
+| `.c-video-gallery-list__empty` | Video gallery list: shown when there are no galleries |
+| `.c-video-gallery-header` | Video gallery title and date (Detail layout): the whole header |
+| `.c-video-gallery-header h1` | Video gallery title and date: the title |
+| `.c-video-gallery-header__meta` | Video gallery title and date: its date and video count |
+| `.c-video-gallery-header__description` | Video gallery title and date: the gallery's description |
 
 ## Custom CSS
 

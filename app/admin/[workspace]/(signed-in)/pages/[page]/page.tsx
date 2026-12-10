@@ -14,7 +14,7 @@ import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-erro
 import { componentRegistry } from "@/components/registry";
 import { settingsToForm } from "@/components/settings";
 import { getDb } from "@/db/client";
-import { CONTENT_TYPE_NAMES } from "@/admin/content-types";
+import { CONTENT_TYPES } from "@/admin/content-types";
 import { contentPickerOptions } from "@/admin/content-options";
 import { mediaPickerOptions } from "@/admin/media-options";
 import { mediaIdsOf } from "@/components/registry";
@@ -66,11 +66,11 @@ export default async function PageBuilder({ params, searchParams }: Props) {
   return (
     <>
       <PageHeader title={draft.title} back={{ href: adminPath(slug, `/sites/${page.site.id}`), label: `${page.site.name}: Pages` }}>
-        {page.detailOf ? <span className="mr-2">{`Detail layout for ${CONTENT_TYPE_NAMES[page.detailOf].items}, shown at`}</span> : null}
+        {page.detailOf ? <span className="mr-2">{`Detail layout for ${CONTENT_TYPES[page.detailOf].items}, shown at`}</span> : null}
         <span className="mr-2">{draft.path}</span>
         <PageStatusBadge status={status} />
         {page.detailOf ? (
-          <span className="mt-1 block">{`The preview shows it filled with ${CONTENT_TYPE_NAMES[page.detailOf].sample}.`}</span>
+          <span className="mt-1 block">{`The preview shows it filled with ${CONTENT_TYPES[page.detailOf].sample}.`}</span>
         ) : null}
       </PageHeader>
 

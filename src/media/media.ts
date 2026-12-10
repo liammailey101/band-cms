@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import sharp from "sharp";
 import type { Db } from "../db/client";
-import { artists, componentInstances, media, newsPosts, pages, photoGalleries, releases, sites, type MediaKind } from "../db/schema";
+import { artists, componentInstances, media, newsPosts, pages, photoGalleries, releases, sites, videoGalleries, type ContentType, type MediaKind } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
@@ -152,7 +152,7 @@ export async function updateMedia(
   log.info("media.updated", { artistId, mediaId: item.id });
 }
 
-/** A media item, and the Pages of the Artist's Sites and the Content items (News posts, Releases) that use it, live or in a Draft. */
+/** A media item, and the Pages of the Artist's Sites and the Content items (News posts, Releases, galleries) that use it, live or in a Draft. */
 export async function mediaWithUsage(db: Db, actor: Actor, artistId: string, mediaId: string) {
   const item = await findMedia(db, actor, artistId, mediaId);
   const [usage, content] = await Promise.all([pagesUsing(db, item), contentUsing(db, item)]);
@@ -160,12 +160,12 @@ export async function mediaWithUsage(db: Db, actor: Actor, artistId: string, med
 }
 
 /** A Content item that uses a media item, for the admin's "used by" lists. */
-export type ContentUsage = { section: "news" | "releases" | "photo-galleries"; id: string; title: string };
+export type ContentUsage = { type: ContentType; id: string; title: string };
 
 async function contentUsing(db: Db, item: MediaItem): Promise<ContentUsage[]> {
-  // Photos sit in a jsonb list, live and in the Draft: matched by the id as text, which only ever appears as a media id.
+  // Photos and videos sit in a jsonb list, live and in the Draft: matched by the id as text, which only ever appears as a media id.
   const mentions = `%${item.id}%`;
-  const [news, records, galleries] = await Promise.all([
+  const [news, records, galleries, videoSets] = await Promise.all([
     db
       .select({ id: newsPosts.id, title: newsPosts.title })
       .from(newsPosts)
@@ -183,11 +183,21 @@ async function contentUsing(db: Db, item: MediaItem): Promise<ContentUsage[]> {
           or(eq(photoGalleries.cover, item.id), sql`${photoGalleries.photos}::text like ${mentions}`, sql`${photoGalleries.draft}::text like ${mentions}`),
         ),
       ),
+    db
+      .select({ id: videoGalleries.id, title: videoGalleries.title })
+      .from(videoGalleries)
+      .where(
+        and(
+          eq(videoGalleries.artistId, item.artistId),
+          or(eq(videoGalleries.cover, item.id), sql`${videoGalleries.videos}::text like ${mentions}`, sql`${videoGalleries.draft}::text like ${mentions}`),
+        ),
+      ),
   ]);
   return [
-    ...news.map((n) => ({ section: "news" as const, ...n })),
-    ...records.map((r) => ({ section: "releases" as const, ...r })),
-    ...galleries.map((g) => ({ section: "photo-galleries" as const, ...g })),
+    ...news.map((n) => ({ type: "news" as const, ...n })),
+    ...records.map((r) => ({ type: "release" as const, ...r })),
+    ...galleries.map((g) => ({ type: "photo-gallery" as const, ...g })),
+    ...videoSets.map((g) => ({ type: "video-gallery" as const, ...g })),
   ];
 }
 

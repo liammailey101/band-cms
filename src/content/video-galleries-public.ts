@@ -1,0 +1,62 @@
+import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
+import type { Db } from "../db/client";
+import { videoGalleries, type GalleryVideo } from "../db/schema";
+
+/** Video galleries as Sites show them: published galleries of the Site's own Artist (ADR 0001). */
+
+export type SiteVideoGallery = {
+  id: string;
+  slug: string;
+  title: string;
+  date: string;
+  description: string;
+  cover: string | null;
+  videos: GalleryVideo[];
+};
+
+/** A gallery in a list: without its videos, which a list never shows, but with how many there are. */
+export type SiteVideoGallerySummary = Omit<SiteVideoGallery, "videos"> & { videoCount: number };
+
+type Reader = Pick<Db, "select">;
+
+const columns = {
+  id: videoGalleries.id,
+  slug: videoGalleries.slug,
+  title: videoGalleries.title,
+  date: videoGalleries.date,
+  description: videoGalleries.description,
+  cover: videoGalleries.cover,
+  videos: videoGalleries.videos,
+};
+
+const live = (artistId: string) => and(eq(videoGalleries.artistId, artistId), isNotNull(videoGalleries.publishedAt));
+
+/** One page of the Artist's published Video galleries, newest first, with their video counts; and how many there are. */
+export async function liveVideoGalleries(db: Reader, artistId: string, query: { limit: number; offset: number }) {
+  const where = live(artistId);
+  const { videos: _videos, ...summary } = columns;
+  const [rows, [{ total }]] = await Promise.all([
+    db
+      .select({ ...summary, videoCount: sql<number>`jsonb_array_length(${videoGalleries.videos})::int` })
+      .from(videoGalleries)
+      .where(where)
+      .orderBy(desc(videoGalleries.date), desc(videoGalleries.id))
+      .limit(query.limit)
+      .offset(query.offset),
+    db.select({ total: sql<number>`count(*)::int` }).from(videoGalleries).where(where),
+  ]);
+  return { galleries: rows as SiteVideoGallerySummary[], total };
+}
+
+/** The Artist's published Video gallery with this URL name (at its address) or id (chosen in a Component's settings), if any. */
+export async function liveVideoGallery(db: Reader, artistId: string, by: { slug: string } | { id: string }): Promise<SiteVideoGallery | null> {
+  const which = "slug" in by ? eq(videoGalleries.slug, by.slug) : eq(videoGalleries.id, by.id);
+  const [row] = await db.select(columns).from(videoGalleries).where(and(live(artistId), which));
+  return row ?? null;
+}
+
+/** A gallery to fill a Video gallery layout's preview: the newest published one, else an empty example. Never an unpublished gallery. */
+export async function sampleVideoGallery(db: Reader, artistId: string, today: string): Promise<SiteVideoGallery> {
+  const [row] = await db.select(columns).from(videoGalleries).where(live(artistId)).orderBy(desc(videoGalleries.date), desc(videoGalleries.id)).limit(1);
+  return row ?? { id: "00000000-0000-0000-0000-000000000000", slug: "example-videos", title: "Example Video gallery", date: today, description: "", cover: null, videos: [] };
+}

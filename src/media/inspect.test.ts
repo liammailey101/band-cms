@@ -25,6 +25,13 @@ describe("inspecting an upload", () => {
     expect(await inspectUpload(bytes("RIFF\x00\x00\x00\x00WAVEfmt "))).toMatchObject({ kind: "audio", contentType: "audio/wav" });
   });
 
+  it("recognises WebVTT captions files, with or without a byte order mark", async () => {
+    expect(await inspectUpload(Buffer.from("WEBVTT\n\n00:00.000 --> 00:01.000\nHello"))).toEqual({ ok: true, kind: "file", contentType: "text/vtt" });
+    expect(await inspectUpload(Buffer.from("\uFEFFWEBVTT - captions\n"))).toMatchObject({ contentType: "text/vtt" });
+    expect(await inspectUpload(Buffer.from("WEBVTT"))).toMatchObject({ contentType: "text/vtt" });
+    expect(await inspectUpload(Buffer.from("WEBVTTX\n"))).toEqual({ ok: false, reason: "unsupported" });
+  });
+
   it("refuses SVG, HTML and anything else it doesn't know", async () => {
     const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><script>alert(1)</script></svg>');
     expect(await inspectUpload(svg)).toEqual({ ok: false, reason: "unsupported" });

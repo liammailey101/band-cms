@@ -124,7 +124,7 @@ export const artistRoles = pgTable(
  * The Content types a Site can give a Detail layout (CONTEXT.md: Detail
  * layout). Each later Content type (releases, gigs...) joins this list.
  */
-export const contentType = pgEnum("content_type", ["news", "gig", "release", "photo-gallery"]);
+export const contentType = pgEnum("content_type", ["news", "gig", "release", "photo-gallery", "video-gallery"]);
 export type ContentType = (typeof contentType.enumValues)[number];
 
 /** A Page as a Designer is editing it; the shape of `pages.draft`. */
@@ -523,5 +523,66 @@ export const photoGalleries = pgTable(
   (t) => [
     uniqueIndex("photo_galleries_artist_slug_unique").on(t.artistId, t.slug),
     index("photo_galleries_artist_date").on(t.artistId, t.date),
+  ],
+);
+
+/** Where a gallery's video lives: embedded from YouTube or Vimeo, or uploaded to the Artist's media library. */
+export const VIDEO_SOURCES = ["youtube", "vimeo", "upload"] as const;
+export type VideoSource = (typeof VIDEO_SOURCES)[number];
+
+/** One video of a Video gallery, in its place in the gallery's order. */
+export type GalleryVideo = {
+  source: VideoSource;
+  /** YouTube: the 11-character video id. Vimeo: the video number, then "/" and the private hash of an unlisted video. Upload: a media id (a video). */
+  ref: string;
+  /** What the video is; "" to use the gallery's title and the video's place. Names the embedded player for screen readers. */
+  title: string;
+  /** "" when none. */
+  description: string;
+  /** Uploads only: a media id of a WebVTT captions file; null when none. */
+  captions: string | null;
+};
+
+/** A Video gallery as an Editor is changing it; the shape of `video_galleries.draft`. */
+export type VideoGalleryDraft = {
+  slug: string;
+  title: string;
+  /** "1979-12-10": when the videos were made, or the gallery's date. */
+  date: string;
+  /** "" when none; lists show it under the title. */
+  description: string;
+  /** A media id (an image); null for none. */
+  cover: string | null;
+  /** In the order shown. */
+  videos: GalleryVideo[];
+};
+
+/**
+ * A Video gallery (CONTEXT.md: Video gallery): an Artist's videos from
+ * YouTube, Vimeo or the media library, in order, with descriptions.
+ * Content, so every Site of the Artist shows it (ADR 0001). Changed through
+ * a Draft like Gigs.
+ */
+export const videoGalleries = pgTable(
+  "video_galleries",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    description: text("description").notNull().default(""),
+    cover: uuid("cover").references(() => media.id, { onDelete: "set null" }),
+    videos: jsonb("videos").$type<GalleryVideo[]>().notNull().default([]),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    draft: jsonb("draft").$type<VideoGalleryDraft>(),
+    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("video_galleries_artist_slug_unique").on(t.artistId, t.slug),
+    index("video_galleries_artist_date").on(t.artistId, t.date),
   ],
 );

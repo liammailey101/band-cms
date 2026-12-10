@@ -29,6 +29,10 @@ export async function inspectUpload(bytes: Uint8Array): Promise<Inspected> {
   if (head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04) {
     return { ok: true, kind: "file", contentType: "application/zip" };
   }
+  // WebVTT captions for uploaded videos (WCAG 1.2.2): text, so recognised by its required first word.
+  if (/^(?:\uFEFF)?WEBVTT(?:[ \t\r\n]|$)/.test(Buffer.from(bytes.subarray(0, 10)).toString("utf8"))) {
+    return { ok: true, kind: "file", contentType: "text/vtt" };
+  }
   if (head.readUInt32BE(0) === 0x1a45dfa3) return { ok: true, kind: "video", contentType: "video/webm" };
   if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WAVE") return { ok: true, kind: "audio", contentType: "audio/wav" };
   if (ascii(0, 4) === "fLaC") return { ok: true, kind: "audio", contentType: "audio/flac" };
