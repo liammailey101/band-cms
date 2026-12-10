@@ -21,7 +21,15 @@ Each browser chooses in the staff menu at the foot of the sidebar. The choice is
 - **Sidebar** (248px): the Workspace mark, the Artist switcher, the navigation and the staff menu.
   - Navigation groups are Overview; Site (Pages, Theme, Privacy and cookies, Media library), Content, Fan club (Fans, Fan stories, Presale codes, Mailing list) and Inbox (Enquiries) for the current Artist; and Workspace (Approvals, Staff and roles, Billing for owners). Each Staff member sees only what their role allows.
   - `adminNav` in `admin-nav.ts` decides what each role sees and which item is current.
-- **Top bar** (56px): the breadcrumb.
+- **Top bar** (56px): the breadcrumb, ending with the Page or Content item's name on its screens (`pathItem` in `admin-nav.ts`), and the search field (Pages and Content the Staff member may open; `src/admin/search/admin-search.ts`, results at `/<workspace>/search`). Below 640px the field is a Search link.
 - **Main**: up to 1180px wide.
 
 The current Artist comes from the requested path: an Artist, Site or Page in the URL, or the Staff member's only Artist. `proxy.ts` passes that path to layouts in the `x-bc-requested-path` header. Below 1024px the sidebar opens over the page from the Menu button.
+
+## Page builder
+
+Two panes (issue #60): the Component list, and a ~340px settings panel (sticky from 1024px; below it, it follows the list).
+
+- Each Component is a card: drag handle, 36px icon tile (`component-cards.ts`), its numbered name (a link that chooses it), a one-line summary and a More actions menu (Move up, Move down, Remove). Layout Components list their slots' cards below, indented.
+- The chosen Component (`?component=<id>`) has a 1px `--primary` border and a 3px `--primary` ring at 14%. The panel's tabs are links: Component, and Page settings (`?tab=page`). Saving says "Saved to Draft just now".
+- Dragging a handle posts the card's new place to its move action (`sortable-components.tsx`); Move up and Move down stay in More actions for keyboard users (WCAG 2.1.1, 2.5.7).

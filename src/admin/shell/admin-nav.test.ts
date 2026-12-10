@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ArtistAccess } from "../permissions";
-import { adminNav, artistHref, pathSubject, type NavArtist } from "./admin-nav";
+import { adminNav, artistHref, pathItem, pathSubject, type NavArtist } from "./admin-nav";
 
 const id = "11111111-1111-4111-8111-111111111111";
 const siteId = "22222222-2222-4222-8222-222222222222";
@@ -57,6 +57,14 @@ describe("admin paths", () => {
     expect(pathSubject(`/mm/pages/${siteId}`, "mm")).toEqual({ kind: "page", id: siteId });
     expect(pathSubject("/mm/staff", "mm")).toBeNull();
     expect(pathSubject(`/other/artists/${id}`, "mm")).toBeNull();
+  });
+
+  it("name the one Page or Content item a screen is about", () => {
+    expect(pathItem(`/mm/pages/${siteId}/x`, "mm")).toEqual({ kind: "page", id: siteId, href: `/mm/pages/${siteId}` });
+    expect(pathItem(`/mm/artists/${id}/gigs/${siteId}`, "mm")).toEqual({ kind: "gig", id: siteId, href: `/mm/artists/${id}/gigs/${siteId}` });
+    expect(pathItem(`/mm/artists/${id}/photo-galleries/${siteId}`, "mm")?.kind).toBe("photo-gallery");
+    expect(pathItem(`/mm/artists/${id}/lineup/${siteId}`, "mm")).toBeNull();
+    expect(pathItem(`/mm/artists/${id}/gigs`, "mm")).toBeNull();
   });
 
   it("send the Artist switcher to the first screen each role opens", () => {
