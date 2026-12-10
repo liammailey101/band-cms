@@ -7,6 +7,7 @@ import type { SiteNewsPost } from "../content/news-public";
 import type { SiteRelease } from "../content/releases-public";
 import type { SitePhotoGallery } from "../content/photo-galleries-public";
 import type { SiteVideoGallery } from "../content/video-galleries-public";
+import type { ConsentChoice } from "../sites/consent";
 import type { MediaLookup } from "./media";
 
 /** How one setting is edited in the Page builder. Each kind maps a form value to a prop and back. */
@@ -62,6 +63,11 @@ export type ComponentContext = {
   detailPatterns: Partial<Record<ContentType, string>>;
   /** The Fan signed in to this Artist's Fan club on this Site, if any (never set in previews). */
   fan?: SignedInFan | null;
+  /**
+   * The visitor's cookie choice (src/sites/consent.ts): null before they
+   * choose. Players that set cookies load only on "all"; previews count as "all".
+   */
+  consent?: ConsentChoice | null;
 };
 
 /**

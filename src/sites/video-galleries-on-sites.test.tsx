@@ -48,11 +48,11 @@ async function givenPageWith(owner: Owner, siteId: string, slug: string, type: s
   await publishPage(db, owner, page.id);
 }
 
-async function visit(site: { id: string; artistId: string }, address: string) {
+async function visit(site: { id: string; artistId: string }, address: string, consent: ComponentContext["consent"] = "all") {
   const resolved = await resolveSitePath(db, site, address.split("/").filter(Boolean), now);
   if ("refused" in resolved) return { status: 404 as const, html: "" };
   const { basePath, pageNumber, detail, detailPatterns } = resolved;
-  const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(), basePath, pageNumber, detail, detailPatterns };
+  const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(), basePath, pageNumber, detail, detailPatterns, consent };
   const data = await loadPageData(resolved.page, context);
   if (pageNumberOutOfRange(pageNumber, data)) return { status: 404 as const, html: "" };
   return { status: 200 as const, html: renderToStaticMarkup(<PageView page={resolved.page} data={data} />) };
@@ -84,6 +84,14 @@ describe("video galleries on Sites", () => {
     expect(html).toContain('<a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ">Watch on YouTube<span class="bc-visually-hidden">: Teenage Kicks</span></a>');
     expect(html).toContain(`<video class="c-video-gallery__player" controls="" preload="metadata" src="/_media/${mp4.id}/original" aria-label="Encore">`);
     expect(html).toContain(`<track kind="captions" src="/_media/${vtt.id}/original" srcLang="en" label="English" default=""/>`);
+
+    // Before the visitor allows cookies: no YouTube or Vimeo player, but uploads (no third party) still play.
+    const unchosen = (await visit(site, "/videos", null)).html;
+    expect(unchosen).not.toContain("youtube-nocookie.com/embed");
+    expect(unchosen).not.toContain("player.vimeo.com");
+    expect(unchosen).toContain("This YouTube player sets cookies");
+    expect(unchosen).toContain('<div class="c-video-gallery__consent">');
+    expect(unchosen).toContain(`src="/_media/${mp4.id}/original"`);
 
     const grid = (await visit(site, "/grid")).html;
     expect(grid).toContain("c-video-gallery--grid");

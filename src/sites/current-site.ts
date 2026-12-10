@@ -7,13 +7,14 @@ import { log, loggablePath, runWithLogContext } from "../observability/log";
 import { currentRequestId } from "../observability/request-log";
 import { platformDomain } from "../routing/platform-domain";
 import { findSignedInFan, FAN_COOKIE } from "../fans/fan-sign-in";
+import { CONSENT_COOKIE, parseConsent, type ConsentChoice } from "./consent";
 import { resolveSiteByHost } from "./resolve-site";
 import { resolveSitePath, type ResolvedPath } from "./resolve-path";
 
 export { PREVIEW_PREFIX } from "./resolve-path";
 
 /** What to render: the resolved address, and each Component's data in Page order. */
-export type RequestedPage = ResolvedPath & { siteId: string; artistId: string; data: unknown[] };
+export type RequestedPage = ResolvedPath & { siteId: string; artistId: string; data: unknown[]; consent: ConsentChoice | null };
 
 /**
  * What this request asks for, on the Site its host name points at: a
@@ -47,7 +48,10 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined,
       // Previews show the Page as a signed-out visitor sees it.
       const fanToken = resolved.isPreview ? "" : ((await cookies()).get(FAN_COOKIE)?.value ?? "");
       const fan = fanToken ? await findSignedInFan(db, { artistId: site.artistId, sessionToken: fanToken, now }) : null;
+      // Previews show players, so Designers see the Page as it will be once visitors allow cookies.
+      const consent = resolved.isPreview ? "all" : parseConsent((await cookies()).get(CONSENT_COOKIE)?.value);
       const data = await loadPageData(resolved.page, {
+        consent,
         fan: fan ? { id: fan.id, email: fan.email, memberNumber: fan.memberNumber, joinedAt: fan.joinedAt } : null,
         db,
         artistId: site.artistId,
@@ -67,8 +71,9 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined,
       if (served.kind === "preview") log.info("site.preview.served", { pageId: served.pageId, durationMs: durationMs() });
       else if (served.kind === "detail") {
         log.info("site.detail.served", { path, contentType: served.contentType, itemId: served.itemId, durationMs: durationMs() });
-      } else log.info("site.page.served", { path, pageNumber: resolved.pageNumber, durationMs: durationMs() });
-      return { ...resolved, siteId: site.id, artistId: site.artistId, data };
+      } else if (served.kind === "legal") log.info("site.legal.served", { document: served.document, durationMs: durationMs() });
+      else log.info("site.page.served", { path, pageNumber: resolved.pageNumber, durationMs: durationMs() });
+      return { ...resolved, siteId: site.id, artistId: site.artistId, data, consent };
     });
   });
 });

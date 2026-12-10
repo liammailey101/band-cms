@@ -897,3 +897,21 @@ export const fanDataRequests = pgTable(
   },
   (t) => [index("fan_data_requests_artist_created").on(t.artistId, t.createdAt)],
 );
+
+/**
+ * Who runs a Site and how to reach them, for its generated privacy, cookie
+ * and accessibility pages (src/sites/site-legal.ts). One row per Site, made
+ * on first save; until then the pages name the Workspace and no contact.
+ */
+export const siteLegal = pgTable("site_legal", {
+  siteId: uuid("site_id")
+    .primaryKey()
+    .references(() => sites.id, { onDelete: "cascade" }),
+  /** Who is responsible for the Site and visitors' data (the data controller), such as the management company. */
+  ownerName: text("owner_name").notNull().default(""),
+  contactEmail: text("contact_email").notNull().default(""),
+  postalAddress: text("postal_address").notNull().default(""),
+  /** Services the platform can't see, one per line, such as "Mailchimp: sends the newsletter". */
+  otherServices: text("other_services").notNull().default(""),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

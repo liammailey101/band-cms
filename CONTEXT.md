@@ -82,6 +82,14 @@ A Fan's email to a friend with a link to join the Artist's Fan club. The friend,
 
 ### Sites
 
+**Cookie choice**:
+A visitor's choice on one Site, made in the cookie banner, on a player or on the cookie page: all cookies, or essential only. Until they choose, the banner shows and players from other services (which set cookies) stay unloaded.
+_Avoid_: Consent mode, GDPR banner
+
+**Legal pages**:
+The privacy notice, cookie page and accessibility statement every Site shows at /privacy, /cookies and /accessibility, written from the Site's legal settings (who runs it, how to reach them) and the services its live Pages use, whenever shown. A Page of the Site's own at the same address replaces one.
+_Avoid_: Policy pages, terms
+
 **Site**:
 One website with its own address, belonging to an Artist. An Artist can have several, such as a main site and a tour microsite.
 _Avoid_: Website, microsite (as a separate concept), project

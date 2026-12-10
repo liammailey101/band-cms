@@ -22,11 +22,14 @@ export function PageView({
   registry = componentRegistry,
   media = noMedia,
   data = [],
+  banner = null,
 }: {
   page: PublishedPage;
   registry?: ComponentRegistry;
   media?: MediaLookup;
   data?: unknown[];
+  /** Shown after the skip link, before the Page: the cookie banner until the visitor chooses. */
+  banner?: ReactNode;
 }) {
   const tree = pageTree(page.components, registry);
 
@@ -65,6 +68,7 @@ export function PageView({
       <a className="bc-skip-link" href="#main">
         Skip to content
       </a>
+      {banner}
       {framed ? tree.roots.map(render) : <main id="main">{tree.roots.map(render)}</main>}
     </>
   );

@@ -67,7 +67,8 @@ describe("video galleries", () => {
     expect(list.body).toContain('href="/videos/ulster-hall-1979"');
     expect(list.body).toContain("3 videos");
     expect(list.body).toContain("The whole set, filmed from the balcony.");
-    const shown = await get(host, "/videos/ulster-hall-1979");
+    // Players load once the visitor allows cookies.
+    const shown = await send(host, "/videos/ulster-hall-1979", { cookie: "bc_consent=all" });
     expect(shown.status).toBe(200);
     expect(shown.body.indexOf(`/_media/${mp4}/original`)).toBeLessThan(shown.body.indexOf("youtube-nocookie.com/embed/dQw4w9WgXcQ"));
     expect(shown.body).toContain('title="Teenage Kicks (YouTube video)"');

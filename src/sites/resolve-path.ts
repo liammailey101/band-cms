@@ -13,6 +13,7 @@ import type { Db } from "../db/client";
 import type { ContentType } from "../db/schema";
 import { loadPreviewByToken, type PreviewRefusal } from "../page-builder/page-builder";
 import { loadComponents, loadDetailLayouts, loadPublishedFrame, loadPublishedPage, type PublishedPage } from "./load-page";
+import { legalDocumentAt, LEGAL_TITLES, type LegalDocument } from "./legal-documents";
 import { withSiteFrame } from "./site-frame";
 
 /** Paths under this prefix show a Page's Draft by private link. Page addresses can't contain "_", so none clash. */
@@ -85,7 +86,11 @@ export type ResolvedPath = {
   detail: DetailItem | null;
   detailPatterns: Partial<Record<ContentType, string>>;
   /** For the log: which Page, or which Draft by preview link. */
-  served: { kind: "page" } | { kind: "detail"; contentType: ContentType; itemId: string } | { kind: "preview"; pageId: string };
+  served:
+    | { kind: "page" }
+    | { kind: "detail"; contentType: ContentType; itemId: string }
+    | { kind: "preview"; pageId: string }
+    | { kind: "legal"; document: LegalDocument };
 };
 
 export type PathRefusal = { refused: "not-found" } | { refused: "preview"; reason: PreviewRefusal };
@@ -94,7 +99,8 @@ export type PathRefusal = { refused: "not-found" } | { refused: "preview"; reaso
  * Find what a Site shows at an address, in this order: a Page at exactly
  * that address; page N of a Page's lists (`<address>/page/N`); an item of a
  * Content type through its Detail layout's URL pattern (such as
- * `/news/{slug}`). Private previews live under `/_preview/<token>`, also with
+ * `/news/{slug}`); the generated /privacy, /cookies and /accessibility
+ * pages. Private previews live under `/_preview/<token>`, also with
  * page numbers. Every Page shows inside the Site's live Site frame; a preview
  * of the frame itself shows its Draft around the live home Page.
  */
@@ -150,6 +156,19 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
       detail: found.detail,
       detailPatterns,
       served: { kind: "detail", contentType: layout.detailOf, itemId: found.id },
+    };
+  }
+  // Every Site's privacy notice, cookie page and accessibility statement, unless it has its own Page there.
+  const document = legalDocumentAt(path);
+  if (document) {
+    return {
+      page: withSiteFrame(frame, { title: LEGAL_TITLES[document], components: [{ type: "legal-page", props: { document } }] }),
+      isPreview: false,
+      basePath: path,
+      pageNumber: 1,
+      detail: null,
+      detailPatterns,
+      served: { kind: "legal", document },
     };
   }
   return { refused: "not-found" };

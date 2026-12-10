@@ -10,7 +10,7 @@ A later layer always wins over an earlier one, whatever the selectors' specifici
 
 | Layer | Holds | From |
 |---|---|---|
-| `reset` | Box sizing, plain-element defaults, shared `bc-` classes (`.bc-button`, `.bc-pager`, `.bc-skip-link`), reduced motion | `src/themes/stylesheet.ts`, `src/components/paging.tsx` |
+| `reset` | Box sizing, plain-element defaults, shared `bc-` classes (`.bc-button`, `.bc-pager`, `.bc-skip-link`, `.bc-consent`), reduced motion | `src/themes/stylesheet.ts`, `src/components/paging.tsx`, `src/components/consent-banner.tsx` |
 | `components` | Each Component's base CSS | the `css` of each definition in the Component library |
 | `theme` | The Site's design tokens as custom properties on `:root` | the Site's Theme (`src/themes/tokens.ts`) |
 | `custom` | The Site's own custom CSS | the Site's Theme (see below) |
@@ -44,6 +44,9 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.bc-pager` | Page links under any paged list (`nav` holding a `ul`; the current page has `aria-current="page"`) |
 | `.bc-visually-hidden` | Text for screen readers only |
 | `.bc-skip-link` | The Skip to content link, first on every Page, shown when focused |
+| `.bc-consent` | The cookie banner, at the top of every Page until the visitor chooses (a region landmark) |
+| `.bc-consent__title` | The cookie banner's heading |
+| `.bc-consent__choices` | The cookie banner's two buttons |
 | `.c-section` | Section: the whole band |
 | `.c-section--none, .c-section--surface, .c-section--primary` | Section: its background |
 | `.c-section--content, .c-section--wide, .c-section--full` | Section: how wide its contents go |
@@ -93,6 +96,8 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-embed--spotify, .c-embed--bandcamp, .c-embed--youtube, .c-embed--vimeo` | Embed: which player |
 | `.c-embed--compact, .c-embed--standard, .c-embed--tall` | Embed: its player height (Spotify and Bandcamp) |
 | `.c-embed__frame` | Embed: the player itself |
+| `.c-embed__consent` | Embed: in place of the player until the visitor allows cookies |
+| `.c-embed__consent-button` | Embed: the button that allows cookies and shows the player |
 | `.c-social-icons` | Social icons: the row of icons |
 | `.c-social-icons__item` | Social icons: one icon |
 | `.c-social-icons__link` | Social icons: an icon's link (at least 44px square) |
@@ -114,6 +119,11 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-search-box` | Search box: the form |
 | `.c-search-box__input` | Search box: the search box itself |
 | `.c-search-box__button` | Search box: the Search button |
+| `.c-legal-page` | Privacy, cookies or accessibility: the whole page |
+| `.c-legal-page--privacy, .c-legal-page--cookies, .c-legal-page--accessibility` | Privacy, cookies or accessibility: which page |
+| `.c-legal-page__address` | Privacy, cookies or accessibility: the postal address |
+| `.c-legal-page__choice` | Cookies: the buttons that change the visitor's cookie choice |
+| `.c-legal-page__updated` | Privacy, cookies or accessibility: when it was last updated |
 | `.c-fan-club` | Fan club: the whole fan club box |
 | `.c-fan-club__heading` | Fan club: its heading |
 | `.c-fan-club__notice` | Fan club: a message after a form, such as “Check your email” |
@@ -338,6 +348,8 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-video-gallery__title` | Video gallery: a video's title |
 | `.c-video-gallery__description` | Video gallery: a video's description |
 | `.c-video-gallery__watch` | Video gallery: the link to watch on YouTube or Vimeo |
+| `.c-video-gallery__consent` | Video gallery: in place of the player until the visitor allows cookies |
+| `.c-video-gallery__consent-button` | Video gallery: the button that allows cookies and shows the player |
 | `.c-video-gallery-list` | Video gallery list: the whole list |
 | `.c-video-gallery-list__heading` | Video gallery list: its heading |
 | `.c-video-gallery-list__items` | Video gallery list: the grid of galleries |

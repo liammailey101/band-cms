@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PlayerConsent, playerConsent, playerConsentClassNames, playerConsentCss, type PlayerConsentData } from "./player-consent";
 import { defineComponent } from "./definition";
 import { parseEmbed } from "./embeds";
 import type { MediaLookup } from "./media";
@@ -221,16 +222,28 @@ const embedSchema = z.object({
 });
 type EmbedProps = z.infer<typeof embedSchema>;
 
-/** A Spotify, Bandcamp, YouTube or Vimeo player. Its title names it for screen readers. */
-export function Embed({ address, title, size }: EmbedProps) {
+/**
+ * A Spotify, Bandcamp, YouTube or Vimeo player. Its title names it for
+ * screen readers. Until the visitor allows cookies it shows a box offering
+ * to, since every one of these players sets them.
+ */
+export function Embed({ address, title, size, data }: EmbedProps & { data?: PlayerConsentData }) {
   const player = address ? parseEmbed(address) : null;
   if (!player) return null;
+  const name = title || `${player.name} player`;
+  if (!data?.allowed) {
+    return (
+      <div className={`c-embed c-embed--${player.provider} c-embed--${size}`}>
+        <PlayerConsent block="c-embed" service={player.name} title={name} returnPath={data?.returnPath ?? "/"} />
+      </div>
+    );
+  }
   return (
     <div className={`c-embed c-embed--${player.provider} c-embed--${size}`}>
       <iframe
         className="c-embed__frame"
         src={player.src}
-        title={title || `${player.name} player`}
+        title={name}
         loading="lazy"
         allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
         allowFullScreen
@@ -240,7 +253,7 @@ export function Embed({ address, title, size }: EmbedProps) {
   );
 }
 
-export const embedComponent = defineComponent<EmbedProps>({
+export const embedComponent = defineComponent<EmbedProps, PlayerConsentData>({
   type: "embed",
   name: "Embed",
   description: "A Spotify, Bandcamp, YouTube or Vimeo player.",
@@ -271,7 +284,9 @@ export const embedComponent = defineComponent<EmbedProps>({
     { selector: ".c-embed--spotify, .c-embed--bandcamp, .c-embed--youtube, .c-embed--vimeo", description: "Embed: which player" },
     { selector: ".c-embed--compact, .c-embed--standard, .c-embed--tall", description: "Embed: its player height (Spotify and Bandcamp)" },
     { selector: ".c-embed__frame", description: "Embed: the player itself" },
+    ...playerConsentClassNames("c-embed", "Embed"),
   ],
+  load: async (_, context) => playerConsent(context),
   css: `.c-embed {
   max-width: 70ch;
   margin: var(--bc-space-4) auto;
@@ -290,6 +305,7 @@ export const embedComponent = defineComponent<EmbedProps>({
 .c-embed--vimeo .c-embed__frame {
   height: auto;
   aspect-ratio: 16 / 9;
-}`,
+}
+${playerConsentCss("c-embed")}`,
   render: Embed,
 });

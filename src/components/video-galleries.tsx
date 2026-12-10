@@ -9,6 +9,7 @@ import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
 import { mediaUrl, resolveMedia, type ResolvedMedia } from "./media";
 import { Pager, pageWindow, type PagedData } from "./paging";
+import { PlayerConsent, playerConsent, playerConsentClassNames, playerConsentCss, type PlayerConsentData } from "./player-consent";
 
 /**
  * Video gallery Components: the video gallery itself (players in a list or
@@ -35,7 +36,7 @@ type ShownVideo = { title: string; description: string } & (
   | { kind: "embed"; source: keyof typeof SOURCE_NAMES; embed: string; watch: string }
   | { kind: "upload"; src: string; captions: string | null }
 );
-type GalleryData = { id: string; title: string; videos: ShownVideo[] } | null;
+type GalleryData = { id: string; title: string; videos: ShownVideo[]; consent: PlayerConsentData } | null;
 
 const LAYOUTS = ["list", "grid"] as const;
 
@@ -47,7 +48,7 @@ const gallerySchema = z.object({
 });
 type GalleryProps = z.infer<typeof gallerySchema>;
 
-function Player({ video, index }: { video: ShownVideo; index: number }) {
+function Player({ video, index, consent }: { video: ShownVideo; index: number; consent: PlayerConsentData }) {
   if (video.kind === "upload") {
     return (
       <video className="c-video-gallery__player" controls preload="metadata" src={video.src} aria-label={video.title}>
@@ -55,6 +56,9 @@ function Player({ video, index }: { video: ShownVideo; index: number }) {
         <a href={video.src}>{`Download ${video.title}`}</a>
       </video>
     );
+  }
+  if (!consent.allowed) {
+    return <PlayerConsent block="c-video-gallery" service={SOURCE_NAMES[video.source]} title={video.title} returnPath={consent.returnPath} />;
   }
   return (
     <iframe
@@ -80,9 +84,13 @@ export function VideoGallery({ heading, layout, showDescriptions, data }: Galler
       <ul className="c-video-gallery__items">
         {data.videos.map((video, i) => (
           <li key={i} className="c-video-gallery__item">
-            <div className="c-video-gallery__frame">
-              <Player video={video} index={i} />
-            </div>
+            {video.kind === "embed" && !data.consent.allowed ? (
+              <Player video={video} index={i} consent={data.consent} />
+            ) : (
+              <div className="c-video-gallery__frame">
+                <Player video={video} index={i} consent={data.consent} />
+              </div>
+            )}
             <Title className="c-video-gallery__title">{video.title}</Title>
             {showDescriptions && video.description ? <p className="c-video-gallery__description">{video.description}</p> : null}
             {video.kind === "embed" ? (
@@ -138,7 +146,7 @@ export const videoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
       const captions = video.captions && media.get(video.captions)?.contentType === CAPTIONS_CONTENT_TYPE ? mediaUrl(video.captions, "original") : null;
       return [{ ...shown, kind: "upload", src: mediaUrl(file.id, "original"), captions }];
     });
-    return { id: found.id, title: found.title, videos };
+    return { id: found.id, title: found.title, videos, consent: playerConsent(context) };
   },
   classNames: [
     { selector: ".c-video-gallery", description: "Video gallery: the whole gallery" },
@@ -151,6 +159,7 @@ export const videoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
     { selector: ".c-video-gallery__title", description: "Video gallery: a video's title" },
     { selector: ".c-video-gallery__description", description: "Video gallery: a video's description" },
     { selector: ".c-video-gallery__watch", description: "Video gallery: the link to watch on YouTube or Vimeo" },
+    ...playerConsentClassNames("c-video-gallery", "Video gallery"),
   ],
   css: `.c-video-gallery {
   max-width: 1200px;
@@ -193,7 +202,8 @@ export const videoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
 .c-video-gallery__watch {
   margin-block-start: var(--bc-space-1);
   color: var(--bc-color-muted-text);
-}`,
+}
+${playerConsentCss("c-video-gallery")}`,
   render: VideoGallery,
 });
 

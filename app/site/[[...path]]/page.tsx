@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { resolveMedia, type MediaLookup } from "@/components/media";
+import { ConsentBanner } from "@/components/consent-banner";
 import { PageView } from "@/components/page-view";
 import { mediaIdsOf } from "@/components/registry";
 import { loadArtistMedia } from "@/media/media";
@@ -40,8 +41,14 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
  * Theme changes in previews.
  */
 export default async function SitePage({ params, searchParams }: Props) {
-  const requested = await getRequestedPage((await params).path, await searchOf(searchParams));
+  const path = (await params).path;
+  const search = await searchOf(searchParams);
+  // The same arguments as generateMetadata's, so the request loads the Page once.
+  const requested = await getRequestedPage(path, search);
   if (!requested) notFound();
+  const here = `/${(path ?? []).join("/")}${search ? `?${search}` : ""}`;
+  // Previews are for Staff; visitors see the banner until they choose.
+  const banner = !requested.isPreview && requested.consent === null ? <ConsentBanner returnPath={here} /> : null;
   const { tokens, customCss } = await loadSiteTheme(getDb(), requested.siteId, { preview: requested.isPreview });
   const fonts = fontStylesheetUrl(tokens, fontCssOrigin());
   const found = await loadArtistMedia(getDb(), requested.artistId, mediaIdsOf(requested.page));
@@ -55,7 +62,7 @@ export default async function SitePage({ params, searchParams }: Props) {
       <style href={`site-${requested.siteId}`} precedence="default">
         {siteStylesheet({ tokens, customCss })}
       </style>
-      <PageView page={requested.page} media={media} data={requested.data} />
+      <PageView page={requested.page} media={media} data={requested.data} banner={banner} />
     </>
   );
 }

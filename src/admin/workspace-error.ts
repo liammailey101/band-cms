@@ -28,6 +28,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "address-reserved": "That address is reserved for Band CMS itself. Choose another.",
   "address-taken": "That address is already in use. Choose another.",
   "email-invalid": "Enter a valid email address.",
+  "legal-too-long": "That is too long: names up to 200 characters, the address 500 and other services 2,000.",
   "already-staff": "That person already has a Staff account in this Workspace.",
   "staff-not-found": "That person is not Staff of this Workspace.",
   "role-invalid": "Roles are Designer, Editor or Artist contributor.",

@@ -195,8 +195,23 @@ describe("media Components", () => {
   });
 
   it("titles each embedded player for screen readers", () => {
-    const html = renderToStaticMarkup(<Embed address="https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC" title="" size="compact" />);
+    const html = renderToStaticMarkup(
+      <Embed address="https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC" title="" size="compact" data={{ allowed: true, returnPath: "/" }} />,
+    );
     expect(html).toContain('title="Spotify player"');
     expect(html).toContain('class="c-embed c-embed--spotify c-embed--compact"');
+  });
+
+  it("loads no player until the visitor allows cookies, offering to allow them and come back", () => {
+    const html = renderToStaticMarkup(
+      <Embed address="https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC" title="Teenage Kicks" size="compact" data={{ allowed: false, returnPath: "/music?x=1" }} />,
+    );
+    expect(html).not.toContain("<iframe");
+    expect(html).toContain("This Spotify player sets cookies");
+    expect(html).toContain('action="/_consent"');
+    expect(html).toContain('name="choice" value="all"');
+    expect(html).toContain('name="returnPath" value="/music?x=1"');
+    expect(html).toContain('<span class="bc-visually-hidden">: Teenage Kicks</span>');
+    expect(html).toContain('href="/cookies"');
   });
 });
