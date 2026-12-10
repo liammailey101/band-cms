@@ -1,0 +1,87 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { useTestDb } from "../../tests/db";
+import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { createSite } from "../admin/artists";
+import type { ComponentContext } from "../components/definition";
+import { loadPageData } from "../components/page-data";
+import { pageNumberOutOfRange } from "../components/paging";
+import { PageView } from "../components/page-view";
+import { gigs, newsPosts } from "../db/schema";
+import { addComponent, createDetailLayout, createPage, publishPage, updateComponent, updatePageSettings } from "../page-builder/page-builder";
+import { resolveSitePath } from "./resolve-path";
+
+const db = useTestDb({ beforeEach, afterAll });
+const now = new Date("2026-12-10T12:00:00Z");
+
+async function givenSearchSite(settings: Record<string, string>) {
+  const workspace = await givenWorkspace(db);
+  const owner = await givenStaff(db, { workspaceId: workspace.id, email: "owner@x.test", isOwner: true });
+  const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
+  const site = { ...(await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones" })), artistId: artist.id };
+  const page = await createPage(db, owner, site.id, { title: "Search", slug: "search" });
+  const id = await addComponent(db, owner, page.id, "site-search");
+  const form = new FormData();
+  for (const [k, v] of Object.entries({ heading: "", pageSize: "10", aboutPage: "", ...settings })) form.set(k, v);
+  await updateComponent(db, owner, page.id, id, form);
+  await publishPage(db, owner, page.id);
+  return { owner, artist, site };
+}
+
+async function visit(site: { id: string; artistId: string }, address: string) {
+  const [path, search = ""] = address.split("?");
+  const resolved = await resolveSitePath(db, site, path.split("/").filter(Boolean), now);
+  if ("refused" in resolved) throw new Error(`No page at ${address}`);
+  const { basePath, pageNumber, detail, detailPatterns } = resolved;
+  const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(search), basePath, pageNumber, detail, detailPatterns };
+  const data = await loadPageData(resolved.page, context);
+  if (pageNumberOutOfRange(pageNumber, data)) return null;
+  return renderToStaticMarkup(<PageView page={resolved.page} data={data} />);
+}
+
+describe("Site search on Sites", () => {
+  it("links each result to its address on this Site, leaving out Content this Site has no Detail layout for", async () => {
+    const { owner, artist, site } = await givenSearchSite({});
+    const gigLayout = await createDetailLayout(db, owner, site.id, "gig");
+    await updatePageSettings(db, owner, gigLayout.id, { title: "Gig", slug: "live/{year}/{slug}", seoTitle: "", seoDescription: "" });
+    await publishPage(db, owner, gigLayout.id);
+    await db.insert(gigs).values({ artistId: artist.id, slug: "guildhall", date: "1979-05-05", venue: "Guildhall", city: "Derry", publishedAt: now });
+    await db.insert(newsPosts).values({ artistId: artist.id, slug: "derry", title: "Derry news", publishedAt: new Date("2026-01-01T12:00:00Z") });
+
+    const html = (await visit(site, "/search?q=derry"))!;
+    expect(html).toContain('<form role="search" aria-label="Site search" class="c-site-search__form" action="/search" method="get">');
+    expect(html).toContain('value="derry"');
+    expect(html).toContain("1 result for “derry”.");
+    expect(html).toContain('<h2 class="c-site-search__title"><a href="/live/1979/guildhall">Guildhall, Derry</a></h2>');
+    expect(html).toContain('Gig · <time dateTime="1979-05-05">Saturday 5 May 1979</time>');
+    expect(html).not.toContain("Derry news");
+  });
+
+  it("shows just the form before a search, and says when nothing matches", async () => {
+    const { site } = await givenSearchSite({});
+    const empty = (await visit(site, "/search"))!;
+    expect(empty).toContain('name="q" value=""');
+    expect(empty).not.toContain("c-site-search__summary");
+    expect(await visit(site, "/search?q=zzzz")).toContain("No results for “zzzz”.");
+  });
+
+  it("pages its results, keeping the search on page links, and finds no page past the last", async () => {
+    const { owner, artist, site } = await givenSearchSite({});
+    await publishPage(db, owner, (await createDetailLayout(db, owner, site.id, "gig")).id);
+    await db.insert(gigs).values(
+      Array.from({ length: 25 }, (_, i) => ({ artistId: artist.id, slug: `ulster-${i}`, date: `1980-01-${String(i + 1).padStart(2, "0")}`, venue: "Ulster Hall", publishedAt: now })),
+    );
+    const second = (await visit(site, "/search/page/2?q=ulster"))!;
+    expect(second).toContain("25 results for “ulster”, page 2 of 3.");
+    expect(second).toContain('href="/search/page/3?q=ulster"');
+    expect(second.match(/c-site-search__result"/g)).toHaveLength(10);
+    expect(await visit(site, "/search/page/4?q=ulster")).toBeNull();
+  });
+
+  it("puts the Artist first, linking to the about Page, when its name or Line-up matches", async () => {
+    const { site } = await givenSearchSite({ aboutPage: "/about" });
+    const html = (await visit(site, "/search?q=undertones"))!;
+    expect(html).toContain('<p class="c-site-search__artist"><a href="/about">About The Undertones</a></p>');
+    expect(html).toContain("No news, gigs, releases or galleries for “undertones”.");
+  });
+});

@@ -58,6 +58,8 @@ Designers (and owners) build a Site's Pages from Components in the admin: **Arti
 
 Layout Components (**Section**, **Columns**) hold other Components: add them with the **Add a Component to ...** form inside each. Every Site has one **Site frame** (on its Pages screen): the **Header** (navigation that folds into a Menu button on phones, and an optional shop link-out), **Announcement bar** and **Footer** around every Page, where each Page's own Components go in the frame's **Page content**. Until the frame is published, Pages show without it. A shop on the band's existing store is linked from the header's shop link, navigation lines or a **Button**.
 
+Designers add **Site search** to a Page (such as `/search`) and, optionally, a **Search box** that sends visitors there (for example in the Site frame). It searches the Artist's live News posts, Gigs, Releases and galleries (Postgres full-text search with English word forms; visitors' words come in as `?q=`), and links each result to its address on that Site; kinds of Content with no Detail layout on the Site are left out. With an about Page set, the Artist's name, bio or Line-up also match.
+
 The Component library is `src/components/registry.ts`. To add a Component, write its definition (type, name, zod settings schema, defaults, settings fields and renderer; see `src/components/definition.ts` and `rich-text.tsx`) and list it in the registry. The Page builder, validation and rendering need no change.
 
 ## Themes and Site CSS

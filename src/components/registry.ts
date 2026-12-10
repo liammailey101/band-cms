@@ -39,6 +39,7 @@ import { buttonComponent, embedComponent, heroBannerComponent } from "./media-bl
 import { announcementBarComponent, footerComponent, headerComponent, socialIconsComponent } from "./site-chrome";
 import { newsLatestComponent, newsListComponent, newsPostBodyComponent, newsPostCoverComponent, newsPostHeaderComponent } from "./news";
 import { richTextComponent } from "./rich-text";
+import { searchBoxComponent, siteSearchComponent } from "./search";
 
 /** A set of Component types, by stored type name. */
 export class ComponentRegistry {
@@ -81,6 +82,8 @@ export const componentRegistry = new ComponentRegistry([
   buttonComponent,
   embedComponent,
   socialIconsComponent,
+  siteSearchComponent,
+  searchBoxComponent,
   newsListComponent,
   newsLatestComponent,
   newsPostHeaderComponent,

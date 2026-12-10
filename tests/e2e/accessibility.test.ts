@@ -217,6 +217,8 @@ beforeAll(async () => {
   await addTo("spacer", { size: "small" });
   await addTo("divider", { width: "wide" });
   await addTo("embed", { address: "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", title: "Listen to A11y", size: "compact" });
+  await addTo("search-box", { resultsPage: "/search", label: "Search this site" });
+  await addTo("site-search", { heading: "Search", pageSize: "10", aboutPage: "/about" });
   // The Site frame's Draft (never published here, so other tests' Sites are unchanged) and its preview.
   const frame = await send(adminHost, `/midnight-mango${sitePath}/frame`, { method: "POST", cookie: ownerCookie });
   framePath = (frame.headers.location as string).replace("/midnight-mango", "");
@@ -388,6 +390,15 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     expect(previewUrl).toContain("/_preview/");
     const page = await signedOut.newPage();
     expect(await violations(page, previewUrl)).toEqual([]);
+    await page.close();
+  });
+
+  it("Site preview with search results", async () => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, `${previewUrl}?q=a11y`)).toEqual([]);
+    expect(await page.getByRole("search", { name: "Site search" }).count()).toBe(1);
+    expect(await page.getByRole("search", { name: "Search this site" }).count()).toBe(1);
+    expect(await page.locator(".c-site-search__summary").textContent()).toMatch(/for “a11y”/);
     await page.close();
   });
 

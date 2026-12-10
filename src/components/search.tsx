@@ -1,0 +1,322 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
+import { excerptParts, MAX_SEARCH_LENGTH, searchArtistContent, searchArtistProfile } from "../content/site-search";
+import { fillUrlPattern } from "../content/url-pattern";
+import type { ContentType } from "../db/schema";
+import { defineComponent } from "./definition";
+import { pageWindow, Pager, type PagedData } from "./paging";
+import { linkTarget } from "./site-links";
+
+/**
+ * Site search: the Site search Component (a search form and its paged
+ * results) and a small Search box that sends visitors to it, such as from
+ * the Site frame. Results are the Artist's live Content, each linking to its
+ * address on this Site; Content types with no Detail layout on the Site are
+ * left out, since their items have no address to link to.
+ */
+
+const TYPE_LABELS: Record<ContentType, string> = {
+  news: "News",
+  gig: "Gig",
+  release: "Release",
+  "photo-gallery": "Photo gallery",
+  "video-gallery": "Video gallery",
+};
+
+const sitePath = z
+  .string()
+  .trim()
+  .refine((text) => text === "" || (text.startsWith("/") && linkTarget(text) !== null && !text.includes("#")), "Use an address on this Site, such as /about.");
+
+/** The words searched for, from the address's `q`. */
+function queryOf(query: URLSearchParams) {
+  return (query.get("q") ?? "").trim().slice(0, MAX_SEARCH_LENGTH);
+}
+
+/** A matched excerpt, with the words that matched marked. */
+function Excerpt({ excerpt, className, matchClassName }: { excerpt: string; className: string; matchClassName: string }) {
+  const parts = excerptParts(excerpt);
+  if (parts.length === 0) return null;
+  return (
+    <p className={className}>
+      {parts.map((part, i) =>
+        part.match ? (
+          <mark key={i} className={matchClassName}>
+            {part.text}
+          </mark>
+        ) : (
+          part.text
+        ),
+      )}
+    </p>
+  );
+}
+
+/* ---------- Site search ---------- */
+
+const searchSchema = z.object({
+  heading: z.string().trim().max(200),
+  pageSize: z.enum(["10", "20", "50"]),
+  aboutPage: sitePath,
+});
+type SearchProps = z.infer<typeof searchSchema>;
+
+type SearchResult = { title: string; href: string; kind: string; date: string | null; dateLabel: string | null; excerpt: string };
+type SearchData = PagedData & { query: string; total: number; results: SearchResult[]; basePath: string; artist: SearchResult | null };
+
+export function SiteSearch({ heading, data }: SearchProps & { data: SearchData }) {
+  const { query, total, results, paging, basePath, artist } = data;
+  // Rendered on the server only, so a fresh id keeps two search forms on one Page apart.
+  const inputId = `c-site-search-${randomUUID().slice(0, 8)}`;
+  const Title = heading ? "h3" : "h2";
+  return (
+    <section className="c-site-search" aria-label={heading ? undefined : "Search"}>
+      {heading ? <h2 className="c-site-search__heading">{heading}</h2> : null}
+      <form role="search" aria-label="Site search" method="get" action={basePath} className="c-site-search__form">
+        <label htmlFor={inputId} className="c-site-search__label">
+          Search this site
+        </label>
+        <input
+          id={inputId}
+          className="c-site-search__input"
+          type="search"
+          name="q"
+          defaultValue={query}
+          maxLength={MAX_SEARCH_LENGTH}
+        />
+        <button type="submit" className="bc-button c-site-search__button">
+          Search
+        </button>
+      </form>
+      {artist ? (
+        <p className="c-site-search__artist">
+          <a href={artist.href}>{artist.title}</a>
+        </p>
+      ) : null}
+      {query ? (
+        <p className="c-site-search__summary">
+          {total === 0
+            ? `No ${artist ? "news, gigs, releases or galleries" : "results"} for “${query}”. Try other words, or fewer of them.`
+            : `${total} ${total === 1 ? "result" : "results"} for “${query}”${paging.pageCount > 1 ? `, page ${paging.pageNumber} of ${paging.pageCount}` : ""}.`}
+        </p>
+      ) : null}
+      {results.length > 0 ? (
+        <ol className="c-site-search__results">
+          {results.map((result, i) => (
+            <li key={i} className="c-site-search__result">
+              <Title className="c-site-search__title">
+                <a href={result.href}>{result.title}</a>
+              </Title>
+              <p className="c-site-search__meta">
+                {result.kind}
+                {result.date && result.dateLabel ? (
+                  <>
+                    {" · "}
+                    <time dateTime={result.date}>{result.dateLabel}</time>
+                  </>
+                ) : null}
+              </p>
+              <Excerpt excerpt={result.excerpt} className="c-site-search__excerpt" matchClassName="c-site-search__match" />
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      <Pager
+        basePath={basePath}
+        pageNumber={paging.pageNumber}
+        pageCount={paging.pageCount}
+        label="Search results pages"
+        query={query ? new URLSearchParams({ q: query }).toString() : ""}
+      />
+    </section>
+  );
+}
+
+export const siteSearchComponent = defineComponent<SearchProps, SearchData>({
+  type: "site-search",
+  name: "Site search",
+  description: "A search form and its results: the Artist's news, gigs, releases and galleries, each linking to its page on this Site.",
+  schema: searchSchema,
+  defaults: { heading: "", pageSize: "10", aboutPage: "" },
+  fields: [
+    { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
+    {
+      name: "pageSize",
+      label: "Results per page",
+      kind: "select",
+      options: [
+        { value: "10", label: "10" },
+        { value: "20", label: "20" },
+        { value: "50", label: "50" },
+      ],
+    },
+    {
+      name: "aboutPage",
+      label: "About Page",
+      kind: "text",
+      hint: "Optional, such as /about. When the Artist's name, bio or Line-up matches, a link to it shows above the results.",
+    },
+  ],
+  async load({ pageSize, aboutPage }, context) {
+    const query = queryOf(context.query);
+    const size = Number(pageSize);
+    const types = (Object.keys(context.detailPatterns) as ContentType[]).filter((type) => context.detailPatterns[type]);
+    const offset = (context.pageNumber - 1) * size;
+    const [found, artist] = await Promise.all([
+      searchArtistContent(context.db, context.artistId, query, { types, now: context.now, limit: size, offset }),
+      aboutPage && context.pageNumber === 1 ? searchArtistProfile(context.db, context.artistId, query) : null,
+    ]);
+    const results: SearchResult[] = found.hits.map((hit) => {
+      const day = hit.date instanceof Date ? isoSiteDate(hit.date) : hit.date;
+      return {
+        title: hit.title,
+        href: fillUrlPattern(context.detailPatterns[hit.type]!, { slug: hit.slug, date: hit.date instanceof Date ? hit.date : middayOf(hit.date) }),
+        kind: TYPE_LABELS[hit.type],
+        date: day,
+        dateLabel: formatSiteDay(day),
+        excerpt: hit.excerpt,
+      };
+    });
+    return {
+      query,
+      total: found.total,
+      results,
+      artist: artist ? { title: `About ${artist.name}`, href: aboutPage, kind: "Artist", date: null, dateLabel: null, excerpt: artist.excerpt } : null,
+      basePath: context.basePath,
+      paging: { pageNumber: context.pageNumber, pageCount: pageWindow(found.total, size, context.pageNumber).pageCount },
+    };
+  },
+  classNames: [
+    { selector: ".c-site-search", description: "Site search: the whole search, form and results" },
+    { selector: ".c-site-search__heading", description: "Site search: its heading" },
+    { selector: ".c-site-search__form", description: "Site search: the search form" },
+    { selector: ".c-site-search__label", description: "Site search: the form's label" },
+    { selector: ".c-site-search__input", description: "Site search: the search box" },
+    { selector: ".c-site-search__button", description: "Site search: the Search button" },
+    { selector: ".c-site-search__artist", description: "Site search: the link to the about Page, when the Artist matches" },
+    { selector: ".c-site-search__summary", description: "Site search: how many results were found" },
+    { selector: ".c-site-search__results", description: "Site search: the list of results" },
+    { selector: ".c-site-search__result", description: "Site search: one result" },
+    { selector: ".c-site-search__title", description: "Site search: a result's title, linking to it" },
+    { selector: ".c-site-search__meta", description: "Site search: a result's kind and date" },
+    { selector: ".c-site-search__excerpt", description: "Site search: a piece of a result's text" },
+    { selector: ".c-site-search__match", description: "Site search: a matched word in that text (a mark)" },
+  ],
+  css: `.c-site-search {
+  max-width: 70ch;
+  margin: var(--bc-space-4) auto;
+  padding-inline: var(--bc-space-3);
+}
+.c-site-search__heading {
+  margin-block-end: var(--bc-space-3);
+}
+.c-site-search__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--bc-space-2);
+}
+.c-site-search__label {
+  flex-basis: 100%;
+  font-weight: 700;
+}
+.c-site-search__input {
+  flex: 1 1 16rem;
+  min-height: 44px;
+  padding: var(--bc-space-1) var(--bc-space-2);
+  border: 2px solid currentColor;
+  border-radius: var(--bc-radius);
+  background: var(--bc-color-background);
+  color: var(--bc-color-text);
+  font: inherit;
+}
+.c-site-search__button {
+  min-height: 44px;
+}
+.c-site-search__artist {
+  margin-block-start: var(--bc-space-3);
+  font-weight: 700;
+}
+.c-site-search__summary {
+  margin-block: var(--bc-space-3);
+}
+.c-site-search__results {
+  display: grid;
+  gap: var(--bc-space-3);
+  padding: 0;
+  list-style: none;
+}
+.c-site-search__meta {
+  color: var(--bc-color-muted-text);
+}
+.c-site-search__match {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+}`,
+  render: SiteSearch,
+});
+
+/* ---------- Search box ---------- */
+
+const boxSchema = z.object({
+  resultsPage: sitePath.refine((text) => text !== "", "Choose the Page with the Site search on it."),
+  label: z.string().trim().min(1).max(60),
+});
+type BoxProps = z.infer<typeof boxSchema>;
+
+/** A small search form that shows its results on the Site search Page, such as in the Site frame's header area. */
+export function SearchBox({ resultsPage, label }: BoxProps) {
+  const inputId = `c-search-box-${randomUUID().slice(0, 8)}`;
+  return (
+    <form role="search" aria-label={label} method="get" action={resultsPage} className="c-search-box">
+      <label htmlFor={inputId} className="bc-visually-hidden">
+        {label}
+      </label>
+      <input id={inputId} className="c-search-box__input" type="search" name="q" maxLength={MAX_SEARCH_LENGTH} />
+      <button type="submit" className="bc-button c-search-box__button">
+        Search
+      </button>
+    </form>
+  );
+}
+
+export const searchBoxComponent = defineComponent<BoxProps>({
+  type: "search-box",
+  name: "Search box",
+  description: "A small search form that shows its results on the Page with the Site search. Fits in the Site frame.",
+  schema: boxSchema,
+  defaults: { resultsPage: "/search", label: "Search this site" },
+  fields: [
+    { name: "resultsPage", label: "Results Page", kind: "text", hint: "The address of the Page with the Site search Component, such as /search." },
+    { name: "label", label: "Name for screen readers", kind: "text" },
+  ],
+  classNames: [
+    { selector: ".c-search-box", description: "Search box: the form" },
+    { selector: ".c-search-box__input", description: "Search box: the search box itself" },
+    { selector: ".c-search-box__button", description: "Search box: the Search button" },
+  ],
+  css: `.c-search-box {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--bc-space-1);
+  max-width: 1200px;
+  margin: var(--bc-space-2) auto;
+  padding-inline: var(--bc-space-3);
+}
+.c-search-box__input {
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--bc-space-1) var(--bc-space-2);
+  border: 2px solid currentColor;
+  border-radius: var(--bc-radius);
+  background: var(--bc-color-background);
+  color: var(--bc-color-text);
+  font: inherit;
+}
+.c-search-box__button {
+  min-height: 44px;
+}`,
+  render: SearchBox,
+});
