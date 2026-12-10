@@ -125,7 +125,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `billing.checkout_started` | `workspaceId`, `interval`, `quantity` (billed Sites): an owner went to Stripe Checkout |
 | `billing.subscribed` | `workspaceId`: Checkout finished and the subscription is linked |
 | `billing.status_changed` | `workspaceId`, `status` (Stripe's subscription status) |
-| `billing.event_unmatched` (warn) | `status`: a subscription event for a subscription no Workspace has |
+| `billing.event_unmatched` (warn) | `event` (`checkout-completed`, `subscription-changed`), `status`: a Stripe event for a Workspace or subscription we don't have |
+| `billing.second_subscription` (warn) | `workspaceId`: a second Checkout finished while a subscription was still running; the new one is linked and the old one needs cancelling in Stripe |
 | `billing.webhook_refused` (warn) | `reason` (the error's name): a webhook call whose signature didn't check out |
 | `billing.interval_chosen` | `workspaceId`, `interval` (`month`, `year`) |
 | `billing.synced` | `workspaceId`, `interval`, `quantity`, `previous`: Stripe's quantity changed to the billed Sites |

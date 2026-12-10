@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { workspaceErrorMessage } from "@/admin/workspace-error";
 import { billingForOwner } from "@/billing/billing";
 import { stripeGateway } from "@/billing/gateway";
-import { BASE_PENCE_PER_SITE_MONTH, formatPounds, VOLUME_DISCOUNTS } from "@/billing/pricing";
+import { BASE_PENCE_PER_SITE_MONTH, BILLING_INTERVALS, formatPounds, MAX_PRICED_SITES, VOLUME_DISCOUNTS } from "@/billing/pricing";
 import { getDb } from "@/db/client";
 
 type Props = {
@@ -58,7 +58,7 @@ export default async function BillingScreen({ params, searchParams }: Props) {
       <div className="grid gap-6">
         <SectionCard title="Your bill">
           {bill.quote.kind === "custom" ? (
-            <p>{`You have ${bill.quote.sites} billed Sites. Above 150 we agree a price with you: get in touch and we'll set it up.`}</p>
+            <p>{`You have ${bill.quote.sites} billed Sites. Above ${MAX_PRICED_SITES} we agree a price with you: get in touch and we'll set it up.`}</p>
           ) : (
             <dl className="grid max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-sm">
               <dt>Billed Sites</dt>
@@ -79,7 +79,7 @@ export default async function BillingScreen({ params, searchParams }: Props) {
             {`${formatPounds(BASE_PENCE_PER_SITE_MONTH)} per Site a month, ex-VAT. ${VOLUME_DISCOUNTS.slice()
               .reverse()
               .map((tier) => `${tier.percent}% off every Site from ${tier.fromSites} Sites`)
-              .join(", ")}. Paying yearly gives two months free. Adding or removing a Site changes the bill from that day.`}
+              .join(", ")}. Paying yearly gives two months free. Adding or removing a Site changes the bill from that day: the difference is charged or credited on your next invoice.`}
           </p>
         </SectionCard>
 
@@ -87,7 +87,7 @@ export default async function BillingScreen({ params, searchParams }: Props) {
           <form method="post" action={`${base}/interval`} className="grid max-w-md gap-3">
             <fieldset className="grid gap-2">
               <legend className="mb-1 text-sm font-medium">Pay</legend>
-              {(["month", "year"] as const).map((interval) => (
+              {BILLING_INTERVALS.map((interval) => (
                 <div key={interval} className="flex items-center gap-2">
                   <input type="radio" id={`billing-${interval}`} name="interval" value={interval} defaultChecked={bill.account.interval === interval} className="size-4 accent-primary" />
                   <Label htmlFor={`billing-${interval}`}>{interval === "month" ? "Monthly" : "Yearly (two months free)"}</Label>
@@ -105,13 +105,13 @@ export default async function BillingScreen({ params, searchParams }: Props) {
               </form>
             ) : (
               <form method="post" action={`${base}/checkout`}>
-                <Button type="submit" disabled={!configured || bill.quote.kind === "custom" || bill.billableSites === 0}>
+                <Button type="submit" disabled={!configured || bill.quote.kind === "custom" || bill.billedSites === 0}>
                   Add payment details
                 </Button>
               </form>
             )}
           </div>
-          {bill.billableSites === 0 && bill.sites.length > 0 ? <p className="text-sm text-muted-foreground">None of your Sites are billed at the moment.</p> : null}
+          {bill.billedSites === 0 && bill.sites.length > 0 ? <p className="text-sm text-muted-foreground">None of your Sites are billed at the moment.</p> : null}
           <p className="text-sm text-muted-foreground">Payments are taken by Stripe; we never see your card details.</p>
         </SectionCard>
 
@@ -132,7 +132,7 @@ export default async function BillingScreen({ params, searchParams }: Props) {
                   <TableRow key={site.id}>
                     <TableCell className="font-medium">{site.name}</TableCell>
                     <TableCell>{site.artistName}</TableCell>
-                    <TableCell>{site.freeUntil ? <Badge variant="secondary">{`Free until ${day(site.freeUntil)}`}</Badge> : "Billed"}</TableCell>
+                    <TableCell>{site.freeUntil ? <Badge variant="muted">{`Free until ${day(site.freeUntil)}`}</Badge> : "Billed"}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

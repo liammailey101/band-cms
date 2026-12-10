@@ -8,7 +8,7 @@ import {
   billingForOwner,
   chooseBillingInterval,
   handleBillingEvent,
-  makeSiteFree,
+  setSiteFreeUntil,
   openBillingPortal,
   startCheckout,
   syncAllBilling,
@@ -57,20 +57,20 @@ async function given(siteCount = 2) {
 
 async function subscribe(workspaceId: string, interval: "month" | "year" = "month") {
   await handleBillingEvent(db, { type: "checkout-completed", workspaceId, customerId: "cus_1", subscriptionId: "sub_1" });
-  await handleBillingEvent(db, { type: "subscription-changed", subscriptionId: "sub_1", status: "active", interval });
+  await handleBillingEvent(db, { type: "subscription-changed", subscriptionId: "sub_1", customerId: "cus_1", status: "active", interval });
 }
 
 describe("billing a Workspace", () => {
   it("shows the owner their Sites and what they cost, before any payment details", async () => {
     const { workspace } = await given(2);
     const bill = await billingForOwner(db, workspace.id, { now });
-    expect(bill.billableSites).toBe(2);
+    expect(bill.billedSites).toBe(2);
     expect(bill.quote).toMatchObject({ kind: "priced", totalPence: 2400, interval: "month" });
     expect(bill.account).toMatchObject({ interval: "month", status: null, hasPaymentDetails: false });
     expect(bill.sites.map((s) => [s.name, s.freeUntil])).toEqual([["Site 0", null], ["Site 1", null]]);
   });
 
-  it("sends the owner to Stripe to add payment details for the billable Sites, then records the subscription", async () => {
+  it("sends the owner to Stripe to add payment details for the billed Sites, then records the subscription", async () => {
     const { workspace } = await given(2);
     const { gateway, calls } = fakeGateway();
     const urls = { successUrl: "https://admin.test/mm/billing?added=1", cancelUrl: "https://admin.test/mm/billing" };
@@ -105,20 +105,20 @@ describe("billing a Workspace", () => {
   it("switches between monthly and yearly billing, priced with two months free", async () => {
     const { workspace } = await given(10);
     const { gateway, subscriptions } = fakeGateway();
-    await chooseBillingInterval(db, workspace.id, "year", gateway, { now });
+    await chooseBillingInterval(db, workspace.id, "year", gateway);
     expect((await billingForOwner(db, workspace.id, { now })).quote).toMatchObject({ interval: "year", perSitePence: 10800, totalPence: 108000 });
     await subscribe(workspace.id, "year");
-    await chooseBillingInterval(db, workspace.id, "month", gateway, { now });
+    await chooseBillingInterval(db, workspace.id, "month", gateway);
     expect(subscriptions.get("sub_1")).toEqual({ interval: "month", quantity: 10 });
-    await expect(chooseBillingInterval(db, workspace.id, "weekly" as never, gateway, { now })).rejects.toMatchObject({ code: "billing-interval-invalid" });
+    await expect(chooseBillingInterval(db, workspace.id, "weekly", gateway)).rejects.toMatchObject({ code: "billing-interval-invalid" });
   });
 
   it("leaves Sites marked free out of the bill until their free period ends", async () => {
     const { workspace, sites: made } = await given(3);
     const { gateway, subscriptions } = fakeGateway();
     const yearLater = new Date("2027-12-10T12:00:00Z");
-    for (const site of made) await makeSiteFree(db, site.subdomain, yearLater);
-    expect((await billingForOwner(db, workspace.id, { now })).billableSites).toBe(0);
+    for (const site of made) await setSiteFreeUntil(db, site.subdomain, yearLater);
+    expect((await billingForOwner(db, workspace.id, { now })).billedSites).toBe(0);
     expect((await billingForOwner(db, workspace.id, { now })).sites[0].freeUntil).toEqual(yearLater);
     await expect(startCheckout(db, workspace.id, gateway, { successUrl: "x", cancelUrl: "y" }, { now })).rejects.toMatchObject({ code: "billing-nothing-to-pay" });
 
@@ -126,7 +126,7 @@ describe("billing a Workspace", () => {
     // The scheduled run notices when the free year is over.
     await syncAllBilling(db, gateway, { now: new Date("2027-12-11T00:00:00Z") });
     expect(subscriptions.get("sub_1")).toEqual({ interval: "month", quantity: 3 });
-    await expect(makeSiteFree(db, "nope", yearLater)).rejects.toThrow(/No Site/);
+    await expect(setSiteFreeUntil(db, "nope", yearLater)).rejects.toThrow(/No Site/);
   });
 
   it("asks larger Workspaces to agree a price instead of billing above 150 Sites", async () => {
@@ -143,10 +143,41 @@ describe("billing a Workspace", () => {
   it("follows Stripe's subscription status, and ignores events for subscriptions it doesn't know", async () => {
     const { workspace } = await given(1);
     await subscribe(workspace.id);
-    await handleBillingEvent(db, { type: "subscription-changed", subscriptionId: "sub_1", status: "past_due", interval: "month" });
+    await handleBillingEvent(db, { type: "subscription-changed", subscriptionId: "sub_1", customerId: "cus_1", status: "past_due", interval: "month" });
     expect((await billingForOwner(db, workspace.id, { now })).account.status).toBe("past_due");
-    await handleBillingEvent(db, { type: "subscription-changed", subscriptionId: "sub_other", status: "canceled", interval: null });
+    await handleBillingEvent(db, { type: "subscription-changed", subscriptionId: "sub_other", customerId: "cus_other", status: "canceled", interval: null });
     const [row] = await db.select().from(billingAccounts).where(eq(billingAccounts.workspaceId, workspace.id));
     expect(row.status).toBe("past_due");
+  });
+
+  it("copes with Stripe sending the subscription before the finished Checkout", async () => {
+    const { workspace } = await given(1);
+    const { gateway } = fakeGateway();
+    await startCheckout(db, workspace.id, gateway, { successUrl: "x", cancelUrl: "y" }, { now });
+    await handleBillingEvent(db, { type: "subscription-changed", subscriptionId: "sub_1", customerId: "cus_1", status: "active", interval: "month" });
+    await handleBillingEvent(db, { type: "checkout-completed", workspaceId: workspace.id, customerId: "cus_1", subscriptionId: "sub_1" });
+    expect((await billingForOwner(db, workspace.id, { now })).account).toMatchObject({ status: "active", hasPaymentDetails: true });
+    // A Checkout for a Workspace that doesn't exist is ignored, not retried forever.
+    await expect(handleBillingEvent(db, { type: "checkout-completed", workspaceId: "00000000-0000-0000-0000-000000000000", customerId: "cus_x", subscriptionId: "sub_x" })).resolves.toBeUndefined();
+  });
+
+  it("lets the owner start again after the first payment failed", async () => {
+    const { workspace } = await given(1);
+    const { gateway } = fakeGateway();
+    await subscribe(workspace.id);
+    await handleBillingEvent(db, { type: "subscription-changed", subscriptionId: "sub_1", customerId: "cus_1", status: "incomplete_expired", interval: "month" });
+    await expect(startCheckout(db, workspace.id, gateway, { successUrl: "x", cancelUrl: "y" }, { now })).resolves.toBe("https://checkout.stripe.test/c/1");
+  });
+
+  it("keeps a new billing period when Stripe can't be reached, and sends it on the daily run", async () => {
+    const { workspace } = await given(2);
+    const { gateway, subscriptions } = fakeGateway();
+    await subscribe(workspace.id);
+    await syncBilling(db, workspace.id, gateway, { now });
+    const failing = { ...gateway, setSubscription: () => Promise.reject(new Error("Stripe is down")) };
+    await chooseBillingInterval(db, workspace.id, "year", failing);
+    expect((await billingForOwner(db, workspace.id, { now })).account.interval).toBe("year");
+    await syncAllBilling(db, gateway, { now });
+    expect(subscriptions.get("sub_1")).toEqual({ interval: "year", quantity: 2 });
   });
 });

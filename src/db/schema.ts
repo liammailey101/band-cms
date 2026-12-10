@@ -1106,7 +1106,7 @@ export const billingInterval = pgEnum("billing_interval", ["month", "year"]);
 /**
  * How a Workspace pays (src/billing): its Stripe customer and subscription,
  * once its owner has added payment details. The subscription's quantity is
- * the Workspace's billable Sites, kept in step as Sites come and go.
+ * the Workspace's billed Sites, kept in step as Sites come and go.
  */
 export const billingAccounts = pgTable("billing_accounts", {
   workspaceId: uuid("workspace_id")
@@ -1117,7 +1117,7 @@ export const billingAccounts = pgTable("billing_accounts", {
   stripeSubscriptionId: text("stripe_subscription_id"),
   /** Stripe's subscription status (active, past_due, canceled...), or null before payment details are added. */
   status: text("status"),
-  /** The billable Sites last sent to Stripe. */
+  /** The billed Sites last sent to Stripe. */
   quantity: integer("quantity"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

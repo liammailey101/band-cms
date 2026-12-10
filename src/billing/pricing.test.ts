@@ -20,7 +20,7 @@ describe("the price of a Workspace's Sites", () => {
     expect(quote(50, "year")).toMatchObject({ perSitePence: 9600 });
   });
 
-  it("is nothing with no billable Sites, and agreed by hand above 150", () => {
+  it("is nothing with no billed Sites, and agreed by hand above 150", () => {
     expect(quote(0, "month")).toMatchObject({ kind: "priced", totalPence: 0 });
     expect(quote(151, "month")).toEqual({ kind: "custom", sites: 151, interval: "month" });
   });

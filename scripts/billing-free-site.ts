@@ -1,4 +1,4 @@
-import { makeSiteFree } from "../src/billing/billing";
+import { setSiteFreeUntil } from "../src/billing/billing";
 import { createDb } from "../src/db/client";
 
 /**
@@ -13,6 +13,6 @@ if (date && Number.isNaN(date.getTime())) throw new Error(`Not a date: ${until}`
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set");
 const db = createDb(url);
-await makeSiteFree(db, subdomain, date);
+await setSiteFreeUntil(db, subdomain, date);
 await db.$client.end();
 console.log(date ? "%s is free until %s" : "%s is billed as usual", subdomain, until);

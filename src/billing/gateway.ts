@@ -20,8 +20,8 @@ export type BillingGateway = {
 
 export type BillingEvent =
   | { type: "checkout-completed"; workspaceId: string; customerId: string; subscriptionId: string }
-  | { type: "subscription-changed"; subscriptionId: string; status: string; interval: BillingInterval | null }
-  | { type: "ignored"; stripeType: string };
+  | { type: "subscription-changed"; subscriptionId: string; customerId: string | null; status: string; interval: BillingInterval | null }
+  | { type: "ignored" };
 
 /** The Stripe prices billing uses, found by lookup key; `npm run billing:setup` makes them. */
 export const PRICE_LOOKUP_KEYS: Record<BillingInterval, string> = { month: "bandcms-site-month", year: "bandcms-site-year" };
@@ -29,11 +29,17 @@ export const PRICE_LOOKUP_KEYS: Record<BillingInterval, string> = { month: "band
 const intervalOfLookupKey = (key: string | null | undefined): BillingInterval | null =>
   key === PRICE_LOOKUP_KEYS.month ? "month" : key === PRICE_LOOKUP_KEYS.year ? "year" : null;
 
-/** The real gateway, or null when Stripe isn't configured. */
+let made: { key: string; gateway: BillingGateway } | null = null;
+
+/** The real gateway (one per secret key, so price ids are looked up once), or null when Stripe isn't configured. */
 export function stripeGateway(): BillingGateway | null {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) return null;
-  const stripe = new Stripe(key);
+  if (made?.key !== key) made = { key, gateway: makeStripeGateway(new Stripe(key)) };
+  return made.gateway;
+}
+
+function makeStripeGateway(stripe: Stripe): BillingGateway {
   const prices = new Map<BillingInterval, string>();
   async function priceId(interval: BillingInterval) {
     const known = prices.get(interval);
@@ -86,9 +92,10 @@ export function stripeGateway(): BillingGateway | null {
       }
       if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted" || event.type === "customer.subscription.created") {
         const subscription = event.data.object;
-        return { type: "subscription-changed", subscriptionId: subscription.id, status: subscription.status, interval: intervalOfLookupKey(subscription.items.data[0]?.price.lookup_key) };
+        const customerId = typeof subscription.customer === "string" ? subscription.customer : (subscription.customer?.id ?? null);
+        return { type: "subscription-changed", subscriptionId: subscription.id, customerId, status: subscription.status, interval: intervalOfLookupKey(subscription.items.data[0]?.price.lookup_key) };
       }
-      return { type: "ignored", stripeType: event.type };
+      return { type: "ignored" };
     },
   };
 }

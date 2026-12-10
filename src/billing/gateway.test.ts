@@ -37,11 +37,11 @@ describe("the Stripe gateway", () => {
       id: "evt_2",
       object: "event",
       type: "customer.subscription.updated",
-      data: { object: { object: "subscription", id: "sub_1", status: "past_due", items: { data: [{ price: { lookup_key: "bandcms-site-year" } }] } } },
+      data: { object: { object: "subscription", id: "sub_1", customer: "cus_1", status: "past_due", items: { data: [{ price: { lookup_key: "bandcms-site-year" } }] } } },
     });
-    expect(gateway.parseEvent(updated.body, updated.signature)).toEqual({ type: "subscription-changed", subscriptionId: "sub_1", status: "past_due", interval: "year" });
+    expect(gateway.parseEvent(updated.body, updated.signature)).toEqual({ type: "subscription-changed", subscriptionId: "sub_1", customerId: "cus_1", status: "past_due", interval: "year" });
     const other = signed({ id: "evt_3", object: "event", type: "invoice.paid", data: { object: {} } });
-    expect(gateway.parseEvent(other.body, other.signature)).toEqual({ type: "ignored", stripeType: "invoice.paid" });
+    expect(gateway.parseEvent(other.body, other.signature)).toEqual({ type: "ignored" });
   });
 
   it("refuses a call whose signature doesn't check out", () => {

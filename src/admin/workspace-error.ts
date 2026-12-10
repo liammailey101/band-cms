@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { MAX_PRICED_SITES } from "../billing/pricing";
 
 /**
  * A request the Workspace cannot carry out, such as an Artist with no name, a
@@ -78,7 +79,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "billing-already-set-up": "Payment details are already set up. Use Manage payment details to change them.",
   "billing-not-set-up": "Add payment details first.",
   "billing-nothing-to-pay": "None of your Sites are billed at the moment, so there's nothing to pay yet.",
-  "billing-custom": "With more than 150 Sites we agree a price with you. Get in touch and we'll set it up.",
+  "billing-custom": `With more than ${MAX_PRICED_SITES} Sites we agree a price with you. Get in touch and we'll set it up.`,
   "billing-interval-invalid": "Choose monthly or yearly billing.",
   "saved-theme-name-missing": "Give the Saved theme a name of 80 characters or fewer.",
   "saved-theme-name-taken": "The Workspace already has a Saved theme with that name. Choose another name, or tick Replace to update it.",

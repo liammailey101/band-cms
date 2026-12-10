@@ -1,12 +1,14 @@
 /**
- * What a Workspace pays (CONTEXT.md: Standard plan): £12 a Site a month,
+ * What a Workspace pays (CONTEXT.md: Billed Site): £12 a Site a month,
  * ex-VAT. Every Site costs 10% less once there are 10, 20% less from 50
  * (volume pricing: the rate applies to all of them); above 150 the price is
  * agreed by hand. Paying yearly costs ten months, so two are free. Sites
  * marked free for a period don't count.
  */
 
-export type BillingInterval = "month" | "year";
+export const BILLING_INTERVALS = ["month", "year"] as const;
+export type BillingInterval = (typeof BILLING_INTERVALS)[number];
+export const isBillingInterval = (value: string): value is BillingInterval => (BILLING_INTERVALS as readonly string[]).includes(value);
 
 export type Quote =
   | { kind: "priced"; sites: number; interval: BillingInterval; perSitePence: number; discountPercent: number; totalPence: number }
@@ -23,7 +25,7 @@ export const VOLUME_DISCOUNTS = [
 /** A year costs this many months. */
 const MONTHS_PAID_PER_YEAR = 10;
 
-/** The bill for this many billable Sites, per month or per year. */
+/** The bill for this many billed Sites, per month or per year. */
 export function quote(sites: number, interval: BillingInterval): Quote {
   if (sites > MAX_PRICED_SITES) return { kind: "custom", sites, interval };
   const discountPercent = VOLUME_DISCOUNTS.find((tier) => sites >= tier.fromSites)?.percent ?? 0;
