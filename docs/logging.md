@@ -63,8 +63,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `staff.invited` | `workspaceId`, `staffId`, `roles` (Artist id → role) |
 | `staff.roles_changed` | `workspaceId`, `staffId`, `roles` (Artist id → role, or null when taken away) |
 | `staff.removed` | `workspaceId`, `staffId` |
-| `page.created` | `artistId`, `siteId`, `pageId`, and `path`, or `detailOf` (`news`, `gig`) for a Detail layout |
-| `page.draft_saved` | `artistId`, `siteId`, `pageId`, `change` (`settings`, `component_added`, `component_changed`, `component_moved`, `component_removed`); for Component changes also `componentId` and `type`, and `direction` for moves |
+| `page.created` | `artistId`, `siteId`, `pageId`, and `path`, or `detailOf` (`news`, `gig`) for a Detail layout, or `frame: true` for the Site frame |
+| `page.draft_saved` | `artistId`, `siteId`, `pageId`, `change` (`settings`, `component_added`, `component_changed`, `component_moved`, `component_removed`); for Component changes also `componentId` and `type`, `direction` for moves, `parentId` and `slot` when added inside a layout Component, and `removedInside` (how many went with it) when a layout Component is removed |
 | `page.published` | `artistId`, `siteId`, `pageId`, `path`, `components` (how many) |
 | `page.draft_discarded` | `artistId`, `siteId`, `pageId` |
 | `page.preview_link_created` | `artistId`, `siteId`, `pageId` |

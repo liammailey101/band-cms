@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import type { z } from "zod";
 import type { Db } from "../db/client";
 import type { ContentType, MediaKind } from "../db/schema";
@@ -88,6 +88,21 @@ export type ComponentDefinition<Props extends Record<string, unknown> = Record<s
    * rename one once released.
    */
   classNames: { selector: string; description: string }[];
+  /**
+   * Set on layout Components (CONTEXT.md: Layout Component), the only ones
+   * that hold other Components. `slots` says how many places (columns) it has
+   * with these settings; Components saved in a slot past the last show in the
+   * last. `holdsLayouts` lets a layout Component that holds none itself (such
+   * as Columns) go inside it.
+   */
+  container?: { slots: (props: Props) => number; holdsLayouts: boolean };
+  /**
+   * Site chrome (header, footer, announcement bar): added only to the Site
+   * frame (CONTEXT.md: Site frame), at most once, and never inside a layout
+   * Component. "fixed" marks the place each Page's own Components go: the
+   * frame always has exactly one, which can be moved but not added or removed.
+   */
+  frame?: "once" | "fixed";
   /** Set when the Component shows the item of a Detail layout: it is offered only on that Content type's layout. */
   detailOf?: ContentType;
   /**
@@ -97,8 +112,12 @@ export type ComponentDefinition<Props extends Record<string, unknown> = Record<s
    * end is not found.
    */
   load?: (props: Props, context: ComponentContext) => Promise<Data>;
-  /** Renders the Component. `media` finds the Artist's media by id, for settings of kind "media"; `data` is what `load` returned. */
-  render: ComponentType<Props & { media: MediaLookup; data: Data }>;
+  /**
+   * Renders the Component. `media` finds the Artist's media by id, for
+   * settings of kind "media"; `data` is what `load` returned; `slots` holds a
+   * layout Component's contents, one entry per slot (empty for the rest).
+   */
+  render: ComponentType<Props & { media: MediaLookup; data: Data; slots: ReactNode[] }>;
 };
 
 /** Declare a Component, keeping its props and data types checked across schema, defaults, loader and renderer. */

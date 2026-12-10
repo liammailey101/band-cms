@@ -56,6 +56,8 @@ Admin screens use shadcn/ui (ADR 0007). Generated shadcn components live in `src
 
 Designers (and owners) build a Site's Pages from Components in the admin: **Artists → Pages** next to a Site. Every change is saved to the Page's Draft; **Preview** opens a private link (`<site>/_preview/<token>`, valid 7 days, shareable) and **Publish** makes it live.
 
+Layout Components (**Section**, **Columns**) hold other Components: add them with the **Add a Component to ...** form inside each. Every Site has one **Site frame** (on its Pages screen): the **Header** (navigation that folds into a Menu button on phones, and an optional shop link-out), **Announcement bar** and **Footer** around every Page, where each Page's own Components go in the frame's **Page content**. Until the frame is published, Pages show without it. A shop on the band's existing store is linked from the header's shop link, navigation lines or a **Button**.
+
 The Component library is `src/components/registry.ts`. To add a Component, write its definition (type, name, zod settings schema, defaults, settings fields and renderer; see `src/components/definition.ts` and `rich-text.tsx`) and list it in the registry. The Page builder, validation and rendering need no change.
 
 ## Themes and Site CSS

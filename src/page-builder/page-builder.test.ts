@@ -223,7 +223,7 @@ describe("building a Page from Components", () => {
     await publishPage(db, team.designer, page.id);
 
     expect((await loadPublishedPage(db, team.site.id, "/t"))?.components).toEqual([
-      { type: "test-banner", props: { text: "Out now" } },
+      { type: "test-banner", props: { text: "Out now" }, parent: null, slot: 0 },
     ]);
   });
 

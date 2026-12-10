@@ -91,8 +91,9 @@ describe("the Image Component", () => {
   });
 
   it("shows nothing when the image is gone or belongs to another Artist", () => {
-    expect(renderToStaticMarkup(<PageView page={page(photo.id)} />)).toBe("<main></main>");
-    expect(renderToStaticMarkup(<PageView page={page("")} />)).toBe("<main></main>");
+    const empty = '<a class="bc-skip-link" href="#main">Skip to content</a><main id="main"></main>';
+    expect(renderToStaticMarkup(<PageView page={page(photo.id)} />)).toBe(empty);
+    expect(renderToStaticMarkup(<PageView page={page("")} />)).toBe(empty);
   });
 
   it("finds the media a Page refers to", () => {

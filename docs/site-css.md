@@ -10,7 +10,7 @@ A later layer always wins over an earlier one, whatever the selectors' specifici
 
 | Layer | Holds | From |
 |---|---|---|
-| `reset` | Box sizing, plain-element defaults, shared `bc-` classes (`.bc-button`, `.bc-pager`), reduced motion | `src/themes/stylesheet.ts`, `src/components/paging.tsx` |
+| `reset` | Box sizing, plain-element defaults, shared `bc-` classes (`.bc-button`, `.bc-pager`, `.bc-skip-link`), reduced motion | `src/themes/stylesheet.ts`, `src/components/paging.tsx` |
 | `components` | Each Component's base CSS | the `css` of each definition in the Component library |
 | `theme` | The Site's design tokens as custom properties on `:root` | the Site's Theme (`src/themes/tokens.ts`) |
 | `custom` | The Site's own custom CSS | the Site's Theme (see below) |
@@ -43,6 +43,60 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.bc-button` | Any button or button-style link (from the Theme's button style) |
 | `.bc-pager` | Page links under any paged list (`nav` holding a `ul`; the current page has `aria-current="page"`) |
 | `.bc-visually-hidden` | Text for screen readers only |
+| `.bc-skip-link` | The Skip to content link, first on every Page, shown when focused |
+| `.c-section` | Section: the whole band |
+| `.c-section--none, .c-section--surface, .c-section--primary` | Section: its background |
+| `.c-section--content, .c-section--wide, .c-section--full` | Section: how wide its contents go |
+| `.c-section__inner` | Section: its contents |
+| `.c-section__heading` | Section: its heading |
+| `.c-columns` | Columns: the row of columns |
+| `.c-columns--2, .c-columns--3, .c-columns--4` | Columns: how many |
+| `.c-columns--equal, .c-columns--wide-first, .c-columns--wide-last` | Columns: their widths |
+| `.c-columns__column` | Columns: one column |
+| `.c-spacer` | Spacer: the empty space |
+| `.c-spacer--small, .c-spacer--medium, .c-spacer--large` | Spacer: its size |
+| `.c-divider` | Divider: the line |
+| `.c-divider--content, .c-divider--wide, .c-divider--full` | Divider: its width |
+| `.c-header` | Header: the whole header |
+| `.c-header__inner` | Header: its contents, side by side on wide screens |
+| `.c-header__brand` | Header: the logo and name, linking home |
+| `.c-header__logo` | Header: the logo |
+| `.c-header__name` | Header: the Artist's name |
+| `.c-header__nav` | Header: the navigation |
+| `.c-header__toggle` | Header: the Menu button on narrow screens |
+| `.c-header__links` | Header: the list of links |
+| `.c-header__item` | Header: one link's list item |
+| `.c-header__item--shop` | Header: the shop link's list item |
+| `.c-header__link` | Header: one link ([aria-current] marks the Page shown) |
+| `.c-announcement-bar` | Announcement bar: the whole bar |
+| `.c-announcement-bar__message` | Announcement bar: the message |
+| `.c-announcement-bar__link` | Announcement bar: its link |
+| `.c-footer` | Footer: the whole footer |
+| `.c-footer__inner` | Footer: its contents |
+| `.c-footer__nav` | Footer: its links |
+| `.c-footer__links` | Footer: the list of links |
+| `.c-footer__link` | Footer: one link |
+| `.c-footer__text` | Footer: the small print |
+| `.c-page-content` | Page content: each Page's own Components (the main landmark) |
+| `.c-hero-banner` | Hero banner: the whole banner |
+| `.c-hero-banner--medium, .c-hero-banner--tall` | Hero banner: its height |
+| `.c-hero-banner__image` | Hero banner: the picture |
+| `.c-hero-banner__panel` | Hero banner: the box holding the heading, text and button |
+| `.c-hero-banner__heading` | Hero banner: its heading |
+| `.c-hero-banner__text` | Hero banner: its text |
+| `.c-hero-banner__button` | Hero banner: its button |
+| `.c-button` | Button: the paragraph holding it |
+| `.c-button--start, .c-button--center` | Button: where it sits |
+| `.c-button__link` | Button: the button itself |
+| `.c-button__link--primary, .c-button__link--secondary` | Button: filled or outline |
+| `.c-embed` | Embed: the player's box |
+| `.c-embed--spotify, .c-embed--bandcamp, .c-embed--youtube, .c-embed--vimeo` | Embed: which player |
+| `.c-embed--compact, .c-embed--standard, .c-embed--tall` | Embed: its player height (Spotify and Bandcamp) |
+| `.c-embed__frame` | Embed: the player itself |
+| `.c-social-icons` | Social icons: the row of icons |
+| `.c-social-icons__item` | Social icons: one icon |
+| `.c-social-icons__link` | Social icons: an icon's link (at least 44px square) |
+| `.c-social-icons__icon` | Social icons: the icon itself (coloured with currentColor) |
 | `.c-rich-text` | Rich text: the whole block of text |
 | `.c-rich-text :is(h1, h2, h3, h4, h5, h6)` | Rich text: its headings |
 | `.c-rich-text p` | Rich text: its paragraphs |

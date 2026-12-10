@@ -34,6 +34,9 @@ import {
   techRiderComponent,
 } from "./artist";
 import { imageComponent } from "./image";
+import { columnsComponent, dividerComponent, pageContentComponent, sectionComponent, spacerComponent } from "./layout";
+import { buttonComponent, embedComponent, heroBannerComponent } from "./media-blocks";
+import { announcementBarComponent, footerComponent, headerComponent, socialIconsComponent } from "./site-chrome";
 import { newsLatestComponent, newsListComponent, newsPostBodyComponent, newsPostCoverComponent, newsPostHeaderComponent } from "./news";
 import { richTextComponent } from "./rich-text";
 
@@ -58,14 +61,26 @@ export class ComponentRegistry {
 
   /** The Components a Designer may add to a Page: the general ones, plus those for the item when it is that Content type's Detail layout. */
   offeredOn(detailOf: ContentType | null) {
-    return this.all().filter((definition) => !definition.detailOf || definition.detailOf === detailOf);
+    return this.all().filter((definition) => (!definition.detailOf || definition.detailOf === detailOf) && definition.frame !== "fixed");
   }
 }
 
 /** The Component library. To add a Component, define it (see definition.ts) and list it here; nothing else changes. */
 export const componentRegistry = new ComponentRegistry([
+  sectionComponent,
+  columnsComponent,
+  spacerComponent,
+  dividerComponent,
+  headerComponent,
+  announcementBarComponent,
+  footerComponent,
+  pageContentComponent,
   richTextComponent,
   imageComponent,
+  heroBannerComponent,
+  buttonComponent,
+  embedComponent,
+  socialIconsComponent,
   newsListComponent,
   newsLatestComponent,
   newsPostHeaderComponent,
@@ -104,7 +119,7 @@ export const componentRegistry = new ComponentRegistry([
 ]);
 
 /** The media ids a Page's Components refer to through their media settings, to load before rendering. */
-export function mediaIdsOf(page: Pick<PublishedPage, "components">, registry: ComponentRegistry = componentRegistry): string[] {
+export function mediaIdsOf(page: { components: { type: string; props: unknown }[] }, registry: ComponentRegistry = componentRegistry): string[] {
   return page.components.flatMap((placed) => {
     const definition = registry.get(placed.type);
     const props = (placed.props ?? {}) as Record<string, unknown>;

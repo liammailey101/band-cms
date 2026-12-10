@@ -37,6 +37,8 @@ let memberPath = "";
 let pressQuotePath = "";
 let videoLayoutPreviewUrl = "";
 let layoutPreviewUrl = "";
+let framePath = "";
+let framePreviewUrl = "";
 const inviteeEmail = `a11y-${Date.now().toString(36)}@example.com`;
 let ownerCookie = "";
 
@@ -195,6 +197,42 @@ beforeAll(async () => {
   memberPath = (memberAdded.headers.location as string).split("?")[0].replace("/midnight-mango", "");
   const quoteAdded = await send(adminHost, `${artistAdmin}/press/create`, { form: { outlet: "A11y Weekly", quote: "Very accessible.", link: "https://press.example/a11y", date: "1979-05-01" }, cookie: ownerCookie });
   pressQuotePath = (quoteAdded.headers.location as string).split("?")[0].replace("/midnight-mango", "");
+  // Layout and media Components on the previewed Page: a section holding columns, each holding Components.
+  const addTo = async (type: string, settings: Record<string, string>, into?: { parent: string; slot: number }) => {
+    const added = await send(adminHost, `/midnight-mango${builderPath}/components`, {
+      form: { type, ...(into ? { parent: into.parent, slot: String(into.slot) } : {}) },
+      cookie: ownerCookie,
+    });
+    const id = /#c-([0-9a-f-]{36})$/.exec(added.headers.location as string)![1];
+    if (Object.keys(settings).length > 0) {
+      await send(adminHost, `/midnight-mango${builderPath}/components/${id}`, { form: settings, cookie: ownerCookie });
+    }
+    return id;
+  };
+  await addTo("hero-banner", { image: mediaId, heading: "A11y hero", headingLevel: "2", text: "Out now", buttonLabel: "Listen", buttonLink: "/releases", height: "medium" });
+  const section = await addTo("section", { heading: "A11y section", background: "surface", width: "wide" });
+  const columns = await addTo("columns", { count: "2", widths: "equal" }, { parent: section, slot: 0 });
+  await addTo("button", { label: "Shop", link: "https://shop.example/a11y", style: "primary", align: "start" }, { parent: columns, slot: 0 });
+  await addTo("social-icons", { which: "both", label: "Follow us" }, { parent: columns, slot: 1 });
+  await addTo("spacer", { size: "small" });
+  await addTo("divider", { width: "wide" });
+  await addTo("embed", { address: "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", title: "Listen to A11y", size: "compact" });
+  // The Site frame's Draft (never published here, so other tests' Sites are unchanged) and its preview.
+  const frame = await send(adminHost, `/midnight-mango${sitePath}/frame`, { method: "POST", cookie: ownerCookie });
+  framePath = (frame.headers.location as string).replace("/midnight-mango", "");
+  const frameBuilder = await send(adminHost, `/midnight-mango${framePath}`, { cookie: ownerCookie });
+  const headerId = /id="c-([0-9a-f-]{36})"/.exec(frameBuilder.body)![1];
+  await send(adminHost, `/midnight-mango${framePath}/components/${headerId}`, {
+    form: { navigation: "Home | /\nNews | /news\nTour | /tour", shopLabel: "Shop", shopLink: "https://shop.example/a11y", showLogo: "on", showName: "on" },
+    cookie: ownerCookie,
+  });
+  const bar = await send(adminHost, `/midnight-mango${framePath}/components`, { form: { type: "announcement-bar" }, cookie: ownerCookie });
+  const barId = /#c-([0-9a-f-]{36})$/.exec(bar.headers.location as string)?.[1];
+  if (barId) {
+    await send(adminHost, `/midnight-mango${framePath}/components/${barId}`, { form: { message: "A11y tour announced", linkLabel: "Get tickets", link: "/tour" }, cookie: ownerCookie });
+  }
+  const framePreview = await send(adminHost, `/midnight-mango${framePath}/preview`, { method: "POST", cookie: ownerCookie });
+  framePreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(framePreview.headers.location as string).pathname}`;
   previewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(preview.headers.location as string).pathname}`;
   // The Site's news Detail layout (created once; later runs reuse it) and its preview, filled with the newest post.
   await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "news" }, cookie: ownerCookie });
@@ -231,6 +269,7 @@ afterAll(async () => {
   await send(adminHost, `/midnight-mango/artists/${undertonesId}/profile/save`, { method: "POST", form: {}, cookie: ownerCookie });
   if (memberPath) await send(adminHost, `/midnight-mango${memberPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (pressQuotePath) await send(adminHost, `/midnight-mango${pressQuotePath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
+  if (framePath) await send(adminHost, `/midnight-mango${framePath}/discard`, { method: "POST", cookie: ownerCookie });
   if (inviteeId) {
     await send(adminHost, `/midnight-mango/staff/${inviteeId}/remove`, { method: "POST", cookie: ownerCookie });
   }
@@ -273,6 +312,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["News post with an error", () => `/midnight-mango${newsPostPath}?error=go-live-invalid&field=goLiveAt`],
     ["Delete News post", () => `/midnight-mango${newsPostPath}/delete`],
     ["Detail layout builder", () => `/midnight-mango${layoutPath}`],
+    ["Site frame builder", () => `/midnight-mango${framePath}`],
     ["Gigs", () => `/midnight-mango/artists/${undertonesId}/gigs`],
     ["Add a Gig", () => `/midnight-mango/artists/${undertonesId}/gigs/new`],
     ["Gig", () => `/midnight-mango${gigPath}?published=1`],
@@ -348,6 +388,35 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     expect(previewUrl).toContain("/_preview/");
     const page = await signedOut.newPage();
     expect(await violations(page, previewUrl)).toEqual([]);
+    await page.close();
+  });
+
+  it("Site preview of the Site frame", async () => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, framePreviewUrl)).toEqual([]);
+    await page.close();
+  });
+
+  it("opens and closes the header's menu on a phone by keyboard, with the skip link first", async () => {
+    const page = await signedOut.newPage();
+    await page.setViewportSize({ width: 375, height: 700 });
+    await page.goto(framePreviewUrl);
+    const toggle = page.getByRole("button", { name: "Menu" });
+    await toggle.waitFor();
+    expect(await toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(await page.getByRole("link", { name: "News" }).isVisible()).toBe(false);
+    await page.keyboard.press("Tab");
+    expect(await page.locator(":focus").textContent()).toBe("Skip to content");
+    expect(await page.locator(":focus").isVisible()).toBe(true);
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    expect(await toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(await page.getByRole("link", { name: "News" }).isVisible()).toBe(true);
+    await page.keyboard.press("Tab");
+    expect(await page.locator(":focus").textContent()).toBe("Home");
+    await page.keyboard.press("Escape");
+    expect(await toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Menu");
     await page.close();
   });
 

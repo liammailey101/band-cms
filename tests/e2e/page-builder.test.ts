@@ -25,7 +25,7 @@ describe("building a Page", () => {
     const builder = created.headers.location as string;
     expect(builder).toMatch(/^\/midnight-mango\/pages\/[0-9a-f-]{36}$/);
 
-    expect((await post(`${builder}/components`, { type: "rich-text" })).headers.location).toBe(builder);
+    expect((await post(`${builder}/components`, { type: "rich-text" })).headers.location).toMatch(new RegExp(`^${builder}#c-[0-9a-f-]{36}$`));
     const builderPage = await send(adminHost, builder, { cookie });
     const componentId = /id="c-([0-9a-f-]{36})"/.exec(builderPage.body)?.[1];
     const saved = await post(`${builder}/components/${componentId}`, { blocks: `# On tour ${run}\n\nSee you there.` });
@@ -48,6 +48,46 @@ describe("building a Page", () => {
     const live = await get(siteHost, `/tour-${run}`);
     expect(live.status).toBe(200);
     expect(live.body).toContain(`<h1>On tour ${run}</h1>`);
+  });
+
+  it("nests Components in a section's columns and shows them on the live Page", async () => {
+    const home = await send(adminHost, "/midnight-mango", { cookie });
+    const sitePath = /href="(\/midnight-mango\/sites\/[0-9a-f-]{36})"/.exec(home.body)![1];
+    const builder = (await post(`${sitePath}/pages`, { title: `Layout ${run}`, slug: `layout-${run}` })).headers.location as string;
+    const add = async (type: string, into?: { parent: string; slot: number }) => {
+      const added = await post(`${builder}/components`, { type, ...(into ? { parent: into.parent, slot: String(into.slot) } : {}) });
+      return /#c-([0-9a-f-]{36})$/.exec(added.headers.location as string)![1];
+    };
+    const section = await add("section");
+    const columns = await add("columns", { parent: section, slot: 0 });
+    const button = await add("button", { parent: columns, slot: 1 });
+    await post(`${builder}/components/${button}`, { label: "Shop", link: "https://shop.example.com", style: "primary", align: "start" });
+
+    // Columns can't hold a section; the builder says why.
+    const refused = await post(`${builder}/components`, { type: "section", parent: columns, slot: "0" });
+    expect(refused.headers.location).toContain("error=layout-not-allowed-here");
+    // Site chrome belongs on the Site frame.
+    expect((await post(`${builder}/components`, { type: "header" })).headers.location).toContain("error=component-frame-only");
+
+    const screen = await send(adminHost, builder, { cookie });
+    expect(screen.body).toContain("Add a Component to column 2 of 1.1. Columns");
+
+    await post(`${builder}/publish`);
+    const live = await get(siteHost, `/layout-${run}`);
+    expect(live.body).toMatch(
+      /<div class="c-columns c-columns--2 c-columns--equal"><div class="c-columns__column"><\/div><div class="c-columns__column"><p class="c-button c-button--start"><a href="https:\/\/shop.example.com\/"/,
+    );
+  });
+
+  it("opens the Site frame from the Site's Pages, the same one each time", async () => {
+    const home = await send(adminHost, "/midnight-mango", { cookie });
+    const sitePath = /href="(\/midnight-mango\/sites\/[0-9a-f-]{36})"/.exec(home.body)![1];
+    const first = await post(`${sitePath}/frame`);
+    expect(first.headers.location).toMatch(/^\/midnight-mango\/pages\/[0-9a-f-]{36}$/);
+    expect((await post(`${sitePath}/frame`)).headers.location).toBe(first.headers.location);
+    const screen = await send(adminHost, first.headers.location as string, { cookie });
+    expect(screen.body).toContain("The Site frame shows around every Page");
+    expect(screen.body).toContain("Page content");
   });
 
   it("explains invalid input on the builder rather than saving it", async () => {

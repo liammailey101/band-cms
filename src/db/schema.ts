@@ -133,7 +133,12 @@ export type PageDraft = {
   title: string;
   seoTitle: string | null;
   seoDescription: string | null;
-  components: { id: string; type: string; props: Record<string, unknown> }[];
+  /**
+   * Every Component on the Page, in order. One inside a layout Component
+   * (CONTEXT.md: Layout Component) names it as `parent`, and which of its
+   * slots (a column; 0 for a section) it sits in; the rest sit on the Page.
+   */
+  components: { id: string; type: string; props: Record<string, unknown>; parent?: string; slot?: number }[];
 };
 
 /** A single addressable page of a Site (CONTEXT.md: Page). */
@@ -163,10 +168,17 @@ export const pages = pgTable(
      * once published, or null when there are none. Visitors never see it.
      */
     draft: jsonb("draft").$type<PageDraft>(),
+    /**
+     * The Site frame (CONTEXT.md: Site frame): the one Page per Site whose
+     * Components (header, announcement bar, footer...) show around every
+     * other Page. Never served at `path` itself.
+     */
+    isFrame: boolean("is_frame").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex("pages_site_path_unique").on(t.siteId, t.path),
+    uniqueIndex("pages_site_frame_unique").on(t.siteId).where(sql`${t.isFrame}`),
     // One Detail layout per Content type per Site.
     uniqueIndex("pages_site_detail_unique").on(t.siteId, t.detailOf).where(sql`${t.detailOf} is not null`),
   ],
@@ -183,6 +195,10 @@ export const componentInstances = pgTable("component_instances", {
   type: text("type").notNull(),
   /** The Component's settings and content; shape depends on `type`. */
   props: jsonb("props").notNull(),
+  /** Inside a layout Component: that Component's `position` on the Page; null on the Page itself. */
+  parentPosition: integer("parent_position"),
+  /** Which of the parent's slots (a column; 0 for a section) it sits in. */
+  slot: integer("slot").notNull().default(0),
   createdAt: createdAt(),
 });
 
