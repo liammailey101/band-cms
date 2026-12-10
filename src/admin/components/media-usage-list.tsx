@@ -5,7 +5,7 @@ import type { ContentUsage } from "@/media/media";
 
 type Usage = { pageId: string; title: string; path: string; siteName: string };
 
-const SECTION_NAMES: Record<ContentUsage["section"], string> = { news: "News post", releases: "Release" };
+const SECTION_NAMES: Record<ContentUsage["section"], string> = { news: "News post", releases: "Release", "photo-galleries": "Photo gallery" };
 
 /** The Pages and Content items (News posts, Releases) that use a media item, each linked to where it is edited. */
 export function MediaUsageList({

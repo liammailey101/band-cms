@@ -78,6 +78,10 @@ Editors add Gigs from **Gigs** on the admin home, with date, venue, tickets, sup
 
 Editors add Releases from **Releases** on the admin home: title, kind, release date, label, artwork, a tracklist with lengths and lyrics (reordered by dragging, or with Move up and Move down), streaming and buy links, smart link, pre-save link, story, credits and personnel. Designers add the **Discography grid** (one kind, grouped by kind, or filtered by visitors as `?type=single`), **Latest release banner** and **Streaming links** Components, and a **Release layout** per Site, such as `/releases/{slug}`. Listen buttons use the smart link where set; before a Release's date they become Pre-save.
 
+## Photo galleries
+
+Editors start a Photo gallery from **Photos** on the admin home, then add photos from the media library, put them in order (drag, or Move up and Move down) and give each a caption and credit. Every photo needs alt text before the gallery can be published. Designers add the **Photo gallery** Component (grid, masonry or carousel, with a lightbox: each thumbnail links to its large image, and with JavaScript opens it in a modal dialog; it shows a chosen gallery, or on a **Photo gallery layout** the gallery at that address, such as `/photos/{slug}`) and the paged **Photo gallery list** with covers and photo counts.
+
 ## Logs and errors
 
 The server logs one JSON event per line, each tagged with a request id (also returned as `x-request-id`) and the Workspace, Artist and Site involved. Event names, fields and settings (`LOG_LEVEL`, `SLOW_QUERY_MS`, `SENTRY_DSN`) are in `docs/logging.md`. Without `SENTRY_DSN`, errors are only logged and nothing leaves your machine.

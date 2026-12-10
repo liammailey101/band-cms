@@ -174,6 +174,28 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-release-credits__personnel dt` | Release credits: a person's name |
 | `.c-release-credits__personnel dd` | Release credits: their role |
 | `.c-release-credits__text` | Release credits: the other credits |
+| `.c-photo-gallery` | Photo gallery: the whole gallery |
+| `.c-photo-gallery--grid, .c-photo-gallery--masonry, .c-photo-gallery--carousel` | Photo gallery: its layout setting |
+| `.c-photo-gallery__heading` | Photo gallery: its heading |
+| `.c-photo-gallery__items` | Photo gallery: the photos |
+| `.c-photo-gallery__item` | Photo gallery: one photo, with its caption |
+| `.c-photo-gallery__scroller` | Photo gallery: the carousel's sideways-scrolling region |
+| `.c-photo-gallery__open` | Photo gallery: the link opening a photo larger |
+| `.c-photo-gallery__credit` | Photo gallery: who took a photo |
+| `.c-photo-gallery__lightbox` | Photo gallery: one photo opened larger |
+| `.c-photo-gallery__lightbox-nav` | Photo gallery: the Previous, Next and Close buttons of the larger view |
+| `.c-photo-gallery__close` | Photo gallery: the Close button of the larger view |
+| `.c-photo-gallery-list` | Photo gallery list: the whole list |
+| `.c-photo-gallery-list__heading` | Photo gallery list: its heading |
+| `.c-photo-gallery-list__items` | Photo gallery list: the grid of galleries |
+| `.c-photo-gallery-list__item` | Photo gallery list: one gallery |
+| `.c-photo-gallery-list__cover` | Photo gallery list: a gallery's cover |
+| `.c-photo-gallery-list__title` | Photo gallery list: its title, linking to the gallery |
+| `.c-photo-gallery-list__meta` | Photo gallery list: its date and photo count |
+| `.c-photo-gallery-list__empty` | Photo gallery list: shown when there are no galleries |
+| `.c-photo-gallery-header` | Photo gallery title and date (Detail layout): the whole header |
+| `.c-photo-gallery-header h1` | Photo gallery title and date: the title |
+| `.c-photo-gallery-header__meta` | Photo gallery title and date: its date and photo count |
 
 ## Custom CSS
 

@@ -21,6 +21,7 @@ import {
   releaseStoryComponent,
   releaseTracklistComponent,
 } from "./releases";
+import { photoGalleryComponent, photoGalleryHeaderComponent, photoGalleryListComponent } from "./photo-galleries";
 import { imageComponent } from "./image";
 import { newsLatestComponent, newsListComponent, newsPostBodyComponent, newsPostCoverComponent, newsPostHeaderComponent } from "./news";
 import { richTextComponent } from "./rich-text";
@@ -75,6 +76,9 @@ export const componentRegistry = new ComponentRegistry([
   releaseTracklistComponent,
   releaseStoryComponent,
   releaseCreditsComponent,
+  photoGalleryComponent,
+  photoGalleryListComponent,
+  photoGalleryHeaderComponent,
 ]);
 
 /** The media ids a Page's Components refer to through their media settings, to load before rendering. */

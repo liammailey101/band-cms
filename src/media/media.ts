@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import sharp from "sharp";
 import type { Db } from "../db/client";
-import { artists, componentInstances, media, newsPosts, pages, releases, sites, type MediaKind } from "../db/schema";
+import { artists, componentInstances, media, newsPosts, pages, photoGalleries, releases, sites, type MediaKind } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
@@ -160,10 +160,12 @@ export async function mediaWithUsage(db: Db, actor: Actor, artistId: string, med
 }
 
 /** A Content item that uses a media item, for the admin's "used by" lists. */
-export type ContentUsage = { section: "news" | "releases"; id: string; title: string };
+export type ContentUsage = { section: "news" | "releases" | "photo-galleries"; id: string; title: string };
 
 async function contentUsing(db: Db, item: MediaItem): Promise<ContentUsage[]> {
-  const [news, records] = await Promise.all([
+  // Photos sit in a jsonb list, live and in the Draft: matched by the id as text, which only ever appears as a media id.
+  const mentions = `%${item.id}%`;
+  const [news, records, galleries] = await Promise.all([
     db
       .select({ id: newsPosts.id, title: newsPosts.title })
       .from(newsPosts)
@@ -172,8 +174,21 @@ async function contentUsing(db: Db, item: MediaItem): Promise<ContentUsage[]> {
       .select({ id: releases.id, title: releases.title })
       .from(releases)
       .where(and(eq(releases.artistId, item.artistId), or(eq(releases.artwork, item.id), sql`${releases.draft}->>'artwork' = ${item.id}`))),
+    db
+      .select({ id: photoGalleries.id, title: photoGalleries.title })
+      .from(photoGalleries)
+      .where(
+        and(
+          eq(photoGalleries.artistId, item.artistId),
+          or(eq(photoGalleries.cover, item.id), sql`${photoGalleries.photos}::text like ${mentions}`, sql`${photoGalleries.draft}::text like ${mentions}`),
+        ),
+      ),
   ]);
-  return [...news.map((n) => ({ section: "news" as const, ...n })), ...records.map((r) => ({ section: "releases" as const, ...r }))];
+  return [
+    ...news.map((n) => ({ section: "news" as const, ...n })),
+    ...records.map((r) => ({ section: "releases" as const, ...r })),
+    ...galleries.map((g) => ({ section: "photo-galleries" as const, ...g })),
+  ];
 }
 
 async function pagesUsing(db: Db, item: MediaItem) {

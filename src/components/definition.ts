@@ -5,6 +5,7 @@ import type { ContentType, MediaKind } from "../db/schema";
 import type { SiteGig } from "../content/gigs-public";
 import type { SiteNewsPost } from "../content/news-public";
 import type { SiteRelease } from "../content/releases-public";
+import type { SitePhotoGallery } from "../content/photo-galleries-public";
 import type { MediaLookup } from "./media";
 
 /** How one setting is edited in the Page builder. Each kind maps a form value to a prop and back. */
@@ -18,10 +19,17 @@ export type SettingsField = {
   | { kind: "select"; options: { value: string; label: string }[] }
   /** Picks an item of the Artist's media library; the setting holds its id, or "" for none. */
   | { kind: "media"; accept: MediaKind }
+  /**
+   * Picks an item of the Artist's Content, such as one Photo gallery (Sites
+   * show it once it is published); the setting holds its id, or "" for
+   * `emptyLabel` (such as the item a Detail layout is showing).
+   */
+  | { kind: "content"; contentType: ContentType; emptyLabel: string }
 );
 
 /** The item a Detail layout is showing, for the Components on it. */
-export type DetailItem = { type: "news"; post: SiteNewsPost } | { type: "gig"; gig: SiteGig } | { type: "release"; release: SiteRelease };
+export type DetailItem = { type: "news"; post: SiteNewsPost } | { type: "gig"; gig: SiteGig } | { type: "release"; release: SiteRelease }
+  | { type: "photo-gallery"; gallery: SitePhotoGallery };
 
 /**
  * What a Component's `load` gets to fetch its data: the Site being shown and

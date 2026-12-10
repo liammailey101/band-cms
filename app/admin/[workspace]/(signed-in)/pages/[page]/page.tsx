@@ -15,6 +15,7 @@ import { componentRegistry } from "@/components/registry";
 import { settingsToForm } from "@/components/settings";
 import { getDb } from "@/db/client";
 import { CONTENT_TYPE_NAMES } from "@/admin/content-types";
+import { contentPickerOptions } from "@/admin/content-options";
 import { mediaPickerOptions } from "@/admin/media-options";
 import { mediaIdsOf } from "@/components/registry";
 import { editablePage } from "@/page-builder/page-builder";
@@ -50,7 +51,10 @@ export default async function PageBuilder({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const page = await editablePage(getDb(), staff, pageId).catch(notFoundOnRefusal);
   const { draft } = page;
-  const media = await mediaPickerOptions(getDb(), staff, slug, page.site.artistId, mediaIdsOf(draft));
+  const [media, content] = await Promise.all([
+    mediaPickerOptions(getDb(), staff, slug, page.site.artistId, mediaIdsOf(draft)),
+    contentPickerOptions(getDb(), staff, page.site.artistId),
+  ]);
   const error = workspaceErrorMessage(query.error);
   const errorOnComponent = query.component && draft.components.some((c) => c.id === query.component) ? query.component : null;
   // A refused Page setting is marked on its field; the banner above sums it up either way.
@@ -183,6 +187,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
                             values={settingsToForm(definition, placed.props)}
                             invalid={invalid}
                             media={media}
+                            content={content}
                           />
                           <Button type="submit" variant="secondary" className="justify-self-start">
                             {`Save ${definition.name}`}

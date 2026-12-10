@@ -6,6 +6,7 @@ import { liveGig, sampleGig } from "../content/gigs-public";
 import { liveNewsPost, sampleNewsPost } from "../content/news-public";
 import { RELEASE_TYPE_LABELS } from "../content/release-names";
 import { liveRelease, sampleRelease } from "../content/releases-public";
+import { liveGallery, sampleGallery } from "../content/photo-galleries-public";
 import { matchFitsDate, matchUrlPattern, type PatternMatch } from "../content/url-pattern";
 import type { Db } from "../db/client";
 import type { ContentType } from "../db/schema";
@@ -53,6 +54,14 @@ const DETAIL_ITEMS: Record<ContentType, {
       return { detail: { type: "release", release }, id: release.id, title: release.title, description };
     },
     sample: async (db, artistId, now) => ({ type: "release", release: await sampleRelease(db, artistId, isoSiteDate(now)) }),
+  },
+  "photo-gallery": {
+    async find(db, artistId, match) {
+      const gallery = await liveGallery(db, artistId, { slug: match.slug });
+      if (!gallery || !matchFitsDate(match, middayOf(gallery.date))) return null;
+      return { detail: { type: "photo-gallery", gallery }, id: gallery.id, title: gallery.title, description: null };
+    },
+    sample: async (db, artistId, now) => ({ type: "photo-gallery", gallery: await sampleGallery(db, artistId, isoSiteDate(now)) }),
   },
 };
 

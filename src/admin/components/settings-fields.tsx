@@ -1,5 +1,5 @@
 import type { SettingsField } from "@/components/definition";
-import type { MediaKind } from "@/db/schema";
+import type { ContentType, MediaKind } from "@/db/schema";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { NativeSelect, NativeSelectOption } from "../ui/native-select";
@@ -14,7 +14,11 @@ type Props = {
   invalid?: { field: string; message: string } | null;
   /** For media settings: the Artist's media library, and where to show a thumbnail of the chosen item. */
   media?: { options: MediaOption[]; thumbnail: (id: string) => string | null };
+  /** For content settings: the Artist's items of each Content type to pick from. */
+  content?: ContentOptions;
 };
+
+export type ContentOptions = Partial<Record<ContentType, { id: string; title: string }[]>>;
 
 export type MediaOption = { id: string; title: string; kind: MediaKind; needsAltText: boolean };
 
@@ -24,7 +28,7 @@ const INPUT_TYPES: Partial<Record<SettingsField["kind"], string>> = { number: "n
  * The settings form of any Component, built from its field list: the Page
  * builder never needs to know which Component it is editing.
  */
-export function SettingsFields({ idPrefix, fields, values, invalid, media }: Props) {
+export function SettingsFields({ idPrefix, fields, values, invalid, media, content }: Props) {
   return (
     <>
       {fields.map((field) => {
@@ -56,6 +60,15 @@ export function SettingsFields({ idPrefix, fields, values, invalid, media }: Pro
               <Textarea rows={field.kind === "rich-text" ? 8 : 4} defaultValue={value} {...common} />
             ) : field.kind === "media" ? (
               <MediaPicker field={field} value={value} common={common} media={media} />
+            ) : field.kind === "content" ? (
+              <NativeSelect defaultValue={(content?.[field.contentType] ?? []).some((o) => o.id === value) ? value : ""} {...common}>
+                <NativeSelectOption value="">{field.emptyLabel}</NativeSelectOption>
+                {(content?.[field.contentType] ?? []).map((option) => (
+                  <NativeSelectOption key={option.id} value={option.id}>
+                    {option.title}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
             ) : field.kind === "select" ? (
               <NativeSelect defaultValue={value} {...common}>
                 {field.options.map((option) => (

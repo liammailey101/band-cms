@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useRef } from "react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
+import { useReorderableRows } from "./use-reorderable-rows";
 
 type Track = { title: string; length: string | null; lyrics: string };
 type Row = { key: number; title: string; length: string; lyrics: string };
@@ -25,39 +26,11 @@ type Props = {
  */
 export function TrackListEditor({ idPrefix, tracks, error }: Props) {
   const nextKey = useRef(tracks.length + 1);
-  const [rows, setRows] = useState<Row[]>(() =>
-    (tracks.length ? tracks : [{ title: "", length: null, lyrics: "" }]).map((t, i) => ({ key: i, title: t.title, length: t.length ?? "", lyrics: t.lyrics })),
+  const { rows, setRows, announcement, setAnnouncement, remove, listRef, fallbackRef, moveButton, dragHandle, dropTarget } = useReorderableRows<Row>(
+    () => (tracks.length ? tracks : [{ title: "", length: null, lyrics: "" }]).map((t, i) => ({ key: i, title: t.title, length: t.length ?? "", lyrics: t.lyrics })),
+    (row) => row.title || "Untitled track",
   );
-  const [announcement, setAnnouncement] = useState("");
-  const dragged = useRef<number | null>(null);
-  const list = useRef<HTMLOListElement>(null);
-  const addButton = useRef<HTMLButtonElement>(null);
-  /** Where keyboard focus goes after a move or removal, so it never drops to the page (WCAG 2.4.3). */
-  const [focusAfter, setFocusAfter] = useState<{ key: number; control: "up" | "down" | "title" } | { key: null } | null>(null);
-
-  useEffect(() => {
-    if (!focusAfter) return;
-    if (focusAfter.key === null) {
-      addButton.current?.focus();
-    } else {
-      const row = list.current?.querySelector(`[data-track="${focusAfter.key}"]`);
-      const wanted = row?.querySelector<HTMLElement>(`[data-control="${focusAfter.control}"]:not(:disabled)`);
-      // A track moved to the top or bottom has its button disabled: the other one takes focus.
-      (wanted ?? row?.querySelector<HTMLElement>(`[data-control="${focusAfter.control === "up" ? "down" : "up"}"]:not(:disabled)`))?.focus();
-    }
-    setFocusAfter(null);
-  }, [focusAfter]);
   const errorId = `${idPrefix}-tracks-error`;
-
-  function move(from: number, to: number): number | undefined {
-    if (to < 0 || to >= rows.length || from === to) return undefined;
-    const next = [...rows];
-    const [row] = next.splice(from, 1);
-    next.splice(to, 0, row);
-    setRows(next);
-    setAnnouncement(`${row.title || "Untitled track"} moved to position ${to + 1} of ${next.length}.`);
-    return row.key;
-  }
 
   function update(index: number, change: Partial<Row>) {
     setRows(rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
@@ -67,20 +40,6 @@ export function TrackListEditor({ idPrefix, tracks, error }: Props) {
     setRows([...rows, { key: nextKey.current++, title: "", length: "", lyrics: "" }]);
     setAnnouncement(`Track ${rows.length + 1} added.`);
   }
-
-  function remove(index: number) {
-    const removed = rows[index];
-    const neighbour = rows[index + 1] ?? rows[index - 1];
-    setRows(rows.filter((_, i) => i !== index));
-    setFocusAfter(neighbour ? { key: neighbour.key, control: "title" } : { key: null });
-    setAnnouncement(`${removed.title || "Untitled track"} removed.`);
-  }
-
-  const onDrop = (index: number) => (event: DragEvent) => {
-    event.preventDefault();
-    if (dragged.current !== null) move(dragged.current, index);
-    dragged.current = null;
-  };
 
   return (
     <fieldset className="grid gap-3" aria-describedby={error ? `${idPrefix}-tracks-hint ${errorId}` : `${idPrefix}-tracks-hint`}>
@@ -93,27 +52,19 @@ export function TrackListEditor({ idPrefix, tracks, error }: Props) {
           {error}
         </p>
       ) : null}
-      <ol className="grid gap-3" ref={list}>
+      <ol className="grid gap-3" ref={listRef}>
         {rows.map((row, index) => {
           const id = `${idPrefix}-track-${row.key}`;
           const name = row.title || `track ${index + 1}`;
           return (
             <li
               key={row.key}
-              data-track={row.key}
               className="grid gap-2 rounded-md border p-3"
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={onDrop(index)}
+              {...dropTarget(index)}
             >
               <div className="flex flex-wrap items-end gap-3">
                 <span
-                  draggable
-                  onDragStart={(event) => {
-                    dragged.current = index;
-                    event.dataTransfer.effectAllowed = "move";
-                    // Firefox starts a drag only when it carries data.
-                    event.dataTransfer.setData("text/plain", row.title);
-                  }}
+                  {...dragHandle(index)}
                   className="cursor-grab select-none self-center px-1 text-muted-foreground"
                   title="Drag to reorder"
                   aria-hidden="true"
@@ -151,19 +102,13 @@ export function TrackListEditor({ idPrefix, tracks, error }: Props) {
                   />
                 </div>
                 <div className="flex gap-2">
-                  <Button type="button" variant="outline" size="sm" data-control="up"
-                    onClick={() => setFocusAfter({ key: move(index, index - 1) ?? row.key, control: "up" })}
-                    disabled={index === 0}
-                    aria-label={`Move up: ${name}`}>
+                  <Button variant="outline" size="sm" {...moveButton(index, "up")}>
                     Move up
                   </Button>
-                  <Button type="button" variant="outline" size="sm" data-control="down"
-                    onClick={() => setFocusAfter({ key: move(index, index + 1) ?? row.key, control: "down" })}
-                    disabled={index === rows.length - 1}
-                    aria-label={`Move down: ${name}`}>
+                  <Button variant="outline" size="sm" {...moveButton(index, "down")}>
                     Move down
                   </Button>
-                  <Button type="button" variant="outline" size="sm" onClick={() => remove(index)} aria-label={`Remove: ${name}`}>
+                  <Button type="button" variant="outline" size="sm" onClick={() => remove(index, "title")} aria-label={`Remove: ${name}`}>
                     Remove
                   </Button>
                 </div>
@@ -187,7 +132,7 @@ export function TrackListEditor({ idPrefix, tracks, error }: Props) {
           );
         })}
       </ol>
-      <Button type="button" variant="secondary" onClick={add} className="justify-self-start" ref={addButton}>
+      <Button type="button" variant="secondary" onClick={add} className="justify-self-start" ref={fallbackRef}>
         Add a track
       </Button>
       <p className="sr-only" role="status" aria-live="polite">
