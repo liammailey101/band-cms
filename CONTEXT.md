@@ -175,6 +175,10 @@ _Avoid_: Album (that is a Release), slideshow
 Videos of an Artist, each embedded from YouTube or Vimeo or uploaded to its media library, in an order Editors choose, each with a title and description, under a gallery title, date and description. Shown on Sites as players in a list or grid, and listed with covers, dates and descriptions. Uploaded videos need a WebVTT captions file before the gallery can be published (WCAG 1.2.2). Deleting one leaves its uploads in the media library.
 _Avoid_: Playlist, channel
 
+**Bandsintown sync**:
+An Artist's upcoming Gigs brought in from its Bandsintown for Artists account, connected by Staff with the API key Bandsintown gives that Artist. Runs every few hours and on "Sync now". New events become Gigs (live or Drafts, per Artist); untouched synced Gigs follow Bandsintown's changes; a synced Gig edited by hand keeps the edit, and Bandsintown's changes wait for Staff to take or keep them. A synced Gig that Staff delete is not brought back.
+_Avoid_: Import (that is the one-off spreadsheet import), feed
+
 **URL pattern**:
 The address shape a Detail layout gives its items on a Site, such as `/news/{slug}` or `/news/{year}/{month}/{slug}`, where `{slug}` is the item's URL name.
 _Avoid_: Route, permalink

@@ -15,6 +15,7 @@ export type NavIcon =
   | "photos"
   | "videos"
   | "import"
+  | "sync"
   | "profile"
   | "lineup"
   | "press"
@@ -65,6 +66,7 @@ export function adminNav({ path, slug, isOwner, approves, artist }: NavInput): N
         { group: "Content", label: "Import", href: `${at}/import`, icon: "import" },
       );
     }
+    if (roleAllows(artist.access, "manage-gig-sync")) draft.push({ group: "Content", label: "Bandsintown", href: `${at}/bandsintown`, icon: "sync" });
     if (roleAllows(artist.access, "edit-live-content")) {
       draft.push(
         { group: "Content", label: "Profile", href: `${at}/profile`, icon: "profile" },
