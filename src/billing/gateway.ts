@@ -39,7 +39,8 @@ export function stripeGateway(): BillingGateway | null {
   return made.gateway;
 }
 
-function makeStripeGateway(stripe: Stripe): BillingGateway {
+/** The gateway over one Stripe client; exported so tests can give it a client that answers locally. */
+export function makeStripeGateway(stripe: Stripe): BillingGateway {
   const prices = new Map<BillingInterval, string>();
   async function priceId(interval: BillingInterval) {
     const known = prices.get(interval);
@@ -62,6 +63,12 @@ function makeStripeGateway(stripe: Stripe): BillingGateway {
         client_reference_id: workspaceId,
         line_items: [{ price: await priceId(interval), quantity }],
         subscription_data: { metadata: { workspaceId } },
+        // VAT by Stripe Tax (LL, Dec 10): prices are ex-VAT; Stripe adds UK VAT, or none under the reverse charge
+        // for overseas businesses that give a VAT number. Needs an address, and Stripe Tax switched on in the account.
+        automatic_tax: { enabled: true },
+        billing_address_collection: "required",
+        tax_id_collection: { enabled: true },
+        customer_update: { address: "auto", name: "auto" },
         success_url: successUrl,
         cancel_url: cancelUrl,
       });
