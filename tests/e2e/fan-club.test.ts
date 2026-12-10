@@ -144,7 +144,7 @@ describe("Fan club", () => {
     expect((await send(other, "/fan-club", { cookie: fan.cookie })).body).not.toContain(code);
 
     const friend = `friend-${run}@example.com`;
-    const invited = await send(main, "/_fans/invite", { form: { email: friend, returnPath: "/fan-club", signUpPath: "/fan-club" }, cookie: fan.cookie, origin: `http://${main}` });
+    const invited = await send(main, "/_fans/invite", { form: { email: friend, returnPath: "/fan-club", invitePage: "/fan-club" }, cookie: fan.cookie, origin: `http://${main}` });
     expect(invited.headers.location).toBe("/fan-club?invite=sent");
     const invitation = await latestLinkFor(friend);
     expect(invitation.pathname).toBe("/fan-club");

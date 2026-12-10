@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       siteOrigin: requestOrigin(request.headers),
       fan,
       email: String(form.get("email") ?? ""),
-      signUpPath: String(form.get("signUpPath") ?? "/"),
+      signUpPath: String(form.get("invitePage") ?? "/"),
     });
     back.searchParams.set("invite", outcome);
     return seeOther(back.pathname + back.search);

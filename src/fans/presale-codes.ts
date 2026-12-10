@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { presaleCodes } from "../db/schema";
+import { artists, presaleCodes } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
@@ -16,9 +16,16 @@ import { log } from "../observability/log";
 export type PresaleCode = typeof presaleCodes.$inferSelect;
 export type PresaleCodeInput = { title: string; code: string; details: string; link: string; showUntil: string };
 
+/** The Artist whose presale codes these admin screens manage, for Staff who may manage them. */
+export async function presaleCodesArtist(db: Db, actor: Actor, artistId: string) {
+  await requireOnArtist(db, actor, artistId, "manage-presale-codes");
+  const [artist] = await db.select({ id: artists.id, name: artists.name }).from(artists).where(eq(artists.id, artistId));
+  return artist;
+}
+
 /** The Artist's presale codes, newest first, for the admin. */
 export async function listPresaleCodes(db: Db, actor: Actor, artistId: string) {
-  await requireOnArtist(db, actor, artistId, "edit-live-content");
+  await requireOnArtist(db, actor, artistId, "manage-presale-codes");
   return db.select().from(presaleCodes).where(eq(presaleCodes.artistId, artistId)).orderBy(desc(presaleCodes.createdAt)).limit(500);
 }
 
@@ -37,26 +44,26 @@ export function presaleCodesForFans(db: Pick<Db, "select">, artistId: string, to
 }
 
 export async function findPresaleCode(db: Db, actor: Actor, artistId: string, codeId: string) {
-  await requireOnArtist(db, actor, artistId, "edit-live-content");
+  await requireOnArtist(db, actor, artistId, "manage-presale-codes");
   return codeOf(db, artistId, codeId);
 }
 
 export async function addPresaleCode(db: Db, actor: Actor, artistId: string, input: PresaleCodeInput) {
-  await requireOnArtist(db, actor, artistId, "edit-live-content");
+  await requireOnArtist(db, actor, artistId, "manage-presale-codes");
   const [row] = await db.insert(presaleCodes).values({ artistId, ...codeFields(input) }).returning();
   log.info("presale.code_added", { artistId, presaleCodeId: row.id });
   return row;
 }
 
 export async function updatePresaleCode(db: Db, actor: Actor, artistId: string, codeId: string, input: PresaleCodeInput) {
-  await requireOnArtist(db, actor, artistId, "edit-live-content");
+  await requireOnArtist(db, actor, artistId, "manage-presale-codes");
   await codeOf(db, artistId, codeId);
   await db.update(presaleCodes).set(codeFields(input)).where(and(eq(presaleCodes.id, codeId), eq(presaleCodes.artistId, artistId)));
   log.info("presale.code_updated", { artistId, presaleCodeId: codeId });
 }
 
 export async function deletePresaleCode(db: Db, actor: Actor, artistId: string, codeId: string) {
-  await requireOnArtist(db, actor, artistId, "edit-live-content");
+  await requireOnArtist(db, actor, artistId, "manage-presale-codes");
   await codeOf(db, artistId, codeId);
   await db.delete(presaleCodes).where(and(eq(presaleCodes.id, codeId), eq(presaleCodes.artistId, artistId)));
   log.info("presale.code_deleted", { artistId, presaleCodeId: codeId });

@@ -94,7 +94,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `fan.sign_in.failed` | `artistId`, `siteId`, `reason` (`link-unknown-used-or-expired`) |
 | `fan.signed_out` | `fanId` |
 | `fan.invite.sent` | `artistId`, `siteId`, `fanId` (who invited). Never the friend's address. |
-| `fan.invite.refused` | `artistId`, `siteId`, `fanId`, `reason` (`invalid`, `limit`) |
+| `fan.invite.refused` | `artistId`, `siteId`, `fanId`, `reason` (`invalid`, `limit`, `recently-invited`: the address was invited in the last week, so no second email went) |
+| `fan.invite.artist_missing` (warn) | `artistId`, `siteId`, `fanId`: the Site's Artist wasn't found |
 | `presale.code_added`, `presale.code_updated`, `presale.code_deleted` | `artistId`, `presaleCodeId`. Never the code itself. |
 
 Request context fields (request id, Workspace and so on) are added to domain events too.

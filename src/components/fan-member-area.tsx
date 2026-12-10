@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { formatSiteDay, isoSiteDate } from "../content/dates";
 import { artists } from "../db/schema";
+import { INVITE_OUTCOMES, type InviteOutcome } from "../fans/fan-invites";
 import { presaleCodesForFans } from "../fans/presale-codes";
 import { defineComponent } from "./definition";
 import { FocusOnLoad } from "./focus-on-load";
@@ -96,7 +97,7 @@ export function MembershipCard({ heading, signInPage, data }: CardProps & { data
           </p>
           <p className="c-membership-card__email">{card.email}</p>
           <p className="c-membership-card__since">
-            Member since <time dateTime={card.joined}>{formatSiteDay(card.joined)}</time>
+            Joined <time dateTime={card.joined}>{formatSiteDay(card.joined)}</time>
           </p>
         </div>
       ) : (
@@ -166,7 +167,7 @@ export function PresaleCodes({ heading, signInPage, data }: CodesProps & { data:
   return (
     <MemberBox className="c-presale-codes" heading={heading} label="Presale codes">
       {codes === null ? (
-        <SignInPrompt block="c-presale-codes" text="Fan club members get presale codes for tickets here." signInPage={signInPage} />
+        <SignInPrompt block="c-presale-codes" text="Fans who join the fan club get presale codes for tickets here." signInPage={signInPage} />
       ) : codes.length === 0 ? (
         <p className="c-presale-codes__empty">No presale codes right now. Check back when new shows are announced.</p>
       ) : (
@@ -249,14 +250,14 @@ const inviteSchema = z.object({
 });
 type InviteProps = z.infer<typeof inviteSchema>;
 
-export const INVITE_OUTCOMES = ["sent", "invalid", "limit"] as const;
-type InviteNotice = (typeof INVITE_OUTCOMES)[number];
+type InviteNotice = InviteOutcome;
 type InviteData = { signedIn: boolean; notice: InviteNotice | null; returnPath: string };
 
 const INVITE_MESSAGES: Record<InviteNotice, string> = {
   sent: "Invitation sent. Your friend gets an email with a link to join.",
   invalid: "Enter your friend's email address, such as name@example.com.",
   limit: "You've sent a lot of invitations today. Try again tomorrow.",
+
 };
 
 export function FanInvite({ heading, signInPage, data }: InviteProps & { data: InviteData }) {
@@ -265,7 +266,7 @@ export function FanInvite({ heading, signInPage, data }: InviteProps & { data: I
   return (
     <MemberBox className="c-fan-invite" heading={heading} label="Invite a friend">
       {!data.signedIn ? (
-        <SignInPrompt block="c-fan-invite" text="Fan club members can invite friends to join." signInPage={signInPage} />
+        <SignInPrompt block="c-fan-invite" text="Fans in the fan club can invite friends to join." signInPage={signInPage} />
       ) : (
         <form method="post" action="/_fans/invite" className="c-fan-invite__form" noValidate>
           {data.notice && !invalid ? <FocusOnLoad className="c-fan-invite__notice">{INVITE_MESSAGES[data.notice]}</FocusOnLoad> : null}
@@ -289,7 +290,7 @@ export function FanInvite({ heading, signInPage, data }: InviteProps & { data: I
             aria-describedby={invalid ? `${id}-error` : undefined}
           />
           <input type="hidden" name="returnPath" value={data.returnPath} />
-          <input type="hidden" name="signUpPath" value={signInPage} />
+          <input type="hidden" name="invitePage" value={signInPage} />
           <button type="submit" className="bc-button c-fan-invite__button">
             Send invitation
           </button>

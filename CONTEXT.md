@@ -60,14 +60,14 @@ An Artist's set of Fans and the perks they get, such as a membership card, presa
 _Avoid_: Membership, community
 
 **Member number**:
-A Fan's number in their Artist's Fan club, given in the order Fans join (from 1) and shown on their membership card. A Fan of two Artists has a number in each.
+A Fan's number in their Artist's Fan club, given in the order Fans join (from 1; a number is now and then skipped, never reused) and shown on their membership card. A Fan of two Artists has a number in each.
 
 **Presale code**:
 A code Staff give an Artist's Fans for early tickets. Only signed-in Fans of that Artist see it, on any of its Sites, until its last day.
 _Avoid_: Discount code, voucher
 
 **Fan invitation**:
-A Fan's email to a friend with a link to join the Artist's Fan club. The friend, once joined, is recorded as invited by that Fan. The email never names the Fan who sent it.
+A Fan's email to a friend with a link to join the Artist's Fan club. The friend, once joined with that address, is recorded as invited by that Fan. The email never names the Fan who sent it, and an address gets at most one a week per Fan club.
 
 ### Sites
 

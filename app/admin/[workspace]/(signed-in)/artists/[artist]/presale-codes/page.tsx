@@ -6,10 +6,9 @@ import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
-import { editableArtistProfile } from "@/content/artist-profile";
 import { formatSiteDay } from "@/content/dates";
 import { getDb } from "@/db/client";
-import { listPresaleCodes } from "@/fans/presale-codes";
+import { listPresaleCodes, presaleCodesArtist } from "@/fans/presale-codes";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
@@ -24,7 +23,7 @@ export default async function PresaleCodesScreen({ params, searchParams }: Props
   const query = await searchParams;
   const { staff } = await requireStaff(slug);
   const db = getDb();
-  const artist = await editableArtistProfile(db, staff, artistId).catch(notFoundOnRefusal);
+  const artist = await presaleCodesArtist(db, staff, artistId).catch(notFoundOnRefusal);
   const codes = await listPresaleCodes(db, staff, artist.id);
   const base = adminPath(slug, `/artists/${artist.id}/presale-codes`);
 

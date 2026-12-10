@@ -8,8 +8,7 @@ import { SettingsFields } from "@/admin/components/settings-fields";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
-import { editableArtistProfile } from "@/content/artist-profile";
-import { findPresaleCode } from "@/fans/presale-codes";
+import { findPresaleCode, presaleCodesArtist } from "@/fans/presale-codes";
 import { getDb } from "@/db/client";
 
 type Props = {
@@ -25,7 +24,7 @@ export default async function PresaleCodeScreen({ params, searchParams }: Props)
   const query = await searchParams;
   const { staff } = await requireStaff(slug);
   const db = getDb();
-  const artist = await editableArtistProfile(db, staff, artistId).catch(notFoundOnRefusal);
+  const artist = await presaleCodesArtist(db, staff, artistId).catch(notFoundOnRefusal);
   const presale = await findPresaleCode(db, staff, artist.id, codeId).catch(notFoundOnRefusal);
   const list = adminPath(slug, `/artists/${artist.id}/presale-codes`);
   const base = `${list}/${presale.id}`;

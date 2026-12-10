@@ -2,9 +2,9 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
-import { artistRoles, fans, sites } from "../db/schema";
+import { artistRoles, artists, fans, sites } from "../db/schema";
 import type { Email, Mailer } from "../email/mailer";
-import { FAN_INVITES_PER_DAY, inviteFriend } from "./fan-invites";
+import { FAN_INVITE_REPEAT_MS, FAN_INVITES_PER_DAY, inviteFriend } from "./fan-invites";
 import { findSignedInFan, redeemFanSignInLink, requestFanSignInLink, type FanSite } from "./fan-sign-in";
 import { addPresaleCode, deletePresaleCode, listPresaleCodes, presaleCodesForFans, updatePresaleCode } from "./presale-codes";
 
@@ -67,6 +67,11 @@ describe("presale codes", () => {
     await updatePresaleCode(db, owner, site.artistId, code.id, { ...input, code: "KICKS79" });
     expect((await listPresaleCodes(db, owner, site.artistId)).map((c) => c.code)).toEqual(["KICKS79"]);
     await expect(addPresaleCode(db, designer, site.artistId, input)).rejects.toMatchObject({ code: "not-permitted" });
+    // Artist contributors never manage presale codes, even those who publish without Approval.
+    const contributor = await givenStaff(db, { workspaceId, email: "band@example.com" });
+    await db.update(artists).set({ contributorsEnabled: true, contributorApproval: false }).where(eq(artists.id, site.artistId));
+    await db.insert(artistRoles).values({ artistId: site.artistId, staffId: contributor.id, role: "contributor" });
+    await expect(addPresaleCode(db, contributor, site.artistId, input)).rejects.toMatchObject({ code: "not-permitted" });
     await expect(addPresaleCode(db, owner, site.artistId, { ...input, link: "javascript:alert(1)" })).rejects.toMatchObject({ code: "presale-link-invalid" });
     await expect(addPresaleCode(db, owner, site.artistId, { ...input, code: " " })).rejects.toMatchObject({ code: "presale-code-invalid" });
     // Another Artist's code is not found through this one.
@@ -89,6 +94,28 @@ describe("presale codes", () => {
 });
 
 describe("inviting a friend", () => {
+  it("emails one address at most once a week per Fan club, whoever invites it", async () => {
+    const fan = await join(site, "fan@example.com");
+    const another = await join(site, "another@example.com");
+    const { mailer, sent } = recordingMailer();
+    const now = new Date();
+    const invite = (from: typeof fan, at: Date) => inviteFriend(db, mailer, { site, siteOrigin: origin, fan: from, email: "friend@example.com", signUpPath: "/", now: at });
+    expect(await invite(fan, now)).toBe("sent");
+    expect(await invite(another, now)).toBe("sent");
+    expect(sent).toHaveLength(1);
+    expect(await invite(another, new Date(now.getTime() + FAN_INVITE_REPEAT_MS + 1000))).toBe("sent");
+    expect(sent).toHaveLength(2);
+  });
+
+  it("can't pass the daily limit by sending many at once", async () => {
+    const fan = await join(site, "fan@example.com");
+    const { mailer, sent } = recordingMailer();
+    await Promise.all(
+      Array.from({ length: FAN_INVITES_PER_DAY + 5 }, (_, i) => inviteFriend(db, mailer, { site, siteOrigin: origin, fan, email: `f${i}@example.com`, signUpPath: "/" })),
+    );
+    expect(sent).toHaveLength(FAN_INVITES_PER_DAY);
+  });
+
   it("emails the friend a link to the Site's sign-up Page, and records who invited them when they join", async () => {
     const fan = await join(site, "fan@example.com");
     const { mailer, sent } = recordingMailer();
@@ -113,9 +140,14 @@ describe("inviting a friend", () => {
     expect(await invite("fan@example.com")).toBe("invalid");
     await invite("friend@example.com", "//evil.example");
     expect(sent.at(-1)?.link).toBe(`${origin}/`);
+    // Never one of the platform's own addresses, such as a sign-in link of the Fan's own.
+    await invite("friend-b@example.com", "/_fans/verify?token=mine");
+    expect(sent.at(-1)?.link).toBe(`${origin}/`);
+    await invite("friend-c@example.com", "/fan-club?x=1");
+    expect(sent.at(-1)?.link).toBe(`${origin}/fan-club`);
 
     const now = new Date();
-    for (let i = 1; i < FAN_INVITES_PER_DAY; i++) expect(await invite(`friend${i}@example.com`, "/", now)).toBe("sent");
+    for (let i = 3; i < FAN_INVITES_PER_DAY; i++) expect(await invite(`friend${i}@example.com`, "/", now)).toBe("sent");
     expect(await invite("one-more@example.com", "/", now)).toBe("limit");
     expect(await invite("tomorrow@example.com", "/", new Date(now.getTime() + 25 * 60 * 60 * 1000))).toBe("sent");
   });
