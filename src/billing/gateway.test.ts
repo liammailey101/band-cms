@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { stripeGateway } from "./gateway";
+import { makeStripeGateway, stripeGateway } from "./gateway";
 
 const SECRET = "whsec_test_secret";
 
@@ -17,6 +17,25 @@ describe("the Stripe gateway", () => {
   afterEach(() => {
     delete process.env.STRIPE_SECRET_KEY;
     delete process.env.STRIPE_WEBHOOK_SECRET;
+  });
+
+  it("asks Stripe Tax to add VAT at Checkout, collecting the address and any VAT number it needs", async () => {
+    const sent: { url: string; body: string }[] = [];
+    const answer = (url: string) =>
+      url.includes("/v1/prices") ? { object: "list", data: [{ id: "price_month" }], has_more: false } : { id: "cs_1", url: "https://checkout.stripe.test/c/1" };
+    const fetchFn = (async (url: string, init?: RequestInit) => {
+      sent.push({ url: String(url), body: String(init?.body ?? "") });
+      return new Response(JSON.stringify(answer(String(url))), { status: 200, headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    const gateway = makeStripeGateway(new Stripe("sk_test_x", { httpClient: Stripe.createFetchHttpClient(fetchFn), maxNetworkRetries: 0 }));
+    const url = await gateway.checkoutUrl({ customerId: "cus_1", workspaceId: "ws-1", interval: "month", quantity: 3, successUrl: "https://a.test/ok", cancelUrl: "https://a.test/no" });
+    expect(url).toBe("https://checkout.stripe.test/c/1");
+    const checkout = new URLSearchParams(sent.find((call) => call.url.includes("/v1/checkout/sessions"))!.body);
+    expect(checkout.get("automatic_tax[enabled]")).toBe("true");
+    expect(checkout.get("billing_address_collection")).toBe("required");
+    expect(checkout.get("tax_id_collection[enabled]")).toBe("true");
+    expect(checkout.get("customer_update[address]")).toBe("auto");
+    expect(checkout.get("line_items[0][quantity]")).toBe("3");
   });
 
   it("is off until STRIPE_SECRET_KEY is set", () => {
