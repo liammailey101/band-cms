@@ -1,0 +1,84 @@
+import { and, asc, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
+import type { Db } from "../db/client";
+import { presaleCodes } from "../db/schema";
+import { requireOnArtist, type Actor } from "../admin/permissions";
+import { isUuid } from "../admin/uuid";
+import { WorkspaceError } from "../admin/workspace-error";
+import { isRealDate, optionalLink } from "../content/fields";
+import { log } from "../observability/log";
+
+/**
+ * Presale codes (CONTEXT.md: Presale code): codes Staff give an Artist's Fans
+ * for early tickets. Signed-in Fans see them on every Site of the Artist as
+ * soon as they are saved, until their last day; nobody else ever does.
+ */
+
+export type PresaleCode = typeof presaleCodes.$inferSelect;
+export type PresaleCodeInput = { title: string; code: string; details: string; link: string; showUntil: string };
+
+/** The Artist's presale codes, newest first, for the admin. */
+export async function listPresaleCodes(db: Db, actor: Actor, artistId: string) {
+  await requireOnArtist(db, actor, artistId, "edit-live-content");
+  return db.select().from(presaleCodes).where(eq(presaleCodes.artistId, artistId)).orderBy(desc(presaleCodes.createdAt)).limit(500);
+}
+
+/**
+ * The codes a signed-in Fan sees: not past their last day (`today`, the
+ * Site's date), soonest-ending first, then those with no end. Only ever
+ * called for a signed-in Fan of this Artist.
+ */
+export function presaleCodesForFans(db: Pick<Db, "select">, artistId: string, today: string) {
+  return db
+    .select({ id: presaleCodes.id, title: presaleCodes.title, code: presaleCodes.code, details: presaleCodes.details, link: presaleCodes.link, showUntil: presaleCodes.showUntil })
+    .from(presaleCodes)
+    .where(and(eq(presaleCodes.artistId, artistId), or(isNull(presaleCodes.showUntil), gte(presaleCodes.showUntil, today))))
+    .orderBy(sql`${presaleCodes.showUntil} asc nulls last`, asc(presaleCodes.title))
+    .limit(50);
+}
+
+export async function findPresaleCode(db: Db, actor: Actor, artistId: string, codeId: string) {
+  await requireOnArtist(db, actor, artistId, "edit-live-content");
+  return codeOf(db, artistId, codeId);
+}
+
+export async function addPresaleCode(db: Db, actor: Actor, artistId: string, input: PresaleCodeInput) {
+  await requireOnArtist(db, actor, artistId, "edit-live-content");
+  const [row] = await db.insert(presaleCodes).values({ artistId, ...codeFields(input) }).returning();
+  log.info("presale.code_added", { artistId, presaleCodeId: row.id });
+  return row;
+}
+
+export async function updatePresaleCode(db: Db, actor: Actor, artistId: string, codeId: string, input: PresaleCodeInput) {
+  await requireOnArtist(db, actor, artistId, "edit-live-content");
+  await codeOf(db, artistId, codeId);
+  await db.update(presaleCodes).set(codeFields(input)).where(and(eq(presaleCodes.id, codeId), eq(presaleCodes.artistId, artistId)));
+  log.info("presale.code_updated", { artistId, presaleCodeId: codeId });
+}
+
+export async function deletePresaleCode(db: Db, actor: Actor, artistId: string, codeId: string) {
+  await requireOnArtist(db, actor, artistId, "edit-live-content");
+  await codeOf(db, artistId, codeId);
+  await db.delete(presaleCodes).where(and(eq(presaleCodes.id, codeId), eq(presaleCodes.artistId, artistId)));
+  log.info("presale.code_deleted", { artistId, presaleCodeId: codeId });
+}
+
+async function codeOf(db: Pick<Db, "select">, artistId: string, codeId: string) {
+  if (!isUuid(codeId)) throw new WorkspaceError("presale-code-not-found");
+  const [row] = await db.select().from(presaleCodes).where(and(eq(presaleCodes.id, codeId), eq(presaleCodes.artistId, artistId)));
+  if (!row) throw new WorkspaceError("presale-code-not-found");
+  return row;
+}
+
+function codeFields(input: PresaleCodeInput) {
+  const title = input.title.trim();
+  if (!title) throw new WorkspaceError("name-missing", "title");
+  if (title.length > 200) throw new WorkspaceError("presale-code-invalid", "title");
+  const code = input.code.trim();
+  if (!code || code.length > 100) throw new WorkspaceError("presale-code-invalid", "code");
+  const details = input.details.trim();
+  if (details.length > 1000) throw new WorkspaceError("presale-code-invalid", "details");
+  const link = optionalLink(input.link, "presale-link-invalid", "link");
+  const showUntil = input.showUntil.trim() || null;
+  if (showUntil && !isRealDate(showUntil)) throw new WorkspaceError("presale-date-invalid", "showUntil");
+  return { title, code, details, link, showUntil };
+}

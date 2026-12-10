@@ -48,7 +48,7 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined,
       const fanToken = resolved.isPreview ? "" : ((await cookies()).get(FAN_COOKIE)?.value ?? "");
       const fan = fanToken ? await findSignedInFan(db, { artistId: site.artistId, sessionToken: fanToken, now }) : null;
       const data = await loadPageData(resolved.page, {
-        fan: fan ? { email: fan.email } : null,
+        fan: fan ? { id: fan.id, email: fan.email, memberNumber: fan.memberNumber, joinedAt: fan.joinedAt } : null,
         db,
         artistId: site.artistId,
         siteId: site.id,

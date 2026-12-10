@@ -127,6 +127,35 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-fan-club__button` | Fan club: the form's button (sign in, or sign out) |
 | `.c-fan-club__signed-in` | Fan club: what a signed-in Fan sees |
 | `.c-fan-club__who` | Fan club: who is signed in |
+| `.c-membership-card` | Membership card: the whole box |
+| `.c-membership-card__heading` | Membership card: its heading |
+| `.c-membership-card__sign-in` | Membership card: the sign-in link signed-out visitors see instead |
+| `.c-membership-card__card` | Membership card: the card itself |
+| `.c-membership-card__artist` | Membership card: the fan club's name |
+| `.c-membership-card__number` | Membership card: the member number |
+| `.c-membership-card__label` | Membership card: the words “Member number” |
+| `.c-membership-card__email` | Membership card: the Fan's email address |
+| `.c-membership-card__since` | Membership card: when they joined |
+| `.c-presale-codes` | Presale codes: the whole box |
+| `.c-presale-codes__heading` | Presale codes: its heading |
+| `.c-presale-codes__sign-in` | Presale codes: the sign-in link signed-out visitors see instead |
+| `.c-presale-codes__empty` | Presale codes: the message when there are none |
+| `.c-presale-codes__list` | Presale codes: the list of codes |
+| `.c-presale-codes__item` | Presale codes: one code |
+| `.c-presale-codes__title` | Presale codes: what a code is for |
+| `.c-presale-codes__code` | Presale codes: the code itself |
+| `.c-presale-codes__details` | Presale codes: a code's details |
+| `.c-presale-codes__until` | Presale codes: a code's last day |
+| `.c-presale-codes__link` | Presale codes: the button to use a code |
+| `.c-fan-invite` | Invite a friend: the whole box |
+| `.c-fan-invite__heading` | Invite a friend: its heading |
+| `.c-fan-invite__sign-in` | Invite a friend: the sign-in link signed-out visitors see instead |
+| `.c-fan-invite__form` | Invite a friend: the form |
+| `.c-fan-invite__notice` | Invite a friend: the message after sending |
+| `.c-fan-invite__label` | Invite a friend: the email box's label |
+| `.c-fan-invite__error` | Invite a friend: the message when the address isn't right |
+| `.c-fan-invite__input` | Invite a friend: the email box |
+| `.c-fan-invite__button` | Invite a friend: the Send invitation button |
 | `.c-rich-text` | Rich text: the whole block of text |
 | `.c-rich-text :is(h1, h2, h3, h4, h5, h6)` | Rich text: its headings |
 | `.c-rich-text p` | Rich text: its paragraphs |

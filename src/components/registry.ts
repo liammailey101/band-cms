@@ -41,6 +41,7 @@ import { newsLatestComponent, newsListComponent, newsPostBodyComponent, newsPost
 import { richTextComponent } from "./rich-text";
 import { searchBoxComponent, siteSearchComponent } from "./search";
 import { fanClubComponent } from "./fan-club";
+import { fanInviteComponent, membershipCardComponent, presaleCodesComponent } from "./fan-member-area";
 
 /** A set of Component types, by stored type name. */
 export class ComponentRegistry {
@@ -85,6 +86,9 @@ export const componentRegistry = new ComponentRegistry([
   socialIconsComponent,
   siteSearchComponent,
   fanClubComponent,
+  membershipCardComponent,
+  presaleCodesComponent,
+  fanInviteComponent,
   searchBoxComponent,
   newsListComponent,
   newsLatestComponent,

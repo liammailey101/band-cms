@@ -3,8 +3,10 @@ export type AdminEmail =
   | { kind: "sign-in"; to: string; workspaceName: string; link: string }
   | { kind: "invitation"; to: string; workspaceName: string; invitedByName: string; link: string };
 
-/** Emails band Sites send: a Fan's sign-in (or sign-up) link, from the Artist. */
-export type FanEmail = { kind: "fan-sign-in"; to: string; artistName: string; link: string };
+/** Emails band Sites send, from the Artist: a Fan's sign-in (or sign-up) link, or a Fan's invitation to a friend to join. */
+export type FanEmail =
+  | { kind: "fan-sign-in"; to: string; artistName: string; link: string }
+  | { kind: "fan-invite"; to: string; artistName: string; link: string };
 
 /** Every email the platform sends. */
 export type Email = AdminEmail | FanEmail;

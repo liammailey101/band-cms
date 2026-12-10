@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   check,
   date,
@@ -87,6 +88,8 @@ export const artists = pgTable("artists", {
   contributorsEnabled: boolean("contributors_enabled").notNull().default(false),
   /** Whether a contributor's Drafts need a Staff Approval to go live (the default), or they publish directly. */
   contributorApproval: boolean("contributor_approval").notNull().default(true),
+  /** The member number given to this Artist's newest Fan; the next Fan gets one more. */
+  lastMemberNumber: integer("last_member_number").notNull().default(0),
   createdAt: createdAt(),
 });
 
@@ -733,9 +736,13 @@ export const fans = pgTable(
     newsletterOptIn: boolean("newsletter_opt_in").notNull().default(false),
     newsletterConsentAt: timestamp("newsletter_consent_at", { withTimezone: true }),
     lastSignedInAt: timestamp("last_signed_in_at", { withTimezone: true }),
+    /** Their number in the Artist's Fan club, from 1, shown on the membership card. */
+    memberNumber: integer("member_number").notNull(),
+    /** The Fan whose invitation they joined from, if any. */
+    invitedByFanId: uuid("invited_by_fan_id").references((): AnyPgColumn => fans.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("fans_artist_email").on(t.artistId, t.email)],
+  (t) => [uniqueIndex("fans_artist_email").on(t.artistId, t.email), uniqueIndex("fans_artist_member_number").on(t.artistId, t.memberNumber)],
 );
 
 /**
@@ -771,3 +778,42 @@ export const fanSessions = pgTable("fan_sessions", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: createdAt(),
 });
+
+/** A presale code for an Artist's Fans: shown only to signed-in Fans, on every Site of the Artist, as soon as saved. */
+export const presaleCodes = pgTable(
+  "presale_codes",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    /** What it is for, such as "Belfast Ulster Hall presale". */
+    title: text("title").notNull(),
+    code: text("code").notNull(),
+    details: text("details").notNull().default(""),
+    /** Where to use it, an https address; null for none. */
+    link: text("link"),
+    /** "2026-12-24": the last day Fans see it; null to show it until deleted. */
+    showUntil: date("show_until", { mode: "string" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("presale_codes_artist").on(t.artistId)],
+);
+
+/** A Fan's invitation to a friend, by email: counted to limit sending, and matched when the friend joins. */
+export const fanInvites = pgTable(
+  "fan_invites",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    fanId: uuid("fan_id")
+      .notNull()
+      .references(() => fans.id, { onDelete: "cascade" }),
+    /** The friend's address, normalised. */
+    email: text("email").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("fan_invites_artist_email").on(t.artistId, t.email), index("fan_invites_fan_created").on(t.fanId, t.createdAt)],
+);
