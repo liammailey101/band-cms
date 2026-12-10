@@ -25,8 +25,8 @@ describe("loadPublishedPage", () => {
 
     expect(page?.title).toBe("Home");
     expect(page?.components).toEqual([
-      { type: "rich-text", props: { blocks: [{ type: "paragraph", text: "First" }] }, parent: null, slot: 0 },
-      { type: "rich-text", props: { blocks: [{ type: "paragraph", text: "Second" }] }, parent: null, slot: 0 },
+      { id: expect.any(String), type: "rich-text", props: { blocks: [{ type: "paragraph", text: "First" }] }, parent: null, slot: 0 },
+      { id: expect.any(String), type: "rich-text", props: { blocks: [{ type: "paragraph", text: "Second" }] }, parent: null, slot: 0 },
     ]);
   });
 

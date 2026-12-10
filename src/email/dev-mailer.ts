@@ -32,5 +32,7 @@ function describe(email: Email): { what: string; from: string } {
       return { what: "Fan sign-in link", from: email.artistName };
     case "fan-invite":
       return { what: "Fan club invitation from a friend", from: email.artistName };
+    case "enquiry":
+      return { what: `Enquiry from the ${email.formName} form`, from: email.siteName };
   }
 }

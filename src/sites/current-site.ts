@@ -52,6 +52,7 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined,
       const consent = resolved.isPreview ? "all" : parseConsent((await cookies()).get(CONSENT_COOKIE)?.value);
       const data = await loadPageData(resolved.page, {
         consent,
+        isPreview: resolved.isPreview,
         fan: fan ? { id: fan.id, email: fan.email, memberNumber: fan.memberNumber, joinedAt: fan.joinedAt } : null,
         db,
         artistId: site.artistId,

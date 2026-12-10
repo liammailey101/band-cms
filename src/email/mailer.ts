@@ -1,3 +1,5 @@
+import type { EnquiryAnswer } from "../db/schema";
+
 /** Emails the admin sends: a sign-in link, or an invitation to join a Workspace (which also signs in). */
 export type AdminEmail =
   | { kind: "sign-in"; to: string; workspaceName: string; link: string }
@@ -8,8 +10,23 @@ export type FanEmail =
   | { kind: "fan-sign-in"; to: string; artistName: string; link: string }
   | { kind: "fan-invite"; to: string; artistName: string; link: string };
 
+/**
+ * An enquiry a visitor sent with an enquiry form, to the address the form
+ * names. Replies go to the visitor; `link` opens it in the admin.
+ */
+export type EnquiryEmail = {
+  kind: "enquiry";
+  to: string;
+  replyTo: string;
+  artistName: string;
+  siteName: string;
+  formName: string;
+  answers: EnquiryAnswer[];
+  link: string;
+};
+
 /** Every email the platform sends. */
-export type Email = AdminEmail | FanEmail;
+export type Email = AdminEmail | FanEmail | EnquiryEmail;
 
 /** Sends the platform's emails. Swapped for a real email service when deployed. */
 export type Mailer = { send(email: Email): Promise<void> };

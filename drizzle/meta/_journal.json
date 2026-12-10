@@ -169,6 +169,13 @@
       "when": 1796908866354,
       "tag": "0023_mailing_sign_up_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796909841391,
+      "tag": "0024_enquiries",
+      "breakpoints": true
     }
   ]
 }

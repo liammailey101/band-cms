@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { liveMailingList, SIGN_UP_OUTCOMES, type SignUpOutcome } from "../mailing/mailing-lists";
 import { LEGAL_PATHS } from "../sites/legal-documents";
-import { defineComponent, type ComponentContext } from "./definition";
+import { defineComponent } from "./definition";
 import { FocusOnLoad } from "./focus-on-load";
+import { formReturnPath } from "./return-path";
 
 /**
  * The Mailing list sign-up Component: visitors leave their email address
@@ -32,15 +33,6 @@ const MESSAGES: Record<SignUpOutcome, string> = {
   limited: "That address has been sent several sign-up emails already. Check your inbox, or try again in an hour.",
   unavailable: "Sorry, we couldn't sign you up just now. Please try again later.",
 };
-
-/** The page to come back to, as the visitor saw it (page number and filters), without an earlier outcome. */
-function returnPathOf(context: ComponentContext) {
-  const query = new URLSearchParams(context.query);
-  query.delete("mailing");
-  const page = context.pageNumber > 1 ? `${context.basePath === "/" ? "" : context.basePath}/page/${context.pageNumber}` : context.basePath;
-  const rest = query.toString();
-  return page + (rest ? `?${rest}` : "");
-}
 
 export function MailingListSignUp({ heading, intro, buttonLabel, data }: Props & { data: Data }) {
   if (!data.connected) return null;
@@ -111,7 +103,7 @@ export const mailingListComponent = defineComponent<Props, Data>({
   async load(_props, context) {
     const asked = context.query.get("mailing");
     const outcome = (SIGN_UP_OUTCOMES as readonly string[]).includes(asked ?? "") ? (asked as SignUpOutcome) : null;
-    return { connected: (await liveMailingList(context.db, context.artistId)) !== null, outcome, returnPath: returnPathOf(context) };
+    return { connected: (await liveMailingList(context.db, context.artistId)) !== null, outcome, returnPath: formReturnPath(context, ["mailing"]) };
   },
   classNames: [
     { selector: ".c-mailing-list", description: "Mailing list sign-up: the whole box" },

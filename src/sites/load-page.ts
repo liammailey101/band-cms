@@ -7,7 +7,14 @@ import { componentInstances, pages, type ContentType } from "../db/schema";
  * names that Component's place in the list as `parent`, and which of its
  * slots it sits in; the rest have no parent.
  */
-export type PlacedComponent = { type: string; props: unknown; parent?: number | null; slot?: number };
+export type PlacedComponent = {
+  type: string;
+  props: unknown;
+  parent?: number | null;
+  slot?: number;
+  /** The live Component's own id, kept from one publish to the next; a Draft preview's Components have none. */
+  id?: string;
+};
 export type PublishedPage = {
   title: string;
   seoTitle?: string | null;
@@ -52,7 +59,7 @@ export async function loadPublishedFrame(db: Db, siteId: string): Promise<Publis
 /** A published Page's Components, in order. */
 export async function loadComponents(db: Db, pageId: string): Promise<PlacedComponent[]> {
   return db
-    .select({ type: componentInstances.type, props: componentInstances.props, parent: componentInstances.parentPosition, slot: componentInstances.slot })
+    .select({ id: componentInstances.id, type: componentInstances.type, props: componentInstances.props, parent: componentInstances.parentPosition, slot: componentInstances.slot })
     .from(componentInstances)
     .where(eq(componentInstances.pageId, pageId))
     .orderBy(asc(componentInstances.position));
