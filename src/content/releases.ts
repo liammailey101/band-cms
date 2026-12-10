@@ -93,6 +93,7 @@ export const releaseEditStatus: (row: Pick<ReleaseRow, "publishedAt" | "draft">)
 
 /** Add a Release: a Draft only, until published. */
 export async function createRelease(db: Db, actor: Actor, artistId: string, input: ReleaseDraftInput) {
+  // Checked before reading the form, which looks up the Artist's media; the engine checks again.
   await requireOnArtist(db, actor, artistId, "edit-content");
   const fields = await releaseFieldsFromInput(db, artistId, input);
   return engine.create(db, actor, artistId, fields, { slugTyped: input.slug.trim() !== "" });
@@ -103,6 +104,7 @@ export const editableRelease = engine.editable;
 
 /** Save the form to the Release's Draft. */
 export async function saveReleaseDraft(db: Db, actor: Actor, artistId: string, releaseId: string, input: ReleaseDraftInput) {
+  // As in createRelease: before the media lookup.
   await requireOnArtist(db, actor, artistId, "edit-content");
   await engine.save(db, actor, artistId, releaseId, await releaseFieldsFromInput(db, artistId, input));
 }
@@ -183,8 +185,8 @@ function streamingLinksFromInput(input: Partial<Record<StreamingService, string>
   return links;
 }
 
-/** "Name | https://address" lines. */
-function pairs(text: string, error: "release-buy-links-invalid" | "release-personnel-invalid", field: string, maxLines: number) {
+/** Lines of two parts split at the first "|", such as "Vinyl | https://..." or "Feargal Sharkey | vocals". */
+function splitPairs(text: string, error: "release-buy-links-invalid" | "release-personnel-invalid", field: string, maxLines: number) {
   return linesOf(text, { maxLines, maxLength: 700 }, error, field).map((line) => {
     const split = line.indexOf("|");
     const [left, right] = split < 0 ? [line, ""] : [line.slice(0, split).trim(), line.slice(split + 1).trim()];
@@ -194,14 +196,14 @@ function pairs(text: string, error: "release-buy-links-invalid" | "release-perso
 }
 
 function buyLinksFromText(text: string): ReleaseLink[] {
-  return pairs(text, "release-buy-links-invalid", "buyLinks", 10).map(([label, url]) => {
+  return splitPairs(text, "release-buy-links-invalid", "buyLinks", 10).map(([label, url]) => {
     if (!isLink(url)) throw new WorkspaceError("release-buy-links-invalid", "buyLinks");
     return { label, url };
   });
 }
 
 function personnelFromText(text: string): ReleasePerson[] {
-  return pairs(text, "release-personnel-invalid", "personnel", 100).map(([name, role]) => {
+  return splitPairs(text, "release-personnel-invalid", "personnel", 100).map(([name, role]) => {
     if (role.length > 200) throw new WorkspaceError("release-personnel-invalid", "personnel");
     return { name, role };
   });

@@ -276,7 +276,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await page.close();
   });
 
-  it("reorders tracks with Move down and reads the move out", async () => {
+  it("reorders tracks with Move down, reads the move out and keeps focus on the track", async () => {
     const page = await signedIn.newPage();
     await page.goto(admin(`/midnight-mango${releasePath}`), { waitUntil: "networkidle" });
     const moveDown = page.getByRole("button", { name: "Move down: First" });
@@ -289,6 +289,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
       .toBe("Second");
     expect(await page.locator('input[name="trackTitle"]').evaluateAll((inputs) => inputs.map((i) => (i as HTMLInputElement).value))).toEqual(["Second", "First"]);
     expect(await page.getByRole("status").filter({ hasText: "moved" }).textContent({ timeout: 5000 })).toBe("First moved to position 2 of 2.");
+    // Now last, its Move down is disabled: focus stays on the track, on its Move up (WCAG 2.4.3).
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Move up: First");
     await page.close();
   });
 

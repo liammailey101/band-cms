@@ -7,7 +7,7 @@ import { releases, type ReleaseLink, type ReleasePerson, type ReleaseTrack, type
  * Releases as Sites show them: published Releases of the Site's own Artist,
  * including ones not out yet (shown with their date and pre-save link).
  * "Out" means a release date on or before today, by the UK date
- * (`today` is "2026-12-10", from src/content/dates.ts).
+ * (`today` is a day such as "2026-12-10", from isoSiteDate in src/content/dates.ts).
  */
 
 export type SiteRelease = {

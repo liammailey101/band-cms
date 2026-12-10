@@ -50,10 +50,6 @@ export function listenLink(release: SiteRelease) {
   return release.smartLink ?? STREAMING_SERVICES.map((s) => release.streamingLinks[s]).find(Boolean) ?? null;
 }
 
-/** Where "Pre-save" goes before release day: the pre-save link, else the smart link. */
-export function preSaveLink(release: SiteRelease) {
-  return release.preSaveLink ?? release.smartLink;
-}
 
 function ReleaseDate({ release, upcoming }: { release: SiteRelease; upcoming: boolean }) {
   return (
@@ -64,9 +60,19 @@ function ReleaseDate({ release, upcoming }: { release: SiteRelease; upcoming: bo
   );
 }
 
-/** The main button for a Release: Pre-save before it is out, Listen after. Names the Release for screen reader users. */
-function MainButton({ release, upcoming, className }: { release: SiteRelease; upcoming: boolean; className: string }) {
-  const href = upcoming ? preSaveLink(release) : listenLink(release);
+/**
+ * The main button for a Release: Pre-save (to its pre-save link) before it is
+ * out, Listen after. `href` defaults to the Listen link; the streaming links
+ * pass the smart link only, as they list each service themselves. Names the
+ * Release for screen reader users.
+ */
+function MainButton({ release, upcoming, className, listen = listenLink(release) }: {
+  release: SiteRelease;
+  upcoming: boolean;
+  className: string;
+  listen?: string | null;
+}) {
+  const href = upcoming ? release.preSaveLink : listen;
   if (!href) return null;
   return (
     <a className={`bc-button ${className}`} href={href}>
@@ -339,7 +345,6 @@ export const releaseLatestComponent = defineComponent<LatestProps, ListedRelease
 }
 .c-release-latest__title {
   font-family: var(--bc-font-heading);
-  font-size: 1.75rem;
   font-weight: 700;
 }
 .c-release-latest__meta {
@@ -366,12 +371,12 @@ export function ReleaseLinks({ heading, showServices, showBuyLinks, data }: Link
   const services = STREAMING_SERVICES.filter((s) => data.streamingLinks[s]);
   const listServices = services.length > 0 && (showServices || !data.smartLink);
   const buy = showBuyLinks ? data.buyLinks : [];
-  const main = data.upcoming ? preSaveLink(data) : data.smartLink;
-  if (!main && !listServices && buy.length === 0) return null;
+  const hasMain = data.upcoming ? !!data.preSaveLink : !!data.smartLink;
+  if (!hasMain && !listServices && buy.length === 0) return null;
   return (
-    <section className="c-release-links" aria-label={heading || `Listen to ${data.title}`}>
+    <section className="c-release-links" aria-label={heading ? undefined : `Listen to ${data.title}`}>
       {heading ? <h2 className="c-release-links__heading">{heading}</h2> : null}
-      {main ? <MainButton release={data} upcoming={data.upcoming} className="c-release-links__main" /> : null}
+      <MainButton release={data} upcoming={data.upcoming} listen={data.smartLink} className="c-release-links__main" />
       {listServices ? (
         <ul className="c-release-links__services">
           {services.map((service) => (
@@ -415,7 +420,7 @@ export const releaseLinksComponent = defineComponent<LinksProps, ListedRelease |
   classNames: [
     { selector: ".c-release-links", description: "Streaming links: the whole block" },
     { selector: ".c-release-links__heading", description: "Streaming links: its heading" },
-    { selector: ".c-release-links__main", description: "Streaming links: the Listen (smart link) or Pre-save button" },
+    { selector: ".c-release-links__main", description: "Streaming links: the Listen (smart link) or Pre-save (pre-save link) button" },
     { selector: ".c-release-links__services", description: "Streaming links: the list of services" },
     { selector: ".c-release-links__service", description: "Streaming links: one service's link" },
     { selector: ".c-release-links__service--spotify, .c-release-links__service--bandcamp", description: "Streaming links: one service (also --apple-music, --youtube-music, --amazon-music, --tidal, --deezer, --soundcloud)" },
@@ -570,7 +575,7 @@ type TracklistProps = z.infer<typeof tracklistSchema>;
 export function ReleaseTracklist({ heading, showLyrics, data }: TracklistProps & { data: SiteRelease | null }) {
   if (!data || data.tracks.length === 0) return null;
   return (
-    <section className="c-release-tracklist" aria-label={heading || "Tracklist"}>
+    <section className="c-release-tracklist" aria-label={heading ? undefined : "Tracklist"}>
       {heading ? <h2>{heading}</h2> : null}
       <ol className="c-release-tracklist__tracks">
         {data.tracks.map((track, i) => (
@@ -655,7 +660,7 @@ export function ReleaseStory({ heading, data }: StoryProps & { data: SiteRelease
   if (!data || data.story.length === 0) return null;
   const shift = heading ? 3 : 2;
   return (
-    <section className="c-release-story" aria-label={heading || "The story"}>
+    <section className="c-release-story" aria-label={heading ? undefined : "The story"}>
       {heading ? <h2>{heading}</h2> : null}
       <RichTextBlocks blocks={data.story.map((b) => (b.type === "heading" && b.level < shift ? { ...b, level: shift as 2 | 3 } : b))} />
     </section>
@@ -693,7 +698,7 @@ type CreditsProps = z.infer<typeof creditsSchema>;
 export function ReleaseCredits({ heading, data }: CreditsProps & { data: SiteRelease | null }) {
   if (!data || (data.personnel.length === 0 && !data.credits)) return null;
   return (
-    <section className="c-release-credits" aria-label={heading || "Credits"}>
+    <section className="c-release-credits" aria-label={heading ? undefined : "Credits"}>
       {heading ? <h2>{heading}</h2> : null}
       {data.personnel.length > 0 ? (
         <dl className="c-release-credits__personnel">
