@@ -98,8 +98,8 @@ describe("Fan club", () => {
     expect((await send(other, "/fan-club", { cookie: onTour.cookie })).body).not.toContain("Signed in as");
 
     const fans = await send(adminHost, `${artistPath}/fans`, { cookie });
-    // One row: the same Fan, not a second one (the page's data payload repeats the text, so count table cells).
-    expect(fans.body.match(new RegExp(`<td[^>]*>${fanEmail}</td>`, "g"))).toHaveLength(1);
+    // One row: the same Fan, not a second one (the page's data payload repeats the text, so count the rows' links).
+    expect(fans.body.match(new RegExp(`<a [^>]*>${fanEmail}</a>`, "g"))).toHaveLength(1);
   });
 
   it("makes the same email a separate Fan of another Artist", async () => {
@@ -210,6 +210,36 @@ describe("Fan club", () => {
     expect((await get(main, `/_fans/stories/${photoId}/w640.webp`)).status).toBe(200);
     // Another Artist's Site doesn't serve it.
     expect((await get(other, `/_fans/stories/${photoId}/w640.webp`)).status).toBe(404);
+  });
+
+  it("handles Fans' data requests: the list as CSV, one Fan's data, deleting a Fan, each recorded", async () => {
+    const gone = `gone-${run}@example.com`;
+    const sentLink = await send(main, "/_fans/sign-in", { form: { email: gone, returnPath: "/" }, origin: `http://${main}` });
+    expect(sentLink.status).toBe(303);
+    const link = await latestLinkFor(gone);
+    await send(main, "/_fans/confirm", { form: { token: link.searchParams.get("token")! }, origin: `http://${main}` });
+
+    const csv = await send(adminHost, `${artistPath}/fans/export`, { method: "POST", cookie });
+    expect(csv.status).toBe(200);
+    expect(csv.headers["content-type"]).toContain("text/csv");
+    expect(csv.headers["content-disposition"]).toMatch(/^attachment; filename="fans-\d{4}-\d{2}-\d{2}\.csv"$/);
+    expect(csv.headers["cache-control"]).toBe("no-store");
+    expect(csv.body).toContain(gone);
+    // Downloads are forms: never from another site, never signed out.
+    expect((await send(adminHost, `${artistPath}/fans/export`, { method: "POST", cookie, origin: "https://evil.example" })).status).toBe(403);
+    expect((await send(adminHost, `${artistPath}/fans/export`, { method: "POST" })).headers.location).toBe("/midnight-mango/sign-in");
+
+    const list = await send(adminHost, `${artistPath}/fans`, { cookie });
+    const fanPath = new RegExp(`href="(/midnight-mango/artists/[0-9a-f-]{36}/fans/[0-9a-f-]{36})"[^>]*>${gone}<`).exec(list.body)![1];
+    const json = await send(adminHost, `${fanPath}/export`, { method: "POST", cookie });
+    expect(JSON.parse(json.body).account.email).toBe(gone);
+
+    const deleted = await send(adminHost, `${fanPath}/delete/confirm`, { method: "POST", cookie });
+    expect(deleted.headers.location).toMatch(new RegExp(`^${artistPath}/fans\\?deleted=\\d+$`));
+    const after = await send(adminHost, `${artistPath}/fans`, { cookie });
+    expect(after.body).not.toContain(gone);
+    for (const what of ["Fan list downloaded", "Fan&#x27;s data downloaded", "Fan deleted"]) expect(after.body).toContain(what);
+    expect((await send(adminHost, fanPath, { cookie })).status).toBe(404);
   });
 
   it("shows the Fans list only to Staff who may see Fans", async () => {

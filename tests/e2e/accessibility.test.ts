@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { baseUrl, platformDomain, send } from "./http";
-import { adminHost, signInAs } from "./outbox";
+import { adminHost, latestLinkFor, signInAs } from "./outbox";
 
 /**
  * WCAG 2.2 AA checks (docs/adr/0006-wcag-2-2-aa-for-all-ui.md) of every admin screen and a Site Page,
@@ -46,6 +46,8 @@ let framePath = "";
 let framePreviewUrl = "";
 const inviteeEmail = `a11y-${Date.now().toString(36)}@example.com`;
 let ownerCookie = "";
+const fanEmail = `a11y-fan-${Date.now().toString(36)}@example.com`;
+let fanPath = "";
 
 async function violations(page: Page, url: string) {
   const res = await page.goto(url);
@@ -239,6 +241,12 @@ beforeAll(async () => {
   await addTo("embed", { address: "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", title: "Listen to A11y", size: "compact" });
   await addTo("search-box", { resultsPage: "/search", label: "Search this site" });
   await addTo("site-search", { heading: "Search", pageSize: "10", aboutPage: "/about" });
+  // A Fan of the Undertones, for the Fan screens (deleted again afterwards).
+  const undertonesHost = `undertones.${platformDomain}`;
+  await send(undertonesHost, "/_fans/sign-in", { form: { email: fanEmail, returnPath: "/" }, origin: `http://${undertonesHost}` });
+  await send(undertonesHost, "/_fans/confirm", { form: { token: (await latestLinkFor(fanEmail)).searchParams.get("token")! }, origin: `http://${undertonesHost}` });
+  const fansList = await send(adminHost, `/midnight-mango/artists/${undertonesId}/fans`, { cookie: ownerCookie });
+  fanPath = new RegExp(`href="/midnight-mango(/artists/[0-9a-f-]{36}/fans/[0-9a-f-]{36})"[^>]*>${fanEmail}<`).exec(fansList.body)![1];
   await addTo("fan-club", { heading: "Join the fan club", intro: "Presale codes first.", optInLabel: "Email me news" });
   for (const type of ["membership-card", "presale-codes", "fan-invite", "fan-stories"]) await addTo(type, {});
   // The Site frame's Draft (never published here, so other tests' Sites are unchanged) and its preview.
@@ -293,6 +301,7 @@ afterAll(async () => {
   await send(adminHost, `/midnight-mango/artists/${undertonesId}/profile/save`, { method: "POST", form: {}, cookie: ownerCookie });
   if (memberPath) await send(adminHost, `/midnight-mango${memberPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (pressQuotePath) await send(adminHost, `/midnight-mango${pressQuotePath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
+  if (fanPath) await send(adminHost, `/midnight-mango${fanPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (framePath) await send(adminHost, `/midnight-mango${framePath}/discard`, { method: "POST", cookie: ownerCookie });
   if (inviteeId) {
     await send(adminHost, `/midnight-mango/staff/${inviteeId}/remove`, { method: "POST", cookie: ownerCookie });
@@ -616,6 +625,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Theme", () => `/midnight-mango${sitePath}/theme`, true],
     ["Media library", () => `/midnight-mango/artists/${undertonesId}/media`, true],
     ["Fans", () => `/midnight-mango/artists/${undertonesId}/fans`, true],
+    ["Fan", () => `/midnight-mango${fanPath}`, true],
+    ["Delete Fan", () => `/midnight-mango${fanPath}/delete`, true],
     ["Presale codes", () => `/midnight-mango/artists/${undertonesId}/presale-codes`, true],
     ["Fan stories", () => `/midnight-mango/artists/${undertonesId}/fan-stories`, true],
     ["Add a presale code", () => `/midnight-mango/artists/${undertonesId}/presale-codes/new`, true],

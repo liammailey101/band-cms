@@ -870,3 +870,30 @@ export const fanStoryPhotos = pgTable(
   },
   (t) => [index("fan_story_photos_story").on(t.storyId, t.position)],
 );
+
+/** What a Fan data request was (UK GDPR): the Artist's whole Fan list exported, one Fan's data exported, or one Fan deleted. */
+export const fanDataRequestKind = pgEnum("fan_data_request_kind", ["list-export", "fan-export", "fan-deletion"]);
+export type FanDataRequestKind = (typeof fanDataRequestKind.enumValues)[number];
+
+/**
+ * The record of each Fan data request Staff carried out, kept as evidence of
+ * meeting UK GDPR duties. It names the Fan only by member number, so a
+ * deletion's record holds none of their personal data.
+ */
+export const fanDataRequests = pgTable(
+  "fan_data_requests",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    kind: fanDataRequestKind("kind").notNull(),
+    /** The Fan's member number, for one Fan's export or deletion; null for the whole list. */
+    memberNumber: integer("member_number"),
+    /** How many Fans a list export held. */
+    fanCount: integer("fan_count"),
+    staffId: uuid("staff_id").references(() => staff.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("fan_data_requests_artist_created").on(t.artistId, t.createdAt)],
+);
