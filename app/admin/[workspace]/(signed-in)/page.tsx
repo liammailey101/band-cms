@@ -5,7 +5,7 @@ import { listArtistsWithSites } from "@/admin/artists";
 import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
 import { PageHeader } from "@/admin/components/page-header";
-import { listVisibleArtists, ROLE_NAMES } from "@/admin/permissions";
+import { listVisibleArtists, ROLE_NAMES, roleAllows } from "@/admin/permissions";
 import { adminOrigin, adminPath, requireStaff } from "@/admin/request-context";
 import { SiteList } from "@/admin/site-list";
 import { Badge } from "@/admin/ui/badge";
@@ -65,7 +65,7 @@ export default async function AdminHome({ params, searchParams }: Props) {
                       adminOrigin={origin}
                       sites={artist.sites}
                       pagesHref={
-                        !roleOn || roleOn.get(artist.id) === "designer"
+                        roleAllows(roleOn ? roleOn.get(artist.id) : "owner", "edit-design")
                           ? (siteId) => adminPath(slug, `/sites/${siteId}`)
                           : undefined
                       }

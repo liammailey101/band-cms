@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { cache } from "react";
 import { getDb } from "../db/client";
-import { log, runWithLogContext } from "../observability/log";
+import { log, loggablePath, runWithLogContext } from "../observability/log";
 import { currentRequestId } from "../observability/request-log";
 import { loadPreviewByToken } from "../page-builder/page-builder";
 import { platformDomain } from "../routing/platform-domain";
@@ -28,16 +28,20 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined)
     const db = getDb();
     const site = await resolveSiteByHost(db, host, platformDomain());
     if (!site) {
-      log.info("site.unknown_host", { host, path, durationMs: durationMs() });
+      log.info("site.unknown_host", { host, path: loggablePath(path), durationMs: durationMs() });
       return null;
     }
     return runWithLogContext(
       { workspaceId: site.workspaceId, artistId: site.artistId, siteId: site.id },
       async () => {
         if (segments[0] === PREVIEW_PREFIX) {
-          const page = segments.length === 2 ? await loadPreviewByToken(db, site.id, segments[1]) : null;
-          log.info(page ? "site.preview.served" : "site.preview.refused", { durationMs: durationMs() });
-          return page ? { page, isPreview: true } : null;
+          const preview = segments.length === 2 ? await loadPreviewByToken(db, site.id, segments[1]) : { refused: "unknown" as const };
+          if ("refused" in preview) {
+            log.info("site.preview.refused", { reason: preview.refused, durationMs: durationMs() });
+            return null;
+          }
+          log.info("site.preview.served", { pageId: preview.pageId, durationMs: durationMs() });
+          return { page: preview.page, isPreview: true };
         }
         const page = await loadPublishedPage(db, site.id, path);
         log.info(page ? "site.page.served" : "site.page.not_found", { path, durationMs: durationMs() });

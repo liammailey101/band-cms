@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+
 /**
  * A request the Workspace cannot carry out, such as an Artist with no name, a
  * Site address already in use, or an action the Staff member's role forbids. Also thrown for an Artist that is not in this
@@ -7,7 +9,7 @@
 export class WorkspaceError extends Error {
   constructor(
     readonly code: WorkspaceErrorCode,
-    /** For "settings-invalid": the setting at fault, so the screen can point at it. */
+    /** The form field at fault, so the screen can mark it and move focus there. */
     readonly field?: string,
   ) {
     super(WORKSPACE_ERROR_MESSAGES[code]);
@@ -38,7 +40,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "home-path-fixed": "The home Page always lives at the Site's main address.",
   "component-type-unknown": "That Component is not in the library.",
   "component-not-found": "That Component is no longer on the Page.",
-  "settings-invalid": "Check the highlighted setting and try again.",
+  "settings-invalid": "A Component setting is not valid. Correct it and save again.",
   "seo-too-long": "Search titles must be 70 characters or fewer, and descriptions 300.",
   "nothing-to-publish": "There are no unpublished changes to publish.",
 } as const;
@@ -49,4 +51,13 @@ export function workspaceErrorMessage(code: string | undefined) {
   return code && Object.hasOwn(WORKSPACE_ERROR_MESSAGES, code)
     ? WORKSPACE_ERROR_MESSAGES[code as WorkspaceErrorCode]
     : null;
+}
+
+/**
+ * For admin screens: a refused request (wrong Workspace, no role, no such
+ * thing) shows not-found, whatever the reason; anything else is a real error.
+ */
+export function notFoundOnRefusal(error: unknown): never {
+  if (error instanceof WorkspaceError) notFound();
+  throw error;
 }

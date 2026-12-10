@@ -17,7 +17,7 @@ Code: `src/observability/log.ts` (logger, context, redaction), `src/observabilit
 
 ## Never logged
 
-Email addresses, sign-in or session tokens, cookies, passwords, links or form contents. Fields whose names match `token|password|secret|cookie|authorization|email|link` become `"[redacted]"`, and any email address inside a string becomes `[email]`. Query strings are dropped from logged paths. Log ids, not people.
+Email addresses, sign-in or session tokens, cookies, passwords, links or form contents. Fields whose names match `token|password|secret|cookie|authorization|email|link` become `"[redacted]"`, and any email address inside a string becomes `[email]`. Query strings are dropped from logged paths, and so is the token in a private preview link (`/_preview/[redacted]`). Log ids, not people.
 
 The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the terminal on purpose. It is not part of the structured log, and a real email service replaces it before deployment.
 
@@ -35,11 +35,12 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 |---|---|---|---|
 | `site.page.served` | info | `path`, `durationMs`, Site tags | A Site Page was rendered |
 | `site.page.not_found` | info | `path`, `durationMs`, Site tags | The Site exists but has no published Page at the path |
-| `site.preview.served` | info | `durationMs`, Site tags | A private preview link showed a Page's Draft |
-| `site.preview.refused` | info | `durationMs`, Site tags | A preview link was unknown, expired or for another Site |
+| `site.preview.served` | info | `pageId`, `durationMs`, Site tags | A private preview link showed a Page's Draft |
+| `site.preview.refused` | info | `reason` (`unknown`, `expired`, `other-site`), `durationMs`, Site tags | A preview link showed nothing. `unknown` also covers links ended by publishing or discarding. |
+| `component.render_skipped` | warn | `type`, `position`, `reason` (`type-unknown`, `settings-invalid`), and for invalid settings `setting` and `problem` (the schema's issue code) | A Component on a Page or preview was left out because it is not in the library or its saved settings no longer fit its schema |
 | `site.unknown_host` | info | `host`, `path`, `durationMs` | No Site answers at the host |
-| `admin.form.handled` | info | `method`, `path`, `status`, `durationMs` | An owner form was handled (any outcome; `status` 500 when it threw) |
-| `admin.form.refused` | info | `code` | A form was refused with a `WorkspaceError` code (see `src/admin/workspace-error.ts`) |
+| `admin.form.handled` | info | `method`, `path`, `status`, `durationMs` | A Staff form was handled (any outcome; `status` 500 when it threw) |
+| `admin.form.refused` | info | `code`, `field` (the form field at fault, when known) | A form was refused with a `WorkspaceError` code (see `src/admin/workspace-error.ts`) |
 | `admin.sign_in.send`, `admin.sign_in.confirm`, `admin.sign_out` | info | `method`, `path`, `status`, `durationMs` | Sign-in and sign-out requests |
 | `request.failed` | error | `method`, `path`, `host`, `routePath`, `routeType`, `error`, plus the Workspace, Artist, Site and Staff the request had reached | Any error no handler caught. In the Edge runtime (none used today) only `error.name` is logged. |
 | `error_tracker.failed` | warn | `error` | Sentry itself threw while reporting |
@@ -53,20 +54,20 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `auth.signed_in` | `workspaceSlug`, `staffId` |
 | `auth.sign_in.failed` | `workspaceSlug`, `reason` (`unknown-link`, `link-used-or-expired`) |
 | `auth.signed_out` | `staffId` |
-
-Request context fields (request id, Workspace and so on) are added to domain events too.
-
-Not yet logged, because the features don't exist yet: publishing Content (#10 onwards), and request events for admin page views (admin pages still tag their errors with Workspace and Staff).
 | `artist.created`, `artist.renamed`, `artist.removed` | `workspaceId`, `artistId` |
 | `site.created` | `workspaceId`, `artistId`, `siteId`, `subdomain` |
 | `staff.invited` | `workspaceId`, `staffId`, `roles` (Artist id → role) |
 | `staff.roles_changed` | `workspaceId`, `staffId`, `roles` (Artist id → role, or null when taken away) |
 | `staff.removed` | `workspaceId`, `staffId` |
 | `page.created` | `artistId`, `siteId`, `pageId`, `path` |
-| `page.draft_saved` | `artistId`, `siteId`, `pageId`, `change` (`settings`, `component_added`, `component_changed`, `component_moved`, `component_removed`) |
+| `page.draft_saved` | `artistId`, `siteId`, `pageId`, `change` (`settings`, `component_added`, `component_changed`, `component_moved`, `component_removed`); for Component changes also `componentId` and `type`, and `direction` for moves |
 | `page.published` | `artistId`, `siteId`, `pageId`, `path`, `components` (how many) |
 | `page.draft_discarded` | `artistId`, `siteId`, `pageId` |
 | `page.preview_link_created` | `artistId`, `siteId`, `pageId` |
+
+Request context fields (request id, Workspace and so on) are added to domain events too.
+
+Not yet logged, because the features don't exist yet: publishing Content (#10 onwards), and request events for admin page views (admin pages still tag their errors with Workspace and Staff).
 
 New features add their events here in the same pull request.
 

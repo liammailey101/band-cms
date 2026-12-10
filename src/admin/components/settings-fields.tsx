@@ -9,7 +9,7 @@ type Props = {
   idPrefix: string;
   fields: SettingsField[];
   values: Record<string, string>;
-  /** The field to mark as wrong, with the message to read out. */
+  /** The field to mark as wrong, with the message to read out. It gets focus when the screen loads. */
   invalid?: { field: string; message: string } | null;
 };
 
@@ -24,7 +24,13 @@ export function SettingsFields({ idPrefix, fields, values, invalid }: Props) {
         const id = `${idPrefix}-${field.name}`;
         const isInvalid = invalid?.field === field.name;
         const describedBy = [field.hint ? `${id}-hint` : "", isInvalid ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined;
-        const common = { id, name: field.name, "aria-describedby": describedBy, "aria-invalid": isInvalid || undefined };
+        const common = {
+          id,
+          name: field.name,
+          "aria-describedby": describedBy,
+          "aria-invalid": isInvalid || undefined,
+          autoFocus: isInvalid,
+        };
         const value = values[field.name] ?? "";
 
         if (field.kind === "checkbox") {

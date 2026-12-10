@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
 import { Notice } from "@/admin/components/notice";
@@ -11,7 +10,7 @@ import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Label } from "@/admin/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/admin/ui/native-select";
-import { WorkspaceError, workspaceErrorMessage } from "@/admin/workspace-error";
+import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
 import { componentRegistry } from "@/components/registry";
 import { settingsToForm } from "@/components/settings";
 import { getDb } from "@/db/client";
@@ -46,13 +45,12 @@ export default async function PageBuilder({ params, searchParams }: Props) {
   const { workspace: slug, page: pageId } = await params;
   const query = await searchParams;
   const { staff } = await requireStaff(slug);
-  const page = await editablePage(getDb(), staff, pageId).catch((error: unknown) => {
-    if (error instanceof WorkspaceError) notFound();
-    throw error;
-  });
+  const page = await editablePage(getDb(), staff, pageId).catch(notFoundOnRefusal);
   const { draft } = page;
   const error = workspaceErrorMessage(query.error);
   const errorOnComponent = query.component && draft.components.some((c) => c.id === query.component) ? query.component : null;
+  // A refused Page setting is marked on its field; the banner above sums it up either way.
+  const errorOn = (name: string) => (error && !errorOnComponent && query.field === name ? error : null);
   const notice = (Object.keys(NOTICES) as (keyof typeof NOTICES)[]).find((key) => query[key]);
   const base = adminPath(slug, `/pages/${page.id}`);
   const status = !page.isPublished ? "unpublished" : page.hasDraft ? "changed" : "published";
@@ -65,7 +63,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
       </PageHeader>
 
       {notice ? <Notice className="mb-6">{NOTICES[notice]}</Notice> : null}
-      {error && !errorOnComponent ? <FormError message={error} className="mb-6" /> : null}
+      <FormError message={error} className="mb-6" />
 
       <div className="mb-8 flex flex-wrap items-center gap-3">
         <form method="post" action={`${base}/publish`}>
@@ -91,7 +89,15 @@ export default async function PageBuilder({ params, searchParams }: Props) {
       <div className="grid gap-6">
         <SectionCard title="Page settings">
           <form method="post" action={`${base}/settings`} className="grid gap-4">
-            <Field id="page-title" label="Title" name="title" required maxLength={200} defaultValue={draft.title} />
+            <Field
+              id="page-title"
+              label="Title"
+              name="title"
+              required
+              maxLength={200}
+              defaultValue={draft.title}
+              error={errorOn("title")}
+            />
             {page.isHome ? (
               <>
                 <input type="hidden" name="slug" value="" />
@@ -105,6 +111,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
                 required
                 maxLength={200}
                 defaultValue={draft.path.slice(1)}
+                error={errorOn("slug")}
                 hint="Lower-case letters, numbers and hyphens, such as tour or news/archive."
               />
             )}
@@ -114,6 +121,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
               name="seoTitle"
               maxLength={70}
               defaultValue={draft.seoTitle ?? ""}
+              error={errorOn("seoTitle")}
               hint="Shown in search results and browser tabs. Leave empty to use the title."
             />
             <Field
@@ -122,6 +130,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
               name="seoDescription"
               maxLength={300}
               defaultValue={draft.seoDescription ?? ""}
+              error={errorOn("seoDescription")}
               hint="One or two sentences for search results."
             />
             <Button type="submit" variant="secondary" className="justify-self-start">
@@ -147,7 +156,6 @@ export default async function PageBuilder({ params, searchParams }: Props) {
                 return (
                   <li key={placed.id} id={`c-${placed.id}`} tabIndex={-1}>
                     <SectionCard title={label}>
-                      {errorOnComponent === placed.id ? <FormError message={error} /> : null}
                       {definition ? (
                         <form method="post" action={componentBase} className="grid gap-4">
                           <SettingsFields

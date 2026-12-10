@@ -18,11 +18,17 @@ export function settingsFromForm(definition: ComponentDefinition, form: FormData
   return { ok: false, field: typeof path === "string" ? path : (definition.fields[0]?.name ?? "") };
 }
 
-/** Form values for a Component's saved settings, to fill its settings form. */
+/**
+ * Form values for a Component's saved settings, to fill its settings form.
+ * Settings saved before the Component's schema changed may no longer fit it;
+ * the form then starts from the Component's defaults rather than failing.
+ */
 export function settingsToForm(definition: ComponentDefinition, props: Record<string, unknown>): Record<string, string> {
+  const parsed = definition.schema.safeParse(props);
+  const saved: Record<string, unknown> = parsed.success ? parsed.data : definition.defaults;
   const values: Record<string, string> = {};
   for (const field of definition.fields) {
-    const value = props[field.name];
+    const value = saved[field.name];
     switch (field.kind) {
       case "checkbox":
         if (value === true) values[field.name] = "on";

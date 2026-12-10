@@ -318,6 +318,26 @@ describe("Drafts, preview and publishing", () => {
     expect((await listSitePages(db, designer, site.id)).find((p) => p.id === page.id)?.status).toBe("published");
   });
 
+  it("frees the old address when a never-published Page is given a new one", async () => {
+    const { designer, site, page } = await givenDraftPage();
+    await updatePageSettings(db, designer, page.id, { title: "Gigs", slug: "gigs", seoTitle: "", seoDescription: "" });
+
+    await expect(createPage(db, designer, site.id, { title: "Tour", slug: "tour" })).resolves.toBeDefined();
+  });
+
+  it("refuses, rather than fails, when two Pages race for the same address", async () => {
+    const { designer, site } = await givenSiteWithTeam();
+
+    const results = await Promise.allSettled([
+      createPage(db, designer, site.id, { title: "Gigs", slug: "gigs" }),
+      createPage(db, designer, site.id, { title: "Shows", slug: "gigs" }),
+    ]);
+
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const refused = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+    expect(refused.reason).toMatchObject({ code: "path-taken", field: "slug" });
+  });
+
   it("has nothing to publish when there is no Draft", async () => {
     const { designer, page } = await givenDraftPage();
     await publishPage(db, designer, page.id);
@@ -345,9 +365,21 @@ describe("private preview links", () => {
     const token = await createPreviewLink(db, designer, page.id, { now });
 
     const preview = await loadPreviewByToken(db, site.id, token, { now });
-    expect(preview).toMatchObject({ title: "Tour", components: [{ type: "rich-text" }] });
+    expect(preview).toMatchObject({ pageId: page.id, page: { title: "Tour", components: [{ type: "rich-text" }] } });
     const later = new Date(now.getTime() + PREVIEW_LINK_LIFETIME_MS + 1000);
-    expect(await loadPreviewByToken(db, site.id, token, { now: later })).toBeNull();
+    expect(await loadPreviewByToken(db, site.id, token, { now: later })).toEqual({ refused: "expired" });
+  });
+
+  it("stop working once the Page is published or its changes are discarded", async () => {
+    const { designer, site, page } = await givenDraftPage();
+    const beforePublish = await createPreviewLink(db, designer, page.id);
+    await publishPage(db, designer, page.id);
+    expect(await loadPreviewByToken(db, site.id, beforePublish)).toEqual({ refused: "unknown" });
+
+    await addComponent(db, designer, page.id, "rich-text");
+    const beforeDiscard = await createPreviewLink(db, designer, page.id);
+    await discardDraft(db, designer, page.id);
+    expect(await loadPreviewByToken(db, site.id, beforeDiscard)).toEqual({ refused: "unknown" });
   });
 
   it("only work on the Page's own Site, and not with a made-up token", async () => {
@@ -357,8 +389,8 @@ describe("private preview links", () => {
     const artist = await givenArtist(db, { workspaceId: workspace.id, name: "Ash" });
     const otherSite = await createSite(db, workspace.id, artist.id, { name: "Ash", subdomain: "ash" });
 
-    expect(await loadPreviewByToken(db, otherSite.id, token)).toBeNull();
-    expect(await loadPreviewByToken(db, page.site.id, "made-up")).toBeNull();
+    expect(await loadPreviewByToken(db, otherSite.id, token)).toEqual({ refused: "other-site" });
+    expect(await loadPreviewByToken(db, page.site.id, "made-up")).toEqual({ refused: "unknown" });
   });
 
   it("can only be made by someone who may design the Page", async () => {

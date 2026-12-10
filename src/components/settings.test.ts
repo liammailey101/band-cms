@@ -61,6 +61,15 @@ describe("Component settings from a form", () => {
       align: "left",
     });
   });
+
+  it("starts from the defaults when saved settings no longer fit the schema", () => {
+    const richText = componentRegistry.get("rich-text")!;
+
+    expect(() => settingsToForm(richText, { blocks: "saved by an older version" })).not.toThrow();
+    expect(settingsToForm(richText, { blocks: "saved by an older version" })).toEqual(
+      settingsToForm(richText, richText.defaults),
+    );
+  });
 });
 
 describe("rich text in a form", () => {

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
 import { PageHeader } from "@/admin/components/page-header";
@@ -11,14 +10,14 @@ import { siteAddress } from "@/admin/paths";
 import { adminOrigin, adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
-import { WorkspaceError, workspaceErrorMessage } from "@/admin/workspace-error";
+import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
 import { listSitePages, siteForDesign } from "@/page-builder/page-builder";
 import { platformDomain } from "@/routing/platform-domain";
 
 type Props = {
   params: Promise<{ workspace: string; site: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; field?: string }>;
 };
 
 export const metadata: Metadata = { title: "Pages" };
@@ -26,7 +25,9 @@ export const metadata: Metadata = { title: "Pages" };
 /** A Site's Pages, and a form to create one. Designers of the Site's Artist and owners only. */
 export default async function SitePagesScreen({ params, searchParams }: Props) {
   const { workspace: slug, site: siteId } = await params;
-  const error = workspaceErrorMessage((await searchParams).error);
+  const query = await searchParams;
+  const error = workspaceErrorMessage(query.error);
+  const errorOn = (name: string) => (error && query.field === name ? error : null);
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const site = await siteForDesign(db, staff, siteId).catch(notFoundOnRefusal);
@@ -69,9 +70,10 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
       <SectionCard title="Create a Page" className="mt-10 max-w-xl">
         <form method="post" action={adminPath(slug, `/sites/${site.id}/pages`)} className="grid gap-4">
           <FormError message={error} />
-          <Field id="page-title" label="Title" name="title" required maxLength={200} />
+          <Field id="page-title" label="Title" name="title" required maxLength={200} error={errorOn("title")} />
           <Field
             id="page-slug"
+            error={errorOn("slug")}
             label="Address"
             name="slug"
             required
@@ -85,10 +87,4 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
       </SectionCard>
     </>
   );
-}
-
-/** Someone who may not design this Site sees not-found, whatever the reason. */
-function notFoundOnRefusal(error: unknown): never {
-  if (error instanceof WorkspaceError) notFound();
-  throw error;
 }
