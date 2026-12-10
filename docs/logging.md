@@ -63,9 +63,10 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `auth.sign_in.failed` | `workspaceSlug`, `reason` (`unknown-link`, `link-used-or-expired`) |
 | `auth.signed_out` | `staffId` |
 | `artist.created`, `artist.renamed`, `artist.removed` | `workspaceId`, `artistId` |
-| `artist.exported` | `artistId`, `staffId`, `mediaFiles`, `missingFiles` (media rows whose file was not in storage), `bytes` (archive size). Logged once the whole archive has been written. |
+| `artist.exported` | `artistId`, `staffId`, `mediaFiles`, `missingFiles` (media rows whose file was not in storage; listed in the archive's missing-files.json), `durationMs`. Logged once the whole archive has been sent. |
+| `artist.export.stopped` | `artistId`, `staffId`, `mediaFiles`, `filesWritten`, `durationMs`: the download was closed part way (cancelled by the browser), so the export stopped. Not a fault. |
 | `artist.export.file_missing` (warn) | `artistId`, `mediaId`: a media file listed for the Artist was not in storage, so the export left it out. |
-| `artist.export.failed` (error) | `artistId`, `staffId`, `mediaFiles`, `error`: the archive stopped part way; the download ends early and is not a valid .zip. |
+| `artist.export.failed` (error) | `artistId`, `staffId`, `mediaFiles`, `filesWritten`, `mediaId` (the file being read, or null), `durationMs`, `error`: the archive stopped part way; the download ends early and is not a valid .zip. |
 | `artist.contributor_settings_changed` | `workspaceId`, `artistId`, `enabled` (Artist contributors allowed), `approval` (their Drafts need Approval) |
 | `site.created` | `workspaceId`, `artistId`, `siteId`, `subdomain` |
 | `staff.invited` | `workspaceId`, `staffId`, `roles` (Artist id → role) |

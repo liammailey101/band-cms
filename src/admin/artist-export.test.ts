@@ -82,36 +82,43 @@ describe("exportArtist", () => {
     await expect(exportArtist(db, elsewhere, artist.id, { storage })).rejects.toMatchObject({ code: "artist-not-found" });
   });
 
-  it("streams a large Artist's media one file at a time, and logs what was exported", async () => {
+  it("reads a large Artist's media only as fast as the download takes it, stops when the download is cancelled, and logs it", async () => {
     const owner = await givenStaff(db, { workspaceId, email: "owner@example.com", isOwner: true });
     const artist = await givenArtist(db, { workspaceId, name: "The Undertones" });
     for (let i = 0; i < 12; i++) await uploadMedia(db, owner, artist.id, await photo(`photo ${i}.jpg`), { storage });
 
-    let reading = 0;
-    let mostAtOnce = 0;
-    const watched: MediaStorage = {
-      ...storage,
-      async get(key) {
-        reading += 1;
-        mostAtOnce = Math.max(mostAtOnce, reading);
-        try {
-          return await storage.get(key);
-        } finally {
-          reading -= 1;
-        }
-      },
-    };
+    let reads = 0;
+    const counted: MediaStorage = { ...storage, get: async (key) => ((reads += 1), storage.get(key)) };
     const lines: string[] = [];
     setLogSink((line) => lines.push(line));
     try {
-      const exported = await exportArtist(db, owner, artist.id, { storage: watched });
-      const files = readZip(await streamBytes(exported.stream));
-      expect([...files.keys()].filter((name) => name.startsWith("media/"))).toHaveLength(12);
+      const whole = readZip(await streamBytes((await exportArtist(db, owner, artist.id, { storage: counted })).stream));
+      expect([...whole.keys()].filter((name) => name.startsWith("media/"))).toHaveLength(12);
+      expect(reads).toBe(12);
+
+      reads = 0;
+      const reader = (await exportArtist(db, owner, artist.id, { storage: counted })).stream.getReader();
+      for (let i = 0; i < 30; i++) await reader.read();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const readBeforeCancel = reads;
+      expect(readBeforeCancel).toBeLessThan(12);
+      await reader.cancel();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(reads).toBe(readBeforeCancel);
     } finally {
       setLogSink(null);
     }
-    expect(mostAtOnce).toBe(1);
     const events = lines.map((line) => JSON.parse(line));
-    expect(events).toContainEqual(expect.objectContaining({ event: "artist.exported", artistId: artist.id, staffId: owner.id, mediaFiles: 12 }));
+    expect(events).toContainEqual(expect.objectContaining({ event: "artist.exported", artistId: artist.id, staffId: owner.id, mediaFiles: 12, missingFiles: 0 }));
+    expect(events).toContainEqual(expect.objectContaining({ event: "artist.export.stopped", artistId: artist.id, mediaFiles: 12 }));
+  });
+
+  it("lists media files missing from storage in the archive instead of failing", async () => {
+    const owner = await givenStaff(db, { workspaceId, email: "owner@example.com", isOwner: true });
+    const artist = await givenArtist(db, { workspaceId, name: "The Undertones" });
+    const item = await uploadMedia(db, owner, artist.id, await photo("gone.jpg"), { storage });
+    await storage.deleteFolder(`${artist.id}/${item.id}`);
+    const files = readZip(await streamBytes((await exportArtist(db, owner, artist.id, { storage })).stream));
+    expect(JSON.parse(files.get("missing-files.json")!.toString("utf8"))).toMatchObject({ ids: [item.id] });
   });
 });

@@ -1,6 +1,3 @@
-import { once } from "node:events";
-import { Readable } from "node:stream";
-import { ZipArchive } from "archiver";
 import { and, asc, eq } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { artistProfiles, artists, gigs, lineupMembers, media, newsPosts, photoGalleries, pressQuotes, releases, sites, videoGalleries } from "../db/schema";
@@ -9,12 +6,13 @@ import { log } from "../observability/log";
 import type { Actor } from "./permissions";
 import { isUuid } from "./uuid";
 import { WorkspaceError } from "./workspace-error";
+import { zipStream, type ZipEntry } from "./zip";
 
 /**
  * Full Artist export: everything an Artist takes with it when it leaves its
  * management company. A ZIP archive of every Content type as JSON plus the
- * original of every media file, streamed as it is written so a large Artist
- * neither waits for the whole archive nor holds it in memory. Workspace owners only.
+ * original of every media file, streamed as it is written (src/admin/zip.ts)
+ * so a large Artist neither waits for the whole archive nor holds it in memory. Workspace owners only.
  */
 
 /** Bumped when the archive's layout changes, so an importer can tell versions apart. */
@@ -31,9 +29,10 @@ function withoutInternal<Row extends Record<string, unknown>>(row: Row) {
 
 const asJson = (value: unknown) => JSON.stringify(value, null, 2) + "\n";
 
-/** A file name that unpacks on every system: no path separators or characters Windows refuses. */
+/** A file name that unpacks on every system: no path separators, nothing Windows refuses (characters, reserved names, trailing dots or spaces). */
 function safeName(name: string) {
-  return name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").replace(/^\.+/, "") || "file";
+  const clean = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").replace(/^\.+/, "").replace(/[. ]+$/, "") || "file";
+  return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(clean) ? `_${clean}` : clean;
 }
 
 function slugOf(name: string) {
@@ -55,15 +54,8 @@ content/*.json         Every Content type: news posts, gigs, releases, photo and
 media.json             Every media file's details (title, alt text, size), with "file": where its
                        bytes are in this archive.
 media/<id>/<name>      The original of every media file, as uploaded.
+missing-files.json     Only if some media files could not be found when the archive was made.
 `;
-
-/** Resolves once the archive has written the named entry (earlier entries fire "entry" too). */
-async function entryWritten(archive: ZipArchive, name: string) {
-  for (;;) {
-    const [entry] = (await once(archive, "entry")) as [{ name: string }];
-    if (entry.name === name) return;
-  }
-}
 
 /** The Artist's whole export, ready to stream as a .zip download. */
 export async function exportArtist(db: Db, actor: Actor, artistId: string, options: Options = {}) {
@@ -87,11 +79,7 @@ export async function exportArtist(db: Db, actor: Actor, artistId: string, optio
     db.select().from(pressQuotes).where(eq(pressQuotes.artistId, artist.id)).orderBy(asc(pressQuotes.createdAt)),
     db.select().from(media).where(eq(media.artistId, artist.id)).orderBy(asc(media.createdAt)),
   ]);
-  const files = mediaRows.map((item) => ({ ...withoutInternal(item), file: `media/${item.id}/${safeName(item.filename)}` }));
-
-  const archive = new ZipArchive({ zlib: { level: 6 } });
-  archive.append(README, { name: "README.txt" });
-  archive.append(asJson({ format: FORMAT, name: artist.name, createdAt: artist.createdAt, exportedAt: new Date(), sites: artistSites }), { name: "artist.json" });
+  const files = mediaRows.map((item) => ({ ...withoutInternal(item), id: item.id, file: `media/${item.id}/${safeName(item.filename)}` }));
   const content: [string, unknown][] = [
     ["news-posts", news.map(withoutInternal)],
     ["gigs", gigRows.map(withoutInternal)],
@@ -102,38 +90,49 @@ export async function exportArtist(db: Db, actor: Actor, artistId: string, optio
     ["line-up", lineup.map(withoutInternal)],
     ["press-quotes", press.map(withoutInternal)],
   ];
-  for (const [name, rows] of content) archive.append(asJson(rows), { name: `content/${name}.json` });
-  archive.append(asJson(files), { name: "media.json" });
 
   const storage = options.storage ?? mediaStorage();
   const logFields = { artistId: artist.id, staffId: actor.id, mediaFiles: mediaRows.length };
-  // Media goes in one file at a time: the next is read only once the archive has taken the last,
-  // and the archive takes it only as fast as the download reads, so memory holds one file at most.
-  void (async () => {
-    let missing = 0;
-    for (const item of mediaRows) {
-      const bytes = await storage.get(mediaKeys.original(artist.id, item.id));
-      if (!bytes) {
-        missing += 1;
-        log.warn("artist.export.file_missing", { artistId: artist.id, mediaId: item.id });
-        continue;
+  const started = Date.now();
+  const text = (name: string, value: string): ZipEntry => ({ name, bytes: Buffer.from(value, "utf8") });
+
+  // Pulled by the download: each media file is read only when the reader has taken the one before.
+  async function* entries(): AsyncGenerator<ZipEntry> {
+    let filesWritten = 0;
+    const missing: string[] = [];
+    let current: string | null = null;
+    let done = false;
+    try {
+      yield text("README.txt", README);
+      yield text("artist.json", asJson({ format: FORMAT, name: artist.name, createdAt: artist.createdAt, exportedAt: new Date(), sites: artistSites }));
+      for (const [name, rows] of content) yield text(`content/${name}.json`, asJson(rows));
+      yield text("media.json", asJson(files));
+      for (const item of files) {
+        current = item.id;
+        const bytes = await storage.get(mediaKeys.original(artist.id, item.id));
+        if (!bytes) {
+          missing.push(item.id);
+          log.warn("artist.export.file_missing", { artistId: artist.id, mediaId: item.id });
+          continue;
+        }
+        yield { name: item.file, bytes };
+        filesWritten += 1;
       }
-      // Already compressed (images, video): stored as they are.
-      const name = `media/${item.id}/${safeName(item.filename)}`;
-      const written = entryWritten(archive, name);
-      archive.append(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength), { name, store: true });
-      await written;
+      if (missing.length > 0) yield text("missing-files.json", asJson({ note: "These media files were listed but not found in storage, so they are not in this archive.", ids: missing }));
+      done = true;
+      log.info("artist.exported", { ...logFields, missingFiles: missing.length, durationMs: Date.now() - started });
+    } catch (error) {
+      done = true;
+      log.error("artist.export.failed", error, { ...logFields, filesWritten, mediaId: current, durationMs: Date.now() - started });
+      throw error;
+    } finally {
+      // Cancelled part way: the download was closed, nothing went wrong here.
+      if (!done) log.info("artist.export.stopped", { ...logFields, filesWritten, durationMs: Date.now() - started });
     }
-    await archive.finalize();
-    log.info("artist.exported", { ...logFields, missingFiles: missing, bytes: archive.pointer() });
-  })().catch((error) => {
-    log.error("artist.export.failed", error, logFields);
-    archive.abort();
-    archive.destroy(error instanceof Error ? error : new Error(String(error)));
-  });
+  }
 
   return {
     filename: `${slugOf(artist.name)}-export-${new Date().toISOString().slice(0, 10)}.zip`,
-    stream: Readable.toWeb(archive) as ReadableStream<Uint8Array>,
+    stream: zipStream(entries()),
   };
 }
