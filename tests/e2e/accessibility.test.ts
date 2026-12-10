@@ -197,6 +197,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     }, fieldId);
     expect(field, fieldId).toMatchObject({ invalid: "true" });
     expect(field!.describedBy.split(" ")).toContain(`${fieldId}-error`);
+    // React applies autoFocus while hydrating, after the load event goto waits for.
+    await page.waitForFunction((id) => document.activeElement?.id === id, fieldId, { timeout: 5000 }).catch(() => {});
     expect(await page.evaluate(() => document.activeElement?.id)).toBe(fieldId);
     await page.close();
   });
