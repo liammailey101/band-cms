@@ -18,90 +18,50 @@
 :root {
   --radius: 0.5rem;
   --font-ui: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-heading: "Inter Tight Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --background: #f7f7f5;
-  --foreground: #18181b;
-  --card: #ffffff;
-  --card-foreground: #18181b;
-  --popover: #ffffff;
-  --popover-foreground: #18181b;
-  --primary: #2f5bff;
-  --primary-foreground: #ffffff;
-  --primary-hover: #1e40d6;
-  --secondary: #f1f1ee;
-  --secondary-foreground: #18181b;
-  --muted: #f1f1ee;
-  --muted-foreground: #5f5f66;
-  --accent: #eef2ff;
-  --accent-foreground: #1e40d6;
-  --destructive: #c81e1e;
-  --destructive-foreground: #ffffff;
-  --success: #15803d;
-  --warning: #8a4b00;
-  --warning-surface: #fff4e5;
-  --border: #e7e7e3;
-  --input: #8a8a90;
-  --ring: #2f5bff;
-  --shadow-popover: 0 8px 24px rgb(24 24 27 / 0.08);
+  --font-display: "Inter Tight Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * Each colour is light-dark(light, dark), and color-scheme below picks one.
+ * They sit on the [data-theme] element, not :root, because the build turns
+ * light-dark() into variables that color-scheme sets on that element.
+ */
+[data-theme] {
+  --background: light-dark(#f7f7f5, #111113);
+  --foreground: light-dark(#18181b, #f4f4f5);
+  --card: light-dark(#ffffff, #18181b);
+  --card-foreground: light-dark(#18181b, #f4f4f5);
+  --popover: light-dark(#ffffff, #18181b);
+  --popover-foreground: light-dark(#18181b, #f4f4f5);
+  --primary: light-dark(#2f5bff, #6b8aff);
+  --primary-foreground: light-dark(#ffffff, #0b0b0d);
+  --primary-hover: light-dark(#1e40d6, #8da4ff);
+  --secondary: light-dark(#f1f1ee, #232327);
+  --secondary-foreground: light-dark(#18181b, #f4f4f5);
+  --muted: light-dark(#f1f1ee, #232327);
+  --muted-foreground: light-dark(#5f5f66, #a1a1aa);
+  --accent: light-dark(#eef2ff, #1e2440);
+  --accent-foreground: light-dark(#1e40d6, #a9bbff);
+  --destructive: light-dark(#c81e1e, #f87171);
+  --destructive-foreground: light-dark(#ffffff, #0b0b0d);
+  --success: light-dark(#15803d, #4ade80);
+  --warning: light-dark(#8a4b00, #fbbf24);
+  --warning-surface: light-dark(#fff4e5, #3a2a0f);
+  --border: light-dark(#e7e7e3, #27272a);
+  --input: light-dark(#8a8a90, #71717a);
+  --ring: light-dark(#2f5bff, #6b8aff);
+  --popover-shadow: 0 8px 24px light-dark(rgb(24 24 27 / 0.08), rgb(0 0 0 / 0.4));
+}
+
+/* The browser's choice (the staff menu's Light, Dark or System) sets which half of every light-dark() applies. */
+[data-theme="light"] {
   color-scheme: light;
 }
-
 [data-theme="dark"] {
-  --background: #111113;
-  --foreground: #f4f4f5;
-  --card: #18181b;
-  --card-foreground: #f4f4f5;
-  --popover: #18181b;
-  --popover-foreground: #f4f4f5;
-  --primary: #6b8aff;
-  --primary-foreground: #0b0b0d;
-  --primary-hover: #8da4ff;
-  --secondary: #232327;
-  --secondary-foreground: #f4f4f5;
-  --muted: #232327;
-  --muted-foreground: #a1a1aa;
-  --accent: #1e2440;
-  --accent-foreground: #a9bbff;
-  --destructive: #f87171;
-  --destructive-foreground: #0b0b0d;
-  --success: #4ade80;
-  --warning: #fbbf24;
-  --warning-surface: #3a2a0f;
-  --border: #27272a;
-  --input: #71717a;
-  --ring: #6b8aff;
-  --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.4);
   color-scheme: dark;
 }
-
-@media (prefers-color-scheme: dark) {
-  [data-theme="system"] {
-    --background: #111113;
-    --foreground: #f4f4f5;
-    --card: #18181b;
-    --card-foreground: #f4f4f5;
-    --popover: #18181b;
-    --popover-foreground: #f4f4f5;
-    --primary: #6b8aff;
-    --primary-foreground: #0b0b0d;
-    --primary-hover: #8da4ff;
-    --secondary: #232327;
-    --secondary-foreground: #f4f4f5;
-    --muted: #232327;
-    --muted-foreground: #a1a1aa;
-    --accent: #1e2440;
-    --accent-foreground: #a9bbff;
-    --destructive: #f87171;
-  --destructive-foreground: #0b0b0d;
-    --success: #4ade80;
-    --warning: #fbbf24;
-    --warning-surface: #3a2a0f;
-    --border: #27272a;
-    --input: #71717a;
-    --ring: #6b8aff;
-    --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.4);
-    color-scheme: dark;
-  }
+[data-theme="system"] {
+  color-scheme: light dark;
 }
 
 /* shadcn's dark: classes follow the chosen theme, or the device for "system". */
@@ -145,8 +105,8 @@
   --color-warning: var(--warning);
   --color-warning-surface: var(--warning-surface);
   --font-sans: var(--font-ui);
-  --font-heading: var(--font-heading);
-  --shadow-popover: var(--shadow-popover);
+  --font-heading: var(--font-display);
+  --shadow-popover: var(--popover-shadow);
 }
 
 @layer base {
@@ -159,7 +119,7 @@
   h1,
   h2,
   h3 {
-    font-family: var(--font-heading);
+    font-family: var(--font-display);
     letter-spacing: -0.01em;
   }
   td,

@@ -4,8 +4,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 /**
  * A button that shows and hides a panel below or above it (the Artist
- * switcher, the staff menu). Escape or a click elsewhere closes it, and
- * Escape returns focus to the button.
+ * switcher, the staff menu). Escape, a click elsewhere, tabbing away or
+ * following a link in it closes it; Escape returns focus to the button.
  */
 export function Disclosure({
   label,
@@ -28,6 +28,8 @@ export function Disclosure({
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        // Handled here, so a surrounding modal (the phone sidebar) stays open.
+        event.preventDefault();
         setOpen(false);
         button.current?.focus();
       }
@@ -35,16 +37,27 @@ export function Disclosure({
     const onClick = (event: MouseEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
-    document.addEventListener("keydown", onKey);
+    // Capture phase, so this runs before the sidebar's own Escape listener.
+    document.addEventListener("keydown", onKey, true);
     document.addEventListener("mousedown", onClick);
     return () => {
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("mousedown", onClick);
     };
   }, [open]);
 
   return (
-    <div ref={root} className="relative">
+    <div
+      ref={root}
+      className="relative"
+      onBlur={(event) => {
+        // Tabbing away closes it, as does following a link in it (the shell stays mounted between screens).
+        if (event.relatedTarget && !root.current?.contains(event.relatedTarget as Node)) setOpen(false);
+      }}
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest("a")) setOpen(false);
+      }}
+    >
       <button ref={button} type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className={className}>
         {label}
       </button>

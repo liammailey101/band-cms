@@ -30,5 +30,11 @@ export async function shellContext(db: Db, actor: Actor, slug: string, path: str
     const artistSites = await db.select({ id: sites.id, name: sites.name }).from(sites).where(eq(sites.artistId, chosen.id)).orderBy(asc(sites.name));
     artist = { ...chosen, sites: artistSites, siteId: chosen.id === artistId ? siteId : null };
   }
-  return { artists, artist, approves: artists.some((a) => roleAllows(a.access, "approve-content")) };
+  return {
+    artists,
+    artist,
+    /** Whether the screen is about the Artist (it is in the path), rather than the Artist being the Staff member's only one. */
+    artistInPath: artist !== null && artist.id === artistId,
+    approves: actor.isOwner || artists.some((a) => roleAllows(a.access, "approve-content")),
+  };
 }

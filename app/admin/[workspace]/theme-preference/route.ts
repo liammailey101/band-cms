@@ -13,8 +13,9 @@ export async function POST(request: Request, { params }: Context) {
     const theme = parseThemePreference(String(form.get("theme") ?? ""));
     // Only back to a screen of this Workspace's admin, never anywhere a form could name.
     const back = String(form.get("back") ?? "");
+    const plain = /^[\x21-\x7e]*$/.test(back);
     const home = adminPath(workspaceSlug);
-    const response = seeOther(back === home || back.startsWith(`${home}/`) ? back : home);
+    const response = seeOther(plain && (back === home || back.startsWith(`${home}/`)) ? back : home);
     response.cookies.set(THEME_COOKIE, theme, {
       path: "/",
       httpOnly: true,

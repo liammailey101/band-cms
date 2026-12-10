@@ -53,6 +53,8 @@ type Props = {
   theme: ThemePreference;
   artists: { id: string; name: string; access: ArtistAccess }[];
   artist: NavArtist | null;
+  /** Whether the screen is about the Artist, so the breadcrumb names it. */
+  artistInPath: boolean;
   approves: boolean;
   children: ReactNode;
 };
@@ -63,7 +65,7 @@ type Props = {
  * Content and Workspace, the signed-in Staff member's menu (theme, sign out),
  * and a top bar with where you are.
  */
-export function AdminShell({ slug, path, workspace, staff, theme, artists, artist, approves, children }: Props) {
+export function AdminShell({ slug, path, workspace, staff, theme, artists, artist, artistInPath, approves, children }: Props) {
   const groups = adminNav({ path, slug, isOwner: staff.isOwner, approves, artist });
   const current = groups.flatMap((g) => g.items).find((item) => item.current);
   const site = artist?.sites.find((s) => s.id === artist.siteId) ?? null;
@@ -162,7 +164,7 @@ export function AdminShell({ slug, path, workspace, staff, theme, artists, artis
                   name="theme"
                   value={choice}
                   aria-pressed={theme === choice}
-                  className="h-8 rounded-md text-xs hover:bg-card aria-pressed:bg-card aria-pressed:font-medium aria-pressed:ring-1 aria-pressed:ring-border"
+                  className="h-9 rounded-md text-xs hover:bg-card aria-pressed:bg-card aria-pressed:font-medium aria-pressed:ring-1 aria-pressed:ring-border"
                 >
                   {THEME_NAMES[choice]}
                 </button>
@@ -181,10 +183,10 @@ export function AdminShell({ slug, path, workspace, staff, theme, artists, artis
 
   const crumbs = [
     { label: workspace.name, href: adminPath(slug) },
-    ...(artist ? [{ label: artist.name, href: artistHref(slug, artist) }] : []),
+    ...(artist && artistInPath ? [{ label: artist.name, href: artistHref(slug, artist) }] : []),
     ...(site ? [{ label: site.name, href: adminPath(slug, `/sites/${site.id}`) }] : []),
-    ...(current && current.icon !== "overview" ? [{ label: current.label, href: current.href }] : []),
-  ];
+    ...(current && current.href !== adminPath(slug) ? [{ label: current.label, href: current.href }] : []),
+  ].filter((crumb, i, all) => all.findIndex((other) => other.href === crumb.href) === i);
   const topBar = (
     <nav aria-label="Breadcrumb" className="min-w-0">
       <ol className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">

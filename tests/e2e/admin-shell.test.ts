@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { chromium, type Browser, type BrowserContext } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { baseUrl, platformDomain, send } from "./http";
@@ -53,6 +54,17 @@ describe("admin app shell", () => {
     await page.close();
   });
 
+  it("follows the device's dark setting by default, with no WCAG AA failures", async () => {
+    const dark = await browser.newContext({ colorScheme: "dark" });
+    await dark.addCookies(await context.cookies());
+    const page = await dark.newPage();
+    await page.goto(admin(`/midnight-mango/artists/${undertonesId}/gigs`));
+    await expect(page.evaluate(() => getComputedStyle(document.querySelector("main")!.parentElement!).backgroundColor)).resolves.not.toBe("rgb(247, 247, 245)");
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
+    await dark.close();
+  });
+
   it("remembers a Dark theme chosen in the staff menu, and goes back to System", async () => {
     const page = await (await browser.newContext()).newPage();
     await page.context().addCookies(await context.cookies());
@@ -79,6 +91,12 @@ describe("admin app shell", () => {
     await menu.click();
     await expect(nav.isVisible()).resolves.toBe(true);
     await expect(menu.getAttribute("aria-expanded")).resolves.toBe("true");
+    // A modal over an inert page: Tab stays inside it, and axe finds nothing.
+    await expect(page.getByRole("dialog", { name: "Menu" }).isVisible()).resolves.toBe(true);
+    for (let i = 0; i < 40; i++) await page.keyboard.press("Tab");
+    await expect(page.evaluate(() => !!document.activeElement?.closest("#admin-sidebar"))).resolves.toBe(true);
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
     // No sideways scrolling at 320px (WCAG 1.4.10 Reflow).
     await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBeLessThanOrEqual(320);
     await page.keyboard.press("Escape");

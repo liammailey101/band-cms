@@ -71,7 +71,7 @@ export function adminNav({ path, slug, isOwner, approves, artist }: NavInput): N
   // A Page's builder (/pages/<id>) belongs under its Site's Pages.
   const inPages = path.startsWith(`${base}/pages/`);
   const matches = draft.filter((item) =>
-    item.href === base ? path === base : path === item.href || path.startsWith(`${item.href}/`) || (inPages && item.icon === "pages"),
+    item.href === base ? path === base : path === item.href || path.startsWith(`${item.href}/`) || (inPages && item.label === "Pages"),
   );
   const current = matches.sort((a, b) => b.href.length - a.href.length)[0];
   const groups: NavGroup[] = [];
