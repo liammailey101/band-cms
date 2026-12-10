@@ -586,3 +586,82 @@ export const videoGalleries = pgTable(
     index("video_galleries_artist_date").on(t.artistId, t.date),
   ],
 );
+
+/** A link the Artist wants fans to follow or use, such as its Instagram or a Ko-fi page. */
+export type ArtistLink = { label: string; url: string };
+
+/** Who to contact to book the Artist, for its EPK; "" where not given. */
+export type BookingContact = { name: string; email: string; phone: string };
+
+/**
+ * An Artist's profile (CONTEXT.md: Artist profile): bios, logo, hero images,
+ * genre, links, and the press kit extras an EPK page shows. One per Artist,
+ * shared by all its Sites (ADR 0001). Saved straight to its Sites, with no
+ * Draft: it changes rarely and has no address of its own.
+ */
+export const artistProfiles = pgTable("artist_profiles", {
+  artistId: uuid("artist_id")
+    .primaryKey()
+    .references(() => artists.id, { onDelete: "cascade" }),
+  /** A sentence or two; "" when none. */
+  shortBio: text("short_bio").notNull().default(""),
+  /** Rich text blocks (src/components/rich-text.tsx). */
+  longBio: jsonb("long_bio").$type<unknown[]>().notNull().default([]),
+  genre: text("genre").notNull().default(""),
+  /** A media id (an image); null for none. */
+  logo: uuid("logo").references(() => media.id, { onDelete: "set null" }),
+  /** Media ids of images, in order. */
+  heroImages: jsonb("hero_images").$type<string[]>().notNull().default([]),
+  socialLinks: jsonb("social_links").$type<ArtistLink[]>().notNull().default([]),
+  /** Ways fans can support the Artist, such as Patreon or a merch store. */
+  supporterLinks: jsonb("supporter_links").$type<ArtistLink[]>().notNull().default([]),
+  /** Media ids of images for the press to download, in order. */
+  pressPhotos: jsonb("press_photos").$type<string[]>().notNull().default([]),
+  /** A media id (a file such as a PDF); null for none. */
+  techRider: uuid("tech_rider").references(() => media.id, { onDelete: "set null" }),
+  booking: jsonb("booking").$type<BookingContact>().notNull().default({ name: "", email: "", phone: "" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A person in an Artist's line-up (CONTEXT.md: Line-up member). Content, not a login. */
+export const lineupMembers = pgTable(
+  "lineup_members",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Such as "Vocals" or "Bass, backing vocals"; "" when none. */
+    role: text("role").notNull().default(""),
+    /** A media id (an image); null for none. */
+    photo: uuid("photo").references(() => media.id, { onDelete: "set null" }),
+    /** Plain text, paragraphs separated by blank lines; "" when none. */
+    bio: text("bio").notNull().default(""),
+    /** Former members are kept, for "past members" lists. */
+    current: boolean("current").notNull().default(true),
+    /** Shown in this order, smallest first. */
+    position: integer("position").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("lineup_members_artist_position").on(t.artistId, t.position)],
+);
+
+/** A quote from the press about an Artist (CONTEXT.md: Press quote), for its Sites and EPK. */
+export const pressQuotes = pgTable(
+  "press_quotes",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    outlet: text("outlet").notNull(),
+    quote: text("quote").notNull(),
+    /** The article, an https address; null for none. */
+    link: text("link"),
+    /** "2026-12-10" when published; null when not known. */
+    date: date("date", { mode: "string" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("press_quotes_artist_date").on(t.artistId, t.date)],
+);

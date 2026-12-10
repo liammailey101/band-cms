@@ -23,6 +23,16 @@ import {
 } from "./releases";
 import { photoGalleryComponent, photoGalleryHeaderComponent, photoGalleryListComponent } from "./photo-galleries";
 import { videoGalleryComponent, videoGalleryHeaderComponent, videoGalleryListComponent } from "./video-galleries";
+import {
+  artistBioComponent,
+  artistHeroComponent,
+  artistLinksComponent,
+  bookingContactComponent,
+  lineupGridComponent,
+  pressPhotosComponent,
+  pressQuotesComponent,
+  techRiderComponent,
+} from "./artist";
 import { imageComponent } from "./image";
 import { newsLatestComponent, newsListComponent, newsPostBodyComponent, newsPostCoverComponent, newsPostHeaderComponent } from "./news";
 import { richTextComponent } from "./rich-text";
@@ -83,6 +93,14 @@ export const componentRegistry = new ComponentRegistry([
   videoGalleryComponent,
   videoGalleryListComponent,
   videoGalleryHeaderComponent,
+  artistHeroComponent,
+  artistBioComponent,
+  lineupGridComponent,
+  pressQuotesComponent,
+  artistLinksComponent,
+  pressPhotosComponent,
+  techRiderComponent,
+  bookingContactComponent,
 ]);
 
 /** The media ids a Page's Components refer to through their media settings, to load before rendering. */

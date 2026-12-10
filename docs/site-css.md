@@ -219,6 +219,46 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-video-gallery-header h1` | Video gallery title and date: the title |
 | `.c-video-gallery-header__meta` | Video gallery title and date: its date and video count |
 | `.c-video-gallery-header__description` | Video gallery title and date: the gallery's description |
+| `.c-artist-hero` | Artist hero: the whole banner |
+| `.c-artist-hero__image` | Artist hero: the image |
+| `.c-artist-hero__text` | Artist hero: the name and short bio |
+| `.c-artist-hero h1` | Artist hero: the Artist's name |
+| `.c-artist-hero__bio` | Artist hero: the short bio |
+| `.c-artist-bio` | Artist bio: the whole bio |
+| `.c-artist-bio__heading` | Artist bio: its heading |
+| `.c-artist-bio__logo` | Artist bio: the logo |
+| `.c-artist-bio__genre` | Artist bio: the genre |
+| `.c-artist-bio__short` | Artist bio: the short bio |
+| `.c-artist-bio__long` | Artist bio: the long bio |
+| `.c-lineup-grid` | Line-up: the whole grid |
+| `.c-lineup-grid__heading` | Line-up: its heading |
+| `.c-lineup-grid__items` | Line-up: the members |
+| `.c-lineup-grid__member` | Line-up: one member |
+| `.c-lineup-grid__photo` | Line-up: a member's photo |
+| `.c-lineup-grid__name` | Line-up: a member's name |
+| `.c-lineup-grid__role` | Line-up: a member's role |
+| `.c-lineup-grid__bio` | Line-up: a member's bio |
+| `.c-press-quotes` | Press quotes: the whole list |
+| `.c-press-quotes__heading` | Press quotes: its heading |
+| `.c-press-quotes__items` | Press quotes: the quotes |
+| `.c-press-quotes__item` | Press quotes: one quote with its source |
+| `.c-press-quotes blockquote` | Press quotes: the quote itself |
+| `.c-press-quotes__source` | Press quotes: the outlet (linking to the article) and date |
+| `.c-artist-links` | Artist links: the whole list |
+| `.c-artist-links--social, .c-artist-links--supporter, .c-artist-links--both` | Artist links: which links it shows |
+| `.c-artist-links__heading` | Artist links: its heading |
+| `.c-artist-links__items` | Artist links: the links |
+| `.c-artist-links__link` | Artist links: one link |
+| `.c-press-photos` | Press photos: the whole set |
+| `.c-press-photos__heading` | Press photos: its heading |
+| `.c-press-photos__items` | Press photos: the photos |
+| `.c-press-photos__item` | Press photos: one photo and its download link |
+| `.c-press-photos__download` | Press photos: a download link |
+| `.c-tech-rider` | Tech rider: the paragraph holding the download link |
+| `.c-booking-contact` | Booking contact: the whole block |
+| `.c-booking-contact__heading` | Booking contact: its heading |
+| `.c-booking-contact__contact` | Booking contact: the name, email and phone |
+| `.c-booking-contact__name` | Booking contact: who to contact |
 
 ## Custom CSS
 

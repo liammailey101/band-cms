@@ -21,3 +21,10 @@ export async function mediaPickerOptions(db: Db, actor: Actor, workspaceSlug: st
     },
   };
 }
+
+/** What an image checklist (src/admin/components/image-checklist.tsx) offers: the library's images, newest first, with thumbnails. */
+export async function imageChecklistOptions(db: Db, actor: Actor, workspaceSlug: string, artistId: string) {
+  const libraryPath = adminPath(workspaceSlug, `/artists/${artistId}/media`);
+  const images = await listMedia(db, actor, artistId, { kind: "image" });
+  return images.map((item) => ({ id: item.id, title: item.title, thumbnail: mediaThumbnail(libraryPath, item), needsAltText: needsAltText(item) }));
+}

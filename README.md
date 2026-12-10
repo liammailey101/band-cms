@@ -86,6 +86,10 @@ Editors start a Photo gallery from **Photo galleries** on the admin home, then a
 
 Editors start a Video gallery from **Video galleries** on the admin home, then paste YouTube or Vimeo links (one per line) or tick uploaded videos from the media library, put them in order and give each a title and description. Uploaded videos need captions before the gallery can be published: upload a WebVTT (`.vtt`) file to the media library and choose it for the video. Designers add the **Video gallery** Component (a list or grid of players: YouTube's privacy-enhanced player, Vimeo with Do Not Track, or the browser's own player for uploads; a chosen gallery, or on a **Video gallery layout** the gallery at that address, such as `/videos/{slug}`) and the paged **Video gallery list** with covers, dates and descriptions.
 
+## Artist profile, Line-up and press
+
+Editors fill in the **Profile** (short and long bio, genre, logo, hero images, social and supporter links, and the press kit: press photos, tech rider, booking contact), the **Line-up** (members with role, photo and bio, current or past, put in order by dragging or Move up and Move down) and **Press quotes**. These are live on every Site as soon as they are saved, and their images need alt text first. Designers show them with the **Artist hero**, **Artist bio**, **Line-up**, **Press quotes** and **Artist links** Components; an **EPK** is a Page that adds **Press photos**, **Tech rider** and **Booking contact**.
+
 ## Logs and errors
 
 The server logs one JSON event per line, each tagged with a request id (also returned as `x-request-id`) and the Workspace, Artist and Site involved. Event names, fields and settings (`LOG_LEVEL`, `SLOW_QUERY_MS`, `SENTRY_DSN`) are in `docs/logging.md`. Without `SENTRY_DSN`, errors are only logged and nothing leaves your machine.

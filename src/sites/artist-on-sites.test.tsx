@@ -1,0 +1,131 @@
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import sharp from "sharp";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { useTestDb } from "../../tests/db";
+import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { createSite } from "../admin/artists";
+import type { ComponentContext } from "../components/definition";
+import { loadPageData } from "../components/page-data";
+import { PageView } from "../components/page-view";
+import { saveArtistProfile } from "../content/artist-profile";
+import { addLineupMember } from "../content/lineup";
+import { addPressQuote } from "../content/press";
+import { updateMedia, uploadMedia } from "../media/media";
+import { diskStorage } from "../media/storage";
+import { addComponent, createPage, editablePage, publishPage, updateComponent } from "../page-builder/page-builder";
+import { resolveSitePath } from "./resolve-path";
+
+const db = useTestDb({ beforeEach, afterAll });
+const now = new Date("2026-12-10T12:00:00Z");
+
+async function givenArtistSite() {
+  const workspace = await givenWorkspace(db);
+  const owner = await givenStaff(db, { workspaceId: workspace.id, email: "owner@x.test", isOwner: true });
+  const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
+  const site = { ...(await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones" })), artistId: artist.id };
+  const storage = diskStorage(await mkdtemp(path.join(tmpdir(), "bandcms-epk-")));
+  const png = await sharp({ create: { width: 40, height: 30, channels: 3, background: "#335577" } }).png().toBuffer();
+  const image = async (altText: string) => {
+    const item = await uploadMedia(db, owner, artist.id, new File([new Uint8Array(png)], "p.png", { type: "image/png" }), { storage });
+    await updateMedia(db, owner, artist.id, item.id, { title: altText, altText, decorative: false });
+    return item;
+  };
+  const rider = await uploadMedia(db, owner, artist.id, new File([new TextEncoder().encode("%PDF-1.7 rider")], "rider.pdf", { type: "application/pdf" }), { storage });
+  return { owner, artist, site, image, rider };
+}
+type Owner = Awaited<ReturnType<typeof givenArtistSite>>["owner"];
+
+/** A published Page holding these Components, each with its settings. */
+async function givenPage(owner: Owner, siteId: string, slug: string, components: [string, Record<string, string>][]) {
+  const page = await createPage(db, owner, siteId, { title: slug, slug });
+  for (const [type, settings] of components) {
+    await addComponent(db, owner, page.id, type);
+    const placed = (await editablePage(db, owner, page.id)).draft.components.at(-1)!;
+    const form = new FormData();
+    for (const [name, value] of Object.entries(settings)) form.set(name, value);
+    await updateComponent(db, owner, page.id, placed.id, form);
+  }
+  await publishPage(db, owner, page.id);
+}
+
+async function visit(site: { id: string; artistId: string }, address: string) {
+  const resolved = await resolveSitePath(db, site, address.split("/").filter(Boolean), now);
+  if ("refused" in resolved) throw new Error(`No page at ${address}`);
+  const { basePath, pageNumber, detail, detailPatterns } = resolved;
+  const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(), basePath, pageNumber, detail, detailPatterns };
+  return renderToStaticMarkup(<PageView page={resolved.page} data={await loadPageData(resolved.page, context)} />);
+}
+
+describe("the Artist on Sites", () => {
+  it("builds an EPK page from the bio, Line-up, press quotes, press photos, tech rider and booking contact", async () => {
+    const { owner, artist, site, image, rider } = await givenArtistSite();
+    const [hero, logo, press, feargalPhoto] = [await image("The band live"), await image("The Undertones logo"), await image("Press shot"), await image("Feargal")];
+    await saveArtistProfile(db, owner, artist.id, {
+      shortBio: "Derry punk legends.",
+      longBio: "# Story\n\nFormed in 1975.",
+      genre: "Punk",
+      logo: logo.id,
+      heroImages: [hero.id],
+      socialLinks: "https://www.instagram.com/theundertones",
+      supporterLinks: "Merch | https://shop.example.com",
+      pressPhotos: [press.id],
+      techRider: rider.id,
+      bookingName: "Midnight Mango",
+      bookingEmail: "bookings@example.com",
+      bookingPhone: "+44 (0)28 7126 0000",
+    });
+    await addLineupMember(db, owner, artist.id, { name: "Feargal Sharkey", role: "Vocals", photo: feargalPhoto.id, bio: "Sang.", current: false });
+    await addLineupMember(db, owner, artist.id, { name: "Paul McLoone", role: "Vocals", photo: "", bio: "", current: true });
+    await addPressQuote(db, owner, artist.id, { outlet: "NME", quote: "Perfect pop.", link: "https://nme.example/a", date: "1979-05-01" });
+
+    await givenPage(owner, site.id, "epk", [
+      ["artist-hero", { showName: "on", showShortBio: "on" }],
+      ["artist-bio", { heading: "About", length: "both", showLogo: "on", showGenre: "on" }],
+      ["lineup-grid", { heading: "", which: "all", showPhotos: "on", showBios: "on" }],
+      ["press-quotes", { heading: "Press", limit: "5", showDates: "on" }],
+      ["artist-links", { heading: "", which: "both" }],
+      ["press-photos", { heading: "Press photos" }],
+      ["tech-rider", { label: "" }],
+      ["booking-contact", { heading: "Booking" }],
+    ]);
+    const html = await visit(site, "/epk");
+    expect(html).toContain("<h1>The Undertones</h1>");
+    expect(html).toContain('alt="The band live"');
+    expect(html).toContain('<p class="c-artist-bio__short">Derry punk legends.</p>');
+    // The long bio's heading sits below the Component's own.
+    expect(html).toContain("<h3>Story</h3>");
+    expect(html).toContain('alt="The Undertones logo"');
+    expect(html).toMatch(/Feargal Sharkey[\s\S]*Paul McLoone/);
+    expect(html).toContain('<h2 class="c-lineup-grid__name">Feargal Sharkey</h2>');
+    expect(html).toContain('<blockquote cite="https://nme.example/a"><p>Perfect pop.</p></blockquote>');
+    expect(html).toContain('<a href="https://nme.example/a">NME</a>, <time dateTime="1979-05-01">');
+    expect(html).toContain('<nav class="c-artist-links c-artist-links--both" aria-label="Links">');
+    expect(html).toContain('>Instagram</a>');
+    expect(html).toContain('>Merch</a>');
+    expect(html).toMatch(new RegExp(`<a href="/_media/${press.id}/w\\d+\\.webp" download="" class="c-press-photos__download">Download photo 1`));
+    expect(html).toContain(`<a href="/_media/${rider.id}/original" class="bc-button">Download the tech rider</a>`);
+    expect(html).toContain('<a href="mailto:bookings@example.com">bookings@example.com</a>');
+    expect(html).toContain('<a href="tel:+4402871260000">+44 (0)28 7126 0000</a>');
+  });
+
+  it("shows current or past members only when asked, and nothing for an empty profile", async () => {
+    const { owner, artist, site } = await givenArtistSite();
+    await addLineupMember(db, owner, artist.id, { name: "Feargal Sharkey", role: "", photo: "", bio: "", current: false });
+    await addLineupMember(db, owner, artist.id, { name: "Paul McLoone", role: "", photo: "", bio: "", current: true });
+    await givenPage(owner, site.id, "band", [
+      ["lineup-grid", { heading: "Now", which: "current", showPhotos: "on", showBios: "" }],
+      ["lineup-grid", { heading: "Then", which: "past", showPhotos: "", showBios: "" }],
+      ["artist-bio", { heading: "", length: "long", showLogo: "", showGenre: "" }],
+      ["booking-contact", { heading: "Booking" }],
+      ["tech-rider", { label: "" }],
+    ]);
+    const html = await visit(site, "/band");
+    expect(html).toMatch(/Now<\/h2>[\s\S]*Paul McLoone[\s\S]*Then<\/h2>[\s\S]*Feargal Sharkey/);
+    expect(html).not.toContain("c-artist-bio");
+    expect(html).not.toContain("c-booking-contact");
+    expect(html).not.toContain("c-tech-rider");
+  });
+});
