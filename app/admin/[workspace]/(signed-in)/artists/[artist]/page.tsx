@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { findArtist, workspaceErrorMessage } from "@/admin/artists";
-import { siteAddress } from "@/admin/paths";
+import { findArtist } from "@/admin/artists";
+import { workspaceErrorMessage } from "@/admin/workspace-error";
+import { SiteList } from "@/admin/site-list";
 import { adminOrigin, adminPath, requireOwner } from "@/admin/request-context";
 import { getDb } from "@/db/client";
 import { platformDomain } from "@/routing/platform-domain";
@@ -35,14 +36,7 @@ export default async function ArtistPage({ params, searchParams }: Props) {
 
       <h2>Sites</h2>
       {artist.sites.length > 0 ? (
-        <ul>
-          {artist.sites.map((site) => (
-            <li key={site.id}>
-              {`${site.name}: `}
-              <a href={siteAddress(origin, site.subdomain)}>{siteAddress(origin, site.subdomain)}</a>
-            </li>
-          ))}
-        </ul>
+        <SiteList adminOrigin={origin} sites={artist.sites} />
       ) : (
         <p>No Sites yet.</p>
       )}

@@ -4,12 +4,11 @@ export function adminPath(workspaceSlug: string, subpath = "") {
 }
 
 /**
- * A Site's free platform address, built from the admin's own origin
- * ("https://admin.bandcms.com" → "https://undertones.bandcms.com/") so it
- * keeps the scheme and port the admin is served on.
+ * A Site's free platform address, `<subdomain>.<platformDomain>`, on the same
+ * scheme and port the admin is served on.
  */
-export function siteAddress(adminOrigin: string, subdomain: string) {
+export function siteAddress(adminOrigin: string, subdomain: string, platformDomain: string) {
   const url = new URL(adminOrigin);
-  url.hostname = url.hostname.replace(/^admin\./, `${subdomain}.`);
+  url.hostname = `${subdomain}.${platformDomain}`;
   return url.toString();
 }

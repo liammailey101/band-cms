@@ -10,9 +10,8 @@ import {
   listArtistsWithSites,
   removeArtist,
   renameArtist,
-  WorkspaceError,
-  workspaceErrorMessage,
 } from "./artists";
+import { WorkspaceError, workspaceErrorMessage } from "./workspace-error";
 
 const db = useTestDb({ beforeEach, afterAll });
 

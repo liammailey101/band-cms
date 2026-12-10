@@ -31,7 +31,7 @@ describe("Workspace owner adds Artists and Sites", () => {
   });
 
   it("adds an Artist with two Sites, each live at its own address, then removes it", async () => {
-    const created = await post("/midnight-mango/artists", { name: `E2E Band ${run}` });
+    const created = await post("/midnight-mango/artists", { name: `E2E Artist ${run}` });
     expect(created.status).toBe(303);
     const artistPath = created.headers.location as string;
     expect(artistPath).toMatch(/^\/midnight-mango\/artists\/[0-9a-f-]{36}$/);

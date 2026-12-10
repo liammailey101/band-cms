@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { cache } from "react";
 import { getDb } from "../db/client";
 import { adminPath } from "./paths";
-import { WorkspaceError } from "./artists";
+import { WorkspaceError } from "./workspace-error";
 import { findSignedInStaff, findWorkspaceBySlug } from "./sign-in";
 
 export { adminPath };
@@ -95,14 +95,15 @@ export const requireOwner = cache(async (workspaceSlug: string) => {
  * to sign in when signed out).
  */
 export async function ownerForPost(request: Request, workspaceSlug: string) {
-  if (isCrossSitePost(request)) return { refused: new Response("Forbidden", { status: 403 }) };
+  const forbidden = { refused: new Response("Forbidden", { status: 403 }), owner: null };
+  if (isCrossSitePost(request)) return forbidden;
   const signedIn = await findSignedInStaff(getDb(), {
     workspaceSlug,
     sessionToken: await sessionTokenFromCookie(),
   });
-  if (!signedIn) return { refused: seeOther(adminPath(workspaceSlug, "/sign-in")) };
-  if (!signedIn.staff.isOwner) return { refused: new Response("Forbidden", { status: 403 }) };
-  return { owner: signedIn };
+  if (!signedIn) return { refused: seeOther(adminPath(workspaceSlug, "/sign-in")), owner: null };
+  if (!signedIn.staff.isOwner) return forbidden;
+  return { owner: signedIn, refused: null };
 }
 
 type SignedIn = NonNullable<Awaited<ReturnType<typeof findSignedInStaff>>>;
@@ -126,8 +127,7 @@ export async function handleOwnerForm(
     return seeOther(adminPath(workspaceSlug, await action(owner, form)));
   } catch (error) {
     if (!(error instanceof WorkspaceError)) throw error;
-    const separator = onError.includes("?") ? "&" : "?";
-    return seeOther(adminPath(workspaceSlug, `${onError}${separator}error=${error.code}`));
+    return seeOther(adminPath(workspaceSlug, `${onError}?error=${error.code}`));
   }
 }
 

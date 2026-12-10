@@ -7,11 +7,12 @@ type Context = { params: Promise<{ workspace: string; artist: string }> };
 /** Add a Site to an Artist; it is live at its free address straight away. */
 export async function POST(request: Request, { params }: Context) {
   const { workspace, artist } = await params;
-  return handleOwnerForm(request, workspace, `/artists/${artist}`, async (owner, form) => {
+  const artistPath = `/artists/${encodeURIComponent(artist)}`;
+  return handleOwnerForm(request, workspace, artistPath, async (owner, form) => {
     await createSite(getDb(), owner.workspace.id, artist, {
       name: field(form, "name"),
       subdomain: field(form, "subdomain"),
     });
-    return `/artists/${artist}`;
+    return artistPath;
   });
 }

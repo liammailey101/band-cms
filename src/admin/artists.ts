@@ -1,42 +1,12 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { artists, pages, sites } from "../db/schema";
+import { ADMIN_LABEL } from "../routing/route-request";
+import { WorkspaceError } from "./workspace-error";
 
-/**
- * A request the Workspace cannot carry out, with a message fit to show the
- * Workspace owner. Also thrown for an Artist that is not in this Workspace,
- * so another Workspace's Artists look exactly like ones that do not exist.
- */
-export class WorkspaceError extends Error {
-  constructor(
-    readonly code: WorkspaceErrorCode,
-    message = WORKSPACE_ERROR_MESSAGES[code],
-  ) {
-    super(message);
-  }
-}
-
-/** Every message the admin screens may show for a refused request, by code. */
-export const WORKSPACE_ERROR_MESSAGES = {
-  "artist-not-found": "That Artist is not in this Workspace.",
-  "name-missing": "Give it a name.",
-  "name-too-long": "Names must be 200 characters or fewer.",
-  "address-invalid":
-    "An address can use only letters, numbers and hyphens, must start and end with a letter or number, and must be 63 characters or fewer.",
-  "address-reserved": "That address is reserved for Band CMS itself. Choose another.",
-  "address-taken": "That address is already in use. Choose another.",
-} as const;
-export type WorkspaceErrorCode = keyof typeof WORKSPACE_ERROR_MESSAGES;
-
-/** The message for a code from a query string, or null if it is not one of ours. */
-export function workspaceErrorMessage(code: string | undefined) {
-  return code && Object.hasOwn(WORKSPACE_ERROR_MESSAGES, code)
-    ? WORKSPACE_ERROR_MESSAGES[code as WorkspaceErrorCode]
-    : null;
-}
 
 /** Labels that can never be a Site's free address: they belong to the platform itself. */
-const RESERVED_SUBDOMAINS = new Set(["admin", "www", "api", "app", "mail", "static", "assets"]);
+const RESERVED_SUBDOMAINS = new Set([ADMIN_LABEL, "www", "api", "app", "mail", "static", "assets"]);
 const SUBDOMAIN_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -70,10 +40,23 @@ export async function listArtistsWithSites(db: Db, workspaceId: string): Promise
 }
 
 /** One of the Workspace's Artists with its Sites, or null if the Workspace has no such Artist. */
-export async function findArtist(db: Db, workspaceId: string, artistId: string) {
-  if (!UUID_PATTERN.test(artistId)) return null;
-  const all = await listArtistsWithSites(db, workspaceId);
-  return all.find((a) => a.id === artistId) ?? null;
+export async function findArtist(
+  db: Db,
+  workspaceId: string,
+  artistId: string,
+): Promise<ArtistWithSites | null> {
+  if (!isUuid(artistId)) return null;
+  const [artist] = await db
+    .select({ id: artists.id, name: artists.name })
+    .from(artists)
+    .where(and(eq(artists.id, artistId), eq(artists.workspaceId, workspaceId)));
+  if (!artist) return null;
+  const artistSites = await db
+    .select({ id: sites.id, name: sites.name, subdomain: sites.subdomain })
+    .from(sites)
+    .where(eq(sites.artistId, artist.id))
+    .orderBy(asc(sites.name));
+  return { ...artist, sites: artistSites };
 }
 
 export async function createArtist(db: Db, workspaceId: string, input: { name: string }) {
@@ -94,7 +77,7 @@ export async function renameArtist(
   const updated = await db
     .update(artists)
     .set({ name })
-    .where(ownArtist(workspaceId, artistId))
+    .where(artistInWorkspace(workspaceId, artistId))
     .returning({ id: artists.id });
   if (updated.length === 0) throw notFound();
 }
@@ -103,7 +86,7 @@ export async function renameArtist(
 export async function removeArtist(db: Db, workspaceId: string, artistId: string) {
   const removed = await db
     .delete(artists)
-    .where(ownArtist(workspaceId, artistId))
+    .where(artistInWorkspace(workspaceId, artistId))
     .returning({ id: artists.id });
   if (removed.length === 0) throw notFound();
 }
@@ -126,7 +109,7 @@ export async function createSite(
     const [artist] = await tx
       .select({ id: artists.id })
       .from(artists)
-      .where(ownArtist(workspaceId, artistId));
+      .where(artistInWorkspace(workspaceId, artistId));
     if (!artist) throw notFound();
 
     const [site] = await tx
@@ -141,9 +124,14 @@ export async function createSite(
   });
 }
 
-function ownArtist(workspaceId: string, artistId: string) {
-  if (!UUID_PATTERN.test(artistId)) throw notFound();
+/** Where-clause for one Artist of this Workspace; an id that cannot be one is not found. */
+function artistInWorkspace(workspaceId: string, artistId: string) {
+  if (!isUuid(artistId)) throw notFound();
   return and(eq(artists.id, artistId), eq(artists.workspaceId, workspaceId));
+}
+
+function isUuid(value: string) {
+  return UUID_PATTERN.test(value);
 }
 
 function notFound() {

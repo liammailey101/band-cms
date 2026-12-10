@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
-import { listArtistsWithSites, workspaceErrorMessage } from "@/admin/artists";
-import { siteAddress } from "@/admin/paths";
+import { listArtistsWithSites } from "@/admin/artists";
+import { workspaceErrorMessage } from "@/admin/workspace-error";
+import { SiteList } from "@/admin/site-list";
 import { adminOrigin, adminPath, requireStaff } from "@/admin/request-context";
 import { getDb } from "@/db/client";
 
@@ -35,16 +36,7 @@ export default async function AdminHome({ params, searchParams }: Props) {
               ) : (
                 artist.name
               )}
-              {artist.sites.length > 0 ? (
-                <ul>
-                  {artist.sites.map((site) => (
-                    <li key={site.id}>
-                      {`${site.name}: `}
-                      <a href={siteAddress(origin, site.subdomain)}>{site.subdomain}</a>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
+              {artist.sites.length > 0 ? <SiteList adminOrigin={origin} sites={artist.sites} /> : null}
             </li>
           ))}
         </ul>

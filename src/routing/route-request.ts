@@ -1,5 +1,5 @@
 /** The admin screens answer at this label of the platform domain. */
-const ADMIN_LABEL = "admin";
+export const ADMIN_LABEL = "admin";
 
 /**
  * Which part of the app serves a request. The admin host
