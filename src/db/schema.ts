@@ -1,4 +1,6 @@
+import { sql } from "drizzle-orm";
 import {
+  check,
   integer,
   jsonb,
   pgTable,
@@ -32,12 +34,15 @@ export const staff = pgTable(
     workspaceId: uuid("workspace_id")
       .notNull()
       .references(() => workspaces.id, { onDelete: "cascade" }),
-    /** Always stored lower-case. */
+    /** Always stored lower-case (enforced), so the per-Workspace uniqueness ignores case. */
     email: text("email").notNull(),
     name: text("name").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("staff_workspace_email_unique").on(t.workspaceId, t.email)],
+  (t) => [
+    uniqueIndex("staff_workspace_email_unique").on(t.workspaceId, t.email),
+    check("staff_email_lower_case", sql`${t.email} = lower(${t.email})`),
+  ],
 );
 
 /** An emailed sign-in link. Only a hash of its token is kept. */

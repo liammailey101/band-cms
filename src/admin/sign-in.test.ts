@@ -1,15 +1,15 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
-import { givenStaff, givenWorkspace } from "../../tests/fixtures";
+import type { Mailer, SignInEmail } from "../email/mailer";
+import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import {
   endSession,
   findSignedInStaff,
+  listWorkspaceArtists,
   redeemSignInLink,
   requestSignInLink,
   SESSION_LIFETIME_MS,
   SIGN_IN_LINK_LIFETIME_MS,
-  type Mailer,
-  type SignInEmail,
 } from "./sign-in";
 
 const db = useTestDb({ beforeEach, afterAll });
@@ -201,6 +201,24 @@ describe("Workspace isolation", () => {
     expect(inA?.staff.id).toBe(a.person.id);
     expect(inB?.staff.id).toBe(b.person.id);
     expect(a.person.id).not.toBe(b.person.id);
+  });
+
+  it("shows each Workspace only its own Artists", async () => {
+    const a = await givenOwner("midnight-mango", "freelancer@example.com");
+    const b = await givenOwner("other-mgmt", "freelancer@example.com");
+    await givenArtist(db, { workspaceId: a.workspace.id, name: "The Undertones" });
+    await givenArtist(db, { workspaceId: b.workspace.id, name: "Someone Else" });
+
+    const signedInToB = await findSignedInStaff(db, {
+      workspaceSlug: "other-mgmt",
+      sessionToken: (await redeemSignInLink(db, {
+        workspaceSlug: "other-mgmt",
+        token: await linkTokenFor("other-mgmt", "freelancer@example.com"),
+      }))!.sessionToken,
+    });
+
+    const seen = await listWorkspaceArtists(db, signedInToB!.workspace.id);
+    expect(seen.map((x) => x.name)).toEqual(["Someone Else"]);
   });
 
   it("does not accept one Workspace's session in another Workspace", async () => {

@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { getDb } from "../db/client";
 import { loadPublishedPage } from "./load-page";
-import { platformDomain } from "./platform-domain";
+import { platformDomain } from "../routing/platform-domain";
 import { resolveSiteByHost } from "./resolve-site";
 
 /** The published Page this request asks for, on the Site its host name points at. */

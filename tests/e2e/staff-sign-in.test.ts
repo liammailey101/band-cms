@@ -93,6 +93,15 @@ describe("Staff sign-in", () => {
     expect([303, 307]).toContain(after.status);
   });
 
+  it("refuses sign-in forms posted from another site", async () => {
+    const res = await send(adminHost, "/midnight-mango/sign-in/confirm", {
+      form: { token: "anything" },
+      origin: "https://evil.example",
+    });
+
+    expect(res.status).toBe(403);
+  });
+
   it("does not say whether an address has an account", async () => {
     const res = await send(adminHost, "/midnight-mango/sign-in/send", {
       form: { email: "stranger@example.com" },

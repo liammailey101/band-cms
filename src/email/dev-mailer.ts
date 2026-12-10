@@ -1,6 +1,6 @@
 import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
-import type { Mailer } from "../admin/sign-in";
+import type { Mailer } from "./mailer";
 
 /**
  * Development stand-in for an email service: prints each sign-in link to the

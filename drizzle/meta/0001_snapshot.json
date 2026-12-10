@@ -1,5 +1,5 @@
 {
-  "id": "96ef2dff-ed6f-40c7-b20b-8b242b19efa1",
+  "id": "75147b66-7a01-4356-954f-c80f4f5f553a",
   "prevId": "3677e86c-f243-4289-ad0b-5c346132ee98",
   "version": "7",
   "dialect": "postgresql",
@@ -427,7 +427,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "staff_email_lower_case": {
+          "name": "staff_email_lower_case",
+          "value": "\"staff\".\"email\" = lower(\"staff\".\"email\")"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.staff_sessions": {

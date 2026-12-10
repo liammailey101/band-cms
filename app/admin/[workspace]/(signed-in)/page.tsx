@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { asc, eq } from "drizzle-orm";
 import { adminPath, requireStaff } from "@/admin/request-context";
+import { listWorkspaceArtists } from "@/admin/sign-in";
 import { getDb } from "@/db/client";
-import { artists } from "@/db/schema";
 
 type Props = { params: Promise<{ workspace: string }> };
 
@@ -12,11 +11,7 @@ export const metadata: Metadata = { title: "Admin" };
 export default async function AdminHome({ params }: Props) {
   const { workspace: slug } = await params;
   const { staff, workspace } = await requireStaff(slug);
-  const workspaceArtists = await getDb()
-    .select({ id: artists.id, name: artists.name })
-    .from(artists)
-    .where(eq(artists.workspaceId, workspace.id))
-    .orderBy(asc(artists.name));
+  const workspaceArtists = await listWorkspaceArtists(getDb(), workspace.id);
 
   return (
     <>

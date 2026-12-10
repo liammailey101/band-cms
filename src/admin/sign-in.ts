@@ -1,17 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { signInLinks, staff, staffSessions, workspaces } from "../db/schema";
+import { artists, signInLinks, staff, staffSessions, workspaces } from "../db/schema";
+import type { Mailer } from "../email/mailer";
+import { adminPath } from "./paths";
 
 /** How long an emailed sign-in link works for. */
 export const SIGN_IN_LINK_LIFETIME_MS = 15 * 60 * 1000;
 /** How long Staff stay signed in after using a link. */
 export const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
-
-export type SignInEmail = { to: string; workspaceName: string; link: string };
-
-/** Sends sign-in emails. Swapped for a real email service when deployed. */
-export type Mailer = { send(email: SignInEmail): Promise<void> };
 
 export async function findWorkspaceBySlug(db: Db, slug: string) {
   const [workspace] = await db.select().from(workspaces).where(eq(workspaces.slug, slug));
@@ -44,7 +41,7 @@ export async function requestSignInLink(
     tokenHash: hashToken(token),
     expiresAt: new Date(now.getTime() + SIGN_IN_LINK_LIFETIME_MS),
   });
-  const link = `${input.adminOrigin}/${input.workspaceSlug}/sign-in/verify?token=${token}`;
+  const link = `${input.adminOrigin}${adminPath(input.workspaceSlug, "/sign-in/verify")}?token=${token}`;
   await mailer.send({ to: found.email, workspaceName: found.workspaceName, link });
 }
 
@@ -126,6 +123,15 @@ export async function findSignedInStaff(
 export async function endSession(db: Db, sessionToken: string) {
   if (!sessionToken) return;
   await db.delete(staffSessions).where(eq(staffSessions.tokenHash, hashToken(sessionToken)));
+}
+
+/** The Artists of one Workspace, by name: all an admin screen may list. */
+export async function listWorkspaceArtists(db: Db, workspaceId: string) {
+  return db
+    .select({ id: artists.id, name: artists.name })
+    .from(artists)
+    .where(eq(artists.workspaceId, workspaceId))
+    .orderBy(asc(artists.name));
 }
 
 export function normaliseEmail(email: string) {

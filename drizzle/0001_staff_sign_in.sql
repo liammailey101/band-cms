@@ -13,7 +13,8 @@ CREATE TABLE "staff" (
 	"workspace_id" uuid NOT NULL,
 	"email" text NOT NULL,
 	"name" text NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "staff_email_lower_case" CHECK ("staff"."email" = lower("staff"."email"))
 );
 --> statement-breakpoint
 CREATE TABLE "staff_sessions" (
@@ -27,7 +28,15 @@ CREATE TABLE "staff_sessions" (
 --> statement-breakpoint
 ALTER TABLE "workspaces" ADD COLUMN "slug" text;--> statement-breakpoint
 -- Backfill existing Workspaces from their names ("Midnight Mango" -> "midnight-mango").
-UPDATE "workspaces" SET "slug" = trim(both '-' from regexp_replace(lower("name"), '[^a-z0-9]+', '-', 'g')) || CASE WHEN (SELECT count(*) FROM "workspaces" w2 WHERE lower(w2."name") = lower("workspaces"."name")) > 1 THEN '-' || left("id"::text, 8) ELSE '' END;--> statement-breakpoint
+-- A name with no letters or digits becomes "workspace"; clashing slugs get "-2", "-3"...
+WITH base AS (
+  SELECT "id", coalesce(nullif(trim(both '-' from regexp_replace(lower("name"), '[^a-z0-9]+', '-', 'g')), ''), 'workspace') AS slug
+  FROM "workspaces"
+), numbered AS (
+  SELECT "id", slug, row_number() OVER (PARTITION BY slug ORDER BY "id") AS n FROM base
+)
+UPDATE "workspaces" w SET "slug" = CASE WHEN n.n = 1 THEN n.slug ELSE n.slug || '-' || n.n END
+FROM numbered n WHERE w."id" = n."id";--> statement-breakpoint
 ALTER TABLE "workspaces" ALTER COLUMN "slug" SET NOT NULL;--> statement-breakpoint
 ALTER TABLE "sign_in_links" ADD CONSTRAINT "sign_in_links_staff_id_staff_id_fk" FOREIGN KEY ("staff_id") REFERENCES "public"."staff"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "staff" ADD CONSTRAINT "staff_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

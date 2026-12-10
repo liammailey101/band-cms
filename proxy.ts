@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { internalPath } from "@/routing/route-request";
-import { platformDomain } from "@/sites/platform-domain";
+import { platformDomain } from "@/routing/platform-domain";
 
 /** Sends the admin host to `app/admin` and every Site host to `app/site`. */
 export function proxy(request: NextRequest) {

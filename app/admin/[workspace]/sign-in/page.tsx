@@ -19,7 +19,7 @@ export default async function SignInPage({ params, searchParams }: Props) {
       <h1>{`Sign in to ${workspace.name}`}</h1>
       {sent ? (
         <p role="status">
-          If that address has an account here, a sign-in link is on its way. It works once, for
+          If that address belongs to Staff of this Workspace, a sign-in link is on its way. It works once, for
           15 minutes.
         </p>
       ) : (

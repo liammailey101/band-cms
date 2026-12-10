@@ -1,3 +1,4 @@
+import { normaliseEmail } from "../src/admin/sign-in";
 import type { Db } from "../src/db/client";
 import {
   artists,
@@ -84,14 +85,14 @@ export async function givenStaff(
     .insert(staff)
     .values({
       workspaceId: input.workspaceId,
-      email: input.email.toLowerCase(),
+      email: normaliseEmail(input.email),
       name: input.name ?? "Test Staff",
     })
     .returning();
   return person;
 }
 
-/** An artist added straight to a Workspace, for tests that only need one to exist. */
+/** Insert an Artist in a Workspace for a test, with no Site. */
 export async function givenArtist(db: Db, input: { workspaceId: string; name: string }) {
   const [artist] = await db.insert(artists).values(input).returning();
   return artist;
