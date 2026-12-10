@@ -179,11 +179,12 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-photo-gallery__heading` | Photo gallery: its heading |
 | `.c-photo-gallery__items` | Photo gallery: the photos |
 | `.c-photo-gallery__item` | Photo gallery: one photo, with its caption |
+| `.c-photo-gallery__scroller` | Photo gallery: the carousel's sideways-scrolling region |
 | `.c-photo-gallery__open` | Photo gallery: the link opening a photo larger |
 | `.c-photo-gallery__credit` | Photo gallery: who took a photo |
 | `.c-photo-gallery__lightbox` | Photo gallery: one photo opened larger |
-| `.c-photo-gallery__lightbox-nav` | Photo gallery: the Previous, Next and Close links of the larger view |
-| `.c-photo-gallery__close` | Photo gallery: the Close link of the larger view |
+| `.c-photo-gallery__lightbox-nav` | Photo gallery: the Previous, Next and Close buttons of the larger view |
+| `.c-photo-gallery__close` | Photo gallery: the Close button of the larger view |
 | `.c-photo-gallery-list` | Photo gallery list: the whole list |
 | `.c-photo-gallery-list__heading` | Photo gallery list: its heading |
 | `.c-photo-gallery-list__items` | Photo gallery list: the grid of galleries |

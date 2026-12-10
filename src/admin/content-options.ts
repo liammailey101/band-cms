@@ -1,5 +1,6 @@
 import { desc, eq } from "drizzle-orm";
 import type { Db } from "../db/client";
+import { requireOnArtist, type Actor } from "./permissions";
 import { photoGalleries } from "../db/schema";
 import type { ContentOptions } from "./components/settings-fields";
 
@@ -7,9 +8,9 @@ import type { ContentOptions } from "./components/settings-fields";
  * What content settings offer in the Page builder (src/admin/components/settings-fields.tsx):
  * the Artist's items of each Content type a Component can pick, newest first.
  * Items not yet published are offered too, marked, since they show once published.
- * The caller has already checked the Staff member may design the Artist's Site.
  */
-export async function contentPickerOptions(db: Db, artistId: string): Promise<ContentOptions> {
+export async function contentPickerOptions(db: Db, actor: Actor, artistId: string): Promise<ContentOptions> {
+  await requireOnArtist(db, actor, artistId, "edit-design");
   const galleries = await db
     .select({ id: photoGalleries.id, title: photoGalleries.title, draft: photoGalleries.draft, publishedAt: photoGalleries.publishedAt })
     .from(photoGalleries)

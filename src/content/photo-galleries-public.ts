@@ -52,15 +52,10 @@ export async function liveGalleries(db: Reader, artistId: string, query: { limit
   return { galleries: rows as SiteGallerySummary[], total };
 }
 
-/** The Artist's published gallery with this URL name, if any. */
-export async function liveGallery(db: Reader, artistId: string, slug: string): Promise<SitePhotoGallery | null> {
-  const [row] = await db.select(columns).from(photoGalleries).where(and(live(artistId), eq(photoGalleries.slug, slug)));
-  return row ?? null;
-}
-
-/** The Artist's published gallery with this id, if any: for a gallery chosen in a Component's settings. */
-export async function liveGalleryById(db: Reader, artistId: string, id: string): Promise<SitePhotoGallery | null> {
-  const [row] = await db.select(columns).from(photoGalleries).where(and(live(artistId), eq(photoGalleries.id, id)));
+/** The Artist's published gallery with this URL name (at its address) or id (chosen in a Component's settings), if any. */
+export async function liveGallery(db: Reader, artistId: string, by: { slug: string } | { id: string }): Promise<SitePhotoGallery | null> {
+  const which = "slug" in by ? eq(photoGalleries.slug, by.slug) : eq(photoGalleries.id, by.id);
+  const [row] = await db.select(columns).from(photoGalleries).where(and(live(artistId), which));
   return row ?? null;
 }
 

@@ -76,10 +76,10 @@ describe("Photo galleries", () => {
       { media: one.id, caption: "", credit: "" },
       { media: three.id, caption: "", credit: "" },
     ]);
-    expect(await liveGallery(db, artist.id, "belfast-1979")).toBeNull();
+    expect(await liveGallery(db, artist.id, { slug: "belfast-1979" })).toBeNull();
 
     await publishPhotoGallery(db, editor, artist.id, gallery.id);
-    expect((await liveGallery(db, artist.id, "belfast-1979"))?.photos.map((p) => p.media)).toEqual([two.id, one.id, three.id]);
+    expect((await liveGallery(db, artist.id, { slug: "belfast-1979" }))?.photos.map((p) => p.media)).toEqual([two.id, one.id, three.id]);
     expect((await listPhotoGalleries(db, editor, artist.id))[0]).toMatchObject({ photoCount: 3, editStatus: "published" });
     expect((await mediaWithUsage(db, editor, artist.id, one.id)).content).toEqual([{ section: "photo-galleries", id: gallery.id, title: "Belfast, 1979" }]);
   });

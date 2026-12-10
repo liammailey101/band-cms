@@ -53,7 +53,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
   const { draft } = page;
   const [media, content] = await Promise.all([
     mediaPickerOptions(getDb(), staff, slug, page.site.artistId, mediaIdsOf(draft)),
-    contentPickerOptions(getDb(), page.site.artistId),
+    contentPickerOptions(getDb(), staff, page.site.artistId),
   ]);
   const error = workspaceErrorMessage(query.error);
   const errorOnComponent = query.component && draft.components.some((c) => c.id === query.component) ? query.component : null;

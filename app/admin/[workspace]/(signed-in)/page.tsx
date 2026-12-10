@@ -71,7 +71,7 @@ export default async function AdminHome({ params, searchParams }: Props) {
                           Releases<span className="sr-only">{` of ${artist.name}`}</span>
                         </Link>
                         <Link href={adminPath(slug, `/artists/${artist.id}/photo-galleries`)} className="text-sm text-primary underline underline-offset-4">
-                          Photos<span className="sr-only">{` of ${artist.name}`}</span>
+                          Photo galleries<span className="sr-only">{` of ${artist.name}`}</span>
                         </Link>
                       </>
                     ) : null}

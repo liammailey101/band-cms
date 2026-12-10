@@ -285,16 +285,26 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await page.close();
   });
 
-  it("Site preview of the Photo gallery layout, lightbox open", async () => {
+  it("Site preview of the Photo gallery layout, with its lightbox open and closed by Escape", async () => {
     const page = await signedOut.newPage();
     expect(await violations(page, galleryLayoutPreviewUrl)).toEqual([]);
-    await page.locator(".c-photo-gallery__open").first().click();
-    expect(await page.locator(".c-photo-gallery__lightbox:target").isVisible()).toBe(true);
+    const thumbnail = page.locator(".c-photo-gallery__open").first();
+    const lightbox = page.locator("dialog.c-photo-gallery__lightbox");
+    // Clicked before hydration the link opens the image itself; try until the dialog opens.
+    await expect
+      .poll(async () => {
+        if (!page.url().startsWith(galleryLayoutPreviewUrl)) await page.goto(galleryLayoutPreviewUrl);
+        await thumbnail.click({ timeout: 2000 }).catch(() => {});
+        return lightbox.evaluate((d) => (d as HTMLDialogElement).open).catch(() => false);
+      }, { timeout: 15000 })
+      .toBe(true);
     const opened = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
     expect(opened.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
-    // Close goes back to the photo it opened from.
-    await page.locator(".c-photo-gallery__lightbox:target .c-photo-gallery__close").click();
-    expect(await page.locator(".c-photo-gallery__lightbox:target").count()).toBe(0);
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Close");
+    // Escape closes it and focus goes back to the photo it opened from.
+    await page.keyboard.press("Escape");
+    expect(await lightbox.evaluate((d) => (d as HTMLDialogElement).open)).toBe(false);
+    expect(await page.evaluate(() => document.activeElement?.classList.contains("c-photo-gallery__open"))).toBe(true);
     await page.close();
   });
 

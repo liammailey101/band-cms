@@ -80,7 +80,7 @@ Editors add Releases from **Releases** on the admin home: title, kind, release d
 
 ## Photo galleries
 
-Editors start a Photo gallery from **Photos** on the admin home, then add photos from the media library, put them in order (drag, or Move up and Move down) and give each a caption and credit. Every photo needs alt text before the gallery can be published. Designers add the **Photo gallery** Component (grid, masonry or carousel, with a lightbox that needs no JavaScript; it shows a chosen gallery, or on a **Photo gallery layout** the gallery at that address, such as `/photos/{slug}`) and the paged **Photo gallery list** with covers and photo counts.
+Editors start a Photo gallery from **Photos** on the admin home, then add photos from the media library, put them in order (drag, or Move up and Move down) and give each a caption and credit. Every photo needs alt text before the gallery can be published. Designers add the **Photo gallery** Component (grid, masonry or carousel, with a lightbox: each thumbnail links to its large image, and with JavaScript opens it in a modal dialog; it shows a chosen gallery, or on a **Photo gallery layout** the gallery at that address, such as `/photos/{slug}`) and the paged **Photo gallery list** with covers and photo counts.
 
 ## Logs and errors
 

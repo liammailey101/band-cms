@@ -88,7 +88,6 @@ export function PhotoListEditor({ idPrefix, photos, error }: Props) {
                   <Input
                     id={`${id}-caption`}
                     name="photoCaption"
-                    data-control="caption"
                     value={row.caption}
                     maxLength={300}
                     onChange={(event) => update(index, { caption: event.target.value })}

@@ -20,9 +20,9 @@ export type SettingsField = {
   /** Picks an item of the Artist's media library; the setting holds its id, or "" for none. */
   | { kind: "media"; accept: MediaKind }
   /**
-   * Picks a published item of the Artist's Content, such as one Photo gallery;
-   * the setting holds its id, or "" for `emptyLabel` (such as the item a Detail
-   * layout is showing).
+   * Picks an item of the Artist's Content, such as one Photo gallery (Sites
+   * show it once it is published); the setting holds its id, or "" for
+   * `emptyLabel` (such as the item a Detail layout is showing).
    */
   | { kind: "content"; contentType: ContentType; emptyLabel: string }
 );

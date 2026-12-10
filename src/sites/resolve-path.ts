@@ -57,7 +57,7 @@ const DETAIL_ITEMS: Record<ContentType, {
   },
   "photo-gallery": {
     async find(db, artistId, match) {
-      const gallery = await liveGallery(db, artistId, match.slug);
+      const gallery = await liveGallery(db, artistId, { slug: match.slug });
       if (!gallery || !matchFitsDate(match, middayOf(gallery.date))) return null;
       return { detail: { type: "photo-gallery", gallery }, id: gallery.id, title: gallery.title, description: null };
     },

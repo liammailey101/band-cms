@@ -83,16 +83,15 @@ describe("photo galleries on Sites", () => {
     expect(grid).toContain("c-photo-gallery--grid");
     expect(grid).toContain('alt="Crowd shot 1"');
     expect(grid).toContain("<figcaption>On stage<span class=\"c-photo-gallery__credit\">Photo: Jane Doe</span></figcaption>");
-    expect(grid).toContain(`href="#g-${gallery.id}-view-2"`);
-    expect(grid).toContain(`id="g-${gallery.id}-view-2" class="c-photo-gallery__lightbox" aria-label="Photo 2 of 3"`);
-    expect(grid).toContain(`<a href="#g-${gallery.id}-photo-2" class="c-photo-gallery__close">`);
+    expect(grid).toMatch(new RegExp(`<a href="/_media/${photos[1]}/w\\d+\\.webp" data-photo="1" class="c-photo-gallery__open">`));
+    expect(grid).toContain('<dialog class="c-photo-gallery__lightbox"');
 
     const masonry = (await visit(site, "/masonry")).html;
     expect(masonry).toContain("c-photo-gallery--masonry");
     expect(masonry).not.toContain("c-photo-gallery__lightbox");
 
     const carousel = (await visit(site, "/carousel")).html;
-    expect(carousel).toContain('tabindex="0" role="region" aria-label="Belfast, scroll sideways for more"');
+    expect(carousel).toContain('<div class="c-photo-gallery__scroller" tabindex="0" role="region" aria-label="Belfast, scroll sideways for more"><ul class="c-photo-gallery__items">');
     expect(carousel).not.toContain("<figcaption>");
   });
 
@@ -119,7 +118,7 @@ describe("photo galleries on Sites", () => {
     expect(shown.html).toContain('alt="Crowd shot 1"');
   });
 
-  it("keep galleries of 150 photos quick: thumbnails past the first few and every larger view load only when needed", async () => {
+  it("keep galleries of 150 photos quick: thumbnails past the first few load only when scrolled to, larger views only when opened", async () => {
     const { owner, artist, site } = await givenArtistSite();
     const [photo] = await givenPhotos(owner, artist.id, 1);
     const many = await givenPhotos(owner, artist.id, 149);
@@ -131,8 +130,8 @@ describe("photo galleries on Sites", () => {
     expect(Date.now() - started).toBeLessThan(2000);
     const thumbnails = html.split('class="c-photo-gallery__open"').length - 1;
     expect(thumbnails).toBe(150);
-    const lazy = html.match(/loading="lazy"/g)?.length ?? 0;
-    // 146 thumbnails after the first 4, plus all 150 larger views.
-    expect(lazy).toBe(146 + 150);
+    expect(html.match(/loading="lazy"/g)?.length).toBe(146);
+    // The lightbox renders no photo until one is opened.
+    expect(html.match(/<img /g)?.length).toBe(150);
   }, 120_000);
 });

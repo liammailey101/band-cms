@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { formatSiteDay, middayOf } from "../content/dates";
-import { liveGalleries, liveGalleryById, type SitePhotoGallery } from "../content/photo-galleries-public";
+import { liveGalleries, liveGallery, type SitePhotoGallery } from "../content/photo-galleries-public";
 import { fillUrlPattern } from "../content/url-pattern";
-import { isUuid } from "../admin/uuid";
 import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
+import { GalleryLightbox } from "./gallery-lightbox";
 import { resolveMedia, type ResolvedMedia } from "./media";
 import { Pager, pageWindow, type PagedData } from "./paging";
 
@@ -14,11 +14,10 @@ import { Pager, pageWindow, type PagedData } from "./paging";
  * carousel, with a lightbox), the paged list of galleries, and the header of
  * the Photo gallery Detail layout.
  *
- * The lightbox needs no JavaScript: each photo links to its own large view
- * (`#<gallery>-photo-<n>`), shown by the `:target` rule, with Previous, Next
- * and Close links. Large views load only when opened, and thumbnails past the
- * first few only as they scroll into view, so galleries of hundreds of photos
- * stay quick.
+ * Each thumbnail links to its large image; with JavaScript the link opens
+ * the lightbox (src/components/gallery-lightbox.tsx), a modal dialog that
+ * loads only the photo on show. Thumbnails past the first few load as they
+ * scroll into view, so galleries of hundreds of photos stay quick.
  */
 
 function photoCount(n: number) {
@@ -67,76 +66,63 @@ function Caption({ photo }: { photo: ShownPhoto }) {
 /** A photo gallery: its photos in order as a grid, masonry or carousel, each opening larger in a lightbox. */
 export function PhotoGallery({ heading, layout, lightbox, showCaptions, data }: GalleryProps & { data: GalleryData }) {
   if (!data || data.photos.length === 0) return null;
-  const anchor = (i: number) => `g-${data.id}-photo-${i + 1}`;
-  const view = (i: number) => `g-${data.id}-view-${i + 1}`;
   const total = data.photos.length;
   const label = heading || `${data.title}: photos`;
+  const list = (
+    <ul className="c-photo-gallery__items">
+      {data.photos.map((photo, i) => {
+        const img = (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={photo.image.src}
+            srcSet={photo.image.srcSet}
+            sizes={THUMB_SIZES[layout]}
+            alt={photo.image.alt ?? ""}
+            width={photo.image.width ?? undefined}
+            height={photo.image.height ?? undefined}
+            loading={i < EAGER_PHOTOS ? undefined : "lazy"}
+            decoding="async"
+          />
+        );
+        return (
+          <li key={i} className="c-photo-gallery__item">
+            <figure>
+              {lightbox ? (
+                <a href={photo.image.src} data-photo={i} className="c-photo-gallery__open">
+                  {img}
+                  <span className="bc-visually-hidden">{`Open photo ${i + 1} of ${total} larger`}</span>
+                </a>
+              ) : (
+                img
+              )}
+              {showCaptions ? <Caption photo={photo} /> : null}
+            </figure>
+          </li>
+        );
+      })}
+    </ul>
+  );
+  // A carousel scrolls sideways: its region can take focus, so keyboard users can scroll it too.
+  const shown = layout === "carousel" ? (
+    <div className="c-photo-gallery__scroller" tabIndex={0} role="region" aria-label={`${label}, scroll sideways for more`}>
+      {list}
+    </div>
+  ) : (
+    list
+  );
   return (
     <section className={`c-photo-gallery c-photo-gallery--${layout}`} aria-label={heading ? undefined : label}>
       {heading ? <h2 className="c-photo-gallery__heading">{heading}</h2> : null}
-      <ul
-        className="c-photo-gallery__items"
-        {...(layout === "carousel" ? { tabIndex: 0, role: "region", "aria-label": `${label}, scroll sideways for more` } : {})}
-      >
-        {data.photos.map((photo, i) => {
-          const img = (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={photo.image.src}
-              srcSet={photo.image.srcSet}
-              sizes={THUMB_SIZES[layout]}
-              alt={photo.image.alt ?? ""}
-              width={photo.image.width ?? undefined}
-              height={photo.image.height ?? undefined}
-              loading={i < EAGER_PHOTOS ? undefined : "lazy"}
-              decoding="async"
-            />
-          );
-          return (
-            <li key={i} className="c-photo-gallery__item" id={lightbox ? anchor(i) : undefined}>
-              <figure>
-                {lightbox ? (
-                  <a href={`#${view(i)}`} className="c-photo-gallery__open">
-                    {img}
-                    <span className="bc-visually-hidden">{`Open photo ${i + 1} of ${total} larger`}</span>
-                  </a>
-                ) : (
-                  img
-                )}
-                {showCaptions ? <Caption photo={photo} /> : null}
-              </figure>
-            </li>
-          );
-        })}
-      </ul>
-      {lightbox
-        ? data.photos.map((photo, i) => (
-            <section key={i} id={view(i)} className="c-photo-gallery__lightbox" aria-label={`Photo ${i + 1} of ${total}`}>
-              <figure>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={photo.image.src}
-                  srcSet={photo.image.srcSet}
-                  sizes="100vw"
-                  alt={photo.image.alt ?? ""}
-                  width={photo.image.width ?? undefined}
-                  height={photo.image.height ?? undefined}
-                  loading="lazy"
-                  decoding="async"
-                />
-                <Caption photo={photo} />
-              </figure>
-              <nav className="c-photo-gallery__lightbox-nav" aria-label={`Photo ${i + 1} of ${total}`}>
-                {i > 0 ? <a href={`#${view(i - 1)}`}>Previous<span className="bc-visually-hidden"> photo</span></a> : null}
-                <span>{`${i + 1} / ${total}`}</span>
-                {i < total - 1 ? <a href={`#${view(i + 1)}`}>Next<span className="bc-visually-hidden"> photo</span></a> : null}
-                <a href={`#${anchor(i)}`} className="c-photo-gallery__close">
-                  Close<span className="bc-visually-hidden"> the larger photo</span>
-                </a>
-              </nav>
-            </section>
-          ))
-        : null}
+      {lightbox ? (
+        <GalleryLightbox
+          showCaptions={showCaptions}
+          photos={data.photos.map((p) => ({ ...p.image, alt: p.image.alt ?? "", caption: p.caption, credit: p.credit }))}
+        >
+          {shown}
+        </GalleryLightbox>
+      ) : (
+        shown
+      )}
     </section>
   );
 }
@@ -156,7 +142,7 @@ export const photoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
       kind: "select",
       options: [
         { value: "grid", label: "Grid: square thumbnails" },
-        { value: "masonry", label: "Masonry: columns, each photo its own shape" },
+        { value: "masonry", label: "Masonry: columns, each photo its own shape (in order down each column)" },
         { value: "carousel", label: "Carousel: one row, scrolled sideways" },
       ],
     },
@@ -164,11 +150,7 @@ export const photoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
     { name: "showCaptions", label: "Show captions and credits", kind: "checkbox" },
   ],
   async load({ gallery }, context) {
-    const found: SitePhotoGallery | null = gallery
-      ? isUuid(gallery)
-        ? await liveGalleryById(context.db, context.artistId, gallery)
-        : null
-      : shownGallery(context);
+    const found: SitePhotoGallery | null = gallery ? await liveGallery(context.db, context.artistId, { id: gallery }) : shownGallery(context);
     if (!found) return null;
     const media = await loadArtistMedia(context.db, context.artistId, found.photos.map((p) => p.media));
     const photos = found.photos.flatMap((photo) => {
@@ -184,11 +166,12 @@ export const photoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
     { selector: ".c-photo-gallery__heading", description: "Photo gallery: its heading" },
     { selector: ".c-photo-gallery__items", description: "Photo gallery: the photos" },
     { selector: ".c-photo-gallery__item", description: "Photo gallery: one photo, with its caption" },
+    { selector: ".c-photo-gallery__scroller", description: "Photo gallery: the carousel's sideways-scrolling region" },
     { selector: ".c-photo-gallery__open", description: "Photo gallery: the link opening a photo larger" },
     { selector: ".c-photo-gallery__credit", description: "Photo gallery: who took a photo" },
     { selector: ".c-photo-gallery__lightbox", description: "Photo gallery: one photo opened larger" },
-    { selector: ".c-photo-gallery__lightbox-nav", description: "Photo gallery: the Previous, Next and Close links of the larger view" },
-    { selector: ".c-photo-gallery__close", description: "Photo gallery: the Close link of the larger view" },
+    { selector: ".c-photo-gallery__lightbox-nav", description: "Photo gallery: the Previous, Next and Close buttons of the larger view" },
+    { selector: ".c-photo-gallery__close", description: "Photo gallery: the Close button of the larger view" },
   ],
   css: `.c-photo-gallery {
   max-width: 1200px;
@@ -234,32 +217,36 @@ export const photoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
   break-inside: avoid;
   margin-block-end: var(--bc-space-2);
 }
-.c-photo-gallery--carousel .c-photo-gallery__items {
-  display: flex;
-  gap: var(--bc-space-2);
+.c-photo-gallery__scroller {
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   padding-block-end: var(--bc-space-2);
+}
+.c-photo-gallery--carousel .c-photo-gallery__items {
+  display: flex;
+  gap: var(--bc-space-2);
 }
 .c-photo-gallery--carousel .c-photo-gallery__item {
   flex: 0 0 min(30rem, 85%);
   scroll-snap-align: start;
 }
 .c-photo-gallery__lightbox {
-  display: none;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: var(--bc-space-3);
+  background: var(--bc-color-background);
+  color: var(--bc-color-text);
 }
-.c-photo-gallery__lightbox:target {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
+.c-photo-gallery__lightbox[open] {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--bc-space-2);
-  padding: var(--bc-space-3);
-  background: var(--bc-color-background);
-  color: var(--bc-color-text);
 }
 .c-photo-gallery__lightbox figure {
   margin: 0;
@@ -278,10 +265,19 @@ export const photoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
   align-items: center;
   gap: var(--bc-space-3);
 }
-.c-photo-gallery__lightbox-nav a {
-  display: inline-block;
+.c-photo-gallery__lightbox-nav button {
   min-height: 2.75rem;
   padding: var(--bc-space-1) var(--bc-space-2);
+  border: 1px solid var(--bc-color-text);
+  border-radius: var(--bc-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.c-photo-gallery__lightbox-nav button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }`,
   render: PhotoGallery,
 });
