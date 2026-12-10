@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
 import { excerptParts, MAX_SEARCH_LENGTH, searchArtistContent, searchArtistProfile } from "../content/site-search";
@@ -62,35 +63,41 @@ const searchSchema = z.object({
 type SearchProps = z.infer<typeof searchSchema>;
 
 type SearchResult = { title: string; href: string; kind: string; date: string | null; dateLabel: string | null; excerpt: string };
-type SearchData = PagedData & { query: string; total: number; results: SearchResult[]; basePath: string };
+type SearchData = PagedData & { query: string; total: number; results: SearchResult[]; basePath: string; artist: SearchResult | null };
 
 export function SiteSearch({ heading, data }: SearchProps & { data: SearchData }) {
-  const { query, total, results, paging, basePath } = data;
-  const resultsId = "c-site-search-results";
+  const { query, total, results, paging, basePath, artist } = data;
+  // Rendered on the server only, so a fresh id keeps two search forms on one Page apart.
+  const inputId = `c-site-search-${randomUUID().slice(0, 8)}`;
+  const Title = heading ? "h3" : "h2";
   return (
     <section className="c-site-search" aria-label={heading ? undefined : "Search"}>
       {heading ? <h2 className="c-site-search__heading">{heading}</h2> : null}
-      <form role="search" aria-label="Search this site" method="get" action={basePath} className="c-site-search__form">
-        <label htmlFor="c-site-search-q" className="c-site-search__label">
+      <form role="search" aria-label="Site search" method="get" action={basePath} className="c-site-search__form">
+        <label htmlFor={inputId} className="c-site-search__label">
           Search this site
         </label>
         <input
-          id="c-site-search-q"
+          id={inputId}
           className="c-site-search__input"
           type="search"
           name="q"
           defaultValue={query}
           maxLength={MAX_SEARCH_LENGTH}
-          aria-describedby={query ? resultsId : undefined}
         />
         <button type="submit" className="bc-button c-site-search__button">
           Search
         </button>
       </form>
+      {artist ? (
+        <p className="c-site-search__artist">
+          <a href={artist.href}>{artist.title}</a>
+        </p>
+      ) : null}
       {query ? (
-        <p id={resultsId} className="c-site-search__summary">
+        <p className="c-site-search__summary">
           {total === 0
-            ? `No results for “${query}”. Try other words, or fewer of them.`
+            ? `No ${artist ? "news, gigs, releases or galleries" : "results"} for “${query}”. Try other words, or fewer of them.`
             : `${total} ${total === 1 ? "result" : "results"} for “${query}”${paging.pageCount > 1 ? `, page ${paging.pageNumber} of ${paging.pageCount}` : ""}.`}
         </p>
       ) : null}
@@ -98,9 +105,9 @@ export function SiteSearch({ heading, data }: SearchProps & { data: SearchData }
         <ol className="c-site-search__results">
           {results.map((result, i) => (
             <li key={i} className="c-site-search__result">
-              <h3 className="c-site-search__title">
+              <Title className="c-site-search__title">
                 <a href={result.href}>{result.title}</a>
-              </h3>
+              </Title>
               <p className="c-site-search__meta">
                 {result.kind}
                 {result.date && result.dateLabel ? (
@@ -148,7 +155,7 @@ export const siteSearchComponent = defineComponent<SearchProps, SearchData>({
       name: "aboutPage",
       label: "About Page",
       kind: "text",
-      hint: "Optional, such as /about. When the Artist's name, bio or Line-up matches, the first result links there.",
+      hint: "Optional, such as /about. When the Artist's name, bio or Line-up matches, a link to it shows above the results.",
     },
   ],
   async load({ pageSize, aboutPage }, context) {
@@ -171,12 +178,11 @@ export const siteSearchComponent = defineComponent<SearchProps, SearchData>({
         excerpt: hit.excerpt,
       };
     });
-    if (artist) results.unshift({ title: `About ${artist.name}`, href: aboutPage, kind: "Artist", date: null, dateLabel: null, excerpt: artist.excerpt });
-    const total = found.total + (artist ? 1 : 0);
     return {
       query,
-      total,
+      total: found.total,
       results,
+      artist: artist ? { title: `About ${artist.name}`, href: aboutPage, kind: "Artist", date: null, dateLabel: null, excerpt: artist.excerpt } : null,
       basePath: context.basePath,
       paging: { pageNumber: context.pageNumber, pageCount: pageWindow(found.total, size, context.pageNumber).pageCount },
     };
@@ -188,6 +194,7 @@ export const siteSearchComponent = defineComponent<SearchProps, SearchData>({
     { selector: ".c-site-search__label", description: "Site search: the form's label" },
     { selector: ".c-site-search__input", description: "Site search: the search box" },
     { selector: ".c-site-search__button", description: "Site search: the Search button" },
+    { selector: ".c-site-search__artist", description: "Site search: the link to the about Page, when the Artist matches" },
     { selector: ".c-site-search__summary", description: "Site search: how many results were found" },
     { selector: ".c-site-search__results", description: "Site search: the list of results" },
     { selector: ".c-site-search__result", description: "Site search: one result" },
@@ -227,6 +234,10 @@ export const siteSearchComponent = defineComponent<SearchProps, SearchData>({
 .c-site-search__button {
   min-height: 44px;
 }
+.c-site-search__artist {
+  margin-block-start: var(--bc-space-3);
+  font-weight: 700;
+}
 .c-site-search__summary {
   margin-block: var(--bc-space-3);
 }
@@ -257,12 +268,13 @@ type BoxProps = z.infer<typeof boxSchema>;
 
 /** A small search form that shows its results on the Site search Page, such as in the Site frame's header area. */
 export function SearchBox({ resultsPage, label }: BoxProps) {
+  const inputId = `c-search-box-${randomUUID().slice(0, 8)}`;
   return (
     <form role="search" aria-label={label} method="get" action={resultsPage} className="c-search-box">
-      <label htmlFor="c-search-box-q" className="bc-visually-hidden">
+      <label htmlFor={inputId} className="bc-visually-hidden">
         {label}
       </label>
-      <input id="c-search-box-q" className="c-search-box__input" type="search" name="q" maxLength={MAX_SEARCH_LENGTH} />
+      <input id={inputId} className="c-search-box__input" type="search" name="q" maxLength={MAX_SEARCH_LENGTH} />
       <button type="submit" className="bc-button c-search-box__button">
         Search
       </button>

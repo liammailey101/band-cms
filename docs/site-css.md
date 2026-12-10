@@ -103,6 +103,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-site-search__label` | Site search: the form's label |
 | `.c-site-search__input` | Site search: the search box |
 | `.c-site-search__button` | Site search: the Search button |
+| `.c-site-search__artist` | Site search: the link to the about Page, when the Artist matches |
 | `.c-site-search__summary` | Site search: how many results were found |
 | `.c-site-search__results` | Site search: the list of results |
 | `.c-site-search__result` | Site search: one result |

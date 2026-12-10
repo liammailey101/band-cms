@@ -396,8 +396,9 @@ describe("accessibility (WCAG 2.2 AA)", () => {
   it("Site preview with search results", async () => {
     const page = await signedOut.newPage();
     expect(await violations(page, `${previewUrl}?q=a11y`)).toEqual([]);
-    expect(await page.getByRole("search", { name: "Search this site" }).count()).toBe(2);
-    expect(await page.locator(".c-site-search__summary").textContent()).toMatch(/results? for “a11y”/);
+    expect(await page.getByRole("search", { name: "Site search" }).count()).toBe(1);
+    expect(await page.getByRole("search", { name: "Search this site" }).count()).toBe(1);
+    expect(await page.locator(".c-site-search__summary").textContent()).toMatch(/for “a11y”/);
     await page.close();
   });
 

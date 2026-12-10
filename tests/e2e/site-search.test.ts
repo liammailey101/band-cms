@@ -36,6 +36,6 @@ describe("site search", () => {
     expect((await get(siteHost, `/search-${run}/page/2?q=zz`)).status).toBe(404);
     // The Artist's own name matches, linking to the about Page.
     const artist = await get(siteHost, `/search-${run}?q=undertones`);
-    expect(artist.body).toContain('<a href="/about">About The Undertones</a>');
+    expect(artist.body).toContain('<p class="c-site-search__artist"><a href="/about">About The Undertones</a></p>');
   });
 });

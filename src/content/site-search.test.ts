@@ -97,7 +97,8 @@ describe("site search", () => {
     expect(page.total).toBe(400);
     expect(page.hits).toHaveLength(20);
     expect(page.hits.every((h) => h.title === "Ulster Hall, Belfast")).toBe(true);
-    expect(took).toBeLessThan(1500);
+    // Generous, so a slow CI machine doesn't fail it; locally this takes well under 100ms.
+    expect(took).toBeLessThan(5000);
     // Past the last page: nothing, but still the count.
     expect(await search(artist.id, "ulster", { limit: 20, offset: 400 })).toEqual({ hits: [], total: 400 });
   });

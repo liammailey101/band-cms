@@ -49,10 +49,10 @@ describe("Site search on Sites", () => {
     await db.insert(newsPosts).values({ artistId: artist.id, slug: "derry", title: "Derry news", publishedAt: new Date("2026-01-01T12:00:00Z") });
 
     const html = (await visit(site, "/search?q=derry"))!;
-    expect(html).toContain('<form role="search" aria-label="Search this site" class="c-site-search__form" action="/search" method="get">');
+    expect(html).toContain('<form role="search" aria-label="Site search" class="c-site-search__form" action="/search" method="get">');
     expect(html).toContain('value="derry"');
     expect(html).toContain("1 result for “derry”.");
-    expect(html).toContain('<h3 class="c-site-search__title"><a href="/live/1979/guildhall">Guildhall, Derry</a></h3>');
+    expect(html).toContain('<h2 class="c-site-search__title"><a href="/live/1979/guildhall">Guildhall, Derry</a></h2>');
     expect(html).toContain('Gig · <time dateTime="1979-05-05">Saturday 5 May 1979</time>');
     expect(html).not.toContain("Derry news");
   });
@@ -81,7 +81,7 @@ describe("Site search on Sites", () => {
   it("puts the Artist first, linking to the about Page, when its name or Line-up matches", async () => {
     const { site } = await givenSearchSite({ aboutPage: "/about" });
     const html = (await visit(site, "/search?q=undertones"))!;
-    expect(html).toContain('<a href="/about">About The Undertones</a>');
-    expect(html).toContain("1 result for “undertones”.");
+    expect(html).toContain('<p class="c-site-search__artist"><a href="/about">About The Undertones</a></p>');
+    expect(html).toContain("No news, gigs, releases or galleries for “undertones”.");
   });
 });
