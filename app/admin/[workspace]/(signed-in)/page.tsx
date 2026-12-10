@@ -61,7 +61,15 @@ export default async function AdminHome({ params, searchParams }: Props) {
                 </CardHeader>
                 <CardContent>
                   {artist.sites.length > 0 ? (
-                    <SiteList adminOrigin={origin} sites={artist.sites} />
+                    <SiteList
+                      adminOrigin={origin}
+                      sites={artist.sites}
+                      pagesHref={
+                        !roleOn || roleOn.get(artist.id) === "designer"
+                          ? (siteId) => adminPath(slug, `/sites/${siteId}`)
+                          : undefined
+                      }
+                    />
                   ) : (
                     <p className="text-sm text-muted-foreground">No Sites yet.</p>
                   )}

@@ -17,6 +17,8 @@ let browser: Browser;
 let signedIn: BrowserContext;
 let signedOut: BrowserContext;
 let undertonesId = "";
+let sitePath = "";
+let builderPath = "";
 let inviteeId = "";
 const inviteeEmail = `a11y-${Date.now().toString(36)}@example.com`;
 let ownerCookie = "";
@@ -48,6 +50,15 @@ beforeAll(async () => {
   });
   const listed = await send(adminHost, "/midnight-mango/staff", { cookie: ownerCookie });
   inviteeId = /\/midnight-mango\/staff\/([0-9a-f-]{36})"[^>]*>A11y Check</.exec(listed.body)![1];
+
+  const home = await send(adminHost, "/midnight-mango", { cookie: ownerCookie });
+  sitePath = /href="\/midnight-mango(\/sites\/[0-9a-f-]{36})"/.exec(home.body)![1];
+  const created = await send(adminHost, `/midnight-mango${sitePath}/pages`, {
+    form: { title: "A11y Page", slug: `a11y-${Date.now().toString(36)}` },
+    cookie: ownerCookie,
+  });
+  builderPath = (created.headers.location as string).replace("/midnight-mango", "");
+  await send(adminHost, `/midnight-mango${builderPath}/components`, { form: { type: "rich-text" }, cookie: ownerCookie });
 });
 
 afterAll(async () => {
@@ -76,6 +87,10 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["remove Artist", () => `/midnight-mango/artists/${undertonesId}/remove`],
     ["Staff and roles", () => "/midnight-mango/staff?invited=1"],
     ["Staff member", () => `/midnight-mango/staff/${inviteeId}`],
+    ["Site Pages", () => `/midnight-mango${sitePath}`],
+    ["Site Pages with an error", () => `/midnight-mango${sitePath}?error=path-invalid`],
+    ["Page builder", () => `/midnight-mango${builderPath}`],
+    ["Page builder with a setting error", () => `/midnight-mango${builderPath}?error=settings-invalid&field=blocks`],
   ])("admin screen: %s", async (_, path) => {
     const page = await signedIn.newPage();
     expect(await violations(page, admin(path()))).toEqual([]);
@@ -95,6 +110,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["remove Artist", () => `/midnight-mango/artists/${undertonesId}/remove`, true],
     ["Staff and roles", () => "/midnight-mango/staff", true],
     ["Staff member", () => `/midnight-mango/staff/${inviteeId}`, true],
+    ["Site Pages", () => `/midnight-mango${sitePath}`, true],
+    ["Page builder", () => `/midnight-mango${builderPath}`, true],
   ])("shows a visible focus outline on every control of %s, by keyboard alone", async (_, path, needsSignIn) => {
     const page = await (needsSignIn ? signedIn : signedOut).newPage();
     await page.goto(admin(path()));

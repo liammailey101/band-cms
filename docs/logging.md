@@ -35,6 +35,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 |---|---|---|---|
 | `site.page.served` | info | `path`, `durationMs`, Site tags | A Site Page was rendered |
 | `site.page.not_found` | info | `path`, `durationMs`, Site tags | The Site exists but has no published Page at the path |
+| `site.preview.served` | info | `durationMs`, Site tags | A private preview link showed a Page's Draft |
+| `site.preview.refused` | info | `durationMs`, Site tags | A preview link was unknown, expired or for another Site |
 | `site.unknown_host` | info | `host`, `path`, `durationMs` | No Site answers at the host |
 | `admin.form.handled` | info | `method`, `path`, `status`, `durationMs` | An owner form was handled (any outcome; `status` 500 when it threw) |
 | `admin.form.refused` | info | `code` | A form was refused with a `WorkspaceError` code (see `src/admin/workspace-error.ts`) |
@@ -54,12 +56,17 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 
 Request context fields (request id, Workspace and so on) are added to domain events too.
 
-Not yet logged, because the features don't exist yet: publishing Pages and Content (#6 onwards adds `page.published` and similar), and request events for admin page views (admin pages still tag their errors with Workspace and Staff).
+Not yet logged, because the features don't exist yet: publishing Content (#10 onwards), and request events for admin page views (admin pages still tag their errors with Workspace and Staff).
 | `artist.created`, `artist.renamed`, `artist.removed` | `workspaceId`, `artistId` |
 | `site.created` | `workspaceId`, `artistId`, `siteId`, `subdomain` |
 | `staff.invited` | `workspaceId`, `staffId`, `roles` (Artist id → role) |
 | `staff.roles_changed` | `workspaceId`, `staffId`, `roles` (Artist id → role, or null when taken away) |
 | `staff.removed` | `workspaceId`, `staffId` |
+| `page.created` | `artistId`, `siteId`, `pageId`, `path` |
+| `page.draft_saved` | `artistId`, `siteId`, `pageId`, `change` (`settings`, `component_added`, `component_changed`, `component_moved`, `component_removed`) |
+| `page.published` | `artistId`, `siteId`, `pageId`, `path`, `components` (how many) |
+| `page.draft_discarded` | `artistId`, `siteId`, `pageId` |
+| `page.preview_link_created` | `artistId`, `siteId`, `pageId` |
 
 New features add their events here in the same pull request.
 

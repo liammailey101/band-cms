@@ -3,7 +3,12 @@ import type { Db } from "../db/client";
 import { componentInstances, pages } from "../db/schema";
 
 export type PlacedComponent = { type: string; props: unknown };
-export type PublishedPage = { title: string; components: PlacedComponent[] };
+export type PublishedPage = {
+  title: string;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  components: PlacedComponent[];
+};
 
 /** The Site's Page at `path` with its Components in order, or null if there is no published Page there. */
 export async function loadPublishedPage(
@@ -23,5 +28,5 @@ export async function loadPublishedPage(
     .where(eq(componentInstances.pageId, page.id))
     .orderBy(asc(componentInstances.position));
 
-  return { title: page.title, components };
+  return { title: page.title, seoTitle: page.seoTitle, seoDescription: page.seoDescription, components };
 }

@@ -116,6 +116,15 @@ export const artistRoles = pgTable(
   (t) => [primaryKey({ columns: [t.staffId, t.artistId] })],
 );
 
+/** A Page as a Designer is editing it; the shape of `pages.draft`. */
+export type PageDraft = {
+  path: string;
+  title: string;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  components: { id: string; type: string; props: Record<string, unknown> }[];
+};
+
 /** A single addressable page of a Site (CONTEXT.md: Page). */
 export const pages = pgTable(
   "pages",
@@ -127,8 +136,16 @@ export const pages = pgTable(
     /** URL path on the Site, always starting with "/" (the home Page is "/"). */
     path: text("path").notNull(),
     title: text("title").notNull(),
+    /** Search-engine title and description of the live Page; the title falls back to `title`. */
+    seoTitle: text("seo_title"),
+    seoDescription: text("seo_description"),
     /** Null while the Page is unpublished. */
     publishedAt: timestamp("published_at", { withTimezone: true }),
+    /**
+     * Unpublished changes (CONTEXT.md: Draft): the whole Page as it will be
+     * once published, or null when there are none. Visitors never see it.
+     */
+    draft: jsonb("draft").$type<PageDraft>(),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("pages_site_path_unique").on(t.siteId, t.path)],
@@ -145,5 +162,21 @@ export const componentInstances = pgTable("component_instances", {
   type: text("type").notNull(),
   /** The Component's settings and content; shape depends on `type`. */
   props: jsonb("props").notNull(),
+  createdAt: createdAt(),
+});
+
+/**
+ * A private link that shows a Page's Draft on its Site, for Staff and anyone
+ * they send it to. Only a hash of its token is kept; it stops working when it
+ * expires or the Page is deleted.
+ */
+export const previewLinks = pgTable("preview_links", {
+  id: id(),
+  pageId: uuid("page_id")
+    .notNull()
+    .references(() => pages.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: createdAt(),
 });

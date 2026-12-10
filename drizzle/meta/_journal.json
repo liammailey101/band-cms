@@ -29,6 +29,20 @@
       "when": 1796862597870,
       "tag": "0003_artist_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796864728730,
+      "tag": "0004_page_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796864863986,
+      "tag": "0005_preview_links",
+      "breakpoints": true
     }
   ]
 }

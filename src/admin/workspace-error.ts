@@ -5,7 +5,11 @@
  * exist. Its code travels in the query string; the screen shows the message.
  */
 export class WorkspaceError extends Error {
-  constructor(readonly code: WorkspaceErrorCode) {
+  constructor(
+    readonly code: WorkspaceErrorCode,
+    /** For "settings-invalid": the setting at fault, so the screen can point at it. */
+    readonly field?: string,
+  ) {
     super(WORKSPACE_ERROR_MESSAGES[code]);
   }
 }
@@ -26,6 +30,17 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "owner-needs-no-roles": "Workspace owners can already do everything, so they need no roles.",
   "owner-cannot-be-removed": "A Workspace owner cannot be removed.",
   "not-permitted": "Your role on this Artist does not allow that.",
+  "site-not-found": "That Site is not in this Workspace.",
+  "page-not-found": "That Page is not on this Site.",
+  "path-invalid":
+    "A Page address can use only lower-case letters, numbers and hyphens, with / between parts, and must be 200 characters or fewer.",
+  "path-taken": "Another Page on this Site already uses that address.",
+  "home-path-fixed": "The home Page always lives at the Site's main address.",
+  "component-type-unknown": "That Component is not in the library.",
+  "component-not-found": "That Component is no longer on the Page.",
+  "settings-invalid": "Check the highlighted setting and try again.",
+  "seo-too-long": "Search titles must be 70 characters or fewer, and descriptions 300.",
+  "nothing-to-publish": "There are no unpublished changes to publish.",
 } as const;
 export type WorkspaceErrorCode = keyof typeof WORKSPACE_ERROR_MESSAGES;
 

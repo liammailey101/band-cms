@@ -1,0 +1,52 @@
+import type { ComponentDefinition, SettingsField } from "./definition";
+import type { RichTextBlock } from "./rich-text";
+import { blocksFromText, textFromBlocks } from "./rich-text-format";
+
+export type SettingsResult = { ok: true; props: Record<string, unknown> } | { ok: false; field: string };
+
+/**
+ * A Component's settings from a posted form: each field read by its kind,
+ * then checked against the Component's schema. A refusal names the first
+ * field at fault, so the builder can point at it.
+ */
+export function settingsFromForm(definition: ComponentDefinition, form: FormData): SettingsResult {
+  const raw: Record<string, unknown> = {};
+  for (const field of definition.fields) raw[field.name] = readField(field, form.get(field.name));
+  const parsed = definition.schema.safeParse(raw);
+  if (parsed.success) return { ok: true, props: parsed.data };
+  const path = parsed.error.issues[0]?.path[0];
+  return { ok: false, field: typeof path === "string" ? path : (definition.fields[0]?.name ?? "") };
+}
+
+/** Form values for a Component's saved settings, to fill its settings form. */
+export function settingsToForm(definition: ComponentDefinition, props: Record<string, unknown>): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const field of definition.fields) {
+    const value = props[field.name];
+    switch (field.kind) {
+      case "checkbox":
+        if (value === true) values[field.name] = "on";
+        break;
+      case "rich-text":
+        values[field.name] = textFromBlocks((value as RichTextBlock[] | undefined) ?? []);
+        break;
+      default:
+        values[field.name] = value === undefined || value === null ? "" : String(value);
+    }
+  }
+  return values;
+}
+
+function readField(field: SettingsField, value: FormDataEntryValue | null): unknown {
+  const text = typeof value === "string" ? value : "";
+  switch (field.kind) {
+    case "checkbox":
+      return text === "on" || text === "true";
+    case "number":
+      return text.trim() === "" ? undefined : Number(text);
+    case "rich-text":
+      return blocksFromText(text);
+    default:
+      return text;
+  }
+}

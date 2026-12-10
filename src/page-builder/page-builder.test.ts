@@ -1,0 +1,369 @@
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
+import { useTestDb } from "../../tests/db";
+import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { createSite } from "../admin/artists";
+import { setStaffRoles } from "../admin/staff";
+import { defineComponent } from "../components/definition";
+import { ComponentRegistry, componentRegistry } from "../components/registry";
+import { loadPublishedPage } from "../sites/load-page";
+import {
+  addComponent,
+  createPage,
+  createPreviewLink,
+  discardDraft,
+  editablePage,
+  listSitePages,
+  loadPreviewByToken,
+  loadPreviewPage,
+  moveComponent,
+  PREVIEW_LINK_LIFETIME_MS,
+  publishPage,
+  removeComponent,
+  updateComponent,
+  updatePageSettings,
+} from "./page-builder";
+
+const db = useTestDb({ beforeEach, afterAll });
+
+function form(values: Record<string, string>) {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(values)) f.set(k, v);
+  return f;
+}
+
+async function givenSiteWithTeam() {
+  const workspace = await givenWorkspace(db, { slug: "midnight-mango" });
+  const owner = await givenStaff(db, { workspaceId: workspace.id, email: "owner@x.test", isOwner: true });
+  const designer = await givenStaff(db, { workspaceId: workspace.id, email: "designer@x.test" });
+  const editor = await givenStaff(db, { workspaceId: workspace.id, email: "editor@x.test" });
+  const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
+  await setStaffRoles(db, workspace.id, designer.id, { [artist.id]: "designer" });
+  await setStaffRoles(db, workspace.id, editor.id, { [artist.id]: "editor" });
+  const site = await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones" });
+
+  const other = await givenWorkspace(db, { slug: "other-mgmt" });
+  const otherOwner = await givenStaff(db, { workspaceId: other.id, email: "o@y.test", isOwner: true });
+
+  return { owner, designer, editor, site, otherOwner };
+}
+
+async function givenDraftPage() {
+  const team = await givenSiteWithTeam();
+  const created = await createPage(db, team.designer, team.site.id, { title: "Tour", slug: "tour" });
+  return { ...team, page: { ...created, site: team.site } };
+}
+
+describe("creating Pages", () => {
+  it("lets a Designer create a Page that stays a Draft, invisible on the live Site", async () => {
+    const { designer, site } = await givenSiteWithTeam();
+
+    const page = await createPage(db, designer, site.id, { title: "Tour dates", slug: "Tour" });
+
+    expect(await loadPublishedPage(db, site.id, "/tour")).toBeNull();
+    const pages = await listSitePages(db, designer, site.id);
+    expect(pages.map((p) => [p.path, p.title, p.status])).toEqual([
+      ["/", "Main", "published"],
+      ["/tour", "Tour dates", "unpublished"],
+    ]);
+    expect(pages[1].id).toBe(page.id);
+  });
+
+  it("accepts nested slugs like news/archive", async () => {
+    const { designer, site } = await givenSiteWithTeam();
+
+    await createPage(db, designer, site.id, { title: "Archive", slug: "/news/archive/" });
+
+    expect((await listSitePages(db, designer, site.id)).map((p) => p.path)).toContain("/news/archive");
+  });
+
+  it.each(["", "a b", "tour!", "-tour", "tour--", "news//archive", "x".repeat(201)])("refuses the slug %j", async (slug) => {
+    const { designer, site } = await givenSiteWithTeam();
+
+    await expect(createPage(db, designer, site.id, { title: "T", slug })).rejects.toMatchObject({ code: "path-invalid" });
+  });
+
+  it("refuses a path another Page of the Site already has, live or in a Draft", async () => {
+    const { designer, site } = await givenDraftPage();
+
+    await expect(createPage(db, designer, site.id, { title: "Again", slug: "tour" })).rejects.toMatchObject({
+      code: "path-taken",
+    });
+  });
+
+  it("needs a title", async () => {
+    const { designer, site } = await givenSiteWithTeam();
+
+    await expect(createPage(db, designer, site.id, { title: " ", slug: "tour" })).rejects.toMatchObject({
+      code: "name-missing",
+    });
+  });
+});
+
+describe("who may build Pages", () => {
+  it("refuses an Editor, whose role covers Content only", async () => {
+    const { editor, site } = await givenSiteWithTeam();
+
+    await expect(createPage(db, editor, site.id, { title: "T", slug: "t" })).rejects.toMatchObject({
+      code: "not-permitted",
+    });
+    await expect(listSitePages(db, editor, site.id)).rejects.toMatchObject({ code: "not-permitted" });
+  });
+
+  it("lets a Workspace owner build Pages", async () => {
+    const { owner, site } = await givenSiteWithTeam();
+
+    await expect(createPage(db, owner, site.id, { title: "T", slug: "t" })).resolves.toBeDefined();
+  });
+
+  it("treats another Workspace's Site and Pages as not found", async () => {
+    const { otherOwner, site, page } = await givenDraftPage();
+
+    await expect(createPage(db, otherOwner, site.id, { title: "T", slug: "t" })).rejects.toMatchObject({
+      code: "site-not-found",
+    });
+    await expect(editablePage(db, otherOwner, page.id)).rejects.toMatchObject({ code: "page-not-found" });
+    await expect(publishPage(db, otherOwner, page.id)).rejects.toMatchObject({ code: "page-not-found" });
+    await expect(editablePage(db, otherOwner, "not-a-uuid")).rejects.toMatchObject({ code: "page-not-found" });
+  });
+
+  it("refuses an Editor on every Page action", async () => {
+    const { editor, page } = await givenDraftPage();
+
+    for (const attempt of [
+      () => updatePageSettings(db, editor, page.id, { title: "x", slug: "x", seoTitle: "", seoDescription: "" }),
+      () => addComponent(db, editor, page.id, "rich-text"),
+      () => publishPage(db, editor, page.id),
+      () => discardDraft(db, editor, page.id),
+    ]) {
+      await expect(attempt()).rejects.toMatchObject({ code: "not-permitted" });
+    }
+  });
+});
+
+describe("building a Page from Components", () => {
+  it("adds a Component with its default settings at the end", async () => {
+    const { designer, page } = await givenDraftPage();
+
+    await addComponent(db, designer, page.id, "rich-text");
+    await addComponent(db, designer, page.id, "rich-text");
+
+    const editing = await editablePage(db, designer, page.id);
+    expect(editing.draft.components).toHaveLength(2);
+    expect(editing.draft.components[0]).toMatchObject({ type: "rich-text", props: componentRegistry.get("rich-text")!.defaults });
+    expect(editing.draft.components[0].id).not.toBe(editing.draft.components[1].id);
+  });
+
+  it("refuses a Component type that is not in the library", async () => {
+    const { designer, page } = await givenDraftPage();
+
+    await expect(addComponent(db, designer, page.id, "no-such")).rejects.toMatchObject({ code: "component-type-unknown" });
+  });
+
+  it("saves a Component's settings after validating them against its schema", async () => {
+    const { designer, page } = await givenDraftPage();
+    await addComponent(db, designer, page.id, "rich-text");
+    const [placed] = (await editablePage(db, designer, page.id)).draft.components;
+
+    await updateComponent(db, designer, page.id, placed.id, form({ blocks: "# Tour\n\nSee you there." }));
+
+    const [saved] = (await editablePage(db, designer, page.id)).draft.components;
+    expect(saved.props).toEqual({
+      blocks: [
+        { type: "heading", level: 1, text: "Tour" },
+        { type: "paragraph", text: "See you there." },
+      ],
+    });
+  });
+
+  it("refuses invalid settings and keeps the old ones", async () => {
+    const team = await givenSiteWithTeam();
+    const registry = new ComponentRegistry([
+      defineComponent({
+        type: "counter",
+        name: "Counter",
+        description: "test",
+        schema: z.object({ count: z.number().int().min(0) }),
+        defaults: { count: 1 },
+        fields: [{ name: "count", label: "Count", kind: "number" }],
+        render: () => null,
+      }),
+    ]);
+    const page = await createPage(db, team.designer, team.site.id, { title: "T", slug: "t" });
+    await addComponent(db, team.designer, page.id, "counter", { registry });
+    const [placed] = (await editablePage(db, team.designer, page.id)).draft.components;
+
+    await expect(
+      updateComponent(db, team.designer, page.id, placed.id, form({ count: "-3" }), { registry }),
+    ).rejects.toMatchObject({ code: "settings-invalid", field: "count" });
+    expect((await editablePage(db, team.designer, page.id)).draft.components[0].props).toEqual({ count: 1 });
+  });
+
+  it("takes a new Component type with no change to the Page builder", async () => {
+    const team = await givenSiteWithTeam();
+    const registry = new ComponentRegistry([
+      ...componentRegistry.all(),
+      defineComponent({
+        type: "test-banner",
+        name: "Banner",
+        description: "test",
+        schema: z.object({ text: z.string().min(1) }),
+        defaults: { text: "Hello" },
+        fields: [{ name: "text", label: "Text", kind: "text" }],
+        render: () => null,
+      }),
+    ]);
+    const page = await createPage(db, team.designer, team.site.id, { title: "T", slug: "t" });
+
+    await addComponent(db, team.designer, page.id, "test-banner", { registry });
+    const [placed] = (await editablePage(db, team.designer, page.id)).draft.components;
+    await updateComponent(db, team.designer, page.id, placed.id, form({ text: "Out now" }), { registry });
+    await publishPage(db, team.designer, page.id);
+
+    expect((await loadPublishedPage(db, team.site.id, "/t"))?.components).toEqual([
+      { type: "test-banner", props: { text: "Out now" } },
+    ]);
+  });
+
+  it("moves Components up and down and removes them", async () => {
+    const { designer, page } = await givenDraftPage();
+    for (const text of ["one", "two", "three"]) {
+      await addComponent(db, designer, page.id, "rich-text");
+      const components = (await editablePage(db, designer, page.id)).draft.components;
+      await updateComponent(db, designer, page.id, components.at(-1)!.id, form({ blocks: text }));
+    }
+    const texts = async () =>
+      (await editablePage(db, designer, page.id)).draft.components.map(
+        (c) => (c.props.blocks as { text: string }[])[0].text,
+      );
+    const idOf = async (text: string) =>
+      (await editablePage(db, designer, page.id)).draft.components.find(
+        (c) => (c.props.blocks as { text: string }[])[0].text === text,
+      )!.id;
+
+    await moveComponent(db, designer, page.id, await idOf("three"), "up");
+    expect(await texts()).toEqual(["one", "three", "two"]);
+    await moveComponent(db, designer, page.id, await idOf("one"), "up"); // already first: no change
+    await moveComponent(db, designer, page.id, await idOf("one"), "down");
+    expect(await texts()).toEqual(["three", "one", "two"]);
+    await removeComponent(db, designer, page.id, await idOf("one"));
+    expect(await texts()).toEqual(["three", "two"]);
+    await expect(removeComponent(db, designer, page.id, "nope")).rejects.toMatchObject({ code: "component-not-found" });
+  });
+});
+
+describe("Drafts, preview and publishing", () => {
+  it("keeps changes to a live Page in a Draft until it is published", async () => {
+    const { designer, site } = await givenSiteWithTeam();
+    const [home] = await listSitePages(db, designer, site.id);
+    await addComponent(db, designer, home.id, "rich-text");
+    await updatePageSettings(db, designer, home.id, {
+      title: "Welcome",
+      slug: "",
+      seoTitle: "The Undertones: official site",
+      seoDescription: "Derry's finest.",
+    });
+
+    expect(await loadPublishedPage(db, site.id, "/")).toMatchObject({ title: "Main", components: [] });
+    expect((await listSitePages(db, designer, site.id))[0].status).toBe("changed");
+    expect(await loadPreviewPage(db, designer, home.id)).toMatchObject({
+      title: "Welcome",
+      seoTitle: "The Undertones: official site",
+      components: [{ type: "rich-text" }],
+    });
+
+    await publishPage(db, designer, home.id);
+
+    expect(await loadPublishedPage(db, site.id, "/")).toMatchObject({
+      title: "Welcome",
+      seoTitle: "The Undertones: official site",
+      seoDescription: "Derry's finest.",
+      components: [{ type: "rich-text" }],
+    });
+    const after = await editablePage(db, designer, home.id);
+    expect(after.hasDraft).toBe(false);
+    expect((await listSitePages(db, designer, site.id))[0].status).toBe("published");
+  });
+
+  it("keeps the home Page at /", async () => {
+    const { designer, site } = await givenSiteWithTeam();
+    const [home] = await listSitePages(db, designer, site.id);
+
+    await expect(
+      updatePageSettings(db, designer, home.id, { title: "Home", slug: "home", seoTitle: "", seoDescription: "" }),
+    ).rejects.toMatchObject({ code: "home-path-fixed" });
+  });
+
+  it("moves a published Page to its new address on publish, not before", async () => {
+    const { designer, site, page } = await givenDraftPage();
+    await publishPage(db, designer, page.id);
+
+    await updatePageSettings(db, designer, page.id, { title: "Tour", slug: "live", seoTitle: "", seoDescription: "" });
+    expect(await loadPublishedPage(db, site.id, "/tour")).not.toBeNull();
+    expect(await loadPublishedPage(db, site.id, "/live")).toBeNull();
+
+    await publishPage(db, designer, page.id);
+    expect(await loadPublishedPage(db, site.id, "/tour")).toBeNull();
+    expect(await loadPublishedPage(db, site.id, "/live")).not.toBeNull();
+  });
+
+  it("discards a Draft, going back to the live Page", async () => {
+    const { designer, site, page } = await givenDraftPage();
+    await publishPage(db, designer, page.id);
+    await addComponent(db, designer, page.id, "rich-text");
+
+    await discardDraft(db, designer, page.id);
+
+    expect((await editablePage(db, designer, page.id)).draft.components).toEqual([]);
+    expect((await listSitePages(db, designer, site.id)).find((p) => p.id === page.id)?.status).toBe("published");
+  });
+
+  it("has nothing to publish when there is no Draft", async () => {
+    const { designer, page } = await givenDraftPage();
+    await publishPage(db, designer, page.id);
+
+    await expect(publishPage(db, designer, page.id)).rejects.toMatchObject({ code: "nothing-to-publish" });
+  });
+
+  it("does not publish a Draft whose new address was taken by another Page meanwhile", async () => {
+    const { designer, site, page } = await givenDraftPage();
+    await publishPage(db, designer, page.id);
+    await updatePageSettings(db, designer, page.id, { title: "Tour", slug: "gigs", seoTitle: "", seoDescription: "" });
+
+    await expect(createPage(db, designer, site.id, { title: "Gigs", slug: "gigs" })).rejects.toMatchObject({
+      code: "path-taken",
+    });
+  });
+});
+
+describe("private preview links", () => {
+  it("show the Draft on the Site to anyone with the link, until it expires", async () => {
+    const { designer, site, page } = await givenDraftPage();
+    await addComponent(db, designer, page.id, "rich-text");
+    const now = new Date("2027-01-01T12:00:00Z");
+
+    const token = await createPreviewLink(db, designer, page.id, { now });
+
+    const preview = await loadPreviewByToken(db, site.id, token, { now });
+    expect(preview).toMatchObject({ title: "Tour", components: [{ type: "rich-text" }] });
+    const later = new Date(now.getTime() + PREVIEW_LINK_LIFETIME_MS + 1000);
+    expect(await loadPreviewByToken(db, site.id, token, { now: later })).toBeNull();
+  });
+
+  it("only work on the Page's own Site, and not with a made-up token", async () => {
+    const { designer, page } = await givenDraftPage();
+    const token = await createPreviewLink(db, designer, page.id);
+    const workspace = await givenWorkspace(db);
+    const artist = await givenArtist(db, { workspaceId: workspace.id, name: "Ash" });
+    const otherSite = await createSite(db, workspace.id, artist.id, { name: "Ash", subdomain: "ash" });
+
+    expect(await loadPreviewByToken(db, otherSite.id, token)).toBeNull();
+    expect(await loadPreviewByToken(db, page.site.id, "made-up")).toBeNull();
+  });
+
+  it("can only be made by someone who may design the Page", async () => {
+    const { editor, page } = await givenDraftPage();
+
+    await expect(createPreviewLink(db, editor, page.id)).rejects.toMatchObject({ code: "not-permitted" });
+  });
+});
