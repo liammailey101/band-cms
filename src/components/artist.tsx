@@ -34,7 +34,7 @@ function Img({ image, sizes, className, eager = false }: { image: ResolvedMedia;
       src={image.src}
       srcSet={image.srcSet}
       sizes={sizes}
-      alt={image.alt ?? image.title}
+      alt={image.alt ?? ""}
       width={image.width ?? undefined}
       height={image.height ?? undefined}
       loading={eager ? undefined : "lazy"}
@@ -125,7 +125,6 @@ export const artistBioComponent = defineComponent<BioProps, BioData>({
   color: var(--bc-color-muted-text);
 }
 .c-artist-bio__short {
-  font-size: 1.25em;
   margin-block: var(--bc-space-2);
 }
 .c-artist-bio__long > * + * {
@@ -196,7 +195,6 @@ export const artistHeroComponent = defineComponent<HeroProps, HeroData>({
 }
 .c-artist-hero__bio {
   margin-block-start: var(--bc-space-1);
-  font-size: 1.25em;
 }`,
   render: ArtistHero,
 });
@@ -205,13 +203,13 @@ export const artistHeroComponent = defineComponent<HeroProps, HeroData>({
 
 const lineupSchema = z.object({ heading, which: z.enum(["current", "past", "all"]), showPhotos: z.boolean(), showBios: z.boolean() });
 type LineupProps = z.infer<typeof lineupSchema>;
-type ShownMember = { id: string; name: string; role: string; bio: string; photo: ResolvedMedia | null };
+type ShownMember = { id: string; name: string; role: string; bio: string; current: boolean; photo: ResolvedMedia | null };
 
 /** The Line-up member grid: current, past or all members in their order, with photos, roles and bios. */
 export function LineupGrid({ heading, which, showPhotos, showBios, data }: LineupProps & { data: ShownMember[] }) {
   if (data.length === 0) return null;
   const Name = heading ? ("h3" as const) : ("h2" as const);
-  const label = which === "past" ? "Past members" : "Line-up";
+  const label = which === "past" ? "Former line-up" : "Line-up";
   return (
     <section className="c-lineup-grid" aria-label={heading ? undefined : label}>
       {heading ? <h2 className="c-lineup-grid__heading">{heading}</h2> : null}
@@ -220,7 +218,12 @@ export function LineupGrid({ heading, which, showPhotos, showBios, data }: Lineu
           <li key={member.id} className="c-lineup-grid__member">
             {showPhotos && member.photo ? <Img image={member.photo} sizes="(min-width: 40rem) 15rem, 50vw" className="c-lineup-grid__photo" /> : null}
             <Name className="c-lineup-grid__name">{member.name}</Name>
-            {member.role ? <p className="c-lineup-grid__role">{member.role}</p> : null}
+            {member.role || (which === "all" && !member.current) ? (
+              <p className="c-lineup-grid__role">
+                {member.role}
+                {which === "all" && !member.current ? <span className="c-lineup-grid__former">{member.role ? " (former)" : "Former"}</span> : null}
+              </p>
+            ) : null}
             {showBios && member.bio ? <p className="c-lineup-grid__bio">{member.bio}</p> : null}
           </li>
         ))}
@@ -253,7 +256,7 @@ export const lineupGridComponent = defineComponent<LineupProps, ShownMember[]>({
   async load({ which }, context) {
     const members = (await lineupOf(context.db, context.artistId)).filter((m) => which === "all" || m.current === (which === "current"));
     const photos = new Map((await imagesOf(context, members.flatMap((m) => (m.photo ? [m.photo] : [])))).map((p) => [p.id, p]));
-    return members.map((m) => ({ id: m.id, name: m.name, role: m.role, bio: m.bio, photo: (m.photo && photos.get(m.photo)) || null }));
+    return members.map((m) => ({ id: m.id, name: m.name, role: m.role, bio: m.bio, current: m.current, photo: (m.photo && photos.get(m.photo)) || null }));
   },
   classNames: [
     { selector: ".c-lineup-grid", description: "Line-up: the whole grid" },
@@ -263,6 +266,7 @@ export const lineupGridComponent = defineComponent<LineupProps, ShownMember[]>({
     { selector: ".c-lineup-grid__photo", description: "Line-up: a member's photo" },
     { selector: ".c-lineup-grid__name", description: "Line-up: a member's name" },
     { selector: ".c-lineup-grid__role", description: "Line-up: a member's role" },
+    { selector: ".c-lineup-grid__former", description: "Line-up: marks a former member when showing everyone" },
     { selector: ".c-lineup-grid__bio", description: "Line-up: a member's bio" },
   ],
   css: `.c-lineup-grid {
@@ -371,10 +375,6 @@ export const pressQuotesComponent = defineComponent<PressProps, PressQuote[]>({
 .c-press-quotes blockquote {
   margin: 0;
 }
-.c-press-quotes blockquote {
-  font-size: 1.25em;
-  font-style: italic;
-}
 .c-press-quotes__source {
   margin-block-start: var(--bc-space-1);
   color: var(--bc-color-muted-text);
@@ -398,8 +398,8 @@ export function ArtistLinks({ heading, which, data }: LinksProps & { data: Links
     <nav className={`c-artist-links c-artist-links--${which}`} aria-label={heading || label}>
       {heading ? <h2 className="c-artist-links__heading">{heading}</h2> : null}
       <ul className="c-artist-links__items">
-        {links.map((link) => (
-          <li key={link.url}>
+        {links.map((link, i) => (
+          <li key={i}>
             <a href={link.url} className="c-artist-links__link">
               {link.label}
             </a>

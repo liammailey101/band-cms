@@ -105,6 +105,7 @@ describe("the Artist profile", () => {
     [{ socialLinks: "instagram.com/band" }, "profile-social-links-invalid", "socialLinks"],
     [{ supporterLinks: "https://ko-fi.com/band" }, "profile-supporter-links-invalid", "supporterLinks"],
     [{ bookingEmail: "not an email" }, "booking-invalid", "bookingEmail"],
+    [{ bookingEmail: "a@b.co?bcc=x@y.z" }, "booking-invalid", "bookingEmail"],
     [{ bookingPhone: "call us" }, "booking-invalid", "bookingPhone"],
     [{ logo: "00000000-0000-0000-0000-000000000000" }, "media-not-found", "logo"],
   ])("refuses %j", async (change, code, field) => {

@@ -31,7 +31,7 @@ export function LineupOrderEditor({ members }: { members: Member[] }) {
               </a>
               <span className="text-sm text-muted-foreground">
                 {row.role ? ` · ${row.role}` : ""}
-                {row.current ? "" : " · Past member"}
+                {row.current ? "" : " · Former line-up"}
               </span>
             </span>
             <Button variant="outline" size="sm" {...moveButton(index, "up")}>

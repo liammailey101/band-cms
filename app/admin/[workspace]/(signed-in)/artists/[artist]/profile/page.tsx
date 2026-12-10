@@ -29,7 +29,7 @@ export default async function ArtistProfileScreen({ params, searchParams }: Prop
   const db = getDb();
   const profile = await editableArtistProfile(db, staff, artistId).catch(notFoundOnRefusal);
   const chosen = [profile.logo, profile.techRider].filter((id): id is string => !!id);
-  const [media, images] = await Promise.all([mediaPickerOptions(db, staff, slug, profile.id, chosen), imageChecklistOptions(db, staff, slug, profile.id)]);
+  const [media, images] = await Promise.all([mediaPickerOptions(db, staff, slug, profile.id, chosen), imageChecklistOptions(db, staff, slug, profile.id, [...profile.heroImages, ...profile.pressPhotos])]);
   const error = workspaceErrorMessage(query.error);
   const invalid = error && query.field ? { field: query.field, message: error } : null;
   const values = profileFormValues(profile);
@@ -42,7 +42,7 @@ export default async function ArtistProfileScreen({ params, searchParams }: Prop
         <Link href={`${base}/media`} className="underline underline-offset-4">
           media library
         </Link>{" "}
-        and need alt text first.
+        and need alt text first. Workspace owners rename the Artist from its own page.
       </PageHeader>
       {query.saved ? <Notice className="mb-6">Saved. It is live on every Site.</Notice> : null}
       <FormError message={error} className="mb-6" />

@@ -47,7 +47,7 @@ export async function addLineupMember(db: Db, actor: Actor, artistId: string, in
       .select({ count: sql<number>`count(*)::int`, last: sql<number>`coalesce(max(${lineupMembers.position}), -1)::int` })
       .from(lineupMembers)
       .where(eq(lineupMembers.artistId, artistId));
-    if (count >= MAX_MEMBERS) throw new WorkspaceError("member-invalid", "name");
+    if (count >= MAX_MEMBERS) throw new WorkspaceError("lineup-full");
     const [row] = await tx.insert(lineupMembers).values({ artistId, ...values, position: last + 1 }).returning();
     return row;
   });

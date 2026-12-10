@@ -43,7 +43,7 @@ export default async function LineupScreen({ params, searchParams }: Props) {
         <p className="text-sm text-muted-foreground">No Line-up members yet.</p>
       ) : (
         <form method="post" action={`${base}/reorder`} className="grid max-w-3xl gap-4">
-          <p className="text-sm text-muted-foreground">Drag a member by its handle, or use Move up and Move down, then save the order.</p>
+          <p className="text-sm text-muted-foreground">Drag a Line-up member by its handle, or use Move up and Move down, then save the order.</p>
           <LineupOrderEditor members={members.map((m) => ({ id: m.id, name: m.name, role: m.role, current: m.current, href: `${base}/${m.id}` }))} />
           <Button type="submit" variant="secondary" className="justify-self-start">
             Save order

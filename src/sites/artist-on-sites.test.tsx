@@ -99,7 +99,7 @@ describe("the Artist on Sites", () => {
     expect(html).toContain("<h3>Story</h3>");
     expect(html).toContain('alt="The Undertones logo"');
     expect(html).toMatch(/Feargal Sharkey[\s\S]*Paul McLoone/);
-    expect(html).toContain('<h2 class="c-lineup-grid__name">Feargal Sharkey</h2>');
+    expect(html).toContain('<h2 class="c-lineup-grid__name">Feargal Sharkey</h2><p class="c-lineup-grid__role">Vocals<span class="c-lineup-grid__former"> (former)</span></p>');
     expect(html).toContain('<blockquote cite="https://nme.example/a"><p>Perfect pop.</p></blockquote>');
     expect(html).toContain('<a href="https://nme.example/a">NME</a>, <time dateTime="1979-05-01">');
     expect(html).toContain('<nav class="c-artist-links c-artist-links--both" aria-label="Links">');

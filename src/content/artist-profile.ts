@@ -137,7 +137,7 @@ export async function saveArtistProfile(db: Db, actor: Actor, artistId: string, 
 
   const booking = { name: input.bookingName.trim(), email: input.bookingEmail.trim(), phone: input.bookingPhone.trim() };
   if (booking.name.length > 200) throw new WorkspaceError("booking-invalid", "bookingName");
-  if (booking.email && (booking.email.length > 254 || !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(booking.email))) {
+  if (booking.email && (booking.email.length > 254 || !/^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(booking.email))) {
     throw new WorkspaceError("booking-invalid", "bookingEmail");
   }
   if (booking.phone && !/^[+\d][\d\s()-]{4,29}$/.test(booking.phone)) throw new WorkspaceError("booking-invalid", "bookingPhone");

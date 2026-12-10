@@ -227,6 +227,8 @@ afterAll(async () => {
   if (releasePath) await send(adminHost, `/midnight-mango${releasePath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (galleryPath) await send(adminHost, `/midnight-mango${galleryPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (videoGalleryPath) await send(adminHost, `/midnight-mango${videoGalleryPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
+  // Put the shared Undertones profile back to empty: it is live, with no Draft to throw away.
+  await send(adminHost, `/midnight-mango/artists/${undertonesId}/profile/save`, { method: "POST", form: {}, cookie: ownerCookie });
   if (memberPath) await send(adminHost, `/midnight-mango${memberPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (pressQuotePath) await send(adminHost, `/midnight-mango${pressQuotePath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (inviteeId) {

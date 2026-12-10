@@ -108,6 +108,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "profile-too-many-images": "Choose up to 20 images.",
   "member-not-found": "That Line-up member is not in this Artist's line-up.",
   "member-invalid": "Give the Line-up member a name of up to 200 characters, a role of up to 200 and a bio of up to 5,000.",
+  "lineup-full": "A line-up can hold up to 100 Line-up members.",
   "member-order-invalid": "The line-up changed while you were reordering it. Check the order and save again.",
   "press-quote-not-found": "That press quote is not in this Artist's press quotes.",
   "press-quote-invalid": "Give the press quote an outlet of up to 200 characters and a quote of up to 1,000.",

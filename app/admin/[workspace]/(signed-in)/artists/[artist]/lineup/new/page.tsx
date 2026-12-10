@@ -37,7 +37,7 @@ export default async function NewLineupMemberScreen({ params, searchParams }: Pr
       <form method="post" action={`${list}/create`} className="grid max-w-3xl gap-4">
         <SettingsFields idPrefix="member" fields={MEMBER_FIELDS} values={memberFormValues(null)} invalid={error && query.field ? { field: query.field, message: error } : null} media={media} />
         <Button type="submit" className="justify-self-start">
-          Add member
+          Add Line-up member
         </Button>
       </form>
     </>

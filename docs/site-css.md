@@ -237,6 +237,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-lineup-grid__photo` | Line-up: a member's photo |
 | `.c-lineup-grid__name` | Line-up: a member's name |
 | `.c-lineup-grid__role` | Line-up: a member's role |
+| `.c-lineup-grid__former` | Line-up: marks a former member when showing everyone |
 | `.c-lineup-grid__bio` | Line-up: a member's bio |
 | `.c-press-quotes` | Press quotes: the whole list |
 | `.c-press-quotes__heading` | Press quotes: its heading |

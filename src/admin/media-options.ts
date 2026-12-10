@@ -22,9 +22,14 @@ export async function mediaPickerOptions(db: Db, actor: Actor, workspaceSlug: st
   };
 }
 
-/** What an image checklist (src/admin/components/image-checklist.tsx) offers: the library's images, newest first, with thumbnails. */
-export async function imageChecklistOptions(db: Db, actor: Actor, workspaceSlug: string, artistId: string) {
+/**
+ * What an image checklist (src/admin/components/image-checklist.tsx) offers:
+ * the library's images, newest first, with thumbnails, plus any already
+ * chosen that are older than the list goes back, so saving never drops them.
+ */
+export async function imageChecklistOptions(db: Db, actor: Actor, workspaceSlug: string, artistId: string, chosenIds: string[]) {
   const libraryPath = adminPath(workspaceSlug, `/artists/${artistId}/media`);
-  const images = await listMedia(db, actor, artistId, { kind: "image" });
-  return images.map((item) => ({ id: item.id, title: item.title, thumbnail: mediaThumbnail(libraryPath, item), needsAltText: needsAltText(item) }));
+  const newest = await listMedia(db, actor, artistId, { kind: "image" });
+  const chosen = [...(await loadArtistMedia(db, artistId, chosenIds)).values()].filter((item) => item.kind === "image" && !newest.some((m) => m.id === item.id));
+  return [...newest, ...chosen].map((item) => ({ id: item.id, title: item.title, thumbnail: mediaThumbnail(libraryPath, item), needsAltText: needsAltText(item) }));
 }
