@@ -1,0 +1,7 @@
+import type { ContentType } from "@/db/schema";
+
+/** How admin screens name each Content type's items and Detail layout. */
+export const CONTENT_TYPE_NAMES: Record<ContentType, { items: string; layout: string; sample: string }> = {
+  news: { items: "News posts", layout: "News post layout", sample: "the newest News post" },
+  gig: { items: "Gigs", layout: "Gig layout", sample: "the next Gig (or the latest)" },
+};

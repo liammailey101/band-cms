@@ -60,3 +60,15 @@ function offsetMinutes(date: Date) {
   const [, y, mo, d, h, mi] = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(local)!.map(Number);
   return Math.round((Date.UTC(y, mo - 1, d, h, mi) - Math.floor(date.getTime() / 60_000) * 60_000) / 60_000);
 }
+
+/** A day such as a Gig's ("2026-12-10") as an instant at midday UTC, so its UK day is that same day in any season. */
+export function middayOf(day: string) {
+  return new Date(`${day}T12:00:00Z`);
+}
+
+/** A day ("2026-12-10") as "Thu 10 Dec 2026" (`short`) or "Thursday 10 December 2026" (`long`). */
+export function formatSiteDay(day: string, style: "short" | "long" = "long") {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: style, day: "numeric", month: style, year: "numeric" }).formatToParts(middayOf(day));
+  const get = (type: string) => parts.find((p) => p.type === type)!.value;
+  return `${get("weekday")} ${get("day")} ${get("month")} ${get("year")}`;
+}

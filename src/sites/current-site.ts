@@ -21,7 +21,7 @@ export type RequestedPage = ResolvedPath & { siteId: string; artistId: string; d
  * with its Components' data loaded. A page number past every list's end is
  * not found.
  */
-export const getRequestedPage = cache(async (pathSegments: string[] | undefined): Promise<RequestedPage | null> => {
+export const getRequestedPage = cache(async (pathSegments: string[] | undefined, search = ""): Promise<RequestedPage | null> => {
   const host = (await headers()).get("host") ?? "";
   const segments = pathSegments ?? [];
   const path = "/" + segments.join("/");
@@ -52,6 +52,7 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined)
         now,
         detail: resolved.detail,
         detailPatterns: resolved.detailPatterns,
+        query: new URLSearchParams(search),
       });
       if (pageNumberOutOfRange(resolved.pageNumber, data)) {
         log.info("site.page.not_found", { path: loggablePath(path), reason: "page-number", durationMs: durationMs() });

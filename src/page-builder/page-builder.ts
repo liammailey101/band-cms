@@ -39,6 +39,7 @@ export type SitePage = { id: string; path: string; title: string; status: PageSt
 /** How each Content type's Detail layout starts: its URL pattern, name and Components. */
 const DETAIL_LAYOUT_STARTS: Record<ContentType, { pattern: string; title: string; components: string[] }> = {
   news: { pattern: "/news/{slug}", title: "News post", components: ["news-post-header", "news-post-cover", "news-post-body"] },
+  gig: { pattern: "/gigs/{slug}", title: "Gig", components: ["gig-header", "gig-support", "gig-setlist", "gig-gallery"] },
 };
 
 const SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

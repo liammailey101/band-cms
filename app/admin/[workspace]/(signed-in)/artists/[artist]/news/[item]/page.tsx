@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FormError } from "@/admin/components/form-error";
-import { NewsStatusBadge } from "@/admin/components/news-status-badge";
+import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
@@ -20,7 +20,7 @@ import { editableNewsPost, newsArtist } from "@/content/news";
 import { getDb } from "@/db/client";
 
 type Props = {
-  params: Promise<{ workspace: string; artist: string; post: string }>;
+  params: Promise<{ workspace: string; artist: string; item: string }>;
   searchParams: Promise<{ error?: string; field?: string; saved?: string; published?: string; unpublished?: string; discarded?: string }>;
 };
 
@@ -50,7 +50,7 @@ const NOTICES = {
 
 /** Write and publish one News post. Editors of the Artist and owners only. */
 export default async function NewsPostScreen({ params, searchParams }: Props) {
-  const { workspace: slug, artist: artistId, post: postId } = await params;
+  const { workspace: slug, artist: artistId, item: postId } = await params;
   const query = await searchParams;
   const { staff } = await requireStaff(slug);
   const db = getDb();
@@ -68,7 +68,7 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
   return (
     <>
       <PageHeader title={draft.title} back={{ href: list, label: `${artist.name}: News` }}>
-        <NewsStatusBadge status={post.status} />
+        <ContentStatusBadge status={post.status} />
         {post.publishedAt ? (
           <span className="ml-2">
             {`${post.status === "scheduled" ? "Goes live" : "Dated"} ${formatSiteDateTime(post.publishedAt)} (UK time)`}

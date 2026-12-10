@@ -7,13 +7,13 @@ import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { editableNewsPost } from "@/content/news";
 import { getDb } from "@/db/client";
 
-type Props = { params: Promise<{ workspace: string; artist: string; post: string }> };
+type Props = { params: Promise<{ workspace: string; artist: string; item: string }> };
 
 export const metadata: Metadata = { title: "Delete News post" };
 
 /** Confirm before a News post is deleted from every Site for good. */
 export default async function DeleteNewsPostScreen({ params }: Props) {
-  const { workspace: slug, artist: artistId, post: postId } = await params;
+  const { workspace: slug, artist: artistId, item: postId } = await params;
   const { staff } = await requireStaff(slug);
   const post = await editableNewsPost(getDb(), staff, artistId, postId).catch(notFoundOnRefusal);
   const postPath = adminPath(slug, `/artists/${post.artistId}/news/${post.id}`);

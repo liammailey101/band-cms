@@ -9,6 +9,7 @@ import { richTextBlocksSchema } from "../components/rich-text";
 import { blocksFromText } from "../components/rich-text-format";
 import { loadArtistMedia, needsAltText } from "../media/media";
 import { log } from "../observability/log";
+import { firstFreeSlug, lockArtistForSlugs, slugFromInput, slugify, slugsInUse } from "./slugs";
 
 /**
  * News posts (CONTEXT.md: Content), written by Editors and owners for an
@@ -38,8 +39,6 @@ export type NewsDraftInput = {
   tags: string;
 };
 
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const MAX_SLUG = 80;
 const MAX_TAGS = 10;
 const MAX_TAG = 40;
 
@@ -72,7 +71,7 @@ export async function createNewsPost(db: Db, actor: Actor, artistId: string, inp
   await requireOnArtist(db, actor, artistId, "edit-content");
   const title = requireTitle(input.title);
   const post = await withSlugConflictsRefused(db, async (tx) => {
-    await lockArtist(tx, artistId);
+    await lockArtistForSlugs(tx, artistId);
     const slug = await freeSlug(tx, artistId, slugFromTitle(title));
     const draft: NewsPostDraft = { slug, title, summary: "", body: [], coverImage: null, tags: [] };
     const [created] = await tx
@@ -108,7 +107,7 @@ export async function saveNewsDraft(db: Db, actor: Actor, artistId: string, post
   await requireOnArtist(db, actor, artistId, "edit-content");
   const draft = await draftFromInput(db, artistId, input);
   await withSlugConflictsRefused(db, async (tx) => {
-    await lockArtist(tx, artistId);
+    await lockArtistForSlugs(tx, artistId);
     const row = await lockPost(tx, artistId, postId);
     await requireSlugFree(tx, artistId, draft.slug, row.id);
     const unpublished = row.publishedAt ? {} : { slug: draft.slug, title: draft.title };
@@ -133,7 +132,7 @@ export async function publishNewsPost(
 ) {
   await requireOnArtist(db, actor, artistId, "edit-content");
   const published = await withSlugConflictsRefused(db, async (tx) => {
-    await lockArtist(tx, artistId);
+    await lockArtistForSlugs(tx, artistId);
     const row = await lockPost(tx, artistId, postId);
     const draft = row.draft ?? liveDraft(row);
     if (!row.draft && row.publishedAt && !options.goLiveAt) throw new WorkspaceError("nothing-to-publish");
@@ -198,16 +197,7 @@ export async function deleteNewsPost(db: Db, actor: Actor, artistId: string, pos
 
 /** "New album: 'Dig Yourself Deep'!" → "new-album-dig-yourself-deep". */
 export function slugFromTitle(title: string) {
-  const slug = title
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/['’]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, MAX_SLUG)
-    .replace(/-+$/, "");
-  return slug || "post";
+  return slugify(title, "post");
 }
 
 /** Tags as typed, comma-separated → lower case, trimmed, without repeats. */
@@ -219,8 +209,7 @@ export function tagsFromText(text: string): string[] {
 
 async function draftFromInput(db: Db, artistId: string, input: NewsDraftInput): Promise<NewsPostDraft> {
   const title = requireTitle(input.title);
-  const slug = input.slug.trim() ? input.slug.trim().toLowerCase() : slugFromTitle(title);
-  if (!SLUG.test(slug) || slug.length > MAX_SLUG) throw new WorkspaceError("slug-invalid", "slug");
+  const slug = slugFromInput(input.slug, title);
   const summary = input.summary.trim();
   if (summary.length > 300) throw new WorkspaceError("summary-too-long", "summary");
   const body = richTextBlocksSchema.safeParse(blocksFromText(input.body));
@@ -262,29 +251,18 @@ function sameMinute(a: Date, b: Date) {
   return Math.floor(a.getTime() / 60_000) === Math.floor(b.getTime() / 60_000);
 }
 
-/** URL name changes for one Artist happen one at a time, so two Drafts can't claim the same one at once. */
-async function lockArtist(tx: Tx, artistId: string) {
-  await tx.select({ id: artists.id }).from(artists).where(eq(artists.id, artistId)).for("update");
-}
-
 /** No other post of the Artist may use this URL name, live or in its Draft. */
 async function requireSlugFree(tx: Tx, artistId: string, slug: string, exceptPostId: string) {
   const others = await tx
     .select({ slug: newsPosts.slug, draft: newsPosts.draft })
     .from(newsPosts)
     .where(and(eq(newsPosts.artistId, artistId), ne(newsPosts.id, exceptPostId)));
-  if (others.some((p) => p.slug === slug || p.draft?.slug === slug)) throw new WorkspaceError("slug-taken", "slug");
+  if (slugsInUse(others).has(slug)) throw new WorkspaceError("slug-taken", "slug");
 }
 
-/** `wanted`, or `wanted-2`, `wanted-3`... whichever no post of the Artist uses yet. */
 async function freeSlug(tx: Tx, artistId: string, wanted: string) {
   const rows = await tx.select({ slug: newsPosts.slug, draft: newsPosts.draft }).from(newsPosts).where(eq(newsPosts.artistId, artistId));
-  const used = new Set(rows.flatMap((r) => [r.slug, r.draft?.slug].filter(Boolean)));
-  if (!used.has(wanted)) return wanted;
-  for (let n = 2; ; n++) {
-    const candidate = `${wanted.slice(0, MAX_SLUG - String(n).length - 1)}-${n}`;
-    if (!used.has(candidate)) return candidate;
-  }
+  return firstFreeSlug(slugsInUse(rows), wanted);
 }
 
 async function withSlugConflictsRefused<T>(db: Db, work: (tx: Tx) => Promise<T>): Promise<T> {

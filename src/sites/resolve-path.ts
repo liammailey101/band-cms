@@ -1,7 +1,10 @@
 import type { DetailItem } from "../components/definition";
 import { splitPagedPath } from "../components/paging";
+import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
+import { gigName } from "../content/gigs";
+import { liveGig, sampleGig } from "../content/gigs-public";
 import { liveNewsPost, sampleNewsPost } from "../content/news-public";
-import { matchFitsDate, matchUrlPattern } from "../content/url-pattern";
+import { matchFitsDate, matchUrlPattern, type PatternMatch } from "../content/url-pattern";
 import type { Db } from "../db/client";
 import type { ContentType } from "../db/schema";
 import { loadPreviewByToken, type PreviewRefusal } from "../page-builder/page-builder";
@@ -11,6 +14,37 @@ import { loadComponents, loadDetailLayouts, loadPublishedPage, type PublishedPag
 export const PREVIEW_PREFIX = "_preview";
 
 type Site = { id: string; artistId: string };
+type Reader = Db;
+
+/** A Content item found at an address, as its Detail layout shows it. */
+type FoundItem = { detail: DetailItem; id: string; title: string; description: string | null };
+
+/**
+ * How each Content type's items are found for its Detail layout: the live
+ * item an address names (only if its date fits the address's year and month),
+ * and a sample for the layout's preview that is never an unpublished item.
+ */
+const DETAIL_ITEMS: Record<ContentType, {
+  find: (db: Reader, artistId: string, match: PatternMatch, now: Date) => Promise<FoundItem | null>;
+  sample: (db: Reader, artistId: string, now: Date) => Promise<DetailItem>;
+}> = {
+  news: {
+    async find(db, artistId, match, now) {
+      const post = await liveNewsPost(db, artistId, match.slug, now);
+      if (!post || !matchFitsDate(match, post.publishedAt)) return null;
+      return { detail: { type: "news", post }, id: post.id, title: post.title, description: post.summary || null };
+    },
+    sample: async (db, artistId, now) => ({ type: "news", post: await sampleNewsPost(db, artistId, now) }),
+  },
+  gig: {
+    async find(db, artistId, match) {
+      const gig = await liveGig(db, artistId, match.slug);
+      if (!gig || !matchFitsDate(match, middayOf(gig.date))) return null;
+      return { detail: { type: "gig", gig }, id: gig.id, title: `${gigName(gig)}, ${formatSiteDay(gig.date)}`, description: null };
+    },
+    sample: async (db, artistId, now) => ({ type: "gig", gig: await sampleGig(db, artistId, isoSiteDate(now)) }),
+  },
+};
 
 /** What one address of a Site shows, with what its Components need to fill themselves in. */
 export type ResolvedPath = {
@@ -44,14 +78,13 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
     if (segments.length !== 2 && !paged) return { refused: "preview", reason: "unknown" };
     const preview = await loadPreviewByToken(db, site.id, token, { now });
     if ("refused" in preview) return { refused: "preview", reason: preview.refused };
-    const sample = preview.detailOf === "news" ? await sampleNewsPost(db, site.artistId, now) : null;
-
+    const sample = preview.detailOf ? await DETAIL_ITEMS[preview.detailOf].sample(db, site.artistId, now) : null;
     return {
       page: preview.page,
       isPreview: true,
       basePath: `/${PREVIEW_PREFIX}/${token}`,
       pageNumber: paged?.pageNumber ?? 1,
-      detail: sample ? { type: "news", post: sample } : null,
+      detail: sample,
       detailPatterns,
       served: { kind: "preview", pageId: preview.pageId },
     };
@@ -69,17 +102,16 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
 
   for (const layout of layouts) {
     const match = matchUrlPattern(layout.pattern, path);
-    if (!match || layout.detailOf !== "news") continue;
-    const post = await liveNewsPost(db, site.artistId, match.slug, now);
-    if (!post || !matchFitsDate(match, post.publishedAt)) continue;
+    const found = match && (await DETAIL_ITEMS[layout.detailOf].find(db, site.artistId, match, now));
+    if (!found) continue;
     return {
-      page: { title: post.title, seoTitle: null, seoDescription: post.summary || null, components: await loadComponents(db, layout.id) },
+      page: { title: found.title, seoTitle: null, seoDescription: found.description, components: await loadComponents(db, layout.id) },
       isPreview: false,
       basePath: path,
       pageNumber: 1,
-      detail: { type: "news", post },
+      detail: found.detail,
       detailPatterns,
-      served: { kind: "detail", contentType: "news", itemId: post.id },
+      served: { kind: "detail", contentType: layout.detailOf, itemId: found.id },
     };
   }
   return { refused: "not-found" };

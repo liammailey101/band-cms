@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
-import { NewsStatusBadge } from "@/admin/components/news-status-badge";
+import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
@@ -59,7 +59,7 @@ export default async function NewsScreen({ params, searchParams }: Props) {
                 </TableCell>
                 <TableCell>{post.publishedAt ? formatSiteDate(post.publishedAt) : "Not set"}</TableCell>
                 <TableCell>
-                  <NewsStatusBadge status={post.status} />
+                  <ContentStatusBadge status={post.status} />
                 </TableCell>
               </TableRow>
             ))}

@@ -11,10 +11,17 @@ import { siteStylesheet } from "@/themes/stylesheet";
 import { loadSiteTheme } from "@/themes/themes";
 import { fontStylesheetUrl } from "@/themes/tokens";
 
-type Props = { params: Promise<{ path?: string[] }> };
+type Props = { params: Promise<{ path?: string[] }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const requested = await getRequestedPage((await params).path);
+/** The query string, for filters visitors choose (such as the gig archive's year). */
+async function searchOf(searchParams: Props["searchParams"]) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(await searchParams)) if (typeof value === "string") query.set(key, value);
+  return query.toString();
+}
+
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const requested = await getRequestedPage((await params).path, await searchOf(searchParams));
   if (!requested) return { title: "Not found" };
   const { page, isPreview } = requested;
   return {
@@ -32,8 +39,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * stylesheet comes with it: the published Theme for visitors, unpublished
  * Theme changes in previews.
  */
-export default async function SitePage({ params }: Props) {
-  const requested = await getRequestedPage((await params).path);
+export default async function SitePage({ params, searchParams }: Props) {
+  const requested = await getRequestedPage((await params).path, await searchOf(searchParams));
   if (!requested) notFound();
   const { tokens, customCss } = await loadSiteTheme(getDb(), requested.siteId, { preview: requested.isPreview });
   const fonts = fontStylesheetUrl(tokens, fontCssOrigin());
