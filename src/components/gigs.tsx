@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { formatSiteDay as formatGigDate, isoSiteDate, middayOf } from "../content/dates";
-import { GIG_STATUS_LABELS, gigName } from "../content/gigs";
+import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
+import { GIG_STATUS_LABELS, gigName, gigPlace } from "../content/gig-names";
 import { gigsOnThisDay, pastGigs, pastGigYears, upcomingGigs, type SiteGig } from "../content/gigs-public";
 import { fillUrlPattern } from "../content/url-pattern";
 import type { ComponentContext } from "./definition";
@@ -25,10 +25,6 @@ function listed(gigs: SiteGig[], context: ComponentContext): ListedGig[] {
   return gigs.map((gig) => ({ ...gig, href: pattern ? fillUrlPattern(pattern, { slug: gig.slug, date: middayOf(gig.date) }) : null }));
 }
 
-function where(gig: Pick<SiteGig, "venue" | "city" | "country">) {
-  return [gig.city, gig.country].filter(Boolean).join(", ");
-}
-
 /**
  * A Gig's tickets: a button while they are on sale, otherwise its status in
  * words. The button names the Gig for screen reader users, since a page of
@@ -38,7 +34,7 @@ function Tickets({ gig, block }: { gig: SiteGig; block: string }) {
   if (gig.status === "on-sale" && gig.ticketUrl) {
     return (
       <a className={`bc-button ${block}__tickets`} href={gig.ticketUrl}>
-        Tickets<span className="bc-visually-hidden">{` for ${gigName(gig)}, ${formatGigDate(gig.date)}`}</span>
+        Tickets<span className="bc-visually-hidden">{` for ${gigName(gig)}, ${formatSiteDay(gig.date)}`}</span>
       </a>
     );
   }
@@ -57,10 +53,10 @@ function GigItem({ gig, block, headingLevel, showTickets, showSupport }: {
   return (
     <li className={`${block}__item`}>
       <p className={`${block}__date`}>
-        <time dateTime={gig.time ? `${gig.date}T${gig.time}` : gig.date}>{formatGigDate(gig.date, "short")}</time>
+        <time dateTime={gig.time ? `${gig.date}T${gig.time}` : gig.date}>{formatSiteDay(gig.date, "short")}</time>
       </p>
       <Heading className={`${block}__venue`}>{gig.href ? <a href={gig.href}>{gig.venue}</a> : gig.venue}</Heading>
-      {where(gig) ? <p className={`${block}__place`}>{where(gig)}</p> : null}
+      {gigPlace(gig) ? <p className={`${block}__place`}>{gigPlace(gig)}</p> : null}
       {showSupport && gig.supportActs.length > 0 ? <p className={`${block}__support`}>{`With ${gig.supportActs.join(", ")}`}</p> : null}
       {showTickets ? <Tickets gig={gig} block={block} /> : null}
     </li>
@@ -92,7 +88,7 @@ export function GigUpcoming({ heading, showSupport, data }: GigUpcomingProps & {
   );
 }
 
-const LIST_CSS = (block: string) => `.${block} {
+const LIST_CSS = (block: string, { tickets }: { tickets: boolean }) => `.${block} {
   max-width: 70ch;
   margin: var(--bc-space-4) auto;
   padding-inline: var(--bc-space-3);
@@ -122,7 +118,9 @@ const LIST_CSS = (block: string) => `.${block} {
   grid-column: 2;
   color: var(--bc-color-muted-text);
 }
-.${block}__tickets, .${block}__status {
+${
+  tickets
+    ? `.${block}__tickets, .${block}__status {
   grid-column: 3;
   grid-row: 1 / span 3;
   align-self: center;
@@ -130,11 +128,13 @@ const LIST_CSS = (block: string) => `.${block} {
 .${block}__status {
   font-weight: 700;
 }
-@media (max-width: 40rem) {
+`
+    : ""
+}@media (max-width: 40rem) {
   .${block}__item {
     grid-template-columns: 1fr;
   }
-  .${block}__date, .${block}__place, .${block}__support, .${block}__tickets, .${block}__status {
+  .${block}__date, .${block}__place, .${block}__support${tickets ? `, .${block}__tickets, .${block}__status` : ""} {
     grid-column: 1;
     grid-row: auto;
     justify-self: start;
@@ -171,7 +171,7 @@ export const gigUpcomingComponent = defineComponent<GigUpcomingProps, ListedGig[
     { selector: ".c-gig-upcoming__status--sold-out, .c-gig-upcoming__status--cancelled", description: "Upcoming gig list: one status (also --tickets-soon, --free, --postponed, --on-sale)" },
     { selector: ".c-gig-upcoming__empty", description: "Upcoming gig list: shown when no Gigs are announced" },
   ],
-  css: LIST_CSS("c-gig-upcoming"),
+  css: LIST_CSS("c-gig-upcoming", { tickets: true }),
   render: GigUpcoming,
 });
 
@@ -185,7 +185,7 @@ export function GigNext({ heading, data }: GigNextProps & { data: ListedGig | nu
     <section className="c-gig-next" aria-label={heading || "Next gig"}>
       {heading ? <p className="c-gig-next__heading">{heading}</p> : null}
       <p className="c-gig-next__date">
-        <time dateTime={data.date}>{formatGigDate(data.date)}</time>
+        <time dateTime={data.time ? `${data.date}T${data.time}` : data.date}>{formatSiteDay(data.date)}</time>
         {data.time ? `, ${data.time}` : ""}
       </p>
       <p className="c-gig-next__venue">{data.href ? <a href={data.href}>{gigName(data)}</a> : gigName(data)}</p>
@@ -197,11 +197,11 @@ export function GigNext({ heading, data }: GigNextProps & { data: ListedGig | nu
 export const gigNextComponent = defineComponent<GigNextProps, ListedGig | null>({
   type: "gig-next",
   name: "Next gig banner",
-  description: "The very next Gig, with its ticket button.",
+  description: "The very next Gig going ahead (not cancelled or postponed), with its ticket button.",
   schema: gigNextSchema,
   defaults: { heading: "Next gig" },
   fields: [{ name: "heading", label: "Label", kind: "text", hint: "Optional, such as Next gig." }],
-  load: async (_, context) => listed(await upcomingGigs(context.db, context.artistId, today(context), 1), context)[0] ?? null,
+  load: async (_, context) => listed(await upcomingGigs(context.db, context.artistId, today(context), 1, { goingAhead: true }), context)[0] ?? null,
   classNames: [
     { selector: ".c-gig-next", description: "Next gig banner: the whole banner" },
     { selector: ".c-gig-next__heading", description: "Next gig banner: its label" },
@@ -209,6 +209,7 @@ export const gigNextComponent = defineComponent<GigNextProps, ListedGig | null>(
     { selector: ".c-gig-next__venue", description: "Next gig banner: the venue and city, linking to the Gig" },
     { selector: ".c-gig-next__tickets", description: "Next gig banner: the ticket button" },
     { selector: ".c-gig-next__status", description: "Next gig banner: the status when not on sale" },
+    { selector: ".c-gig-next__status--sold-out", description: "Next gig banner: one status (also --tickets-soon, --free, --on-sale)" },
   ],
   css: `.c-gig-next {
   display: flex;
@@ -267,7 +268,7 @@ export function GigArchive({ heading, showFilters, data }: GigArchiveProps & { d
             Year
             <select name="year" defaultValue={filter.year ? String(filter.year) : ""}>
               <option value="">All years</option>
-              {data.years.map((year) => (
+              {(filter.year && !data.years.includes(filter.year) ? [filter.year, ...data.years] : data.years).map((year) => (
                 <option key={year} value={year}>
                   {year}
                 </option>
@@ -284,7 +285,7 @@ export function GigArchive({ heading, showFilters, data }: GigArchiveProps & { d
           {filtered ? <a href={data.basePath}>Show all gigs</a> : null}
         </form>
       ) : null}
-      <p className="c-gig-archive__count" role="status">
+      <p className="c-gig-archive__count">
         {data.total === 1 ? "1 gig" : `${data.total.toLocaleString("en-GB")} gigs`}
         {paging.pageCount > 1 ? `, page ${paging.pageNumber} of ${paging.pageCount}` : ""}
       </p>
@@ -340,7 +341,7 @@ export const gigArchiveComponent = defineComponent<GigArchiveProps, GigArchiveDa
     { selector: ".c-gig-archive__filters", description: "Paged gig archive: the year and venue filters" },
     { selector: ".c-gig-archive__count", description: "Paged gig archive: how many Gigs match, and which page" },
   ],
-  css: `${LIST_CSS("c-gig-archive")}
+  css: `${LIST_CSS("c-gig-archive", { tickets: false })}
 .c-gig-archive__item {
   grid-template-columns: 9rem 1fr;
 }
@@ -383,7 +384,7 @@ export function GigOnThisDay({ heading, data }: GigOnThisDayProps & { data: GigO
           return (
             <li key={gig.id} className="c-gig-on-this-day__item">
               <time dateTime={gig.date} className="c-gig-on-this-day__date">
-                {formatGigDate(gig.date)}
+                {formatSiteDay(gig.date)}
               </time>
               {` (${yearsAgo === 1 ? "1 year ago" : `${yearsAgo} years ago`}): `}
               {gig.href ? <a href={gig.href}>{gigName(gig)}</a> : gigName(gig)}
@@ -451,10 +452,10 @@ export function GigHeader({ showTickets, data }: GigHeaderProps & { data: SiteGi
     <header className="c-gig-header">
       <h1>{data.venue}</h1>
       <p className="c-gig-header__date">
-        <time dateTime={data.time ? `${data.date}T${data.time}` : data.date}>{formatGigDate(data.date)}</time>
+        <time dateTime={data.time ? `${data.date}T${data.time}` : data.date}>{formatSiteDay(data.date)}</time>
         {data.time ? `, ${data.time}` : ""}
       </p>
-      {where(data) ? <p className="c-gig-header__place">{where(data)}</p> : null}
+      {gigPlace(data) ? <p className="c-gig-header__place">{gigPlace(data)}</p> : null}
       {showTickets ? <Tickets gig={data} block="c-gig-header" /> : null}
     </header>
   );
@@ -476,6 +477,7 @@ export const gigHeaderComponent = defineComponent<GigHeaderProps, SiteGig | null
     { selector: ".c-gig-header__place", description: "Gig venue and date: the city and country" },
     { selector: ".c-gig-header__tickets", description: "Gig venue and date: the ticket button" },
     { selector: ".c-gig-header__status", description: "Gig venue and date: the status when not on sale" },
+    { selector: ".c-gig-header__status--sold-out, .c-gig-header__status--cancelled", description: "Gig venue and date: one status (also --tickets-soon, --free, --postponed, --on-sale)" },
   ],
   css: `.c-gig-header {
   max-width: 70ch;

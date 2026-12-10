@@ -1,5 +1,5 @@
 import type { SettingsField } from "@/components/definition";
-import { GIG_STATUS_LABELS } from "@/content/gigs";
+import { GIG_STATUS_LABELS } from "@/content/gig-names";
 import type { GigDraft } from "@/db/schema";
 import { gigStatus } from "@/db/schema";
 

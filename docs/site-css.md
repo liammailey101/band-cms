@@ -97,6 +97,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-gig-next__venue` | Next gig banner: the venue and city, linking to the Gig |
 | `.c-gig-next__tickets` | Next gig banner: the ticket button |
 | `.c-gig-next__status` | Next gig banner: the status when not on sale |
+| `.c-gig-next__status--sold-out` | Next gig banner: one status (also --tickets-soon, --free, --on-sale) |
 | `.c-gig-archive` | Paged gig archive: the whole list |
 | `.c-gig-archive__heading` | Paged gig archive: its heading |
 | `.c-gig-archive__items` | Paged gig archive: the list of Gigs |
@@ -118,6 +119,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-gig-header__place` | Gig venue and date: the city and country |
 | `.c-gig-header__tickets` | Gig venue and date: the ticket button |
 | `.c-gig-header__status` | Gig venue and date: the status when not on sale |
+| `.c-gig-header__status--sold-out, .c-gig-header__status--cancelled` | Gig venue and date: one status (also --tickets-soon, --free, --postponed, --on-sale) |
 | `.c-gig-support` | Gig support acts (Detail layout): the whole block |
 | `.c-gig-support h2` | Gig support acts: its heading |
 | `.c-gig-support ul` | Gig support acts: the list of acts |

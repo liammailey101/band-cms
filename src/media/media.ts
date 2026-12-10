@@ -6,6 +6,7 @@ import { artists, componentInstances, media, newsPosts, pages, sites, type Media
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
+import { containing } from "../db/like";
 import { log } from "../observability/log";
 import { inspectUpload } from "./inspect";
 import { mediaKeys, mediaStorage, type MediaStorage } from "./storage";
@@ -99,7 +100,7 @@ export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, f
 export async function listMedia(db: Db, actor: Actor, artistId: string, filter: { query?: string; kind?: MediaKind } = {}) {
   await requireOnArtist(db, actor, artistId, "use-media");
   const query = filter.query?.trim();
-  const pattern = query ? `%${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
+  const pattern = query ? containing(query) : null;
   return db
     .select()
     .from(media)

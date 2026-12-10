@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, gte, ilike, isNotNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, lt, notInArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { gigs, type GigStatus } from "../db/schema";
-import { escapeLike } from "./gigs";
+import { containing } from "../db/like";
 
 /**
  * Gigs as Sites show them: published Gigs of the Site's own Artist. Upcoming
@@ -43,12 +43,12 @@ const columns = {
 
 const live = (artistId: string) => and(eq(gigs.artistId, artistId), isNotNull(gigs.publishedAt));
 
-/** The next Gigs from today on, soonest first. */
-export async function upcomingGigs(db: Reader, artistId: string, today: string, limit: number): Promise<SiteGig[]> {
+/** The next Gigs from today on, soonest first; `goingAhead` leaves out cancelled and postponed ones. */
+export async function upcomingGigs(db: Reader, artistId: string, today: string, limit: number, options: { goingAhead?: boolean } = {}): Promise<SiteGig[]> {
   return db
     .select(columns)
     .from(gigs)
-    .where(and(live(artistId), gte(gigs.date, today)))
+    .where(and(live(artistId), gte(gigs.date, today), options.goingAhead ? notInArray(gigs.status, ["cancelled", "postponed"]) : undefined))
     .orderBy(asc(gigs.date), sql`${gigs.time} asc nulls last`, asc(gigs.id))
     .limit(limit);
 }
@@ -60,7 +60,7 @@ function archiveWhere(artistId: string, today: string, filter: ArchiveFilter) {
     live(artistId),
     lt(gigs.date, today),
     filter.year ? sql`extract(year from ${gigs.date}) = ${filter.year}` : undefined,
-    filter.venue ? ilike(gigs.venue, `%${escapeLike(filter.venue)}%`) : undefined,
+    filter.venue ? ilike(gigs.venue, containing(filter.venue)) : undefined,
   );
 }
 
@@ -89,12 +89,13 @@ export async function pastGigYears(db: Reader, artistId: string, today: string):
   return rows.map((r) => r.year);
 }
 
-/** Past Gigs played on today's day and month in earlier years, newest first. */
+/** Past Gigs played on today's day and month in earlier years, newest first. Outside leap years, 29 February's Gigs show on 28 February. */
 export async function gigsOnThisDay(db: Reader, artistId: string, today: string, limit: number): Promise<SiteGig[]> {
+  const days = onThisDayDates(today);
   return db
     .select(columns)
     .from(gigs)
-    .where(and(live(artistId), lt(gigs.date, today), sql`to_char(${gigs.date}, 'MM-DD') = ${today.slice(5)}`))
+    .where(and(live(artistId), lt(gigs.date, today), inArray(sql`to_char(${gigs.date}, 'MM-DD')`, days)))
     .orderBy(desc(gigs.date))
     .limit(limit);
 }
@@ -126,4 +127,11 @@ export async function sampleGig(db: Reader, artistId: string, today: string): Pr
       galleryUrl: null,
     }
   );
+}
+
+/** The month-days ("12-10") whose Gigs count as on this day for `today` ("2026-12-10"). */
+export function onThisDayDates(today: string) {
+  const [year, monthDay] = [Number(today.slice(0, 4)), today.slice(5)];
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  return monthDay === "02-28" && !leap ? ["02-28", "02-29"] : [monthDay];
 }

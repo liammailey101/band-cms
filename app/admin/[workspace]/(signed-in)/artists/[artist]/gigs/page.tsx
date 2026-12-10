@@ -27,8 +27,8 @@ export default async function GigsScreen({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const artist = await gigsArtist(db, staff, artistId).catch(notFoundOnRefusal);
-  const page = Math.max(1, Number(query.page) || 1);
-  const found = await listGigs(db, staff, artist.id, { year: query.year, venue: query.venue, page });
+  const found = await listGigs(db, staff, artist.id, { year: query.year, venue: query.venue, page: Number(query.page) || 1 });
+  const { page } = found;
   const base = adminPath(slug, `/artists/${artist.id}/gigs`);
   const pageHref = (n: number) => {
     const next = new URLSearchParams();
@@ -64,7 +64,7 @@ export default async function GigsScreen({ params, searchParams }: Props) {
         </form>
       </div>
 
-      <p className="mb-2 text-sm text-muted-foreground" role="status">
+      <p className="mb-2 text-sm text-muted-foreground">
         {found.total === 1 ? "1 Gig" : `${found.total.toLocaleString("en-GB")} Gigs`}
         {found.pageCount > 1 ? `, page ${page} of ${found.pageCount}` : ""}
       </p>
@@ -75,7 +75,7 @@ export default async function GigsScreen({ params, searchParams }: Props) {
               <TableHead scope="col">Date</TableHead>
               <TableHead scope="col">Gig</TableHead>
               <TableHead scope="col">Tickets</TableHead>
-              <TableHead scope="col">Status</TableHead>
+              <TableHead scope="col">Publishing</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

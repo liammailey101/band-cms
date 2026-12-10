@@ -1,7 +1,7 @@
 import type { DetailItem } from "../components/definition";
 import { splitPagedPath } from "../components/paging";
 import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
-import { gigName } from "../content/gigs";
+import { gigName } from "../content/gig-names";
 import { liveGig, sampleGig } from "../content/gigs-public";
 import { liveNewsPost, sampleNewsPost } from "../content/news-public";
 import { matchFitsDate, matchUrlPattern, type PatternMatch } from "../content/url-pattern";
@@ -14,7 +14,6 @@ import { loadComponents, loadDetailLayouts, loadPublishedPage, type PublishedPag
 export const PREVIEW_PREFIX = "_preview";
 
 type Site = { id: string; artistId: string };
-type Reader = Db;
 
 /** A Content item found at an address, as its Detail layout shows it. */
 type FoundItem = { detail: DetailItem; id: string; title: string; description: string | null };
@@ -25,8 +24,8 @@ type FoundItem = { detail: DetailItem; id: string; title: string; description: s
  * and a sample for the layout's preview that is never an unpublished item.
  */
 const DETAIL_ITEMS: Record<ContentType, {
-  find: (db: Reader, artistId: string, match: PatternMatch, now: Date) => Promise<FoundItem | null>;
-  sample: (db: Reader, artistId: string, now: Date) => Promise<DetailItem>;
+  find: (db: Db, artistId: string, match: PatternMatch, now: Date) => Promise<FoundItem | null>;
+  sample: (db: Db, artistId: string, now: Date) => Promise<DetailItem>;
 }> = {
   news: {
     async find(db, artistId, match, now) {

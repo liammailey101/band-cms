@@ -8,6 +8,7 @@ import { loadPageData } from "../components/page-data";
 import { PageView } from "../components/page-view";
 import { pageNumberOutOfRange } from "../components/paging";
 import { createGig, publishGig, type GigDraftInput } from "../content/gigs";
+import { onThisDayDates, upcomingGigs } from "../content/gigs-public";
 import { gigs } from "../db/schema";
 import { addComponent, createDetailLayout, createPage, editablePage, publishPage, updateComponent } from "../page-builder/page-builder";
 import { resolveSitePath } from "./resolve-path";
@@ -141,5 +142,23 @@ describe("gigs on Sites", () => {
     expect(shown.html).toContain("<ol><li>Jimmy Jimmy</li><li>Teenage Kicks</li></ol>");
     expect(shown.html).toContain("<li>Rudi</li>");
     expect(shown.html).toContain('href="/photos/harp-bar"');
+  });
+
+  it("leaves cancelled and postponed Gigs out of the next gig banner query", async () => {
+    const { owner, artist } = await givenArtistSite();
+    await publishGigWith(owner, artist.id, { date: "2026-12-11", venue: "Cancelled Hall", status: "cancelled" });
+    await publishGigWith(owner, artist.id, { date: "2026-12-12", venue: "Moved Hall", status: "postponed" });
+    await publishGigWith(owner, artist.id, { date: "2026-12-13", venue: "Real Hall" });
+    const [next] = await upcomingGigs(db, artist.id, "2026-12-10", 1, { goingAhead: true });
+    expect(next.venue).toBe("Real Hall");
+  });
+});
+
+describe("on this day dates", () => {
+  it("shows 29 February Gigs on 28 February in years without one", () => {
+    expect(onThisDayDates("2027-02-28")).toEqual(["02-28", "02-29"]);
+    expect(onThisDayDates("2028-02-28")).toEqual(["02-28"]);
+    expect(onThisDayDates("2028-02-29")).toEqual(["02-29"]);
+    expect(onThisDayDates("2026-12-10")).toEqual(["12-10"]);
   });
 });

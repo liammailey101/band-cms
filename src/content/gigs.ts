@@ -1,11 +1,15 @@
-import { and, desc, eq, ilike, ne, sql } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { isUniqueViolation } from "../db/errors";
 import { artists, gigs, gigStatus, type GigDraft, type GigStatus } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
+import { containing } from "../db/like";
 import { log } from "../observability/log";
+import { gigName } from "./gig-names";
+
+export { GIG_STATUS_LABELS, gigName } from "./gig-names";
 import { firstFreeSlug, lockArtistForSlugs, slugFromInput, slugify, slugsInUse } from "./slugs";
 
 /**
@@ -18,15 +22,6 @@ import { firstFreeSlug, lockArtistForSlugs, slugFromInput, slugify, slugsInUse }
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export type GigRow = typeof gigs.$inferSelect;
 export type GigEditStatus = "draft" | "published" | "changed";
-
-export const GIG_STATUS_LABELS: Record<GigStatus, string> = {
-  "tickets-soon": "Tickets soon",
-  "on-sale": "On sale",
-  "sold-out": "Sold out",
-  free: "Free entry",
-  postponed: "Postponed",
-  cancelled: "Cancelled",
-};
 
 export type GigDraftInput = {
   slug: string;
@@ -46,37 +41,35 @@ export type GigDraftInput = {
 
 const ADMIN_PAGE_SIZE = 100;
 
-/** "Ulster Hall, Belfast": how a Gig is named in lists and titles. */
-export function gigName(gig: Pick<GigDraft, "venue" | "city">) {
-  return gig.city ? `${gig.venue}, ${gig.city}` : gig.venue;
-}
-
 /** The Artist's Gigs for the admin list, newest date first, 100 to a page, optionally one year or a venue. */
 export async function listGigs(db: Db, actor: Actor, artistId: string, filter: { year?: string; venue?: string; page?: number } = {}) {
   await requireOnArtist(db, actor, artistId, "edit-content");
+  // Staff see a Gig as its Draft says, so they search and sort it that way too.
+  const shownDate = sql`coalesce((${gigs.draft}->>'date')::date, ${gigs.date})`;
+  const shownVenue = sql`coalesce(${gigs.draft}->>'venue', ${gigs.venue})`;
   const where = and(
     eq(gigs.artistId, artistId),
-    filter.year && /^\d{4}$/.test(filter.year) ? sql`extract(year from ${gigs.date}) = ${Number(filter.year)}` : undefined,
-    filter.venue?.trim() ? ilike(gigs.venue, `%${escapeLike(filter.venue.trim())}%`) : undefined,
+    filter.year && /^\d{4}$/.test(filter.year) ? sql`extract(year from ${shownDate}) = ${Number(filter.year)}` : undefined,
+    filter.venue?.trim() ? sql`${shownVenue} ilike ${containing(filter.venue.trim())}` : undefined,
   );
-  const page = Math.max(1, filter.page ?? 1);
-  const [rows, [{ total }]] = await Promise.all([
-    db
-      .select()
-      .from(gigs)
-      .where(where)
-      .orderBy(desc(gigs.date), desc(gigs.id))
-      .limit(ADMIN_PAGE_SIZE)
-      .offset((page - 1) * ADMIN_PAGE_SIZE),
-    db.select({ total: sql<number>`count(*)::int` }).from(gigs).where(where),
-  ]);
+  const [{ total }] = await db.select({ total: sql<number>`count(*)::int` }).from(gigs).where(where);
+  const pageCount = Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE));
+  const page = Math.min(Math.max(1, filter.page ?? 1), pageCount);
+  const rows = await db
+    .select()
+    .from(gigs)
+    .where(where)
+    .orderBy(desc(shownDate), desc(gigs.id))
+    .limit(ADMIN_PAGE_SIZE)
+    .offset((page - 1) * ADMIN_PAGE_SIZE);
   return {
     gigs: rows.map((row) => {
       const shown = row.draft ?? row;
       return { id: row.id, date: shown.date, name: gigName(shown), status: shown.status, editStatus: gigEditStatus(row) };
     }),
     total,
-    pageCount: Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE)),
+    page,
+    pageCount,
   };
 }
 
@@ -280,6 +273,3 @@ async function withSlugConflictsRefused<T>(db: Db, work: (tx: Tx) => Promise<T>)
   }
 }
 
-export function escapeLike(text: string) {
-  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
