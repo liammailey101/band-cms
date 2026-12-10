@@ -1,4 +1,6 @@
 import { componentRegistry as library, type ComponentRegistry } from "../components/registry";
+import { log } from "../observability/log";
+import { checkCustomCss } from "./custom-css";
 import { themeCss, type ThemeTokens } from "./tokens";
 
 /**
@@ -39,14 +41,36 @@ a { color: var(--bc-color-link); }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }`;
 
+/** Checked custom CSS, remembered by content: Sites are served far more often than their CSS changes. */
+const checkedCss = new Map<string, string>();
+const CHECKED_CSS_LIMIT = 500;
+
+/** Custom CSS fit to serve, or "" (logged once per distinct CSS) if it fails its check or the check itself fails. */
+function checkedForServing(css: string): string {
+  const known = checkedCss.get(css);
+  if (known !== undefined) return known;
+  let served = "";
+  try {
+    const result = checkCustomCss(css);
+    if (result.ok) served = result.css;
+    else log.warn("theme.custom_css_skipped", { reason: result.reason, line: result.line ?? null });
+  } catch (error) {
+    log.error("theme.custom_css_skipped", error, { reason: "check-failed" });
+  }
+  if (checkedCss.size >= CHECKED_CSS_LIMIT) checkedCss.delete(checkedCss.keys().next().value!);
+  checkedCss.set(css, served);
+  return served;
+}
+
 function layer(name: (typeof CSS_LAYERS)[number], css: string) {
   return `@layer ${name} {\n${css.trim()}\n}\n`;
 }
 
 /**
  * The whole stylesheet of one Site: layer order, reset, Component base CSS,
- * Theme tokens and customer CSS. Customer CSS must be checked before it gets
- * here (#8): a stray `}` would end its layer, and unlayered CSS beats them all.
+ * Theme tokens and custom CSS. Custom CSS was checked when saved; it is
+ * checked again here, since a stray `}` would end its layer (and unlayered CSS
+ * beats every layer). If it fails, the Site is served without it.
  */
 export function siteStylesheet({
   tokens,
@@ -57,6 +81,7 @@ export function siteStylesheet({
   registry?: ComponentRegistry;
   customCss?: string;
 }) {
+  const custom = checkedForServing(customCss);
   const componentCss = registry
     .all()
     .map((definition) => definition.css?.trim())
@@ -67,6 +92,6 @@ export function siteStylesheet({
     layer("reset", RESET_CSS),
     layer("components", componentCss),
     themeCss(tokens),
-    layer("custom", customCss),
+    layer("custom", custom),
   ].join("\n");
 }

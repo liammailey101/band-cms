@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { defineComponent } from "../components/definition";
@@ -13,6 +14,7 @@ const banner = defineComponent<{ text: string }>({
   defaults: { text: "" },
   fields: [],
   css: ".c-banner { color: var(--bc-color-primary); }",
+  classNames: [],
   render: () => null,
 });
 
@@ -24,7 +26,7 @@ describe("a Site's stylesheet", () => {
     expect(css.split("\n")[0]).toBe("@layer reset, components, theme, custom;");
   });
 
-  it("puts each part in its own layer: reset, every Component's base CSS, Theme tokens, customer CSS", () => {
+  it("puts each part in its own layer: reset, every Component's base CSS, Theme tokens, custom CSS", () => {
     const css = siteStylesheet({
       tokens: { ...DEFAULT_TOKENS, primary: "#222222" },
       registry: new ComponentRegistry([banner]),
@@ -41,11 +43,32 @@ describe("a Site's stylesheet", () => {
     expect(at(".c-banner { font-weight: 700; }")).toBeGreaterThan(at("@layer custom {"));
   });
 
+  it("serves the Site without custom CSS that fails its check, rather than letting it escape its layer", () => {
+    const css = siteStylesheet({ tokens: DEFAULT_TOKENS, customCss: "} body { display: none }" });
+
+    expect(css).not.toContain("display: none");
+    expect(css.trimEnd().endsWith("@layer custom {\n\n}")).toBe(true);
+  });
+
   it("styles the library's Components from tokens only", () => {
     const css = siteStylesheet({ tokens: DEFAULT_TOKENS, registry: componentRegistry });
     const componentCss = css.slice(css.indexOf("@layer components {"), css.indexOf("@layer theme {"));
 
     expect(componentCss).toContain(".c-rich-text");
     expect(componentCss).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+  });
+});
+
+describe("the Component class names contract", () => {
+  const docs = readFileSync(new URL("../../docs/site-css.md", import.meta.url), "utf8");
+
+  it.each(componentRegistry.all().map((d) => [d.type, d] as const))("lists every class name of %s in docs/site-css.md", (_, definition) => {
+    expect(definition.classNames.length, definition.type).toBeGreaterThan(0);
+    for (const { selector } of definition.classNames) expect(docs, selector).toContain(`\`${selector}\``);
+  });
+
+  it.each(componentRegistry.all().map((d) => [d.type, d] as const))("keeps %s's base CSS to its own class names", (_, definition) => {
+    const classes = [...(definition.css ?? "").matchAll(/\.([a-z][a-z0-9-]*)/g)].map((m) => m[1]);
+    for (const name of classes) expect(name).toMatch(new RegExp(`^c-${definition.type}(?:__|--|$)|^bc-`));
   });
 });

@@ -142,7 +142,11 @@ export async function handleStaffForm(
     } catch (error) {
       if (!(error instanceof WorkspaceError)) throw error;
       log.info("admin.form.refused", { code: error.code, field: error.field });
-      const query = new URLSearchParams({ error: error.code, ...(error.field ? { field: error.field } : {}) });
+      const query = new URLSearchParams({
+        error: error.code,
+        ...(error.field ? { field: error.field } : {}),
+        ...(error.detail ? { detail: error.detail } : {}),
+      });
       const [path, hash] = onError.split("#");
       const separator = path.includes("?") ? "&" : "?";
       return seeOther(adminPath(workspaceSlug, `${path}${separator}${query}${hash ? `#${hash}` : ""}`));

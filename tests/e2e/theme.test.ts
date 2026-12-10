@@ -76,3 +76,40 @@ describe("theming a Site", () => {
     expect(refused.headers.location).toBe(`${themePath}?error=theme-contrast&field=text`);
   });
 });
+
+describe("custom CSS", () => {
+  beforeAll(async () => {
+    cookie ||= await signInAs("midnight-mango", "owner@midnightmango.test");
+  });
+
+  it("goes into the top layer of its own Site only, once the Theme is published", async () => {
+    const marker = `--run-${Date.now().toString(36)}`;
+    const css = `.c-rich-text { ${marker}: 1; }`;
+    expect((await post(`${themePath}/css`, { customCss: css })).headers.location).toBe(`${themePath}?saved=1`);
+    const screen = await send(adminHost, themePath, { cookie });
+    const version = /name="version" value="(\d+)"/.exec(screen.body)![1];
+    await post(`${themePath}/publish`, { version });
+
+    const live = await get(siteHost, "/");
+    const style = /<style[^>]*>([\s\S]*?)<\/style>/.exec(live.body)![1];
+    expect(style.indexOf(marker)).toBeGreaterThan(style.indexOf("@layer custom {"));
+    // Another Site does not get it.
+    const other = `css-${Date.now().toString(36)}`;
+    const artistPath = (await post("/midnight-mango/artists", { name: `CSS check ${other}` })).headers.location as string;
+    await post(`${artistPath}/sites`, { name: `Other ${other}`, subdomain: other });
+    const otherSite = await get(`${other}.${platformDomain}`, "/");
+    await post(`${artistPath}/remove/confirm`);
+    expect(otherSite.status).toBe(200);
+    expect(otherSite.body).not.toContain(marker);
+  });
+
+  it("is refused with the line at fault, keeps the attempt, and never reaches the Site", async () => {
+    const refused = await post(`${themePath}/css`, { customCss: ".a { color: red;\n.b {" });
+    expect(refused.headers.location).toBe(`${themePath}?error=css-syntax&field=customCss&detail=2#custom-css`);
+
+    const screen = await send(adminHost, `${themePath}?error=css-syntax&field=customCss&detail=2`, { cookie });
+    expect(screen.body).toContain("near line 2");
+    expect(screen.body).toContain(".b {");
+    expect((await get(siteHost, "/")).body).not.toContain(".b {");
+  });
+});

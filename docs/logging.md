@@ -38,6 +38,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `site.preview.served` | info | `pageId`, `durationMs`, Site tags | A private preview link showed a Page's Draft |
 | `site.preview.refused` | info | `reason` (`unknown`, `expired`, `other-site`), `durationMs`, Site tags | A preview link showed nothing. `unknown` also covers links ended by publishing or discarding. |
 | `component.render_skipped` | warn | `type`, `position`, `reason` (`type-unknown`, `settings-invalid`), and for invalid settings `setting` and `problem` (the schema's issue code) | A Component on a Page or preview was left out because it is not in the library or its saved settings no longer fit its schema |
+| `theme.custom_css_skipped` | warn (error if the check itself threw) | `reason` (as `theme.custom_css_refused`, or `check-failed`), `line`, Site tags | Saved custom CSS failed its check when the Site was served, so the Site was served without it. Logged once per distinct CSS per server. |
 | `site.unknown_host` | info | `host`, `path`, `durationMs` | No Site answers at the host |
 | `admin.form.handled` | info | `method`, `path`, `status`, `durationMs` | A Staff form was handled (any outcome; `status` 500 when it threw) |
 | `admin.form.refused` | info | `code`, `field` (the form field at fault, when known) | A form was refused with a `WorkspaceError` code (see `src/admin/workspace-error.ts`) |
@@ -64,7 +65,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `page.published` | `artistId`, `siteId`, `pageId`, `path`, `components` (how many) |
 | `page.draft_discarded` | `artistId`, `siteId`, `pageId` |
 | `page.preview_link_created` | `artistId`, `siteId`, `pageId` |
-| `theme.saved` | `artistId`, `siteId`, `version`, and `restoredFrom` when an earlier version was restored |
+| `theme.saved` | `artistId`, `siteId`, `version`, `change` (`tokens`, `custom_css`, `restored`), and `restoredFrom` for a restore |
+| `theme.custom_css_refused` | `artistId`, `siteId`, `reason` (`syntax`, `html`, `script`, `import`, `url`, `too-long`), `line` (or null) |
 | `theme.published` | `artistId`, `siteId`, `version` |
 
 Request context fields (request id, Workspace and so on) are added to domain events too.

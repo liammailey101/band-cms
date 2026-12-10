@@ -9,22 +9,25 @@ import { adminPath, requireStaff } from "@/admin/request-context";
 import { Badge } from "@/admin/ui/badge";
 import { Button } from "@/admin/ui/button";
 import { Label } from "@/admin/ui/label";
+import { Textarea } from "@/admin/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
+import { componentRegistry } from "@/components/registry";
 import { getDb } from "@/db/client";
+import { CUSTOM_CSS_MAX_LENGTH } from "@/themes/custom-css";
 import { FONT_LIBRARY } from "@/themes/fonts";
 import { themeForDesign } from "@/themes/themes";
 import { tokensToForm, type TokenName } from "@/themes/tokens";
 
 type Props = {
   params: Promise<{ workspace: string; site: string }>;
-  searchParams: Promise<{ error?: string; field?: string; saved?: string; unchanged?: string; published?: string; restored?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; detail?: string; saved?: string; unchanged?: string; published?: string; restored?: string }>;
 };
 
 export const metadata: Metadata = { title: "Theme" };
 
 const NOTICES = {
-  saved: "Theme saved as a new version. Preview it, then publish to show it to visitors.",
+  saved: "Saved as a new Theme version. Preview it, then publish to show it to visitors.",
   unchanged: "Nothing had changed, so no new version was saved.",
   published: "Theme published. Visitors now see it.",
   restored: "Earlier version restored as the newest. Publish to show it to visitors.",
@@ -58,6 +61,8 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
   const values = tokensToForm(theme.tokens);
   const error = workspaceErrorMessage(query.error);
   const errorOn = (name: TokenName) => (error && query.field === name ? error : null);
+  const lineNote = query.detail && /^\d+$/.test(query.detail) ? ` The problem is near line ${query.detail}.` : "";
+  const cssError = error && query.field === "customCss" ? `${error}${lineNote}` : null;
   const notice = (Object.keys(NOTICES) as (keyof typeof NOTICES)[]).find((key) => query[key]);
   const base = adminPath(slug, `/sites/${siteId}/theme`);
 
@@ -68,7 +73,7 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
       </PageHeader>
 
       {notice ? <Notice className="mb-6">{NOTICES[notice]}</Notice> : null}
-      <FormError message={error} className="mb-6" />
+      <FormError message={cssError ?? error} className="mb-6" />
 
       <div className="mb-8 flex flex-wrap items-center gap-3">
         <form method="post" action={`${base}/publish`}>
@@ -145,6 +150,84 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
           Save Theme
         </Button>
       </form>
+
+      <section id="custom-css" aria-labelledby="custom-css-heading" className="mt-10 grid gap-4 rounded-xl border bg-card p-6 shadow-sm">
+        <h2 id="custom-css-heading" className="text-lg font-semibold">
+          Custom CSS
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Your own CSS for this Site only. It wins over the Theme above and the Components&apos; own styles. Saving makes a new version;
+          preview it, then publish the Theme.
+        </p>
+        <form method="post" action={`${base}/css`} className="grid gap-4">
+          <div className="grid gap-2">
+            <Label htmlFor="theme-customCss">CSS</Label>
+            {theme.failedCssAttempt !== null ? (
+              <p id="theme-customCss-attempt" className="text-sm text-muted-foreground">
+                Showing your last attempt, which was not saved. The saved CSS is unchanged until you fix and save it.
+              </p>
+            ) : null}
+            <Textarea
+              id="theme-customCss"
+              name="customCss"
+              rows={14}
+              maxLength={CUSTOM_CSS_MAX_LENGTH}
+              spellCheck={false}
+              className="font-mono text-sm"
+              defaultValue={theme.failedCssAttempt ?? theme.customCss}
+              aria-describedby={[
+                theme.failedCssAttempt !== null ? "theme-customCss-attempt" : "",
+                "theme-customCss-hint",
+                cssError ? "theme-customCss-error" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              aria-invalid={cssError ? true : undefined}
+              autoFocus={!!cssError}
+            />
+            <p id="theme-customCss-hint" className="text-sm text-muted-foreground">
+              Target the class names below, and the Theme&apos;s colours and sizes as var(--bc-color-primary) and so on.
+            </p>
+            {cssError ? (
+              <p id="theme-customCss-error" className="text-sm font-medium text-destructive">
+                {cssError}
+              </p>
+            ) : null}
+          </div>
+          <Button type="submit" variant="secondary" className="justify-self-start">
+            Save CSS
+          </Button>
+        </form>
+        <details className="text-sm">
+          <summary className="cursor-pointer font-medium">Class names you can target</summary>
+          <Table className="mt-2">
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Selector</TableHead>
+                <TableHead scope="col">Styles</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow>
+                <TableCell>
+                  <code>.bc-button</code>
+                </TableCell>
+                <TableCell>Any button or button-style link</TableCell>
+              </TableRow>
+              {componentRegistry.all().flatMap((definition) =>
+                definition.classNames.map((entry) => (
+                  <TableRow key={entry.selector}>
+                    <TableCell>
+                      <code>{entry.selector}</code>
+                    </TableCell>
+                    <TableCell>{`${definition.name}: ${entry.description}`}</TableCell>
+                  </TableRow>
+                )),
+              )}
+            </TableBody>
+          </Table>
+        </details>
+      </section>
 
       <SectionCard title="Versions" className="mt-10">
         {theme.versions.length === 0 ? (

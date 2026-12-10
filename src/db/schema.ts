@@ -199,8 +199,30 @@ export const themeVersions = pgTable(
     number: integer("number").notNull(),
     /** The design tokens; shape checked by src/themes/tokens.ts. */
     tokens: jsonb("tokens").notNull(),
+    /** Custom CSS, already checked by src/themes/custom-css.ts; served in the top cascade layer. */
+    customCss: text("custom_css").notNull().default(""),
     createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("theme_versions_site_number_unique").on(t.siteId, t.number)],
+);
+
+/**
+ * A Staff member's last custom CSS that failed its check, kept so the
+ * editor can show it again with the problem instead of losing their work.
+ * Never served; cleared when they next save successfully.
+ */
+export const customCssAttempts = pgTable(
+  "custom_css_attempts",
+  {
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    css: text("css").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.siteId, t.staffId] })],
 );
