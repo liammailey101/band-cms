@@ -1,0 +1,177 @@
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import sharp from "sharp";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { useTestDb } from "../../tests/db";
+import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { setStaffRoles } from "../admin/staff";
+import { updateMedia, uploadMedia } from "../media/media";
+import { diskStorage } from "../media/storage";
+import {
+  createNewsPost,
+  deleteNewsPost,
+  discardNewsDraft,
+  editableNewsPost,
+  listNewsPosts,
+  publishNewsPost,
+  saveNewsDraft,
+  slugFromTitle,
+  tagsFromText,
+  unpublishNewsPost,
+  type NewsDraftInput,
+} from "./news";
+import { liveNews, liveNewsPost } from "./news-public";
+
+const db = useTestDb({ beforeEach, afterAll });
+
+async function givenTeam() {
+  const workspace = await givenWorkspace(db);
+  const editor = await givenStaff(db, { workspaceId: workspace.id, email: "editor@x.test" });
+  const designer = await givenStaff(db, { workspaceId: workspace.id, email: "designer@x.test" });
+  const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
+  const otherArtist = await givenArtist(db, { workspaceId: workspace.id, name: "Ash" });
+  await setStaffRoles(db, workspace.id, editor.id, { [artist.id]: "editor", [otherArtist.id]: "editor" });
+  await setStaffRoles(db, workspace.id, designer.id, { [artist.id]: "designer" });
+  return { editor, designer, artist, otherArtist };
+}
+
+const form = (input: Partial<NewsDraftInput> = {}): NewsDraftInput => ({
+  title: "New album announced",
+  slug: "",
+  summary: "Our first album in years.",
+  body: "# Dig Yourself Deep\n\nOut in May.",
+  coverImage: "",
+  tags: "Releases, Tour",
+  ...input,
+});
+
+const now = new Date("2026-12-10T12:00:00Z");
+
+describe("News posts", () => {
+  it("are written by Editors as Drafts that no Site shows until published", async () => {
+    const { editor, artist } = await givenTeam();
+    const post = await createNewsPost(db, editor, artist.id, { title: "New album announced" });
+    await saveNewsDraft(db, editor, artist.id, post.id, form());
+
+    const editable = await editableNewsPost(db, editor, artist.id, post.id, { now });
+    expect(editable.status).toBe("draft");
+    expect(editable.draft).toMatchObject({
+      slug: "new-album-announced",
+      tags: ["releases", "tour"],
+      body: [
+        { type: "heading", level: 1, text: "Dig Yourself Deep" },
+        { type: "paragraph", text: "Out in May." },
+      ],
+    });
+    expect((await liveNews(db, artist.id, { now, limit: 10 })).total).toBe(0);
+
+    await publishNewsPost(db, editor, artist.id, post.id, { now });
+    const live = await liveNewsPost(db, artist.id, "new-album-announced", now);
+    expect(live).toMatchObject({ title: "New album announced", summary: "Our first album in years.", publishedAt: now });
+    expect(await listNewsPosts(db, editor, artist.id, { now })).toEqual([
+      expect.objectContaining({ id: post.id, title: "New album announced", status: "published" }),
+    ]);
+  });
+
+  it("keep live as they are while changes wait in the Draft, which can be discarded", async () => {
+    const { editor, artist } = await givenTeam();
+    const post = await createNewsPost(db, editor, artist.id, { title: "Tour dates" });
+    await publishNewsPost(db, editor, artist.id, post.id, { now });
+
+    await saveNewsDraft(db, editor, artist.id, post.id, form({ title: "Tour dates (updated)", slug: "tour-dates" }));
+    expect((await liveNewsPost(db, artist.id, "tour-dates", now))?.title).toBe("Tour dates");
+    expect((await editableNewsPost(db, editor, artist.id, post.id, { now })).status).toBe("changed");
+
+    await discardNewsDraft(db, editor, artist.id, post.id);
+    expect((await editableNewsPost(db, editor, artist.id, post.id, { now })).draft.title).toBe("Tour dates");
+    await expect(publishNewsPost(db, editor, artist.id, post.id, { now })).rejects.toMatchObject({ code: "nothing-to-publish" });
+  });
+
+  it("can be scheduled, appearing only once their time comes, or back-dated", async () => {
+    const { editor, artist } = await givenTeam();
+    const later = await createNewsPost(db, editor, artist.id, { title: "Coming soon" });
+    const old = await createNewsPost(db, editor, artist.id, { title: "From the archive" });
+    const tomorrow = new Date(now.getTime() + 24 * 3600_000);
+    const lastYear = new Date("2025-06-01T09:00:00Z");
+
+    await publishNewsPost(db, editor, artist.id, later.id, { goLiveAt: tomorrow, now });
+    await publishNewsPost(db, editor, artist.id, old.id, { goLiveAt: lastYear, now });
+
+    expect((await editableNewsPost(db, editor, artist.id, later.id, { now })).status).toBe("scheduled");
+    expect((await liveNews(db, artist.id, { now, limit: 10 })).posts.map((p) => p.title)).toEqual(["From the archive"]);
+    expect((await liveNews(db, artist.id, { now: tomorrow, limit: 10 })).posts.map((p) => p.title)).toEqual(["Coming soon", "From the archive"]);
+  });
+
+  it("can be unpublished, keeping what they said as a Draft, and deleted", async () => {
+    const { editor, artist } = await givenTeam();
+    const post = await createNewsPost(db, editor, artist.id, { title: "Oops" });
+    await publishNewsPost(db, editor, artist.id, post.id, { now });
+
+    await unpublishNewsPost(db, editor, artist.id, post.id);
+    expect(await liveNewsPost(db, artist.id, "oops", now)).toBeNull();
+    expect(await editableNewsPost(db, editor, artist.id, post.id, { now })).toMatchObject({ status: "draft", hasDraft: true });
+
+    await deleteNewsPost(db, editor, artist.id, post.id);
+    expect(await listNewsPosts(db, editor, artist.id)).toEqual([]);
+  });
+
+  it("give each post a URL name unique within the Artist", async () => {
+    const { editor, artist, otherArtist } = await givenTeam();
+    const first = await createNewsPost(db, editor, artist.id, { title: "Gig news" });
+    const second = await createNewsPost(db, editor, artist.id, { title: "Gig news" });
+    const elsewhere = await createNewsPost(db, editor, otherArtist.id, { title: "Gig news" });
+
+    expect((await editableNewsPost(db, editor, artist.id, second.id)).draft.slug).toBe("gig-news-2");
+    expect((await editableNewsPost(db, editor, otherArtist.id, elsewhere.id)).draft.slug).toBe("gig-news");
+    await expect(saveNewsDraft(db, editor, artist.id, second.id, form({ slug: "gig-news" }))).rejects.toMatchObject({
+      code: "slug-taken",
+      field: "slug",
+    });
+    await expect(saveNewsDraft(db, editor, artist.id, first.id, form({ slug: "Not OK!" }))).rejects.toMatchObject({ code: "slug-invalid" });
+  });
+
+  it("are for Editors and owners of the Artist, not Designers or other Artists' Staff", async () => {
+    const { editor, designer, artist, otherArtist } = await givenTeam();
+    await expect(createNewsPost(db, designer, artist.id, { title: "No" })).rejects.toMatchObject({ code: "not-permitted" });
+    const post = await createNewsPost(db, editor, otherArtist.id, { title: "Ash news" });
+    // A post is only reachable through its own Artist.
+    await expect(editableNewsPost(db, editor, artist.id, post.id)).rejects.toMatchObject({ code: "news-not-found" });
+  });
+
+  it("take a cover image from their own Artist's library, which must be described before publishing", async () => {
+    const { editor, artist, otherArtist } = await givenTeam();
+    const storage = diskStorage(await mkdtemp(path.join(tmpdir(), "bandcms-news-")));
+    const bytes = await sharp({ create: { width: 50, height: 50, channels: 3, background: "#224488" } }).png().toBuffer();
+    const image = () => new File([new Uint8Array(bytes)], "cover.png", { type: "image/png" });
+    const cover = await uploadMedia(db, editor, artist.id, image(), { storage });
+    const foreign = await uploadMedia(db, editor, otherArtist.id, image(), { storage });
+    const post = await createNewsPost(db, editor, artist.id, { title: "With a picture" });
+
+    await expect(saveNewsDraft(db, editor, artist.id, post.id, form({ coverImage: foreign.id }))).rejects.toMatchObject({
+      code: "media-not-found",
+      field: "coverImage",
+    });
+    await saveNewsDraft(db, editor, artist.id, post.id, form({ coverImage: cover.id }));
+    await expect(publishNewsPost(db, editor, artist.id, post.id, { now })).rejects.toMatchObject({ code: "image-needs-alt" });
+
+    await updateMedia(db, editor, artist.id, cover.id, { title: "Cover", altText: "The band in a field", decorative: false });
+    await publishNewsPost(db, editor, artist.id, post.id, { now });
+    expect((await liveNewsPost(db, artist.id, "new-album-announced", now))?.coverImage).toBe(cover.id);
+  });
+});
+
+describe("News helpers", () => {
+  it("make URL names from titles", () => {
+    expect(slugFromTitle("New album: 'Dig Yourself Deep'!")).toBe("new-album-dig-yourself-deep");
+    expect(slugFromTitle("Café Brûlé")).toBe("cafe-brule");
+    expect(slugFromTitle("!!!")).toBe("post");
+  });
+
+  it("tidy tags and refuse too many", () => {
+    expect(tagsFromText(" Tour,  New   Music , tour,")).toEqual(["tour", "new music"]);
+    expect(() => tagsFromText(Array.from({ length: 11 }, (_, i) => `t${i}`).join(","))).toThrow(
+      expect.objectContaining({ code: "tags-invalid" }),
+    );
+  });
+});

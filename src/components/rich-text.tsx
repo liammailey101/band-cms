@@ -9,7 +9,9 @@ const blockSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("paragraph"), text: z.string().max(20_000) }),
 ]);
-const richTextSchema = z.object({ blocks: z.array(blockSchema).max(500) });
+/** Rich text as stored: also the shape of Content bodies, such as a News post's. */
+export const richTextBlocksSchema = z.array(blockSchema).max(500);
+const richTextSchema = z.object({ blocks: richTextBlocksSchema });
 
 export type RichTextBlock = z.infer<typeof blockSchema>;
 export type RichTextProps = z.infer<typeof richTextSchema>;
@@ -18,15 +20,20 @@ export type RichTextProps = z.infer<typeof richTextSchema>;
 export function RichText({ blocks }: RichTextProps) {
   return (
     <div className="c-rich-text">
-      {blocks.map((block, i) => {
-        if (block.type === "heading") {
-          const Heading = `h${block.level}` as const;
-          return <Heading key={i}>{block.text}</Heading>;
-        }
-        return <p key={i}>{block.text}</p>;
-      })}
+      <RichTextBlocks blocks={blocks} />
     </div>
   );
+}
+
+/** Rich text blocks as headings and paragraphs, always as text, never as markup. */
+export function RichTextBlocks({ blocks }: { blocks: RichTextBlock[] }) {
+  return blocks.map((block, i) => {
+    if (block.type === "heading") {
+      const Heading = `h${block.level}` as const;
+      return <Heading key={i}>{block.text}</Heading>;
+    }
+    return <p key={i}>{block.text}</p>;
+  });
 }
 
 export const richTextComponent = defineComponent<RichTextProps>({

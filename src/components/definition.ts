@@ -1,6 +1,8 @@
 import type { ComponentType } from "react";
 import type { z } from "zod";
-import type { MediaKind } from "../db/schema";
+import type { Db } from "../db/client";
+import type { ContentType, MediaKind } from "../db/schema";
+import type { SiteNewsPost } from "../content/news-public";
 import type { MediaLookup } from "./media";
 
 /** How one setting is edited in the Page builder. Each kind maps a form value to a prop and back. */
@@ -16,12 +18,36 @@ export type SettingsField = {
   | { kind: "media"; accept: MediaKind }
 );
 
+/** The item a Detail layout is showing, for the Components on it. */
+export type DetailItem = { type: "news"; post: SiteNewsPost };
+
+/**
+ * What a Component's `load` gets to fetch its data: the Site being shown and
+ * which part of it was asked for. Everything it reads must belong to
+ * `artistId` (ADR 0001).
+ */
+export type ComponentContext = {
+  db: Pick<Db, "select">;
+  artistId: string;
+  siteId: string;
+  /** The Page's own address, without any page number, such as "/news". */
+  basePath: string;
+  /** Which page of a paged list was asked for (src/components/paging.tsx); 1 unless the address ends /page/N. */
+  pageNumber: number;
+  /** Now, for whether a scheduled item is live yet. */
+  now: Date;
+  /** On a Detail layout, the item it is showing (or a sample in its preview); otherwise null. */
+  detail: DetailItem | null;
+  /** Where this Site shows each Content type's items: the URL pattern of its Detail layout, if it has one. */
+  detailPatterns: Partial<Record<ContentType, string>>;
+};
+
 /**
  * Everything the platform needs to know about one Component type. Adding a
  * Component to the library means writing one of these and registering it:
  * the Page builder, validation and rendering all work from it.
  */
-export type ComponentDefinition<Props extends Record<string, unknown> = Record<string, unknown>> = {
+export type ComponentDefinition<Props extends Record<string, unknown> = Record<string, unknown>, Data = unknown> = {
   /** Stored name, e.g. "rich-text". Never change it once Pages use it. */
   type: string;
   /** What Designers see, e.g. "Rich text". */
@@ -45,11 +71,20 @@ export type ComponentDefinition<Props extends Record<string, unknown> = Record<s
    * rename one once released.
    */
   classNames: { selector: string; description: string }[];
-  /** Renders the Component. `media` finds the Artist's media by id, for settings of kind "media". */
-  render: ComponentType<Props & { media: MediaLookup }>;
+  /** Set when the Component shows the item of a Detail layout: it is offered only on that Content type's layout. */
+  detailOf?: ContentType;
+  /**
+   * Fetches what the Component shows beyond its settings, such as a list of
+   * News posts, before the Page renders. Given to `render` as `data`. A list
+   * that pages returns `paging` (see `PagedData`), so a page number past its
+   * end is not found.
+   */
+  load?: (props: Props, context: ComponentContext) => Promise<Data>;
+  /** Renders the Component. `media` finds the Artist's media by id, for settings of kind "media"; `data` is what `load` returned. */
+  render: ComponentType<Props & { media: MediaLookup; data: Data }>;
 };
 
-/** Declare a Component, keeping its props type checked across schema, defaults and renderer. */
-export function defineComponent<Props extends Record<string, unknown>>(definition: ComponentDefinition<Props>) {
-  return definition as unknown as ComponentDefinition;
+/** Declare a Component, keeping its props and data types checked across schema, defaults, loader and renderer. */
+export function defineComponent<Props extends Record<string, unknown>, Data = undefined>(definition: ComponentDefinition<Props, Data>) {
+  return definition as unknown as ComponentDefinition<Record<string, unknown>, unknown>;
 }

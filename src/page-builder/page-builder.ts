@@ -2,13 +2,14 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, ne } from "drizzle-orm";
 import { isUniqueViolation } from "../db/errors";
 import type { Db } from "../db/client";
-import { artists, componentInstances, pages, previewLinks, sites, type PageDraft } from "../db/schema";
+import { artists, componentInstances, pages, previewLinks, sites, type ContentType, type PageDraft } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { componentRegistry, type ComponentRegistry } from "../components/registry";
 import { mediaIdsOf } from "../components/registry";
 import { settingsFromForm } from "../components/settings";
+import { parseUrlPattern } from "../content/url-pattern";
 import { loadArtistMedia, needsAltText } from "../media/media";
 import { log } from "../observability/log";
 import { trimSlashes } from "../routing/paths";
@@ -33,7 +34,12 @@ export type DraftChange = "settings" | "component_added" | "component_changed" |
 export type PreviewRefusal = "unknown" | "expired" | "other-site";
 
 export type PageStatus = "published" | "changed" | "unpublished";
-export type SitePage = { id: string; path: string; title: string; status: PageStatus };
+export type SitePage = { id: string; path: string; title: string; status: PageStatus; detailOf: ContentType | null };
+
+/** How each Content type's Detail layout starts: its URL pattern, name and Components. */
+const DETAIL_LAYOUT_STARTS: Record<ContentType, { pattern: string; title: string; components: string[] }> = {
+  news: { pattern: "/news/{slug}", title: "News post", components: ["news-post-header", "news-post-cover", "news-post-body"] },
+};
 
 const SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const HOME_PATH = "/";
@@ -42,7 +48,7 @@ const HOME_PATH = "/";
 export async function listSitePages(db: Db, actor: Actor, siteId: string): Promise<SitePage[]> {
   await siteForDesign(db, actor, siteId);
   const rows = await db
-    .select({ id: pages.id, path: pages.path, title: pages.title, publishedAt: pages.publishedAt, draft: pages.draft })
+    .select({ id: pages.id, path: pages.path, title: pages.title, publishedAt: pages.publishedAt, draft: pages.draft, detailOf: pages.detailOf })
     .from(pages)
     .where(eq(pages.siteId, siteId))
     .orderBy(asc(pages.path));
@@ -51,6 +57,7 @@ export async function listSitePages(db: Db, actor: Actor, siteId: string): Promi
     path: row.draft?.path ?? row.path,
     title: row.draft?.title ?? row.title,
     status: !row.publishedAt ? "unpublished" : row.draft ? "changed" : "published",
+    detailOf: row.detailOf,
   }));
 }
 
@@ -89,6 +96,42 @@ export async function createPage(db: Db, actor: Actor, siteId: string, input: { 
   return page;
 }
 
+/**
+ * Give the Site its Detail layout for a Content type: a Page built from
+ * Components like any other, shown at each item's address under its URL
+ * pattern once published. It starts with the Components for the item and the
+ * usual pattern (such as /news/{slug}), both of which the Designer can change.
+ */
+export async function createDetailLayout(db: Db, actor: Actor, siteId: string, contentType: ContentType, options: Options = {}) {
+  const site = await siteForDesign(db, actor, siteId);
+  const start = DETAIL_LAYOUT_STARTS[contentType];
+  const registry = options.registry ?? componentRegistry;
+  const components = start.components.map((type) => {
+    const definition = registry.get(type);
+    if (!definition) throw new Error(`Detail layout Component "${type}" is not in the library`);
+    return { id: randomUUID(), type, props: structuredClone(definition.defaults) };
+  });
+  const page = await withPathConflictsRefused(db, async (tx) => {
+    const [taken] = await tx
+      .select({ id: pages.id })
+      .from(pages)
+      .where(and(eq(pages.siteId, siteId), eq(pages.detailOf, contentType)));
+    if (taken) throw new WorkspaceError("detail-layout-exists");
+    await requirePathFree(tx, siteId, start.pattern, null);
+    const draft: PageDraft = { path: start.pattern, title: start.title, seoTitle: null, seoDescription: null, components };
+    const [created] = await tx
+      .insert(pages)
+      .values({ siteId, path: start.pattern, title: start.title, detailOf: contentType, draft })
+      .returning({ id: pages.id });
+    return created;
+  }).catch((error) => {
+    if (isUniqueViolation(error, "pages_site_detail_unique")) throw new WorkspaceError("detail-layout-exists");
+    throw error;
+  });
+  log.info("page.created", { artistId: site.artistId, siteId, pageId: page.id, detailOf: contentType });
+  return page;
+}
+
 /** A Page as its editor sees it: the Draft if there is one, else the live Page. */
 export async function editablePage(db: Db, actor: Actor, pageId: string) {
   const { row, site } = await pageForDesign(db, actor, pageId);
@@ -99,6 +142,7 @@ export async function editablePage(db: Db, actor: Actor, pageId: string) {
     hasDraft: row.draft !== null,
     isPublished: row.publishedAt !== null,
     isHome: row.path === HOME_PATH,
+    detailOf: row.detailOf,
   };
 }
 
@@ -124,8 +168,8 @@ export async function updatePageSettings(
   input: { title: string; slug: string; seoTitle: string; seoDescription: string },
 ) {
   await changeDraft(db, actor, pageId, "settings", async (draft, { row, tx }) => {
-    const path = row.path === HOME_PATH ? homePath(input.slug) : pathFromSlug(input.slug);
-    if (row.path !== HOME_PATH && path === HOME_PATH) throw new WorkspaceError("path-invalid", "slug");
+    const path = row.detailOf ? parseUrlPattern(input.slug) : row.path === HOME_PATH ? homePath(input.slug) : pathFromSlug(input.slug);
+    if (!row.detailOf && row.path !== HOME_PATH && path === HOME_PATH) throw new WorkspaceError("path-invalid", "slug");
     await requirePathFree(tx, row.siteId, path, row.id);
     return {
       ...draft,
@@ -149,7 +193,11 @@ export async function addComponent(db: Db, actor: Actor, pageId: string, type: s
     actor,
     pageId,
     "component_added",
-    async (draft) => ({ ...draft, components: [...draft.components, { id, type, props: defaults.data }] }),
+    async (draft, { row }) => {
+      // Components that show an item belong only on that Content type's Detail layout.
+      if (definition.detailOf && definition.detailOf !== row.detailOf) throw new WorkspaceError("component-type-unknown");
+      return { ...draft, components: [...draft.components, { id, type, props: defaults.data }] };
+    },
     { componentId: id, type },
   );
 }
@@ -288,7 +336,7 @@ export async function loadPreviewByToken(
   siteId: string,
   token: string,
   options: { now?: Date } = {},
-): Promise<{ page: PublishedPage; pageId: string } | { refused: PreviewRefusal }> {
+): Promise<{ page: PublishedPage; pageId: string; detailOf: ContentType | null } | { refused: PreviewRefusal }> {
   if (!token) return { refused: "unknown" };
   const now = options.now ?? new Date();
   const [found] = await db
@@ -299,7 +347,7 @@ export async function loadPreviewByToken(
   if (!found) return { refused: "unknown" };
   if (found.row.siteId !== siteId) return { refused: "other-site" };
   if (found.expiresAt <= now) return { refused: "expired" };
-  return { page: asPage(found.row.draft ?? (await liveSnapshot(db, found.row))), pageId: found.row.id };
+  return { page: asPage(found.row.draft ?? (await liveSnapshot(db, found.row))), pageId: found.row.id, detailOf: found.row.detailOf };
 }
 
 async function pageForDesign(db: Db, actor: Actor, pageId: string) {

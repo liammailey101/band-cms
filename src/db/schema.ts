@@ -119,6 +119,13 @@ export const artistRoles = pgTable(
   (t) => [primaryKey({ columns: [t.staffId, t.artistId] })],
 );
 
+/**
+ * The Content types a Site can give a Detail layout (CONTEXT.md: Detail
+ * layout). Each later Content type (releases, gigs...) joins this list.
+ */
+export const contentType = pgEnum("content_type", ["news"]);
+export type ContentType = (typeof contentType.enumValues)[number];
+
 /** A Page as a Designer is editing it; the shape of `pages.draft`. */
 export type PageDraft = {
   path: string;
@@ -136,8 +143,14 @@ export const pages = pgTable(
     siteId: uuid("site_id")
       .notNull()
       .references(() => sites.id, { onDelete: "cascade" }),
-    /** URL path on the Site, always starting with "/" (the home Page is "/"). */
+    /**
+     * URL path on the Site, always starting with "/" (the home Page is "/").
+     * For a Detail layout, the URL pattern its items are shown at, such as
+     * "/news/{slug}" (src/content/url-pattern.ts).
+     */
     path: text("path").notNull(),
+    /** Set when this Page is the Site's Detail layout for that Content type; never served at `path` itself. */
+    detailOf: contentType("detail_of"),
     title: text("title").notNull(),
     /** Search-engine title and description of the live Page; the title falls back to `title`. */
     seoTitle: text("seo_title"),
@@ -151,7 +164,11 @@ export const pages = pgTable(
     draft: jsonb("draft").$type<PageDraft>(),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("pages_site_path_unique").on(t.siteId, t.path)],
+  (t) => [
+    uniqueIndex("pages_site_path_unique").on(t.siteId, t.path),
+    // One Detail layout per Content type per Site.
+    uniqueIndex("pages_site_detail_unique").on(t.siteId, t.detailOf).where(sql`${t.detailOf} is not null`),
+  ],
 );
 
 /** A Component placed on a Page, in order (CONTEXT.md: Component). */
@@ -265,4 +282,51 @@ export const media = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("media_artist_created").on(t.artistId, t.createdAt)],
+);
+
+/** A News post as an Editor is changing it; the shape of `news_posts.draft`. */
+export type NewsPostDraft = {
+  slug: string;
+  title: string;
+  summary: string;
+  /** Rich text blocks, as the Rich text Component stores them (src/components/rich-text.tsx). */
+  body: unknown[];
+  /** A media id from the Artist's library, or null. */
+  coverImage: string | null;
+  tags: string[];
+};
+
+/**
+ * A News post (CONTEXT.md: Content). It belongs to the Artist, so every one
+ * of the Artist's Sites that shows news shows it (ADR 0001). Like a Page it
+ * is changed through a Draft; its live fields are what visitors see once
+ * `published_at` has passed, so a post published with a future time is
+ * scheduled with no job needed to release it.
+ */
+export const newsPosts = pgTable(
+  "news_posts",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    /** Its name in URLs, unique per Artist, such as "new-album-announced". */
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    summary: text("summary").notNull().default(""),
+    body: jsonb("body").$type<NewsPostDraft["body"]>().notNull().default([]),
+    coverImage: uuid("cover_image").references(() => media.id, { onDelete: "set null" }),
+    /** Lower case, so filters match however they were typed. */
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    /** When it goes or went live, shown as its date; null while never published. */
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    /** Unpublished changes (CONTEXT.md: Draft), or null when there are none. */
+    draft: jsonb("draft").$type<NewsPostDraft>(),
+    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("news_posts_artist_slug_unique").on(t.artistId, t.slug),
+    index("news_posts_artist_published").on(t.artistId, t.publishedAt),
+  ],
 );

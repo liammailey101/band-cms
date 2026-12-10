@@ -1,0 +1,177 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { useTestDb } from "../../tests/db";
+import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { createSite } from "../admin/artists";
+import type { ComponentContext } from "../components/definition";
+import { loadPageData } from "../components/page-data";
+import { PageView } from "../components/page-view";
+import { pageNumberOutOfRange } from "../components/paging";
+import { createNewsPost, publishNewsPost, saveNewsDraft } from "../content/news";
+import {
+  addComponent,
+  createDetailLayout,
+  createPage,
+  createPreviewLink,
+  editablePage,
+  publishPage,
+  updateComponent,
+  updatePageSettings,
+} from "../page-builder/page-builder";
+import { resolveSitePath, type ResolvedPath } from "./resolve-path";
+
+const db = useTestDb({ beforeEach, afterAll });
+const now = new Date("2026-12-10T12:00:00Z");
+
+async function givenArtistWithTwoSites() {
+  const workspace = await givenWorkspace(db);
+  const owner = await givenStaff(db, { workspaceId: workspace.id, email: "owner@x.test", isOwner: true });
+  const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
+  const main = { ...(await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones" })), artistId: artist.id };
+  const tour = { ...(await createSite(db, workspace.id, artist.id, { name: "Tour", subdomain: "undertones-tour" })), artistId: artist.id };
+  const other = await givenArtist(db, { workspaceId: workspace.id, name: "Ash" });
+  const otherSite = { ...(await createSite(db, workspace.id, other.id, { name: "Ash", subdomain: "ash" })), artistId: other.id };
+  return { owner, artist, main, tour, other, otherSite };
+}
+
+type Actor = Awaited<ReturnType<typeof givenArtistWithTwoSites>>["owner"];
+
+async function publishPost(actor: Actor, artistId: string, title: string, publishedAt: Date, tags = "") {
+  const post = await createNewsPost(db, actor, artistId, { title });
+  await saveNewsDraft(db, actor, artistId, post.id, { title, slug: "", summary: `About ${title}`, body: `${title} body`, coverImage: "", tags });
+  await publishNewsPost(db, actor, artistId, post.id, { goLiveAt: publishedAt, now });
+  return post;
+}
+
+async function givenNewsPage(actor: Actor, siteId: string, settings: Record<string, string>) {
+  const page = await createPage(db, actor, siteId, { title: "News", slug: "news" });
+  await addComponent(db, actor, page.id, "news-list");
+  const [list] = (await editablePage(db, actor, page.id)).draft.components;
+  const form = new FormData();
+  for (const [name, value] of Object.entries({ heading: "", pageSize: "10", tag: "", layout: "list", ...settings })) form.set(name, value);
+  await updateComponent(db, actor, page.id, list.id, form);
+  await publishPage(db, actor, page.id);
+  return page;
+}
+
+/** Resolve an address and render what it shows, as the Site page does. */
+async function visit(site: { id: string; artistId: string }, path: string) {
+  const segments = path.split("/").filter(Boolean);
+  const resolved = await resolveSitePath(db, site, segments, now);
+  if ("refused" in resolved) return { status: 404 as const, resolved };
+  const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, ...pick(resolved) };
+  const data = await loadPageData(resolved.page, context);
+  if (pageNumberOutOfRange(resolved.pageNumber, data)) return { status: 404 as const, resolved };
+  return { status: 200 as const, resolved, html: renderToStaticMarkup(<PageView page={resolved.page} data={data} />) };
+}
+
+function pick({ basePath, pageNumber, detail, detailPatterns }: ResolvedPath) {
+  return { basePath, pageNumber, detail, detailPatterns };
+}
+
+const day = (n: number) => new Date(now.getTime() - n * 24 * 3600_000);
+
+describe("news on Sites", () => {
+  it("shows an Artist's live posts on every one of its Sites that lists news, and never another Artist's", async () => {
+    const { owner, artist, main, tour, other } = await givenArtistWithTwoSites();
+    await publishPost(owner, artist.id, "Album out now", day(1));
+    await publishPost(owner, other.id, "Ash news", day(1));
+    await givenNewsPage(owner, main.id, {});
+    await givenNewsPage(owner, tour.id, { layout: "headlines" });
+
+    for (const site of [main, tour]) {
+      const { html } = await visit(site, "/news");
+      expect(html).toContain("Album out now");
+      expect(html).not.toContain("Ash news");
+    }
+  });
+
+  it("pages a list at stable addresses, and finds nothing past its last page", async () => {
+    const { owner, artist, main } = await givenArtistWithTwoSites();
+    for (let i = 1; i <= 5; i++) await publishPost(owner, artist.id, `Post ${i}`, day(i));
+    await givenNewsPage(owner, main.id, { pageSize: "2" });
+
+    const first = await visit(main, "/news");
+    expect(first.html).toContain("Post 1");
+    expect(first.html).toContain("Post 2");
+    expect(first.html).not.toContain("Post 3");
+    expect(first.html).toContain('href="/news/page/2"');
+
+    const third = await visit(main, "/news/page/3");
+    expect(third.html).toContain("Post 5");
+    expect(third.html).toContain('aria-current="page"');
+    expect(third.html).toContain('href="/news/page/2" rel="prev"');
+
+    expect((await visit(main, "/news/page/4")).status).toBe(404);
+    expect((await visit(main, "/news/page/1")).status).toBe(404);
+  });
+
+  it("filters a list to one tag", async () => {
+    const { owner, artist, main } = await givenArtistWithTwoSites();
+    await publishPost(owner, artist.id, "Tour dates", day(1), "Tour");
+    await publishPost(owner, artist.id, "Studio diary", day(2), "studio");
+    await givenNewsPage(owner, main.id, { tag: "TOUR" });
+
+    const { html } = await visit(main, "/news");
+    expect(html).toContain("Tour dates");
+    expect(html).not.toContain("Studio diary");
+  });
+
+  it("shows each post through the Site's news Detail layout, at the address its URL pattern gives", async () => {
+    const { owner, artist, main, tour } = await givenArtistWithTwoSites();
+    await publishPost(owner, artist.id, "Album out now", new Date("2026-07-01T23:30:00Z"));
+    const layout = await createDetailLayout(db, owner, main.id, "news");
+    await givenNewsPage(owner, main.id, {});
+
+    // Not live until the layout is published; the layout's own address never shows.
+    expect((await visit(main, "/news/album-out-now")).status).toBe(404);
+    await updatePageSettings(db, owner, layout.id, { title: "News post", slug: "news/{year}/{month}/{slug}", seoTitle: "", seoDescription: "" });
+    await publishPage(db, owner, layout.id);
+    expect((await visit(main, "/news/{year}/{month}/{slug}")).status).toBe(404);
+
+    const shown = await visit(main, "/news/2026/07/album-out-now");
+    expect(shown.status).toBe(200);
+    expect(shown.resolved).toMatchObject({ page: { title: "Album out now", seoDescription: "About Album out now" } });
+    expect(shown.html).toContain("<h1>Album out now</h1>");
+    expect(shown.html).toContain('<time dateTime="2026-07-02">2 July 2026</time>');
+    expect(shown.html).toContain("Album out now body");
+    expect((await visit(main, "/news/2026/06/album-out-now")).status).toBe(404);
+    expect((await visit(main, "/news/2026/07/no-such-post")).status).toBe(404);
+
+    // Lists link to it; a Site without a news layout lists titles alone.
+    expect((await visit(main, "/news")).html).toContain('href="/news/2026/07/album-out-now"');
+    await givenNewsPage(owner, tour.id, {});
+    expect((await visit(tour, "/news")).html).not.toContain("<a href");
+  });
+
+  it("keeps scheduled posts off Sites until their time", async () => {
+    const { owner, artist, main } = await givenArtistWithTwoSites();
+    await publishPost(owner, artist.id, "Not yet", new Date(now.getTime() + 3600_000));
+    const layout = await createDetailLayout(db, owner, main.id, "news");
+    await publishPage(db, owner, layout.id);
+    await givenNewsPage(owner, main.id, {});
+
+    expect((await visit(main, "/news")).html).not.toContain("Not yet");
+    expect((await visit(main, "/news/not-yet")).status).toBe(404);
+  });
+
+  it("previews a news Detail layout filled with a post, before anything is published", async () => {
+    const { owner, artist, main } = await givenArtistWithTwoSites();
+    const draftOnly = await createNewsPost(db, owner, artist.id, { title: "Work in progress" });
+    expect(draftOnly.id).toBeTruthy();
+    const layout = await createDetailLayout(db, owner, main.id, "news");
+    const token = await createPreviewLink(db, owner, layout.id, { now: day(1) });
+
+    const preview = await visit(main, `/_preview/${token}`);
+    expect(preview.resolved).toMatchObject({ isPreview: true });
+    expect(preview.html).toContain("<h1>Work in progress</h1>");
+  });
+
+  it("allows one Detail layout per Content type per Site, and its item Components only there", async () => {
+    const { owner, main } = await givenArtistWithTwoSites();
+    await createDetailLayout(db, owner, main.id, "news");
+    await expect(createDetailLayout(db, owner, main.id, "news")).rejects.toMatchObject({ code: "detail-layout-exists" });
+    const page = await createPage(db, owner, main.id, { title: "About", slug: "about" });
+    await expect(addComponent(db, owner, page.id, "news-post-body")).rejects.toMatchObject({ code: "component-type-unknown" });
+  });
+});

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import sharp from "sharp";
 import type { Db } from "../db/client";
-import { artists, componentInstances, media, pages, sites, type MediaKind } from "../db/schema";
+import { artists, componentInstances, media, newsPosts, pages, sites, type MediaKind } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
@@ -135,9 +135,9 @@ export async function updateMedia(
   const altText = input.altText.trim();
   if (altText.length > 500) throw new WorkspaceError("alt-text-too-long", "altText");
   const image = item.kind === "image";
-  // Pages are only published once their images are described, so the description can't be taken away while in use.
+  // Pages and News posts are only published once their images are described, so the description can't be taken away while in use.
   if (image && !altText && !input.decorative && (item.altText || item.decorative)) {
-    if ((await pagesUsing(db, item)).length > 0) throw new WorkspaceError("alt-text-in-use", "altText");
+    if ((await pagesUsing(db, item)).length > 0 || (await newsUsing(db, item)).length > 0) throw new WorkspaceError("alt-text-in-use", "altText");
   }
   await db
     .update(media)
@@ -150,10 +150,18 @@ export async function updateMedia(
   log.info("media.updated", { artistId, mediaId: item.id });
 }
 
-/** A media item and the Pages (live or in a Draft) of the Artist's Sites that use it. */
+/** A media item, and the Pages of the Artist's Sites and the News posts that use it (live or in a Draft). */
 export async function mediaWithUsage(db: Db, actor: Actor, artistId: string, mediaId: string) {
   const item = await findMedia(db, actor, artistId, mediaId);
-  return { item, usage: await pagesUsing(db, item) };
+  const [usage, news] = await Promise.all([pagesUsing(db, item), newsUsing(db, item)]);
+  return { item, usage, news };
+}
+
+async function newsUsing(db: Db, item: MediaItem) {
+  return db
+    .select({ postId: newsPosts.id, title: newsPosts.title })
+    .from(newsPosts)
+    .where(and(eq(newsPosts.artistId, item.artistId), or(eq(newsPosts.coverImage, item.id), sql`${newsPosts.draft}->>'coverImage' = ${item.id}`)));
 }
 
 async function pagesUsing(db: Db, item: MediaItem) {

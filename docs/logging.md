@@ -33,11 +33,13 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 
 | Event | Level | Fields | When |
 |---|---|---|---|
-| `site.page.served` | info | `path`, `durationMs`, Site tags | A Site Page was rendered |
-| `site.page.not_found` | info | `path`, `durationMs`, Site tags | The Site exists but has no published Page at the path |
+| `site.page.served` | info | `path`, `pageNumber` (above 1 for `<address>/page/N`), `durationMs`, Site tags | A Site Page was rendered |
+| `site.page.not_found` | info | `path`, `durationMs`, Site tags; or `reason: "page-number"` and `pageNumber` | The Site exists but nothing is at the path: no Page, no page of a Page's lists, no live item under a Detail layout's URL pattern; or a page number past every list's end |
+| `site.detail.served` | info | `path`, `contentType` (`news`), `itemId`, `durationMs`, Site tags | A Content item was shown through the Site's Detail layout |
 | `site.preview.served` | info | `pageId`, `durationMs`, Site tags | A private preview link showed a Page's Draft |
 | `site.preview.refused` | info | `reason` (`unknown`, `expired`, `other-site`), `durationMs`, Site tags | A preview link showed nothing. `unknown` also covers links ended by publishing or discarding. |
 | `site.media.not_found` | info | `siteId` (or null), `mediaId` | A Site was asked for media that isn't its Artist's, doesn't exist, or isn't served (such as an image's original) |
+| `component.load_failed` | error | `type`, `position`, error | A Component's data (such as a news list) could not be loaded; it was left off and the rest of the Page shown |
 | `component.render_skipped` | warn | `type`, `position`, `reason` (`type-unknown`, `settings-invalid`), and for invalid settings `setting` and `problem` (the schema's issue code) | A Component on a Page or preview was left out because it is not in the library or its saved settings no longer fit its schema |
 | `theme.custom_css_skipped` | warn (error if the check itself threw) | `reason` (as `theme.custom_css_refused`, or `check-failed`), `line`, Site tags | Saved custom CSS failed its check when the Site was served, so the Site was served without it. Logged once per distinct CSS per server. |
 | `site.unknown_host` | info | `host`, `path`, `durationMs` | No Site answers at the host |
@@ -61,20 +63,22 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `staff.invited` | `workspaceId`, `staffId`, `roles` (Artist id → role) |
 | `staff.roles_changed` | `workspaceId`, `staffId`, `roles` (Artist id → role, or null when taken away) |
 | `staff.removed` | `workspaceId`, `staffId` |
-| `page.created` | `artistId`, `siteId`, `pageId`, `path` |
+| `page.created` | `artistId`, `siteId`, `pageId`, and `path`, or `detailOf` (`news`) for a Detail layout |
 | `page.draft_saved` | `artistId`, `siteId`, `pageId`, `change` (`settings`, `component_added`, `component_changed`, `component_moved`, `component_removed`); for Component changes also `componentId` and `type`, and `direction` for moves |
 | `page.published` | `artistId`, `siteId`, `pageId`, `path`, `components` (how many) |
 | `page.draft_discarded` | `artistId`, `siteId`, `pageId` |
 | `page.preview_link_created` | `artistId`, `siteId`, `pageId` |
 | `media.uploaded` | `artistId`, `mediaId`, `kind`, `size` (bytes), `variants` (how many resized copies) |
 | `media.updated`, `media.deleted` | `artistId`, `mediaId` |
+| `news.created`, `news.draft_saved`, `news.unpublished`, `news.draft_discarded`, `news.deleted` | `artistId`, `newsPostId` |
+| `news.published` | `artistId`, `newsPostId`, `scheduled` (whether its time is still to come) |
 | `theme.saved` | `artistId`, `siteId`, `version`, `change` (`tokens`, `custom_css`, `restored`), and `restoredFrom` for a restore |
 | `theme.custom_css_refused` | `artistId`, `siteId`, `reason` (`syntax`, `html`, `script`, `import`, `url`, `too-long`), `line` (or null) |
 | `theme.published` | `artistId`, `siteId`, `version` |
 
 Request context fields (request id, Workspace and so on) are added to domain events too.
 
-Not yet logged, because the features don't exist yet: publishing Content (#10 onwards), and request events for admin page views (admin pages still tag their errors with Workspace and Staff).
+Not yet logged, because the features don't exist yet: request events for admin page views (admin pages still tag their errors with Workspace and Staff).
 
 New features add their events here in the same pull request.
 

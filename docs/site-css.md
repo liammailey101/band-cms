@@ -10,7 +10,7 @@ A later layer always wins over an earlier one, whatever the selectors' specifici
 
 | Layer | Holds | From |
 |---|---|---|
-| `reset` | Box sizing, plain-element defaults, `.bc-button`, reduced motion | `src/themes/stylesheet.ts` |
+| `reset` | Box sizing, plain-element defaults, shared `bc-` classes (`.bc-button`, `.bc-pager`), reduced motion | `src/themes/stylesheet.ts`, `src/components/paging.tsx` |
 | `components` | Each Component's base CSS | the `css` of each definition in the Component library |
 | `theme` | The Site's design tokens as custom properties on `:root` | the Site's Theme (`src/themes/tokens.ts`) |
 | `custom` | The Site's own custom CSS | the Site's Theme (see below) |
@@ -41,6 +41,8 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | Selector | Styles |
 |---|---|
 | `.bc-button` | Any button or button-style link (from the Theme's button style) |
+| `.bc-pager` | Page links under any paged list (`nav` holding a `ul`; the current page has `aria-current="page"`) |
+| `.bc-visually-hidden` | Text for screen readers only |
 | `.c-rich-text` | Rich text: the whole block of text |
 | `.c-rich-text :is(h1, h2, h3, h4, h5, h6)` | Rich text: its headings |
 | `.c-rich-text p` | Rich text: its paragraphs |
@@ -48,6 +50,35 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-image--content, .c-image--wide, .c-image--full` | Image: its width setting |
 | `.c-image img` | Image: the image itself |
 | `.c-image figcaption` | Image: the caption |
+| `.c-news-list` | Paged news list: the whole list, with its heading and page links |
+| `.c-news-list--list, .c-news-list--cards, .c-news-list--headlines` | Paged news list: its layout setting |
+| `.c-news-list__heading` | Paged news list: its heading |
+| `.c-news-list__items` | Paged news list: the list of posts |
+| `.c-news-list__item` | Paged news list: one post |
+| `.c-news-list__cover` | Paged news list: a post's cover image (cards layout) |
+| `.c-news-list__title` | Paged news list: a post's title, linking to it |
+| `.c-news-list__date` | Paged news list: a post's date |
+| `.c-news-list__summary` | Paged news list: a post's summary |
+| `.c-news-list__empty` | Paged news list: shown when there is no news |
+| `.c-news-latest` | Latest news strip: the whole strip |
+| `.c-news-latest__heading` | Latest news strip: its heading |
+| `.c-news-latest__items` | Latest news strip: the row of posts |
+| `.c-news-latest__item` | Latest news strip: one post |
+| `.c-news-latest__cover` | Latest news strip: a post's cover image |
+| `.c-news-latest__title` | Latest news strip: a post's title, linking to it |
+| `.c-news-latest__date` | Latest news strip: a post's date |
+| `.c-news-latest__more` | Latest news strip: the link to all the news |
+| `.c-news-post-header` | News post title (Detail layout): the title, date and tags together |
+| `.c-news-post-header h1` | News post title: the post's title |
+| `.c-news-post-header__date` | News post title: its date |
+| `.c-news-post-header__tags` | News post title: its list of tags |
+| `.c-news-post-cover` | News post cover image (Detail layout): the figure holding it |
+| `.c-news-post-cover--content, .c-news-post-cover--wide, .c-news-post-cover--full` | News post cover image: its width setting |
+| `.c-news-post-cover img` | News post cover image: the image itself |
+| `.c-news-post-body` | News post text (Detail layout): the post's text |
+| `.c-news-post-body__summary` | News post text: its summary, when shown first |
+| `.c-news-post-body :is(h1, h2, h3, h4, h5, h6)` | News post text: headings in the text |
+| `.c-news-post-body p` | News post text: paragraphs in the text |
 
 ## Custom CSS
 

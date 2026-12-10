@@ -123,7 +123,7 @@ function MediaPicker({
         <img src={thumbnail} alt="" className="h-24 w-auto self-start rounded-md border object-cover" />
       ) : null}
       {chosen?.needsAltText ? (
-        <p className="text-sm font-medium text-destructive">This image needs alt text in the media library before the Page can be published.</p>
+        <p className="text-sm font-medium text-destructive">This image needs alt text in the media library before it can be published.</p>
       ) : null}
       {options.length === 0 ? <p className="text-sm text-muted-foreground">The media library has nothing of this kind yet.</p> : null}
     </div>

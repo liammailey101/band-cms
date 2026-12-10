@@ -1,3 +1,4 @@
+import { PAGING_CSS } from "../components/paging";
 import { componentRegistry as library, type ComponentRegistry } from "../components/registry";
 import { log } from "../observability/log";
 import { checkCustomCss } from "./custom-css";
@@ -10,7 +11,7 @@ import { themeCss, type ThemeTokens } from "./tokens";
  */
 export const CSS_LAYERS = ["reset", "components", "theme", "custom"] as const;
 
-/** Reset and base styles: sensible defaults for plain elements, all from Theme tokens. */
+/** Reset and base styles: sensible defaults for plain elements, all from Theme tokens. Shared `bc-` classes for lists' pages come from src/components/paging.tsx. */
 const RESET_CSS = `*, *::before, *::after { box-sizing: border-box; }
 body {
   margin: 0;
@@ -89,7 +90,7 @@ export function siteStylesheet({
     .join("\n");
   return [
     `@layer ${CSS_LAYERS.join(", ")};`,
-    layer("reset", RESET_CSS),
+    layer("reset", `${RESET_CSS}\n${PAGING_CSS}`),
     layer("components", componentCss),
     themeCss(tokens),
     layer("custom", custom),

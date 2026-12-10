@@ -14,7 +14,7 @@ import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-erro
 import { componentRegistry } from "@/components/registry";
 import { settingsToForm } from "@/components/settings";
 import { getDb } from "@/db/client";
-import { loadArtistMedia, listMedia, mediaThumbnail, needsAltText } from "@/media/media";
+import { mediaPickerOptions } from "@/admin/media-options";
 import { mediaIdsOf } from "@/components/registry";
 import { editablePage } from "@/page-builder/page-builder";
 
@@ -49,18 +49,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const page = await editablePage(getDb(), staff, pageId).catch(notFoundOnRefusal);
   const { draft } = page;
-  const newest = await listMedia(getDb(), staff, page.site.artistId);
-  // The library list is capped, so media already chosen on the Page is added in case it is older than the cap.
-  const chosen = await loadArtistMedia(getDb(), page.site.artistId, mediaIdsOf(draft));
-  const library = [...newest, ...[...chosen.values()].filter((item) => !newest.some((m) => m.id === item.id))];
-  const mediaBase = adminPath(slug, `/artists/${page.site.artistId}/media`);
-  const media = {
-    options: library.map((item) => ({ id: item.id, title: item.title, kind: item.kind, needsAltText: needsAltText(item) })),
-    thumbnail: (id: string) => {
-      const item = library.find((m) => m.id === id);
-      return item ? mediaThumbnail(mediaBase, item) : null;
-    },
-  };
+  const media = await mediaPickerOptions(getDb(), staff, slug, page.site.artistId, mediaIdsOf(draft));
   const error = workspaceErrorMessage(query.error);
   const errorOnComponent = query.component && draft.components.some((c) => c.id === query.component) ? query.component : null;
   // A refused Page setting is marked on its field; the banner above sums it up either way.
@@ -72,8 +61,12 @@ export default async function PageBuilder({ params, searchParams }: Props) {
   return (
     <>
       <PageHeader title={draft.title} back={{ href: adminPath(slug, `/sites/${page.site.id}`), label: `${page.site.name}: Pages` }}>
+        {page.detailOf ? <span className="mr-2">Detail layout for News posts, shown at</span> : null}
         <span className="mr-2">{draft.path}</span>
         <PageStatusBadge status={status} />
+        {page.detailOf ? (
+          <span className="mt-1 block">The preview shows it filled with the newest News post.</span>
+        ) : null}
       </PageHeader>
 
       {notice ? <Notice className="mb-6">{NOTICES[notice]}</Notice> : null}
@@ -112,7 +105,18 @@ export default async function PageBuilder({ params, searchParams }: Props) {
               defaultValue={draft.title}
               error={errorOn("title")}
             />
-            {page.isHome ? (
+            {page.detailOf ? (
+              <Field
+                id="page-slug"
+                label="URL pattern"
+                name="slug"
+                required
+                maxLength={200}
+                defaultValue={draft.path.slice(1)}
+                error={errorOn("slug")}
+                hint="Where each post is shown. Use {slug} for the post's URL name, and optionally {year} and {month}, such as news/{slug} or news/{year}/{month}/{slug}."
+              />
+            ) : page.isHome ? (
               <>
                 <input type="hidden" name="slug" value="" />
                 <p className="text-sm text-muted-foreground">This is the home Page, at the Site&apos;s main address.</p>
@@ -215,7 +219,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
             <div className="grid gap-2">
               <Label htmlFor="add-component">Add a Component</Label>
               <NativeSelect id="add-component" name="type">
-                {componentRegistry.all().map((definition) => (
+                {componentRegistry.offeredOn(page.detailOf).map((definition) => (
                   <NativeSelectOption key={definition.type} value={definition.type}>
                     {`${definition.name}: ${definition.description}`}
                   </NativeSelectOption>
