@@ -30,13 +30,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function SitePage({ params }: Props) {
   const requested = await getRequestedPage((await params).path);
   if (!requested) notFound();
-  const tokens = await loadSiteTheme(getDb(), requested.siteId, { preview: requested.isPreview });
+  const { tokens, customCss } = await loadSiteTheme(getDb(), requested.siteId, { preview: requested.isPreview });
   const fonts = fontStylesheetUrl(tokens, fontCssOrigin());
   return (
     <>
       {fonts ? <link rel="stylesheet" href={fonts} precedence="default" /> : null}
       <style href={`site-${requested.siteId}`} precedence="default">
-        {siteStylesheet({ tokens })}
+        {siteStylesheet({ tokens, customCss })}
       </style>
       <PageView page={requested.page} />
     </>

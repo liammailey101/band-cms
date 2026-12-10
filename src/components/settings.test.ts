@@ -22,6 +22,7 @@ const quote = defineComponent({
     { name: "featured", label: "Featured", kind: "checkbox" },
     { name: "align", label: "Alignment", kind: "select", options: [{ value: "left", label: "Left" }, { value: "centre", label: "Centre" }] },
   ],
+  classNames: [],
   render: () => null,
 });
 

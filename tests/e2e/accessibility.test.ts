@@ -102,6 +102,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Site Pages with a field error", () => `/midnight-mango${sitePath}?error=path-invalid&field=slug`],
     ["Theme", () => `/midnight-mango${sitePath}/theme?saved=1`],
     ["Theme with an unreadable colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`],
+    ["Theme with refused CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`],
   ])("admin screen: %s", async (_, path) => {
     const page = await signedIn.newPage();
     expect(await violations(page, admin(path()))).toEqual([]);
@@ -112,6 +113,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["a Component setting", () => `/midnight-mango${builderPath}?error=settings-invalid&field=blocks&component=${componentId}`, () => `c-${componentId}-blocks`],
     ["a Page setting", () => `/midnight-mango${builderPath}?error=path-taken&field=slug`, () => "page-slug"],
     ["a Theme colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`, () => "theme-text"],
+    ["customer CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`, () => "theme-customCss"],
   ])("marks a refused %s as invalid, reads out why, and puts focus on it", async (_, path, fieldIdOf) => {
     const fieldId = fieldIdOf();
     const page = await signedIn.newPage();

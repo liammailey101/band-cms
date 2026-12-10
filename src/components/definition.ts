@@ -35,6 +35,12 @@ export type ComponentDefinition<Props extends Record<string, unknown> = Record<s
    * targets) and Theme tokens (`var(--bc-*)`), never fixed colours or fonts.
    */
   css?: string;
+  /**
+   * The class names customer CSS may target, with what each styles. A public
+   * contract: shown to Designers and listed in docs/site-css.md, so never
+   * rename one once released.
+   */
+  classNames: { selector: string; description: string }[];
   render: ComponentType<Props>;
 };
 

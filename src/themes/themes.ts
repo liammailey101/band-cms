@@ -1,54 +1,83 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { pages, sites, staff, themeVersions } from "../db/schema";
+import { customCssAttempts, pages, sites, staff, themeVersions } from "../db/schema";
 import type { Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import { log } from "../observability/log";
 import { createPreviewLink, siteForDesign } from "../page-builder/page-builder";
+import { checkCustomCss, type CustomCssProblem } from "./custom-css";
 import { DEFAULT_TOKENS, parseTokens, tokensFromForm, tokensOrDefaults, type ThemeTokens } from "./tokens";
 
 /**
- * A Site's Theme design tokens, kept as numbered versions. Saving adds a
- * version; publishing makes the newest one live. Like Page Drafts, changes
+ * A Site's Theme (CONTEXT.md): its design tokens and customer CSS, kept
+ * together as numbered versions. Saving either adds a version carrying the
+ * other forward; publishing makes the newest one live. Like Page Drafts, changes
  * not yet published show only in previews. Every function that changes
  * anything checks the caller may design the Site.
  */
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
+/** What a Site's stylesheet is built from. */
+export type SiteTheme = { tokens: ThemeTokens; customCss: string };
+const DEFAULT_THEME: SiteTheme = { tokens: DEFAULT_TOKENS, customCss: "" };
+
+const CSS_ERROR_CODES = {
+  syntax: "css-syntax",
+  html: "css-html",
+  script: "css-script",
+  import: "css-import",
+  "too-long": "css-too-long",
+} as const satisfies Record<CustomCssProblem, string>;
+
 export type ThemeVersionSummary = { number: number; createdAt: Date; createdBy: string | null; isPublished: boolean };
 
-/** The tokens a Site shows: the published version to visitors, the newest saved one in previews. */
-export async function loadSiteTheme(db: Db, siteId: string, options: { preview?: boolean } = {}): Promise<ThemeTokens> {
+/** The Theme a Site shows: the published version to visitors, the newest saved one in previews. */
+export async function loadSiteTheme(db: Db, siteId: string, options: { preview?: boolean } = {}): Promise<SiteTheme> {
   const [site] = await db.select({ published: sites.publishedThemeVersion }).from(sites).where(eq(sites.id, siteId));
-  if (!site) return DEFAULT_TOKENS;
-  if (!options.preview && site.published === null) return DEFAULT_TOKENS;
+  if (!site) return DEFAULT_THEME;
+  if (!options.preview && site.published === null) return DEFAULT_THEME;
   const which = options.preview
     ? eq(themeVersions.siteId, siteId)
     : and(eq(themeVersions.siteId, siteId), eq(themeVersions.number, site.published!));
   const [version] = await db
-    .select({ tokens: themeVersions.tokens })
+    .select({ tokens: themeVersions.tokens, customCss: themeVersions.customCss })
     .from(themeVersions)
     .where(which)
     .orderBy(desc(themeVersions.number))
     .limit(1);
-  return version ? tokensOrDefaults(version.tokens) : DEFAULT_TOKENS;
+  return version ? { tokens: tokensOrDefaults(version.tokens), customCss: version.customCss } : DEFAULT_THEME;
 }
 
-/** The Theme as its Designer edits it: the newest tokens, every version, and what is live. */
+/**
+ * The Theme as its Designer edits it: the newest tokens and customer CSS,
+ * every version, what is live, and their own last CSS that failed its check.
+ */
 export async function themeForDesign(db: Db, actor: Actor, siteId: string) {
   const site = await siteForDesign(db, actor, siteId);
   const [{ published }] = await db.select({ published: sites.publishedThemeVersion }).from(sites).where(eq(sites.id, siteId));
   const rows = await db
-    .select({ number: themeVersions.number, tokens: themeVersions.tokens, createdAt: themeVersions.createdAt, createdBy: staff.name })
+    .select({
+      number: themeVersions.number,
+      tokens: themeVersions.tokens,
+      customCss: themeVersions.customCss,
+      createdAt: themeVersions.createdAt,
+      createdBy: staff.name,
+    })
     .from(themeVersions)
     .leftJoin(staff, eq(themeVersions.createdBy, staff.id))
     .where(eq(themeVersions.siteId, siteId))
     .orderBy(desc(themeVersions.number));
+  const [attempt] = await db
+    .select({ css: customCssAttempts.css })
+    .from(customCssAttempts)
+    .where(and(eq(customCssAttempts.siteId, siteId), eq(customCssAttempts.staffId, actor.id)));
   const newest = rows[0]?.number ?? null;
   return {
     site,
     tokens: rows[0] ? tokensOrDefaults(rows[0].tokens) : DEFAULT_TOKENS,
+    customCss: rows[0]?.customCss ?? "",
+    failedCssAttempt: attempt?.css ?? null,
     versions: rows.map(
       (row): ThemeVersionSummary => ({
         number: row.number,
@@ -70,8 +99,32 @@ export async function saveTheme(db: Db, actor: Actor, siteId: string, form: Form
   const site = await siteForDesign(db, actor, siteId);
   const result = tokensFromForm(form);
   if (!result.ok) throw new WorkspaceError(result.code, result.field);
-  const number = await addVersion(db, actor, siteId, result.tokens);
-  if (number !== null) log.info("theme.saved", { artistId: site.artistId, siteId, version: number });
+  const number = await addVersion(db, actor, siteId, { tokens: result.tokens });
+  if (number !== null) log.info("theme.saved", { artistId: site.artistId, siteId, version: number, change: "tokens" });
+  return number;
+}
+
+/**
+ * Save customer CSS as a new Theme version and return its number, or null
+ * when nothing changed. CSS that fails its check is refused, naming the
+ * line, and kept for its author to fix; it never reaches any Site.
+ */
+export async function saveCustomCss(db: Db, actor: Actor, siteId: string, form: FormData) {
+  const site = await siteForDesign(db, actor, siteId);
+  const submitted = form.get("customCss");
+  const text = typeof submitted === "string" ? submitted : "";
+  const checked = checkCustomCss(text);
+  if (!checked.ok) {
+    await db
+      .insert(customCssAttempts)
+      .values({ siteId, staffId: actor.id, css: text.slice(0, 100_000) })
+      .onConflictDoUpdate({ target: [customCssAttempts.siteId, customCssAttempts.staffId], set: { css: text.slice(0, 100_000), createdAt: new Date() } });
+    log.info("theme.custom_css_refused", { artistId: site.artistId, siteId, reason: checked.reason, line: checked.line ?? null });
+    throw new WorkspaceError(CSS_ERROR_CODES[checked.reason], "customCss", checked.line === undefined ? undefined : String(checked.line));
+  }
+  const number = await addVersion(db, actor, siteId, { customCss: checked.css });
+  await db.delete(customCssAttempts).where(and(eq(customCssAttempts.siteId, siteId), eq(customCssAttempts.staffId, actor.id)));
+  if (number !== null) log.info("theme.saved", { artistId: site.artistId, siteId, version: number, change: "custom_css" });
   return number;
 }
 
@@ -85,15 +138,16 @@ export async function restoreThemeVersion(db: Db, actor: Actor, siteId: string, 
   const number = /^\d{1,9}$/.test(versionNumber) ? Number(versionNumber) : null;
   const [version] = number !== null
     ? await db
-        .select({ tokens: themeVersions.tokens })
+        .select({ tokens: themeVersions.tokens, customCss: themeVersions.customCss })
         .from(themeVersions)
         .where(and(eq(themeVersions.siteId, siteId), eq(themeVersions.number, number)))
     : [];
   if (!version) throw new WorkspaceError("theme-version-not-found");
   const tokens = parseTokens(version.tokens);
-  if (!tokens.ok) throw new WorkspaceError("theme-version-unusable");
-  const saved = await addVersion(db, actor, siteId, tokens.tokens);
-  if (saved !== null) log.info("theme.saved", { artistId: site.artistId, siteId, version: saved, restoredFrom: number });
+  const css = checkCustomCss(version.customCss);
+  if (!tokens.ok || !css.ok) throw new WorkspaceError("theme-version-unusable");
+  const saved = await addVersion(db, actor, siteId, { tokens: tokens.tokens, customCss: css.css });
+  if (saved !== null) log.info("theme.saved", { artistId: site.artistId, siteId, version: saved, change: "restored", restoredFrom: number });
 }
 
 /**
@@ -127,13 +181,18 @@ export async function createThemePreviewLink(db: Db, actor: Actor, siteId: strin
   return { token: await createPreviewLink(db, actor, home.id), subdomain: site.subdomain };
 }
 
-/** Add a version after the newest, or return null when the tokens equal the newest's. */
-async function addVersion(db: Db, actor: Actor, siteId: string, tokens: ThemeTokens) {
+/**
+ * Add a version after the newest, taking from the newest whatever `change`
+ * leaves out, or return null when nothing differs from the newest.
+ */
+async function addVersion(db: Db, actor: Actor, siteId: string, change: Partial<SiteTheme>) {
   return db.transaction(async (tx) => {
     const { newest } = await lockSiteTheme(tx, siteId);
-    if (newest && JSON.stringify(tokensOrDefaults(newest.tokens)) === JSON.stringify(tokens)) return null;
+    const current: SiteTheme = newest ? { tokens: tokensOrDefaults(newest.tokens), customCss: newest.customCss } : DEFAULT_THEME;
+    const next: SiteTheme = { ...current, ...change };
+    if (newest && JSON.stringify(next) === JSON.stringify(current)) return null;
     const number = (newest?.number ?? 0) + 1;
-    await tx.insert(themeVersions).values({ siteId, number, tokens, createdBy: actor.id });
+    await tx.insert(themeVersions).values({ siteId, number, ...next, createdBy: actor.id });
     return number;
   });
 }
@@ -143,7 +202,7 @@ async function lockSiteTheme(tx: Tx, siteId: string) {
   const [site] = await tx.select({ published: sites.publishedThemeVersion }).from(sites).where(eq(sites.id, siteId)).for("update");
   if (!site) throw new WorkspaceError("site-not-found");
   const [newest] = await tx
-    .select({ number: themeVersions.number, tokens: themeVersions.tokens })
+    .select({ number: themeVersions.number, tokens: themeVersions.tokens, customCss: themeVersions.customCss })
     .from(themeVersions)
     .where(eq(themeVersions.siteId, siteId))
     .orderBy(desc(themeVersions.number))

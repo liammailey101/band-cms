@@ -10,6 +10,7 @@ import {
   loadSiteTheme,
   publishTheme,
   restoreThemeVersion,
+  saveCustomCss,
   saveTheme,
   themeForDesign,
 } from "./themes";
@@ -42,7 +43,7 @@ describe("Theme tokens", () => {
   it("start as the default Theme, live and in preview", async () => {
     const { designer, site } = await givenSite();
 
-    expect(await loadSiteTheme(db, site.id)).toEqual(DEFAULT_TOKENS);
+    expect((await loadSiteTheme(db, site.id)).tokens).toEqual(DEFAULT_TOKENS);
     expect(await themeForDesign(db, designer, site.id)).toMatchObject({
       tokens: DEFAULT_TOKENS,
       versions: [],
@@ -56,13 +57,13 @@ describe("Theme tokens", () => {
 
     await saveTheme(db, designer, site.id, form(green));
 
-    expect(await loadSiteTheme(db, site.id)).toEqual(DEFAULT_TOKENS);
-    expect(await loadSiteTheme(db, site.id, { preview: true })).toEqual(green);
+    expect((await loadSiteTheme(db, site.id)).tokens).toEqual(DEFAULT_TOKENS);
+    expect((await loadSiteTheme(db, site.id, { preview: true })).tokens).toEqual(green);
     expect(await themeForDesign(db, designer, site.id)).toMatchObject({ tokens: green, hasUnpublished: true });
 
     await publishTheme(db, designer, site.id, "1");
 
-    expect(await loadSiteTheme(db, site.id)).toEqual(green);
+    expect((await loadSiteTheme(db, site.id)).tokens).toEqual(green);
     expect(await themeForDesign(db, designer, site.id)).toMatchObject({ publishedVersion: 1, hasUnpublished: false });
   });
 
@@ -86,7 +87,7 @@ describe("Theme tokens", () => {
     await saveTheme(db, designer, site.id, form({ ...green, radius: 0 }));
 
     await expect(publishTheme(db, designer, site.id, "1")).rejects.toMatchObject({ code: "theme-changed" });
-    expect(await loadSiteTheme(db, site.id)).toEqual(DEFAULT_TOKENS);
+    expect((await loadSiteTheme(db, site.id)).tokens).toEqual(DEFAULT_TOKENS);
   });
 
   it("say when a save changed nothing", async () => {
@@ -141,6 +142,69 @@ describe("Theme tokens", () => {
     await saveTheme(db, designer, site.id, form(green));
     await db.update(themeVersions).set({ tokens: { headingFont: "a-font-since-removed" } });
 
-    expect(await loadSiteTheme(db, site.id, { preview: true })).toEqual(DEFAULT_TOKENS);
+    expect((await loadSiteTheme(db, site.id, { preview: true })).tokens).toEqual(DEFAULT_TOKENS);
+  });
+});
+
+function cssForm(css: string) {
+  const f = new FormData();
+  f.set("customCss", css);
+  return f;
+}
+
+describe("customer CSS", () => {
+  const css = ".c-rich-text h1 { text-transform: uppercase; }";
+
+  it("is saved as a Theme version that only previews show until the Theme is published", async () => {
+    const { designer, site } = await givenSite();
+
+    expect(await saveCustomCss(db, designer, site.id, cssForm(css))).toBe(1);
+
+    expect(await loadSiteTheme(db, site.id)).toEqual({ tokens: DEFAULT_TOKENS, customCss: "" });
+    expect(await loadSiteTheme(db, site.id, { preview: true })).toEqual({ tokens: DEFAULT_TOKENS, customCss: css });
+    await publishTheme(db, designer, site.id, "1");
+    expect((await loadSiteTheme(db, site.id)).customCss).toBe(css);
+  });
+
+  it("travels with the tokens: saving one keeps the other, and restoring brings both back", async () => {
+    const { designer, site } = await givenSite();
+    await saveCustomCss(db, designer, site.id, cssForm(css));
+    await saveTheme(db, designer, site.id, form(green));
+    expect(await loadSiteTheme(db, site.id, { preview: true })).toEqual({ tokens: green, customCss: css });
+
+    await saveCustomCss(db, designer, site.id, cssForm(""));
+    await restoreThemeVersion(db, designer, site.id, "2");
+
+    expect(await loadSiteTheme(db, site.id, { preview: true })).toEqual({ tokens: green, customCss: css });
+  });
+
+  it("is refused when it cannot be read, keeping the attempt for its author only", async () => {
+    const { designer, site } = await givenSite();
+    const broken = ".a { color: red;\n.b {";
+
+    await expect(saveCustomCss(db, designer, site.id, cssForm(broken))).rejects.toMatchObject({
+      code: "css-syntax",
+      field: "customCss",
+      detail: "2",
+    });
+
+    expect((await loadSiteTheme(db, site.id, { preview: true })).customCss).toBe("");
+    expect((await themeForDesign(db, designer, site.id)).failedCssAttempt).toBe(broken);
+    await saveCustomCss(db, designer, site.id, cssForm(css));
+    expect((await themeForDesign(db, designer, site.id)).failedCssAttempt).toBeNull();
+  });
+
+  it("is refused if it could break out of the page", async () => {
+    const { designer, site } = await givenSite();
+
+    await expect(saveCustomCss(db, designer, site.id, cssForm("</style><script>x()</script>"))).rejects.toMatchObject({
+      code: "css-html",
+    });
+  });
+
+  it("can be changed only by a Designer of the Artist or an owner", async () => {
+    const { editor, site } = await givenSite();
+
+    await expect(saveCustomCss(db, editor, site.id, cssForm(css))).rejects.toMatchObject({ code: "not-permitted" });
   });
 });

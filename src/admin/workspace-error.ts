@@ -11,6 +11,8 @@ export class WorkspaceError extends Error {
     readonly code: WorkspaceErrorCode,
     /** The form field at fault, so the screen can mark it and move focus there. */
     readonly field?: string,
+    /** A detail the screen can add to the message, such as the line of CSS at fault. */
+    readonly detail?: string,
   ) {
     super(WORKSPACE_ERROR_MESSAGES[code]);
   }
@@ -48,6 +50,11 @@ export const WORKSPACE_ERROR_MESSAGES = {
     "That colour is too hard to read against its background. Text needs a contrast of at least 4.5 to 1 (WCAG AA).",
   "theme-version-not-found": "That Theme version does not exist.",
   "theme-version-unusable": "That Theme version uses something no longer available, such as a font, so it can't be restored.",
+  "css-syntax": "That CSS could not be read: check for a missing brace, quote or comment end.",
+  "css-html": "CSS can't contain the < character.",
+  "css-script": "CSS can't contain javascript:, expression() or -moz-binding.",
+  "css-import": "CSS can't use @import, @charset or @namespace. Add the rules here instead.",
+  "css-too-long": "CSS must be 50,000 characters or fewer.",
   "theme-changed": "Someone saved a newer version of the Theme. Check it, then publish again.",
 } as const;
 export type WorkspaceErrorCode = keyof typeof WORKSPACE_ERROR_MESSAGES;

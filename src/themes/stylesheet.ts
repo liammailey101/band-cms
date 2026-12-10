@@ -1,4 +1,6 @@
 import { componentRegistry as library, type ComponentRegistry } from "../components/registry";
+import { log } from "../observability/log";
+import { checkCustomCss } from "./custom-css";
 import { themeCss, type ThemeTokens } from "./tokens";
 
 /**
@@ -45,8 +47,9 @@ function layer(name: (typeof CSS_LAYERS)[number], css: string) {
 
 /**
  * The whole stylesheet of one Site: layer order, reset, Component base CSS,
- * Theme tokens and customer CSS. Customer CSS must be checked before it gets
- * here (#8): a stray `}` would end its layer, and unlayered CSS beats them all.
+ * Theme tokens and customer CSS. Customer CSS was checked when saved; it is
+ * checked again here, since a stray `}` would end its layer (and unlayered CSS
+ * beats every layer). If it fails, the Site is served without it.
  */
 export function siteStylesheet({
   tokens,
@@ -57,6 +60,8 @@ export function siteStylesheet({
   registry?: ComponentRegistry;
   customCss?: string;
 }) {
+  const custom = checkCustomCss(customCss);
+  if (!custom.ok) log.warn("theme.custom_css_skipped", { reason: custom.reason, line: custom.line ?? null });
   const componentCss = registry
     .all()
     .map((definition) => definition.css?.trim())
@@ -67,6 +72,6 @@ export function siteStylesheet({
     layer("reset", RESET_CSS),
     layer("components", componentCss),
     themeCss(tokens),
-    layer("custom", customCss),
+    layer("custom", custom.ok ? custom.css : ""),
   ].join("\n");
 }

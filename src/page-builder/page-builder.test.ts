@@ -186,6 +186,7 @@ describe("building a Page from Components", () => {
         schema: z.object({ count: z.number().int().min(0) }),
         defaults: { count: 1 },
         fields: [{ name: "count", label: "Count", kind: "number" }],
+        classNames: [],
         render: () => null,
       }),
     ]);
@@ -210,6 +211,7 @@ describe("building a Page from Components", () => {
         schema: z.object({ text: z.string().min(1) }),
         defaults: { text: "Hello" },
         fields: [{ name: "text", label: "Text", kind: "text" }],
+        classNames: [],
         render: () => null,
       }),
     ]);

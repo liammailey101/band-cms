@@ -9,11 +9,13 @@ type Context = { params: Promise<{ workspace: string; site: string; version?: st
  */
 export function themeAction(
   action: (input: { signedIn: SignedIn; siteId: string; version: string; form: FormData; request: Request }) => Promise<string>,
+  options: { errorAnchor?: string } = {},
 ) {
   return async function POST(request: Request, { params }: Context) {
     const { workspace, site, version = "" } = await params;
     const screen = `/sites/${encodeURIComponent(site)}/theme`;
-    return handleStaffForm(request, workspace, screen, async (signedIn, form) => {
+    const onError = options.errorAnchor ? `${screen}#${options.errorAnchor}` : screen;
+    return handleStaffForm(request, workspace, onError, async (signedIn, form) => {
       const next = await action({ signedIn, siteId: site, version, form, request });
       return /^https?:\/\//.test(next) ? next : `${screen}?${next}=1`;
     });
