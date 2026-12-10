@@ -1,7 +1,8 @@
 import { and, asc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "../../db/client";
-import { gigs, newsPosts, pages, photoGalleries, releases, sites, videoGalleries, type ContentType } from "../../db/schema";
+import { gigs, pages, sites, type ContentType } from "../../db/schema";
+import { TITLED_CONTENT } from "../content-tables";
 import { gigName } from "../../content/gig-names";
 import { CONTENT_TYPES } from "../content-types";
 import { listVisibleArtists, roleAllows, type Actor } from "../permissions";
@@ -17,13 +18,6 @@ export const PER_KIND = 20;
 
 /** The text a Draft's title (or a Gig's venue) is kept under, beside the live column. */
 const draftText = (draft: PgColumn, key: string) => sql<string | null>`${draft} ->> ${key}`;
-
-const CONTENT_TABLES = {
-  news: newsPosts,
-  release: releases,
-  "photo-gallery": photoGalleries,
-  "video-gallery": videoGalleries,
-} as const;
 
 /**
  * The top-bar search (issue #60): Pages and Content whose title (live or in
@@ -56,12 +50,12 @@ export async function searchAdmin(db: Db, actor: Actor, slug: string, query: str
     contents.length === 0
       ? []
       : db
-          .select({ id: gigs.id, venue: gigs.venue, city: gigs.city, date: gigs.date, artistId: gigs.artistId })
+          .select({ id: gigs.id, venue: gigs.venue, city: gigs.city, date: gigs.date, draft: gigs.draft, artistId: gigs.artistId })
           .from(gigs)
           .where(and(inArray(gigs.artistId, contents), matches(gigs.venue, gigs.city, draftText(gigs.draft, "venue"))))
           .orderBy(asc(gigs.date))
           .limit(PER_KIND),
-    ...Object.entries(CONTENT_TABLES).map(([type, table]) =>
+    ...Object.entries(TITLED_CONTENT).map(([type, table]) =>
       contents.length === 0
         ? Promise.resolve([])
         : db
@@ -76,7 +70,7 @@ export async function searchAdmin(db: Db, actor: Actor, slug: string, query: str
 
   return [
     ...foundPages.map((p) => ({ kind: "Page", title: p.draftTitle ?? p.title, context: `${names.get(p.artistId)} · ${p.siteName}`, href: adminPath(slug, `/pages/${p.id}`) })),
-    ...foundGigs.map((g) => ({ kind: CONTENT_TYPES.gig.item, title: `${gigName(g)} (${g.date})`, context: names.get(g.artistId) ?? "", href: contentHref(g.artistId, "gig", g.id) })),
+    ...foundGigs.map((g) => ({ kind: CONTENT_TYPES.gig.item, title: `${gigName(g.draft ?? g)} (${g.draft?.date ?? g.date})`, context: names.get(g.artistId) ?? "", href: contentHref(g.artistId, "gig", g.id) })),
     ...foundContent.flat().map((c) => ({ kind: CONTENT_TYPES[c.type].item, title: c.draftTitle ?? c.title, context: names.get(c.artistId) ?? "", href: contentHref(c.artistId, c.type, c.id) })),
   ];
 }

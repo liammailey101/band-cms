@@ -74,10 +74,10 @@ function AddComponent(props: Parameters<typeof AddComponentForm>[0]) {
   return (
     <Disclosure
       className={cn(
-        "flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-input font-medium text-muted-foreground hover:border-primary hover:text-primary",
+        "flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-input font-medium text-muted-foreground hover:border-primary hover:text-primary",
         props.into ? "h-10 text-sm" : "h-12",
       )}
-      panelClassName="mt-2 rounded-xl border bg-card p-4"
+      panelClassName="mt-2 rounded-lg border bg-card p-4"
       label={
         <>
           <PlusIcon aria-hidden="true" className="size-4" />
@@ -90,7 +90,7 @@ function AddComponent(props: Parameters<typeof AddComponentForm>[0]) {
   );
 }
 
-const tabClass = "-mb-px inline-flex h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium aria-[current]:border-primary aria-[current]:text-foreground";
+const tabClass = "inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current]:bg-muted aria-[current]:text-foreground";
 
 type Props = {
   params: Promise<{ workspace: string; page: string }>;
@@ -161,14 +161,14 @@ export default async function PageBuilder({ params, searchParams }: Props) {
   const selected = selectedIndex >= 0 ? draft.components[selectedIndex] : null;
   const tab = selected && query.tab !== "page" ? "component" : "page";
   const labelOf = (index: number) => `${places.get(index)?.number ?? "?"}. ${componentRegistry.get(draft.components[index].type)?.name ?? draft.components[index].type}`;
-  const selectHref = (id: string) => `${base}?component=${encodeURIComponent(id)}#settings`;
+  const selectHref = (id: string) => `${base}?component=${encodeURIComponent(id)}#settings-title`;
 
   /**
    * One Component's card in the list: its handle, icon, name and summary, and
    * its More actions menu; a layout Component lists what is in each of its
    * slots below. `level` is its name's heading level.
    */
-  function renderCard(index: number, level: 3 | 5): React.ReactNode {
+  function renderCard(index: number, level: 3 | 5 | 6): React.ReactNode {
     const placed = draft.components[index];
     const definition = componentRegistry.get(placed.type);
     const place = places.get(index)!;
@@ -178,8 +178,10 @@ export default async function PageBuilder({ params, searchParams }: Props) {
     const fixed = definition?.frame === "fixed";
     const isSelected = selected?.id === placed.id;
     const Icon = componentIcon(placed.type);
-    const Name = `h${level}` as "h3" | "h5";
-    const Slot = `h${level + 1}` as "h4" | "h6";
+    // Headings nest: card names, then each slot's name, then the cards in it (h6 is as deep as HTML goes).
+    const Name = `h${level}` as "h3" | "h5" | "h6";
+    const Slot = `h${Math.min(level + 1, 6)}` as "h4" | "h6";
+    const inner = Math.min(level + 2, 6) as 5 | 6;
     const offeredInside = container
       ? offered.filter((d) => !d.frame && (!d.container || (container.holdsLayouts && !d.container.holdsLayouts)))
       : [];
@@ -187,21 +189,20 @@ export default async function PageBuilder({ params, searchParams }: Props) {
       <li key={placed.id} id={`c-${placed.id}`} tabIndex={-1} data-move={`${componentBase}/move`} className="grid gap-3 data-[dragging]:opacity-60">
         <div
           className={cn(
-            "flex items-center gap-3 rounded-xl border bg-card p-3 shadow-xs",
+            "flex items-center gap-3 rounded-lg border bg-card p-3",
             isSelected && "border-primary ring-[3px] ring-primary/14",
           )}
         >
-          <span data-drag-handle className="cursor-grab text-muted-foreground active:cursor-grabbing" title="Drag to move">
+          <span data-drag-handle className="cursor-grab text-muted-foreground active:cursor-grabbing">
             <GripVerticalIcon aria-hidden="true" className="size-4" />
           </span>
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+          <span className={cn("grid size-9 shrink-0 place-items-center rounded-md", isSelected ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground")}>
             <Icon aria-hidden="true" className="size-[18px]" />
           </span>
           <div className="min-w-0 flex-1">
             <Name className="text-sm font-semibold">
               <Link href={selectHref(placed.id)} aria-current={isSelected ? "true" : undefined} className="underline-offset-4 hover:underline">
                 {label}
-                {isSelected ? <span className="sr-only"> (selected)</span> : null}
               </Link>
             </Name>
             <p className="truncate text-sm text-muted-foreground">
@@ -221,22 +222,24 @@ export default async function PageBuilder({ params, searchParams }: Props) {
             {(["up", "down"] as const).map((direction) => (
               <form key={direction} method="post" action={`${componentBase}/move`}>
                 <input type="hidden" name="direction" value={direction} />
-                <button
+                <Button
                   type="submit"
+                  variant="ghost"
+                  size="sm"
+                  className="w-full justify-start"
                   disabled={direction === "up" ? place.position === 0 : place.position === place.siblings - 1}
-                  className="flex h-9 w-full items-center rounded-md px-2 text-left text-sm hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
                 >
                   {direction === "up" ? "Move up" : "Move down"}
                   <span className="sr-only">{`: ${label}`}</span>
-                </button>
+                </Button>
               </form>
             ))}
             {fixed ? null : (
               <form method="post" action={`${componentBase}/remove`}>
-                <button type="submit" className="flex h-9 w-full items-center rounded-md px-2 text-left text-sm text-destructive hover:bg-muted">
+                <Button type="submit" variant="destructive-outline" size="sm" className="w-full justify-start">
                   Remove
                   <span className="sr-only">{`: ${label}${container ? " and everything in it" : ""}`}</span>
-                </button>
+                </Button>
               </form>
             )}
           </Disclosure>
@@ -250,7 +253,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
                   {items.length === 0 ? (
                     <p className="text-sm text-muted-foreground">Empty.</p>
                   ) : (
-                    <SortableComponents className="grid gap-3">{items.map((i) => renderCard(i, 5))}</SortableComponents>
+                    <SortableComponents className="grid gap-3">{items.map((i) => renderCard(i, inner))}</SortableComponents>
                   )}
                   <AddComponent
                     action={`${base}/components`}
@@ -353,21 +356,21 @@ export default async function PageBuilder({ params, searchParams }: Props) {
           <AddComponent action={`${base}/components`} id="add-component" label="Add a Component" types={offeredAtTop} />
         </section>
 
-        <aside id="settings" aria-labelledby="settings-heading" className="rounded-xl border bg-card shadow-xs lg:sticky lg:top-20">
+        <aside id="settings" aria-labelledby="settings-heading" className="rounded-lg border bg-card lg:sticky lg:top-20">
           <h2 id="settings-heading" className="sr-only">
             Settings
           </h2>
-          <nav aria-label="Settings" className="flex border-b px-2">
+          <nav aria-label="Settings" className="flex gap-1 border-b p-2">
             {selected ? (
-              <Link href={selectHref(selected.id)} aria-current={tab === "component" ? "true" : undefined} className={tabClass}>
+              <Link href={selectHref(selected.id)} aria-current={tab === "component" ? "page" : undefined} className={tabClass}>
                 Component
               </Link>
             ) : (
               <span className={cn(tabClass, "text-muted-foreground")}>Component</span>
             )}
             <Link
-              href={`${base}?tab=page${selected ? `&component=${encodeURIComponent(selected.id)}` : ""}#settings`}
-              aria-current={tab === "page" ? "true" : undefined}
+              href={`${base}?tab=page${selected ? `&component=${encodeURIComponent(selected.id)}` : ""}#settings-title`}
+              aria-current={tab === "page" ? "page" : undefined}
               className={tabClass}
             >
               {page.isFrame ? "About the frame" : "Page settings"}
@@ -376,13 +379,17 @@ export default async function PageBuilder({ params, searchParams }: Props) {
           <div className="grid gap-4 p-5">
             {tab === "component" && selected ? (
               <>
-                <h3 className="font-heading text-base font-semibold">{labelOf(selectedIndex)}</h3>
+                <h3 id="settings-title" tabIndex={-1} className="font-heading text-base font-semibold">
+                  {labelOf(selectedIndex)}
+                </h3>
                 {componentSettings(selectedIndex)}
               </>
             ) : (
               <>
                 {selected ? null : <p className="text-sm text-muted-foreground">Choose a Component in the list to change its settings.</p>}
-                <h3 className="font-heading text-base font-semibold">{page.isFrame ? "About the frame" : "Page settings"}</h3>
+                <h3 id="settings-title" tabIndex={-1} className="font-heading text-base font-semibold">
+                  {page.isFrame ? "About the frame" : "Page settings"}
+                </h3>
                 {page.isFrame ? (
                   <p className="text-sm text-muted-foreground">The Site frame has no settings of its own. Visitors see changes once you publish.</p>
                 ) : (
@@ -450,7 +457,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
               </>
             )}
           </div>
-          <p className="border-t px-5 py-3 text-sm text-muted-foreground" role="status">
+          <p className="border-t px-5 py-3 text-sm text-muted-foreground">
             {query.saved ? "Saved to Draft just now." : "Changes are saved as a Draft until you publish."}
           </p>
         </aside>

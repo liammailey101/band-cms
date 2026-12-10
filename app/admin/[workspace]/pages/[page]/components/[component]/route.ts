@@ -6,5 +6,5 @@ import { pageAction } from "@/page-builder/page-routes";
 export const POST = pageAction(async ({ signedIn, pageId, componentId, form }) => {
   await updateComponent(getDb(), signedIn.staff, pageId, componentId, form);
   const id = encodeURIComponent(componentId);
-  return `/pages/${encodeURIComponent(pageId)}?component=${id}&saved=1#c-${id}`;
+  return `/pages/${encodeURIComponent(pageId)}?component=${id}&saved=1#settings-title`;
 });

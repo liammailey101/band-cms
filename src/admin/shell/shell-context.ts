@@ -1,6 +1,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { Db } from "../../db/client";
-import { gigs, newsPosts, pages, photoGalleries, releases, sites, videoGalleries, type ContentType } from "../../db/schema";
+import { gigs, pages, sites, type ContentType } from "../../db/schema";
+import { adminTitle, TITLED_CONTENT } from "../content-tables";
 import { gigName } from "../../content/gig-names";
 import { listVisibleArtists, roleAllows, type Actor } from "../permissions";
 import { isUuid } from "../uuid";
@@ -41,8 +42,6 @@ export async function shellContext(db: Db, actor: Actor, slug: string, path: str
   };
 }
 
-const TITLED = { news: newsPosts, release: releases, "photo-gallery": photoGalleries, "video-gallery": videoGalleries } as const;
-
 /** The breadcrumb's last step on a Page or Content item screen: its name (from its Draft when it has one), if this Staff member may open it. */
 async function itemCrumb(db: Db, path: string, slug: string, artist: NavArtist): Promise<{ label: string; href: string } | null> {
   const item = pathItem(path, slug);
@@ -50,14 +49,14 @@ async function itemCrumb(db: Db, path: string, slug: string, artist: NavArtist):
   if (item.kind === "page") {
     if (!roleAllows(artist.access, "edit-design")) return null;
     const [page] = await db.select({ title: pages.title, draft: pages.draft }).from(pages).innerJoin(sites, eq(pages.siteId, sites.id)).where(and(eq(pages.id, item.id), eq(sites.artistId, artist.id)));
-    return page ? { label: page.draft?.title ?? page.title, href: item.href } : null;
+    return page ? { label: adminTitle(page), href: item.href } : null;
   }
   if (!roleAllows(artist.access, "edit-content")) return null;
   if (item.kind === "gig") {
     const [gig] = await db.select({ venue: gigs.venue, city: gigs.city, draft: gigs.draft }).from(gigs).where(and(eq(gigs.id, item.id), eq(gigs.artistId, artist.id)));
     return gig ? { label: gigName(gig.draft ?? gig), href: item.href } : null;
   }
-  const table = TITLED[item.kind as Exclude<ContentType, "gig">];
+  const table = TITLED_CONTENT[item.kind as Exclude<ContentType, "gig">];
   const [row] = await db.select({ title: table.title, draft: table.draft }).from(table).where(and(eq(table.id, item.id), eq(table.artistId, artist.id)));
-  return row ? { label: row.draft?.title ?? row.title, href: item.href } : null;
+  return row ? { label: adminTitle(row), href: item.href } : null;
 }

@@ -361,7 +361,7 @@ export async function updateComponent(
  */
 export async function moveComponent(db: Db, actor: Actor, pageId: string, componentId: string, to: "up" | "down" | number) {
   await changeDraft(db, actor, pageId, "component_moved", async (draft, { logFields }) => {
-    Object.assign(logFields, { componentId, type: findComponent(draft, componentId).type, direction: typeof to === "number" ? `to ${to}` : to });
+    Object.assign(logFields, { componentId, type: findComponent(draft, componentId).type, ...(typeof to === "number" ? { position: to } : { direction: to }) });
     const components = draft.components;
     const from = components.findIndex((c) => c.id === componentId);
     const { siblings, parent, slot } = placeOf(placedComponents(draft), componentRegistry, from);

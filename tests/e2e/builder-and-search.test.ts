@@ -29,7 +29,7 @@ describe("the Page builder's two panes, search and breadcrumbs", () => {
     expect(list.body).toContain(`More actions: 1. Rich text`);
 
     const saved = await post(`${builder}/components/${ids[0]}`, { blocks: `Hello ${run}` });
-    expect(saved.headers.location).toBe(`${builder}?component=${ids[0]}&saved=1#c-${ids[0]}`);
+    expect(saved.headers.location).toBe(`${builder}?component=${ids[0]}&saved=1#settings-title`);
     const chosen = await send(adminHost, saved.headers.location as string, { cookie });
     expect(chosen.body).toContain("Saved to Draft just now.");
     expect(chosen.body).toContain(`Hello ${run}`);

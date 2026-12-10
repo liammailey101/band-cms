@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { componentRegistry } from "../../components/registry";
-import { componentIcon, componentSummary } from "./component-cards";
+import { componentIcon, componentSummary, ICONS } from "./component-cards";
 
 describe("Page builder cards", () => {
   it("give every Component in the library an icon of its kind", () => {
@@ -8,6 +8,11 @@ describe("Page builder cards", () => {
     expect(componentIcon("gig-upcoming")).not.toBe(componentIcon("news-list"));
     expect(componentIcon("something-new").displayName).toMatch(/Puzzle/);
     for (const definition of componentRegistry.all()) expect(componentIcon(definition.type).displayName, definition.type).not.toMatch(/Puzzle/);
+  });
+
+  it("have no icon rule that no Component uses", () => {
+    const types = componentRegistry.all().map((d) => d.type);
+    expect(ICONS.map(([prefix]) => prefix).filter((prefix) => !types.some((t) => t.startsWith(prefix)))).toEqual([]);
   });
 
   it("sum a Component up by the first words typed into it, else by what it is", () => {

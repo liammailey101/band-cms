@@ -33,7 +33,7 @@ import { settingsToForm } from "../../components/settings";
  * tile for its kind, and a one-line summary of what it holds.
  * The first prefix that a type starts with wins.
  */
-const ICONS: [prefix: string, icon: LucideIcon][] = [
+export const ICONS: [prefix: string, icon: LucideIcon][] = [
   ["gig-", CalendarDaysIcon],
   ["news-", NewspaperIcon],
   ["release-", Disc3Icon],
@@ -59,8 +59,6 @@ const ICONS: [prefix: string, icon: LucideIcon][] = [
   ["button", MousePointerClickIcon],
   ["embed", CodeIcon],
   ["rich-text", AlignLeftIcon],
-  ["heading", AlignLeftIcon],
-  ["paragraph", AlignLeftIcon],
   ["header", PanelTopIcon],
   ["announcement-", MegaphoneIcon],
   ["footer", PanelBottomIcon],
