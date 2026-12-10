@@ -714,3 +714,60 @@ export const approvals = pgTable(
   },
   (t) => [uniqueIndex("approvals_item_unique").on(t.contentType, t.itemId), index("approvals_artist_status").on(t.artistId, t.status)],
 );
+
+/**
+ * A Fan (CONTEXT.md): a member of one Artist's Fan club, signed in by emailed
+ * link on any of that Artist's Sites (ADR 0002). The same email on another
+ * Artist is a separate Fan.
+ */
+export const fans = pgTable(
+  "fans",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    /** Normalised (trimmed, lower case). */
+    email: text("email").notNull(),
+    /** Whether they agreed to the Artist's emails, and when (UK GDPR consent record). */
+    newsletterOptIn: boolean("newsletter_opt_in").notNull().default(false),
+    newsletterConsentAt: timestamp("newsletter_consent_at", { withTimezone: true }),
+    lastSignedInAt: timestamp("last_signed_in_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("fans_artist_email").on(t.artistId, t.email)],
+);
+
+/**
+ * An emailed Fan sign-in (or sign-up) link. Holds what the form asked for, so
+ * a new Fan is only created once they confirm the link from their inbox.
+ */
+export const fanSignInLinks = pgTable("fan_sign_in_links", {
+  id: id(),
+  artistId: uuid("artist_id")
+    .notNull()
+    .references(() => artists.id, { onDelete: "cascade" }),
+  siteId: uuid("site_id")
+    .notNull()
+    .references(() => sites.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  /** Whether the form's email opt-in was ticked. */
+  optIn: boolean("opt_in").notNull().default(false),
+  /** The Site path to go back to once signed in, such as "/fan-club". */
+  returnPath: text("return_path").notNull().default("/"),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+/** A signed-in Fan's session. Good on every Site of the Fan's Artist; its cookie belongs to one Site's address. */
+export const fanSessions = pgTable("fan_sessions", {
+  id: id(),
+  fanId: uuid("fan_id")
+    .notNull()
+    .references(() => fans.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+});

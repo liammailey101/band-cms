@@ -3,5 +3,11 @@ export type AdminEmail =
   | { kind: "sign-in"; to: string; workspaceName: string; link: string }
   | { kind: "invitation"; to: string; workspaceName: string; invitedByName: string; link: string };
 
-/** Sends admin emails. Swapped for a real email service when deployed. */
-export type Mailer = { send(email: AdminEmail): Promise<void> };
+/** Emails band Sites send: a Fan's sign-in (or sign-up) link, from the Artist. */
+export type FanEmail = { kind: "fan-sign-in"; to: string; artistName: string; link: string };
+
+/** Every email the platform sends. */
+export type Email = AdminEmail | FanEmail;
+
+/** Sends the platform's emails. Swapped for a real email service when deployed. */
+export type Mailer = { send(email: Email): Promise<void> };

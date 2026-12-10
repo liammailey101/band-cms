@@ -9,12 +9,13 @@ const labels = (groups: ReturnType<typeof adminNav>) => groups.map((g) => [g.lab
 const current = (groups: ReturnType<typeof adminNav>) => groups.flatMap((g) => g.items).filter((i) => i.current).map((i) => i.label);
 
 describe("the admin sidebar", () => {
-  it("shows an owner everything, grouped as Site, Content and Workspace", () => {
+  it("shows an owner everything, grouped as Site, Content, Fan club and Workspace", () => {
     const groups = adminNav({ path: "/mm", slug: "mm", isOwner: true, approves: true, artist: artist({ role: "owner", approval: true }) });
     expect(labels(groups)).toEqual([
       [null, ["Overview"]],
       ["Site", ["Pages", "Theme", "Media library"]],
       ["Content", ["News", "Gigs", "Releases", "Photo galleries", "Video galleries", "Profile", "Line-up", "Press quotes"]],
+      ["Fan club", ["Fans"]],
       ["Workspace", ["Approvals", "Staff and roles"]],
     ]);
     expect(current(groups)).toEqual(["Overview"]);
@@ -29,6 +30,8 @@ describe("the admin sidebar", () => {
       ["Site", ["Media library"]],
       ["Content", ["News", "Gigs", "Releases", "Photo galleries", "Video galleries"]],
     ]);
+    const editor = adminNav({ path: "/mm", slug: "mm", isOwner: false, approves: true, artist: artist({ role: "editor", approval: true }) });
+    expect(labels(editor).at(-2)).toEqual(["Fan club", ["Fans"]]);
   });
 
   it("marks the section a screen belongs to: an item under Gigs, the Theme over Pages, a Page's builder under Pages", () => {

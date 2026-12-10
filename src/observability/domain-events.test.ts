@@ -4,7 +4,7 @@ import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { createArtist, createSite, removeArtist, renameArtist } from "../admin/artists";
 import { endSession, redeemSignInLink, requestSignInLink } from "../admin/sign-in";
 import { inviteStaff, removeStaff, setStaffRoles } from "../admin/staff";
-import type { AdminEmail, Mailer } from "../email/mailer";
+import type { Email, Mailer } from "../email/mailer";
 import { runWithLogContext, setLogSink } from "./log";
 
 /** Key domain events are logged with their ids, so a later error can be traced back to what happened. */
@@ -37,7 +37,7 @@ describe("domain events", () => {
     const workspace = await givenWorkspace(db, { slug: "midnight-mango" });
     const owner = await givenStaff(db, { workspaceId: workspace.id, email: "owner@x.test", isOwner: true });
     const artist = await givenArtist(db, { workspaceId: workspace.id, name: "Ash" });
-    const sent: AdminEmail[] = [];
+    const sent: Email[] = [];
     const mailer: Mailer = { send: async (e) => void sent.push(e) };
 
     await inviteStaff(db, mailer, {
@@ -60,7 +60,7 @@ describe("domain events", () => {
   it("logs sign-in steps without tokens or email addresses", async () => {
     const workspace = await givenWorkspace(db, { slug: "midnight-mango" });
     const person = await givenStaff(db, { workspaceId: workspace.id, email: "owner@x.test", isOwner: true });
-    const sent: AdminEmail[] = [];
+    const sent: Email[] = [];
     const mailer: Mailer = { send: async (e) => void sent.push(e) };
 
     await requestSignInLink(db, mailer, { workspaceSlug: "midnight-mango", email: "nobody@x.test", adminOrigin });

@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
-import type { AdminEmail, Mailer } from "../email/mailer";
+import type { Email, Mailer } from "../email/mailer";
 import { findSignedInStaff, redeemSignInLink } from "./sign-in";
 import {
   INVITATION_LINK_LIFETIME_MS,
@@ -17,7 +17,7 @@ const db = useTestDb({ beforeEach, afterAll });
 const adminOrigin = "https://admin.bandcms.test";
 
 function recordingMailer() {
-  const sent: AdminEmail[] = [];
+  const sent: Email[] = [];
   const mailer: Mailer = { send: async (email) => void sent.push(email) };
   return { mailer, sent };
 }

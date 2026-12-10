@@ -3,6 +3,7 @@ import {
   CircleCheckIcon,
   Disc3Icon,
   FilmIcon,
+  HeartIcon,
   FilesIcon,
   ImageIcon,
   ImagesIcon,
@@ -39,6 +40,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   profile: UserRoundIcon,
   lineup: UsersIcon,
   press: QuoteIcon,
+  fans: HeartIcon,
   approvals: CircleCheckIcon,
   staff: UserCogIcon,
 };

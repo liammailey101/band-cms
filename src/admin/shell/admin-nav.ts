@@ -16,6 +16,7 @@ export type NavIcon =
   | "profile"
   | "lineup"
   | "press"
+  | "fans"
   | "approvals"
   | "staff";
 
@@ -33,7 +34,7 @@ type NavInput = {
 
 /**
  * The sidebar's groups for one screen: Overview; the current Artist's Site
- * (Pages, Theme, Media library) and Content; and the Workspace (Approvals,
+ * (Pages, Theme, Media library), Content and Fan club; and the Workspace (Approvals,
  * Staff and roles). Each Staff member sees only what their role allows.
  */
 export function adminNav({ path, slug, isOwner, approves, artist }: NavInput): NavGroup[] {
@@ -63,6 +64,7 @@ export function adminNav({ path, slug, isOwner, approves, artist }: NavInput): N
         { group: "Content", label: "Press quotes", href: `${at}/press`, icon: "press" },
       );
     }
+    if (roleAllows(artist.access, "view-fans")) draft.push({ group: "Fan club", label: "Fans", href: `${at}/fans`, icon: "fans" });
   }
   if (approves) draft.push({ group: "Workspace", label: "Approvals", href: `${base}/approvals`, icon: "approvals" });
   if (isOwner) draft.push({ group: "Workspace", label: "Staff and roles", href: `${base}/staff`, icon: "staff" });

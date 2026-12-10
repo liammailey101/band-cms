@@ -1,0 +1,159 @@
+import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
+import type { Db } from "../db/client";
+import { artists, fanSessions, fanSignInLinks, fans } from "../db/schema";
+import type { Mailer } from "../email/mailer";
+import { normaliseEmail } from "../admin/sign-in";
+import { requireOnArtist, type Actor } from "../admin/permissions";
+import { log } from "../observability/log";
+import { hashToken, newToken } from "../security/tokens";
+
+/** How long an emailed Fan sign-in link works for. */
+export const FAN_LINK_LIFETIME_MS = 60 * 60 * 1000;
+/** How long a Fan stays signed in on a Site. */
+export const FAN_SESSION_LIFETIME_MS = 90 * 24 * 60 * 60 * 1000;
+
+/** The cookie holding a Fan's session on one Site's address. */
+export const FAN_COOKIE = "bc_fan";
+
+/** The Site path a Fan's emailed link opens, to confirm signing in. */
+export const FAN_VERIFY_PATH = "/_fans/verify";
+
+/** What the Fan club Component tells a visitor after a form, carried in the address's `fan`. */
+export const FAN_NOTICES = ["sent", "invalid", "signed-in", "signed-out"] as const;
+export type FanNotice = (typeof FAN_NOTICES)[number];
+
+/** A Site path with a Fan club notice added to its query, replacing any earlier one. */
+export function withFanNotice(path: string, notice: FanNotice) {
+  const url = new URL(safeReturnPath(path), "http://site.invalid");
+  url.searchParams.set("fan", notice);
+  return url.pathname + url.search;
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** A Site, as far as Fan sign-in cares: whose it is, and the address its links use. */
+export type FanSite = { id: string; artistId: string };
+
+/** Whether an address looks like an email address, before sending to it. */
+export function isEmailAddress(email: string) {
+  const trimmed = email.trim();
+  return trimmed.length <= 320 && EMAIL_PATTERN.test(trimmed);
+}
+
+/** A Site path a link may send a Fan back to: one of the Site's own paths, never another site's. */
+export function safeReturnPath(path: string) {
+  return /^\/(?![/\\])[\x21-\x7e]*$/.test(path) && path.length <= 500 ? path : "/";
+}
+
+/**
+ * Email a sign-in link for this Artist's Fan club. It signs in a Fan already
+ * in the club, or makes the address a Fan once the link is used. The form says
+ * the same either way, so it never reveals who is a Fan.
+ */
+export async function requestFanSignInLink(
+  db: Db,
+  mailer: Mailer,
+  input: { site: FanSite; siteOrigin: string; email: string; optIn: boolean; returnPath: string; now?: Date },
+) {
+  const now = input.now ?? new Date();
+  const email = normaliseEmail(input.email);
+  const [artist] = await db.select({ name: artists.name }).from(artists).where(eq(artists.id, input.site.artistId));
+  if (!artist) return;
+  const [existing] = await db
+    .select({ id: fans.id })
+    .from(fans)
+    .where(and(eq(fans.artistId, input.site.artistId), eq(fans.email, email)));
+  const token = newToken();
+  await db.insert(fanSignInLinks).values({
+    artistId: input.site.artistId,
+    siteId: input.site.id,
+    email,
+    optIn: input.optIn,
+    returnPath: safeReturnPath(input.returnPath),
+    tokenHash: hashToken(token),
+    expiresAt: new Date(now.getTime() + FAN_LINK_LIFETIME_MS),
+  });
+  await mailer.send({ kind: "fan-sign-in", to: email, artistName: artist.name, link: `${input.siteOrigin}${FAN_VERIFY_PATH}?token=${token}` });
+  log.info("fan.sign_in_link.requested", { artistId: input.site.artistId, siteId: input.site.id, existing: Boolean(existing), optIn: input.optIn });
+}
+
+/**
+ * Use a Fan's emailed link on one of the Artist's Sites: the address joins the
+ * Fan club if it isn't in it yet, a ticked email opt-in is recorded with its
+ * date, and a new session starts. Null when the link is unknown, used,
+ * expired, or another Artist's.
+ */
+export async function redeemFanSignInLink(db: Db, input: { site: FanSite; token: string; now?: Date }) {
+  const now = input.now ?? new Date();
+  if (!input.token) return null;
+  const result = await db.transaction(async (tx) => {
+    // Claimed in one statement, so two uses at once can't both win.
+    const [link] = await tx
+      .update(fanSignInLinks)
+      .set({ usedAt: now })
+      .where(
+        and(
+          eq(fanSignInLinks.tokenHash, hashToken(input.token)),
+          eq(fanSignInLinks.artistId, input.site.artistId),
+          isNull(fanSignInLinks.usedAt),
+          gt(fanSignInLinks.expiresAt, now),
+        ),
+      )
+      .returning();
+    if (!link) return null;
+    const [fan] = await tx
+      .insert(fans)
+      .values({ artistId: link.artistId, email: link.email, newsletterOptIn: link.optIn, newsletterConsentAt: link.optIn ? now : null, lastSignedInAt: now })
+      .onConflictDoUpdate({
+        target: [fans.artistId, fans.email],
+        set: {
+          lastSignedInAt: now,
+          // Opting in again keeps the first consent date; an unticked box withdraws nothing (that is in the member area).
+          newsletterOptIn: sql`${fans.newsletterOptIn} or ${link.optIn}`,
+          newsletterConsentAt: sql`coalesce(${fans.newsletterConsentAt}, ${link.optIn ? now : null}::timestamptz)`,
+        },
+      })
+      // xmax is 0 only on a freshly inserted row: a new Fan, not one signing in again.
+      .returning({ id: fans.id, joined: sql<boolean>`(xmax = 0)` });
+    const sessionToken = newToken();
+    const expiresAt = new Date(now.getTime() + FAN_SESSION_LIFETIME_MS);
+    await tx.insert(fanSessions).values({ fanId: fan.id, tokenHash: hashToken(sessionToken), expiresAt });
+    return { sessionToken, expiresAt, fanId: fan.id, joined: fan.joined, returnPath: link.returnPath };
+  });
+  if (!result) {
+    log.info("fan.sign_in.failed", { artistId: input.site.artistId, siteId: input.site.id, reason: "link-unknown-used-or-expired" });
+    return null;
+  }
+  log.info(result.joined ? "fan.joined" : "fan.signed_in", { artistId: input.site.artistId, siteId: input.site.id, fanId: result.fanId });
+  return result;
+}
+
+/** The Fan signed in by this session token, on a Site of their own Artist; null otherwise. */
+export async function findSignedInFan(db: Pick<Db, "select">, input: { artistId: string; sessionToken: string; now?: Date }) {
+  if (!input.sessionToken) return null;
+  const [found] = await db
+    .select({ id: fans.id, email: fans.email, newsletterOptIn: fans.newsletterOptIn })
+    .from(fanSessions)
+    .innerJoin(fans, eq(fanSessions.fanId, fans.id))
+    .where(and(eq(fanSessions.tokenHash, hashToken(input.sessionToken)), eq(fans.artistId, input.artistId), gt(fanSessions.expiresAt, input.now ?? new Date())));
+  return found ?? null;
+}
+
+/** Sign a Fan out: the session stops working. */
+export async function endFanSession(db: Db, sessionToken: string) {
+  if (!sessionToken) return;
+  const [ended] = await db.delete(fanSessions).where(eq(fanSessions.tokenHash, hashToken(sessionToken))).returning({ fanId: fanSessions.fanId });
+  if (ended) log.info("fan.signed_out", { fanId: ended.fanId });
+}
+
+/** An Artist's name and Fans, newest first, for Staff who may see them. */
+export async function listFans(db: Db, actor: Actor, artistId: string) {
+  await requireOnArtist(db, actor, artistId, "view-fans");
+  const [artist] = await db.select({ id: artists.id, name: artists.name }).from(artists).where(eq(artists.id, artistId));
+  const rows = await db
+    .select({ id: fans.id, email: fans.email, newsletterOptIn: fans.newsletterOptIn, newsletterConsentAt: fans.newsletterConsentAt, createdAt: fans.createdAt, lastSignedInAt: fans.lastSignedInAt })
+    .from(fans)
+    .where(eq(fans.artistId, artistId))
+    .orderBy(sql`${fans.createdAt} desc`, asc(fans.email));
+  return { artist, fans: rows };
+}
