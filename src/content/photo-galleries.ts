@@ -79,6 +79,13 @@ export async function createPhotoGallery(db: Db, actor: Actor, artistId: string,
   return engine.create(db, actor, artistId, fields, { slugTyped: false });
 }
 
+/** Add a whole Photo gallery at once, as a Draft: how a spreadsheet import adds them. */
+export async function createPhotoGalleryFrom(db: Db, actor: Actor, artistId: string, input: PhotoGalleryDraftInput) {
+  await requireOnArtist(db, actor, artistId, "edit-content");
+  const fields = await galleryFieldsFromInput(db, artistId, input);
+  return engine.create(db, actor, artistId, fields, { slugTyped: input.slug.trim() !== "" });
+}
+
 /** A Photo gallery as its editor sees it: the Draft if there is one, else the live gallery. */
 export const editablePhotoGallery = engine.editable;
 

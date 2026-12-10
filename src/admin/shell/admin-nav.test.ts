@@ -14,7 +14,7 @@ describe("the admin sidebar", () => {
     expect(labels(groups)).toEqual([
       [null, ["Overview"]],
       ["Site", ["Pages", "Theme", "Privacy and cookies", "Media library"]],
-      ["Content", ["News", "Gigs", "Releases", "Photo galleries", "Video galleries", "Profile", "Line-up", "Press quotes"]],
+      ["Content", ["News", "Gigs", "Releases", "Photo galleries", "Video galleries", "Import", "Profile", "Line-up", "Press quotes"]],
       ["Fan club", ["Fans", "Fan stories", "Presale codes", "Mailing list"]],
       ["Inbox", ["Enquiries"]],
       ["Workspace", ["Approvals", "Staff and roles"]],
@@ -29,7 +29,7 @@ describe("the admin sidebar", () => {
     expect(labels(contributor)).toEqual([
       [null, ["Overview"]],
       ["Site", ["Media library"]],
-      ["Content", ["News", "Gigs", "Releases", "Photo galleries", "Video galleries"]],
+      ["Content", ["News", "Gigs", "Releases", "Photo galleries", "Video galleries", "Import"]],
     ]);
     const editor = adminNav({ path: "/mm", slug: "mm", isOwner: false, approves: true, artist: artist({ role: "editor", approval: true }) });
     expect(labels(editor).at(-3)).toEqual(["Fan club", ["Fans", "Fan stories", "Presale codes", "Mailing list"]]);

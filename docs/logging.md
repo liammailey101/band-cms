@@ -107,6 +107,10 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `enquiry.ignored` | `siteId`, `artistId`, `componentId`, `reason`: spam turned away while telling the sender it went (`honeypot`: the hidden box was filled; `token`: no valid signed time the form was shown, or one for another form; `too-fast`: sent within 3 seconds of the form being shown) |
 | `enquiry.refused` | `siteId`, `artistId`, `componentId`, `reason` (`form-expired`: open over a day; `form-changed`: the form is no longer live or has no address; `questions-changed`: the Designer changed its questions since it was shown; `limited`: one sender, five sendable enquiries per Site in ten minutes; `invalid`, with `problems`: which questions were missing or wrong, as `index:problem`, never the answers) |
 | `enquiry.deleted` | `artistId`, `enquiryId`, `staffId` |
+| `import.uploaded` | `artistId`, `importId`, `contentType`, `rows`, `columns`. Never the file's contents. |
+| `import.refused` | `artistId`, `contentType`, `reason` (`unreadable`, `empty`, `too-many-rows`, `too-many-columns`) |
+| `import.row_failed` (error) | `artistId`, `importId`, `row`: an unexpected error on one row (refusals by the Content type's checks are listed on the import's screen instead) |
+| `import.finished` | `artistId`, `importId`, `contentType`, `rows`, `created`, `published`, `keptAsDraft`, `failed`, `durationMs`. Each item also logs its own `<type>.created` / `<type>.published`. |
 | `secrets.dev_key` (warn) | `SECRETS_KEY` is not set, so local development's fixed key encrypts stored API keys |
 | `site.consent.chosen` | `siteId`, `artistId`, `choice` (`all` or `essential`). Never anything about the visitor. |
 | `site.legal_saved` | `artistId`, `siteId`, `staffId`: a Site's legal settings (who runs it, contact) were saved |

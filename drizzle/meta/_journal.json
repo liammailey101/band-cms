@@ -176,6 +176,20 @@
       "when": 1796909841391,
       "tag": "0024_enquiries",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796912271049,
+      "tag": "0025_content_imports",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796913240278,
+      "tag": "0026_content_import_row_numbers",
+      "breakpoints": true
     }
   ]
 }

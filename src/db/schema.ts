@@ -999,3 +999,42 @@ export const enquiryAttempts = pgTable(
   },
   (t) => [index("enquiry_attempts_lookup").on(t.siteId, t.senderHash, t.createdAt)],
 );
+
+export const contentImportStatus = pgEnum("content_import_status", ["ready", "running", "done"]);
+
+/** A problem with one row of an imported spreadsheet, by its row number in the spreadsheet. */
+export type ImportRowProblem = { row: number; problem: string };
+
+/** How one import run went: rows left out (`failed`), and rows added but kept as Drafts because publishing was refused. */
+export type ContentImportResult = { rows: number; created: number; published: number; keptAsDraft: ImportRowProblem[]; failed: ImportRowProblem[] };
+
+/**
+ * A spreadsheet a Staff member uploaded to import Content (CONTEXT.md:
+ * Content import), kept between its steps: matching columns to fields,
+ * checking the rows, importing. Its rows are emptied once imported; an
+ * import not run is deleted after a week.
+ */
+export const contentImports = pgTable(
+  "content_imports",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    contentType: contentType("content_type").notNull(),
+    fileName: text("file_name").notNull(),
+    headers: jsonb("headers").$type<string[]>().notNull(),
+    /** Emptied once imported: only the result is kept. */
+    rows: jsonb("rows").$type<string[][]>().notNull(),
+    /** Each row's number in the spreadsheet, for naming the rows with problems. */
+    rowNumbers: jsonb("row_numbers").$type<number[]>().notNull().default([]),
+    /** Field key → column index, once chosen. */
+    columns: jsonb("columns").$type<Record<string, number>>(),
+    publish: boolean("publish").notNull().default(false),
+    status: contentImportStatus("status").notNull().default("ready"),
+    result: jsonb("result").$type<ContentImportResult>(),
+    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("content_imports_artist_created").on(t.artistId, t.createdAt)],
+);

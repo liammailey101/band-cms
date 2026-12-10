@@ -81,6 +81,10 @@ A Fan's UK GDPR request handled by Staff: the Artist's whole Fan list downloaded
 An Artist's list in its own Mailchimp account (an audience) or Kit account (a form), connected by Staff with the account's API key. The Mailing list sign-up Component sends visitors' addresses there. Separate from the Fan club: signing up makes nobody a Fan.
 _Avoid_: Newsletter (as a separate concept), subscribers list
 
+**Content import**:
+Adding many items of one Content type at once from a spreadsheet (CSV or Excel): Staff upload it, match its columns to the type's fields, check every row (seeing which would be left out and why), then import them as Drafts or published. Each row passes the same checks as the admin's own forms; images are named by their file name in the media library.
+_Avoid_: Bulk upload, migration (the one-off Undertones move is the Undertones migration)
+
 **Enquiry**:
 A message a visitor sends with an Enquiry form Component (contact, booking, "price me a gig"): the visitor's email address and their answers to the questions the form's Designer wrote. It is emailed to the address the form names, with replies going to the visitor, and kept for the Artist's owners and Editors under Enquiries until they delete it.
 _Avoid_: Submission, message, lead
