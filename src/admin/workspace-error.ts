@@ -39,6 +39,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "nothing-to-approve": "There are no unpublished changes to approve.",
   "approval-not-found": "That Draft is no longer waiting for Approval.",
   "note-missing": "Say what needs changing, so the contributor knows.",
+  "media-live-needs-staff": "Only your own uploads that no live Site shows yet can be changed or deleted. Ask an Editor.",
   "note-too-long": "Notes must be 2,000 characters or fewer.",
   "site-not-found": "That Site is not in this Workspace.",
   "page-not-found": "That Page is not on this Site.",

@@ -7,7 +7,7 @@ import { isUuid } from "../admin/uuid";
 import { WorkspaceError, type WorkspaceErrorCode } from "../admin/workspace-error";
 import { log } from "../observability/log";
 import type { ContentType } from "../db/schema";
-import { clearApproval } from "./approval-records";
+import { clearApproval, withdrawPendingApproval } from "./approval-records";
 import { firstFreeSlug, lockArtistForSlugs, slugsInUse } from "./slugs";
 
 /**
@@ -130,6 +130,7 @@ export function draftEngine<Row extends BaseRow<Draft>, Draft extends { slug: st
           .update(table)
           .set((row.publishedAt ? { draft } : { ...draft, draft }) as never)
           .where(eq(table.id, row.id));
+        await withdrawPendingApproval(tx, config.contentType, row.id);
       });
       done("draft_saved", artistId, itemId);
     },
@@ -173,7 +174,10 @@ export function draftEngine<Row extends BaseRow<Draft>, Draft extends { slug: st
       await requireOnArtist(db, actor, artistId, "edit-content");
       const row = await rowOf(db, artistId, itemId);
       if (!row.publishedAt || !row.draft) return;
-      await db.update(table).set({ draft: null } as never).where(eq(table.id, row.id));
+      await db.transaction(async (tx) => {
+        await tx.update(table).set({ draft: null } as never).where(eq(table.id, row.id));
+        await clearApproval(tx, config.contentType, row.id);
+      });
       done("draft_discarded", artistId, itemId);
     },
 

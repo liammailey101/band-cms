@@ -2,9 +2,9 @@ import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
 import { isUniqueViolation } from "../db/errors";
-import { artists, newsPosts, type NewsPostDraft } from "../db/schema";
+import { newsPosts, type NewsPostDraft } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
-import { clearApproval } from "./approval-records";
+import { clearApproval, withdrawPendingApproval } from "./approval-records";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { richTextBlocksSchema } from "../components/rich-text";
@@ -114,6 +114,7 @@ export async function saveNewsDraft(db: Db, actor: Actor, artistId: string, post
     await requireSlugFree(tx, artistId, draft.slug, row.id);
     const unpublished = row.publishedAt ? {} : { slug: draft.slug, title: draft.title };
     await tx.update(newsPosts).set({ draft, ...unpublished }).where(eq(newsPosts.id, row.id));
+    await withdrawPendingApproval(tx, "news", row.id);
   });
   log.info("news.draft_saved", { artistId, newsPostId: postId });
 }
@@ -186,7 +187,10 @@ export async function discardNewsDraft(db: Db, actor: Actor, artistId: string, p
   await requireOnArtist(db, actor, artistId, "edit-content");
   const row = await postOf(db, artistId, postId);
   if (!row.publishedAt || !row.draft) return;
-  await db.update(newsPosts).set({ draft: null }).where(eq(newsPosts.id, row.id));
+  await db.transaction(async (tx) => {
+    await tx.update(newsPosts).set({ draft: null }).where(eq(newsPosts.id, row.id));
+    await clearApproval(tx, "news", row.id);
+  });
   log.info("news.draft_discarded", { artistId, newsPostId: postId });
 }
 

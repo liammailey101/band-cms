@@ -1,4 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import sharp from "sharp";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { setContributorSettings } from "../admin/artists";
@@ -6,9 +10,11 @@ import { listVisibleArtists, mayOnArtist } from "../admin/permissions";
 import { setStaffRoles } from "../admin/staff";
 import { approvalOf, approvalQueue, approve, sendBack, submitForApproval } from "./approvals";
 import { editableArtistProfile } from "./artist-profile";
-import { createGig, deleteGig, editableGig, publishGig, saveGigDraft, unpublishGig, type GigDraftInput } from "./gigs";
+import { createGig, deleteGig, discardGigDraft, editableGig, publishGig, saveGigDraft, unpublishGig, type GigDraftInput } from "./gigs";
 import { liveGig } from "./gigs-public";
-import { createNewsPost, deleteNewsPost, publishNewsPost } from "./news";
+import { deleteMedia, updateMedia, uploadMedia } from "../media/media";
+import { diskStorage } from "../media/storage";
+import { createNewsPost, deleteNewsPost, publishNewsPost, saveNewsDraft } from "./news";
 
 const db = useTestDb({ beforeEach, afterAll });
 
@@ -99,6 +105,27 @@ describe("Artist contributors", () => {
     await expect(editableGig(db, band, artist.id, gig.id)).rejects.toMatchObject({ code: "gig-not-found" });
   });
 
+  it("may change or delete only their own media that no live Site shows, while their changes need Approval", async () => {
+    const { band, editor, artist } = await givenTeam();
+    const storage = diskStorage(await mkdtemp(path.join(tmpdir(), "bandcms-approvals-")));
+    const bytes = await sharp({ create: { width: 40, height: 20, channels: 3, background: "#884422" } }).jpeg().toBuffer();
+    const file = (name: string) => new File([new Uint8Array(bytes)], name, { type: "image/jpeg" });
+    const details = { title: "Renamed", altText: "The band on stage", decorative: false };
+    const theirs = await uploadMedia(db, band, artist.id, file("theirs.jpg"), { storage });
+    const editors = await uploadMedia(db, editor, artist.id, file("editors.jpg"), { storage });
+
+    await updateMedia(db, band, artist.id, theirs.id, details);
+    await expect(updateMedia(db, band, artist.id, editors.id, details)).rejects.toMatchObject({ code: "media-live-needs-staff" });
+    await expect(deleteMedia(db, band, artist.id, editors.id, { storage })).rejects.toMatchObject({ code: "media-live-needs-staff" });
+
+    // Once a live News post shows it, it is no longer theirs to change.
+    const post = await createNewsPost(db, editor, artist.id, { title: "Cover" });
+    await saveNewsDraft(db, editor, artist.id, post.id, { title: "Cover", slug: "", summary: "", body: "", coverImage: theirs.id, tags: "" });
+    await publishNewsPost(db, editor, artist.id, post.id);
+    await expect(updateMedia(db, band, artist.id, theirs.id, details)).rejects.toMatchObject({ code: "media-live-needs-staff" });
+    await expect(deleteMedia(db, band, artist.id, theirs.id, { storage })).rejects.toMatchObject({ code: "media-live-needs-staff" });
+  });
+
   it("cannot open the profile, Line-up or press quotes while their changes need Approval: those go live on save", async () => {
     const { band, artist } = await givenTeam();
 
@@ -125,7 +152,7 @@ describe("Approval", () => {
     expect(await approvalOf(db, "gig", gig.id)).toMatchObject({ status: "pending", note: "" });
 
     const [queued] = await approvalQueue(db, editor);
-    expect(queued).toMatchObject({ artistName: "The Undertones", contentType: "gig", itemId: gig.id, name: "Ulster Hall, Belfast", live: false, submittedBy: "damian@x.test" });
+    expect(queued).toMatchObject({ artistName: "The Undertones", contentType: "gig", itemId: gig.id, name: "Ulster Hall, Belfast", live: false, submitterEmail: "damian@x.test" });
 
     await approve(db, editor, queued.id);
     expect((await liveGig(db, artist.id, "2027-03-14-ulster-hall"))?.venue).toBe("Ulster Hall");
@@ -145,6 +172,39 @@ describe("Approval", () => {
 
     await approve(db, editor, queued.id);
     expect((await liveGig(db, artist.id, "2027-03-14-ulster-hall"))?.venue).toBe("Limelight");
+  });
+
+  it("withdraws a waiting Approval when the Draft changes again, so Staff only ever approve what was submitted", async () => {
+    const { band, editor, artist } = await givenTeam();
+    const gig = await createGig(db, band, artist.id, gigForm());
+    await submitForApproval(db, band, artist.id, "gig", gig.id);
+    const [queued] = await approvalQueue(db, editor);
+
+    await saveGigDraft(db, band, artist.id, gig.id, gigForm({ venue: "Somewhere unseen" }));
+    expect(await approvalOf(db, "gig", gig.id)).toBeNull();
+    await expect(approve(db, editor, queued.id)).rejects.toMatchObject({ code: "approval-not-found" });
+    expect(await liveGig(db, artist.id, "2027-03-14-ulster-hall")).toBeNull();
+  });
+
+  it("keeps Staff's note while a sent-back Draft is reworked", async () => {
+    const { band, editor, artist } = await givenTeam();
+    const gig = await createGig(db, band, artist.id, gigForm());
+    await submitForApproval(db, band, artist.id, "gig", gig.id);
+    await sendBack(db, editor, (await approvalQueue(db, editor))[0].id, "Wrong city.");
+
+    await saveGigDraft(db, band, artist.id, gig.id, gigForm({ city: "Derry" }));
+    expect(await approvalOf(db, "gig", gig.id)).toMatchObject({ status: "sent-back", note: "Wrong city." });
+  });
+
+  it("is over when the changes to a live item are discarded", async () => {
+    const { band, editor, artist } = await givenTeam();
+    const gig = await createGig(db, editor, artist.id, gigForm());
+    await publishGig(db, editor, artist.id, gig.id);
+    await saveGigDraft(db, band, artist.id, gig.id, gigForm({ venue: "Limelight", slug: "2027-03-14-ulster-hall" }));
+    await submitForApproval(db, band, artist.id, "gig", gig.id);
+
+    await discardGigDraft(db, band, artist.id, gig.id);
+    expect(await approvalQueue(db, editor)).toEqual([]);
   });
 
   it("refuses to submit a live item with no changes", async () => {

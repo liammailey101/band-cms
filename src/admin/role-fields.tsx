@@ -31,7 +31,7 @@ export function RoleFields({ artists, current = [] }: Props) {
               <NativeSelectOption value="designer">{`${ROLE_NAMES.designer} (Pages and Theme)`}</NativeSelectOption>
               <NativeSelectOption value="editor">{`${ROLE_NAMES.editor} (Content)`}</NativeSelectOption>
               {artist.contributorsEnabled || role === "contributor" ? (
-                <NativeSelectOption value="contributor">{artist.contributorsEnabled ? `${ROLE_NAMES.contributor} (band member: Content only)` : `${ROLE_NAMES.contributor} (contributors are off for this Artist)`}</NativeSelectOption>
+                <NativeSelectOption value="contributor">{artist.contributorsEnabled ? `${ROLE_NAMES.contributor} (from the Artist: Content only)` : `${ROLE_NAMES.contributor} (contributors are off for this Artist)`}</NativeSelectOption>
               ) : null}
             </NativeSelect>
           </div>

@@ -13,11 +13,9 @@ export const ITEM_NOTICES = {
   discarded: "Unpublished changes discarded.",
 } as const;
 
-export type ItemNoticeKey = keyof typeof ITEM_NOTICES;
-
 /** Which notice the query asks for, if any. */
 export function itemNotice(query: Partial<Record<string, string>>): string | null {
-  const key = (Object.keys(ITEM_NOTICES) as ItemNoticeKey[]).find((k) => query[k]);
+  const key = (Object.keys(ITEM_NOTICES) as (keyof typeof ITEM_NOTICES)[]).find((k) => query[k]);
   return key ? ITEM_NOTICES[key] : null;
 }
 

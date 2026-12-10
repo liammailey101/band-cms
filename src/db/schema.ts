@@ -686,6 +686,7 @@ export const pressQuotes = pgTable(
   (t) => [index("press_quotes_artist_date").on(t.artistId, t.date)],
 );
 
+/** Where an Approval stands: waiting for Staff, or sent back to the contributor with a note. */
 export const approvalStatus = pgEnum("approval_status", ["pending", "sent-back"]);
 export type ApprovalStatus = (typeof approvalStatus.enumValues)[number];
 

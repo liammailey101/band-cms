@@ -1,7 +1,7 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
-import { artists, gigs, gigStatus, type GigDraft, type GigStatus } from "../db/schema";
+import { gigs, gigStatus, type GigDraft, type GigStatus } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import { containing } from "../db/like";

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import type { Db } from "../db/client";
 import {
   approvals,
@@ -26,13 +26,29 @@ import { publishVideoGallery } from "./video-galleries";
 /** Puts one item's Draft live, as the Staff member approving it. */
 type Publisher = (db: Db, actor: Actor, artistId: string, itemId: string) => Promise<unknown>;
 
-/** How Approval reaches each Content type: its table, how its Draft is named in the queue, and how it goes live. */
-const TYPES: Record<ContentType, { table: typeof gigs | typeof newsPosts | typeof releases | typeof photoGalleries | typeof videoGalleries; name: (draft: never) => string; publish: Publisher }> = {
-  news: { table: newsPosts, name: (d: { title: string }) => d.title, publish: (db, actor, artistId, id) => publishNewsPost(db, actor, artistId, id) },
-  gig: { table: gigs, name: (d: { venue: string; city: string }) => gigName(d), publish: publishGig },
-  release: { table: releases, name: (d: { title: string }) => d.title, publish: publishRelease },
-  "photo-gallery": { table: photoGalleries, name: (d: { title: string }) => d.title, publish: publishPhotoGallery },
-  "video-gallery": { table: videoGalleries, name: (d: { title: string }) => d.title, publish: publishVideoGallery },
+/** The queue's name for each item, from its Draft when it has one, and whether it is live. */
+type Namer = (db: Db, ids: string[]) => Promise<{ id: string; name: string; live: boolean }[]>;
+
+/** Names items of a Content type whose name is its title. */
+function byTitle(table: typeof newsPosts | typeof releases | typeof photoGalleries | typeof videoGalleries): Namer {
+  return async (db, ids) => {
+    const found = await db.select({ id: table.id, title: table.title, draft: table.draft, publishedAt: table.publishedAt }).from(table).where(inArray(table.id, ids));
+    return found.map((row) => ({ id: row.id, name: row.draft?.title ?? row.title, live: row.publishedAt !== null }));
+  };
+}
+
+const gigNames: Namer = async (db, ids) => {
+  const found = await db.select({ id: gigs.id, venue: gigs.venue, city: gigs.city, draft: gigs.draft, publishedAt: gigs.publishedAt }).from(gigs).where(inArray(gigs.id, ids));
+  return found.map((row) => ({ id: row.id, name: gigName(row.draft ?? row), live: row.publishedAt !== null }));
+};
+
+/** How Approval reaches each Content type: its table, how the queue names its items, and how it goes live. */
+const TYPES: Record<ContentType, { table: typeof gigs | typeof newsPosts | typeof releases | typeof photoGalleries | typeof videoGalleries; names: Namer; publish: Publisher }> = {
+  news: { table: newsPosts, names: byTitle(newsPosts), publish: (db, actor, artistId, id) => publishNewsPost(db, actor, artistId, id) },
+  gig: { table: gigs, names: gigNames, publish: publishGig },
+  release: { table: releases, names: byTitle(releases), publish: publishRelease },
+  "photo-gallery": { table: photoGalleries, names: byTitle(photoGalleries), publish: publishPhotoGallery },
+  "video-gallery": { table: videoGalleries, names: byTitle(videoGalleries), publish: publishVideoGallery },
 };
 
 /** Where one item stands with Approval, for its edit screen; null when nothing is waiting or sent back. */
@@ -48,7 +64,7 @@ export type QueuedApproval = {
   name: string;
   /** Whether the item is already live, so this Draft changes it rather than adds it. */
   live: boolean;
-  submittedBy: string | null;
+  submitterEmail: string | null;
   submittedAt: Date;
 };
 
@@ -96,7 +112,12 @@ async function pendingApproval(db: Db, actor: Actor, approvalId: string) {
 /** Approve the Draft: it goes live on every Site of the Artist, and the Approval is over. */
 export async function approve(db: Db, actor: Actor, approvalId: string) {
   const found = await pendingApproval(db, actor, approvalId);
-  await TYPES[found.contentType].publish(db, actor, found.artistId, found.itemId);
+  // Locked while it goes live, so a send-back or a newer Draft saved meanwhile can't slip in between the check and the publish.
+  await db.transaction(async (tx) => {
+    const [locked] = await tx.select({ status: approvals.status }).from(approvals).where(eq(approvals.id, found.id)).for("update");
+    if (locked?.status !== "pending") throw new WorkspaceError("approval-not-found");
+    await TYPES[found.contentType].publish(tx as unknown as Db, actor, found.artistId, found.itemId);
+  });
   log.info("approval.approved", { artistId: found.artistId, contentType: found.contentType, itemId: found.itemId, staffId: actor.id });
   return found;
 }
@@ -107,10 +128,12 @@ export async function sendBack(db: Db, actor: Actor, approvalId: string, note: s
   const trimmed = note.trim();
   if (!trimmed) throw new WorkspaceError("note-missing", "note");
   if (trimmed.length > 2000) throw new WorkspaceError("note-too-long", "note");
-  await db
+  const updated = await db
     .update(approvals)
     .set({ status: "sent-back", note: trimmed, decidedBy: actor.id, decidedAt: new Date() })
-    .where(eq(approvals.id, found.id));
+    .where(and(eq(approvals.id, found.id), eq(approvals.status, "pending")))
+    .returning({ id: approvals.id });
+  if (updated.length === 0) throw new WorkspaceError("approval-not-found");
   log.info("approval.sent_back", { artistId: found.artistId, contentType: found.contentType, itemId: found.itemId, staffId: actor.id });
   return found;
 }
@@ -135,7 +158,7 @@ export async function approvalQueue(db: Db, actor: Actor): Promise<QueuedApprova
       artistName: artists.name,
       contentType: approvals.contentType,
       itemId: approvals.itemId,
-      submittedBy: staff.email,
+      submitterEmail: staff.email,
       submittedAt: approvals.submittedAt,
     })
     .from(approvals)
@@ -164,12 +187,7 @@ async function itemNames(db: Db, rows: { contentType: ContentType; itemId: strin
   for (const contentType of Object.keys(TYPES) as ContentType[]) {
     const ids = rows.filter((row) => row.contentType === contentType).map((row) => row.itemId);
     if (ids.length === 0) continue;
-    const { table, name } = TYPES[contentType];
-    const items = await db
-      .select({ id: table.id, row: sql<Record<string, unknown>>`coalesce(${table.draft}, to_jsonb(${table}))`, publishedAt: table.publishedAt })
-      .from(table)
-      .where(inArray(table.id, ids));
-    for (const item of items) names.set(`${contentType}:${item.id}`, { name: name(item.row as never), live: item.publishedAt !== null });
+    for (const item of await TYPES[contentType].names(db, ids)) names.set(`${contentType}:${item.id}`, { name: item.name, live: item.live });
   }
   return names;
 }

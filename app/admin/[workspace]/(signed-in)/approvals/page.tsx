@@ -63,7 +63,7 @@ export default async function ApprovalsScreen({ params, searchParams }: Props) {
                       </h2>
                     </CardTitle>
                     <p className="text-sm text-muted-foreground">
-                      {`${type.item} for ${item.artistName}. ${item.live ? "Changes to a live item" : "New, not live yet"}. Submitted ${formatSiteDateTime(item.submittedAt)} (UK time)${item.submittedBy ? ` by ${item.submittedBy}` : ""}.`}
+                      {`${type.item} for ${item.artistName}. ${item.live ? "Changes to a live item" : "New, not live yet"}. Submitted ${formatSiteDateTime(item.submittedAt)} (UK time)${item.submitterEmail ? ` by ${item.submitterEmail}` : ""}.`}
                     </p>
                   </CardHeader>
                   <CardContent className="grid gap-4">

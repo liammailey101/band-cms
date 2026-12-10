@@ -1,7 +1,7 @@
 import { desc, eq, sql } from "drizzle-orm";
 import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
-import { artists, photoGalleries, type GalleryPhoto, type PhotoGalleryDraft } from "../db/schema";
+import { photoGalleries, type GalleryPhoto, type PhotoGalleryDraft } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";

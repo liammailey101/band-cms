@@ -68,8 +68,9 @@ export default async function ArtistPage({ params, searchParams }: Props) {
 
         <SectionCard title="Artist contributors">
             <p className="max-w-prose text-sm text-muted-foreground">
-              Band members with their own login, who may edit this Artist&apos;s Content (gigs, news, releases, galleries, profile) but not its
-              Pages or Theme. Give someone the role on the Staff screen once this is on.
+              People from the Artist with their own login, who may edit this Artist&apos;s Content (news, gigs, releases, galleries) but not its
+              Pages or Theme. While their changes need Approval they submit them to Staff, and cannot change the profile, Line-up or press
+              quotes, which go live as soon as they are saved. Give someone the role on the Staff screen once this is on.
             </p>
             <form method="post" action={`${base}/contributors`} className="grid max-w-md gap-4">
               <div className="flex items-center gap-2">
