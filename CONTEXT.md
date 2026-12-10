@@ -70,6 +70,9 @@ _Avoid_: Discount code, voucher
 A story a signed-in Fan sends from an Artist's Site, with up to four photos (each described for screen readers) and optionally the Gig it is about. It shows on the Artist's Sites only once an owner or Editor approves it, and they can decline it or take it down later.
 _Avoid_: Memory, testimonial, post
 
+**Fan data request**:
+A Fan's UK GDPR request handled by Staff: the Artist's whole Fan list downloaded with consent records, one Fan's data downloaded to send them, or one Fan deleted with their personal data. Each is recorded, naming the Fan only by member number.
+
 **Fan invitation**:
 A Fan's email to a friend with a link to join the Artist's Fan club. The friend, once joined with that address, is recorded as invited by that Fan. The email never names the Fan who sent it, and an address gets at most one a week per Fan club.
 

@@ -143,6 +143,41 @@ export function handleOwnerForm(
   return handleStaffForm(request, workspaceSlug, onError, action, { ownerOnly: true });
 }
 
+/**
+ * A posted admin form that answers with a file to download, such as an
+ * export. Refusals are as for handleStaffForm; a refused WorkspaceError
+ * goes back to `onError`.
+ */
+export async function handleStaffDownload(
+  request: Request,
+  workspaceSlug: string,
+  onError: string,
+  action: (signedIn: SignedIn) => Promise<{ filename: string; contentType: string; body: string }>,
+) {
+  return withRequestLog("admin.download", request, { workspaceSlug }, async () => {
+    const { signedIn, refused } = await staffForPost(request, workspaceSlug, false);
+    if (refused) return refused;
+    addLogContext({ workspaceId: signedIn.workspace.id, staffId: signedIn.staff.id });
+    try {
+      const file = await action(signedIn);
+      return new Response(file.body, {
+        status: 200,
+        headers: {
+          "content-type": file.contentType,
+          "content-disposition": `attachment; filename="${file.filename.replace(/[^\w.-]/g, "-")}"`,
+          // Personal data: never kept by a cache.
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+        },
+      });
+    } catch (error) {
+      if (!(error instanceof WorkspaceError)) throw error;
+      log.info("admin.form.refused", { code: error.code, field: error.field });
+      return seeOther(adminPath(workspaceSlug, `${onError}${onError.includes("?") ? "&" : "?"}error=${error.code}`));
+    }
+  });
+}
+
 /** A text field from a posted form; missing fields read as "". */
 export function field(form: FormData, name: string) {
   const value = form.get(name);
