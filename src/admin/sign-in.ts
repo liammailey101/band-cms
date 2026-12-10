@@ -3,6 +3,7 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { signInLinks, staff, staffSessions, workspaces } from "../db/schema";
 import type { Mailer } from "../email/mailer";
+import { log } from "../observability/log";
 import { adminPath } from "./paths";
 
 /** How long an emailed sign-in link works for. */
@@ -33,6 +34,7 @@ export async function requestSignInLink(
     .where(
       and(eq(workspaces.slug, input.workspaceSlug), eq(staff.email, normaliseEmail(input.email))),
     );
+  log.info("auth.sign_in_link.requested", { workspaceSlug: input.workspaceSlug, matched: Boolean(found) });
   if (!found) return;
 
   const token = await createSignInLink(db, found.staffId, SIGN_IN_LINK_LIFETIME_MS, now);
@@ -77,7 +79,7 @@ export async function redeemSignInLink(
   const now = input.now ?? new Date();
   if (!input.token) return null;
 
-  return db.transaction(async (tx) => {
+  const session = await db.transaction(async (tx) => {
     const [link] = await tx
       .select({ id: signInLinks.id, staffId: signInLinks.staffId })
       .from(signInLinks)
@@ -89,7 +91,10 @@ export async function redeemSignInLink(
           eq(workspaces.slug, input.workspaceSlug),
         ),
       );
-    if (!link) return null;
+    if (!link) {
+      log.info("auth.sign_in.failed", { workspaceSlug: input.workspaceSlug, reason: "unknown-link" });
+      return null;
+    }
 
     // Claim the link in one statement so two simultaneous uses cannot both win.
     const claimed = await tx
@@ -103,15 +108,20 @@ export async function redeemSignInLink(
         ),
       )
       .returning({ id: signInLinks.id });
-    if (claimed.length === 0) return null;
+    if (claimed.length === 0) {
+      log.info("auth.sign_in.failed", { workspaceSlug: input.workspaceSlug, reason: "link-used-or-expired" });
+      return null;
+    }
 
     const sessionToken = newToken();
     const expiresAt = new Date(now.getTime() + SESSION_LIFETIME_MS);
     await tx
       .insert(staffSessions)
       .values({ staffId: link.staffId, tokenHash: hashToken(sessionToken), expiresAt });
+    log.info("auth.signed_in", { workspaceSlug: input.workspaceSlug, staffId: link.staffId });
     return { sessionToken, expiresAt };
   });
+  return session;
 }
 
 /**
@@ -142,7 +152,11 @@ export async function findSignedInStaff(
 /** Sign out: the session token stops working. */
 export async function endSession(db: Db, sessionToken: string) {
   if (!sessionToken) return;
-  await db.delete(staffSessions).where(eq(staffSessions.tokenHash, hashToken(sessionToken)));
+  const ended = await db
+    .delete(staffSessions)
+    .where(eq(staffSessions.tokenHash, hashToken(sessionToken)))
+    .returning({ staffId: staffSessions.staffId });
+  if (ended[0]) log.info("auth.signed_out", { staffId: ended[0].staffId });
 }
 
 

@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, getTableColumns } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { sites } from "../db/schema";
+import { artists, sites } from "../db/schema";
 
 /**
  * Find the Site a request is for, from the request's host name.
@@ -9,7 +9,11 @@ import { sites } from "../db/schema";
 export async function resolveSiteByHost(db: Db, host: string, platformDomain: string) {
   const subdomain = platformSubdomain(host, platformDomain);
   if (!subdomain) return null;
-  const [site] = await db.select().from(sites).where(eq(sites.subdomain, subdomain));
+  const [site] = await db
+    .select({ ...getTableColumns(sites), workspaceId: artists.workspaceId })
+    .from(sites)
+    .innerJoin(artists, eq(sites.artistId, artists.id))
+    .where(eq(sites.subdomain, subdomain));
   return site ?? null;
 }
 

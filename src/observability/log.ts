@@ -1,0 +1,105 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
+/**
+ * Structured logging. Every line is one JSON event with a stable name from
+ * docs/logging.md, tagged with the context of the request it happens in
+ * (request id, Workspace, Artist, Site, Staff), so machines can follow a
+ * request from start to error. Personal data never reaches the log: fields
+ * named like secrets or emails are redacted, and email addresses are scrubbed
+ * from every string.
+ */
+
+export type LogContext = {
+  requestId?: string;
+  workspaceSlug?: string;
+  workspaceId?: string;
+  artistId?: string;
+  siteId?: string;
+  staffId?: string;
+};
+type Level = "debug" | "info" | "warn" | "error";
+type Fields = Record<string, unknown>;
+
+const contextStore = new AsyncLocalStorage<LogContext>();
+const SECRET_KEY = /token|password|secret|cookie|authorization|email|link/i;
+const EMAIL = /[^\s@"'<>()]+@[^\s@"'<>()]+\.[^\s@"'<>()]+/g;
+const LEVEL_ORDER: Record<Level, number> = { debug: 10, info: 20, warn: 30, error: 40 };
+
+let sink: ((line: string) => void) | null = null;
+
+/** Send log lines somewhere else (tests); null restores standard output. */
+export function setLogSink(next: ((line: string) => void) | null) {
+  sink = next;
+}
+
+/** Run `fn` with this context attached to every event it logs, however deep. */
+export function runWithLogContext<T>(context: LogContext, fn: () => T): T {
+  return contextStore.run({ ...contextStore.getStore(), ...context }, fn);
+}
+
+/** Add to the current request's context, e.g. once the Site is known. */
+export function addLogContext(context: LogContext) {
+  const store = contextStore.getStore();
+  if (store) Object.assign(store, context);
+}
+
+export function currentLogContext(): LogContext {
+  return { ...contextStore.getStore() };
+}
+
+function minimumLevel(): Level {
+  const configured = process.env.LOG_LEVEL as Level | undefined;
+  if (configured && configured in LEVEL_ORDER) return configured;
+  return process.env.NODE_ENV === "test" ? "warn" : "info";
+}
+
+function write(level: Level, event: string, fields: Fields = {}) {
+  if (!sink && LEVEL_ORDER[level] < LEVEL_ORDER[minimumLevel()]) return;
+  const line = JSON.stringify({
+    ...currentLogContext(),
+    ...(scrub(fields) as Fields),
+    time: new Date().toISOString(),
+    level,
+    event,
+  });
+  if (sink) sink(line);
+  else if (level === "error" || level === "warn") process.stderr.write(line + "\n");
+  else process.stdout.write(line + "\n");
+}
+
+export const log = {
+  debug: (event: string, fields?: Fields) => write("debug", event, fields),
+  info: (event: string, fields?: Fields) => write("info", event, fields),
+  warn: (event: string, fields?: Fields) => write("warn", event, fields),
+  error: (event: string, error: unknown, fields?: Fields) =>
+    write("error", event, { ...fields, error: describeError(error) }),
+};
+
+/** An error as plain data: name, message, stack, and its cause if any. */
+export function describeError(error: unknown): Fields {
+  if (!(error instanceof Error)) return { message: String(error) };
+  const described: Fields = {
+    name: error.name,
+    message: withoutQueryParams(error.message),
+    stack: error.stack && withoutQueryParams(error.stack),
+  };
+  const digest = (error as { digest?: unknown }).digest;
+  if (digest) described.digest = digest;
+  if (error.cause !== undefined) described.cause = describeError(error.cause);
+  return described;
+}
+
+/** Database errors quote the query's parameter values, which may be personal data: keep the SQL, drop the values. */
+function withoutQueryParams(text: string) {
+  return text.replace(/\nparams: [^\n]*/g, "\nparams: [redacted]");
+}
+
+function scrub(value: unknown, key = ""): unknown {
+  if (key && SECRET_KEY.test(key)) return "[redacted]";
+  if (typeof value === "string") return value.replace(EMAIL, "[email]");
+  if (Array.isArray(value)) return value.map((v) => scrub(v));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, scrub(v, k)]));
+  }
+  return value;
+}

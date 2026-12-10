@@ -16,6 +16,7 @@
     "test:e2e": "vitest run --config vitest.e2e.config.ts"
   },
   "dependencies": {
+    "@sentry/node": "^11.25.0",
     "drizzle-orm": "^0.45.4",
     "next": "^16.5.1",
     "pg": "^8.23.1",
