@@ -74,6 +74,10 @@ Editors write News posts from **News** on the admin home. Every change is a Draf
 
 Editors add Gigs from **Gigs** on the admin home, with date, venue, tickets, support acts and set list; like News posts they are Drafts until published. Designers add the **Upcoming gig list**, **Next gig banner**, **Paged gig archive** (visitors filter it by year and venue, as `?year=1979&venue=ulster`, kept on page links) and **On this day** Components, and a **Gig layout** per Site that shows each Gig at its URL pattern, such as `/gigs/{slug}`.
 
+## Releases
+
+Editors add Releases from **Releases** on the admin home: title, kind, release date, label, artwork, a tracklist with lengths and lyrics (reordered by dragging, or with Move up and Move down), streaming and buy links, smart link, pre-save link, story, credits and personnel. Designers add the **Discography grid** (one kind, grouped by kind, or filtered by visitors as `?type=single`), **Latest release banner** and **Streaming links** Components, and a **Release layout** per Site, such as `/releases/{slug}`. Listen buttons use the smart link where set; before a Release's date they become Pre-save.
+
 ## Logs and errors
 
 The server logs one JSON event per line, each tagged with a request id (also returned as `x-request-id`) and the Workspace, Artist and Site involved. Event names, fields and settings (`LOG_LEVEL`, `SLOW_QUERY_MS`, `SENTRY_DSN`) are in `docs/logging.md`. Without `SENTRY_DSN`, errors are only logged and nothing leaves your machine.

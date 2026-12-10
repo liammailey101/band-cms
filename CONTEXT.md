@@ -94,6 +94,14 @@ _Avoid_: Article, blog post, update
 One show by an Artist, with its date, venue, tickets, support acts and set list. Upcoming until its date has passed (UK time), then in the gig archive.
 _Avoid_: Show, event, concert, tour date
 
+**Release**:
+A record by an Artist (album, EP, single, live album, compilation or other) with its release date, label, artwork, tracklist and lyrics, streaming and buy links, smart link, pre-save link, story, credits and personnel. Shown on Sites once published, even before its release date, when Listen buttons become Pre-save.
+_Avoid_: Record, album (for all kinds), product
+
+**Smart link**:
+One link for a Release that sends each fan to their own streaming service. Where set, Listen buttons use it ahead of the per-service links.
+_Avoid_: Fan link, link-in-bio (a different, later feature)
+
 **URL pattern**:
 The address shape a Detail layout gives its items on a Site, such as `/news/{slug}` or `/news/{year}/{month}/{slug}`, where `{slug}` is the item's URL name.
 _Avoid_: Route, permalink

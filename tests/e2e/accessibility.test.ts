@@ -28,6 +28,8 @@ let newsPostPath = "";
 let layoutPath = "";
 let gigPath = "";
 let gigLayoutPreviewUrl = "";
+let releasePath = "";
+let releaseLayoutPreviewUrl = "";
 let layoutPreviewUrl = "";
 const inviteeEmail = `a11y-${Date.now().toString(36)}@example.com`;
 let ownerCookie = "";
@@ -94,7 +96,29 @@ beforeAll(async () => {
   const gigCreated = await send(adminHost, `/midnight-mango/artists/${undertonesId}/gigs/create`, { form: gigForm, cookie: ownerCookie });
   gigPath = (gigCreated.headers.location as string).split("?")[0].replace("/midnight-mango", "");
   await send(adminHost, `/midnight-mango${gigPath}/publish`, { form: gigForm, cookie: ownerCookie });
-  for (const type of ["news-list", "news-latest", "gig-upcoming", "gig-next", "gig-archive", "gig-on-this-day"]) {
+  // A Release for the release screens and the discography, latest release and streaming links on the previewed Page.
+  const releaseForm = {
+    title: "A11y Album",
+    slug: `a11y-${Date.now().toString(36)}`,
+    type: "album",
+    releaseDate: "1979-05-13",
+    label: "A11y Records",
+    artwork: "",
+    trackTitle: ["First", "Second"],
+    trackLength: ["2:31", ""],
+    trackLyrics: ["Words to the first song", ""],
+    smartLink: "https://smart.example/a11y",
+    preSaveLink: "",
+    "stream-spotify": "https://spotify.example/a11y",
+    buyLinks: "Vinyl | https://shop.example/a11y",
+    story: "## Recording\n\nThe story.",
+    personnel: "Someone | vocals",
+    credits: "Produced by someone.",
+  };
+  const releaseCreated = await send(adminHost, `/midnight-mango/artists/${undertonesId}/releases/create`, { form: releaseForm, cookie: ownerCookie });
+  releasePath = (releaseCreated.headers.location as string).split("?")[0].replace("/midnight-mango", "");
+  await send(adminHost, `/midnight-mango${releasePath}/publish`, { form: releaseForm, cookie: ownerCookie });
+  for (const type of ["news-list", "news-latest", "gig-upcoming", "gig-next", "gig-archive", "gig-on-this-day", "release-discography", "release-latest", "release-links"]) {
     await send(adminHost, `/midnight-mango${builderPath}/components`, { form: { type }, cookie: ownerCookie });
   }
   const preview = await send(adminHost, `/midnight-mango${builderPath}/preview`, { method: "POST", cookie: ownerCookie });
@@ -116,12 +140,17 @@ beforeAll(async () => {
   const gigLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Gig layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
   const gigLayoutPreview = await send(adminHost, `/midnight-mango${gigLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
   gigLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(gigLayoutPreview.headers.location as string).pathname}`;
+  await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "release" }, cookie: ownerCookie });
+  const releaseLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Release layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
+  const releaseLayoutPreview = await send(adminHost, `/midnight-mango${releaseLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
+  releaseLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(releaseLayoutPreview.headers.location as string).pathname}`;
 });
 
 afterAll(async () => {
   if (mediaItemPath) await send(adminHost, `/midnight-mango${mediaItemPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (newsPostPath) await send(adminHost, `/midnight-mango${newsPostPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (gigPath) await send(adminHost, `/midnight-mango${gigPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
+  if (releasePath) await send(adminHost, `/midnight-mango${releasePath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (inviteeId) {
     await send(adminHost, `/midnight-mango/staff/${inviteeId}/remove`, { method: "POST", cookie: ownerCookie });
   }
@@ -169,6 +198,11 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Gig", () => `/midnight-mango${gigPath}?published=1`],
     ["Gig with an error", () => `/midnight-mango${gigPath}?error=gig-venue-missing&field=venue`],
     ["Delete Gig", () => `/midnight-mango${gigPath}/delete`],
+    ["Releases", () => `/midnight-mango/artists/${undertonesId}/releases`],
+    ["Add a Release", () => `/midnight-mango/artists/${undertonesId}/releases/new`],
+    ["Release", () => `/midnight-mango${releasePath}?published=1`],
+    ["Release with a refused tracklist", () => `/midnight-mango${releasePath}?error=release-track-invalid&field=tracks`],
+    ["Delete Release", () => `/midnight-mango${releasePath}/delete`],
     ["Theme with an unreadable colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`],
     ["Theme with refused CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`],
   ])("admin screen: %s", async (_, path) => {
@@ -187,6 +221,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["a News post field", () => `/midnight-mango${newsPostPath}?error=slug-taken&field=slug`, () => "news-slug"],
     ["a go-live time", () => `/midnight-mango${newsPostPath}?error=go-live-invalid&field=goLiveAt`, () => "news-goLiveAt"],
     ["a Gig field", () => `/midnight-mango${gigPath}?error=gig-venue-missing&field=venue`, () => "gig-venue"],
+    ["a Release field", () => `/midnight-mango${releasePath}?error=release-link-invalid&field=smartLink`, () => "release-smartLink"],
   ])("marks a refused %s as invalid, reads out why, and puts focus on it", async (_, path, fieldIdOf) => {
     const fieldId = fieldIdOf();
     const page = await signedIn.newPage();
@@ -222,6 +257,41 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await page.close();
   });
 
+  it("Site preview of the release Detail layout", async () => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, releaseLayoutPreviewUrl)).toEqual([]);
+    await page.close();
+  });
+
+  it("marks a refused tracklist, reads out why, and puts focus on its first title", async () => {
+    const page = await signedIn.newPage();
+    await page.goto(admin(`/midnight-mango${releasePath}?error=release-track-invalid&field=tracks`));
+    await page.waitForFunction(() => document.activeElement?.getAttribute("name") === "trackTitle", null, { timeout: 5000 }).catch(() => {});
+    const focused = await page.evaluate(() => {
+      const el = document.activeElement;
+      return el && { name: el.getAttribute("name"), invalid: el.getAttribute("aria-invalid"), describedBy: el.getAttribute("aria-describedby") };
+    });
+    expect(focused).toEqual({ name: "trackTitle", invalid: "true", describedBy: "release-tracks-error" });
+    expect(await page.textContent("#release-tracks-error")).toContain("Give every track a title");
+    await page.close();
+  });
+
+  it("reorders tracks with Move down and reads the move out", async () => {
+    const page = await signedIn.newPage();
+    await page.goto(admin(`/midnight-mango${releasePath}`), { waitUntil: "networkidle" });
+    const moveDown = page.getByRole("button", { name: "Move down: First" });
+    // Clicked before the editor has hydrated, the button does nothing yet: try again until the rows move.
+    await expect
+      .poll(async () => {
+        await moveDown.click({ timeout: 2000 }).catch(() => {});
+        return page.locator('input[name="trackTitle"]').first().inputValue();
+      }, { timeout: 15000 })
+      .toBe("Second");
+    expect(await page.locator('input[name="trackTitle"]').evaluateAll((inputs) => inputs.map((i) => (i as HTMLInputElement).value))).toEqual(["Second", "First"]);
+    expect(await page.getByRole("status").filter({ hasText: "moved" }).textContent({ timeout: 5000 })).toBe("First moved to position 2 of 2.");
+    await page.close();
+  });
+
   it("Site Page", async () => {
     const page = await signedOut.newPage();
     expect(await violations(page, `${baseUrl.protocol}//undertones.${platformDomain}${port}/`)).toEqual([]);
@@ -246,6 +316,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Delete News post", () => `/midnight-mango${newsPostPath}/delete`, true],
     ["Gigs", () => `/midnight-mango/artists/${undertonesId}/gigs`, true],
     ["Gig", () => `/midnight-mango${gigPath}`, true],
+    ["Release", () => `/midnight-mango${releasePath}`, true],
   ])("shows a visible focus outline on every control of %s, by keyboard alone", async (_, path, needsSignIn) => {
     const page = await (needsSignIn ? signedIn : signedOut).newPage();
     await page.goto(admin(path()));
