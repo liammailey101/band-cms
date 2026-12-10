@@ -1,6 +1,16 @@
 import type { PublishedPage } from "../sites/load-page";
 import type { ContentType } from "../db/schema";
 import type { ComponentDefinition } from "./definition";
+import {
+  gigArchiveComponent,
+  gigGalleryComponent,
+  gigHeaderComponent,
+  gigNextComponent,
+  gigOnThisDayComponent,
+  gigSetListComponent,
+  gigSupportComponent,
+  gigUpcomingComponent,
+} from "./gigs";
 import { imageComponent } from "./image";
 import { newsLatestComponent, newsListComponent, newsPostBodyComponent, newsPostCoverComponent, newsPostHeaderComponent } from "./news";
 import { richTextComponent } from "./rich-text";
@@ -39,6 +49,14 @@ export const componentRegistry = new ComponentRegistry([
   newsPostHeaderComponent,
   newsPostCoverComponent,
   newsPostBodyComponent,
+  gigUpcomingComponent,
+  gigNextComponent,
+  gigArchiveComponent,
+  gigOnThisDayComponent,
+  gigHeaderComponent,
+  gigSupportComponent,
+  gigSetListComponent,
+  gigGalleryComponent,
 ]);
 
 /** The media ids a Page's Components refer to through their media settings, to load before rendering. */

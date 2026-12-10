@@ -11,7 +11,9 @@ import { adminOrigin, adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
+import { CONTENT_TYPE_NAMES } from "@/admin/content-types";
 import { getDb } from "@/db/client";
+import { contentType } from "@/db/schema";
 import { listSitePages, siteForDesign } from "@/page-builder/page-builder";
 import { platformDomain } from "@/routing/platform-domain";
 
@@ -33,7 +35,7 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
   const site = await siteForDesign(db, staff, siteId).catch(notFoundOnRefusal);
   const all = await listSitePages(db, staff, siteId);
   const pages = all.filter((page) => !page.detailOf);
-  const newsLayout = all.find((page) => page.detailOf === "news");
+  const layouts = contentType.enumValues.map((type) => ({ type, page: all.find((page) => page.detailOf === type) }));
   const address = siteAddress(adminOrigin(await headers()), site.subdomain, platformDomain());
 
   return (
@@ -77,22 +79,28 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
         <p className="text-sm text-muted-foreground">
           One Page design shows every item of a kind of Content, filled with that item, at the address its URL pattern gives.
         </p>
-        {newsLayout ? (
-          <p className="flex flex-wrap items-center gap-2">
-            <Link href={adminPath(slug, `/pages/${newsLayout.id}`)} className="font-medium underline underline-offset-4">
-              News post layout
-            </Link>
-            <span className="text-sm">{newsLayout.path}</span>
-            <PageStatusBadge status={newsLayout.status} />
-          </p>
-        ) : (
-          <form method="post" action={adminPath(slug, `/sites/${site.id}/detail-layouts`)}>
-            <input type="hidden" name="contentType" value="news" />
-            <Button type="submit" variant="secondary">
-              Create the News post layout
-            </Button>
-          </form>
-        )}
+        <ul className="grid gap-3">
+          {layouts.map(({ type, page }) => (
+            <li key={type}>
+              {page ? (
+                <p className="flex flex-wrap items-center gap-2">
+                  <Link href={adminPath(slug, `/pages/${page.id}`)} className="font-medium underline underline-offset-4">
+                    {CONTENT_TYPE_NAMES[type].layout}
+                  </Link>
+                  <span className="text-sm">{page.path}</span>
+                  <PageStatusBadge status={page.status} />
+                </p>
+              ) : (
+                <form method="post" action={adminPath(slug, `/sites/${site.id}/detail-layouts`)}>
+                  <input type="hidden" name="contentType" value={type} />
+                  <Button type="submit" variant="secondary">
+                    {`Create the ${CONTENT_TYPE_NAMES[type].layout}`}
+                  </Button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
       </SectionCard>
 
       <SectionCard title="Create a Page" className="mt-10 max-w-xl">

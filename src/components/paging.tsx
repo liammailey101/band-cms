@@ -45,14 +45,28 @@ export function pageNumberOutOfRange(pageNumber: number, data: unknown[]) {
 }
 
 /** Visitors' page links: previous, every page number, next. Shared class names `bc-pager`. */
-export function Pager({ basePath, pageNumber, pageCount, label }: { basePath: string; pageNumber: number; pageCount: number; label: string }) {
+export function Pager({
+  basePath,
+  pageNumber,
+  pageCount,
+  label,
+  query = "",
+}: {
+  basePath: string;
+  pageNumber: number;
+  pageCount: number;
+  label: string;
+  /** Filters to keep on every page link, as a query string without "?". */
+  query?: string;
+}) {
   if (pageCount <= 1) return null;
+  const href = (n: number) => `${pagedPath(basePath, n)}${query ? `?${query}` : ""}`;
   return (
     <nav className="bc-pager" aria-label={label}>
       <ul>
         {pageNumber > 1 ? (
           <li>
-            <a href={pagedPath(basePath, pageNumber - 1)} rel="prev">
+            <a href={href(pageNumber - 1)} rel="prev">
               Previous<span className="bc-visually-hidden"> page</span>
             </a>
           </li>
@@ -64,7 +78,7 @@ export function Pager({ basePath, pageNumber, pageCount, label }: { basePath: st
             </li>
           ) : (
             <li key={n}>
-              <a href={pagedPath(basePath, n)} aria-current={n === pageNumber ? "page" : undefined}>
+              <a href={href(n)} aria-current={n === pageNumber ? "page" : undefined}>
                 <span className="bc-visually-hidden">Page </span>
                 {n}
               </a>
@@ -73,7 +87,7 @@ export function Pager({ basePath, pageNumber, pageCount, label }: { basePath: st
         )}
         {pageNumber < pageCount ? (
           <li>
-            <a href={pagedPath(basePath, pageNumber + 1)} rel="next">
+            <a href={href(pageNumber + 1)} rel="next">
               Next<span className="bc-visually-hidden"> page</span>
             </a>
           </li>

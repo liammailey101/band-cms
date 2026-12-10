@@ -14,6 +14,7 @@ import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-erro
 import { componentRegistry } from "@/components/registry";
 import { settingsToForm } from "@/components/settings";
 import { getDb } from "@/db/client";
+import { CONTENT_TYPE_NAMES } from "@/admin/content-types";
 import { mediaPickerOptions } from "@/admin/media-options";
 import { mediaIdsOf } from "@/components/registry";
 import { editablePage } from "@/page-builder/page-builder";
@@ -61,11 +62,11 @@ export default async function PageBuilder({ params, searchParams }: Props) {
   return (
     <>
       <PageHeader title={draft.title} back={{ href: adminPath(slug, `/sites/${page.site.id}`), label: `${page.site.name}: Pages` }}>
-        {page.detailOf ? <span className="mr-2">Detail layout for News posts, shown at</span> : null}
+        {page.detailOf ? <span className="mr-2">{`Detail layout for ${CONTENT_TYPE_NAMES[page.detailOf].items}, shown at`}</span> : null}
         <span className="mr-2">{draft.path}</span>
         <PageStatusBadge status={status} />
         {page.detailOf ? (
-          <span className="mt-1 block">The preview shows it filled with the newest News post.</span>
+          <span className="mt-1 block">{`The preview shows it filled with ${CONTENT_TYPE_NAMES[page.detailOf].sample}.`}</span>
         ) : null}
       </PageHeader>
 
@@ -114,7 +115,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
                 maxLength={200}
                 defaultValue={draft.path.slice(1)}
                 error={errorOn("slug")}
-                hint="Where each post is shown. Use {slug} for the post's URL name, and optionally {year} and {month}, such as news/{slug} or news/{year}/{month}/{slug}."
+                hint="Where each item is shown. Use {slug} for its URL name, and optionally {year} and {month} (its date), such as news/{slug} or gigs/{year}/{slug}."
               />
             ) : page.isHome ? (
               <>

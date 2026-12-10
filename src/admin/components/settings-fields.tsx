@@ -18,6 +18,8 @@ type Props = {
 
 export type MediaOption = { id: string; title: string; kind: MediaKind; needsAltText: boolean };
 
+const INPUT_TYPES: Partial<Record<SettingsField["kind"], string>> = { number: "number", url: "url", date: "date", time: "time" };
+
 /**
  * The settings form of any Component, built from its field list: the Page
  * builder never needs to know which Component it is editing.
@@ -64,7 +66,7 @@ export function SettingsFields({ idPrefix, fields, values, invalid, media }: Pro
               </NativeSelect>
             ) : (
               <Input
-                type={field.kind === "number" ? "number" : field.kind === "url" ? "url" : "text"}
+                type={INPUT_TYPES[field.kind] ?? "text"}
                 defaultValue={value}
                 {...common}
               />

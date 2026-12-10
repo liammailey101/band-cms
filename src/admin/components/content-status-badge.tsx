@@ -8,6 +8,7 @@ const LABELS: Record<NewsStatus, string> = {
   changed: "Unpublished changes",
 };
 
-export function NewsStatusBadge({ status }: { status: NewsStatus }) {
+/** Where a Content item (News post, Gig) stands: never published, scheduled, live, or live with unpublished changes. */
+export function ContentStatusBadge({ status }: { status: NewsStatus }) {
   return <Badge variant={status === "published" ? "secondary" : "outline"}>{LABELS[status]}</Badge>;
 }

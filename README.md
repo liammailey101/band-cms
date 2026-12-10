@@ -70,6 +70,10 @@ Each Artist has a media library (open it from **Media library** on the admin hom
 
 Editors write News posts from **News** on the admin home. Every change is a Draft until published; publishing with a time to come schedules the post, and it appears by itself when that time arrives (dates are UK time). Designers add the **Paged news list** (page 2 is at `<address>/page/2`) and **Latest news strip** Components to any Page, and give each Site one **News post layout** (on the Site's Pages screen): a Page built from Components, shown for each post at the address its URL pattern gives, such as `/news/{slug}`. List Components share their paging code in `src/components/paging.tsx` and fetch their data through the definition's `load` (see `src/components/definition.ts`); later Content types follow the same pattern.
 
+## Gigs
+
+Editors add Gigs from **Gigs** on the admin home, with date, venue, tickets, support acts and set list; like News posts they are Drafts until published. Designers add the **Upcoming gig list**, **Next gig banner**, **Paged gig archive** (visitors filter it by year and venue, as `?year=1979&venue=ulster`, kept on page links) and **On this day** Components, and a **Gig layout** per Site that shows each Gig at its URL pattern, such as `/gigs/{slug}`.
+
 ## Logs and errors
 
 The server logs one JSON event per line, each tagged with a request id (also returned as `x-request-id`) and the Workspace, Artist and Site involved. Event names, fields and settings (`LOG_LEVEL`, `SLOW_QUERY_MS`, `SENTRY_DSN`) are in `docs/logging.md`. Without `SENTRY_DSN`, errors are only logged and nothing leaves your machine.

@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -123,7 +124,7 @@ export const artistRoles = pgTable(
  * The Content types a Site can give a Detail layout (CONTEXT.md: Detail
  * layout). Each later Content type (releases, gigs...) joins this list.
  */
-export const contentType = pgEnum("content_type", ["news"]);
+export const contentType = pgEnum("content_type", ["news", "gig"]);
 export type ContentType = (typeof contentType.enumValues)[number];
 
 /** A Page as a Designer is editing it; the shape of `pages.draft`. */
@@ -328,5 +329,63 @@ export const newsPosts = pgTable(
   (t) => [
     uniqueIndex("news_posts_artist_slug_unique").on(t.artistId, t.slug),
     index("news_posts_artist_published").on(t.artistId, t.publishedAt),
+  ],
+);
+
+/** Where a Gig's tickets stand, shown beside it on Sites. */
+export const gigStatus = pgEnum("gig_status", ["tickets-soon", "on-sale", "sold-out", "free", "postponed", "cancelled"]);
+export type GigStatus = (typeof gigStatus.enumValues)[number];
+
+/** A Gig as an Editor is changing it; the shape of `gigs.draft`. */
+export type GigDraft = {
+  slug: string;
+  /** "2026-12-10", the day in the UK. */
+  date: string;
+  /** "20:00", or null when not yet known. */
+  time: string | null;
+  venue: string;
+  city: string;
+  country: string;
+  ticketUrl: string | null;
+  status: GigStatus;
+  supportActs: string[];
+  /** Song titles in the order played. */
+  setList: string[];
+  /** A path on the Site or an https address of the Gig's photos, or null. */
+  galleryUrl: string | null;
+};
+
+/**
+ * A Gig (CONTEXT.md: Gig): one show by an Artist, past or to come. Content,
+ * so every Site of the Artist shows it (ADR 0001). Changed through a Draft
+ * like News posts; `published_at` is when it was first put live (null while
+ * never published), not its date.
+ */
+export const gigs = pgTable(
+  "gigs",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    time: text("time"),
+    venue: text("venue").notNull(),
+    city: text("city").notNull().default(""),
+    country: text("country").notNull().default(""),
+    ticketUrl: text("ticket_url"),
+    status: gigStatus("status").notNull().default("on-sale"),
+    supportActs: text("support_acts").array().notNull().default(sql`'{}'::text[]`),
+    setList: text("set_list").array().notNull().default(sql`'{}'::text[]`),
+    galleryUrl: text("gallery_url"),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    draft: jsonb("draft").$type<GigDraft>(),
+    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("gigs_artist_slug_unique").on(t.artistId, t.slug),
+    index("gigs_artist_date").on(t.artistId, t.date),
   ],
 );

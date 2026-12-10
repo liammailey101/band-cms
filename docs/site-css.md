@@ -79,6 +79,54 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-news-post-body__summary` | News post text: its summary, when shown first |
 | `.c-news-post-body :is(h1, h2, h3, h4, h5, h6)` | News post text: headings in the text |
 | `.c-news-post-body p` | News post text: paragraphs in the text |
+| `.c-gig-upcoming` | Upcoming gig list: the whole list |
+| `.c-gig-upcoming__heading` | Upcoming gig list: its heading |
+| `.c-gig-upcoming__items` | Upcoming gig list: the list of Gigs |
+| `.c-gig-upcoming__item` | Upcoming gig list: one Gig |
+| `.c-gig-upcoming__date` | Upcoming gig list: a Gig's date |
+| `.c-gig-upcoming__venue` | Upcoming gig list: its venue, linking to the Gig |
+| `.c-gig-upcoming__place` | Upcoming gig list: its city and country |
+| `.c-gig-upcoming__support` | Upcoming gig list: its support acts |
+| `.c-gig-upcoming__tickets` | Upcoming gig list: a Gig's ticket button |
+| `.c-gig-upcoming__status` | Upcoming gig list: a Gig's status when not on sale (sold out, cancelled...) |
+| `.c-gig-upcoming__status--sold-out, .c-gig-upcoming__status--cancelled` | Upcoming gig list: one status (also --tickets-soon, --free, --postponed, --on-sale) |
+| `.c-gig-upcoming__empty` | Upcoming gig list: shown when no Gigs are announced |
+| `.c-gig-next` | Next gig banner: the whole banner |
+| `.c-gig-next__heading` | Next gig banner: its label |
+| `.c-gig-next__date` | Next gig banner: the date and time |
+| `.c-gig-next__venue` | Next gig banner: the venue and city, linking to the Gig |
+| `.c-gig-next__tickets` | Next gig banner: the ticket button |
+| `.c-gig-next__status` | Next gig banner: the status when not on sale |
+| `.c-gig-next__status--sold-out` | Next gig banner: one status (also --tickets-soon, --free, --on-sale) |
+| `.c-gig-archive` | Paged gig archive: the whole list |
+| `.c-gig-archive__heading` | Paged gig archive: its heading |
+| `.c-gig-archive__items` | Paged gig archive: the list of Gigs |
+| `.c-gig-archive__item` | Paged gig archive: one Gig |
+| `.c-gig-archive__date` | Paged gig archive: a Gig's date |
+| `.c-gig-archive__venue` | Paged gig archive: its venue, linking to the Gig |
+| `.c-gig-archive__place` | Paged gig archive: its city and country |
+| `.c-gig-archive__support` | Paged gig archive: its support acts |
+| `.c-gig-archive__filters` | Paged gig archive: the year and venue filters |
+| `.c-gig-archive__count` | Paged gig archive: how many Gigs match, and which page |
+| `.c-gig-on-this-day` | On this day: the whole block |
+| `.c-gig-on-this-day__heading` | On this day: its heading |
+| `.c-gig-on-this-day__items` | On this day: the list of Gigs |
+| `.c-gig-on-this-day__item` | On this day: one Gig |
+| `.c-gig-on-this-day__date` | On this day: a Gig's date |
+| `.c-gig-header` | Gig venue and date (Detail layout): the whole header |
+| `.c-gig-header h1` | Gig venue and date: the venue |
+| `.c-gig-header__date` | Gig venue and date: the date and time |
+| `.c-gig-header__place` | Gig venue and date: the city and country |
+| `.c-gig-header__tickets` | Gig venue and date: the ticket button |
+| `.c-gig-header__status` | Gig venue and date: the status when not on sale |
+| `.c-gig-header__status--sold-out, .c-gig-header__status--cancelled` | Gig venue and date: one status (also --tickets-soon, --free, --postponed, --on-sale) |
+| `.c-gig-support` | Gig support acts (Detail layout): the whole block |
+| `.c-gig-support h2` | Gig support acts: its heading |
+| `.c-gig-support ul` | Gig support acts: the list of acts |
+| `.c-gig-setlist` | Gig set list (Detail layout): the whole block |
+| `.c-gig-setlist h2` | Gig set list: its heading |
+| `.c-gig-setlist ol` | Gig set list: the numbered songs |
+| `.c-gig-gallery` | Gig photo gallery link (Detail layout): the link's paragraph |
 
 ## Custom CSS
 

@@ -60,9 +60,14 @@ export default async function AdminHome({ params, searchParams }: Props) {
                   {roleOn ? <Badge variant="secondary">{ROLE_NAMES[roleOn.get(artist.id)!]}</Badge> : null}
                   <div className="ml-auto flex gap-4">
                     {roleAllows(roleOn ? roleOn.get(artist.id) : "owner", "edit-content") ? (
-                      <Link href={adminPath(slug, `/artists/${artist.id}/news`)} className="text-sm text-primary underline underline-offset-4">
-                        News<span className="sr-only">{` of ${artist.name}`}</span>
-                      </Link>
+                      <>
+                        <Link href={adminPath(slug, `/artists/${artist.id}/news`)} className="text-sm text-primary underline underline-offset-4">
+                          News<span className="sr-only">{` of ${artist.name}`}</span>
+                        </Link>
+                        <Link href={adminPath(slug, `/artists/${artist.id}/gigs`)} className="text-sm text-primary underline underline-offset-4">
+                          Gigs<span className="sr-only">{` of ${artist.name}`}</span>
+                        </Link>
+                      </>
                     ) : null}
                     <Link href={adminPath(slug, `/artists/${artist.id}/media`)} className="text-sm text-primary underline underline-offset-4">
                       Media library<span className="sr-only">{` of ${artist.name}`}</span>

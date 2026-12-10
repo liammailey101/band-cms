@@ -26,6 +26,8 @@ let mediaItemPath = "";
 let inviteeId = "";
 let newsPostPath = "";
 let layoutPath = "";
+let gigPath = "";
+let gigLayoutPreviewUrl = "";
 let layoutPreviewUrl = "";
 const inviteeEmail = `a11y-${Date.now().toString(36)}@example.com`;
 let ownerCookie = "";
@@ -75,7 +77,24 @@ beforeAll(async () => {
     form: { title: "A11y news", slug: "", summary: "Checking news is accessible.", body: "Hello.", coverImage: "", tags: "a11y", goLiveAt: "" },
     cookie: ownerCookie,
   });
-  for (const type of ["news-list", "news-latest"]) {
+  // A Gig for the gig screens, on today's date years ago so On this day shows it; gig lists on the previewed Page.
+  const gigForm = {
+    slug: `a11y-${Date.now().toString(36)}`,
+    date: `1979-${new Date().toISOString().slice(5, 10)}`,
+    time: "20:00",
+    venue: "A11y Hall",
+    city: "Belfast",
+    country: "UK",
+    status: "on-sale",
+    ticketUrl: "https://tickets.example/a11y",
+    supportActs: "Support",
+    setList: "One\nTwo",
+    galleryUrl: "/photos",
+  };
+  const gigCreated = await send(adminHost, `/midnight-mango/artists/${undertonesId}/gigs/create`, { form: gigForm, cookie: ownerCookie });
+  gigPath = (gigCreated.headers.location as string).split("?")[0].replace("/midnight-mango", "");
+  await send(adminHost, `/midnight-mango${gigPath}/publish`, { form: gigForm, cookie: ownerCookie });
+  for (const type of ["news-list", "news-latest", "gig-upcoming", "gig-next", "gig-archive", "gig-on-this-day"]) {
     await send(adminHost, `/midnight-mango${builderPath}/components`, { form: { type }, cookie: ownerCookie });
   }
   const preview = await send(adminHost, `/midnight-mango${builderPath}/preview`, { method: "POST", cookie: ownerCookie });
@@ -93,11 +112,16 @@ beforeAll(async () => {
   layoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>News post layout</.exec(sitePages.body)![1];
   const layoutPreview = await send(adminHost, `/midnight-mango${layoutPath}/preview`, { method: "POST", cookie: ownerCookie });
   layoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(layoutPreview.headers.location as string).pathname}`;
+  await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "gig" }, cookie: ownerCookie });
+  const gigLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Gig layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
+  const gigLayoutPreview = await send(adminHost, `/midnight-mango${gigLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
+  gigLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(gigLayoutPreview.headers.location as string).pathname}`;
 });
 
 afterAll(async () => {
   if (mediaItemPath) await send(adminHost, `/midnight-mango${mediaItemPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (newsPostPath) await send(adminHost, `/midnight-mango${newsPostPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
+  if (gigPath) await send(adminHost, `/midnight-mango${gigPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (inviteeId) {
     await send(adminHost, `/midnight-mango/staff/${inviteeId}/remove`, { method: "POST", cookie: ownerCookie });
   }
@@ -140,6 +164,11 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["News post with an error", () => `/midnight-mango${newsPostPath}?error=go-live-invalid&field=goLiveAt`],
     ["Delete News post", () => `/midnight-mango${newsPostPath}/delete`],
     ["Detail layout builder", () => `/midnight-mango${layoutPath}`],
+    ["Gigs", () => `/midnight-mango/artists/${undertonesId}/gigs`],
+    ["Add a Gig", () => `/midnight-mango/artists/${undertonesId}/gigs/new`],
+    ["Gig", () => `/midnight-mango${gigPath}?published=1`],
+    ["Gig with an error", () => `/midnight-mango${gigPath}?error=gig-venue-missing&field=venue`],
+    ["Delete Gig", () => `/midnight-mango${gigPath}/delete`],
     ["Theme with an unreadable colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`],
     ["Theme with refused CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`],
   ])("admin screen: %s", async (_, path) => {
@@ -157,6 +186,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["alt text", () => `/midnight-mango${mediaItemPath}?error=alt-text-in-use&field=altText`, () => "media-altText"],
     ["a News post field", () => `/midnight-mango${newsPostPath}?error=slug-taken&field=slug`, () => "news-slug"],
     ["a go-live time", () => `/midnight-mango${newsPostPath}?error=go-live-invalid&field=goLiveAt`, () => "news-goLiveAt"],
+    ["a Gig field", () => `/midnight-mango${gigPath}?error=gig-venue-missing&field=venue`, () => "gig-venue"],
   ])("marks a refused %s as invalid, reads out why, and puts focus on it", async (_, path, fieldIdOf) => {
     const fieldId = fieldIdOf();
     const page = await signedIn.newPage();
@@ -167,6 +197,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     }, fieldId);
     expect(field, fieldId).toMatchObject({ invalid: "true" });
     expect(field!.describedBy.split(" ")).toContain(`${fieldId}-error`);
+    // React applies autoFocus while hydrating, after the load event goto waits for.
+    await page.waitForFunction((id) => document.activeElement?.id === id, fieldId, { timeout: 5000 }).catch(() => {});
     expect(await page.evaluate(() => document.activeElement?.id)).toBe(fieldId);
     await page.close();
   });
@@ -181,6 +213,12 @@ describe("accessibility (WCAG 2.2 AA)", () => {
   it("Site preview of the news Detail layout", async () => {
     const page = await signedOut.newPage();
     expect(await violations(page, layoutPreviewUrl)).toEqual([]);
+    await page.close();
+  });
+
+  it("Site preview of the gig Detail layout", async () => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, gigLayoutPreviewUrl)).toEqual([]);
     await page.close();
   });
 
@@ -206,6 +244,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["News", () => `/midnight-mango/artists/${undertonesId}/news`, true],
     ["News post", () => `/midnight-mango${newsPostPath}`, true],
     ["Delete News post", () => `/midnight-mango${newsPostPath}/delete`, true],
+    ["Gigs", () => `/midnight-mango/artists/${undertonesId}/gigs`, true],
+    ["Gig", () => `/midnight-mango${gigPath}`, true],
   ])("shows a visible focus outline on every control of %s, by keyboard alone", async (_, path, needsSignIn) => {
     const page = await (needsSignIn ? signedIn : signedOut).newPage();
     await page.goto(admin(path()));

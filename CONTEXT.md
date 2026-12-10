@@ -90,6 +90,10 @@ _Avoid_: Assets, uploads, files (as a catch-all)
 A dated piece of news (title, summary, text, cover image, tags) written for an Artist and shown on every Site of that Artist that lists news. Published with a time to come, it is scheduled and appears by itself when that time arrives.
 _Avoid_: Article, blog post, update
 
+**Gig**:
+One show by an Artist, with its date, venue, tickets, support acts and set list. Upcoming until its date has passed (UK time), then in the gig archive.
+_Avoid_: Show, event, concert, tour date
+
 **URL pattern**:
 The address shape a Detail layout gives its items on a Site, such as `/news/{slug}` or `/news/{year}/{month}/{slug}`, where `{slug}` is the item's URL name.
 _Avoid_: Route, permalink

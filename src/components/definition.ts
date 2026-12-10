@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import type { z } from "zod";
 import type { Db } from "../db/client";
 import type { ContentType, MediaKind } from "../db/schema";
+import type { SiteGig } from "../content/gigs-public";
 import type { SiteNewsPost } from "../content/news-public";
 import type { MediaLookup } from "./media";
 
@@ -12,14 +13,14 @@ export type SettingsField = {
   label: string;
   hint?: string;
 } & (
-  | { kind: "text" | "textarea" | "url" | "number" | "checkbox" | "rich-text" }
+  | { kind: "text" | "textarea" | "url" | "number" | "checkbox" | "rich-text" | "date" | "time" }
   | { kind: "select"; options: { value: string; label: string }[] }
   /** Picks an item of the Artist's media library; the setting holds its id, or "" for none. */
   | { kind: "media"; accept: MediaKind }
 );
 
 /** The item a Detail layout is showing, for the Components on it. */
-export type DetailItem = { type: "news"; post: SiteNewsPost };
+export type DetailItem = { type: "news"; post: SiteNewsPost } | { type: "gig"; gig: SiteGig };
 
 /**
  * What a Component's `load` gets to fetch its data: the Site being shown and
@@ -27,14 +28,19 @@ export type DetailItem = { type: "news"; post: SiteNewsPost };
  * `artistId` (ADR 0001).
  */
 export type ComponentContext = {
-  db: Pick<Db, "select">;
+  db: Pick<Db, "select" | "selectDistinct">;
   artistId: string;
   siteId: string;
   /** The Page's own address, without any page number, such as "/news". */
   basePath: string;
   /** Which page of a paged list was asked for (src/components/paging.tsx); 1 unless the address ends /page/N. */
   pageNumber: number;
-  /** Now, for whether a scheduled item is live yet. */
+  /**
+   * The address's query string, for filters visitors choose (such as the gig
+   * archive's year). Paging stays in the path; filters ride along as `?...`.
+   */
+  query: URLSearchParams;
+  /** Now, for whether a scheduled item is live yet, or a Gig upcoming. */
   now: Date;
   /** On a Detail layout, the item it is showing (or a sample in its preview); otherwise null. */
   detail: DetailItem | null;

@@ -55,11 +55,12 @@ async function givenNewsPage(actor: Actor, siteId: string, settings: Record<stri
 }
 
 /** Resolve an address and render what it shows, as the Site page does. */
-async function visit(site: { id: string; artistId: string }, path: string) {
+async function visit(site: { id: string; artistId: string }, address: string) {
+  const [path, search = ""] = address.split("?");
   const segments = path.split("/").filter(Boolean);
   const resolved = await resolveSitePath(db, site, segments, now);
   if ("refused" in resolved) return { status: 404 as const, resolved };
-  const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, ...pick(resolved) };
+  const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(search), ...pick(resolved) };
   const data = await loadPageData(resolved.page, context);
   if (pageNumberOutOfRange(resolved.pageNumber, data)) return { status: 404 as const, resolved };
   return { status: 200 as const, resolved, html: renderToStaticMarkup(<PageView page={resolved.page} data={data} />) };
