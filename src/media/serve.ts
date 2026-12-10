@@ -40,3 +40,17 @@ export function mediaResponse(
   headers.set("content-length", String(bytes.length));
   return new Response(Buffer.from(bytes), { status: 200, headers });
 }
+
+/** The HTTP response for one resized WebP copy of an image that isn't a media library item, such as a Fan story photo. */
+export function imageResponse(bytes: Uint8Array, options: { cache: "public" | "private" }) {
+  return new Response(Buffer.from(bytes), {
+    status: 200,
+    headers: {
+      "content-type": "image/webp",
+      "content-length": String(bytes.length),
+      "cache-control": options.cache === "public" ? "public, max-age=86400" : "private, max-age=3600",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; sandbox",
+    },
+  });
+}

@@ -817,3 +817,54 @@ export const fanInvites = pgTable(
   },
   (t) => [index("fan_invites_artist_email").on(t.artistId, t.email), index("fan_invites_fan_created").on(t.fanId, t.createdAt)],
 );
+
+/** Where a Fan story stands: waiting for Staff, showing on Sites, or turned down. */
+export const fanStoryStatus = pgEnum("fan_story_status", ["pending", "approved", "declined"]);
+export type FanStoryStatus = (typeof fanStoryStatus.enumValues)[number];
+
+/** A Fan's story, with photos, optionally about one of the Artist's Gigs (CONTEXT.md: Fan story). Shows on Sites only once Staff approve it. */
+export const fanStories = pgTable(
+  "fan_stories",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    /** Null once the Fan's account is gone; the story stays, under the name they gave. */
+    fanId: uuid("fan_id").references(() => fans.id, { onDelete: "set null" }),
+    /** The Site it was sent from. */
+    siteId: uuid("site_id").references(() => sites.id, { onDelete: "set null" }),
+    /** The name the Fan wants shown with it. */
+    authorName: text("author_name").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    gigId: uuid("gig_id").references(() => gigs.id, { onDelete: "set null" }),
+    status: fanStoryStatus("status").notNull().default("pending"),
+    decidedBy: uuid("decided_by").references(() => staff.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("fan_stories_artist_status").on(t.artistId, t.status, t.decidedAt), index("fan_stories_fan_created").on(t.fanId, t.createdAt)],
+);
+
+/** A photo on a Fan story: resized WebP copies only (the upload itself isn't kept), with the Fan's description of it. */
+export const fanStoryPhotos = pgTable(
+  "fan_story_photos",
+  {
+    id: id(),
+    storyId: uuid("story_id")
+      .notNull()
+      .references(() => fanStories.id, { onDelete: "cascade" }),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    variants: jsonb("variants").$type<number[]>().notNull().default([]),
+    /** What the photo shows, read out to screen reader users. */
+    altText: text("alt_text").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("fan_story_photos_story").on(t.storyId, t.position)],
+);

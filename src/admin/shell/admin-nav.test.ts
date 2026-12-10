@@ -15,7 +15,7 @@ describe("the admin sidebar", () => {
       [null, ["Overview"]],
       ["Site", ["Pages", "Theme", "Media library"]],
       ["Content", ["News", "Gigs", "Releases", "Photo galleries", "Video galleries", "Profile", "Line-up", "Press quotes"]],
-      ["Fan club", ["Fans", "Presale codes"]],
+      ["Fan club", ["Fans", "Fan stories", "Presale codes"]],
       ["Workspace", ["Approvals", "Staff and roles"]],
     ]);
     expect(current(groups)).toEqual(["Overview"]);
@@ -31,7 +31,7 @@ describe("the admin sidebar", () => {
       ["Content", ["News", "Gigs", "Releases", "Photo galleries", "Video galleries"]],
     ]);
     const editor = adminNav({ path: "/mm", slug: "mm", isOwner: false, approves: true, artist: artist({ role: "editor", approval: true }) });
-    expect(labels(editor).at(-2)).toEqual(["Fan club", ["Fans", "Presale codes"]]);
+    expect(labels(editor).at(-2)).toEqual(["Fan club", ["Fans", "Fan stories", "Presale codes"]]);
   });
 
   it("marks the section a screen belongs to: an item under Gigs, the Theme over Pages, a Page's builder under Pages", () => {

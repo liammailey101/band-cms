@@ -11,12 +11,13 @@ import { Label } from "@/admin/ui/label";
 import { Textarea } from "@/admin/ui/textarea";
 import { workspaceErrorMessage } from "@/admin/workspace-error";
 import { approvalQueue } from "@/content/approvals";
+import { fanStoryQueue } from "@/fans/fan-stories";
 import { formatSiteDateTime } from "@/content/dates";
 import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string }>;
-  searchParams: Promise<{ error?: string; field?: string; approval?: string; approved?: string; sentBack?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; approval?: string; approved?: string; sentBack?: string; storyApproved?: string; storyDeclined?: string }>;
 };
 
 export const metadata: Metadata = { title: "Approvals" };
@@ -25,12 +26,13 @@ export const metadata: Metadata = { title: "Approvals" };
  * The Approval queue: Artist contributors' Drafts waiting for Staff, oldest
  * first, across every Artist this Staff member may approve for (owners, and
  * Editors of the Artist). Each is approved (it goes live) or sent back with a note.
+ * Fan stories waiting for Approval follow, each approved (it shows on Sites) or declined.
  */
 export default async function ApprovalsScreen({ params, searchParams }: Props) {
   const { workspace: slug } = await params;
   const query = await searchParams;
   const { staff } = await requireStaff(slug);
-  const queue = await approvalQueue(getDb(), staff);
+  const [queue, stories] = await Promise.all([approvalQueue(getDb(), staff), fanStoryQueue(getDb(), staff)]);
   const error = workspaceErrorMessage(query.error);
   const noteError = error && query.field === "note" ? error : null;
 
@@ -39,11 +41,14 @@ export default async function ApprovalsScreen({ params, searchParams }: Props) {
       <PageHeader title="Approvals" />
       {query.approved ? <Notice className="mb-6">Approved. It is live on every Site of the Artist.</Notice> : null}
       {query.sentBack ? <Notice className="mb-6">Sent back with your note. It stays a Draft until it is submitted again.</Notice> : null}
+      {query.storyApproved ? <Notice className="mb-6">Fan story approved. It shows on every Site of the Artist with the Fan stories Component.</Notice> : null}
+      {query.storyDeclined ? <Notice className="mb-6">Fan story declined. It won&apos;t show on any Site.</Notice> : null}
       {noteError ? null : <FormError message={error} className="mb-6" />}
 
-      {queue.length === 0 ? (
+      {queue.length === 0 && stories.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing is waiting for Approval.</p>
-      ) : (
+      ) : null}
+      {queue.length === 0 ? null : (
         <ul className="grid gap-4" aria-label="Waiting for Approval">
           {queue.map((item) => {
             const type = CONTENT_TYPES[item.contentType];
@@ -99,6 +104,48 @@ export default async function ApprovalsScreen({ params, searchParams }: Props) {
           })}
         </ul>
       )}
+      {stories.length > 0 ? (
+        <section aria-labelledby="fan-stories-heading" className="mt-8">
+          <h2 id="fan-stories-heading" className="mb-4 text-lg">
+            Fan stories
+          </h2>
+          <ul className="grid gap-4" aria-label="Fan stories waiting for Approval">
+            {stories.map((story) => {
+              const base = adminPath(slug, `/artists/${story.artistId}/fan-stories/${story.id}`);
+              return (
+                <li key={story.id}>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>
+                        <h3 className="text-base">
+                          <Link href={base} className="underline underline-offset-4">
+                            {story.title}
+                          </Link>
+                        </h3>
+                      </CardTitle>
+                      <p className="text-sm text-muted-foreground">{`Fan story for ${story.artistName} from ${story.authorName}. Sent ${formatSiteDateTime(story.submittedAt)} (UK time).`}</p>
+                    </CardHeader>
+                    <CardContent className="flex flex-wrap gap-3">
+                      <form method="post" action={`${base}/approve`}>
+                        <input type="hidden" name="from" value="approvals" />
+                        <Button type="submit">
+                          Approve<span className="sr-only">{` ${story.title}`}</span>
+                        </Button>
+                      </form>
+                      <form method="post" action={`${base}/decline`}>
+                        <input type="hidden" name="from" value="approvals" />
+                        <Button type="submit" variant="outline">
+                          Decline<span className="sr-only">{` ${story.title}`}</span>
+                        </Button>
+                      </form>
+                    </CardContent>
+                  </Card>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
     </>
   );
 }
