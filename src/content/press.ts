@@ -1,0 +1,78 @@
+import { and, desc, eq, sql } from "drizzle-orm";
+import type { Db } from "../db/client";
+import { pressQuotes } from "../db/schema";
+import { requireOnArtist, type Actor } from "../admin/permissions";
+import { isUuid } from "../admin/uuid";
+import { WorkspaceError } from "../admin/workspace-error";
+import { log } from "../observability/log";
+import { isRealDate, optionalLink } from "./fields";
+
+/**
+ * Press quotes (CONTEXT.md: Press quote): what the press has said about an
+ * Artist, with the outlet, a link to the article and its date. Shown on all
+ * the Artist's Sites (ADR 0001) as soon as saved, newest first.
+ */
+
+export type PressQuote = typeof pressQuotes.$inferSelect;
+export type PressQuoteInput = { outlet: string; quote: string; link: string; date: string };
+
+/** The Artist's press quotes, newest first (undated last), for the admin. */
+export async function listPressQuotes(db: Db, actor: Actor, artistId: string) {
+  await requireOnArtist(db, actor, artistId, "edit-content");
+  return pressQuotesOf(db, artistId, 500);
+}
+
+/** The Artist's press quotes as Sites show them: newest first, undated last. */
+export function pressQuotesOf(db: Pick<Db, "select">, artistId: string, limit: number) {
+  return db
+    .select()
+    .from(pressQuotes)
+    .where(eq(pressQuotes.artistId, artistId))
+    .orderBy(sql`${pressQuotes.date} desc nulls last`, desc(pressQuotes.createdAt))
+    .limit(limit);
+}
+
+export async function findPressQuote(db: Db, actor: Actor, artistId: string, quoteId: string) {
+  await requireOnArtist(db, actor, artistId, "edit-content");
+  return quoteOf(db, artistId, quoteId);
+}
+
+export async function addPressQuote(db: Db, actor: Actor, artistId: string, input: PressQuoteInput) {
+  await requireOnArtist(db, actor, artistId, "edit-content");
+  const [row] = await db.insert(pressQuotes).values({ artistId, ...quoteFields(input) }).returning();
+  log.info("press.quote_added", { artistId, quoteId: row.id });
+  return row;
+}
+
+export async function updatePressQuote(db: Db, actor: Actor, artistId: string, quoteId: string, input: PressQuoteInput) {
+  await requireOnArtist(db, actor, artistId, "edit-content");
+  await quoteOf(db, artistId, quoteId);
+  await db.update(pressQuotes).set(quoteFields(input)).where(and(eq(pressQuotes.id, quoteId), eq(pressQuotes.artistId, artistId)));
+  log.info("press.quote_updated", { artistId, quoteId });
+}
+
+export async function deletePressQuote(db: Db, actor: Actor, artistId: string, quoteId: string) {
+  await requireOnArtist(db, actor, artistId, "edit-content");
+  await quoteOf(db, artistId, quoteId);
+  await db.delete(pressQuotes).where(and(eq(pressQuotes.id, quoteId), eq(pressQuotes.artistId, artistId)));
+  log.info("press.quote_deleted", { artistId, quoteId });
+}
+
+async function quoteOf(db: Pick<Db, "select">, artistId: string, quoteId: string) {
+  if (!isUuid(quoteId)) throw new WorkspaceError("press-quote-not-found");
+  const [row] = await db.select().from(pressQuotes).where(and(eq(pressQuotes.id, quoteId), eq(pressQuotes.artistId, artistId)));
+  if (!row) throw new WorkspaceError("press-quote-not-found");
+  return row;
+}
+
+function quoteFields(input: PressQuoteInput) {
+  const outlet = input.outlet.trim();
+  if (!outlet) throw new WorkspaceError("name-missing", "outlet");
+  if (outlet.length > 200) throw new WorkspaceError("press-quote-invalid", "outlet");
+  const quote = input.quote.trim();
+  if (!quote || quote.length > 1000) throw new WorkspaceError("press-quote-invalid", "quote");
+  const link = optionalLink(input.link, "press-link-invalid", "link");
+  const date = input.date.trim() || null;
+  if (date && !isRealDate(date)) throw new WorkspaceError("press-date-invalid", "date");
+  return { outlet, quote, link, date };
+}

@@ -1,0 +1,623 @@
+import { z } from "zod";
+import { liveArtistProfile, type ArtistProfile } from "../content/artist-profile";
+import { formatSiteDay } from "../content/dates";
+import { lineupOf } from "../content/lineup";
+import { pressQuotesOf, type PressQuote } from "../content/press";
+import { loadArtistMedia } from "../media/media";
+import type { ComponentContext } from "./definition";
+import { defineComponent } from "./definition";
+import { mediaUrl, resolveMedia, type ResolvedMedia } from "./media";
+import { RichTextBlocks, type RichTextBlock } from "./rich-text";
+
+/**
+ * Artist Components: the bio, a hero banner, the Line-up member grid, press
+ * quotes, the Artist's links, and the press kit pieces an EPK page is built
+ * from (press photos, tech rider, booking contact). All read the Artist
+ * profile (src/content/artist-profile.ts), Line-up and press quotes, which
+ * every Site of the Artist shares.
+ */
+
+/** The Artist's described images by id, ready to show; any gone or no longer an image drop out. */
+async function imagesOf(context: ComponentContext, ids: string[]) {
+  const found = await loadArtistMedia(context.db, context.artistId, ids);
+  return ids.flatMap((id) => {
+    const item = found.get(id);
+    return item?.kind === "image" ? [resolveMedia(item)] : [];
+  });
+}
+
+function Img({ image, sizes, className, eager = false }: { image: ResolvedMedia; sizes: string; className?: string; eager?: boolean }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      className={className}
+      src={image.src}
+      srcSet={image.srcSet}
+      sizes={sizes}
+      alt={image.alt ?? ""}
+      width={image.width ?? undefined}
+      height={image.height ?? undefined}
+      loading={eager ? undefined : "lazy"}
+      decoding="async"
+    />
+  );
+}
+
+const headingField = { name: "heading", label: "Heading", kind: "text", hint: "Optional." } as const;
+const heading = z.string().trim().max(200);
+
+/* ---------- Bio ---------- */
+
+const bioSchema = z.object({ heading, length: z.enum(["short", "long", "both"]), showLogo: z.boolean(), showGenre: z.boolean() });
+type BioProps = z.infer<typeof bioSchema>;
+type BioData = { profile: ArtistProfile; logo: ResolvedMedia | null } | null;
+
+/** The Artist's bio: short, long or both, with its logo and genre if chosen. */
+export function ArtistBio({ heading, length, showLogo, showGenre, data }: BioProps & { data: BioData }) {
+  if (!data) return null;
+  const { profile, logo } = data;
+  const short = length !== "long" && profile.shortBio ? profile.shortBio : "";
+  const long = length !== "short" ? profile.longBio : [];
+  if (!short && long.length === 0 && !(showLogo && logo)) return null;
+  const shift = heading ? 3 : 2;
+  return (
+    <section className="c-artist-bio" aria-label={heading ? undefined : `About ${profile.name}`}>
+      {heading ? <h2 className="c-artist-bio__heading">{heading}</h2> : null}
+      {showLogo && logo ? <Img image={logo} sizes="16rem" className="c-artist-bio__logo" /> : null}
+      {showGenre && profile.genre ? <p className="c-artist-bio__genre">{profile.genre}</p> : null}
+      {short ? <p className="c-artist-bio__short">{short}</p> : null}
+      {long.length > 0 ? (
+        <div className="c-artist-bio__long">
+          <RichTextBlocks blocks={long.map((b): RichTextBlock => (b.type === "heading" && b.level < shift ? { ...b, level: shift as 2 | 3 } : b))} />
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+export const artistBioComponent = defineComponent<BioProps, BioData>({
+  type: "artist-bio",
+  name: "Artist bio",
+  description: "The Artist's short or long bio from its profile, with its logo and genre.",
+  schema: bioSchema,
+  defaults: { heading: "", length: "long", showLogo: false, showGenre: false },
+  fields: [
+    headingField,
+    {
+      name: "length",
+      label: "Bio",
+      kind: "select",
+      options: [
+        { value: "short", label: "Short bio" },
+        { value: "long", label: "Long bio" },
+        { value: "both", label: "Short bio, then the long bio" },
+      ],
+    },
+    { name: "showLogo", label: "Show the logo", kind: "checkbox" },
+    { name: "showGenre", label: "Show the genre", kind: "checkbox" },
+  ],
+  async load(_, context) {
+    const profile = await liveArtistProfile(context.db, context.artistId);
+    if (!profile) return null;
+    const [logo] = profile.logo ? await imagesOf(context, [profile.logo]) : [];
+    return { profile, logo: logo ?? null };
+  },
+  classNames: [
+    { selector: ".c-artist-bio", description: "Artist bio: the whole bio" },
+    { selector: ".c-artist-bio__heading", description: "Artist bio: its heading" },
+    { selector: ".c-artist-bio__logo", description: "Artist bio: the logo" },
+    { selector: ".c-artist-bio__genre", description: "Artist bio: the genre" },
+    { selector: ".c-artist-bio__short", description: "Artist bio: the short bio" },
+    { selector: ".c-artist-bio__long", description: "Artist bio: the long bio" },
+  ],
+  css: `.c-artist-bio {
+  max-width: 70ch;
+  margin: var(--bc-space-4) auto;
+  padding-inline: var(--bc-space-3);
+}
+.c-artist-bio__logo {
+  display: block;
+  max-width: 16rem;
+  height: auto;
+  margin-block-end: var(--bc-space-2);
+}
+.c-artist-bio__genre {
+  color: var(--bc-color-muted-text);
+}
+.c-artist-bio__short {
+  margin-block: var(--bc-space-2);
+}
+.c-artist-bio__long > * + * {
+  margin-block-start: var(--bc-space-2);
+}`,
+  render: ArtistBio,
+});
+
+/* ---------- Hero ---------- */
+
+const heroSchema = z.object({ showName: z.boolean(), showShortBio: z.boolean() });
+type HeroProps = z.infer<typeof heroSchema>;
+type HeroData = { name: string; shortBio: string; image: ResolvedMedia | null } | null;
+
+/** A banner of the Artist's first hero image, with its name as the Page's main heading. */
+export function ArtistHero({ showName, showShortBio, data }: HeroProps & { data: HeroData }) {
+  if (!data || (!data.image && !showName)) return null;
+  return (
+    <section className="c-artist-hero" aria-label={showName ? undefined : data.name}>
+      {data.image ? <Img image={data.image} sizes="100vw" className="c-artist-hero__image" eager /> : null}
+      {showName || (showShortBio && data.shortBio) ? (
+        <div className="c-artist-hero__text">
+          {showName ? <h1>{data.name}</h1> : null}
+          {showShortBio && data.shortBio ? <p className="c-artist-hero__bio">{data.shortBio}</p> : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+export const artistHeroComponent = defineComponent<HeroProps, HeroData>({
+  type: "artist-hero",
+  name: "Artist hero",
+  description: "The first hero image from the Artist profile, full width, with the Artist's name and short bio.",
+  schema: heroSchema,
+  defaults: { showName: true, showShortBio: false },
+  fields: [
+    { name: "showName", label: "Show the Artist's name as the Page's main heading", kind: "checkbox" },
+    { name: "showShortBio", label: "Show the short bio", kind: "checkbox" },
+  ],
+  async load(_, context) {
+    const profile = await liveArtistProfile(context.db, context.artistId);
+    if (!profile) return null;
+    const [image] = await imagesOf(context, profile.heroImages.slice(0, 1));
+    return { name: profile.name, shortBio: profile.shortBio, image: image ?? null };
+  },
+  classNames: [
+    { selector: ".c-artist-hero", description: "Artist hero: the whole banner" },
+    { selector: ".c-artist-hero__image", description: "Artist hero: the image" },
+    { selector: ".c-artist-hero__text", description: "Artist hero: the name and short bio" },
+    { selector: ".c-artist-hero h1", description: "Artist hero: the Artist's name" },
+    { selector: ".c-artist-hero__bio", description: "Artist hero: the short bio" },
+  ],
+  css: `.c-artist-hero {
+  margin-block-end: var(--bc-space-4);
+}
+.c-artist-hero__image {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 80vh;
+  object-fit: cover;
+}
+.c-artist-hero__text {
+  max-width: 1200px;
+  margin: var(--bc-space-3) auto 0;
+  padding-inline: var(--bc-space-3);
+}
+.c-artist-hero__bio {
+  margin-block-start: var(--bc-space-1);
+}`,
+  render: ArtistHero,
+});
+
+/* ---------- Line-up ---------- */
+
+const lineupSchema = z.object({ heading, which: z.enum(["current", "past", "all"]), showPhotos: z.boolean(), showBios: z.boolean() });
+type LineupProps = z.infer<typeof lineupSchema>;
+type ShownMember = { id: string; name: string; role: string; bio: string; current: boolean; photo: ResolvedMedia | null };
+
+/** The Line-up member grid: current, past or all members in their order, with photos, roles and bios. */
+export function LineupGrid({ heading, which, showPhotos, showBios, data }: LineupProps & { data: ShownMember[] }) {
+  if (data.length === 0) return null;
+  const Name = heading ? ("h3" as const) : ("h2" as const);
+  const label = which === "past" ? "Former line-up" : "Line-up";
+  return (
+    <section className="c-lineup-grid" aria-label={heading ? undefined : label}>
+      {heading ? <h2 className="c-lineup-grid__heading">{heading}</h2> : null}
+      <ul className="c-lineup-grid__items">
+        {data.map((member) => (
+          <li key={member.id} className="c-lineup-grid__member">
+            {showPhotos && member.photo ? <Img image={member.photo} sizes="(min-width: 40rem) 15rem, 50vw" className="c-lineup-grid__photo" /> : null}
+            <Name className="c-lineup-grid__name">{member.name}</Name>
+            {member.role || (which === "all" && !member.current) ? (
+              <p className="c-lineup-grid__role">
+                {member.role}
+                {which === "all" && !member.current ? <span className="c-lineup-grid__former">{member.role ? " (former)" : "Former"}</span> : null}
+              </p>
+            ) : null}
+            {showBios && member.bio ? <p className="c-lineup-grid__bio">{member.bio}</p> : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export const lineupGridComponent = defineComponent<LineupProps, ShownMember[]>({
+  type: "lineup-grid",
+  name: "Line-up",
+  description: "The Artist's Line-up members in their order, with photos, roles and bios: current, past or all.",
+  schema: lineupSchema,
+  defaults: { heading: "The band", which: "current", showPhotos: true, showBios: false },
+  fields: [
+    headingField,
+    {
+      name: "which",
+      label: "Members",
+      kind: "select",
+      options: [
+        { value: "current", label: "Current members" },
+        { value: "past", label: "Past members" },
+        { value: "all", label: "Everyone, current and past" },
+      ],
+    },
+    { name: "showPhotos", label: "Show photos", kind: "checkbox" },
+    { name: "showBios", label: "Show bios", kind: "checkbox" },
+  ],
+  async load({ which }, context) {
+    const members = (await lineupOf(context.db, context.artistId)).filter((m) => which === "all" || m.current === (which === "current"));
+    const photos = new Map((await imagesOf(context, members.flatMap((m) => (m.photo ? [m.photo] : [])))).map((p) => [p.id, p]));
+    return members.map((m) => ({ id: m.id, name: m.name, role: m.role, bio: m.bio, current: m.current, photo: (m.photo && photos.get(m.photo)) || null }));
+  },
+  classNames: [
+    { selector: ".c-lineup-grid", description: "Line-up: the whole grid" },
+    { selector: ".c-lineup-grid__heading", description: "Line-up: its heading" },
+    { selector: ".c-lineup-grid__items", description: "Line-up: the members" },
+    { selector: ".c-lineup-grid__member", description: "Line-up: one member" },
+    { selector: ".c-lineup-grid__photo", description: "Line-up: a member's photo" },
+    { selector: ".c-lineup-grid__name", description: "Line-up: a member's name" },
+    { selector: ".c-lineup-grid__role", description: "Line-up: a member's role" },
+    { selector: ".c-lineup-grid__former", description: "Line-up: marks a former member when showing everyone" },
+    { selector: ".c-lineup-grid__bio", description: "Line-up: a member's bio" },
+  ],
+  css: `.c-lineup-grid {
+  max-width: 1200px;
+  margin: var(--bc-space-4) auto;
+  padding-inline: var(--bc-space-3);
+}
+.c-lineup-grid__heading {
+  margin-block-end: var(--bc-space-3);
+}
+.c-lineup-grid__items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--bc-space-3);
+  padding: 0;
+  list-style: none;
+}
+.c-lineup-grid__photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  margin-block-end: var(--bc-space-1);
+}
+.c-lineup-grid__role {
+  color: var(--bc-color-muted-text);
+}
+.c-lineup-grid__bio {
+  margin-block-start: var(--bc-space-1);
+  white-space: pre-line;
+}`,
+  render: LineupGrid,
+});
+
+/* ---------- Press quotes ---------- */
+
+const pressSchema = z.object({ heading, limit: z.number().int().min(1).max(50), showDates: z.boolean() });
+type PressProps = z.infer<typeof pressSchema>;
+
+/** Press quotes, newest first: each quote with its outlet, linking to the article. */
+export function PressQuotes({ heading, showDates, data }: PressProps & { data: PressQuote[] }) {
+  if (data.length === 0) return null;
+  return (
+    <section className="c-press-quotes" aria-label={heading ? undefined : "Press"}>
+      {heading ? <h2 className="c-press-quotes__heading">{heading}</h2> : null}
+      <ul className="c-press-quotes__items">
+        {data.map((quote) => (
+          <li key={quote.id} className="c-press-quotes__item">
+            <figure>
+              <blockquote cite={quote.link ?? undefined}>
+                <p>{quote.quote}</p>
+              </blockquote>
+              <figcaption className="c-press-quotes__source">
+                {quote.link ? <a href={quote.link}>{quote.outlet}</a> : quote.outlet}
+                {showDates && quote.date ? (
+                  <>
+                    {", "}
+                    <time dateTime={quote.date}>{formatSiteDay(quote.date)}</time>
+                  </>
+                ) : null}
+              </figcaption>
+            </figure>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export const pressQuotesComponent = defineComponent<PressProps, PressQuote[]>({
+  type: "press-quotes",
+  name: "Press quotes",
+  description: "Quotes from the press about the Artist, newest first, each naming and linking its outlet.",
+  schema: pressSchema,
+  defaults: { heading: "Press", limit: 6, showDates: false },
+  fields: [
+    headingField,
+    { name: "limit", label: "How many quotes", kind: "number", hint: "From 1 to 50." },
+    { name: "showDates", label: "Show dates", kind: "checkbox" },
+  ],
+  load: ({ limit }, context) => pressQuotesOf(context.db, context.artistId, limit),
+  classNames: [
+    { selector: ".c-press-quotes", description: "Press quotes: the whole list" },
+    { selector: ".c-press-quotes__heading", description: "Press quotes: its heading" },
+    { selector: ".c-press-quotes__items", description: "Press quotes: the quotes" },
+    { selector: ".c-press-quotes__item", description: "Press quotes: one quote with its source" },
+    { selector: ".c-press-quotes blockquote", description: "Press quotes: the quote itself" },
+    { selector: ".c-press-quotes__source", description: "Press quotes: the outlet (linking to the article) and date" },
+  ],
+  css: `.c-press-quotes {
+  max-width: 70ch;
+  margin: var(--bc-space-4) auto;
+  padding-inline: var(--bc-space-3);
+}
+.c-press-quotes__heading {
+  margin-block-end: var(--bc-space-3);
+}
+.c-press-quotes__items {
+  display: grid;
+  gap: var(--bc-space-3);
+  padding: 0;
+  list-style: none;
+}
+.c-press-quotes figure,
+.c-press-quotes blockquote {
+  margin: 0;
+}
+.c-press-quotes__source {
+  margin-block-start: var(--bc-space-1);
+  color: var(--bc-color-muted-text);
+}`,
+  render: PressQuotes,
+});
+
+/* ---------- Links ---------- */
+
+const linksSchema = z.object({ heading, which: z.enum(["social", "supporter", "both"]) });
+type LinksProps = z.infer<typeof linksSchema>;
+type LinksData = { social: ArtistProfile["socialLinks"]; supporter: ArtistProfile["supporterLinks"] } | null;
+
+/** The Artist's social links, its supporter links, or both, from its profile. */
+export function ArtistLinks({ heading, which, data }: LinksProps & { data: LinksData }) {
+  if (!data) return null;
+  const links = [...(which !== "supporter" ? data.social : []), ...(which !== "social" ? data.supporter : [])];
+  if (links.length === 0) return null;
+  const label = which === "supporter" ? "Support us" : which === "social" ? "Follow us" : "Links";
+  return (
+    <nav className={`c-artist-links c-artist-links--${which}`} aria-label={heading || label}>
+      {heading ? <h2 className="c-artist-links__heading">{heading}</h2> : null}
+      <ul className="c-artist-links__items">
+        {links.map((link, i) => (
+          <li key={i}>
+            <a href={link.url} className="c-artist-links__link">
+              {link.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+export const artistLinksComponent = defineComponent<LinksProps, LinksData>({
+  type: "artist-links",
+  name: "Artist links",
+  description: "The Artist's social links, supporter links (such as Patreon or merch), or both, from its profile.",
+  schema: linksSchema,
+  defaults: { heading: "", which: "social" },
+  fields: [
+    headingField,
+    {
+      name: "which",
+      label: "Links",
+      kind: "select",
+      options: [
+        { value: "social", label: "Social links" },
+        { value: "supporter", label: "Supporter links" },
+        { value: "both", label: "Both" },
+      ],
+    },
+  ],
+  async load(_, context) {
+    const profile = await liveArtistProfile(context.db, context.artistId);
+    return profile && { social: profile.socialLinks, supporter: profile.supporterLinks };
+  },
+  classNames: [
+    { selector: ".c-artist-links", description: "Artist links: the whole list" },
+    { selector: ".c-artist-links--social, .c-artist-links--supporter, .c-artist-links--both", description: "Artist links: which links it shows" },
+    { selector: ".c-artist-links__heading", description: "Artist links: its heading" },
+    { selector: ".c-artist-links__items", description: "Artist links: the links" },
+    { selector: ".c-artist-links__link", description: "Artist links: one link" },
+  ],
+  css: `.c-artist-links {
+  max-width: 1200px;
+  margin: var(--bc-space-3) auto;
+  padding-inline: var(--bc-space-3);
+}
+.c-artist-links__items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bc-space-2);
+  padding: 0;
+  list-style: none;
+}
+.c-artist-links__link {
+  display: inline-block;
+  padding-block: var(--bc-space-1);
+}`,
+  render: ArtistLinks,
+});
+
+/* ---------- EPK pieces ---------- */
+
+const pressPhotosSchema = z.object({ heading });
+type PressPhotosProps = z.infer<typeof pressPhotosSchema>;
+
+/** Press photos to download, from the Artist profile: each with a download link. */
+export function PressPhotos({ heading, data }: PressPhotosProps & { data: ResolvedMedia[] }) {
+  if (data.length === 0) return null;
+  return (
+    <section className="c-press-photos" aria-label={heading ? undefined : "Press photos"}>
+      {heading ? <h2 className="c-press-photos__heading">{heading}</h2> : null}
+      <ul className="c-press-photos__items">
+        {data.map((photo, i) => (
+          <li key={photo.id} className="c-press-photos__item">
+            <Img image={photo} sizes="(min-width: 40rem) 20rem, 100vw" />
+            <a href={photo.src} download className="c-press-photos__download">
+              {`Download photo ${i + 1}`}
+              <span className="bc-visually-hidden">{`: ${photo.alt || photo.title}`}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export const pressPhotosComponent = defineComponent<PressPhotosProps, ResolvedMedia[]>({
+  type: "press-photos",
+  name: "Press photos",
+  description: "The press photos from the Artist profile, each with a download link. For EPK pages.",
+  schema: pressPhotosSchema,
+  defaults: { heading: "Press photos" },
+  fields: [headingField],
+  async load(_, context) {
+    const profile = await liveArtistProfile(context.db, context.artistId);
+    return profile ? imagesOf(context, profile.pressPhotos) : [];
+  },
+  classNames: [
+    { selector: ".c-press-photos", description: "Press photos: the whole set" },
+    { selector: ".c-press-photos__heading", description: "Press photos: its heading" },
+    { selector: ".c-press-photos__items", description: "Press photos: the photos" },
+    { selector: ".c-press-photos__item", description: "Press photos: one photo and its download link" },
+    { selector: ".c-press-photos__download", description: "Press photos: a download link" },
+  ],
+  css: `.c-press-photos {
+  max-width: 1200px;
+  margin: var(--bc-space-4) auto;
+  padding-inline: var(--bc-space-3);
+}
+.c-press-photos__heading {
+  margin-block-end: var(--bc-space-3);
+}
+.c-press-photos__items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--bc-space-3);
+  padding: 0;
+  list-style: none;
+}
+.c-press-photos__item img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.c-press-photos__download {
+  display: inline-block;
+  padding-block: var(--bc-space-1);
+}`,
+  render: PressPhotos,
+});
+
+const techRiderSchema = z.object({ label: z.string().trim().max(200) });
+type TechRiderProps = z.infer<typeof techRiderSchema>;
+
+/** A link to download the Artist's tech rider, if its profile has one. */
+export function TechRider({ label, data }: TechRiderProps & { data: { href: string } | null }) {
+  if (!data) return null;
+  return (
+    <p className="c-tech-rider">
+      <a href={data.href} className="bc-button">
+        {label || "Download the tech rider"}
+      </a>
+    </p>
+  );
+}
+
+export const techRiderComponent = defineComponent<TechRiderProps, { href: string } | null>({
+  type: "tech-rider",
+  name: "Tech rider",
+  description: "A download link for the tech rider from the Artist profile. For EPK pages.",
+  schema: techRiderSchema,
+  defaults: { label: "" },
+  fields: [{ name: "label", label: "Link text", kind: "text", hint: "Optional. Leave empty for Download the tech rider." }],
+  async load(_, context) {
+    const profile = await liveArtistProfile(context.db, context.artistId);
+    if (!profile?.techRider) return null;
+    const file = (await loadArtistMedia(context.db, context.artistId, [profile.techRider])).get(profile.techRider);
+    return file?.kind === "file" ? { href: mediaUrl(file.id, "original") } : null;
+  },
+  classNames: [{ selector: ".c-tech-rider", description: "Tech rider: the paragraph holding the download link" }],
+  css: `.c-tech-rider {
+  max-width: 70ch;
+  margin: var(--bc-space-3) auto;
+  padding-inline: var(--bc-space-3);
+}`,
+  render: TechRider,
+});
+
+const bookingSchema = z.object({ heading });
+type BookingProps = z.infer<typeof bookingSchema>;
+
+/** Who to contact to book the Artist, from its profile, with email and phone links. */
+export function BookingContact({ heading, data }: BookingProps & { data: ArtistProfile["booking"] | null }) {
+  if (!data || (!data.name && !data.email && !data.phone)) return null;
+  return (
+    <section className="c-booking-contact" aria-label={heading ? undefined : "Booking"}>
+      {heading ? <h2 className="c-booking-contact__heading">{heading}</h2> : null}
+      <address className="c-booking-contact__contact">
+        {data.name ? <p className="c-booking-contact__name">{data.name}</p> : null}
+        {data.email ? (
+          <p>
+            <a href={`mailto:${data.email}`}>{data.email}</a>
+          </p>
+        ) : null}
+        {data.phone ? (
+          <p>
+            <a href={`tel:${data.phone.replace(/[^\d+]/g, "")}`}>{data.phone}</a>
+          </p>
+        ) : null}
+      </address>
+    </section>
+  );
+}
+
+export const bookingContactComponent = defineComponent<BookingProps, ArtistProfile["booking"] | null>({
+  type: "booking-contact",
+  name: "Booking contact",
+  description: "Who to contact to book the Artist, with email and phone, from its profile. For EPK pages.",
+  schema: bookingSchema,
+  defaults: { heading: "Booking" },
+  fields: [headingField],
+  load: async (_, context) => (await liveArtistProfile(context.db, context.artistId))?.booking ?? null,
+  classNames: [
+    { selector: ".c-booking-contact", description: "Booking contact: the whole block" },
+    { selector: ".c-booking-contact__heading", description: "Booking contact: its heading" },
+    { selector: ".c-booking-contact__contact", description: "Booking contact: the name, email and phone" },
+    { selector: ".c-booking-contact__name", description: "Booking contact: who to contact" },
+  ],
+  css: `.c-booking-contact {
+  max-width: 70ch;
+  margin: var(--bc-space-4) auto;
+  padding-inline: var(--bc-space-3);
+}
+.c-booking-contact__contact {
+  font-style: normal;
+}
+.c-booking-contact__contact a {
+  display: inline-block;
+  padding-block: var(--bc-space-1);
+}`,
+  render: BookingContact,
+});

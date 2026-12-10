@@ -76,6 +76,10 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `release.created`, `release.draft_saved`, `release.published`, `release.unpublished`, `release.draft_discarded`, `release.deleted` | `artistId`, `releaseId` |
 | `gallery.created`, `gallery.draft_saved`, `gallery.published`, `gallery.unpublished`, `gallery.draft_discarded`, `gallery.deleted` | `artistId`, `galleryId` (a Photo gallery) |
 | `videoGallery.created`, `videoGallery.draft_saved`, `videoGallery.published`, `videoGallery.unpublished`, `videoGallery.draft_discarded`, `videoGallery.deleted` | `artistId`, `videoGalleryId` |
+| `profile.saved` | `artistId` (the Artist profile, live at once) |
+| `lineup.member_added`, `lineup.member_updated`, `lineup.member_deleted` | `artistId`, `memberId` (a Line-up member) |
+| `lineup.reordered` | `artistId` |
+| `press.quote_added`, `press.quote_updated`, `press.quote_deleted` | `artistId`, `quoteId` (a press quote) |
 | `theme.saved` | `artistId`, `siteId`, `version`, `change` (`tokens`, `custom_css`, `restored`), and `restoredFrom` for a restore |
 | `theme.custom_css_refused` | `artistId`, `siteId`, `reason` (`syntax`, `html`, `script`, `import`, `url`, `too-long`), `line` (or null) |
 | `theme.published` | `artistId`, `siteId`, `version` |

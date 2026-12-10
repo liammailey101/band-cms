@@ -34,8 +34,20 @@ A member of the Artist given a login to edit that Artist's Content, but not its 
 _Avoid_: Band user, artist login
 
 **Line-up member**:
-A person in an Artist's line-up, shown on its Sites with name, role and photo. Content, not a login.
+A person in an Artist's line-up, shown on its Sites with name, role, photo and bio, in an order Editors choose. Current or past. Content, not a login. Live as soon as saved (no Draft).
 _Avoid_: Member, band member
+
+**Artist profile**:
+What an Artist says about itself, shared by all its Sites: short and long bio, genre, logo, hero images, social and supporter links, and its press kit (press photos, tech rider, booking contact). Live as soon as saved (no Draft).
+_Avoid_: About page (a Page can show the profile, but is not it), bio
+
+**Press quote**:
+A line from the press about an Artist, with the outlet, a link to the article and its date. Live as soon as saved.
+_Avoid_: Review, testimonial
+
+**EPK**:
+Electronic press kit: an ordinary Page built from the bio, Line-up, press quotes, press photos, tech rider and booking contact Components, for promoters and the press.
+_Avoid_: Press page, one-sheet
 
 ### Fans
 

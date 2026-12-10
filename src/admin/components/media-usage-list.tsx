@@ -4,6 +4,18 @@ import { adminPath } from "@/admin/request-context";
 import { CONTENT_TYPES } from "@/admin/content-types";
 import type { ContentUsage } from "@/media/media";
 
+function usagePath(item: ContentUsage) {
+  if (item.type === "profile") return "profile";
+  if (item.type === "lineup-member") return `lineup/${item.id}`;
+  return `${CONTENT_TYPES[item.type].section}/${item.id}`;
+}
+
+function usageName(item: ContentUsage) {
+  if (item.type === "profile") return "Artist profile";
+  if (item.type === "lineup-member") return `Line-up member: ${item.title}`;
+  return `${CONTENT_TYPES[item.type].item}: ${item.title}`;
+}
+
 type Usage = { pageId: string; title: string; path: string; siteName: string };
 
 /** The Pages and Content items (News posts, Releases, galleries) that use a media item, each linked to where it is edited. */
@@ -33,9 +45,9 @@ export function MediaUsageList({
           </li>
         ))}
         {content.map((item) => (
-          <li key={item.id}>
-            <Link href={adminPath(slug, `/artists/${artistId}/${CONTENT_TYPES[item.type].section}/${item.id}`)} className="inline-block py-1 underline underline-offset-4">
-              {`${CONTENT_TYPES[item.type].item}: ${item.title}`}
+          <li key={`${item.type}:${item.id}`}>
+            <Link href={adminPath(slug, `/artists/${artistId}/${usagePath(item)}`)} className="inline-block py-1 underline underline-offset-4">
+              {usageName(item)}
             </Link>
           </li>
         ))}

@@ -99,6 +99,13 @@
       "when": 1796875954961,
       "tag": "0013_video_galleries",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796877496954,
+      "tag": "0014_artist_profiles",
+      "breakpoints": true
     }
   ]
 }

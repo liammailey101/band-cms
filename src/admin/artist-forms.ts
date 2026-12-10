@@ -1,0 +1,95 @@
+import type { SettingsField } from "@/components/definition";
+import type { ArtistProfile, ArtistProfileInput } from "@/content/artist-profile";
+import type { LineupMember, LineupMemberInput } from "@/content/lineup";
+import type { PressQuote, PressQuoteInput } from "@/content/press";
+import { textFromBlocks } from "@/components/rich-text-format";
+import { field } from "./request-context";
+
+/**
+ * The admin forms for an Artist's profile, Line-up members and press quotes:
+ * their fields (src/admin/components/settings-fields.tsx), the values they
+ * start with, and what they post.
+ */
+
+const all = (form: FormData, name: string) => form.getAll(name).map((value) => (typeof value === "string" ? value : ""));
+
+export const PROFILE_FIELDS: SettingsField[] = [
+  { name: "shortBio", label: "Short bio", kind: "textarea", hint: "A sentence or two, up to 500 characters, for heroes and summaries." },
+  { name: "longBio", label: "Long bio", kind: "rich-text", hint: "Paragraphs separated by a blank line. Start a line with ## for a heading." },
+  { name: "genre", label: "Genre", kind: "text", hint: "Optional, such as Punk / new wave." },
+  { name: "logo", label: "Logo", kind: "media", accept: "image", hint: "Optional. It needs alt text, such as the Artist's name." },
+  { name: "socialLinks", label: "Social links", kind: "textarea", hint: "One https address per line, such as https://www.instagram.com/yourband. Each is named by its site." },
+  { name: "supporterLinks", label: "Supporter links", kind: "textarea", hint: "Ways fans can support you, one per line as Name | https://address, such as Ko-fi | https://ko-fi.com/yourband." },
+];
+
+export const EPK_FIELDS: SettingsField[] = [
+  { name: "techRider", label: "Tech rider", kind: "media", accept: "file", hint: "Optional: a PDF from the media library." },
+  { name: "bookingName", label: "Booking contact name", kind: "text", hint: "Optional, such as the agent or management company." },
+  { name: "bookingEmail", label: "Booking email", kind: "text" },
+  { name: "bookingPhone", label: "Booking phone", kind: "text" },
+];
+
+export function profileFormValues(profile: ArtistProfile): Record<string, string> {
+  return {
+    shortBio: profile.shortBio,
+    longBio: textFromBlocks(profile.longBio),
+    genre: profile.genre,
+    logo: profile.logo ?? "",
+    socialLinks: profile.socialLinks.map((l) => l.url).join("\n"),
+    supporterLinks: profile.supporterLinks.map((l) => `${l.label} | ${l.url}`).join("\n"),
+    techRider: profile.techRider ?? "",
+    bookingName: profile.booking.name,
+    bookingEmail: profile.booking.email,
+    bookingPhone: profile.booking.phone,
+  };
+}
+
+export function profileInput(form: FormData): ArtistProfileInput {
+  return {
+    shortBio: field(form, "shortBio"),
+    longBio: field(form, "longBio"),
+    genre: field(form, "genre"),
+    logo: field(form, "logo"),
+    heroImages: all(form, "heroImages"),
+    socialLinks: field(form, "socialLinks"),
+    supporterLinks: field(form, "supporterLinks"),
+    pressPhotos: all(form, "pressPhotos"),
+    techRider: field(form, "techRider"),
+    bookingName: field(form, "bookingName"),
+    bookingEmail: field(form, "bookingEmail"),
+    bookingPhone: field(form, "bookingPhone"),
+  };
+}
+
+export const MEMBER_FIELDS: SettingsField[] = [
+  { name: "name", label: "Name", kind: "text" },
+  { name: "role", label: "Role", kind: "text", hint: "Optional, such as Vocals or Bass, backing vocals." },
+  { name: "photo", label: "Photo", kind: "media", accept: "image", hint: "Optional. It needs alt text." },
+  { name: "bio", label: "Bio", kind: "textarea", hint: "Optional, up to 5,000 characters." },
+  { name: "current", label: "In the current line-up (untick for a past member)", kind: "checkbox" },
+];
+
+export function memberFormValues(member: LineupMember | null): Record<string, string> {
+  if (!member) return { current: "on" };
+  return { name: member.name, role: member.role, photo: member.photo ?? "", bio: member.bio, current: member.current ? "on" : "" };
+}
+
+export function memberInput(form: FormData): LineupMemberInput {
+  return { name: field(form, "name"), role: field(form, "role"), photo: field(form, "photo"), bio: field(form, "bio"), current: field(form, "current") === "on" };
+}
+
+export const PRESS_FIELDS: SettingsField[] = [
+  { name: "outlet", label: "Outlet", kind: "text", hint: "Who said it, such as NME or a writer's name." },
+  { name: "quote", label: "Quote", kind: "textarea", hint: "Up to 1,000 characters, without quotation marks." },
+  { name: "link", label: "Article link", kind: "url", hint: "Optional: an https address." },
+  { name: "date", label: "Date", kind: "date", hint: "Optional: when it was published." },
+];
+
+export function pressFormValues(quote: PressQuote | null): Record<string, string> {
+  if (!quote) return {};
+  return { outlet: quote.outlet, quote: quote.quote, link: quote.link ?? "", date: quote.date ?? "" };
+}
+
+export function pressInput(form: FormData): PressQuoteInput {
+  return { outlet: field(form, "outlet"), quote: field(form, "quote"), link: field(form, "link"), date: field(form, "date") };
+}

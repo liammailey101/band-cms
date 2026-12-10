@@ -92,7 +92,7 @@ export function SettingsFields({ idPrefix, fields, values, invalid, media, conte
   );
 }
 
-function FieldNotes({ id, hint, error }: { id: string; hint?: string; error?: string }) {
+export function FieldNotes({ id, hint, error }: { id: string; hint?: string; error?: string }) {
   return (
     <>
       {hint ? (

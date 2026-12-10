@@ -33,6 +33,8 @@ let releaseLayoutPreviewUrl = "";
 let galleryPath = "";
 let galleryLayoutPreviewUrl = "";
 let videoGalleryPath = "";
+let memberPath = "";
+let pressQuotePath = "";
 let videoLayoutPreviewUrl = "";
 let layoutPreviewUrl = "";
 const inviteeEmail = `a11y-${Date.now().toString(36)}@example.com`;
@@ -122,7 +124,7 @@ beforeAll(async () => {
   const releaseCreated = await send(adminHost, `/midnight-mango/artists/${undertonesId}/releases/create`, { form: releaseForm, cookie: ownerCookie });
   releasePath = (releaseCreated.headers.location as string).split("?")[0].replace("/midnight-mango", "");
   await send(adminHost, `/midnight-mango${releasePath}/publish`, { form: releaseForm, cookie: ownerCookie });
-  for (const type of ["news-list", "news-latest", "gig-upcoming", "gig-next", "gig-archive", "gig-on-this-day", "release-discography", "release-latest", "release-links"]) {
+  for (const type of ["news-list", "news-latest", "gig-upcoming", "gig-next", "gig-archive", "gig-on-this-day", "release-discography", "release-latest", "release-links", "artist-bio", "lineup-grid", "press-quotes", "artist-links", "press-photos", "tech-rider", "booking-contact"]) {
     await send(adminHost, `/midnight-mango${builderPath}/components`, { form: { type }, cookie: ownerCookie });
   }
   const preview = await send(adminHost, `/midnight-mango${builderPath}/preview`, { method: "POST", cookie: ownerCookie });
@@ -170,6 +172,29 @@ beforeAll(async () => {
     },
     cookie: ownerCookie,
   });
+  // The Artist profile, a Line-up member and a press quote, for their screens and the EPK Components on the previewed Page.
+  const artistAdmin = `/midnight-mango/artists/${undertonesId}`;
+  await send(adminHost, `${artistAdmin}/profile/save`, {
+    form: {
+      shortBio: "Checking the profile is accessible.",
+      longBio: "## Story\n\nA long bio.",
+      genre: "Punk",
+      logo: "",
+      heroImages: [mediaId],
+      socialLinks: "https://www.instagram.com/a11y",
+      supporterLinks: "Merch | https://shop.example/a11y",
+      pressPhotos: [mediaId],
+      techRider: "",
+      bookingName: "A11y Bookings",
+      bookingEmail: "bookings@example.com",
+      bookingPhone: "+44 28 0000 0000",
+    },
+    cookie: ownerCookie,
+  });
+  const memberAdded = await send(adminHost, `${artistAdmin}/lineup/create`, { form: { name: "A11y Member", role: "Drums", photo: mediaId, bio: "Plays drums.", current: "on" }, cookie: ownerCookie });
+  memberPath = (memberAdded.headers.location as string).split("?")[0].replace("/midnight-mango", "");
+  const quoteAdded = await send(adminHost, `${artistAdmin}/press/create`, { form: { outlet: "A11y Weekly", quote: "Very accessible.", link: "https://press.example/a11y", date: "1979-05-01" }, cookie: ownerCookie });
+  pressQuotePath = (quoteAdded.headers.location as string).split("?")[0].replace("/midnight-mango", "");
   previewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(preview.headers.location as string).pathname}`;
   // The Site's news Detail layout (created once; later runs reuse it) and its preview, filled with the newest post.
   await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "news" }, cookie: ownerCookie });
@@ -202,6 +227,10 @@ afterAll(async () => {
   if (releasePath) await send(adminHost, `/midnight-mango${releasePath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (galleryPath) await send(adminHost, `/midnight-mango${galleryPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (videoGalleryPath) await send(adminHost, `/midnight-mango${videoGalleryPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
+  // Put the shared Undertones profile back to empty: it is live, with no Draft to throw away.
+  await send(adminHost, `/midnight-mango/artists/${undertonesId}/profile/save`, { method: "POST", form: {}, cookie: ownerCookie });
+  if (memberPath) await send(adminHost, `/midnight-mango${memberPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
+  if (pressQuotePath) await send(adminHost, `/midnight-mango${pressQuotePath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (inviteeId) {
     await send(adminHost, `/midnight-mango/staff/${inviteeId}/remove`, { method: "POST", cookie: ownerCookie });
   }
@@ -264,6 +293,15 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Video gallery", () => `/midnight-mango${videoGalleryPath}?published=1`],
     ["Video gallery with refused videos", () => `/midnight-mango${videoGalleryPath}?error=video-invalid&field=videos`],
     ["Delete Video gallery", () => `/midnight-mango${videoGalleryPath}/delete`],
+    ["Artist profile", () => `/midnight-mango/artists/${undertonesId}/profile?saved=1`],
+    ["Line-up", () => `/midnight-mango/artists/${undertonesId}/lineup?reordered=1`],
+    ["Add a Line-up member", () => `/midnight-mango/artists/${undertonesId}/lineup/new`],
+    ["Line-up member", () => `/midnight-mango${memberPath}?saved=1`],
+    ["Delete Line-up member", () => `/midnight-mango${memberPath}/delete`],
+    ["Press quotes", () => `/midnight-mango/artists/${undertonesId}/press`],
+    ["Add a press quote", () => `/midnight-mango/artists/${undertonesId}/press/new`],
+    ["Press quote", () => `/midnight-mango${pressQuotePath}?saved=1`],
+    ["Delete press quote", () => `/midnight-mango${pressQuotePath}/delete`],
     ["Theme with an unreadable colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`],
     ["Theme with refused CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`],
   ])("admin screen: %s", async (_, path) => {
@@ -285,6 +323,10 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["a Release field", () => `/midnight-mango${releasePath}?error=release-link-invalid&field=smartLink`, () => "release-smartLink"],
     ["a Photo gallery field", () => `/midnight-mango${galleryPath}?error=gallery-date-invalid&field=date`, () => "gallery-date"],
     ["a Video gallery description", () => `/midnight-mango${videoGalleryPath}?error=description-too-long&field=description`, () => "video-gallery-description"],
+    ["a profile field", () => `/midnight-mango/artists/${undertonesId}/profile?error=booking-invalid&field=bookingEmail`, () => "profile-bookingEmail"],
+    ["hero images", () => `/midnight-mango/artists/${undertonesId}/profile?error=image-needs-alt&field=heroImages`, () => "profile-heroImages"],
+    ["a Line-up member field", () => `/midnight-mango${memberPath}?error=name-missing&field=name`, () => "member-name"],
+    ["a press quote field", () => `/midnight-mango${pressQuotePath}?error=press-link-invalid&field=link`, () => "press-link"],
     ["video links", () => `/midnight-mango${videoGalleryPath}?error=video-link-invalid&field=addLinks`, () => "video-gallery-addLinks"],
   ])("marks a refused %s as invalid, reads out why, and puts focus on it", async (_, path, fieldIdOf) => {
     const fieldId = fieldIdOf();
