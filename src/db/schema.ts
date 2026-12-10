@@ -250,6 +250,31 @@ export const themeVersions = pgTable(
 );
 
 /**
+ * A Theme a Workspace keeps for reuse (CONTEXT.md "Saved theme"): a copy of
+ * one Site's tokens and custom CSS. Applying it copies it into a Site's own
+ * Theme versions, so changing or deleting it never alters a Site.
+ */
+export const savedThemes = pgTable(
+  "saved_themes",
+  {
+    id: id(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** The design tokens; shape checked by src/themes/tokens.ts when applied. */
+    tokens: jsonb("tokens").notNull(),
+    customCss: text("custom_css").notNull().default(""),
+    /** The Site it was last saved from, for its list; kept if that Site goes. */
+    savedFromSiteId: uuid("saved_from_site_id").references(() => sites.id, { onDelete: "set null" }),
+    savedBy: uuid("saved_by").references(() => staff.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("saved_themes_workspace_name_unique").on(t.workspaceId, sql`lower(${t.name})`)],
+);
+
+/**
  * A Staff member's last custom CSS that failed its check, kept so the
  * editor can show it again with the problem instead of losing their work.
  * Never served; cleared when they next save successfully.
