@@ -143,6 +143,8 @@ export function themeCss(t: ThemeTokens) {
     ["--bc-color-surface", t.surface],
     ["--bc-color-text", t.text],
     ["--bc-color-heading", t.headingText],
+    // Headings take the heading colour only where it differs from the text; boxes in another colour (a main-colour section) set it back to theirs.
+    ...(t.headingText !== t.text ? [["--bc-heading-ink", t.headingText] as [string, string]] : []),
     ["--bc-color-muted-text", t.mutedText],
     ["--bc-color-primary", t.primary],
     ["--bc-color-on-primary", t.onPrimary],

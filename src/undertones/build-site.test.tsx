@@ -73,12 +73,14 @@ describe("building the Undertones Site's design", () => {
     expect(await visit(site, "/news")).toBe(html);
   });
 
-  it("keeps the announcement an Editor wrote when run again", async () => {
+  it("keeps the announcement an Editor wrote when run again, and stops while the frame has unpublished changes", async () => {
     const { owner, site, storage } = await givenUndertones();
     await buildUndertonesSite(db, owner, site.id, { storage });
     const { id: frame } = await openSiteFrame(db, owner, site.id);
     const bar = (await editablePage(db, owner, frame)).draft.components.find((c) => c.type === "announcement-bar")!;
     await updateComponent(db, owner, frame, bar.id, form({ message: "New album out now", linkLabel: "Read more →", link: "/news", dismissable: "on" }));
+    // Never puts someone's unfinished frame changes live.
+    await expect(buildUndertonesSite(db, owner, site.id, { storage })).rejects.toThrow(/unpublished changes/);
     await publishPage(db, owner, frame);
 
     expect((await buildUndertonesSite(db, owner, site.id, { storage })).changed).toEqual([]);

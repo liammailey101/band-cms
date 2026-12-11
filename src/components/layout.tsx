@@ -77,6 +77,7 @@ export const sectionComponent = defineComponent<SectionProps>({
 .c-section--primary {
   background: var(--bc-color-primary);
   color: var(--bc-color-on-primary);
+  --bc-heading-ink: currentColor;
 }
 .c-section--primary a {
   color: inherit;

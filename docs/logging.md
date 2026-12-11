@@ -142,6 +142,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `saved_theme.deleted` | `artistId`, `siteId` (the Site whose screen it was deleted from), `savedThemeId`, `staffId` |
 | `theme.custom_css_refused` | `artistId`, `siteId`, `reason` (`syntax`, `html`, `script`, `import`, `url`, `too-long`), `line` (or null) |
 | `theme.published` | `artistId`, `siteId`, `version` |
+| `undertones.site_built` | `artistId`, `siteId`, `changed` (how many of the images, profile logo, Theme and Site frame the run changed; 0 when already built) |
 | `fan.sign_in_link.requested` | `artistId`, `siteId`, `existing` (already a Fan), `optIn`. Never the email address or the link. |
 | `fan.joined`, `fan.signed_in` | `artistId`, `siteId`, `fanId` |
 | `fan.sign_in_link.throttled` | `artistId`, `siteId`: an address already had three working links, so no email was sent |

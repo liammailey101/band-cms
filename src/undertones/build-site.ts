@@ -33,7 +33,9 @@ import { UNDERTONES_CSS, UNDERTONES_FRAME, UNDERTONES_TOKENS } from "./site-desi
  * its images in the media library, the logo on the Artist profile, the
  * Theme and the Site frame. Everything goes through the admin's own
  * services, with their checks. Safe to run again: what already matches is
- * left alone, so a second run changes nothing.
+ * left alone, so a second run changes nothing. It defines the design: a run
+ * puts back the Theme and Site frame it builds (keeping only the
+ * announcement Editors write), and stops if the frame has unpublished changes.
  */
 
 export const ASSETS_DIR = path.join(process.cwd(), "src/undertones/assets");
@@ -126,6 +128,8 @@ function wantedFrame(current: FrameComponent[]): FrameComponent[] {
 async function ensureFrame(db: Db, actor: Actor, siteId: string) {
   const { id: pageId } = await openSiteFrame(db, actor, siteId);
   const current = await editablePage(db, actor, pageId);
+  // Publishing below would put someone's unfinished changes live with ours.
+  if (current.hasDraft && current.isPublished) throw new Error("The Site frame has unpublished changes: publish or discard them in the admin, then run this again.");
   const placed = placedComponents(current.draft);
   const wanted = wantedFrame(placed);
   // Stored settings keep no key order, so compare them as values.

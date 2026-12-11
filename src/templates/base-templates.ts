@@ -168,6 +168,7 @@ const PHOTO_HERO: BaseTemplate = {
   /* At least 75% black behind every line of text (WCAG 1.4.3 over any photo), fading out only above it. */
   background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.75) calc(100% - var(--bc-space-6)), rgb(0 0 0 / 0));
   color: #ffffff;
+  --bc-heading-ink: currentColor;
 }
 .c-artist-hero:not(:has(.c-artist-hero__image)) .c-artist-hero__text {
   position: static;

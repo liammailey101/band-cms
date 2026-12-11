@@ -25,7 +25,8 @@ Component CSS and custom CSS read the Theme only through these custom properties
 |---|---|
 | `--bc-color-background`, `--bc-color-surface` | Page and panel backgrounds |
 | `--bc-color-text`, `--bc-color-muted-text` | Text and quiet text |
-| `--bc-color-heading` | Headings (the text colour in Themes saved before it existed) |
+| `--bc-color-heading` | The heading colour (the text colour in Themes saved before it existed) |
+| `--bc-heading-ink` | What headings are coloured with: set only when the heading colour differs from the text. A box in another colour sets it to `currentColor` so its headings match its text |
 | `--bc-color-primary`, `--bc-color-on-primary` | Main colour and text on it |
 | `--bc-color-link` | Links and focus outlines |
 | `--bc-font-heading`, `--bc-font-body` | Font stacks |
@@ -75,6 +76,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-header__item` | Header: one link's list item |
 | `.c-header__item--shop` | Header: the shop link's list item |
 | `.c-header__item--search` | Header: the search link's list item |
+| `.c-header__link--search` | Header: the search link |
 | `.c-header__search-icon` | Header: the search link's magnifying glass |
 | `.c-header__search-label` | Header: the search link's word Search (read out only, on wide screens) |
 | `.c-header__nav--full-screen` | Header: the navigation when phones get a full-screen menu (its Menu button has [aria-expanded="true"] while open) |

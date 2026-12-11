@@ -71,8 +71,10 @@ describe("Theme CSS", () => {
     expect(css).toContain("--bc-space-6: 80px;");
     expect(css).toContain("--bc-radius: 4px;");
     expect(themeCss({ ...DEFAULT_TOKENS, headingText: "#000000", headingCase: "uppercase", contentWidth: 1152 })).toMatch(
-      /--bc-color-heading: #000000;[\s\S]*--bc-heading-case: uppercase;[\s\S]*--bc-content-width: 1152px;/,
+      /--bc-color-heading: #000000;\s*--bc-heading-ink: #000000;[\s\S]*--bc-heading-case: uppercase;[\s\S]*--bc-content-width: 1152px;/,
     );
+    // Same as the text: headings simply take the colour around them, as before.
+    expect(themeCss(DEFAULT_TOKENS)).not.toContain("--bc-heading-ink");
     expect(css).toContain(`--bc-font-heading: "Playfair Display", serif;`);
   });
 

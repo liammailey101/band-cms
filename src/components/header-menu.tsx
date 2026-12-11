@@ -82,6 +82,7 @@ export function HeaderMenu({ links, label, fullScreen = false }: { links: MenuLi
               aria-current={link.current ? "page" : undefined}
               target={link.newTab ? "_blank" : undefined}
               rel={link.newTab ? "noopener" : undefined}
+              onClick={() => setOpen(false)}
             >
               {link.search ? (
                 <>

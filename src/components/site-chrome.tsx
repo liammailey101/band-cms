@@ -214,6 +214,7 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
     { selector: ".c-header__item", description: "Header: one link's list item" },
     { selector: ".c-header__item--shop", description: "Header: the shop link's list item" },
     { selector: ".c-header__item--search", description: "Header: the search link's list item" },
+    { selector: ".c-header__link--search", description: "Header: the search link" },
     { selector: ".c-header__search-icon", description: "Header: the search link's magnifying glass" },
     { selector: ".c-header__search-label", description: "Header: the search link's word Search (read out only, on wide screens)" },
     { selector: ".c-header__nav--full-screen", description: 'Header: the navigation when phones get a full-screen menu (its Menu button has [aria-expanded="true"] while open)' },
@@ -506,6 +507,7 @@ export const announcementBarComponent = defineComponent<AnnouncementProps>({
   padding: var(--bc-space-1) var(--bc-space-3);
   background: var(--bc-color-primary);
   color: var(--bc-color-on-primary);
+  --bc-heading-ink: currentColor;
   text-align: center;
 }
 .c-announcement-bar__link {

@@ -139,6 +139,7 @@ export const membershipCardComponent = defineComponent<CardProps, CardData>({
   border-radius: var(--bc-radius);
   background: var(--bc-color-primary);
   color: var(--bc-color-on-primary);
+  --bc-heading-ink: currentColor;
 }
 .c-membership-card__artist {
   font-family: var(--bc-font-heading);

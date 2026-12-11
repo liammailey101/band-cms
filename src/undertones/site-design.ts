@@ -233,6 +233,7 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 .c-section + .c-section .c-section__inner { border-top: 1px solid rgb(212 212 208 / 0.15); padding-top: 48px; }
 .c-section__heading {
   display: inline-block;
+  justify-self: start;
   margin-bottom: 24px;
   padding-bottom: 4px;
   border-bottom: 4px solid rgb(163 163 160 / 0.6);
