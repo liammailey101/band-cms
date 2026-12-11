@@ -19,6 +19,7 @@ function snapshot(over: Partial<UndertonesSnapshot> = {}): UndertonesSnapshot {
     looseVideos: [],
     socialLinks: [],
     pressPhotoIds: [],
+    songs: [],
     unread: { members: 0, memories: null, creditUrls: 0, presales: 0, liveReviews: 0, photoAlbums: 0, pressKitFiles: 0, legalPages: 0 },
     ...over,
   };
@@ -218,7 +219,29 @@ describe("planning the Undertones migration", () => {
       },
     });
     expect(plan.notCarried).toContainEqual(expect.stringContaining("Napster"));
-    expect(plan.notCarried).toContainEqual(expect.stringContaining("song pages"));
+  });
+
+  it("makes Songs of the old song pages, at the same address, live, with lyrics only where the old site published them", () => {
+    const song = { title: "Teenage Kicks", lyricsPlain: "Are teenage dreams\nso hard to beat?", lyrics: null, publishLyrics: true, writers: "John O'Neill", about: "Written in 1977." };
+    const plan = planMigration(
+      ARTIST,
+      snapshot({
+        songs: [
+          { ...song, id: 7, slug: "teenage-kicks", createdAt: "2026-12-01T10:00:00.000Z" },
+          { ...song, id: 8, title: "Jimmy Jimmy", slug: "jimmy-jimmy", publishLyrics: false, writers: null, about: null, createdAt: "2026-12-02T10:00:00.000Z" },
+        ],
+      }),
+    );
+    expect(plan.songs).toEqual([
+      {
+        id: migrationId(ARTIST, "songs", 7),
+        sourceId: 7,
+        publishedAt: new Date("2026-12-01T10:00:00.000Z"),
+        input: { title: "Teenage Kicks", slug: "teenage-kicks", writers: "John O'Neill", notes: "Written in 1977.", lyrics: "Are teenage dreams\nso hard to beat?" },
+      },
+      { id: migrationId(ARTIST, "songs", 8), sourceId: 8, publishedAt: new Date("2026-12-02T10:00:00.000Z"), input: { title: "Jimmy Jimmy", slug: "jimmy-jimmy", writers: "", notes: "", lyrics: "" } },
+    ]);
+    expect(plan.notCarried).not.toContainEqual(expect.stringContaining("song"));
   });
 
   it("makes Photo galleries of albums, with each photo's caption and credit, dated from the title where it has one", () => {

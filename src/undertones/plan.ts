@@ -5,10 +5,11 @@ import type { GigDraftInput } from "../content/gigs";
 import type { NewsDraftInput } from "../content/news";
 import type { PhotoGalleryDraftInput } from "../content/photo-galleries";
 import type { ReleaseDraftInput } from "../content/releases";
+import type { SongDraftInput } from "../content/songs";
 import type { VideoGalleryDraftInput } from "../content/video-galleries";
 import { parseVideoLink } from "../content/video-links";
 import { blocksFromLexical, canWriteLink, linksIn, textFromLexical } from "./lexical";
-import type { SourceVideo, SourceVideoSection, UndertonesSnapshot } from "./source";
+import type { SourceSong, SourceVideo, SourceVideoSection, UndertonesSnapshot } from "./source";
 
 /**
  * The Undertones migration worked out before anything is written: each old
@@ -19,7 +20,7 @@ import type { SourceVideo, SourceVideoSection, UndertonesSnapshot } from "./sour
  */
 
 /** The kinds of item the migration adds, each by its old id. */
-export const ITEM_KINDS = ["media", "news", "gigs", "releases", "photoGalleries", "videoGalleries"] as const;
+export const ITEM_KINDS = ["media", "news", "gigs", "releases", "songs", "photoGalleries", "videoGalleries"] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
 /** The old id given to the gallery made for videos in no section, which has no old id of its own. */
@@ -32,6 +33,9 @@ export type Planned<Input> = { id: string; sourceId: number; publishedAt: Date |
  * give its own Detail layout and address (#80): /tour-dates/reviews/... and
  * /rocking-humdingers-club/... on the rebuilt Undertones Site.
  */
+/** A song's lyrics where the old site published them, else none. */
+const publishedLyrics = (song: SourceSong) => (song.publishLyrics ? song.lyricsPlain?.trim() || textFromLexical(song.lyrics) : "");
+
 const SECTION_TAGS: Record<string, string> = { "live-reviews": "live review", "rocking-humdingers-club": "club" };
 
 /** A News post, with its body as a run from before Band CMS had links wrote it: its links' words only. */
@@ -43,6 +47,7 @@ export type MigrationPlan = {
   news: PlannedNews[];
   gigs: Planned<GigDraftInput>[];
   releases: Planned<ReleaseDraftInput>[];
+  songs: Planned<SongDraftInput>[];
   photoGalleries: Planned<PhotoGalleryDraftInput>[];
   videoGalleries: Planned<VideoGalleryDraftInput>[];
   profile: { socialLinks: string[]; pressPhotos: string[] };
@@ -169,7 +174,6 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
   const noted = source.shows.filter((s) => s.notes?.trim()).length;
   if (noted) notCarried.push(`Notes ("About the show") on ${plural(noted, "Gig")}: Gigs have no notes, and the old site never showed them.`);
 
-  const songs = new Map<string, { writers: string | null; about: string | null }>();
   const releases = source.releases.map((r) => {
     refusedLinks(r.story, `the story of the Release "${r.title}"`);
     const streamingLinks: Partial<Record<StreamingService, string>> = {};
@@ -183,9 +187,7 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
     else if (r.player && !playerService) notCarried.push(`The player link on the Release "${r.title}" (${r.player}).`);
 
     const tracks = r.tracks.map((t) => {
-      if (t.song) songs.set(t.song.title, { writers: t.song.writers, about: t.song.about });
-      const lyrics = t.song?.publishLyrics ? t.song.lyricsPlain?.trim() || textFromLexical(t.song.lyrics) : "";
-      return { title: (t.title?.trim() || t.song?.title) ?? "", length: "", lyrics };
+      return { title: (t.title?.trim() || t.song?.title) ?? "", length: "", lyrics: t.song ? publishedLyrics(t.song) : "" };
     });
     if (!r.releaseDate) notCarried.push(`A release date for "${r.title}": none was given, so the day it was added is used.`);
     return {
@@ -210,8 +212,14 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
       },
     };
   });
-  const described = [...songs.values()].filter((s) => s.writers?.trim() || s.about?.trim()).length;
-  if (described) notCarried.push(`The old site's song pages (/music/songs/...): writers and "about" text for ${plural(described, "song")}. Lyrics are kept on each Release's tracks.`);
+
+  // Live from the day they were added: the old site had no drafts of songs. A Release's tracks link to the Song of the same title.
+  const songs = source.songs.map((s) => ({
+    id: id("songs", s.id),
+    sourceId: s.id,
+    publishedAt: new Date(s.createdAt),
+    input: { title: s.title, slug: s.slug, writers: s.writers?.trim() ?? "", notes: s.about?.trim() ?? "", lyrics: publishedLyrics(s) },
+  }));
 
   const photoGalleries = source.albums.map((a) => ({
     id: id("photoGalleries", a.id),
@@ -276,6 +284,7 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
     news,
     gigs,
     releases,
+    songs,
     photoGalleries,
     videoGalleries,
     profile: { socialLinks: source.socialLinks.map((l) => l.url), pressPhotos: source.pressPhotoIds.map((p) => id("media", p)) },

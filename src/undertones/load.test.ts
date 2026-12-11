@@ -6,7 +6,7 @@ import sharp from "sharp";
 import { eq } from "drizzle-orm";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenWorkspace } from "../../tests/fixtures";
-import { artistProfiles, gigs, media, newsPosts, photoGalleries, releases, videoGalleries } from "../db/schema";
+import { artistProfiles, gigs, media, newsPosts, photoGalleries, releases, songs, videoGalleries } from "../db/schema";
 import { diskStorage, mediaKeys, type MediaStorage } from "../media/storage";
 import { setLogSink } from "../observability/log";
 import { loadMigration } from "./load";
@@ -72,6 +72,7 @@ function undertones(): UndertonesSnapshot {
     looseVideos: [],
     socialLinks: [{ platform: "Instagram", url: "https://www.instagram.com/theundertones.official" }],
     pressPhotoIds: [1],
+    songs: [{ id: 7, title: "Teenage Kicks", slug: "teenage-kicks", lyricsPlain: "Are teenage dreams so hard to beat?", lyrics: null, publishLyrics: true, writers: "John O'Neill", about: "Written in 1977.", createdAt: "2026-12-01T10:00:00.000Z" }],
     unread: { members: 0, memories: null, creditUrls: 0, presales: 0, liveReviews: 0, photoAlbums: 0, pressKitFiles: 0, legalPages: 0 },
   };
 }
@@ -117,7 +118,11 @@ describe("loading the Undertones into Band CMS", () => {
     const [profile] = await db.select().from(artistProfiles).where(eq(artistProfiles.artistId, artist.id));
     expect(profile).toMatchObject({ socialLinks: [{ label: "Instagram", url: "https://www.instagram.com/theundertones.official" }], pressPhotos: [stage] });
 
-    expect(result.added).toMatchObject({ media: 2, news: 2, gigs: 1, releases: 1, photoGalleries: 1, videoGalleries: 1, profile: 1 });
+    const [song] = await db.select().from(songs).where(eq(songs.artistId, artist.id));
+    expect(song).toMatchObject({ slug: "teenage-kicks", writers: "John O'Neill", notes: [{ type: "paragraph", text: "Written in 1977." }], lyrics: "Are teenage dreams so hard to beat?", draft: null });
+    expect(song.publishedAt).toEqual(new Date("2026-12-01T10:00:00.000Z"));
+
+    expect(result.added).toMatchObject({ media: 2, news: 2, gigs: 1, releases: 1, songs: 1, photoGalleries: 1, videoGalleries: 1, profile: 1 });
   });
 
   it("lists what it could not carry, and carries the rest", async () => {
@@ -138,7 +143,7 @@ describe("loading the Undertones into Band CMS", () => {
     const again = await loadMigration(db, artist.id, plan, { storage, readMediaFile });
 
     expect(again.added).toMatchObject({ media: 0, news: 0, gigs: 0, releases: 0, photoGalleries: 0, videoGalleries: 0, profile: 0 });
-    expect(again.alreadyThere).toMatchObject({ media: 2, news: 2, gigs: 1, releases: 1, photoGalleries: 1, videoGalleries: 1, profile: 1 });
+    expect(again.alreadyThere).toMatchObject({ media: 2, news: 2, gigs: 1, releases: 1, songs: 1, photoGalleries: 1, videoGalleries: 1, profile: 1 });
     expect(await db.select().from(gigs).where(eq(gigs.artistId, artist.id))).toEqual([expect.objectContaining({ venue: "Edited by hand" })]);
     expect(await db.select().from(newsPosts).where(eq(newsPosts.artistId, artist.id))).toHaveLength(2);
   });

@@ -54,6 +54,9 @@ export type SourceSong = {
   about: string | null;
 };
 
+/** A song with its own page on the old site, /music/songs/{slug}. */
+export type SourceSongPage = SourceSong & { id: number; slug: string; createdAt: string };
+
 export type SourceRelease = {
   id: number;
   title: string;
@@ -110,6 +113,7 @@ export type UndertonesSnapshot = {
   looseVideos: SourceVideo[];
   socialLinks: { platform: string; url: string }[];
   pressPhotoIds: number[];
+  songs: SourceSongPage[];
   /** How much the old site holds that the migration reads no further, for the report. */
   unread: UnreadCounts;
 };
@@ -151,6 +155,12 @@ export async function readUndertones(client: ClientBase): Promise<UndertonesSnap
         `select id, date, venue, city, country, slug, ticket_url as "ticketUrl", show_status::text as "showStatus", support, notes, status::text as status, created_at as "createdAt" from tour_dates order by date, id`,
       )
     ).map((s) => ({ ...s, date: iso(s.date), createdAt: iso(s.createdAt)! }));
+
+    const songs = (
+      await rows<SourceSongPage & { createdAt: Date }>(
+        `select id, title, slug, lyrics_plain as "lyricsPlain", lyrics, publish_lyrics as "publishLyrics", writers, about, created_at as "createdAt" from songs order by title, id`,
+      )
+    ).map((s) => ({ ...s, createdAt: iso(s.createdAt)! }));
 
     const links = await rows<{ parent: number; label: string; url: string }>(`select _parent_id as parent, label, url from releases_streaming_links order by _parent_id, _order`);
     const tracks = await rows<{ parent: number; title: string | null; song: SourceSong | null }>(
@@ -209,7 +219,7 @@ export async function readUndertones(client: ClientBase): Promise<UndertonesSnap
       legalPages: await count(`select count(*) as n from legal_pages where privacy is not null or terms is not null`),
     };
 
-    return { media, articles, shows, releases, albums, videoSections, looseVideos: videos.filter((v) => !inSection.has(v.id)), socialLinks, pressPhotoIds, unread };
+    return { media, articles, shows, releases, albums, videoSections, looseVideos: videos.filter((v) => !inSection.has(v.id)), socialLinks, pressPhotoIds, songs, unread };
   } finally {
     await client.query("ROLLBACK");
   }

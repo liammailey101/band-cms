@@ -11,10 +11,11 @@ import { newsFieldsFromInput } from "../content/news";
 import { galleryFieldsFromInput } from "../content/photo-galleries";
 import { releaseFieldsFromInput } from "../content/releases";
 import { richTextFromInput } from "../content/rich-text-input";
+import { songFieldsFromInput } from "../content/songs";
 import { videoGalleryFieldsFromInput } from "../content/video-galleries";
 import type { Db } from "../db/client";
 import { isUniqueViolation } from "../db/errors";
-import { artistProfiles, gigs, media, newsPosts, photoGalleries, releases, videoGalleries } from "../db/schema";
+import { artistProfiles, gigs, media, newsPosts, photoGalleries, releases, songs, videoGalleries } from "../db/schema";
 import { storeImageVariants } from "../media/image-variants";
 import { inspectUpload } from "../media/inspect";
 import { cleanFilename, loadArtistMedia, MEDIA_SIZE_LIMITS, needsAltText, titleFromFilename } from "../media/media";
@@ -113,6 +114,7 @@ export async function loadMigration(db: Db, artistId: string, plan: MigrationPla
   }
   await content("gigs", gigs, plan.gigs, gigFieldsFromInput);
   await content("releases", releases, plan.releases, (input) => releaseFieldsFromInput(db, artistId, input));
+  await content("songs", songs, plan.songs, songFieldsFromInput);
   await content("photoGalleries", photoGalleries, plan.photoGalleries, (input) => galleryFieldsFromInput(db, artistId, input));
   await content("videoGalleries", videoGalleries, plan.videoGalleries, (input) => videoGalleryFieldsFromInput(db, artistId, input));
 
