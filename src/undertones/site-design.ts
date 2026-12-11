@@ -290,9 +290,101 @@ function videos(images: { banner: string }): PageSpec {
   };
 }
 
+/** Where the club's Pages are, and where Fans join or sign in (by an emailed link: the old club's passwords are gone). */
+const CLUB = "/rocking-humdingers-club";
+const CLUB_NAME = "Rocking Humdingers Club";
+const CLUB_JOIN = `${CLUB}/join`;
+const CLUB_ACCOUNT = `${CLUB}/account`;
+
+/**
+ * The Rocking Humdingers Club (#92): join and log-in links (Your membership
+ * once signed in), then the club's own articles, 10 a page in place at
+ * ?page=N#articles. The club's own words go in the Rich text Component above
+ * the links, empty (and so not shown) until Editors copy them across: the old
+ * site kept them in its database.
+ */
+function club(images: { banner: string }): PageSpec {
+  return {
+    path: CLUB,
+    title: CLUB_NAME,
+    components: [
+      banner(images.banner, CLUB_NAME),
+      BREADCRUMBS,
+      { type: "rich-text", props: { blocks: [] } },
+      {
+        type: "call-to-action",
+        props: {
+          heading: "",
+          text: "",
+          label: "Join the club — it's free",
+          link: CLUB_JOIN,
+          secondLabel: "Members: log in",
+          secondLink: CLUB_JOIN,
+          signedInText: "You're signed in to the club —",
+          signedInLabel: "Your membership",
+          signedInLink: CLUB_ACCOUNT,
+          frame: "none",
+        },
+      },
+      {
+        type: "news-list",
+        props: {
+          heading: "Club member articles",
+          pageSize: 10,
+          tag: "club",
+          layout: "rows",
+          leadingPosts: 5,
+          showAuthor: true,
+          bylineFirst: true,
+          pageParam: "page",
+          anchor: "articles",
+          showSummary: true,
+          noun: "articles",
+          hideWhenEmpty: true,
+        },
+      },
+    ],
+  };
+}
+
+/** Joining or signing in to the club: one form, as Fans get an emailed link either way. */
+function clubJoin(images: { banner: string }): PageSpec {
+  return {
+    path: CLUB_JOIN,
+    title: "Join the club",
+    components: [
+      banner(images.banner, CLUB_NAME),
+      BREADCRUMBS,
+      {
+        type: "fan-club",
+        props: {
+          heading: "Join the club or log in",
+          intro: "It's free to join, and members get presale codes for shows. Enter your email address and we'll send you a link to join, or to log in if you're already a member.",
+          optInLabel: "Email me Undertones news and announcements",
+        },
+      },
+    ],
+  };
+}
+
+/** A Fan's own page: their membership card, presale codes, inviting a friend, and signing out. */
+function clubAccount(images: { banner: string }): PageSpec {
+  return {
+    path: CLUB_ACCOUNT,
+    title: "Your membership",
+    components: [
+      banner(images.banner, CLUB_NAME),
+      BREADCRUMBS,
+      { type: "membership-card", props: { heading: "Your membership card", signInPage: CLUB_JOIN } },
+      { type: "presale-codes", props: { heading: "Presale codes", signInPage: CLUB_JOIN } },
+      { type: "fan-invite", props: { heading: "Invite a friend", signInPage: CLUB_JOIN } },
+    ],
+  };
+}
+
 /** The inner Pages the build makes, in build order. */
 export function undertonesPages(images: { banner: string }): PageSpec[] {
-  return [news(images), tourDates(images), music(images), songs(images), photos(images), videos(images)];
+  return [news(images), tourDates(images), music(images), songs(images), photos(images), videos(images), club(images), clubJoin(images), clubAccount(images)];
 }
 
 /** An article (news post, live review, club article): byline above the title, the cover, the words, then Back. */
@@ -359,6 +451,7 @@ export function undertonesLayouts(images: { banner: string }): LayoutSpec[] {
   return [
     { contentType: "news", pattern: "/news/{slug}", title: "News post", components: article(images, "News") },
     { contentType: "news", tag: "live review", pattern: "/tour-dates/reviews/{slug}", title: "Live review", components: article(images, "Tour dates") },
+    { contentType: "news", tag: "club", pattern: `${CLUB}/{slug}`, title: "Club article", components: article(images, CLUB_NAME) },
     { contentType: "release", pattern: "/music/{slug}", title: "Release", components: release(images) },
     { contentType: "song", pattern: "/music/songs/{slug}", title: "Song", components: song(images) },
     { contentType: "photo-gallery", pattern: "/photos/{slug}", title: "Photo gallery", components: photoGallery(images) },
@@ -383,6 +476,9 @@ export const UNDERTONES_REDIRECTS = `# The old site's redirects
 /tour-dates/{slug} | /tour-dates
 /articles/{slug} | news
 /video-thumbnail/{id} | /_video-thumbnail/{id}
+# The old club's account pages: Fans join and log in by an emailed link now
+${["login", "forgot-password", "reset-password", "verify"].map((old) => `${CLUB}/${old} | ${CLUB_JOIN}`).join("\n")}
+${CLUB}/account/* | ${CLUB_ACCOUNT}
 # The Squarespace site's pages
 /home | /
 /test-2 | /

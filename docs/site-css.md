@@ -132,6 +132,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-call-to-action__text` | Call to action: its words |
 | `.c-call-to-action__action` | Call to action: the paragraph holding the button |
 | `.c-call-to-action__button` | Call to action: the button |
+| `.c-call-to-action__second` | Call to action: the second link, beside the button |
 | `.c-button` | Button: the paragraph holding it |
 | `.c-button--start, .c-button--center` | Button: where it sits |
 | `.c-button__link` | Button: the button itself |
