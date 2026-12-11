@@ -53,6 +53,8 @@ describe("pickVideos", () => {
   it("shows picked videos in their order, skipping links to videos in no published gallery", () => {
     const picks = "https://youtu.be/ddddddddddd\nhttps://www.youtube.com/watch?v=zzzzzzzzzzz\n\nhttps://www.youtube.com/watch?v=bbbbbbbbbbb";
     expect(pickVideos(videos, picks, 3).map((v) => v.ref)).toEqual(["ddddddddddd", "bbbbbbbbbbb"]);
+    // However many are picked: the count is for the newest.
+    expect(pickVideos(videos, "youtu.be/aaaaaaaaaaa\nyoutu.be/bbbbbbbbbbb\nyoutu.be/ccccccccccc", 1)).toHaveLength(3);
   });
 
   it("falls back to the newest when no pick is found", () => {

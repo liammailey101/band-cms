@@ -6,8 +6,8 @@ export type PlayableVideo = { title: string; service: string; /** The player's a
 
 type Props = {
   videos: PlayableVideo[];
-  /** Shown in place of the player until the visitor allows cookies; null once they have. */
-  consentBox: ReactNode | null;
+  /** One per video, shown in place of its player until the visitor allows cookies; null once they have. */
+  consentBoxes: ReactNode[] | null;
   /** The videos as the server rendered them: poster links (`data-video="<n>"`) to each video's own page. */
   children: ReactNode;
 };
@@ -20,7 +20,7 @@ type Props = {
  * video), and focus returns to the poster. Until the visitor allows cookies
  * the dialog holds the cookie choice instead of the player.
  */
-export function VideoPicksPlayer({ videos, consentBox, children }: Props) {
+export function VideoPicksPlayer({ videos, consentBoxes, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [index, setIndex] = useState<number | null>(null);
 
@@ -43,7 +43,7 @@ export function VideoPicksPlayer({ videos, consentBox, children }: Props) {
       <dialog ref={dialog} className="c-video-picks__dialog" aria-label={video?.title ?? "Video"} onClick={closeOnBackdrop} onClose={() => setIndex(null)}>
         {video ? (
           <div className="c-video-picks__dialog-body">
-            {consentBox ?? (
+            {consentBoxes?.[index!] ?? (
               <div className="c-video-picks__frame">
                 <iframe
                   className="c-video-picks__player"

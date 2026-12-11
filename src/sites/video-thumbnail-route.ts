@@ -2,7 +2,7 @@ import { getDb, type Db } from "../db/client";
 import { isLiveYouTubeVideo } from "../content/video-picks";
 import { isVideoRef } from "../content/video-links";
 import { youtubeThumbnail, type Fetcher } from "../media/video-thumbnail";
-import { log } from "../observability/log";
+import { describeError, log } from "../observability/log";
 import { platformDomain } from "../routing/platform-domain";
 import { resolveSiteByHost } from "./resolve-site";
 
@@ -25,7 +25,7 @@ export async function videoThumbnailResponse(request: Request, id: string, deps:
   try {
     bytes = await youtubeThumbnail(id, deps.fetcher);
   } catch (error) {
-    log.warn("site.video_thumbnail.fetch_failed", { siteId: site.id, videoId: id, error: error instanceof Error ? error.message : String(error) });
+    log.warn("site.video_thumbnail.fetch_failed", { siteId: site.id, videoId: id, error: describeError(error) });
     return blankPoster("public, max-age=300");
   }
   if (!bytes) {

@@ -37,11 +37,6 @@ type Props = z.infer<typeof schema>;
 type ShownVideo = PickableVideo & { service: string; watch: string; embed: string; poster: string | null };
 type Data = { videos: ShownVideo[]; consent: PlayerConsentData };
 
-/** The video's player, set to start at once: the visitor has just chosen to play it. */
-function autoplay(embed: string) {
-  return `${embed}&autoplay=1`;
-}
-
 export function VideoPicks({ heading, showDates, showDescriptions, moreLink, moreLabel, data }: Props & { data: Data }) {
   if (data.videos.length === 0) return null;
   const Title = heading ? ("h3" as const) : ("h2" as const);
@@ -59,11 +54,13 @@ export function VideoPicks({ heading, showDates, showDescriptions, moreLink, mor
         </div>
       ) : null}
       <VideoPicksPlayer
-        videos={data.videos.map((video) => ({ title: video.title, service: video.service, embed: autoplay(video.embed) }))}
-        consentBox={
-          data.consent.allowed ? null : (
-            <PlayerConsent block="c-video-picks" service={[...new Set(data.videos.map((v) => v.service))].join(" or ")} title="the video" returnPath={data.consent.returnPath} />
-          )
+        videos={data.videos.map((video) => ({ title: video.title, service: video.service, embed: video.embed }))}
+        consentBoxes={
+          data.consent.allowed
+            ? null
+            : data.videos.map((video) => (
+                <PlayerConsent key={`${video.source}:${video.ref}`} block="c-video-picks" service={video.service} title={video.title} returnPath={data.consent.returnPath} />
+              ))
         }
       >
         <ul className="c-video-picks__items">
@@ -105,9 +102,9 @@ export const videoPicksComponent = defineComponent<Props, Data>({
       name: "picks",
       label: "Picked videos",
       kind: "textarea",
-      hint: `Optional. Up to ${MAX_PICKS} YouTube or Vimeo links, one a line, in the order to show them. Each must be in a published Video gallery. With none, the newest videos show.`,
+      hint: `Optional. Up to ${MAX_PICKS} YouTube or Vimeo links, one a line, in the order to show them; all of them show. Each must be in a published Video gallery. With none, the newest videos show.`,
     },
-    { name: "count", label: "How many videos", kind: "number", hint: `From 1 to ${MAX_PICKS}.` },
+    { name: "count", label: "How many of the newest videos", kind: "number", hint: `From 1 to ${MAX_PICKS}. Shown when no videos are picked.` },
     { name: "showDates", label: "Show dates", kind: "checkbox", hint: "Of videos given one." },
     { name: "showDescriptions", label: "Show descriptions", kind: "checkbox" },
     { name: "moreLink", label: "Link to all videos", kind: "text", hint: "Optional: the videos Page's address, such as /videos." },
@@ -120,7 +117,7 @@ export const videoPicksComponent = defineComponent<Props, Data>({
         ...video,
         service: EMBED_SOURCE_NAMES[video.source],
         watch: watchUrl(video),
-        embed: embedUrl(video),
+        embed: embedUrl(video, { autoplay: true }),
         poster: video.source === "youtube" ? videoThumbnailUrl(video.ref) : null,
       })),
       consent: playerConsent(context),
@@ -192,10 +189,15 @@ export const videoPicksComponent = defineComponent<Props, Data>({
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.3s ease;
 }
-.c-video-picks__poster:hover .c-video-picks__image {
-  transform: scale(1.03);
+@media (prefers-reduced-motion: no-preference) {
+  .c-video-picks__image {
+    transition: transform 0.3s ease;
+  }
+  .c-video-picks__poster:hover .c-video-picks__image,
+  .c-video-picks__poster:focus-visible .c-video-picks__image {
+    transform: scale(1.03);
+  }
 }
 .c-video-picks__play {
   position: relative;
@@ -235,7 +237,7 @@ export const videoPicksComponent = defineComponent<Props, Data>({
   color: var(--bc-color-text);
 }
 .c-video-picks__dialog::backdrop {
-  background: rgb(0 0 0 / 0.85);
+  background: color-mix(in srgb, var(--bc-color-background) 90%, transparent);
 }
 .c-video-picks__dialog-body {
   display: grid;

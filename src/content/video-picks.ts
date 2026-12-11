@@ -52,13 +52,13 @@ export async function liveGalleryVideos(db: Reader, artistId: string): Promise<P
 const key = (video: EmbeddedVideo | GalleryVideo) => `${video.source}:${video.ref}`;
 
 /**
- * The videos to show: the picked links in their order (links naming no
+ * The videos to show: every picked link in its order (links naming no
  * video in a published gallery are skipped), else the newest `count`.
  */
 export function pickVideos(videos: readonly PickableVideo[], picks: string, count: number): PickableVideo[] {
   const byKey = new Map(videos.map((video) => [key(video), video]));
   const picked = pickLinks(picks).flatMap((link) => byKey.get(key(link)) ?? []);
-  return (picked.length > 0 ? picked : videos).slice(0, count);
+  return picked.length > 0 ? picked : videos.slice(0, count);
 }
 
 /** The videos a "Picked videos" setting names, one link a line; blank lines ignored, a video named twice kept once. */
