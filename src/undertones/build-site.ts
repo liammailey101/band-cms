@@ -27,7 +27,7 @@ import { settingsToForm } from "../components/settings";
 import { PAGE_CONTENT_TYPE } from "../components/page-tree";
 import { publishTheme, saveCustomCss, saveTheme, themeForDesign } from "../themes/themes";
 import { tokensToForm } from "../themes/tokens";
-import { UNDERTONES_CSS, UNDERTONES_FRAME, UNDERTONES_TOKENS, undertonesHome } from "./site-design";
+import { UNDERTONES_CSS, UNDERTONES_FRAME, UNDERTONES_TOKENS, undertonesHome, type ComponentSpec } from "./site-design";
 
 /**
  * Builds the Undertones Site's design (issues #85, #82) into a Band CMS
@@ -113,13 +113,11 @@ async function ensureTheme(db: Db, actor: Actor, siteId: string) {
   return true;
 }
 
-type PlacedSpec = { type: string; props: Record<string, unknown> };
-
 /** The announcement is the Editors' to write: a run keeps what the bar says now. */
 const EDITORS_ANNOUNCEMENT = ["message", "linkLabel", "link"] as const;
 
 /** Components as saving them makes them: settings not given take the Component's defaults, text is trimmed. */
-function asSaved(specs: PlacedSpec[]): PlacedSpec[] {
+function asSaved(specs: ComponentSpec[]): ComponentSpec[] {
   return specs.map(({ type, props }) => {
     if (type === PAGE_CONTENT_TYPE) return { type, props };
     const definition = componentRegistry.get(type)!;
@@ -128,7 +126,7 @@ function asSaved(specs: PlacedSpec[]): PlacedSpec[] {
 }
 
 /** The Site frame's Components, in order, keeping the announcement the frame has now. */
-function wantedFrame(current: PlacedSpec[]): PlacedSpec[] {
+function wantedFrame(current: ComponentSpec[]): ComponentSpec[] {
   const bar = current.find((c) => c.type === "announcement-bar");
   return asSaved(
     UNDERTONES_FRAME.map(({ type, props }) =>
@@ -154,20 +152,23 @@ async function ensureHome(db: Db, actor: Actor, siteId: string, images: Record<I
  * level), then publishes it; false when it already did. Stops if the Page
  * has unpublished changes, which publishing would put live with ours.
  */
-async function ensurePage(db: Db, actor: Actor, pageId: string, name: string, wanted: (current: PlacedSpec[]) => PlacedSpec[]) {
+async function ensurePage(db: Db, actor: Actor, pageId: string, name: string, wantedFor: (current: ComponentSpec[]) => ComponentSpec[]) {
   const current = await editablePage(db, actor, pageId);
   if (current.hasDraft && current.isPublished) throw new Error(`The ${name} has unpublished changes: publish or discard them in the admin, then run this again.`);
   const placed = placedComponents(current.draft);
-  const want = wanted(placed);
+  const wanted = wantedFor(placed);
   // Stored settings keep no key order, so compare them as values.
-  const same = placed.length === want.length && placed.every((c, i) => c.type === want[i].type && isDeepStrictEqual(c.props, want[i].props));
+  const same = placed.length === wanted.length && placed.every((c, i) => c.type === wanted[i].type && isDeepStrictEqual(c.props, wanted[i].props));
   if (same && current.isPublished && !current.hasDraft) return false;
   if (!same) {
     for (const c of current.draft.components) if (c.type !== PAGE_CONTENT_TYPE && !c.parent) await removeComponent(db, actor, pageId, c.id);
-    for (const [position, { type, props }] of want.entries()) {
+    for (const [position, { type, props }] of wanted.entries()) {
       const draft = (await editablePage(db, actor, pageId)).draft;
-      let id = draft.components.find((c) => c.type === PAGE_CONTENT_TYPE)?.id ?? "";
-      if (type !== PAGE_CONTENT_TYPE) {
+      let id: string;
+      if (type === PAGE_CONTENT_TYPE) {
+        // Only the Site frame has it, and it can't be added or removed: it is moved into place.
+        id = draft.components.find((c) => c.type === PAGE_CONTENT_TYPE)!.id;
+      } else {
         const before = new Set(draft.components.map((c) => c.id));
         await addComponent(db, actor, pageId, type);
         id = (await editablePage(db, actor, pageId)).draft.components.find((c) => !before.has(c.id))!.id;

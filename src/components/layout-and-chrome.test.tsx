@@ -4,12 +4,13 @@ import { playerConsent } from "./player-consent";
 import { describe, expect, it } from "vitest";
 import { parseEmbed } from "./embeds";
 import { Embed, Button, HeroBanner, heroBannerComponent } from "./media-blocks";
-
-const heroDefaults = { image: "", heading: "", headingLevel: "1", hideHeading: false, text: "", buttonLabel: "", buttonLink: "", height: "medium", effect: "none", fade: false, showSocial: false } as const;
 import type { MediaLookup } from "./media";
 import { PageView } from "./page-view";
 import { AnnouncementBar, announcementBarComponent, Footer, Header, headerComponent, SocialIconList } from "./site-chrome";
 import { linkTarget, parseLinkLines } from "./site-links";
+
+/** The Hero banner's own defaults, typed as its props. */
+const HERO_DEFAULTS = heroBannerComponent.defaults as Omit<Parameters<typeof HeroBanner>[0], "media">;
 
 const text = (t: string) => ({ type: "rich-text", props: { blocks: [{ type: "paragraph", text: t }] } });
 
@@ -214,7 +215,7 @@ describe("media Components", () => {
   it("lays a heading and button over a hero banner's picture", () => {
     const media: MediaLookup = () => ({ id: "p", kind: "image", src: "/m/w1200.webp", srcSet: "/m/w1200.webp 1200w", alt: "The band live", title: "Live", width: 1200, height: 800 }) as never;
     const html = renderToStaticMarkup(
-      <HeroBanner {...heroDefaults} image="p" heading="Teenage Kicks" text="Out now" buttonLabel="Listen" buttonLink="/releases" height="tall" media={media} />,
+      <HeroBanner {...HERO_DEFAULTS} image="p" heading="Teenage Kicks" text="Out now" buttonLabel="Listen" buttonLink="/releases" height="tall" media={media} />,
     );
     expect(html).toContain('alt="The band live"');
     expect(html).toContain('<h1 class="c-hero-banner__heading">Teenage Kicks</h1>');
@@ -227,7 +228,7 @@ describe("media Components", () => {
     const media: MediaLookup = () => ({ id: "p", kind: "image", src: "/m/w1031.webp", alt: "", title: "Hero", width: 1031, height: 218 }) as never;
     const html = renderToStaticMarkup(
       <HeroBanner
-        {...heroDefaults}
+        {...HERO_DEFAULTS}
         image="p"
         heading="The Undertones"
         hideHeading
@@ -238,24 +239,26 @@ describe("media Components", () => {
         data={[{ label: "Instagram", url: "https://instagram.com/theundertones" }]}
       />,
     );
-    expect(html).toContain('<section class="c-hero-banner c-hero-banner--photo c-hero-banner--fade" style="aspect-ratio:1031 / 218">');
+    expect(html).toContain('<section class="c-hero-banner c-hero-banner--photo c-hero-banner--fade">');
     expect(html).toContain('<h1 class="bc-visually-hidden">The Undertones</h1>');
     expect(html).not.toContain("c-hero-banner__panel");
     expect(html).toContain('<div class="c-hero-banner__fade" aria-hidden="true"></div>');
-    expect(html).toMatch(/<div class="c-hero-banner__social"><ul class="c-hero-banner__icons" aria-label="Follow us">[\s\S]*Instagram/);
+    expect(html).toContain('<div class="c-hero-banner__social"><ul class="c-hero-banner__icons" aria-label="Follow us">');
+    expect(html).toContain('target="_blank" rel="noopener"');
+    expect(html).toContain("Instagram (opens in a new tab)");
   });
 
   it("adds the VHS effect's decorative layers and colour fringe over the picture, with no script", () => {
     const media: MediaLookup = () => ({ id: "p", kind: "image", src: "/m/w1031.webp", alt: "", title: "Hero", width: 1031, height: 218 }) as never;
-    const html = renderToStaticMarkup(<HeroBanner {...heroDefaults} image="p" heading="" height="photo" effect="vhs" media={media} />);
-    const id = /--bc-vhs-fringe:url\(#(c-hero-banner-[0-9a-f]{8})-fringe\)/.exec(html)![1];
-    expect(html).toContain(`--bc-vhs-jolt:url(#${id}-jolt)`);
+    const html = renderToStaticMarkup(<HeroBanner {...HERO_DEFAULTS} image="p" heading="" height="photo" effect="vhs" media={media} />);
+    const id = /--c-hero-banner-fringe:url\(#([^)]+)-fringe\)/.exec(html)![1];
+    expect(html).toContain(`--c-hero-banner-jolt:url(#${id}-jolt)`);
     expect(html).toContain(`<filter id="${id}-fringe"`);
     expect(html).toContain('<div class="c-hero-banner__vhs" aria-hidden="true">');
-    expect(html.match(/class="c-hero-banner__tear /g)).toHaveLength(3);
+    expect(html.match(/class="c-hero-banner__tear /g)).toHaveLength(6);
     expect(html).not.toContain("<script");
     // A banner with no picture has nothing to put the effect on.
-    expect(renderToStaticMarkup(<HeroBanner {...heroDefaults} heading="Hi" effect="vhs" media={() => null} />)).not.toContain("c-hero-banner__vhs");
+    expect(renderToStaticMarkup(<HeroBanner {...HERO_DEFAULTS} heading="Hi" effect="vhs" media={() => null} />)).not.toContain("c-hero-banner__vhs");
   });
 
   it("reads hero banners saved before the newer settings as having none of them", () => {

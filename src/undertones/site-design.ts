@@ -24,6 +24,9 @@ export const UNDERTONES_TOKENS: ThemeTokens = {
   contentWidth: 1152,
 };
 
+/** One Component of a Page the build makes: its type and the settings it is given (the rest take the Component's defaults). */
+export type ComponentSpec = { type: string; props: Record<string, unknown> };
+
 const NAVIGATION = [
   "News | /news",
   "Tour dates | /tour-dates",
@@ -34,7 +37,7 @@ const NAVIGATION = [
 ].join("\n");
 
 /** The Site frame, top to bottom. "page-content" is where each Page's own Components go. */
-export const UNDERTONES_FRAME: { type: string; props: Record<string, unknown> }[] = [
+export const UNDERTONES_FRAME: ComponentSpec[] = [
   // The old site's bar had no message when it was migrated: it stays hidden until an Editor writes one.
   { type: "announcement-bar", props: { message: "", linkLabel: "Read more →", link: "", dismissable: true } },
   {
@@ -67,7 +70,7 @@ export const UNDERTONES_FRAME: { type: string; props: Record<string, unknown> }[
  * the VHS effect, the social icons down its right edge and a fade into the
  * Page, under a main heading only screen readers read.
  */
-export function undertonesHome(images: { homeHero: string }): { type: string; props: Record<string, unknown> }[] {
+export function undertonesHome(images: { homeHero: string }): ComponentSpec[] {
   return [
     {
       type: "hero-banner",
@@ -280,9 +283,8 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 .bc-pager a:hover { border-color: var(--bc-color-primary); color: var(--bc-color-primary); }
 .bc-pager a[aria-current="page"] { border-color: var(--bc-color-primary); background: var(--bc-color-primary); color: var(--bc-color-on-primary); }
 
-/* Home hero (#82): gold line above, black behind, social icons as on the old site */
-.c-hero-banner--photo { border-top: 1px solid var(--bc-color-primary); background: #000; }
-.c-hero-banner--photo .c-hero-banner__fade { background: linear-gradient(to top, #000 0%, rgb(0 0 0 / 0.4) 30%, transparent 60%); }
+/* Home hero (#82): gold line above (outside the picture, so none of it is hidden), social icons as on the old site */
+.c-hero-banner--photo { box-sizing: content-box; border-top: 1px solid var(--bc-color-primary); }
 .c-hero-banner__social { top: 12px; right: 24px; }
 @media (min-width: 64em) { .c-hero-banner__social { right: 40px; } }
 .c-hero-banner__icons { gap: 6px; }

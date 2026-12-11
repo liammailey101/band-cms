@@ -1,5 +1,4 @@
-import { randomUUID } from "node:crypto";
-import type { CSSProperties } from "react";
+import { useId, type CSSProperties } from "react";
 import { z } from "zod";
 import type { ArtistLink } from "../db/schema";
 import { PlayerConsent, playerConsent, playerConsentClassNames, playerConsentCss, type PlayerConsentData } from "./player-consent";
@@ -49,10 +48,13 @@ function NoiseLayer({ id, className, frequency }: { id: string; className: strin
   );
 }
 
-/** One colour fringe: red moved right and blue left by `shift` pixels, green in place. */
+/**
+ * One colour fringe: red moved right and blue left by `shift` (a share of
+ * the picture's width, so it looks the same at every screen size), green in place.
+ */
 function FringeFilter({ id, shift }: { id: string; shift: number }) {
   return (
-    <filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
+    <filter id={id} x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" colorInterpolationFilters="sRGB">
       <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red" />
       <feOffset in="red" dx={shift} result="redShifted" />
       <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="green" />
@@ -64,22 +66,26 @@ function FringeFilter({ id, shift }: { id: string; shift: number }) {
   );
 }
 
+/** How many strips of the picture tear sideways in a jolt. */
+const TEARS = 6;
+
 /**
  * The VHS effect's layers over the picture, all decorative and made of CSS
  * and SVG only (no script): tape snow that clears as it "tunes in", noise,
- * scanlines, and strips of the picture that tear sideways in an occasional
- * jolt. The colour fringe is an SVG filter the picture itself uses.
+ * scanlines, and strips of the picture that tear sideways in two jolts. The
+ * colour fringe is an SVG filter the picture itself uses. Everything that
+ * moves stops within 5 seconds (WCAG 2.2.2), leaving the fringe and scanlines.
  */
 function VhsLayers({ id, src }: { id: string; src: { src: string; srcSet?: string } }) {
   return (
     <div className="c-hero-banner__vhs" aria-hidden="true">
       <svg className="c-hero-banner__vhs-filters" width="0" height="0" focusable="false">
-        <FringeFilter id={`${id}-fringe`} shift={2} />
-        <FringeFilter id={`${id}-jolt`} shift={6} />
+        <FringeFilter id={`${id}-fringe`} shift={0.0013} />
+        <FringeFilter id={`${id}-jolt`} shift={0.0055} />
       </svg>
-      {[1, 2, 3].map((n) => (
+      {Array.from({ length: TEARS }, (_, i) => (
         // eslint-disable-next-line @next/next/no-img-element
-        <img key={n} className={`c-hero-banner__tear c-hero-banner__tear--${n}`} src={src.src} srcSet={src.srcSet} sizes="100vw" alt="" />
+        <img key={i} className={`c-hero-banner__tear c-hero-banner__tear--${i + 1}`} src={src.src} srcSet={src.srcSet} sizes="100vw" alt="" />
       ))}
       <div className="c-hero-banner__scanlines" />
       <NoiseLayer id={`${id}-noise`} className="c-hero-banner__noise" frequency={0.85} />
@@ -95,20 +101,19 @@ function VhsLayers({ id, src }: { id: string; src: { src: string; srcSet?: strin
  * right edge.
  */
 export function HeroBanner({ image, heading, headingLevel, hideHeading, text, buttonLabel, buttonLink, height, effect, fade, showSocial, media, data = [] }: HeroProps & { media: MediaLookup; data?: HeroData }) {
+  // Stable between renders, and unique on the Page, so two banners' filters stay apart.
+  const id = useId();
   const found = media(image);
   const picture = found?.kind === "image" ? found : null;
   const target = buttonLabel && buttonLink ? linkTarget(buttonLink) : null;
   if (!picture && !heading && !text) return null;
   const Heading = headingLevel === "1" ? "h1" : "h2";
-  const vhs = effect === "vhs" && picture;
-  // Rendered on the server only, so a fresh id keeps two banners' filters apart.
-  const id = vhs ? `c-hero-banner-${randomUUID().slice(0, 8)}` : "";
-  const photoShape = height === "photo" && picture?.width && picture.height ? { aspectRatio: `${picture.width} / ${picture.height}` } : {};
-  const classes = ["c-hero-banner", `c-hero-banner--${height}`, vhs ? "c-hero-banner--vhs" : "", fade ? "c-hero-banner--fade" : ""].filter(Boolean).join(" ");
-  const style = { ...photoShape, ...(vhs ? { "--bc-vhs-fringe": `url(#${id}-fringe)`, "--bc-vhs-jolt": `url(#${id}-jolt)` } : {}) } as CSSProperties;
-  const showsPanel = (heading && !hideHeading) || text || target;
+  const hasVhs = effect === "vhs" && picture !== null;
+  const shownHeading = hideHeading ? "" : heading;
+  const classes = ["c-hero-banner", `c-hero-banner--${height}`, hasVhs ? "c-hero-banner--vhs" : "", fade ? "c-hero-banner--fade" : ""].filter(Boolean).join(" ");
+  const filters = hasVhs ? ({ "--c-hero-banner-fringe": `url(#${id}-fringe)`, "--c-hero-banner-jolt": `url(#${id}-jolt)` } as CSSProperties) : undefined;
   return (
-    <section className={classes} style={style}>
+    <section className={classes} style={filters}>
       {picture ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -121,12 +126,12 @@ export function HeroBanner({ image, heading, headingLevel, hideHeading, text, bu
           height={picture.height ?? undefined}
         />
       ) : null}
-      {vhs ? <VhsLayers id={id} src={picture} /> : null}
+      {hasVhs ? <VhsLayers id={id} src={picture} /> : null}
       {fade ? <div className="c-hero-banner__fade" aria-hidden="true" /> : null}
       {heading && hideHeading ? <Heading className="bc-visually-hidden">{heading}</Heading> : null}
-      {showsPanel ? (
+      {shownHeading || text || target ? (
         <div className="c-hero-banner__panel">
-          {heading && !hideHeading ? <Heading className="c-hero-banner__heading">{heading}</Heading> : null}
+          {shownHeading ? <Heading className="c-hero-banner__heading">{shownHeading}</Heading> : null}
           {text ? <p className="c-hero-banner__text">{text}</p> : null}
           {target ? (
             <a href={target.href} className="bc-button c-hero-banner__button">
@@ -137,7 +142,7 @@ export function HeroBanner({ image, heading, headingLevel, hideHeading, text, bu
       ) : null}
       {showSocial && data.length > 0 ? (
         <div className="c-hero-banner__social">
-          <SocialIconList links={data} label="Follow us" block="c-hero-banner__icons" />
+          <SocialIconList links={data} label="Follow us" block="c-hero-banner__icons" newTab />
         </div>
       ) : null}
     </section>
@@ -184,14 +189,14 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
       kind: "select",
       options: [
         { value: "none", label: "None" },
-        { value: "vhs", label: "VHS tape: tunes in, then scanlines, noise, a colour fringe and an occasional jolt" },
+        { value: "vhs", label: "VHS tape: tunes in with snow, jolts twice, then settles with scanlines and a colour fringe" },
       ],
-      hint: "Visitors who ask their device for less motion see the picture still.",
+      hint: "The movement stops within 5 seconds. Visitors who ask their device for less motion see the picture still.",
     },
     { name: "fade", label: "Fade the bottom of the picture into the Page", kind: "checkbox" },
-    { name: "showSocial", label: "Show the Artist's social icons down the right edge", kind: "checkbox", hint: "From the Artist's profile: social and supporter links." },
+    { name: "showSocial", label: "Show the Artist's social icons down the right edge", kind: "checkbox", hint: "The social links from the Artist's profile. They open in a new tab." },
   ],
-  load: async ({ showSocial }, context) => (showSocial ? artistLinks(context, "both") : []),
+  load: async ({ showSocial }, context) => (showSocial ? artistLinks(context, "social") : []),
   classNames: [
     { selector: ".c-hero-banner", description: "Hero banner: the whole banner" },
     { selector: ".c-hero-banner--short, .c-hero-banner--medium, .c-hero-banner--tall, .c-hero-banner--photo", description: "Hero banner: its height (photo: the picture's own shape)" },
@@ -203,12 +208,14 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
     { selector: ".c-hero-banner--fade, .c-hero-banner__fade", description: "Hero banner: with its fade into the Page, and the fade itself" },
     { selector: ".c-hero-banner__social", description: "Hero banner: the box holding the social icons down its right edge" },
     { selector: ".c-hero-banner__icons", description: "Hero banner: the list of social icons (a row, a column from 64em)" },
+    { selector: ".c-hero-banner__icons__item", description: "Hero banner: one social icon" },
     { selector: ".c-hero-banner__icons__link", description: "Hero banner: one social icon's link (a circle)" },
     { selector: ".c-hero-banner__icons__icon", description: "Hero banner: the icon itself (coloured with currentColor)" },
     { selector: ".c-hero-banner--vhs, .c-hero-banner__vhs", description: "Hero banner: with the VHS effect, and the effect's layers over the picture" },
+    { selector: ".c-hero-banner__vhs-filters", description: "Hero banner VHS effect: the hidden SVG holding its colour fringe filters" },
     { selector: ".c-hero-banner__scanlines, .c-hero-banner__noise", description: "Hero banner VHS effect: the scanlines and the tape noise" },
     { selector: ".c-hero-banner__snow", description: "Hero banner VHS effect: the snow that clears as it tunes in" },
-    { selector: ".c-hero-banner__tear", description: "Hero banner VHS effect: strips of the picture that tear sideways in a jolt (--1, --2, --3)" },
+    { selector: ".c-hero-banner__tear", description: "Hero banner VHS effect: strips of the picture that tear sideways in a jolt (--1 to --6)" },
   ],
   css: `.c-hero-banner {
   position: relative;
@@ -224,7 +231,16 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
   min-height: 80vh;
 }
 .c-hero-banner--photo {
-  min-height: 0;
+  min-height: auto;
+}
+/* The picture sets the banner's size, in its own shape; the panel shares its place. */
+.c-hero-banner--photo .c-hero-banner__image {
+  position: static;
+  grid-area: 1 / 1;
+  height: auto;
+}
+.c-hero-banner--photo .c-hero-banner__panel {
+  grid-area: 1 / 1;
 }
 .c-hero-banner__image {
   position: absolute;
@@ -288,12 +304,12 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
   }
 }
 .c-hero-banner--vhs .c-hero-banner__image, .c-hero-banner__tear {
-  /* A little larger than the banner, so the fringe's coloured edges stay out of sight. */
-  transform: scale(1.012);
+  /* Just larger than the banner, so the fringe's coloured edges stay out of sight. */
+  transform: scale(1.006);
 }
 .c-hero-banner--vhs .c-hero-banner__image {
-  filter: var(--bc-vhs-fringe);
-  animation: c-hero-banner-jolt 5.5s step-end infinite;
+  filter: var(--c-hero-banner-fringe);
+  animation: c-hero-banner-jolt 5s step-end 1;
 }
 .c-hero-banner__vhs, .c-hero-banner__vhs > * {
   position: absolute;
@@ -303,7 +319,6 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
   pointer-events: none;
 }
 .c-hero-banner__vhs {
-  z-index: 1;
   overflow: hidden;
 }
 .c-hero-banner__vhs-filters {
@@ -313,12 +328,15 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
 .c-hero-banner__tear {
   object-fit: cover;
   opacity: 0;
-  filter: var(--bc-vhs-jolt);
-  animation: c-hero-banner-tear 5.5s step-end infinite;
+  filter: var(--c-hero-banner-jolt);
+  animation: c-hero-banner-tear 5s step-end 1;
 }
-.c-hero-banner__tear--1 { clip-path: inset(12% 0 70% 0); --bc-vhs-tear: -3%; }
-.c-hero-banner__tear--2 { clip-path: inset(45% 0 38% 0); --bc-vhs-tear: 2.5%; }
-.c-hero-banner__tear--3 { clip-path: inset(78% 0 8% 0); --bc-vhs-tear: -1.5%; }
+.c-hero-banner__tear--1 { clip-path: inset(6% 0 85% 0); --c-hero-banner-tear: -2.1%; }
+.c-hero-banner__tear--2 { clip-path: inset(21% 0 72% 0); --c-hero-banner-tear: 1.6%; }
+.c-hero-banner__tear--3 { clip-path: inset(38% 0 52% 0); --c-hero-banner-tear: -1.2%; }
+.c-hero-banner__tear--4 { clip-path: inset(55% 0 37% 0); --c-hero-banner-tear: 2.1%; }
+.c-hero-banner__tear--5 { clip-path: inset(70% 0 24% 0); --c-hero-banner-tear: -1.7%; }
+.c-hero-banner__tear--6 { clip-path: inset(84% 0 7% 0); --c-hero-banner-tear: 0.9%; }
 .c-hero-banner__scanlines {
   background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--bc-color-background) 7%, transparent) 0 1px, transparent 1px 2px);
 }
@@ -329,15 +347,18 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
 .c-hero-banner__noise {
   mix-blend-mode: overlay;
   opacity: 0.12;
-  animation: c-hero-banner-noise 0.4s steps(1) infinite;
+  animation: c-hero-banner-noise 0.4s steps(1) 12, c-hero-banner-settle 5s step-end forwards;
 }
 .c-hero-banner__snow {
   background: var(--bc-color-background);
-  animation: c-hero-banner-noise 0.2s steps(1) infinite, c-hero-banner-tune 1.25s ease-in forwards;
+  animation: c-hero-banner-noise 0.2s steps(1) 7, c-hero-banner-tune 1.25s ease-in forwards;
 }
 @keyframes c-hero-banner-tune {
   0%, 12% { opacity: 1; }
   100% { opacity: 0; visibility: hidden; }
+}
+@keyframes c-hero-banner-settle {
+  to { visibility: hidden; }
 }
 @keyframes c-hero-banner-noise {
   0% { transform: translate(0, 0); }
@@ -345,24 +366,25 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
   50% { transform: translate(-41%, -9%); }
   75% { transform: translate(-12%, -44%); }
 }
+/* Two jolts of about 1/6 s, at 2.4 s and 4.3 s: then the picture settles. */
 @keyframes c-hero-banner-jolt {
-  0% { filter: var(--bc-vhs-fringe); }
-  22% { filter: var(--bc-vhs-jolt); }
-  24% { filter: var(--bc-vhs-fringe); }
-  60% { filter: var(--bc-vhs-jolt); }
-  63% { filter: var(--bc-vhs-fringe); }
+  0% { filter: var(--c-hero-banner-fringe); }
+  48% { filter: var(--c-hero-banner-jolt); }
+  51.4% { filter: var(--c-hero-banner-fringe); }
+  86% { filter: var(--c-hero-banner-jolt); }
+  89.4% { filter: var(--c-hero-banner-fringe); }
 }
 @keyframes c-hero-banner-tear {
-  0% { opacity: 0; transform: scale(1.012); }
-  22% { opacity: 1; transform: translateX(calc(var(--bc-vhs-tear) * -0.6)) scale(1.012); }
-  24% { opacity: 0; transform: scale(1.012); }
-  60% { opacity: 1; transform: translateX(var(--bc-vhs-tear)) scale(1.012); }
-  63% { opacity: 0; transform: scale(1.012); }
+  0% { opacity: 0; transform: scale(1.006); }
+  48% { opacity: 1; transform: translateX(var(--c-hero-banner-tear)) scale(1.006); }
+  51.4% { opacity: 0; transform: scale(1.006); }
+  86% { opacity: 1; transform: translateX(calc(var(--c-hero-banner-tear) * -0.7)) scale(1.006); }
+  89.4% { opacity: 0; transform: scale(1.006); }
 }
 @media (prefers-reduced-motion: reduce) {
   .c-hero-banner--vhs .c-hero-banner__image { filter: none; transform: none; animation: none; }
   .c-hero-banner__vhs { display: none; }
-}`,
+}}`,
   render: HeroBanner,
 });
 

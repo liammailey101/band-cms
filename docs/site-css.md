@@ -102,12 +102,14 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-hero-banner--fade, .c-hero-banner__fade` | Hero banner: with its fade into the Page, and the fade itself |
 | `.c-hero-banner__social` | Hero banner: the box holding the social icons down its right edge |
 | `.c-hero-banner__icons` | Hero banner: the list of social icons (a row, a column from 64em) |
+| `.c-hero-banner__icons__item` | Hero banner: one social icon |
 | `.c-hero-banner__icons__link` | Hero banner: one social icon's link (a circle) |
 | `.c-hero-banner__icons__icon` | Hero banner: the icon itself (coloured with currentColor) |
 | `.c-hero-banner--vhs, .c-hero-banner__vhs` | Hero banner: with the VHS effect, and the effect's layers over the picture |
+| `.c-hero-banner__vhs-filters` | Hero banner VHS effect: the hidden SVG holding its colour fringe filters |
 | `.c-hero-banner__scanlines, .c-hero-banner__noise` | Hero banner VHS effect: the scanlines and the tape noise |
 | `.c-hero-banner__snow` | Hero banner VHS effect: the snow that clears as it tunes in |
-| `.c-hero-banner__tear` | Hero banner VHS effect: strips of the picture that tear sideways in a jolt (--1, --2, --3) |
+| `.c-hero-banner__tear` | Hero banner VHS effect: strips of the picture that tear sideways in a jolt (--1 to --6) |
 | `.c-button` | Button: the paragraph holding it |
 | `.c-button--start, .c-button--center` | Button: where it sits |
 | `.c-button__link` | Button: the button itself |

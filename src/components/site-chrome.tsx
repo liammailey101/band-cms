@@ -44,19 +44,20 @@ export async function artistLinks(context: ComponentContext, which: SocialProps[
 /**
  * The Artist's links as a row of icons, each named for screen readers.
  * `block` is the class name the list and its parts take (`__item`, `__link`,
- * `__icon`), so a Component showing icons styles them with its own names.
+ * `__icon`), so a Component showing icons styles them with its own names;
+ * `newTab` opens the links in a new tab, saying so to screen readers.
  */
-export function SocialIconList({ links, label, block = "c-social-icons" }: { links: ArtistLink[]; label: string; block?: string }) {
+export function SocialIconList({ links, label, block = "c-social-icons", newTab = false }: { links: ArtistLink[]; label: string; block?: string; newTab?: boolean }) {
   if (links.length === 0) return null;
   return (
     <ul className={block} aria-label={label}>
       {links.map((link, i) => (
         <li key={i} className={`${block}__item`}>
-          <a href={link.url} className={`${block}__link`}>
+          <a href={link.url} className={`${block}__link`} {...(newTab ? { target: "_blank", rel: "noopener" } : {})}>
             <svg className={`${block}__icon`} viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
               <path d={brandIconPath(link.url)} />
             </svg>
-            <span className="bc-visually-hidden">{link.label}</span>
+            <span className="bc-visually-hidden">{newTab ? `${link.label} (opens in a new tab)` : link.label}</span>
           </a>
         </li>
       ))}
@@ -300,6 +301,10 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
   display: inline-flex;
   align-items: center;
   gap: var(--bc-space-1);
+  justify-content: center;
+  /* WCAG 2.2 target size: on wide screens the link is the icon alone, under 24px. */
+  min-width: 24px;
+  min-height: 24px;
 }
 .c-header__search-icon {
   width: 1.25em;

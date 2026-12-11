@@ -77,7 +77,7 @@ describe("building the Undertones Site's design", () => {
 
     // The home Page: the band photo in its own shape with the VHS effect, under a main heading for screen readers.
     const home = await visit(site, "/");
-    expect(home).toContain('<section class="c-hero-banner c-hero-banner--photo c-hero-banner--vhs c-hero-banner--fade" style="aspect-ratio:1031 / 218;');
+    expect(home).toContain('<section class="c-hero-banner c-hero-banner--photo c-hero-banner--vhs c-hero-banner--fade" style="--c-hero-banner-fringe:url(#');
     expect(home).toContain('<h1 class="bc-visually-hidden">The Undertones</h1>');
     expect(home).toContain(`/_media/${first.images.homeHero}/`);
 
@@ -86,9 +86,7 @@ describe("building the Undertones Site's design", () => {
     expect(again).toEqual({ images: first.images, changed: [] });
     expect((await themeForDesign(db, owner, site.id)).versions.length).toBe(versions);
     expect(await visit(site, "/news")).toBe(html);
-    // The VHS effect's filter ids are fresh on every render; the rest is the same.
-    const withoutIds = (text: string) => text.replace(/c-hero-banner-[0-9a-f]{8}/g, "id");
-    expect(withoutIds(await visit(site, "/"))).toBe(withoutIds(home));
+    expect(await visit(site, "/")).toBe(home);
   });
 
   it("keeps the announcement an Editor wrote when run again, and stops while the frame has unpublished changes", async () => {
