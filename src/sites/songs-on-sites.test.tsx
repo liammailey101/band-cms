@@ -82,19 +82,20 @@ async function visit(site: { id: string; artistId: string }, address: string) {
 }
 
 describe("Songs on Sites", () => {
-  it("list A to Z, paged, linking to each Song's page", async () => {
+  it("list A to Z, paged, linking to each Song's page, with the list and the pages under one address as on the Undertones' site", async () => {
     const { owner, artist, site } = await givenArtistSite();
     for (const title of ["Jimmy Jimmy", "Here Comes the Summer", "My Perfect Cousin"]) await publishSongWith(owner, artist.id, { title, writers: "Damian O'Neill" });
     await givenSongLayout(owner, site.id);
-    await givenPageWith(owner, site.id, "songs", "song-list", { heading: "Songs", pageSize: "2", showWriters: "on" });
+    await givenPageWith(owner, site.id, "music/songs", "song-list", { heading: "Songs", pageSize: "2", showWriters: "on" });
 
-    const first = (await visit(site, "/songs")).html;
+    const first = (await visit(site, "/music/songs")).html;
     expect(first).toMatch(/Here Comes the Summer[\s\S]*Jimmy Jimmy/);
     expect(first).not.toContain("My Perfect Cousin");
     expect(first).toContain('<a href="/music/songs/jimmy-jimmy">Jimmy Jimmy</a>');
     expect(first).toContain('<span class="bc-visually-hidden">, written by </span>Damian O&#x27;Neill');
-    expect((await visit(site, "/songs/page/2")).html).toContain("My Perfect Cousin");
-    expect((await visit(site, "/songs/page/3")).status).toBe(404);
+    expect((await visit(site, "/music/songs/page/2")).html).toContain("My Perfect Cousin");
+    expect((await visit(site, "/music/songs/page/3")).status).toBe(404);
+    expect((await visit(site, "/music/songs/jimmy-jimmy")).html).toContain("<h1>Jimmy Jimmy</h1>");
   });
 
   it("show a Song's page with its writers, notes, lyrics and the Releases it is on", async () => {
@@ -143,6 +144,19 @@ describe("Songs on Sites", () => {
     const linked = (await visit(site, "/releases/teenage-kicks-ep")).html;
     expect(linked).toContain('<span class="c-release-tracklist__title"><a href="/music/songs/teenage-kicks">Teenage Kicks (Live)</a></span>');
     expect(linked).toContain('<span class="c-release-tracklist__title">True Confessions</span>');
+  });
+
+  it("give a title two Songs share to the first by URL name, on tracklists and in what each Song is on", async () => {
+    const { owner, artist, site } = await givenArtistSite();
+    await publishSongWith(owner, artist.id, { title: "Teenage Kicks", slug: "teenage-kicks" });
+    await publishSongWith(owner, artist.id, { title: "Teenage Kicks!", slug: "teenage-kicks-cover" });
+    await publishReleaseWith(owner, artist.id, { title: "Teenage Kicks EP", tracks: [{ title: "Teenage Kicks", length: "", lyrics: "" }] });
+    await givenSongLayout(owner, site.id);
+    await publishPage(db, owner, (await createDetailLayout(db, owner, site.id, "release")).id);
+
+    expect((await visit(site, "/releases/teenage-kicks-ep")).html).toContain('<a href="/music/songs/teenage-kicks">Teenage Kicks</a>');
+    expect((await visit(site, "/music/songs/teenage-kicks")).html).toContain("Teenage Kicks EP");
+    expect((await visit(site, "/music/songs/teenage-kicks-cover")).html).not.toContain("Teenage Kicks EP");
   });
 
   it("refuse dates in a Song layout's address, as Songs have none", async () => {

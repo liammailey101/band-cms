@@ -31,6 +31,16 @@ function Inline({ text }: { text: string }) {
   return inlineRuns(text).map((run, i) => (run.href ? <a key={i} href={run.href}>{run.text}</a> : run.text));
 }
 
+/**
+ * Blocks shown under a Component's own heading (or straight under the
+ * Page's h1 when it has none): headings in them start one level below, so
+ * the outline never skips or repeats a level.
+ */
+export function underHeading(blocks: RichTextBlock[], hasHeading: boolean): RichTextBlock[] {
+  const top = hasHeading ? 3 : 2;
+  return blocks.map((b) => (b.type === "heading" && b.level < top ? { ...b, level: top } : b));
+}
+
 /** Rich text blocks as headings and paragraphs. */
 export function RichTextBlocks({ blocks }: { blocks: RichTextBlock[] }) {
   return blocks.map((block, i) => {

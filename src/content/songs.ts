@@ -84,7 +84,7 @@ export function songFieldsFromInput(input: SongDraftInput): SongDraft {
   if (!title) throw new WorkspaceError("name-missing", "title");
   if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
   const writers = input.writers.trim();
-  if (writers.length > 500) throw new WorkspaceError("name-too-long", "writers");
+  if (writers.length > 200) throw new WorkspaceError("name-too-long", "writers");
   const notes = richTextFromInput(input.notes, "notes");
   const lyrics = input.lyrics.replace(/\r\n?/g, "\n").trim();
   if (lyrics.length > MAX_LYRICS) throw new WorkspaceError("lyrics-too-long", "lyrics");

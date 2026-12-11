@@ -7,7 +7,7 @@ import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
 import { mediaUrl, resolveMedia, type ResolvedMedia } from "./media";
-import { RichTextBlocks, type RichTextBlock } from "./rich-text";
+import { RichTextBlocks, underHeading } from "./rich-text";
 
 /**
  * Artist Components: the bio, a hero banner, the Line-up member grid, press
@@ -59,7 +59,6 @@ export function ArtistBio({ heading, length, showLogo, showGenre, data }: BioPro
   const short = length !== "long" && profile.shortBio ? profile.shortBio : "";
   const long = length !== "short" ? profile.longBio : [];
   if (!short && long.length === 0 && !(showLogo && logo)) return null;
-  const shift = heading ? 3 : 2;
   return (
     <section className="c-artist-bio" aria-label={heading ? undefined : `About ${profile.name}`}>
       {heading ? <h2 className="c-artist-bio__heading">{heading}</h2> : null}
@@ -68,7 +67,7 @@ export function ArtistBio({ heading, length, showLogo, showGenre, data }: BioPro
       {short ? <p className="c-artist-bio__short">{short}</p> : null}
       {long.length > 0 ? (
         <div className="c-artist-bio__long">
-          <RichTextBlocks blocks={long.map((b): RichTextBlock => (b.type === "heading" && b.level < shift ? { ...b, level: shift as 2 | 3 } : b))} />
+          <RichTextBlocks blocks={underHeading(long, !!heading)} />
         </div>
       ) : null}
     </section>

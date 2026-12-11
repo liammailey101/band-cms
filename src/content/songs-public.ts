@@ -2,6 +2,7 @@ import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import type { RichTextBlock } from "../components/rich-text";
 import type { Db } from "../db/client";
 import { songs } from "../db/schema";
+import { discography, type SiteRelease } from "./releases-public";
 import { songKey } from "./song-titles";
 
 /** Songs as Sites show them: published Songs of the Site's own Artist (ADR 0001), by title. */
@@ -24,13 +25,13 @@ const columns = { id: songs.id, slug: songs.slug, title: songs.title, writers: s
 const summary = { id: songs.id, slug: songs.slug, title: songs.title, writers: songs.writers };
 
 const live = (artistId: string) => and(eq(songs.artistId, artistId), isNotNull(songs.publishedAt));
-const byTitle = [asc(sql`lower(${songs.title})`), asc(songs.id)];
+const titleOrder = [asc(sql`lower(${songs.title})`), asc(songs.id)];
 
 /** One page of the Artist's published Songs, A to Z by title; and how many there are. */
 export async function liveSongs(db: Reader, artistId: string, query: { limit: number; offset: number }) {
   const where = live(artistId);
   const [rows, [{ total }]] = await Promise.all([
-    db.select(summary).from(songs).where(where).orderBy(...byTitle).limit(query.limit).offset(query.offset),
+    db.select(summary).from(songs).where(where).orderBy(...titleOrder).limit(query.limit).offset(query.offset),
     db.select({ total: sql<number>`count(*)::int` }).from(songs).where(where),
   ]);
   return { songs: rows as SiteSongSummary[], total };
@@ -42,27 +43,52 @@ export async function liveSong(db: Reader, artistId: string, slug: string): Prom
   return (row as SiteSong | undefined) ?? null;
 }
 
+/** The Artist's published Songs by title key (src/content/song-titles.ts); where two share a key, the first by URL name. */
+async function liveSongsByKey(db: Reader, artistId: string): Promise<Map<string, SiteSongSummary>> {
+  const rows = await db.select(summary).from(songs).where(live(artistId)).orderBy(asc(songs.slug));
+  const byKey = new Map<string, SiteSongSummary>();
+  for (const row of rows) {
+    const key = songKey(row.title);
+    if (key && !byKey.has(key)) byKey.set(key, row);
+  }
+  return byKey;
+}
+
 /**
- * The published Songs that tracks of these titles are (src/content/song-titles.ts),
- * by each title as given. A title no Song matches is left out; where two Songs
- * share a title, the first by URL name wins.
+ * The published Songs that tracks of these titles are, by each title as
+ * given. A title no Song matches is left out; where two Songs share a title,
+ * the first by URL name wins.
  */
 export async function songsForTitles(db: Reader, artistId: string, titles: readonly string[]): Promise<Map<string, SiteSongSummary>> {
   const found = new Map<string, SiteSongSummary>();
   if (titles.length === 0) return found;
-  const rows = await db.select(summary).from(songs).where(live(artistId)).orderBy(asc(songs.slug));
-  const byKey = new Map<string, SiteSongSummary>();
-  for (const row of rows) if (!byKey.has(songKey(row.title))) byKey.set(songKey(row.title), row);
+  const byKey = await liveSongsByKey(db, artistId);
   for (const title of titles) {
-    const song = byKey.get(songKey(title));
+    const key = songKey(title);
+    const song = key ? byKey.get(key) : undefined;
     if (song) found.set(title, song);
   }
   return found;
 }
 
+/**
+ * The published Releases with a track of this Song, oldest first (at most
+ * 500): the other way round from `songsForTitles`, so a Song lists exactly
+ * the Releases whose tracks link to it. A Song that loses its title to
+ * another (see `songsForTitles`) is on none.
+ */
+export async function releasesWithSong(db: Reader, artistId: string, song: Pick<SiteSong, "id" | "title">): Promise<SiteRelease[]> {
+  const key = songKey(song.title);
+  if (!key) return [];
+  // Previews show a made-up example Song, which is on no Release.
+  if ((await liveSongsByKey(db, artistId)).get(key)?.id !== song.id) return [];
+  const all = await discography(db, artistId);
+  return all.filter((release) => release.tracks.some((track) => songKey(track.title) === key)).reverse();
+}
+
 /** A Song to fill a song Detail layout's preview: the first published one by title, else a made-up example. Never an unpublished Song. */
 export async function sampleSong(db: Reader, artistId: string): Promise<SiteSong> {
-  const [row] = await db.select(columns).from(songs).where(live(artistId)).orderBy(...byTitle).limit(1);
+  const [row] = await db.select(columns).from(songs).where(live(artistId)).orderBy(...titleOrder).limit(1);
   return (
     (row as SiteSong | undefined) ?? {
       id: "00000000-0000-0000-0000-000000000000",

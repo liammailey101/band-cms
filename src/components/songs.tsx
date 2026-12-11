@@ -1,20 +1,24 @@
 import { z } from "zod";
 import { middayOf } from "../content/dates";
 import { RELEASE_TYPE_LABELS } from "../content/release-names";
-import { discography } from "../content/releases-public";
-import { songKey } from "../content/song-titles";
-import { liveSongs, type SiteSong, type SiteSongSummary } from "../content/songs-public";
+import { liveSongs, releasesWithSong, type SiteSong, type SiteSongSummary } from "../content/songs-public";
 import { fillUrlPattern } from "../content/url-pattern";
 import type { ReleaseType } from "../db/schema";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
 import { Pager, pageWindow, type PagedData } from "./paging";
-import { RichTextBlocks } from "./rich-text";
+import { RichTextBlocks, underHeading } from "./rich-text";
 
 /**
  * Song Components: the song list, A to Z, and the parts of the song Detail
  * layout (title and writers, notes, lyrics, and the Releases it is on).
  */
+
+/** A Song's address on this Site: its Song layout's, or null when the Site has none. */
+export function songHref(context: Pick<ComponentContext, "detailPatterns">, slug: string) {
+  const pattern = context.detailPatterns.song;
+  return pattern ? fillUrlPattern(pattern, { slug }) : null;
+}
 
 /** The Song a song Detail layout is showing, if any. */
 function shownSong(context: ComponentContext) {
@@ -68,10 +72,9 @@ export const songListComponent = defineComponent<ListProps, ListData>({
   async load({ pageSize }, context) {
     const { offset, limit } = pageWindow(0, pageSize, context.pageNumber);
     const found = await liveSongs(context.db, context.artistId, { limit, offset });
-    const pattern = context.detailPatterns.song;
     const { pageCount } = pageWindow(found.total, pageSize, context.pageNumber);
     return {
-      songs: found.songs.map((song) => ({ ...song, href: pattern ? fillUrlPattern(pattern, { slug: song.slug }) : null })),
+      songs: found.songs.map((song) => ({ ...song, href: songHref(context, song.slug) })),
       basePath: context.basePath,
       paging: { pageNumber: context.pageNumber, pageCount },
     };
@@ -160,11 +163,10 @@ type TextProps = z.infer<typeof textSchema>;
 /** Notes about the Song. Headings in them start below the Page's own. */
 export function SongNotes({ heading, data }: TextProps & { data: SiteSong | null }) {
   if (!data || data.notes.length === 0) return null;
-  const shift = heading ? 3 : 2;
   return (
     <section className="c-song-notes" aria-label={heading ? undefined : "About the song"}>
       {heading ? <h2>{heading}</h2> : null}
-      <RichTextBlocks blocks={data.notes.map((b) => (b.type === "heading" && b.level < shift ? { ...b, level: shift as 2 | 3 } : b))} />
+      <RichTextBlocks blocks={underHeading(data.notes, !!heading)} />
     </section>
   );
 }
@@ -242,23 +244,6 @@ export const songLyricsComponent = defineComponent<TextProps, SiteSong | null>({
 /** A Release a Song is on, as the Song's page lists it. */
 type SongRelease = { id: string; title: string; type: ReleaseType; year: string; href: string | null };
 
-/** The published Releases with a track of this Song (src/content/song-titles.ts), oldest first, at most 500. */
-async function releasesWithSong(context: ComponentContext, song: SiteSong): Promise<SongRelease[]> {
-  const key = songKey(song.title);
-  const pattern = context.detailPatterns.release;
-  const all = await discography(context.db, context.artistId);
-  return all
-    .filter((release) => release.tracks.some((track) => songKey(track.title) === key))
-    .reverse()
-    .map((release) => ({
-      id: release.id,
-      title: release.title,
-      type: release.type,
-      year: release.releaseDate.slice(0, 4),
-      href: pattern ? fillUrlPattern(pattern, { slug: release.slug, date: middayOf(release.releaseDate) }) : null,
-    }));
-}
-
 /** The Releases the Song is on, oldest first, each linking to its page. */
 export function SongReleases({ heading, data }: TextProps & { data: SongRelease[] }) {
   if (data.length === 0) return null;
@@ -287,7 +272,15 @@ export const songReleasesComponent = defineComponent<TextProps, SongRelease[]>({
   fields: [{ name: "heading", label: "Heading", kind: "text", hint: "Optional." }],
   async load(_, context) {
     const song = shownSong(context);
-    return song ? releasesWithSong(context, song) : [];
+    if (!song) return [];
+    const pattern = context.detailPatterns.release;
+    return (await releasesWithSong(context.db, context.artistId, song)).map((release) => ({
+      id: release.id,
+      title: release.title,
+      type: release.type,
+      year: release.releaseDate.slice(0, 4),
+      href: pattern ? fillUrlPattern(pattern, { slug: release.slug, date: middayOf(release.releaseDate) }) : null,
+    }));
   },
   classNames: [
     { selector: ".c-song-releases", description: "Song releases (Detail layout): the whole block" },
