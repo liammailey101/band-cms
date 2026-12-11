@@ -1,12 +1,16 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type TouchEvent } from "react";
 
 export type LightboxPhoto = { src: string; srcSet: string; alt: string; width: number | null; height: number | null; caption: string; credit: string };
 
 type Props = {
+  /** The gallery's title, shown above the photo. */
+  title: string;
   photos: LightboxPhoto[];
   showCaptions: boolean;
+  /** A strip of small photos to pick from. */
+  showThumbnails: boolean;
   /** The gallery's photos as the server rendered them: links (`data-photo="<n>"`) to each large image. */
   children: ReactNode;
 };
@@ -15,11 +19,13 @@ type Props = {
  * The Photo gallery lightbox. Without JavaScript each thumbnail is a link to
  * its large image. With it, the link opens a modal `<dialog>` instead: the page
  * behind is inert, Escape closes it, focus returns to the thumbnail, and the
- * arrow keys or Previous and Next step through the photos. Only the photo on
- * show loads.
+ * arrow keys, a sideways swipe, or Previous and Next step through the
+ * photos. Only the photo on show loads (and, with the strip of small photos
+ * on, their thumbnails).
  */
-export function GalleryLightbox({ photos, showCaptions, children }: Props) {
+export function GalleryLightbox({ title, photos, showCaptions, showThumbnails, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const swipeFrom = useRef<number | null>(null);
   const [index, setIndex] = useState<number | null>(null);
   const total = photos.length;
 
@@ -40,6 +46,18 @@ export function GalleryLightbox({ photos, showCaptions, children }: Props) {
     if (event.key === "ArrowRight") step(1);
   }
 
+  function onTouchStart(event: TouchEvent) {
+    swipeFrom.current = event.touches.length === 1 ? event.touches[0].clientX : null;
+  }
+
+  function onTouchEnd(event: TouchEvent) {
+    const from = swipeFrom.current;
+    swipeFrom.current = null;
+    if (from === null) return;
+    const moved = event.changedTouches[0].clientX - from;
+    if (Math.abs(moved) > 50) step(moved < 0 ? 1 : -1);
+  }
+
   const photo = index === null ? null : photos[index];
   return (
     <div onClick={open}>
@@ -53,7 +71,8 @@ export function GalleryLightbox({ photos, showCaptions, children }: Props) {
       >
         {photo ? (
           <>
-            <figure>
+            <p className="c-photo-gallery__lightbox-title">{title}</p>
+            <figure onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={photo.src} srcSet={photo.srcSet} sizes="100vw" alt={photo.alt} width={photo.width ?? undefined} height={photo.height ?? undefined} />
               {showCaptions && (photo.caption || photo.credit) ? (
@@ -75,6 +94,17 @@ export function GalleryLightbox({ photos, showCaptions, children }: Props) {
                 Close
               </button>
             </div>
+            {showThumbnails ? (
+              <div className="c-photo-gallery__lightbox-thumbnails">
+                {photos.map((p, i) => (
+                  <button key={i} type="button" className="c-photo-gallery__lightbox-thumbnail" aria-current={i === index} onClick={() => setIndex(i)}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={p.src} srcSet={p.srcSet} sizes="3.5rem" alt="" loading="lazy" decoding="async" />
+                    <span className="bc-visually-hidden">{`Photo ${i + 1}`}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </>
         ) : null}
       </dialog>

@@ -1,4 +1,5 @@
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { previewsPath } from "./gallery-previews";
 import { galleryOrderBy, type GalleryOrder } from "./gallery-order";
 import type { Db } from "../db/client";
 import { photoGalleries, type GalleryPhoto } from "../db/schema";
@@ -17,7 +18,16 @@ export type SitePhotoGallery = {
 };
 
 /** A gallery in a list: without its photos, which a list never shows, but with how many there are and the cover to show. */
-export type SiteGallerySummary = { id: string; slug: string; title: string; date: string; coverMedia: string | null; photoCount: number };
+export type SiteGallerySummary = {
+  id: string;
+  slug: string;
+  title: string;
+  date: string;
+  coverMedia: string | null;
+  photoCount: number;
+  /** Media ids of its 2nd to 4th photos, for a list to show as small previews. */
+  previewMedia: string[];
+};
 
 type Reader = Pick<Db, "select">;
 
@@ -33,9 +43,14 @@ const columns = {
 
 const live = (artistId: string) => and(eq(photoGalleries.artistId, artistId), isNotNull(photoGalleries.publishedAt));
 
-/** One page of the Artist's published galleries, newest first or in their hand-set order, with their photo counts and covers (the first photo when none is chosen); and how many there are. */
-export async function liveGalleries(db: Reader, artistId: string, query: { limit: number; offset: number; order?: GalleryOrder }) {
-  const where = live(artistId);
+/**
+ * One page of the Artist's published galleries, newest first or in their
+ * hand-set order, with their photo counts, covers (the first photo when none
+ * is chosen) and previews; and how many there are. `withPhotos` leaves out
+ * galleries with no photos yet.
+ */
+export async function liveGalleries(db: Reader, artistId: string, query: { limit: number; offset: number; order?: GalleryOrder; withPhotos?: boolean }) {
+  const where = query.withPhotos ? and(live(artistId), sql`jsonb_array_length(${photoGalleries.photos}) > 0`) : live(artistId);
   const [rows, [{ total }]] = await Promise.all([
     db
       .select({
@@ -45,6 +60,7 @@ export async function liveGalleries(db: Reader, artistId: string, query: { limit
         date: photoGalleries.date,
         coverMedia: sql<string | null>`coalesce(${photoGalleries.cover}::text, ${photoGalleries.photos}->0->>'media')`,
         photoCount: sql<number>`jsonb_array_length(${photoGalleries.photos})::int`,
+        previewMedia: sql<string[]>`jsonb_path_query_array(${photoGalleries.photos}, ${previewsPath(1, ".media")}::jsonpath)`,
       })
       .from(photoGalleries)
       .where(where)

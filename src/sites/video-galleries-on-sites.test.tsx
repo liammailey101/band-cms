@@ -114,7 +114,7 @@ describe("video galleries on Sites", () => {
     }
     const layout = await createDetailLayout(db, owner, site.id, "video-gallery");
     await publishPage(db, owner, layout.id);
-    await givenPageWith(owner, site.id, "video-list", "video-gallery-list", { heading: "Videos", pageSize: "2", showDescriptions: "on" });
+    await givenPageWith(owner, site.id, "video-list", "video-gallery-list", { heading: "Videos", pageSize: "2", showDescriptions: "on", showDates: "on" });
 
     const first = (await visit(site, "/video-list")).html;
     expect(first).toMatch(/Videos 3[\s\S]*Videos 2/);

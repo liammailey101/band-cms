@@ -176,11 +176,11 @@ One link for a Release that sends each fan to their own streaming service. Where
 _Avoid_: Fan link, link-in-bio (a different, later feature)
 
 **Photo gallery**:
-Photos of an Artist from its media library, in an order Editors choose, each with a caption and credit, under a title, date and optional description (shown on the gallery's own page). Shown on Sites as a grid, masonry or carousel with a lightbox, and listed with covers and photo counts, newest first or in a hand-set order: Editors put the Artist's galleries in order on one screen, live at once, and lists set to that order follow it, with galleries added later after them, newest first. Deleting one leaves its photos in the media library.
+Photos of an Artist from its media library, in an order Editors choose, each with a caption and credit, under a title, date and optional description (shown on the gallery's own page). Shown on Sites as a grid, masonry, carousel or rows with a lightbox, and listed with covers (and small previews) and photo counts, newest first or in a hand-set order: Editors put the Artist's galleries in order on one screen, live at once, and lists set to that order follow it, with galleries added later after them, newest first. Deleting one leaves its photos in the media library.
 _Avoid_: Album (that is a Release), slideshow
 
 **Video gallery**:
-Videos of an Artist, each embedded from YouTube or Vimeo or uploaded to its media library, in an order Editors choose, each with a title, description and optional date, under a gallery title, date and description. Shown on Sites as players in a list or grid, and listed with covers, dates and descriptions, newest first or in a hand-set order, as Photo galleries are. Uploaded videos need a WebVTT captions file before the gallery can be published (WCAG 1.2.2). Deleting one leaves its uploads in the media library.
+Videos of an Artist, each embedded from YouTube or Vimeo or uploaded to its media library, in an order Editors choose, each with a title, description and optional date, under a gallery title, date and description. Shown on Sites as players in a list or grid, or as posters playing in a pop-up, and listed with covers (the first YouTube video's still when none is chosen), dates and descriptions, newest first or in a hand-set order, as Photo galleries are. Uploaded videos need a WebVTT captions file before the gallery can be published (WCAG 1.2.2). Deleting one leaves its uploads in the media library.
 _Avoid_: Playlist, channel
 
 **Picked videos**:

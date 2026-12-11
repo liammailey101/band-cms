@@ -1,18 +1,20 @@
+import type { CSSProperties } from "react";
 import { z } from "zod";
-import { formatSiteDay, middayOf } from "../content/dates";
+import { middayOf } from "../content/dates";
 import { liveGalleries, liveGallery, type SitePhotoGallery } from "../content/photo-galleries-public";
 import { fillUrlPattern } from "../content/url-pattern";
 import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
+import { DateAndCount, GALLERY_HEADER_DEFAULTS, GalleryHeader, GalleryPreviews, galleryHeaderFields, galleryHeaderSchema, galleryListClassNames, galleryListCss, galleryListFields, galleryListSettings, moreThanShown, type GalleryHeaderProps } from "./gallery-parts";
 import { GalleryLightbox } from "./gallery-lightbox";
 import { galleryOrderField, galleryOrderSchema } from "./list-filter";
 import { resolveMedia, type ResolvedMedia } from "./media";
 import { Pager, pageWindow, type PagedData } from "./paging";
 
 /**
- * Photo gallery Components: the photo gallery itself (grid, masonry or
- * carousel, with a lightbox), the paged list of galleries, and the header of
+ * Photo gallery Components: the photo gallery itself (grid, masonry,
+ * carousel or rows, with a lightbox), the paged list of galleries, and the header of
  * the Photo gallery Detail layout.
  *
  * Each thumbnail links to its large image; with JavaScript the link opens
@@ -33,14 +35,20 @@ function shownGallery(context: ComponentContext) {
 type ShownPhoto = { image: ResolvedMedia; caption: string; credit: string };
 type GalleryData = { id: string; title: string; photos: ShownPhoto[] } | null;
 
-const LAYOUTS = ["grid", "masonry", "carousel"] as const;
+const LAYOUTS = ["grid", "masonry", "carousel", "rows"] as const;
 type Layout = (typeof LAYOUTS)[number];
 
 const THUMB_SIZES: Record<Layout, string> = {
   grid: "(min-width: 40rem) 15rem, 50vw",
   masonry: "(min-width: 40rem) 20rem, 100vw",
   carousel: "(min-width: 40rem) 30rem, 85vw",
+  rows: "(min-width: 40rem) 25rem, 60vw",
 };
+
+/** A photo's width over its height, for rows; square when its size isn't known. */
+function photoRatio(image: ResolvedMedia) {
+  return image.width && image.height ? Number((image.width / image.height).toFixed(3)) : 1;
+}
 
 /** Photos shown before the rest load lazily: about the first screenful. */
 const EAGER_PHOTOS = 4;
@@ -51,6 +59,9 @@ const gallerySchema = z.object({
   layout: z.enum(LAYOUTS),
   lightbox: z.boolean(),
   showCaptions: z.boolean(),
+  captionsOver: z.boolean().default(false),
+  lightboxThumbnails: z.boolean().default(false),
+  emptyText: z.string().trim().max(200).default(""),
 });
 type GalleryProps = z.infer<typeof gallerySchema>;
 
@@ -65,9 +76,12 @@ function Caption({ photo }: { photo: ShownPhoto }) {
 }
 
 /** A photo gallery: its photos in order as a grid, masonry or carousel, each opening larger in a lightbox. */
-export function PhotoGallery({ heading, layout, lightbox, showCaptions, data }: GalleryProps & { data: GalleryData }) {
-  if (!data || data.photos.length === 0) return null;
+export function PhotoGallery({ heading, layout, lightbox, showCaptions, captionsOver, lightboxThumbnails, emptyText, data }: GalleryProps & { data: GalleryData }) {
+  if (!data) return null;
+  if (data.photos.length === 0) return emptyText ? <p className="c-photo-gallery__empty">{emptyText}</p> : null;
   const total = data.photos.length;
+  // In rows each photo is cut to the row's height, so captions can only go over it.
+  const over = showCaptions && (captionsOver || layout === "rows");
   const label = heading || `${data.title}: photos`;
   const list = (
     <ul className="c-photo-gallery__items">
@@ -86,7 +100,8 @@ export function PhotoGallery({ heading, layout, lightbox, showCaptions, data }: 
           />
         );
         return (
-          <li key={i} className="c-photo-gallery__item">
+          // In rows, each photo keeps its own shape: its width follows from the row's height.
+          <li key={i} className="c-photo-gallery__item" style={layout === "rows" ? ({ "--c-photo-gallery-ratio": photoRatio(photo.image) } as CSSProperties) : undefined}>
             <figure>
               {lightbox ? (
                 <a href={photo.image.src} data-photo={i} className="c-photo-gallery__open">
@@ -112,11 +127,13 @@ export function PhotoGallery({ heading, layout, lightbox, showCaptions, data }: 
     list
   );
   return (
-    <section className={`c-photo-gallery c-photo-gallery--${layout}`} aria-label={heading ? undefined : label}>
+    <section className={`c-photo-gallery c-photo-gallery--${layout}${over ? " c-photo-gallery--captions-over" : ""}`} aria-label={heading ? undefined : label}>
       {heading ? <h2 className="c-photo-gallery__heading">{heading}</h2> : null}
       {lightbox ? (
         <GalleryLightbox
+          title={data.title}
           showCaptions={showCaptions}
+          showThumbnails={lightboxThumbnails}
           photos={data.photos.map((p) => ({ ...p.image, alt: p.image.alt ?? "", caption: p.caption, credit: p.credit }))}
         >
           {shown}
@@ -131,9 +148,9 @@ export function PhotoGallery({ heading, layout, lightbox, showCaptions, data }: 
 export const photoGalleryComponent = defineComponent<GalleryProps, GalleryData>({
   type: "photo-gallery",
   name: "Photo gallery",
-  description: "A gallery's photos as a grid, masonry or carousel, opening larger in a lightbox. On a Photo gallery layout it can show that gallery.",
+  description: "A gallery's photos as a grid, masonry, carousel or rows, opening larger in a lightbox. On a Photo gallery layout it can show that gallery.",
   schema: gallerySchema,
-  defaults: { gallery: "", heading: "", layout: "grid", lightbox: true, showCaptions: true },
+  defaults: { gallery: "", heading: "", layout: "grid", lightbox: true, showCaptions: true, captionsOver: false, lightboxThumbnails: false, emptyText: "" },
   fields: [
     { name: "gallery", label: "Gallery", kind: "content", contentType: "photo-gallery", emptyLabel: "The gallery this Photo gallery layout shows" },
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
@@ -145,10 +162,14 @@ export const photoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
         { value: "grid", label: "Grid: square thumbnails" },
         { value: "masonry", label: "Masonry: columns, each photo its own shape (in order down each column)" },
         { value: "carousel", label: "Carousel: one row, scrolled sideways" },
+        { value: "rows", label: "Rows: each photo its own shape, the rows filling the width (in order along each row)" },
       ],
     },
     { name: "lightbox", label: "Open photos larger when chosen (lightbox)", kind: "checkbox" },
     { name: "showCaptions", label: "Show captions and credits", kind: "checkbox" },
+    { name: "captionsOver", label: "Captions over the photo, shown on pointing or focus", kind: "checkbox", hint: "Always shown on touch screens and without the lightbox. Rows always have them over the photo." },
+    { name: "lightboxThumbnails", label: "Small photos to pick from in the lightbox", kind: "checkbox" },
+    { name: "emptyText", label: "Text when the gallery has no photos yet", kind: "text", hint: "Optional: with none, nothing shows." },
   ],
   async load({ gallery }, context) {
     const found: SitePhotoGallery | null = gallery ? await liveGallery(context.db, context.artistId, { id: gallery }) : shownGallery(context);
@@ -163,16 +184,21 @@ export const photoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
   },
   classNames: [
     { selector: ".c-photo-gallery", description: "Photo gallery: the whole gallery" },
-    { selector: ".c-photo-gallery--grid, .c-photo-gallery--masonry, .c-photo-gallery--carousel", description: "Photo gallery: its layout setting" },
+    { selector: ".c-photo-gallery--grid, .c-photo-gallery--masonry, .c-photo-gallery--carousel, .c-photo-gallery--rows", description: "Photo gallery: its layout setting" },
+    { selector: ".c-photo-gallery--captions-over", description: "Photo gallery: captions over the photos" },
     { selector: ".c-photo-gallery__heading", description: "Photo gallery: its heading" },
-    { selector: ".c-photo-gallery__items", description: "Photo gallery: the photos" },
-    { selector: ".c-photo-gallery__item", description: "Photo gallery: one photo, with its caption" },
+    { selector: ".c-photo-gallery__empty", description: "Photo gallery: shown when the gallery has no photos yet" },
+    { selector: ".c-photo-gallery__items", description: "Photo gallery: the photos; in rows, --c-photo-gallery-row-height sets the rows' height (12rem)" },
+    { selector: ".c-photo-gallery__item", description: "Photo gallery: one photo, with its caption; in rows, --c-photo-gallery-ratio is the photo's own shape (width over height)" },
     { selector: ".c-photo-gallery__scroller", description: "Photo gallery: the carousel's sideways-scrolling region" },
     { selector: ".c-photo-gallery__open", description: "Photo gallery: the link opening a photo larger" },
     { selector: ".c-photo-gallery__credit", description: "Photo gallery: who took a photo" },
     { selector: ".c-photo-gallery__lightbox", description: "Photo gallery: one photo opened larger" },
     { selector: ".c-photo-gallery__lightbox-nav", description: "Photo gallery: the Previous, Next and Close buttons of the larger view" },
     { selector: ".c-photo-gallery__close", description: "Photo gallery: the Close button of the larger view" },
+    { selector: ".c-photo-gallery__lightbox-title", description: "Photo gallery: the gallery's title in the larger view" },
+    { selector: ".c-photo-gallery__lightbox-thumbnails", description: "Photo gallery: the small photos to pick from in the larger view" },
+    { selector: ".c-photo-gallery__lightbox-thumbnail", description: "Photo gallery: one small photo in the larger view (aria-current on the one shown)" },
   ],
   css: `.c-photo-gallery {
   max-width: var(--bc-content-width);
@@ -231,6 +257,53 @@ export const photoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
   flex: 0 0 min(30rem, 85%);
   scroll-snap-align: start;
 }
+.c-photo-gallery--rows .c-photo-gallery__items {
+  --c-photo-gallery-row-height: 12rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bc-space-1);
+}
+/* Each photo grows in proportion to its shape, so a row's photos share one height. */
+.c-photo-gallery--rows .c-photo-gallery__item {
+  flex: calc(var(--c-photo-gallery-ratio) * 100) 1 calc(var(--c-photo-gallery-ratio) * var(--c-photo-gallery-row-height));
+  height: var(--c-photo-gallery-row-height);
+  position: relative;
+  overflow: hidden;
+}
+/* The last row keeps its photos' shapes rather than stretching across. */
+.c-photo-gallery--rows .c-photo-gallery__items::after {
+  content: "";
+  flex-grow: 1000000;
+}
+.c-photo-gallery--rows .c-photo-gallery__item :is(figure, a) {
+  display: block;
+  height: 100%;
+}
+.c-photo-gallery--rows .c-photo-gallery__item img {
+  height: 100%;
+  object-fit: cover;
+}
+.c-photo-gallery--captions-over .c-photo-gallery__item {
+  position: relative;
+}
+.c-photo-gallery--captions-over .c-photo-gallery__item figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  margin: 0;
+  padding: var(--bc-space-2) var(--bc-space-1) var(--bc-space-1);
+  background: color-mix(in srgb, var(--bc-color-background) 85%, transparent);
+  color: var(--bc-color-text);
+  pointer-events: none;
+}
+/* Hidden until pointed at or focused only where a pointer can point and the photo takes focus (it opens larger). */
+@media (hover: hover) {
+  .c-photo-gallery--captions-over .c-photo-gallery__item:has(.c-photo-gallery__open) figcaption {
+    opacity: 0;
+  }
+  .c-photo-gallery--captions-over .c-photo-gallery__item:is(:hover, :focus-within) figcaption {
+    opacity: 1;
+  }
+}
 .c-photo-gallery__lightbox {
   width: 100vw;
   max-width: none;
@@ -276,6 +349,35 @@ export const photoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
   font: inherit;
   cursor: pointer;
 }
+/* Room for the strip of small photos under the photo. */
+.c-photo-gallery__lightbox:has(.c-photo-gallery__lightbox-thumbnails) figure img {
+  max-height: calc(100vh - 15rem);
+}
+.c-photo-gallery__lightbox-thumbnails {
+  flex: none;
+  display: flex;
+  gap: var(--bc-space-1);
+  max-width: 100%;
+  overflow-x: auto;
+  padding: var(--bc-space-1);
+}
+.c-photo-gallery__lightbox-thumbnail {
+  flex: none;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--bc-radius);
+  background: none;
+  cursor: pointer;
+}
+.c-photo-gallery__lightbox-thumbnail img {
+  display: block;
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: cover;
+}
+.c-photo-gallery__lightbox-thumbnail[aria-current="true"] {
+  border-color: var(--bc-color-primary);
+}
 .c-photo-gallery__lightbox-nav button:disabled {
   opacity: 0.5;
   cursor: default;
@@ -283,38 +385,23 @@ export const photoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
   render: PhotoGallery,
 });
 
-const headerSchema = z.object({ showCount: z.boolean(), showDescription: z.boolean().default(true) });
-type HeaderProps = z.infer<typeof headerSchema>;
-
 /** The gallery's title as the Page's main heading, with its date, how many photos it has, and its description. */
-export function PhotoGalleryHeader({ showCount, showDescription, data }: HeaderProps & { data: SitePhotoGallery | null }) {
-  if (!data) return null;
-  return (
-    <header className="c-photo-gallery-header">
-      <h1>{data.title}</h1>
-      <p className="c-photo-gallery-header__meta">
-        <time dateTime={data.date}>{formatSiteDay(data.date)}</time>
-        {showCount ? `, ${photoCount(data.photos.length)}` : ""}
-      </p>
-      {showDescription && data.description ? <p className="c-photo-gallery-header__description">{data.description}</p> : null}
-    </header>
-  );
+export function PhotoGalleryHeader({ data, ...props }: GalleryHeaderProps & { data: SitePhotoGallery | null }) {
+  return data ? <GalleryHeader block="c-photo-gallery-header" gallery={data} count={photoCount(data.photos.length)} {...props} /> : null;
 }
 
-export const photoGalleryHeaderComponent = defineComponent<HeaderProps, SitePhotoGallery | null>({
+export const photoGalleryHeaderComponent = defineComponent<GalleryHeaderProps, SitePhotoGallery | null>({
   type: "photo-gallery-header",
   name: "Photo gallery: title and date",
   description: "The gallery's title, date, how many photos it has, and its description.",
   detailOf: "photo-gallery",
-  schema: headerSchema,
-  defaults: { showCount: true, showDescription: true },
-  fields: [
-    { name: "showCount", label: "Show how many photos", kind: "checkbox" },
-    { name: "showDescription", label: "Show the gallery's description", kind: "checkbox" },
-  ],
+  schema: galleryHeaderSchema,
+  defaults: GALLERY_HEADER_DEFAULTS,
+  fields: galleryHeaderFields("photos"),
   load: async (_, context) => shownGallery(context),
   classNames: [
     { selector: ".c-photo-gallery-header", description: "Photo gallery title and date (Detail layout): the whole header" },
+    { selector: ".c-photo-gallery-header--meta-first", description: "Photo gallery title and date: with the date and count above the title" },
     { selector: ".c-photo-gallery-header h1", description: "Photo gallery title and date: the title" },
     { selector: ".c-photo-gallery-header__meta", description: "Photo gallery title and date: its date and photo count" },
     { selector: ".c-photo-gallery-header__description", description: "Photo gallery title and date: the gallery's description" },
@@ -336,20 +423,25 @@ export const photoGalleryHeaderComponent = defineComponent<HeaderProps, SitePhot
   render: PhotoGalleryHeader,
 });
 
-const listSchema = z.object({ heading: z.string().trim().max(200), pageSize: z.number().int().min(1).max(50), order: galleryOrderSchema });
+const listSchema = z.object({
+  heading: z.string().trim().max(200),
+  pageSize: z.number().int().min(1).max(50),
+  order: galleryOrderSchema,
+  ...galleryListSettings,
+});
 type ListProps = z.infer<typeof listSchema>;
-type ListedGallery = { id: string; title: string; date: string; photoCount: number; href: string | null; cover: ResolvedMedia | null };
+type ListedGallery = { id: string; title: string; date: string; photoCount: number; href: string | null; cover: ResolvedMedia | null; previews: ResolvedMedia[] };
 type ListData = PagedData & { galleries: ListedGallery[]; basePath: string };
 
-/** The photo gallery list: the Artist's galleries, newest first or in their hand-set order, a page at a time, each with its cover and photo count. */
-export function PhotoGalleryList({ heading, data }: ListProps & { data: ListData }) {
+/** The photo gallery list: the Artist's galleries, newest first or in their hand-set order, a page at a time, each with its cover, previews and photo count. */
+export function PhotoGalleryList({ heading, layout, showDates, emptyText, data }: ListProps & { data: ListData }) {
   const { galleries, paging } = data;
   const Heading = heading ? ("h3" as const) : ("h2" as const);
   return (
-    <section className="c-photo-gallery-list" aria-label={heading ? undefined : "Photo galleries"}>
+    <section className={`c-photo-gallery-list c-photo-gallery-list--${layout}`} aria-label={heading ? undefined : "Photo galleries"}>
       {heading ? <h2 className="c-photo-gallery-list__heading">{heading}</h2> : null}
       {galleries.length === 0 ? (
-        <p className="c-photo-gallery-list__empty">No photo galleries yet.</p>
+        <p className="c-photo-gallery-list__empty">{emptyText || "No photo galleries yet."}</p>
       ) : (
         <ul className="c-photo-gallery-list__items">
           {galleries.map((gallery) => (
@@ -369,10 +461,10 @@ export function PhotoGalleryList({ heading, data }: ListProps & { data: ListData
                   decoding="async"
                 />
               ) : null}
+              <GalleryPreviews block="c-photo-gallery-list" previews={gallery.previews} more={moreThanShown(gallery.photoCount, gallery.previews.length)} />
               <Heading className="c-photo-gallery-list__title">{gallery.href ? <a href={gallery.href}>{gallery.title}</a> : gallery.title}</Heading>
               <p className="c-photo-gallery-list__meta">
-                <time dateTime={gallery.date}>{formatSiteDay(gallery.date)}</time>
-                {`, ${photoCount(gallery.photoCount)}`}
+                <DateAndCount date={showDates ? gallery.date : null} count={photoCount(gallery.photoCount)} />
               </p>
             </li>
           ))}
@@ -388,34 +480,37 @@ export const photoGalleryListComponent = defineComponent<ListProps, ListData>({
   name: "Photo gallery list",
   description: "The Artist's Photo galleries, newest first or in a hand-set order, with covers and photo counts, a page at a time.",
   schema: listSchema,
-  defaults: { heading: "Photos", pageSize: 12, order: "newest" },
+  defaults: { heading: "Photos", pageSize: 12, order: "newest", layout: "plain", showDates: true, hideEmpty: false, previews: 0, emptyText: "" },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
     { name: "pageSize", label: "Galleries per page", kind: "number", hint: "From 1 to 50." },
     galleryOrderField("Content → Photo galleries"),
+    ...galleryListFields("photos"),
   ],
-  async load({ pageSize, order }, context) {
+  async load({ pageSize, order, hideEmpty, previews }, context) {
     const { offset, limit } = pageWindow(0, pageSize, context.pageNumber);
-    const found = await liveGalleries(context.db, context.artistId, { limit, offset, order });
-    const covers = await loadArtistMedia(
+    const found = await liveGalleries(context.db, context.artistId, { limit, offset, order, withPhotos: hideEmpty });
+    const images = await loadArtistMedia(
       context.db,
       context.artistId,
-      found.galleries.map((g) => g.coverMedia).filter((id): id is string => !!id),
+      found.galleries.flatMap((g) => [g.coverMedia, ...g.previewMedia.slice(0, previews)]).filter((id): id is string => !!id),
     );
+    const image = (id: string | null) => {
+      const item = id ? images.get(id) : undefined;
+      return item?.kind === "image" ? resolveMedia(item) : null;
+    };
     const pattern = context.detailPatterns["photo-gallery"];
     const { pageCount } = pageWindow(found.total, pageSize, context.pageNumber);
     return {
-      galleries: found.galleries.map((g) => {
-        const cover = g.coverMedia ? covers.get(g.coverMedia) : undefined;
-        return {
-          id: g.id,
-          title: g.title,
-          date: g.date,
-          photoCount: g.photoCount,
-          href: pattern ? fillUrlPattern(pattern, { slug: g.slug, date: middayOf(g.date) }) : null,
-          cover: cover?.kind === "image" ? resolveMedia(cover) : null,
-        };
-      }),
+      galleries: found.galleries.map((g) => ({
+        id: g.id,
+        title: g.title,
+        date: g.date,
+        photoCount: g.photoCount,
+        href: pattern ? fillUrlPattern(pattern, { slug: g.slug, date: middayOf(g.date) }) : null,
+        cover: image(g.coverMedia),
+        previews: g.previewMedia.slice(0, previews).flatMap((id) => image(id) ?? []),
+      })),
       basePath: context.basePath,
       paging: { pageNumber: context.pageNumber, pageCount },
     };
@@ -429,6 +524,7 @@ export const photoGalleryListComponent = defineComponent<ListProps, ListData>({
     { selector: ".c-photo-gallery-list__title", description: "Photo gallery list: its title, linking to the gallery" },
     { selector: ".c-photo-gallery-list__meta", description: "Photo gallery list: its date and photo count" },
     { selector: ".c-photo-gallery-list__empty", description: "Photo gallery list: shown when there are no galleries" },
+    ...galleryListClassNames("c-photo-gallery-list", "Photo gallery list"),
   ],
   css: `.c-photo-gallery-list {
   max-width: var(--bc-content-width);
@@ -454,7 +550,8 @@ export const photoGalleryListComponent = defineComponent<ListProps, ListData>({
 }
 .c-photo-gallery-list__meta {
   color: var(--bc-color-muted-text);
-}`,
+}
+${galleryListCss("c-photo-gallery-list")}`,
   render: PhotoGalleryList,
 });
 

@@ -1,20 +1,24 @@
 import { z } from "zod";
-import { formatSiteDate, formatSiteDay, middayOf } from "../content/dates";
+import { formatSiteDate, middayOf } from "../content/dates";
 import { fillUrlPattern } from "../content/url-pattern";
 import { CAPTIONS_CONTENT_TYPE } from "../content/video-galleries";
 import { liveVideoGalleries, liveVideoGallery, type SiteVideoGallery } from "../content/video-galleries-public";
 import { EMBED_SOURCE_NAMES as SOURCE_NAMES, embedUrl, watchUrl } from "../content/video-links";
+import type { GalleryVideo } from "../db/schema";
 import { loadArtistMedia } from "../media/media";
+import { DateAndCount, GALLERY_HEADER_DEFAULTS, GalleryHeader, GalleryPreviews, galleryHeaderFields, galleryHeaderSchema, galleryListClassNames, galleryListCss, galleryListFields, galleryListSettings, moreThanShown, type GalleryHeaderProps, type GalleryPreview } from "./gallery-parts";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
-import { mediaUrl, resolveMedia, type ResolvedMedia } from "./media";
+import { mediaUrl, resolveMedia, videoThumbnailUrl, type ResolvedMedia } from "./media";
+import { VideoPopUpPlayer } from "./video-popup-player";
+import { videoPosterClassNames, videoPosterCss } from "./video-posters";
 import { galleryOrderField, galleryOrderSchema } from "./list-filter";
 import { Pager, pageWindow, type PagedData } from "./paging";
 import { PlayerConsent, playerConsent, playerConsentClassNames, playerConsentCss, type PlayerConsentData } from "./player-consent";
 
 /**
  * Video gallery Components: the video gallery itself (players in a list or
- * grid, with titles and descriptions), the paged list of galleries, and the
+ * grid, or posters playing in a pop-up, with titles and descriptions), the paged list of galleries, and the
  * header of the Video gallery Detail layout.
  *
  * YouTube videos play in YouTube's privacy-enhanced player and Vimeo videos
@@ -34,12 +38,12 @@ function shownGallery(context: ComponentContext) {
 
 /** One video as the gallery shows it: ready to embed, or an uploaded file with its captions. */
 type ShownVideo = { title: string; description: string; /** "1979-12-10", or "" for none. */ date: string } & (
-  | { kind: "embed"; source: keyof typeof SOURCE_NAMES; embed: string; watch: string }
+  | { kind: "embed"; source: keyof typeof SOURCE_NAMES; embed: string; watch: string; /** The Site's own still of a YouTube video. */ poster: string | null }
   | { kind: "upload"; src: string; captions: string | null }
 );
 type GalleryData = { id: string; title: string; videos: ShownVideo[]; consent: PlayerConsentData } | null;
 
-const LAYOUTS = ["list", "grid"] as const;
+const LAYOUTS = ["list", "grid", "posters"] as const;
 
 const gallerySchema = z.object({
   gallery: z.union([z.literal(""), z.uuid()]),
@@ -47,6 +51,7 @@ const gallerySchema = z.object({
   layout: z.enum(LAYOUTS),
   showDescriptions: z.boolean(),
   showDates: z.boolean().default(true),
+  emptyText: z.string().trim().max(200).default(""),
 });
 type GalleryProps = z.infer<typeof gallerySchema>;
 
@@ -77,40 +82,71 @@ function Player({ video, index, consent }: { video: ShownVideo; index: number; c
 }
 
 /** A video gallery: its videos in order, each playable on the page, with its title, date and description. */
-export function VideoGallery({ heading, layout, showDescriptions, showDates, data }: GalleryProps & { data: GalleryData }) {
-  if (!data || data.videos.length === 0) return null;
+export function VideoGallery({ heading, layout, showDescriptions, showDates, emptyText, data }: GalleryProps & { data: GalleryData }) {
+  if (!data) return null;
+  if (data.videos.length === 0) return emptyText ? <p className="c-video-gallery__empty">{emptyText}</p> : null;
   const Title = heading ? ("h3" as const) : ("h2" as const);
+  const posters = layout === "posters";
+  // In posters, YouTube and Vimeo videos play in a pop-up; `data-video` is the place of each in this list.
+  const embeds = data.videos.flatMap((video) => (video.kind === "embed" ? [video] : []));
+  const items = (
+    <ul className="c-video-gallery__items">
+      {data.videos.map((video, i) => (
+        <li key={i} className="c-video-gallery__item">
+          {posters && video.kind === "embed" ? (
+            <a className="c-video-gallery__poster" href={video.watch} data-video={embeds.indexOf(video)}>
+              {video.poster ? (
+                // Decorative: the link's text names the video.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="c-video-gallery__image" src={video.poster} alt="" width={480} height={270} loading="lazy" decoding="async" />
+              ) : null}
+              <span className="c-video-gallery__play" aria-hidden="true" />
+              <span className="bc-visually-hidden">{`Play ${video.title} (${SOURCE_NAMES[video.source]} video)`}</span>
+            </a>
+          ) : video.kind === "embed" && !data.consent.allowed ? (
+            <Player video={video} index={i} consent={data.consent} />
+          ) : (
+            <div className="c-video-gallery__frame">
+              <Player video={video} index={i} consent={data.consent} />
+            </div>
+          )}
+          <Title className="c-video-gallery__title">{video.title}</Title>
+          {showDates && video.date ? (
+            <p className="c-video-gallery__date">
+              <time dateTime={video.date}>{formatSiteDate(middayOf(video.date))}</time>
+            </p>
+          ) : null}
+          {showDescriptions && video.description ? <p className="c-video-gallery__description">{video.description}</p> : null}
+          {video.kind === "embed" && !posters ? (
+            <p className="c-video-gallery__watch">
+              <a href={video.watch}>
+                {`Watch on ${SOURCE_NAMES[video.source]}`}
+                <span className="bc-visually-hidden">{`: ${video.title}`}</span>
+              </a>
+            </p>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <section className={`c-video-gallery c-video-gallery--${layout}`} aria-label={heading ? undefined : `${data.title}: videos`}>
       {heading ? <h2 className="c-video-gallery__heading">{heading}</h2> : null}
-      <ul className="c-video-gallery__items">
-        {data.videos.map((video, i) => (
-          <li key={i} className="c-video-gallery__item">
-            {video.kind === "embed" && !data.consent.allowed ? (
-              <Player video={video} index={i} consent={data.consent} />
-            ) : (
-              <div className="c-video-gallery__frame">
-                <Player video={video} index={i} consent={data.consent} />
-              </div>
-            )}
-            <Title className="c-video-gallery__title">{video.title}</Title>
-            {showDates && video.date ? (
-              <p className="c-video-gallery__date">
-                <time dateTime={video.date}>{formatSiteDate(middayOf(video.date))}</time>
-              </p>
-            ) : null}
-            {showDescriptions && video.description ? <p className="c-video-gallery__description">{video.description}</p> : null}
-            {video.kind === "embed" ? (
-              <p className="c-video-gallery__watch">
-                <a href={video.watch}>
-                  {`Watch on ${SOURCE_NAMES[video.source]}`}
-                  <span className="bc-visually-hidden">{`: ${video.title}`}</span>
-                </a>
-              </p>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+      {posters ? (
+        <VideoPopUpPlayer
+          block="c-video-gallery"
+          videos={embeds.map((video) => ({ title: video.title, service: SOURCE_NAMES[video.source], embed: video.embed }))}
+          consentBoxes={
+            data.consent.allowed
+              ? null
+              : embeds.map((video, i) => <PlayerConsent key={i} block="c-video-gallery" service={SOURCE_NAMES[video.source]} title={video.title} returnPath={data.consent.returnPath} />)
+          }
+        >
+          {items}
+        </VideoPopUpPlayer>
+      ) : (
+        items
+      )}
     </section>
   );
 }
@@ -118,9 +154,9 @@ export function VideoGallery({ heading, layout, showDescriptions, showDates, dat
 export const videoGalleryComponent = defineComponent<GalleryProps, GalleryData>({
   type: "video-gallery",
   name: "Video gallery",
-  description: "A gallery's videos from YouTube, Vimeo or the media library, playable on the page, with titles, dates and descriptions. On a Video gallery layout it can show that gallery.",
+  description: "A gallery's videos from YouTube, Vimeo or the media library, playable on the page or from posters in a pop-up, with titles, dates and descriptions. On a Video gallery layout it can show that gallery.",
   schema: gallerySchema,
-  defaults: { gallery: "", heading: "", layout: "list", showDescriptions: true, showDates: true },
+  defaults: { gallery: "", heading: "", layout: "list", showDescriptions: true, showDates: true, emptyText: "" },
   fields: [
     { name: "gallery", label: "Gallery", kind: "content", contentType: "video-gallery", emptyLabel: "The gallery this Video gallery layout shows" },
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
@@ -131,12 +167,14 @@ export const videoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
       options: [
         { value: "list", label: "List: one large video after another" },
         { value: "grid", label: "Grid: smaller videos side by side" },
+        { value: "posters", label: "Posters: a grid of stills, each playing its video in a pop-up" },
       ],
     },
     { name: "showDescriptions", label: "Show descriptions", kind: "checkbox" },
     { name: "showDates", label: "Show dates", kind: "checkbox", hint: "Of videos given one." },
+    { name: "emptyText", label: "Text when the gallery has no videos yet", kind: "text", hint: "Optional: with none, nothing shows." },
   ],
-  async load({ gallery }, context) {
+  async load({ gallery, layout }, context) {
     const found: SiteVideoGallery | null = gallery ? await liveVideoGallery(context.db, context.artistId, { id: gallery }) : shownGallery(context);
     if (!found) return null;
     const uploads = found.videos.filter((v) => v.source === "upload");
@@ -146,7 +184,10 @@ export const videoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
       const shown = { title, description: video.description, date: video.date ?? "" };
       if (video.source !== "upload") {
         const embedded = { source: video.source, ref: video.ref };
-        return [{ ...shown, kind: "embed", source: video.source, embed: embedUrl(embedded), watch: watchUrl(embedded) }];
+        // A poster's pop-up plays its video at once: the visitor has just asked for it.
+        const embed = embedUrl(embedded, { autoplay: layout === "posters" });
+        const poster = video.source === "youtube" ? videoThumbnailUrl(video.ref) : null;
+        return [{ ...shown, kind: "embed", source: video.source, embed, watch: watchUrl(embedded), poster }];
       }
       const file = media.get(video.ref);
       // A video deleted from the media library (or no longer a video) simply drops out; so do captions.
@@ -158,16 +199,16 @@ export const videoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
   },
   classNames: [
     { selector: ".c-video-gallery", description: "Video gallery: the whole gallery" },
-    { selector: ".c-video-gallery--list, .c-video-gallery--grid", description: "Video gallery: its layout setting" },
+    { selector: ".c-video-gallery--list, .c-video-gallery--grid, .c-video-gallery--posters", description: "Video gallery: its layout setting" },
     { selector: ".c-video-gallery__heading", description: "Video gallery: its heading" },
+    { selector: ".c-video-gallery__empty", description: "Video gallery: shown when the gallery has no videos yet" },
     { selector: ".c-video-gallery__items", description: "Video gallery: the videos" },
     { selector: ".c-video-gallery__item", description: "Video gallery: one video, with its title and description" },
-    { selector: ".c-video-gallery__frame", description: "Video gallery: the 16:9 box holding a player" },
-    { selector: ".c-video-gallery__player", description: "Video gallery: the player (embedded or the browser's own)" },
     { selector: ".c-video-gallery__title", description: "Video gallery: a video's title" },
     { selector: ".c-video-gallery__date", description: "Video gallery: a video's date" },
     { selector: ".c-video-gallery__description", description: "Video gallery: a video's description" },
     { selector: ".c-video-gallery__watch", description: "Video gallery: the link to watch on YouTube or Vimeo" },
+    ...videoPosterClassNames("c-video-gallery", "Video gallery"),
     ...playerConsentClassNames("c-video-gallery", "Video gallery"),
   ],
   css: `.c-video-gallery {
@@ -191,16 +232,11 @@ export const videoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
   grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
   gap: var(--bc-space-3);
 }
-.c-video-gallery__frame {
-  aspect-ratio: 16 / 9;
-  background: var(--bc-color-text);
+.c-video-gallery--posters .c-video-gallery__items {
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--bc-space-3);
 }
-.c-video-gallery__player {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
+${videoPosterCss("c-video-gallery")}
 .c-video-gallery__title {
   margin-block-start: var(--bc-space-2);
 }
@@ -220,38 +256,23 @@ ${playerConsentCss("c-video-gallery")}`,
   render: VideoGallery,
 });
 
-const headerSchema = z.object({ showCount: z.boolean(), showDescription: z.boolean() });
-type HeaderProps = z.infer<typeof headerSchema>;
-
 /** The gallery's title as the Page's main heading, with its date, how many videos it has, and its description. */
-export function VideoGalleryHeader({ showCount, showDescription, data }: HeaderProps & { data: SiteVideoGallery | null }) {
-  if (!data) return null;
-  return (
-    <header className="c-video-gallery-header">
-      <h1>{data.title}</h1>
-      <p className="c-video-gallery-header__meta">
-        <time dateTime={data.date}>{formatSiteDay(data.date)}</time>
-        {showCount ? `, ${videoCount(data.videos.length)}` : ""}
-      </p>
-      {showDescription && data.description ? <p className="c-video-gallery-header__description">{data.description}</p> : null}
-    </header>
-  );
+export function VideoGalleryHeader({ data, ...props }: GalleryHeaderProps & { data: SiteVideoGallery | null }) {
+  return data ? <GalleryHeader block="c-video-gallery-header" gallery={data} count={videoCount(data.videos.length)} {...props} /> : null;
 }
 
-export const videoGalleryHeaderComponent = defineComponent<HeaderProps, SiteVideoGallery | null>({
+export const videoGalleryHeaderComponent = defineComponent<GalleryHeaderProps, SiteVideoGallery | null>({
   type: "video-gallery-header",
   name: "Video gallery: title and date",
   description: "The gallery's title, date, how many videos it has, and its description.",
   detailOf: "video-gallery",
-  schema: headerSchema,
-  defaults: { showCount: true, showDescription: true },
-  fields: [
-    { name: "showCount", label: "Show how many videos", kind: "checkbox" },
-    { name: "showDescription", label: "Show the gallery's description", kind: "checkbox" },
-  ],
+  schema: galleryHeaderSchema,
+  defaults: GALLERY_HEADER_DEFAULTS,
+  fields: galleryHeaderFields("videos"),
   load: async (_, context) => shownGallery(context),
   classNames: [
     { selector: ".c-video-gallery-header", description: "Video gallery title and date (Detail layout): the whole header" },
+    { selector: ".c-video-gallery-header--meta-first", description: "Video gallery title and date: with the date and count above the title" },
     { selector: ".c-video-gallery-header h1", description: "Video gallery title and date: the title" },
     { selector: ".c-video-gallery-header__meta", description: "Video gallery title and date: its date and video count" },
     { selector: ".c-video-gallery-header__description", description: "Video gallery title and date: the gallery's description" },
@@ -273,26 +294,48 @@ export const videoGalleryHeaderComponent = defineComponent<HeaderProps, SiteVide
   render: VideoGalleryHeader,
 });
 
-const listSchema = z.object({ heading: z.string().trim().max(200), pageSize: z.number().int().min(1).max(50), showDescriptions: z.boolean(), order: galleryOrderSchema });
+const listSchema = z.object({
+  heading: z.string().trim().max(200),
+  pageSize: z.number().int().min(1).max(50),
+  showDescriptions: z.boolean(),
+  order: galleryOrderSchema,
+  ...galleryListSettings,
+});
 type ListProps = z.infer<typeof listSchema>;
-type ListedGallery = { id: string; title: string; date: string; description: string; videoCount: number; href: string | null; cover: ResolvedMedia | null };
+type ListedGallery = {
+  id: string;
+  title: string;
+  date: string;
+  description: string;
+  videoCount: number;
+  href: string | null;
+  cover: ResolvedMedia | null;
+  /** With no cover chosen, the Site's still of its first YouTube video. */
+  still: string | null;
+  previews: GalleryPreview[];
+};
 type ListData = PagedData & { galleries: ListedGallery[]; basePath: string };
 
-/** The video gallery list: the Artist's Video galleries, newest first or in their hand-set order, a page at a time, each with its cover, date and description. */
-export function VideoGalleryList({ heading, showDescriptions, data }: ListProps & { data: ListData }) {
+/** YouTube videos' stills: the only ones the Site can show without loading anything from YouTube or Vimeo. */
+function stillOf(video: GalleryVideo) {
+  return video.source === "youtube" ? videoThumbnailUrl(video.ref) : null;
+}
+
+/** The video gallery list: the Artist's Video galleries, newest first or in their hand-set order, a page at a time, each with its cover, previews, date and description. */
+export function VideoGalleryList({ heading, showDescriptions, layout, showDates, emptyText, data }: ListProps & { data: ListData }) {
   const { galleries, paging } = data;
   const Heading = heading ? ("h3" as const) : ("h2" as const);
   return (
-    <section className="c-video-gallery-list" aria-label={heading ? undefined : "Video galleries"}>
+    <section className={`c-video-gallery-list c-video-gallery-list--${layout}`} aria-label={heading ? undefined : "Video galleries"}>
       {heading ? <h2 className="c-video-gallery-list__heading">{heading}</h2> : null}
       {galleries.length === 0 ? (
-        <p className="c-video-gallery-list__empty">No video galleries yet.</p>
+        <p className="c-video-gallery-list__empty">{emptyText || "No video galleries yet."}</p>
       ) : (
         <ul className="c-video-gallery-list__items">
           {galleries.map((gallery) => (
             <li key={gallery.id} className="c-video-gallery-list__item">
+              {/* Decorative: the linked title beside it says what the gallery is. */}
               {gallery.cover ? (
-                // Decorative: the linked title beside it says what the gallery is.
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   className="c-video-gallery-list__cover"
@@ -305,11 +348,14 @@ export function VideoGalleryList({ heading, showDescriptions, data }: ListProps 
                   loading="lazy"
                   decoding="async"
                 />
+              ) : gallery.still ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="c-video-gallery-list__cover" src={gallery.still} alt="" width={480} height={270} loading="lazy" decoding="async" />
               ) : null}
+              <GalleryPreviews block="c-video-gallery-list" previews={gallery.previews} more={moreThanShown(gallery.videoCount, gallery.previews.length)} />
               <Heading className="c-video-gallery-list__title">{gallery.href ? <a href={gallery.href}>{gallery.title}</a> : gallery.title}</Heading>
               <p className="c-video-gallery-list__meta">
-                <time dateTime={gallery.date}>{formatSiteDay(gallery.date)}</time>
-                {`, ${videoCount(gallery.videoCount)}`}
+                <DateAndCount date={showDates ? gallery.date : null} count={videoCount(gallery.videoCount)} />
               </p>
               {showDescriptions && gallery.description ? <p className="c-video-gallery-list__description">{gallery.description}</p> : null}
             </li>
@@ -326,16 +372,17 @@ export const videoGalleryListComponent = defineComponent<ListProps, ListData>({
   name: "Video gallery list",
   description: "The Artist's Video galleries, newest first or in a hand-set order, with covers, dates and descriptions, a page at a time.",
   schema: listSchema,
-  defaults: { heading: "Videos", pageSize: 12, showDescriptions: true, order: "newest" },
+  defaults: { heading: "Videos", pageSize: 12, showDescriptions: true, order: "newest", layout: "plain", showDates: true, hideEmpty: false, previews: 0, emptyText: "" },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
     { name: "pageSize", label: "Galleries per page", kind: "number", hint: "From 1 to 50." },
     { name: "showDescriptions", label: "Show descriptions", kind: "checkbox" },
     galleryOrderField("Content → Video galleries"),
+    ...galleryListFields("videos"),
   ],
-  async load({ pageSize, order }, context) {
+  async load({ pageSize, order, hideEmpty, previews }, context) {
     const { offset, limit } = pageWindow(0, pageSize, context.pageNumber);
-    const found = await liveVideoGalleries(context.db, context.artistId, { limit, offset, order });
+    const found = await liveVideoGalleries(context.db, context.artistId, { limit, offset, order, withVideos: hideEmpty });
     const covers = await loadArtistMedia(
       context.db,
       context.artistId,
@@ -346,6 +393,7 @@ export const videoGalleryListComponent = defineComponent<ListProps, ListData>({
     return {
       galleries: found.galleries.map((g) => {
         const cover = g.cover ? covers.get(g.cover) : undefined;
+        const [first, ...rest] = g.firstVideos;
         return {
           id: g.id,
           title: g.title,
@@ -354,6 +402,11 @@ export const videoGalleryListComponent = defineComponent<ListProps, ListData>({
           videoCount: g.videoCount,
           href: pattern ? fillUrlPattern(pattern, { slug: g.slug, date: middayOf(g.date) }) : null,
           cover: cover?.kind === "image" ? resolveMedia(cover) : null,
+          still: first ? stillOf(first) : null,
+          previews: rest.slice(0, previews).flatMap((video) => {
+            const src = stillOf(video);
+            return src ? [{ src }] : [];
+          }),
         };
       }),
       basePath: context.basePath,
@@ -370,6 +423,7 @@ export const videoGalleryListComponent = defineComponent<ListProps, ListData>({
     { selector: ".c-video-gallery-list__meta", description: "Video gallery list: its date and video count" },
     { selector: ".c-video-gallery-list__description", description: "Video gallery list: its description" },
     { selector: ".c-video-gallery-list__empty", description: "Video gallery list: shown when there are no galleries" },
+    ...galleryListClassNames("c-video-gallery-list", "Video gallery list"),
   ],
   css: `.c-video-gallery-list {
   max-width: var(--bc-content-width);
@@ -398,6 +452,7 @@ export const videoGalleryListComponent = defineComponent<ListProps, ListData>({
 }
 .c-video-gallery-list__description {
   margin-block-start: var(--bc-space-1);
-}`,
+}
+${galleryListCss("c-video-gallery-list")}`,
   render: VideoGalleryList,
 });

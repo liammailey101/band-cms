@@ -6,13 +6,14 @@ import { defineComponent } from "./definition";
 import { videoThumbnailUrl } from "./media";
 import { PlayerConsent, playerConsent, playerConsentClassNames, playerConsentCss, type PlayerConsentData } from "./player-consent";
 import { moreLinkSchema } from "./site-links";
-import { VideoPicksPlayer } from "./video-picks-player";
+import { VideoPopUpPlayer } from "./video-popup-player";
+import { videoPosterClassNames, videoPosterCss } from "./video-posters";
 
 /**
  * Picked videos (CONTEXT.md): single YouTube and Vimeo videos from any of
  * the Artist's published Video galleries, in the order Editors pick them,
  * else the newest few. Each shows as a poster that plays the video in a
- * pop-up player (src/components/video-picks-player.tsx). Posters of YouTube
+ * pop-up player (src/components/video-popup-player.tsx). Posters of YouTube
  * videos come from the Site itself (src/sites/video-thumbnail-route.ts), so
  * nothing loads from YouTube or Vimeo until the visitor plays a video.
  */
@@ -53,7 +54,8 @@ export function VideoPicks({ heading, showDates, showDescriptions, moreLink, mor
           ) : null}
         </div>
       ) : null}
-      <VideoPicksPlayer
+      <VideoPopUpPlayer
+        block="c-video-picks"
         videos={data.videos.map((video) => ({ title: video.title, service: video.service, embed: video.embed }))}
         consentBoxes={
           data.consent.allowed
@@ -85,7 +87,7 @@ export function VideoPicks({ heading, showDates, showDescriptions, moreLink, mor
             </li>
           ))}
         </ul>
-      </VideoPicksPlayer>
+      </VideoPopUpPlayer>
     </section>
   );
 }
@@ -130,17 +132,10 @@ export const videoPicksComponent = defineComponent<Props, Data>({
     { selector: ".c-video-picks__more", description: "Picked videos: the link to all videos" },
     { selector: ".c-video-picks__items", description: "Picked videos: the grid of videos" },
     { selector: ".c-video-picks__item", description: "Picked videos: one video, with its title, date and description" },
-    { selector: ".c-video-picks__poster", description: "Picked videos: the 16:9 poster that plays the video" },
-    { selector: ".c-video-picks__image", description: "Picked videos: the poster's still (YouTube videos)" },
-    { selector: ".c-video-picks__play", description: "Picked videos: the round play mark on the poster" },
     { selector: ".c-video-picks__title", description: "Picked videos: a video's title" },
     { selector: ".c-video-picks__date", description: "Picked videos: a video's date" },
     { selector: ".c-video-picks__description", description: "Picked videos: a video's description" },
-    { selector: ".c-video-picks__dialog", description: "Picked videos: the pop-up player" },
-    { selector: ".c-video-picks__dialog-body", description: "Picked videos: the pop-up's player and Close button" },
-    { selector: ".c-video-picks__frame", description: "Picked videos: the 16:9 box holding the player" },
-    { selector: ".c-video-picks__player", description: "Picked videos: the YouTube or Vimeo player" },
-    { selector: ".c-video-picks__close", description: "Picked videos: the pop-up's Close button" },
+    ...videoPosterClassNames("c-video-picks", "Picked videos"),
     ...playerConsentClassNames("c-video-picks", "Picked videos"),
   ],
   css: `.c-video-picks {
@@ -175,48 +170,6 @@ export const videoPicksComponent = defineComponent<Props, Data>({
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-.c-video-picks__poster {
-  position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  background: var(--bc-color-surface);
-}
-.c-video-picks__image {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .c-video-picks__image {
-    transition: transform 0.3s ease;
-  }
-  .c-video-picks__poster:hover .c-video-picks__image,
-  .c-video-picks__poster:focus-visible .c-video-picks__image {
-    transform: scale(1.03);
-  }
-}
-.c-video-picks__play {
-  position: relative;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--bc-color-primary);
-}
-.c-video-picks__play::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  translate: 2px 0;
-  width: 0;
-  height: 0;
-  border-block: 10px solid transparent;
-  border-inline-start: 16px solid var(--bc-color-on-primary);
-}
 .c-video-picks__title {
   margin-block-start: var(--bc-space-2);
 }
@@ -228,39 +181,7 @@ export const videoPicksComponent = defineComponent<Props, Data>({
   margin-block-start: var(--bc-space-1);
   white-space: pre-line;
 }
-.c-video-picks__dialog {
-  width: min(100vw - 2 * var(--bc-space-3), 1100px);
-  max-width: none;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--bc-color-text);
-}
-.c-video-picks__dialog::backdrop {
-  background: color-mix(in srgb, var(--bc-color-background) 90%, transparent);
-}
-.c-video-picks__dialog-body {
-  display: grid;
-  gap: var(--bc-space-2);
-  justify-items: end;
-}
-.c-video-picks__frame {
-  justify-self: stretch;
-  aspect-ratio: 16 / 9;
-  background: var(--bc-color-text);
-}
-.c-video-picks__player {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
-.c-video-picks__dialog .c-video-picks__consent {
-  justify-self: stretch;
-}
-.c-video-picks__close {
-  min-height: 44px;
-}
+${videoPosterCss("c-video-picks")}
 ${playerConsentCss("c-video-picks")}`,
   render: VideoPicks,
 });

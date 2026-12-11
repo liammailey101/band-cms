@@ -102,7 +102,7 @@ describe("photo galleries on Sites", () => {
     for (let i = 1; i <= 3; i++) await publishGalleryWith(owner, artist.id, { title: `Gallery ${i}`, date: `197${i}-01-01`, photos: [photo] });
     const layout = await createDetailLayout(db, owner, site.id, "photo-gallery");
     await publishPage(db, owner, layout.id);
-    await givenPageWith(owner, site.id, "photos", "photo-gallery-list", { heading: "Photos", pageSize: "2" });
+    await givenPageWith(owner, site.id, "photos", "photo-gallery-list", { heading: "Photos", pageSize: "2", showDates: "on" });
 
     const first = (await visit(site, "/photos")).html;
     expect(first).toMatch(/Gallery 3[\s\S]*Gallery 2/);
