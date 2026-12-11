@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { formatSiteDay, isoSiteDate } from "../content/dates";
-import { artists } from "../db/schema";
+import { artistNameOf } from "../content/artist-profile";
 import { INVITE_OUTCOMES, type InviteOutcome } from "../fans/fan-invites";
 import { presaleCodesForFans } from "../fans/presale-codes";
 import { defineComponent } from "./definition";
@@ -116,9 +115,8 @@ export const membershipCardComponent = defineComponent<CardProps, CardData>({
   fields: [{ name: "heading", label: "Heading", kind: "text", hint: "Optional." }, SIGN_IN_PAGE_FIELD],
   async load(_props, context) {
     if (!context.fan) return { card: null };
-    const [artist] = await context.db.select({ name: artists.name }).from(artists).where(eq(artists.id, context.artistId));
     return {
-      card: { artistName: artist?.name ?? "", memberNumber: context.fan.memberNumber, email: context.fan.email, joined: isoSiteDate(context.fan.joinedAt) },
+      card: { artistName: await artistNameOf(context.db, context.artistId), memberNumber: context.fan.memberNumber, email: context.fan.email, joined: isoSiteDate(context.fan.joinedAt) },
     };
   },
   classNames: [

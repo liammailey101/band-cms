@@ -176,6 +176,7 @@ export const PAGING_CSS = `.bc-visually-hidden {
 }
 .bc-pager__summary {
   margin: 0;
+  color: var(--bc-color-muted-text);
 }
 .bc-pager ul {
   flex: 1 1 auto;

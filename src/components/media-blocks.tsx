@@ -1,5 +1,4 @@
-import { Fragment } from "react";
-import { useId, type CSSProperties } from "react";
+import { Fragment, useId, type CSSProperties } from "react";
 import { z } from "zod";
 import type { ArtistLink } from "../db/schema";
 import { PlayerConsent, playerConsent, playerConsentClassNames, playerConsentCss, type PlayerConsentData } from "./player-consent";

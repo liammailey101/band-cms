@@ -45,7 +45,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | Selector | Styles |
 |---|---|
 | `.bc-button` | Any button or button-style link (from the Theme's button style) |
-| `.bc-pager` | Page links under any paged list (`nav` holding a `ul`; the current page has `aria-current="page"`) |
+| `.bc-pager` | Page links under any paged list (a `nav`, a flex row, holding an optional `.bc-pager__summary` then a `ul`; the current page has `aria-current="page"`) |
 | `.bc-pager__summary` | Words before a list's page links, such as "Page 2 of 3 · 41 shows" (lists that show them) |
 | `.bc-visually-hidden` | Text for screen readers only |
 | `.bc-skip-link` | The Skip to content link, first on every Page, shown when focused |
@@ -304,9 +304,9 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-gig-upcoming__status` | Upcoming gig list: a Gig's status when not on sale (sold out, cancelled...) |
 | `.c-gig-upcoming__status--sold-out, .c-gig-upcoming__status--cancelled` | Upcoming gig list: one status (also --tickets-soon, --free, --postponed, --on-sale) |
 | `.c-gig-upcoming__empty` | Upcoming gig list: shown when no Gigs are announced |
-| `.c-gig-upcoming__more` | Upcoming gig list: the link to every date, after the list |
+| `.c-gig-upcoming__more` | Upcoming gig list: the link to all Gigs, after the list |
 | `.c-gig-upcoming__items--stacked, .c-gig-upcoming__items--line` | Upcoming gig list: the list in its chosen layout |
-| `.c-gig-upcoming__line` | Upcoming gig list, one-line layout: a Gig's date, place and status |
+| `.c-gig-upcoming__line` | Upcoming gig list, one-line layout: a Gig's date, place and status (status in .c-gig-upcoming__status) |
 | `.c-gig-upcoming__dash` | Upcoming gig list, one-line layout: the dash after the date (hidden in narrow lists) |
 | `.c-gig-upcoming__where` | Upcoming gig list, one-line layout: venue, city and country |
 | `.c-gig-next` | Next gig banner: the whole banner |

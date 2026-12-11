@@ -1,6 +1,5 @@
-import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { artists } from "../db/schema";
+import { artistNameOf } from "../content/artist-profile";
 import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
 import { GIG_STATUS_LABELS, gigName, gigPlace } from "../content/gig-names";
 import { gigsOnThisDay, pastGigs, pastGigYears, upcomingGigs, upcomingGigsPage, type SiteGig } from "../content/gigs-public";
@@ -80,7 +79,9 @@ function GigLine({ gig, block }: { gig: ListedGig; block: string }) {
         <time dateTime={gig.time ? `${gig.date}T${gig.time}` : gig.date} className={`${block}__date`}>{formatSiteDay(gig.date, "compact")}</time>
         <span className={`${block}__dash`} aria-hidden="true">{" — "}</span>
         <span className={`${block}__where`}>{gig.href ? <a href={gig.href}>{where}</a> : where}</span>
-        {gig.status !== "on-sale" ? ` (${GIG_STATUS_LABELS[gig.status].toLowerCase()})` : null}
+        {gig.status !== "on-sale" ? (
+          <span className={`${block}__status ${block}__status--${gig.status}`}>{` (${GIG_STATUS_LABELS[gig.status].toLowerCase()})`}</span>
+        ) : null}
       </p>
       {onSale ? (
         <a className={`${block}__tickets`} href={gig.ticketUrl!}>
@@ -108,7 +109,7 @@ type GigUpcomingProps = z.infer<typeof gigUpcomingSchema>;
 /** The Gigs to show; with paging when the list is set to page. */
 type GigUpcomingData = { gigs: ListedGig[]; basePath: string; total?: number } & Partial<PagedData>;
 
-/** The upcoming gig list: the next Gigs, soonest first, each with its tickets or status; a page at a time when set to, with a link to every date. */
+/** The upcoming gig list: the next Gigs, soonest first, each with its tickets or status; a page at a time when set to, with a link to all Gigs. */
 export function GigUpcoming({ heading, showSupport, pageParam, anchor, moreLink, moreLabel, layout, pagerAt, noun, emptyText, data }: GigUpcomingProps & { data: GigUpcomingData }) {
   const { gigs: shown, paging } = data;
   const pager = paging ? (
@@ -252,8 +253,8 @@ export const gigUpcomingComponent = defineComponent<GigUpcomingProps, GigUpcomin
     { name: "paged", label: "Show every upcoming Gig, a page at a time", kind: "checkbox" },
     ...pagingFields,
     { name: "pagerAt", label: "Page links", kind: "select", options: [{ value: "below", label: "Below the list" }, { value: "above", label: "Above the list" }] },
-    { name: "noun", label: "Count them as", kind: "select", options: [{ value: "gigs", label: "gigs" }, { value: "shows", label: "shows" }, { value: "dates", label: "dates" }], hint: "As in: Page 1 of 3 · 41 gigs." },
-    { name: "moreLink", label: "Link to every date", kind: "text", hint: "Optional: the gigs Page's address, such as /tour-dates." },
+    { name: "noun", label: "Visitors read the count as", kind: "select", options: [{ value: "gigs", label: "gigs" }, { value: "shows", label: "shows" }, { value: "dates", label: "dates" }], hint: "As in: Page 1 of 3 · 41 gigs." },
+    { name: "moreLink", label: "Link to all Gigs", kind: "text", hint: "Optional: the gigs Page's address, such as /tour-dates." },
     { name: "moreLabel", label: "That link's words", kind: "text", hint: "Such as All tour dates." },
   ],
   async load({ limit, paged, pageParam }, context) {
@@ -271,9 +272,9 @@ export const gigUpcomingComponent = defineComponent<GigUpcomingProps, GigUpcomin
   },
   classNames: [
     ...listClassNames("c-gig-upcoming", "Upcoming gig list"),
-    { selector: ".c-gig-upcoming__more", description: "Upcoming gig list: the link to every date, after the list" },
+    { selector: ".c-gig-upcoming__more", description: "Upcoming gig list: the link to all Gigs, after the list" },
     { selector: ".c-gig-upcoming__items--stacked, .c-gig-upcoming__items--line", description: "Upcoming gig list: the list in its chosen layout" },
-    { selector: ".c-gig-upcoming__line", description: "Upcoming gig list, one-line layout: a Gig's date, place and status" },
+    { selector: ".c-gig-upcoming__line", description: "Upcoming gig list, one-line layout: a Gig's date, place and status (status in .c-gig-upcoming__status)" },
     { selector: ".c-gig-upcoming__dash", description: "Upcoming gig list, one-line layout: the dash after the date (hidden in narrow lists)" },
     { selector: ".c-gig-upcoming__where", description: "Upcoming gig list, one-line layout: venue, city and country" },
     { selector: ".c-gig-upcoming__tickets", description: "Upcoming gig list: a Gig's ticket button" },
@@ -521,7 +522,7 @@ export const gigArchiveComponent = defineComponent<GigArchiveProps, GigArchiveDa
 
 const gigOnThisDaySchema = z.object({
   heading: z.string().trim().max(200),
-  limit: z.number().int().min(1).max(20),
+  limit: z.number().int().min(1).max(50),
   layout: z.enum(["dates", "years"]).default("dates"),
 });
 type GigOnThisDayProps = z.infer<typeof gigOnThisDaySchema>;
@@ -562,7 +563,7 @@ function GigOnThisDayByYear({ heading, data }: { heading: string; data: GigOnThi
       <ul className="c-gig-on-this-day__items">
         {data.gigs.map((gig) => {
           const year = Number(gig.date.slice(0, 4));
-          const what = `${data.artistName} played ${gigName(gig)}`;
+          const what = data.artistName ? `${data.artistName} played ${gigName(gig)}` : `Played ${gigName(gig)}`;
           return (
             <li key={gig.id} className="c-gig-on-this-day__item">
               <span className="c-gig-on-this-day__year">{year}</span>{" "}
@@ -586,7 +587,7 @@ export const gigOnThisDayComponent = defineComponent<GigOnThisDayProps, GigOnThi
   defaults: { heading: "On this day", limit: 5, layout: "dates" },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
-    { name: "limit", label: "Most Gigs to show", kind: "number", hint: "From 1 to 20." },
+    { name: "limit", label: "Most Gigs to show", kind: "number", hint: "From 1 to 50." },
     {
       name: "layout",
       label: "Layout",
@@ -599,11 +600,8 @@ export const gigOnThisDayComponent = defineComponent<GigOnThisDayProps, GigOnThi
   ],
   async load({ limit }, context) {
     const day = today(context);
-    const [found, [artist]] = await Promise.all([
-      gigsOnThisDay(context.db, context.artistId, day, limit),
-      context.db.select({ name: artists.name }).from(artists).where(eq(artists.id, context.artistId)),
-    ]);
-    return { gigs: listed(found, context), thisYear: Number(day.slice(0, 4)), artistName: artist?.name ?? "" };
+    const [found, artistName] = await Promise.all([gigsOnThisDay(context.db, context.artistId, day, limit), artistNameOf(context.db, context.artistId)]);
+    return { gigs: listed(found, context), thisYear: Number(day.slice(0, 4)), artistName };
   },
   classNames: [
     { selector: ".c-gig-on-this-day", description: "On this day: the whole block" },
@@ -642,7 +640,7 @@ export const gigOnThisDayComponent = defineComponent<GigOnThisDayProps, GigOnThi
 .c-gig-on-this-day__year {
   font-family: var(--bc-font-heading);
   font-size: 1.5rem;
-  color: var(--bc-color-link);
+  color: var(--bc-color-primary);
 }
 .c-gig-on-this-day__ago {
   color: var(--bc-color-muted-text);

@@ -399,17 +399,11 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 [data-section="terms"] { --bc-color-primary: #8a94a6; --bc-color-link: #8a94a6; }
 
 /* Home sections (#87): each in the content column, 48px above and below, a faint line between them and 72px above the first. */
-.c-news-latest,
-.c-gig-upcoming,
-.c-gig-on-this-day,
-.c-video-picks,
-.c-call-to-action { max-width: var(--bc-content-width); margin: 0 auto; padding: 48px 24px; }
-:is(.c-news-latest, .c-gig-upcoming, .c-gig-on-this-day, .c-video-picks, .c-call-to-action) + :is(.c-news-latest, .c-gig-upcoming, .c-gig-on-this-day, .c-video-picks, .c-call-to-action) {
-  border-top: 1px solid rgb(212 212 208 / 0.15);
-}
-.c-hero-banner + * { padding-top: 72px; }
+[data-page="/"] :is(.c-news-latest, .c-gig-upcoming, .c-gig-on-this-day, .c-video-picks, .c-call-to-action) { max-width: var(--bc-content-width); margin: 0 auto; padding: 48px 24px; }
+[data-page="/"] :is(.c-news-latest, .c-gig-upcoming, .c-gig-on-this-day, .c-video-picks, .c-call-to-action) + * { border-top: 1px solid color-mix(in srgb, var(--bc-color-text) 15%, transparent); }
+[data-page="/"] .c-hero-banner + * { padding-top: 72px; }
 .c-gig-upcoming { scroll-margin-top: 16px; }
-/* Their headings as the Section heading above */
+/* List headings as the Section heading above */
 .c-news-latest__heading,
 .c-gig-upcoming__heading,
 .c-gig-on-this-day__heading,
@@ -417,16 +411,16 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
   display: inline-block;
   margin: 0 0 24px;
   padding-bottom: 4px;
-  border-bottom: 4px solid rgb(163 163 160 / 0.6);
+  border-bottom: 4px solid color-mix(in srgb, var(--bc-color-muted-text) 60%, transparent);
   font-size: 24px;
 }
 .c-video-picks__head { margin-bottom: 0; }
 
 /* Next shows: one line each, faint rule under, the count and page links above */
 .c-gig-upcoming .bc-pager { margin: 0 0 16px; padding: 0; }
-.bc-pager__summary { color: var(--bc-color-muted-text); }
 .c-gig-upcoming__items--line { gap: 12px; }
-.c-gig-upcoming__items--line .c-gig-upcoming__item { padding-block: 0 12px; border-bottom: 1px solid rgb(212 212 208 / 0.1); }
+.c-gig-upcoming__items--line .c-gig-upcoming__item { padding-block: 0 12px; border-bottom: 1px solid color-mix(in srgb, var(--bc-color-text) 10%, transparent); }
+.c-gig-upcoming__status { font-weight: 400; }
 .c-gig-upcoming__tickets { color: var(--bc-color-link); text-decoration: none; }
 .c-gig-upcoming__tickets:hover { text-decoration: underline; }
 .c-gig-upcoming__empty { color: var(--bc-color-muted-text); }
@@ -439,15 +433,15 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 .c-gig-on-this-day--years .c-gig-on-this-day__item { column-gap: 12px; }
 
 /* Club sign-up box */
-.c-call-to-action--box .c-call-to-action__inner { border-color: rgb(242 183 5 / 0.7); border-radius: 8px; padding: 24px; }
+.c-call-to-action--box .c-call-to-action__inner { border-color: color-mix(in srgb, var(--bc-color-primary) 70%, transparent); border-radius: 8px; padding: 24px; }
+.c-call-to-action__heading { font-size: 24px; }
 @media (min-width: 48em) {
   .c-call-to-action--box .c-call-to-action__inner { padding: 32px; }
   .c-call-to-action__heading { font-size: 30px; }
 }
-.c-call-to-action__heading { font-size: 24px; }
 .c-call-to-action__action { margin-top: 20px; }
 .c-call-to-action__button { padding: 10px 24px; font-size: 14px; letter-spacing: 0.05em; }
-.c-call-to-action__button:hover { background: var(--bc-color-primary); color: var(--bc-color-on-primary); filter: brightness(1.1); }
+.c-call-to-action__button:hover { background: var(--bc-color-primary); color: var(--bc-color-on-primary); }
 
 /* Logo wash: the white logo tinted a quarter of the way to the section's colour, clearing on hover; none on the home Page. */
 .c-header__brand { position: relative; }

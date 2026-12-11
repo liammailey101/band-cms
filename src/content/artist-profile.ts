@@ -77,6 +77,12 @@ export function socialLinkLabel(url: string) {
 const EMPTY_BOOKING: BookingContact = { name: "", email: "", phone: "" };
 
 /** The Artist's profile as Sites show it, read without a login; an empty one when never saved. */
+/** The Artist's name as Sites show it; "" if it has gone. */
+export async function artistNameOf(db: Pick<Db, "select">, artistId: string): Promise<string> {
+  const [artist] = await db.select({ name: artists.name }).from(artists).where(eq(artists.id, artistId));
+  return artist?.name ?? "";
+}
+
 export async function liveArtistProfile(db: Pick<Db, "select">, artistId: string): Promise<ArtistProfile | null> {
   const [row] = await db
     .select({ name: artists.name, profile: artistProfiles })
