@@ -511,6 +511,8 @@ function search(images: { banner: string }): PageSpec {
             "photo-gallery | Photo album",
             "video-gallery | Video",
           ].join("\n"),
+          // Shows have no page of their own: as before, they link to the tour dates.
+          listPages: "gig | /tour-dates",
         },
       },
     ],

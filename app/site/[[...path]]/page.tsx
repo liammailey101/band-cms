@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { getRequestedPage } from "@/sites/current-site";
+import { getRequestedPage, siteNotFoundPage } from "@/sites/current-site";
 import { SiteDocument } from "@/sites/site-document";
 
 type Props = { params: Promise<{ path?: string[] }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -14,7 +14,10 @@ async function searchOf(searchParams: Props["searchParams"]) {
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const requested = await getRequestedPage((await params).path, await searchOf(searchParams));
-  if (!requested) return { title: "Not found" };
+  if (!requested) {
+    const notFound = await siteNotFoundPage();
+    return { title: notFound ? (notFound.page.seoTitle ?? notFound.page.title) : "Not found" };
+  }
   if ("redirect" in requested) return {};
   const { page, isPreview } = requested;
   return {

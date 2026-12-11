@@ -78,6 +78,13 @@ const searchSchema = z.object({
     .max(1000)
     .default("")
     .refine((text) => parseGroupNames(text) !== null, "Write one group per line, as kind | Name, such as gig | Shows."),
+  /** One per line, "type | /page": where results of a Content type with no Detail layout on this Site link to, such as gig | /tour-dates. */
+  listPages: z
+    .string()
+    .trim()
+    .max(500)
+    .default("")
+    .refine((text) => parseListPages(text) !== null, "Write one per line, as type | /page, such as gig | /tour-dates."),
 });
 type SearchProps = z.infer<typeof searchSchema>;
 
@@ -92,11 +99,22 @@ function parseGroupNames(text: string): Map<string, string> | null {
   return names;
 }
 
+/** "gig | /tour-dates" lines as Content type → address on this Site; null if a line isn't in that form. */
+function parseListPages(text: string): Map<ContentType, string> | null {
+  const names = parseGroupNames(text);
+  if (!names) return null;
+  for (const [type, path] of names) {
+    if (!(type in TYPE_LABELS) || !sitePath.safeParse(path).success || path === "") return null;
+  }
+  return names as Map<ContentType, string>;
+}
+
 type SearchResult = { title: string; href: string; kind: string; date: string | null; dateLabel: string | null; excerpt: string };
 type ResultGroup = { name: string; results: SearchResult[] };
 type SearchData = PagedData & { query: string; total: number; results: SearchResult[]; groups: ResultGroup[] | null; basePath: string; artist: SearchResult | null };
 
-function ResultList({ results, titleLevel }: { results: SearchResult[]; titleLevel: "h2" | "h3" | "h4" }) {
+/** `showKind`: off in grouped results, whose group heading says it. */
+function ResultList({ results, titleLevel, showKind }: { results: SearchResult[]; titleLevel: "h2" | "h3" | "h4"; showKind: boolean }) {
   const Title = titleLevel;
   return (
     <ol className="c-site-search__results">
@@ -105,15 +123,13 @@ function ResultList({ results, titleLevel }: { results: SearchResult[]; titleLev
           <Title className="c-site-search__title">
             <a href={result.href}>{result.title}</a>
           </Title>
-          <p className="c-site-search__meta">
-            {result.kind}
-            {result.date && result.dateLabel ? (
-              <>
-                {" · "}
-                <time dateTime={result.date}>{result.dateLabel}</time>
-              </>
-            ) : null}
-          </p>
+          {showKind || result.date ? (
+            <p className="c-site-search__meta">
+              {showKind ? result.kind : null}
+              {showKind && result.date ? " · " : null}
+              {result.date && result.dateLabel ? <time dateTime={result.date}>{result.dateLabel}</time> : null}
+            </p>
+          ) : null}
           <Excerpt excerpt={result.excerpt} className="c-site-search__excerpt" matchClassName="c-site-search__match" />
         </li>
       ))}
@@ -127,14 +143,15 @@ export function SiteSearch({ heading, label, hideLabel, placeholder, emptyText, 
   const inputId = `c-site-search-${randomUUID().slice(0, 8)}`;
   const GroupHeading = heading ? "h3" : "h2";
   const titleLevel = groups ? (heading ? "h4" : "h3") : heading ? "h3" : "h2";
-  const nothing = emptyText
-    ? emptyText.replaceAll(QUERY_SLOT, query)
+  const nothingFound = emptyText
+    ? // A function, so the visitor's words go in as typed (never read as "$&" patterns).
+      emptyText.replaceAll(QUERY_SLOT, () => query)
     : `No ${artist ? "news, gigs, releases or galleries" : "results"} for “${query}”. Try other words, or fewer of them.`;
   return (
     <section className="c-site-search" aria-label={heading ? undefined : "Search"}>
       {heading ? <h2 className="c-site-search__heading">{heading}</h2> : null}
       <form role="search" aria-label="Site search" method="get" action={basePath} className="c-site-search__form">
-        <label htmlFor={inputId} className={hideLabel ? "c-site-search__label bc-visually-hidden" : "c-site-search__label"}>
+        <label htmlFor={inputId} className={hideLabel && placeholder ? "c-site-search__label bc-visually-hidden" : "c-site-search__label"}>
           {label || "Search this site"}
         </label>
         <input
@@ -158,18 +175,18 @@ export function SiteSearch({ heading, label, hideLabel, placeholder, emptyText, 
       {query ? (
         <p className="c-site-search__summary">
           {total === 0
-            ? nothing
+            ? nothingFound
             : `${total} ${total === 1 ? "result" : "results"} for “${query}”${paging.pageCount > 1 ? `, page ${paging.pageNumber} of ${paging.pageCount}` : ""}.`}
         </p>
       ) : null}
       {groups
         ? groups.map((group) => (
-            <section key={group.name} className="c-site-search__group" aria-label={group.name}>
+            <div key={group.name} className="c-site-search__group">
               <GroupHeading className="c-site-search__group-heading">{group.name}</GroupHeading>
-              <ResultList results={group.results} titleLevel={titleLevel} />
-            </section>
+              <ResultList results={group.results} titleLevel={titleLevel} showKind={false} />
+            </div>
           ))
-        : results.length > 0 ? <ResultList results={results} titleLevel={titleLevel} /> : null}
+        : results.length > 0 ? <ResultList results={results} titleLevel={titleLevel} showKind /> : null}
       <Pager
         basePath={basePath}
         pageNumber={paging.pageNumber}
@@ -185,10 +202,12 @@ export function SiteSearch({ heading, label, hideLabel, placeholder, emptyText, 
 const GROUPED_LIMIT = 500;
 
 type KeyedResult = SearchResult & { groupKey: string };
+const withoutGroupKey = ({ groupKey: _, ...result }: KeyedResult): SearchResult => result;
 
-/** A result's group: a News post's first tag that has a group name, else its Content type. */
+/** A result's group: a News post's first tag by name that has a group name (as Detail layouts choose, CONTEXT.md), else its Content type. */
 function groupKeyOf(hit: { type: ContentType; tags: string[] }, names: Map<string, string>) {
-  return (hit.type === "news" && hit.tags.map((tag) => tag.toLowerCase()).find((tag) => names.has(tag))) || hit.type;
+  const tags = hit.tags.map((tag) => tag.toLowerCase()).sort();
+  return (hit.type === "news" && tags.find((tag) => names.has(tag))) || hit.type;
 }
 
 /** Results in groups: the named ones in the Designer's order, then the rest in Content type order; up to `size` each. */
@@ -197,7 +216,7 @@ function groupResults(results: KeyedResult[], names: Map<string, string>, size: 
   return order.flatMap((key) => {
     const inGroup = results.filter((result) => result.groupKey === key).slice(0, size);
     if (inGroup.length === 0) return [];
-    return [{ name: names.get(key) ?? TYPE_LABELS[key as ContentType], results: inGroup.map(({ groupKey: _, ...result }) => result) }];
+    return [{ name: names.get(key) ?? TYPE_LABELS[key as ContentType], results: inGroup.map(withoutGroupKey) }];
   });
 }
 
@@ -216,6 +235,7 @@ export const siteSearchComponent = defineComponent<SearchProps, SearchData>({
     emptyText: "",
     layout: "list",
     groupNames: "",
+    listPages: "",
   },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
@@ -236,7 +256,7 @@ export const siteSearchComponent = defineComponent<SearchProps, SearchData>({
       hint: "Optional, such as /about. When the Artist's name, bio or Line-up matches, a link to it shows above the results.",
     },
     { name: "label", label: "Search box label", kind: "text", hint: "Optional. Leave empty for Search this site." },
-    { name: "hideLabel", label: "Hide the label", kind: "checkbox", hint: "Screen readers still read it. Use a placeholder to show what to type." },
+    { name: "hideLabel", label: "Hide the label", kind: "checkbox", hint: "Only with a placeholder, which says what to type, beside the Search button. Screen readers still read the label." },
     { name: "placeholder", label: "Placeholder", kind: "text", hint: "Optional. Shown in the empty box, such as Songs, shows, news…" },
     { name: "emptyText", label: "When nothing matches", kind: "text", hint: `Optional. ${QUERY_SLOT} stands for the search, such as Nothing found for “${QUERY_SLOT}”.` },
     {
@@ -254,15 +274,23 @@ export const siteSearchComponent = defineComponent<SearchProps, SearchData>({
       kind: "textarea",
       hint: "Optional, for grouped results. One per line, as kind | Name, in the order to show them: news, gig, release, photo-gallery, video-gallery, song, or a News tag (its posts get a group of their own), such as gig | Shows.",
     },
+    {
+      name: "listPages",
+      label: "Pages for kinds with no item pages",
+      kind: "textarea",
+      hint: "Optional. One per line, as type | /page: results of a type with no Detail layout on this Site link to that Page, such as gig | /tour-dates.",
+    },
   ],
-  async load({ pageSize, aboutPage, layout, groupNames }, context) {
+  async load({ pageSize, aboutPage, layout, groupNames, listPages }, context) {
     const query = queryOf(context.query);
     const size = Number(pageSize);
-    // Content with a Detail layout on this Site: a main one, or one for a tag.
+    const lists = parseListPages(listPages) ?? new Map<ContentType, string>();
+    // Content with a Detail layout on this Site (a main one, or one for a tag), or a Page its results link to.
     const types = [
       ...new Set([
         ...(Object.keys(context.detailPatterns) as ContentType[]).filter((type) => context.detailPatterns[type]),
         ...(context.taggedDetailPatterns ?? []).map((t) => t.contentType),
+        ...lists.keys(),
       ]),
     ];
     const grouped = layout === "groups";
@@ -277,23 +305,26 @@ export const siteSearchComponent = defineComponent<SearchProps, SearchData>({
       const day = hit.date instanceof Date ? isoSiteDate(hit.date) : hit.date;
       const date = hit.date instanceof Date ? hit.date : hit.date ? middayOf(hit.date) : undefined;
       const pattern = detailPatternFor(context, hit.type, hit.tags);
+      const listPage = lists.get(hit.type);
       // A post with none of the tags that have layouts, on a Site with no main layout, has no address here.
-      if (!pattern) return [];
+      if (!pattern && !listPage) return [];
       return {
         groupKey: groupKeyOf(hit, names),
         title: hit.title,
-        href: fillUrlPattern(pattern, { slug: hit.slug, date }),
+        href: pattern ? fillUrlPattern(pattern, { slug: hit.slug, date }) : listPage!,
         kind: TYPE_LABELS[hit.type],
         date: day,
         dateLabel: day ? formatSiteDay(day) : null,
         excerpt: hit.excerpt,
       };
     });
+    const groups = grouped ? groupResults(results, names, size) : null;
     return {
       query,
-      total: found.total,
-      results: grouped ? [] : results.map(({ groupKey: _, ...result }) => result),
-      groups: grouped ? groupResults(results, names, size) : null,
+      // Grouped results aren't paged, so they count what they show.
+      total: groups ? groups.reduce((sum, group) => sum + group.results.length, 0) : found.total,
+      results: grouped ? [] : results.map(withoutGroupKey),
+      groups,
       artist: artist ? { title: `About ${artist.name}`, href: aboutPage, kind: "Artist", date: null, dateLabel: null, excerpt: artist.excerpt } : null,
       basePath: context.basePath,
       paging: { pageNumber: context.pageNumber, pageCount: grouped ? 1 : pageWindow(found.total, size, context.pageNumber).pageCount },
@@ -344,6 +375,10 @@ export const siteSearchComponent = defineComponent<SearchProps, SearchData>({
   background: var(--bc-color-background);
   color: var(--bc-color-text);
   font: inherit;
+}
+.c-site-search__input::placeholder {
+  color: var(--bc-color-muted-text);
+  opacity: 1;
 }
 .c-site-search__button {
   min-height: 44px;

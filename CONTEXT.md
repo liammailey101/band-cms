@@ -107,7 +107,7 @@ One website with its own address, belonging to an Artist. An Artist can have sev
 _Avoid_: Website, microsite (as a separate concept), project
 
 **Page**:
-A single addressable page of a Site, made of an ordered stack of components. Its settings can keep it out of search engines (noindex) while visitors can still open it.
+A single addressable page of a Site, made of an ordered stack of components. Its settings can keep it out of search engines (noindex) while visitors can still open it. A Site's live Page at /not-found is its Page not found: shown, in the Site frame, with a 404 at any address with nothing there.
 
 **Detail layout**:
 The Page design a Site uses for every item of one Content type, such as every release or every news post, filled with that item's data. Each Content type has one main Detail layout per Site. A Site can also give one tag of News posts a Detail layout of its own, at its own URL pattern (such as live reviews at `/tour-dates/reviews/{slug}`); a post with that tag shows only there (with several such tags, the first by name), and posts with none of those tags use the main one. Chosen for #80 over a new field on News posts, so it adds no new word.
