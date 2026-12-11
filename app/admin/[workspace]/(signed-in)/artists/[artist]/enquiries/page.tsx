@@ -10,6 +10,9 @@ import { formatSiteDateTime } from "@/content/dates";
 import { getDb } from "@/db/client";
 import { listEnquiries } from "@/forms/enquiries";
 
+/** How each enquiry's email went, in words. */
+const EMAIL_STATUS_WORDS = { sent: "Sent", failed: "Not sent", "not emailed": "Kept here only" } as const;
+
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
   searchParams: Promise<{ deleted?: string; error?: string }>;
@@ -57,7 +60,7 @@ export default async function EnquiriesScreen({ params, searchParams }: Props) {
                 <TableCell className="font-medium">{enquiry.replyTo}</TableCell>
                 <TableCell>{enquiry.formName}</TableCell>
                 <TableCell>{enquiry.siteName}</TableCell>
-                <TableCell>{enquiry.emailStatus === "sent" ? "Sent" : "Not sent"}</TableCell>
+                <TableCell>{EMAIL_STATUS_WORDS[enquiry.emailStatus]}</TableCell>
               </TableRow>
             ))}
           </TableBody>

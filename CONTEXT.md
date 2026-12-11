@@ -86,7 +86,7 @@ Adding many items of one Content type at once from a spreadsheet (CSV or Excel):
 _Avoid_: Bulk upload, migration (the one-off Undertones move is the Undertones migration)
 
 **Enquiry**:
-A message a visitor sends with an Enquiry form Component (contact, booking, "price me a gig"): the visitor's email address and their answers to the questions the form's Designer wrote. It is emailed to the address the form names, with replies going to the visitor, and kept for the Artist's owners and Editors under Enquiries until they delete it.
+A message a visitor sends with an Enquiry form Component (contact, booking, "price me a gig"): the visitor's email address and their answers to the questions the form's Designer wrote. It is emailed to the address the form names, with replies going to the visitor (a form with no address, set to keep enquiries in the admin only, emails nothing), and kept for the Artist's owners and Editors under Enquiries until they delete it.
 _Avoid_: Submission, message, lead
 
 **Fan invitation**:

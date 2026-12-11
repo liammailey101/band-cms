@@ -37,6 +37,9 @@ describe("enquiry forms", () => {
       sendTo,
       submitLabel: "Send enquiry",
       thanks: "Thanks, we'll be in touch.",
+      choosePrompt: "Choose one",
+      hints: "",
+      privacyText: "We'll use what you send only to answer your enquiry. [Privacy notice](/privacy)",
     };
     const saved = await post(`${builder}/components/${componentId}`, settings);
     expect(saved.status).toBe(303);

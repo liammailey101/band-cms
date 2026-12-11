@@ -340,6 +340,9 @@ beforeAll(async () => {
       sendTo: "bookings@a11y.test",
       submitLabel: "Send",
       thanks: "Thanks.",
+      choosePrompt: "Choose one",
+      hints: "",
+      privacyText: "We'll use what you send only to answer your enquiry. [Privacy notice](/privacy)",
     },
     cookie: ownerCookie,
   });

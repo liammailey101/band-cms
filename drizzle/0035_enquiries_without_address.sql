@@ -1,0 +1,1 @@
+ALTER TYPE "public"."enquiry_email_status" ADD VALUE 'not emailed';
