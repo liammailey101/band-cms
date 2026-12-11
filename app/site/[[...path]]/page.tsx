@@ -62,7 +62,7 @@ export default async function SitePage({ params, searchParams }: Props) {
       <style href={`site-${requested.siteId}`} precedence="default">
         {siteStylesheet({ tokens, customCss })}
       </style>
-      <PageView page={requested.page} media={media} data={requested.data} banner={banner} after={requested.isPreview ? null : <CookieSettingsLink />} />
+      <PageView page={requested.page} media={media} data={requested.data} banner={banner} after={requested.isPreview ? null : <CookieSettingsLink />} hooks={requested.hooks} />
     </>
   );
 }

@@ -17,6 +17,7 @@ import { loadPreviewByToken, type PreviewRefusal } from "../page-builder/page-bu
 import { loadComponents, loadDetailLayouts, loadPublishedFrame, loadPublishedPage, type PublishedPage } from "./load-page";
 import { legalDocumentAt, LEGAL_TITLES, type LegalDocument } from "./legal-documents";
 import { withSiteFrame } from "./site-frame";
+import { pageHooks, type PageHooks } from "./page-hooks";
 
 /** Paths under this prefix show a Page's Draft by private link. Page addresses can't contain "_", so none clash. */
 export const PREVIEW_PREFIX = "_preview";
@@ -98,6 +99,8 @@ export type ResolvedPath = {
   detail: DetailItem | null;
   detailPatterns: Partial<Record<ContentType, string>>;
   taggedDetailPatterns: TaggedDetailPattern[];
+  /** What customer CSS can tell this Page by (src/sites/page-hooks.ts). */
+  hooks: PageHooks;
   /** For the log: which Page, or which Draft by preview link. */
   served:
     | { kind: "page" }
@@ -146,18 +149,20 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
       pageNumber: paged?.pageNumber ?? 1,
       detail: sample,
       ...routes,
+      // A preview of the Site frame shows it around the home Page.
+      hooks: pageHooks(preview.isFrame ? "/" : preview.path, preview.detailOf),
       served: { kind: "preview", pageId: preview.pageId },
     };
   }
 
   const path = "/" + segments.join("/");
   const exact = await loadPublishedPage(db, site.id, path);
-  if (exact) return { page: withSiteFrame(frame, exact), isPreview: false, basePath: path, pageNumber: 1, detail: null, ...routes, served: { kind: "page" } };
+  if (exact) return { page: withSiteFrame(frame, exact), isPreview: false, basePath: path, pageNumber: 1, detail: null, ...routes, hooks: pageHooks(path, null), served: { kind: "page" } };
 
   const paged = splitPagedPath(path);
   const base = paged && (await loadPublishedPage(db, site.id, paged.basePath));
   if (paged && base) {
-    return { page: withSiteFrame(frame, base), isPreview: false, basePath: paged.basePath, pageNumber: paged.pageNumber, detail: null, ...routes, served: { kind: "page" } };
+    return { page: withSiteFrame(frame, base), isPreview: false, basePath: paged.basePath, pageNumber: paged.pageNumber, detail: null, ...routes, hooks: pageHooks(paged.basePath, null), served: { kind: "page" } };
   }
 
   for (const layout of layouts) {
@@ -177,6 +182,7 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
       pageNumber: 1,
       detail: found.detail,
       ...routes,
+      hooks: pageHooks(path, layout.detailOf),
       served: { kind: "detail", contentType: layout.detailOf, itemId: found.id },
     };
   }
@@ -190,6 +196,7 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
       pageNumber: 1,
       detail: null,
       ...routes,
+      hooks: pageHooks(path, null),
       served: { kind: "legal", document },
     };
   }

@@ -45,6 +45,13 @@ describe("theming a Site", () => {
     expect(css.indexOf("@layer theme {")).toBeLessThan(css.indexOf("@layer custom {"));
   });
 
+  it("marks every Page with its address and section for custom CSS, and lists those hooks on the Theme screen", async () => {
+    expect((await get(siteHost, "/")).body).toContain('<div class="bc-page" data-page="/" data-section="">');
+    const screen = (await send(adminHost, themePath, { cookie })).body;
+    expect(screen).toContain("[data-section=&quot;tour-dates&quot;]");
+    expect(screen).toContain("[data-item=&quot;news&quot;]");
+  });
+
   it("saves tokens as a version that only the preview shows, until published", async () => {
     const saved = await post(`${themePath}/save`, tokens);
     expect(saved.headers.location).toBe(`${themePath}?saved=1`);

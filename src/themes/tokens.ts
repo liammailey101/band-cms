@@ -135,7 +135,15 @@ function luminance(color: string) {
 
 const SPACE_STEPS = [1, 2, 3, 4, 6, 8];
 
-/** The tokens as custom properties, in the `theme` cascade layer. */
+/** Properties whose values are made from other tokens (var(...)). */
+const MADE_FROM_TOKENS = new Set(["--bc-button-background", "--bc-button-text", "--bc-button-border"]);
+
+/**
+ * The tokens as custom properties, in the `theme` cascade layer, on :root.
+ * Those made from other tokens are set again on each Page's hooks element
+ * (src/sites/page-hooks.ts), so tokens customer CSS sets for one Page or
+ * section reach them.
+ */
 export function themeCss(t: ThemeTokens) {
   const outline = isOutline(t);
   const properties: [string, string][] = [
@@ -159,7 +167,10 @@ export function themeCss(t: ThemeTokens) {
     ["--bc-button-text", outline ? "var(--bc-color-primary)" : "var(--bc-color-on-primary)"],
     ["--bc-button-border", "var(--bc-color-primary)"],
   ];
-  return `@layer theme {\n  :root {\n${properties.map(([name, value]) => `    ${name}: ${value};`).join("\n")}\n  }\n}\n`;
+  const block = (selector: string, list: [string, string][]) => `  ${selector} {\n${list.map(([name, value]) => `    ${name}: ${value};`).join("\n")}\n  }\n`;
+  // Made from other tokens: made again on each Page's hooks element, so a colour customer CSS sets there for one Page or section reaches them.
+  const made = properties.filter(([name]) => MADE_FROM_TOKENS.has(name));
+  return `@layer theme {\n${block(":root", properties)}${block(".bc-page", made)}}\n`;
 }
 
 /** The font service stylesheet for the Theme's fonts, or null when it uses only the system font. */

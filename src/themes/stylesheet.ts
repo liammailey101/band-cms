@@ -27,6 +27,9 @@ p, ul, ol, figure, blockquote { margin: 0; }
 img, video, svg { display: block; max-width: 100%; height: auto; }
 a { color: var(--bc-color-link); }
 :focus-visible { outline: 2px solid var(--bc-color-link); outline-offset: 2px; }
+/* Wraps each Page, Site frame included, with its hooks for customer CSS (data-page, data-section, data-item); adds no box of its own.
+   Text colour and font are set again here, so a Page or section that changes those tokens changes its text. */
+.bc-page { display: contents; color: var(--bc-color-text); font-family: var(--bc-font-body); }
 .bc-skip-link {
   position: absolute;
   inset-inline-start: var(--bc-space-2);
