@@ -17,7 +17,8 @@
     "jobs:bandsintown": "tsx --env-file-if-exists=.env scripts/sync-bandsintown.ts",
     "billing:setup": "tsx --env-file-if-exists=.env scripts/billing-setup.ts",
     "billing:free-site": "tsx --env-file-if-exists=.env scripts/billing-free-site.ts",
-    "build:undertones": "tsx --env-file-if-exists=.env scripts/build-undertones.ts"
+    "build:undertones": "tsx --env-file-if-exists=.env scripts/build-undertones.ts",
+    "migrate:undertones": "tsx --env-file-if-exists=.env scripts/migrate-undertones.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",
