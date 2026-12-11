@@ -34,6 +34,11 @@ function jsonText(column: SQL, path: string) {
   return sql`coalesce((select string_agg(x #>> '{}', ' ') from jsonb_path_query(${column}, ${path}::jsonpath) x), '')`;
 }
 
+/** Rich text from a JSON column, with each link `[words](address)` searched and shown as its words alone. The pattern is LINK in src/components/rich-text-links.ts: keep them in step. */
+function richText(column: SQL) {
+  return sql`regexp_replace(${jsonText(column, "$[*].text")}, ${String.raw`\[([^]\n]+)\]\(([^()\s]+)\)`}, '\\1', 'g')`;
+}
+
 /** For each Content type: its table's live rows, title, date, and the text searched (title weighted highest). */
 function sources(artistId: string, now: Date): Record<ContentType, SQL> {
   const row = (type: ContentType, table: SQL, title: SQL, date: SQL, body: SQL, live: SQL) => sql`
@@ -46,7 +51,7 @@ function sources(artistId: string, now: Date): Record<ContentType, SQL> {
       sql`news_posts`,
       sql`title`,
       sql`to_char(published_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
-      sql`summary || ' ' || array_to_string(tags, ' ') || ' ' || ${jsonText(sql`body`, "$[*].text")}`,
+      sql`summary || ' ' || array_to_string(tags, ' ') || ' ' || ${richText(sql`body`)}`,
       sql`and published_at <= ${now}`,
     ),
     gig: row(
@@ -62,7 +67,7 @@ function sources(artistId: string, now: Date): Record<ContentType, SQL> {
       sql`releases`,
       sql`title`,
       sql`release_date::text`,
-      sql`label || ' ' || credits || ' ' || ${jsonText(sql`tracks`, "$[*].title")} || ' ' || ${jsonText(sql`personnel`, "$[*].name")} || ' ' || ${jsonText(sql`story`, "$[*].text")}`,
+      sql`label || ' ' || credits || ' ' || ${jsonText(sql`tracks`, "$[*].title")} || ' ' || ${jsonText(sql`personnel`, "$[*].name")} || ' ' || ${richText(sql`story`)}`,
       sql``,
     ),
     "photo-gallery": row(
@@ -165,7 +170,7 @@ export async function searchArtistProfile(db: Pick<Db, "execute">, artistId: str
     with q as (select websearch_to_tsquery('english', ${text}) as query),
     artist as (
       select a.name,
-        coalesce(p.short_bio, '') || ' ' || coalesce(p.genre, '') || ' ' || ${jsonText(sql`coalesce(p.long_bio, '[]'::jsonb)`, "$[*].text")} || ' ' ||
+        coalesce(p.short_bio, '') || ' ' || coalesce(p.genre, '') || ' ' || ${richText(sql`coalesce(p.long_bio, '[]'::jsonb)`)} || ' ' ||
           coalesce((select string_agg(m.name || ' ' || m.role, ' ') from lineup_members m where m.artist_id = a.id), '') as body
       from artists a left join artist_profiles p on p.artist_id = a.id
       where a.id = ${artistId}

@@ -53,6 +53,22 @@ describe("site search", () => {
     expect((await search(artist.id, "derry", { types: ["gig"] })).hits.map((h) => h.slug)).toEqual(["guildhall-1979"]);
   });
 
+  it("searches and shows a link in rich text by its words, never its address", async () => {
+    const { artist } = await givenArtists();
+    await db.insert(newsPosts).values({
+      artistId: artist.id,
+      slug: "tickets",
+      title: "Tickets",
+      summary: "",
+      body: [{ type: "paragraph", text: "Buy from [the Ulster Hall box office](https://ulsterhall.example/tickets) today." }],
+      publishedAt: published,
+    });
+    const [hit] = (await search(artist.id, "office")).hits;
+    expect(hit).toMatchObject({ slug: "tickets" });
+    expect(excerptParts(hit.excerpt).map((p) => p.text).join("")).toContain("the Ulster Hall box office today");
+    expect((await search(artist.id, "ulsterhall")).total).toBe(0);
+  });
+
   it("finds only this Artist's Content", async () => {
     const { artist, other } = await givenArtists();
     await db.insert(gigs).values([

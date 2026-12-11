@@ -4,6 +4,7 @@ import type { LineupMember, LineupMemberInput } from "@/content/lineup";
 import type { PressQuote, PressQuoteInput } from "@/content/press";
 import type { PresaleCode, PresaleCodeInput } from "@/fans/presale-codes";
 import { textFromBlocks } from "@/components/rich-text-format";
+import { RICH_TEXT_HINT } from "@/components/rich-text-links";
 import { field } from "./request-context";
 
 /**
@@ -16,7 +17,7 @@ const all = (form: FormData, name: string) => form.getAll(name).map((value) => (
 
 export const PROFILE_FIELDS: SettingsField[] = [
   { name: "shortBio", label: "Short bio", kind: "textarea", hint: "A sentence or two, up to 500 characters, for heroes and summaries." },
-  { name: "longBio", label: "Long bio", kind: "rich-text", hint: "Paragraphs separated by a blank line. Start a line with ## for a heading." },
+  { name: "longBio", label: "Long bio", kind: "rich-text", hint: RICH_TEXT_HINT },
   { name: "genre", label: "Genre", kind: "text", hint: "Optional, such as Punk / new wave." },
   { name: "logo", label: "Logo", kind: "media", accept: "image", hint: "Optional. It needs alt text, such as the Artist's name." },
   { name: "socialLinks", label: "Social links", kind: "textarea", hint: "One https address per line, such as https://www.instagram.com/yourband. Each is named by its site." },

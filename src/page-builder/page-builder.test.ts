@@ -160,6 +160,17 @@ describe("building a Page from Components", () => {
     await expect(addComponent(db, designer, page.id, "no-such")).rejects.toMatchObject({ code: "component-type-unknown" });
   });
 
+  it("refuses a rich text link to an address Sites refuse, naming the setting", async () => {
+    const { designer, page } = await givenDraftPage();
+    await addComponent(db, designer, page.id, "rich-text");
+    const [placed] = (await editablePage(db, designer, page.id)).draft.components;
+    await expect(updateComponent(db, designer, page.id, placed.id, form({ blocks: "[Go](javascript:alert)" }))).rejects.toMatchObject({
+      code: "rich-text-link-invalid",
+      field: "blocks",
+    });
+    await updateComponent(db, designer, page.id, placed.id, form({ blocks: "See [the tour](/tour)." }));
+  });
+
   it("saves a Component's settings after validating them against its schema", async () => {
     const { designer, page } = await givenDraftPage();
     await addComponent(db, designer, page.id, "rich-text");

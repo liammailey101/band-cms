@@ -116,6 +116,19 @@ describe("News posts", () => {
     expect(await listNewsPosts(db, editor, artist.id)).toEqual([]);
   });
 
+  it("keep links in the body, refusing any to an address that is not a web page, email or page on the Site", async () => {
+    const { editor, artist } = await givenTeam();
+    const post = await createNewsPost(db, editor, artist.id, { title: "Tickets" });
+    await saveNewsDraft(db, editor, artist.id, post.id, form({ body: "Buy [tickets](https://example.com/t) or [email us](mailto:a@b.co)." }));
+    expect((await editableNewsPost(db, editor, artist.id, post.id, { now })).draft?.body).toEqual([
+      { type: "paragraph", text: "Buy [tickets](https://example.com/t) or [email us](mailto:a@b.co)." },
+    ]);
+    await expect(saveNewsDraft(db, editor, artist.id, post.id, form({ body: "[Click](javascript:alert)" }))).rejects.toMatchObject({
+      code: "rich-text-link-invalid",
+      field: "body",
+    });
+  });
+
   it("give each post a URL name unique within the Artist", async () => {
     const { editor, artist, otherArtist } = await givenTeam();
     const first = await createNewsPost(db, editor, artist.id, { title: "Gig news" });

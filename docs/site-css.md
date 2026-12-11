@@ -214,6 +214,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-rich-text` | Rich text: the whole block of text |
 | `.c-rich-text :is(h1, h2, h3, h4, h5, h6)` | Rich text: its headings |
 | `.c-rich-text p` | Rich text: its paragraphs |
+| `.c-rich-text a` | Rich text: its links, written `[the words](address)` |
 | `.c-image` | Image: the figure holding the image and caption |
 | `.c-image--content, .c-image--wide, .c-image--full` | Image: its width setting |
 | `.c-image img` | Image: the image itself |

@@ -6,9 +6,8 @@ import { newsPosts, type NewsPostDraft } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { clearApproval, withdrawPendingApproval } from "./approval-records";
 import { isUuid } from "../admin/uuid";
+import { richTextFromInput } from "./rich-text-input";
 import { WorkspaceError } from "../admin/workspace-error";
-import { richTextBlocksSchema } from "../components/rich-text";
-import { blocksFromText } from "../components/rich-text-format";
 import { loadArtistMedia, needsAltText } from "../media/media";
 import { log } from "../observability/log";
 import { firstFreeSlug, lockArtistForSlugs, slugFromInput, slugify, slugsInUse } from "./slugs";
@@ -248,15 +247,14 @@ export async function newsFieldsFromInput(db: Pick<Db, "select">, artistId: stri
   const slug = slugFromInput(input.slug, title);
   const summary = input.summary.trim();
   if (summary.length > 300) throw new WorkspaceError("summary-too-long", "summary");
-  const body = richTextBlocksSchema.safeParse(blocksFromText(input.body));
-  if (!body.success) throw new WorkspaceError("body-too-long", "body");
+  const body = richTextFromInput(input.body, "body");
   const coverImage = input.coverImage.trim() || null;
   if (coverImage) {
     // Only the Artist's own images: anything else would never show on its Sites.
     const found = isUuid(coverImage) ? (await loadArtistMedia(db, artistId, [coverImage])).get(coverImage) : undefined;
     if (!found || found.kind !== "image") throw new WorkspaceError("media-not-found", "coverImage");
   }
-  return { slug, title, summary, body: body.data, coverImage, tags: tagsFromText(input.tags) };
+  return { slug, title, summary, body, coverImage, tags: tagsFromText(input.tags) };
 }
 
 function liveDraft(row: NewsPostRow): NewsPostDraft {

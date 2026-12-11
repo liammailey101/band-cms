@@ -11,6 +11,8 @@ import { PAGE_CONTENT_TYPE, placeOf } from "../components/page-tree";
 import { componentRegistry, type ComponentRegistry } from "../components/registry";
 import { mediaIdsOf } from "../components/registry";
 import { settingsFromForm } from "../components/settings";
+import type { RichTextBlock } from "../components/rich-text";
+import { refusedHrefs } from "../components/rich-text-links";
 import { parseUrlPattern } from "../content/url-pattern";
 import { loadArtistMedia, needsAltText } from "../media/media";
 import { log } from "../observability/log";
@@ -347,6 +349,8 @@ export async function updateComponent(
     if (!definition) throw new WorkspaceError("component-type-unknown");
     const result = settingsFromForm(definition, form);
     if (!result.ok) throw new WorkspaceError("settings-invalid", result.field);
+    const badLink = refusedLinkField(definition, result.props);
+    if (badLink) throw new WorkspaceError("rich-text-link-invalid", badLink);
     return {
       ...draft,
       components: draft.components.map((c) => (c.id === componentId ? { ...c, props: result.props } : c)),
@@ -652,4 +656,11 @@ function optionalText(raw: string, max: number, field: string) {
   if (!text) return null;
   if (text.length > max) throw new WorkspaceError("seo-too-long", field);
   return text;
+}
+
+/** The first rich-text setting with a link to an address Sites refuse, checked on save only (stored text that predates links still shows, its links as typed). */
+function refusedLinkField(definition: ComponentDefinition, props: Record<string, unknown>): string | undefined {
+  return definition.fields.find(
+    (field) => field.kind === "rich-text" && ((props[field.name] ?? []) as RichTextBlock[]).some((block) => refusedHrefs(block.text).length > 0),
+  )?.name;
 }

@@ -10,6 +10,7 @@ import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { SettingsFields } from "@/admin/components/settings-fields";
 import { mediaPickerOptions } from "@/admin/media-options";
+import { RICH_TEXT_HINT } from "@/components/rich-text-links";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Input } from "@/admin/ui/input";
@@ -38,7 +39,7 @@ const POST_FIELDS: SettingsField[] = [
     name: "body",
     label: "Text",
     kind: "rich-text",
-    hint: "Leave a blank line between paragraphs. Start a line with ## for a heading.",
+    hint: RICH_TEXT_HINT,
   },
   { name: "coverImage", label: "Cover image", kind: "media", accept: "image", hint: "Optional. Its alt text comes from the media library." },
   { name: "tags", label: "Tags", kind: "text", hint: "Optional, separated by commas, such as tour, new music. Lists can show only one tag." },
