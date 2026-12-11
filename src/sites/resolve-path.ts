@@ -32,7 +32,8 @@ type FoundItem = { detail: DetailItem; id: string; title: string; description: s
  */
 const DETAIL_ITEMS: Record<ContentType, {
   find: (db: Db, artistId: string, match: PatternMatch, now: Date) => Promise<FoundItem | null>;
-  sample: (db: Db, artistId: string, now: Date, tag: string | null) => Promise<DetailItem>;
+  /** `tag` is a tagged layout's tag; `leaveOut` the tags whose posts the main layout never shows. */
+  sample: (db: Db, artistId: string, now: Date, tag: string | null, leaveOut: string[]) => Promise<DetailItem>;
 }> = {
   news: {
     async find(db, artistId, match, now) {
@@ -40,7 +41,7 @@ const DETAIL_ITEMS: Record<ContentType, {
       if (!post || !matchFitsDate(match, post.publishedAt)) return null;
       return { detail: { type: "news", post }, id: post.id, title: post.title, description: post.summary || null, tags: post.tags };
     },
-    sample: async (db, artistId, now, tag) => ({ type: "news", post: await sampleNewsPost(db, artistId, now, tag) }),
+    sample: async (db, artistId, now, tag, leaveOut) => ({ type: "news", post: await sampleNewsPost(db, artistId, now, tag ? { tag } : { leaveOut }) }),
   },
   gig: {
     async find(db, artistId, match) {
@@ -118,7 +119,13 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
     if (segments.length !== 2 && !paged) return { refused: "preview", reason: "unknown" };
     const preview = await loadPreviewByToken(db, site.id, token, { now });
     if ("refused" in preview) return { refused: "preview", reason: preview.refused };
-    const sample = preview.detailOf ? await DETAIL_ITEMS[preview.detailOf].sample(db, site.artistId, now, preview.detailTag) : null;
+    const sample = preview.detailOf ? await DETAIL_ITEMS[preview.detailOf].sample(
+          db,
+          site.artistId,
+          now,
+          preview.detailTag,
+          taggedDetailPatterns.filter((t) => t.contentType === preview.detailOf).map((t) => t.tag),
+        ) : null;
     const page = preview.isFrame
       ? withSiteFrame(preview.page, (await loadPublishedPage(db, site.id, "/")) ?? { title: preview.page.title, components: [] })
       : withSiteFrame(frame, preview.page);

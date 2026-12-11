@@ -71,14 +71,20 @@ export async function liveNewsPost(db: Reader, artistId: string, slug: string, n
 }
 
 /**
- * A post to fill a news Detail layout's preview (one with the layout's tag, for a tagged layout): the newest live one, else a
+ * A post to fill a news Detail layout's preview (one with the layout's tag, for a tagged layout; for the main one, one no tagged layout takes): the newest live one, else a
  * made-up example, so a Designer can build the layout before anything is
  * published. Never an unpublished or scheduled post: preview links can be
  * passed on, and those must not show before their time.
  */
-export async function sampleNewsPost(db: Reader, artistId: string, now: Date, tag: string | null = null): Promise<SiteNewsPost> {
-  const { posts } = await liveNews(db, artistId, { now, tag: tag ?? undefined, limit: 1 });
-  return posts[0] ?? { ...EXAMPLE_POST(now), tags: tag ? [tag] : EXAMPLE_POST(now).tags };
+export async function sampleNewsPost(
+  db: Reader,
+  artistId: string,
+  now: Date,
+  which: { tag?: string; leaveOut?: string[] } = {},
+): Promise<SiteNewsPost> {
+  const { posts } = await liveNews(db, artistId, { now, tag: which.tag, leaveOut: which.leaveOut, limit: 1 });
+  const example = EXAMPLE_POST(now);
+  return posts[0] ?? (which.tag ? { ...example, tags: [which.tag] } : example);
 }
 
 const EXAMPLE_POST = (now: Date): SiteNewsPost => ({

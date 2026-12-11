@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normaliseTag } from "../content/tags";
 import type { SettingsField } from "./definition";
 
 /**
@@ -6,16 +7,16 @@ import type { SettingsField } from "./definition";
  * one tag. Content types with tags (news now; galleries, releases later) read
  * it with `withTag` (src/content/filters.ts). It can also leave out the items
  * with any of a few tags (read with `withoutTags`), such as the posts that
- * have a section of the Site of their own.
+ * have a Detail layout of their own.
  */
-export const tagFilterSchema = z.string().trim().toLowerCase().max(40);
+export const tagFilterSchema = z.string().max(40).transform(normaliseTag);
 
 /** Tags to leave out, as typed: separated by commas. Settings saved before it existed leave nothing out. */
 export const leaveOutTagsSchema = z.string().trim().toLowerCase().max(400).default("");
 
 /** The tags a "leave out" setting names. */
 export function leftOutTags(text: string): string[] {
-  return [...new Set(text.split(",").map((t) => t.trim().replace(/\s+/g, " ")).filter(Boolean))];
+  return [...new Set(text.split(",").map(normaliseTag).filter(Boolean))];
 }
 
 /** The setting a list Component offers for it, named `leaveOut`. */

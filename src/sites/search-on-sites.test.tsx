@@ -85,6 +85,19 @@ describe("Site search on Sites", () => {
     expect(html).toContain('<a href="/news/derry-news">Derry news</a>');
   });
 
+  it("searches News on a Site with only a tag's layout, listing just the posts that have an address there", async () => {
+    const { owner, artist, site } = await givenSearchSite({});
+    await publishPage(db, owner, (await createDetailLayout(db, owner, site.id, "news", { tag: "live review" })).id);
+    const published = new Date("2026-01-01T12:00:00Z");
+    await db.insert(newsPosts).values([
+      { artistId: artist.id, slug: "derry-review", title: "Derry review", tags: ["live review"], publishedAt: published },
+      { artistId: artist.id, slug: "derry-news", title: "Derry news", publishedAt: published },
+    ]);
+    const html = (await visit(site, "/search?q=derry"))!;
+    expect(html).toContain('<a href="/news/live-review/derry-review">Derry review</a>');
+    expect(html).not.toContain("Derry news");
+  });
+
   it("shows just the form before a search, and says when nothing matches", async () => {
     const { site } = await givenSearchSite({});
     const empty = (await visit(site, "/search"))!;

@@ -1,4 +1,5 @@
 import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { normaliseTag } from "./tags";
 import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
 import { isUniqueViolation } from "../db/errors";
@@ -236,7 +237,7 @@ export function slugFromTitle(title: string) {
 
 /** Tags as typed, comma-separated → lower case, trimmed, without repeats. */
 export function tagsFromText(text: string): string[] {
-  const tags = [...new Set(text.split(",").map((t) => t.trim().replace(/\s+/g, " ").toLowerCase()).filter(Boolean))];
+  const tags = [...new Set(text.split(",").map(normaliseTag).filter(Boolean))];
   if (tags.length > MAX_TAGS || tags.some((t) => t.length > MAX_TAG)) throw new WorkspaceError("tags-invalid", "tags");
   return tags;
 }

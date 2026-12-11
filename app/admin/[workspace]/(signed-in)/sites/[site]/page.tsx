@@ -133,7 +133,7 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
                     name="tag"
                     required
                     maxLength={40}
-                    hint="A section of the Site with its own address, such as live reviews. Posts with that tag show there instead."
+                    hint="Posts with that tag get their own address and design, such as live reviews under Tour dates. They show there instead of the main layout."
                     error={errorOn("tag")}
                   />
                   <Button type="submit" variant="secondary" className="justify-self-start">

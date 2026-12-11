@@ -14,6 +14,7 @@ import { settingsFromForm } from "../components/settings";
 import type { RichTextBlock } from "../components/rich-text";
 import { refusedHrefs } from "../components/rich-text-links";
 import { slugify } from "../content/slugs";
+import { normaliseTag } from "../content/tags";
 import { parseUrlPattern } from "../content/url-pattern";
 import { loadArtistMedia, needsAltText } from "../media/media";
 import { log } from "../observability/log";
@@ -50,7 +51,7 @@ export type SitePage = {
   isFrame: boolean;
 };
 
-/** Content types whose items have tags, so a Site can give a tag its own Detail layout (a section, such as live reviews). */
+/** Content types whose items have tags, so a Site can give a tag its own Detail layout (such as live reviews). */
 export const TAGGED_DETAIL_TYPES: readonly ContentType[] = ["news"];
 
 type DraftComponent = PageDraft["components"][number];
@@ -193,8 +194,7 @@ export async function createDetailLayout(
 
 /** A Detail layout's tag as typed: one tag, of a Content type that has tags; null for the main layout. */
 function detailTagFromInput(contentType: ContentType, input: string | undefined) {
-  // Normalised as a post's tags are (src/content/news.ts tagsFromText).
-  const tag = (input ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  const tag = normaliseTag(input ?? "");
   if (!tag) return null;
   if (!TAGGED_DETAIL_TYPES.includes(contentType)) throw new WorkspaceError("detail-tag-not-allowed", "tag");
   if (tag.includes(",") || tag.length > 40) throw new WorkspaceError("detail-tag-invalid", "tag");

@@ -14,6 +14,7 @@ import {
   createPage,
   createPreviewLink,
   editablePage,
+  listSitePages,
   publishPage,
   updateComponent,
   updatePageSettings,
@@ -208,9 +209,12 @@ describe("news on Sites", () => {
     expect(everything).toContain('href="/tour-dates/reviews/derry-review"');
     expect(everything).toContain('href="/rocking-humdingers-club/club-night"');
 
-    // Its preview shows a post with its tag.
+    // Previews show a post the layout would show: one with its tag, or for the main layout one with none of those tags.
     const token = await createPreviewLink(db, owner, club.id, { now: day(1) });
     expect((await visit(main, `/_preview/${token}`)).html).toContain("<h1>Club night</h1>");
+    await publishPost(owner, artist.id, "Newest review", now, "live review");
+    const mainLayout = (await listSitePages(db, owner, main.id)).find((p) => p.detailOf === "news" && !p.detailTag)!;
+    expect((await visit(main, `/_preview/${await createPreviewLink(db, owner, mainLayout.id, { now: day(1) })}`)).html).toContain("<h1>Album out now</h1>");
   });
 
   it("gives a tag one Detail layout, and only News posts tagged layouts", async () => {
