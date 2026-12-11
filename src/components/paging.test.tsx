@@ -55,3 +55,14 @@ describe("paging", () => {
     expect(pageNumbersToShow(4, 51)).toEqual([1, 2, 3, 4, 5, 6, null, 51]);
   });
 });
+
+describe("the gig archive's paging", () => {
+  it("won't page by the query names its filters use", async () => {
+    const { gigArchiveComponent } = await import("./gigs");
+    const base = { heading: "", pageSize: 20, showFilters: true, anchor: "" };
+    expect(gigArchiveComponent.schema.safeParse({ ...base, pageParam: "year" }).success).toBe(false);
+    expect(gigArchiveComponent.schema.safeParse({ ...base, pageParam: "venue" }).success).toBe(false);
+    expect(gigArchiveComponent.schema.safeParse({ ...base, pageParam: "page" }).success).toBe(true);
+    expect(gigArchiveComponent.schema.safeParse({ heading: "", pageSize: 20, showFilters: true }).data?.pageParam).toBe("");
+  });
+});

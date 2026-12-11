@@ -290,7 +290,7 @@ describe("news on Sites", () => {
     await publishPage(db, owner, layout.id);
     await givenNewsPage(owner, main.id, {});
     const form = new FormData();
-    form.set("redirects", "/news-archive | /news\n/news | /elsewhere\n/articles/{slug} | news\n/merch | https://shop.example.com");
+    form.set("redirects", "/news-archive | /news\n/news | /elsewhere\n/articles/{slug} | news\n/merch | https://shop.example.com\n/privacy | /elsewhere");
     await saveSiteRedirects(db, owner, main.id, form);
 
     expect((await visit(main, "/news-archive")).resolved).toEqual({ redirect: "/news" });
@@ -298,6 +298,7 @@ describe("news on Sites", () => {
     expect((await visit(main, "/merch")).resolved).toEqual({ redirect: "https://shop.example.com/" });
     // A Page there wins; an item that isn't live, or another Site, finds nothing.
     expect((await visit(main, "/news")).status).toBe(200);
+    expect((await visit(main, "/privacy")).status).toBe(200);
     expect((await visit(main, "/articles/no-such-post")).status).toBe(404);
     expect((await visit(tour, "/news-archive")).status).toBe(404);
 

@@ -142,7 +142,6 @@ async function ensureFrame(db: Db, actor: Actor, siteId: string) {
   return ensurePage(db, actor, pageId, "Site frame", wantedFrame);
 }
 
-/** The home Page: its address is always "/". */
 /** The old site's addresses as the Site's redirects; false when it already has exactly these. */
 async function ensureRedirects(db: Db, actor: Actor, siteId: string) {
   if ((await redirectsForDesign(db, actor, siteId)).redirects === UNDERTONES_REDIRECTS) return false;
@@ -152,6 +151,7 @@ async function ensureRedirects(db: Db, actor: Actor, siteId: string) {
   return true;
 }
 
+/** The home Page: its address is always "/". */
 async function ensureHome(db: Db, actor: Actor, siteId: string, images: Record<ImageName, string>) {
   const home = (await listSitePages(db, actor, siteId)).find((p) => p.path === "/" && !p.isFrame && !p.detailOf);
   if (!home) throw new Error("The Site has no home Page.");

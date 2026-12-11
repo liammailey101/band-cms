@@ -21,7 +21,7 @@ export async function saveSiteRedirects(db: Db, actor: Actor, siteId: string, fo
   const text = (typeof value === "string" ? value : "").replace(/\r\n/g, "\n").trim();
   if (text.length > MAX_REDIRECTS_LENGTH) throw new WorkspaceError("redirects-too-long", "redirects");
   const parsed = parseRedirects(text);
-  if (!parsed.ok) throw new WorkspaceError(parsed.problem.startsWith("Keep to") ? "redirects-too-long" : "redirect-invalid", "redirects", String(parsed.line));
+  if (!parsed.ok) throw new WorkspaceError(parsed.code, "redirects", String(parsed.line));
   await db.update(sites).set({ redirects: text }).where(eq(sites.id, site.id));
   log.info("site.redirects_saved", { artistId: site.artistId, siteId: site.id, staffId: actor.id, count: parsed.rules.length });
 }
@@ -29,6 +29,19 @@ export async function saveSiteRedirects(db: Db, actor: Actor, siteId: string, fo
 /** The Site's redirects as rules, for serving. Saved text was checked, so a line that fails now is skipped rather than failing the Site. */
 export async function loadRedirectRules(db: Pick<Db, "select">, siteId: string): Promise<RedirectRule[]> {
   const [row] = await db.select({ redirects: sites.redirects }).from(sites).where(eq(sites.id, siteId));
-  const parsed = parseRedirects(row?.redirects ?? "");
-  return parsed.ok ? parsed.rules : [];
+  return rulesFor(row?.redirects ?? "");
+}
+
+// Parsed rules by their saved text, so a long list (such as a catch-all after many lines) isn't re-read on every request.
+const parsedRules = new Map<string, RedirectRule[]>();
+const MAX_CACHED = 100;
+
+function rulesFor(text: string): RedirectRule[] {
+  const cached = parsedRules.get(text);
+  if (cached) return cached;
+  const parsed = parseRedirects(text);
+  const rules = parsed.ok ? parsed.rules : [];
+  if (parsedRules.size >= MAX_CACHED) parsedRules.delete(parsedRules.keys().next().value as string);
+  parsedRules.set(text, rules);
+  return rules;
 }

@@ -205,11 +205,6 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
     const address = slug && slug !== match.slug ? await itemAddress(layout.detailOf, slug) : null;
     if (address) return { redirect: address };
   }
-  // The Site's own redirects, such as a previous site's addresses.
-  for (const redirect of matchRedirects(await loadRedirectRules(db, site.id), path)) {
-    const address = "to" in redirect ? redirect.to : await itemAddress(redirect.item.contentType, redirect.item.slug);
-    if (address) return { redirect: address };
-  }
   // Every Site's privacy notice, cookie page and accessibility statement, unless it has its own Page there.
   const document = legalDocumentAt(path);
   if (document) {
@@ -223,6 +218,11 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
       hooks: pageHooks(path, null),
       served: { kind: "legal", document },
     };
+  }
+  // The Site's own redirects, such as a previous site's addresses.
+  for (const redirect of matchRedirects(await loadRedirectRules(db, site.id), path)) {
+    const address = "to" in redirect ? redirect.to : await itemAddress(redirect.item.contentType, redirect.item.slug);
+    if (address) return { redirect: address };
   }
   return { refused: "not-found" };
 }

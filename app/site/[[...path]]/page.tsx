@@ -48,7 +48,8 @@ export default async function SitePage({ params, searchParams }: Props) {
   const requested = await getRequestedPage(path, search);
   if (!requested) notFound();
   // An old address: on to where it is now (308).
-  if ("redirect" in requested) permanentRedirect(requested.redirect);
+  // A query the visitor brought (such as ?page=2) goes with them, unless the new address sets its own.
+  if ("redirect" in requested) permanentRedirect(search && !requested.redirect.includes("?") ? `${requested.redirect}?${search}` : requested.redirect);
   const here = `/${(path ?? []).map(encodeURIComponent).join("/")}${search ? `?${search}` : ""}`;
   // Previews are for Staff; visitors see the banner until they choose.
   const banner = !requested.isPreview && requested.consent === null ? <ConsentBanner returnPath={here} /> : null;

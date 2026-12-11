@@ -46,4 +46,25 @@ describe("Site redirects", () => {
     expect(parseRedirects("/a/*/b | /c")).toMatchObject({ ok: false, line: 1 });
     expect(parseRedirects("/a | /a")).toMatchObject({ ok: false, line: 1 });
   });
+
+  it("never sends visitors to another website through a part of the old address", () => {
+    const list = rules("/old/{a} | /{a}\n/gallery/{slug} | /photos/{slug}\n/rest/* | /*");
+    // Sites receive parts already decoded: a backslash or slash in one must stay inside it.
+    expect(matchRedirect(list, "/old/\\evil.example")).toEqual({ to: "/%5Cevil.example" });
+    expect(matchRedirect(list, "/rest//evil.example")).toEqual({ to: "/evil.example" });
+    expect(matchRedirect(list, "/gallery/café")).toEqual({ to: "/photos/caf%C3%A9" });
+    expect(parseRedirects("/a | /\\evil.example")).toMatchObject({ ok: false, line: 1 });
+  });
+
+  it("reads an old address written percent-encoded as the address it names", () => {
+    expect(matchRedirect(rules("/caf%C3%A9 | /cafe"), "/café")).toEqual({ to: "/cafe" });
+  });
+
+  it("refuses redirects that would go round in a loop", () => {
+    expect(parseRedirects("/a | /b\n/b | /a")).toMatchObject({ ok: false, line: 2 });
+    expect(parseRedirects("/a | /a/")).toMatchObject({ ok: false, line: 1 });
+    expect(parseRedirects("/a/* | /a/b/*")).toMatchObject({ ok: false, line: 1 });
+    // A line that goes to a Content item doesn't count: it only goes on when the item is there.
+    expect(parseRedirects("/discography | /music\n/{slug} | song")).toMatchObject({ ok: true });
+  });
 });

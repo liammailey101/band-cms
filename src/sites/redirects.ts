@@ -23,23 +23,27 @@ export const MAX_REDIRECTS_LENGTH = 100_000;
 
 const PLACEHOLDER = /^\{([a-z][a-z0-9]*)\}$/;
 // Old addresses come from other systems: allow capitals, underscores, dots and the like, but no spaces, query or fragment.
-const OLD_PART = /^[^\s?#|{}*]+$/;
-const NEW_PART = /^[^\s?#|]+$/;
+const OLD_PART = /^[^\s?#|{}*\\]+$/;
+const NEW_PART = /^[^\s?#|\\]+$/;
 
 /** Read the Site's redirects, or say which line is wrong and why. */
-export function parseRedirects(text: string): { ok: true; rules: RedirectRule[] } | { ok: false; line: number; problem: string } {
+export function parseRedirects(
+  text: string,
+): { ok: true; rules: RedirectRule[] } | { ok: false; line: number; problem: string; code: "redirect-invalid" | "redirects-too-long" } {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
   const rules: RedirectRule[] = [];
   for (const [i, raw] of lines.entries()) {
     const line = raw.trim();
     if (!line || line.startsWith("#")) continue;
-    const refuse = (problem: string) => ({ ok: false as const, line: i + 1, problem });
+    const refuse = (problem: string) => ({ ok: false as const, line: i + 1, problem, code: "redirect-invalid" as const });
     const [fromText, toText, extra] = line.split("|").map((part) => part.trim());
     if (extra !== undefined || !toText) return refuse("Write the old address, then |, then where it goes.");
     if (!fromText.startsWith("/") || fromText.startsWith("//")) return refuse("The old address must start with /.");
-    const from = fromText.split("/").filter(Boolean);
+    // Sites match decoded parts, so an old address pasted percent-encoded is read as the address it names.
+    const from = fromText.split("/").filter(Boolean).map(decodePart);
+    if (from.includes(null)) return refuse("The old address has a % that isn't part of an encoded character.");
     const names = new Set<string>();
-    for (const [at, part] of from.entries()) {
+    for (const [at, part] of (from as string[]).entries()) {
       const placeholder = PLACEHOLDER.exec(part);
       if (placeholder) names.add(placeholder[1]);
       else if (part === "*") {
@@ -48,10 +52,15 @@ export function parseRedirects(text: string): { ok: true; rules: RedirectRule[] 
     }
     const to = targetOf(toText, names, from.at(-1) === "*");
     if (typeof to === "string") return refuse(to);
-    if (to.kind === "path" && to.target === fromText) return refuse("The old address can't go to itself.");
-    rules.push({ from, to });
+    const rule = { from: from as string[], to };
+    // Going to an address that this or an earlier redirect sends on would loop, or chain: send it straight on instead.
+    const lands = to.kind === "path" ? to.target.split("/").filter(Boolean).map((part) => (PLACEHOLDER.test(part) || part === "*" ? "x" : part)) : null;
+    if (lands && [...rules, rule].some((r) => r.to.kind !== "item" && matchParts(r.from, lands))) {
+      return refuse("It goes to an address a redirect sends on: send it straight to where that goes.");
+    }
+    rules.push(rule);
   }
-  if (rules.length > MAX_REDIRECTS) return { ok: false, line: lines.length, problem: `Keep to ${MAX_REDIRECTS} redirects.` };
+  if (rules.length > MAX_REDIRECTS) return { ok: false, line: lines.length, problem: `Keep to ${MAX_REDIRECTS} redirects.`, code: "redirects-too-long" };
   return { ok: true, rules };
 }
 
@@ -90,14 +99,17 @@ export function matchRedirects(rules: readonly RedirectRule[], path: string): Re
     if (!found) return [];
     if (rule.to.kind === "item") return [{ item: { contentType: rule.to.contentType, slug: found.names.slug } }];
     if (rule.to.kind === "url") return [{ to: rule.to.target }];
+    // Every part is encoded again, so nothing a visitor puts in one (a slash, a backslash) can make it another website's address.
     const target = rule.to.target
       .split("/")
+      .filter(Boolean)
       .map((part) => {
         const placeholder = PLACEHOLDER.exec(part);
-        return placeholder ? found.names[placeholder[1]] : part === "*" ? found.rest : part;
+        if (placeholder) return encodeURIComponent(found.names[placeholder[1]]);
+        return part === "*" ? found.rest.map(encodeURIComponent).join("/") : encodeURIComponent(decodePart(part) ?? part);
       })
       .join("/");
-    return [{ to: target || "/" }];
+    return [{ to: `/${target}` }];
   });
 }
 
@@ -111,5 +123,13 @@ function matchParts(from: readonly string[], parts: readonly string[]) {
     if (placeholder) names[placeholder[1]] = parts[i];
     else if (want !== parts[i]) return null;
   }
-  return { names, rest: parts.slice(fixed.length).join("/") };
+  return { names, rest: parts.slice(fixed.length) };
+}
+
+function decodePart(part: string): string | null {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return null;
+  }
 }

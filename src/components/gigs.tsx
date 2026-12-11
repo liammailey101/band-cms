@@ -234,6 +234,8 @@ const gigArchiveSchema = z.object({
   pageSize: z.number().int().min(5).max(100),
   showFilters: z.boolean(),
   ...pagingSchema,
+  // The filters' own query names, so a page number can't be read as a year or venue.
+  pageParam: pagingSchema.pageParam.refine((name) => name !== "year" && name !== "venue", "The filters use year and venue"),
 });
 type GigArchiveProps = z.infer<typeof gigArchiveSchema>;
 type GigArchiveData = PagedData & {

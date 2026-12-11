@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { get, platformDomain, send } from "./http";
 import { adminHost, signInAs } from "./outbox";
 
@@ -13,6 +13,10 @@ describe("Site redirects", () => {
     cookie = await signInAs("midnight-mango", "owner@midnightmango.test");
     const home = await send(adminHost, "/midnight-mango", { cookie });
     redirectsPath = `${/href="(\/midnight-mango\/sites\/[0-9a-f-]{36})\/theme"/.exec(home.body)![1]}/redirects`;
+  });
+
+  afterAll(async () => {
+    await send(adminHost, `${redirectsPath}/save`, { method: "POST", form: { redirects: "" }, cookie });
   });
 
   it("saves the old addresses, which then go on permanently", async () => {
