@@ -53,6 +53,16 @@ export async function upcomingGigs(db: Reader, artistId: string, today: string, 
     .limit(limit);
 }
 
+/** One page of upcoming Gigs, soonest first, and how many there are in all. */
+export async function upcomingGigsPage(db: Reader, artistId: string, today: string, page: { limit: number; offset: number }): Promise<{ gigs: SiteGig[]; total: number }> {
+  const where = and(live(artistId), gte(gigs.date, today));
+  const [rows, [{ total }]] = await Promise.all([
+    db.select(columns).from(gigs).where(where).orderBy(asc(gigs.date), sql`${gigs.time} asc nulls last`, asc(gigs.id)).limit(page.limit).offset(page.offset),
+    db.select({ total: sql<number>`count(*)::int` }).from(gigs).where(where),
+  ]);
+  return { gigs: rows, total };
+}
+
 export type ArchiveFilter = { year?: number; venue?: string };
 
 function archiveWhere(artistId: string, today: string, filter: ArchiveFilter) {

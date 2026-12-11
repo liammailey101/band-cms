@@ -1,11 +1,14 @@
+import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { artists } from "../db/schema";
 import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
 import { GIG_STATUS_LABELS, gigName, gigPlace } from "../content/gig-names";
-import { gigsOnThisDay, pastGigs, pastGigYears, upcomingGigs, type SiteGig } from "../content/gigs-public";
+import { gigsOnThisDay, pastGigs, pastGigYears, upcomingGigs, upcomingGigsPage, type SiteGig } from "../content/gigs-public";
 import { fillUrlPattern } from "../content/url-pattern";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
 import { listPageNumber, Pager, pagingFields, pagingSchema, pageWindow, type PagedData } from "./paging";
+import { moreLinkSchema } from "./site-links";
 
 /**
  * Gig Components: the upcoming gig list, next gig banner, paged gig archive
@@ -63,27 +66,88 @@ function GigItem({ gig, block, headingLevel, showTickets, showSupport }: {
   );
 }
 
+/**
+ * One Gig on one line: "1 Jan 2027 — Ulster Hall, Belfast, UK", its status in
+ * brackets, and a plain Tickets link while on sale. Narrow lists put the date
+ * on a line of its own.
+ */
+function GigLine({ gig, block }: { gig: ListedGig; block: string }) {
+  const where = [gig.venue, gig.city, gig.country].filter(Boolean).join(", ");
+  const onSale = gig.status === "on-sale" && gig.ticketUrl;
+  return (
+    <li className={`${block}__item`}>
+      <p className={`${block}__line`}>
+        <time dateTime={gig.time ? `${gig.date}T${gig.time}` : gig.date} className={`${block}__date`}>{formatSiteDay(gig.date, "compact")}</time>
+        <span className={`${block}__dash`} aria-hidden="true">{" — "}</span>
+        <span className={`${block}__where`}>{gig.href ? <a href={gig.href}>{where}</a> : where}</span>
+        {gig.status !== "on-sale" ? ` (${GIG_STATUS_LABELS[gig.status].toLowerCase()})` : null}
+      </p>
+      {onSale ? (
+        <a className={`${block}__tickets`} href={gig.ticketUrl!}>
+          Tickets<span className="bc-visually-hidden">{` for ${gigName(gig)}, ${formatSiteDay(gig.date)}`}</span>
+        </a>
+      ) : null}
+    </li>
+  );
+}
+
 const gigUpcomingSchema = z.object({
   heading: z.string().trim().max(200),
   limit: z.number().int().min(1).max(200),
   showSupport: z.boolean(),
+  paged: z.boolean().default(false),
+  ...pagingSchema,
+  moreLink: moreLinkSchema.default(""),
+  moreLabel: z.string().trim().max(60).default(""),
+  layout: z.enum(["stacked", "line"]).default("stacked"),
+  pagerAt: z.enum(["below", "above"]).default("below"),
+  noun: z.enum(["gigs", "shows", "dates"]).default("gigs"),
+  emptyText: z.string().trim().max(200).default(""),
 });
 type GigUpcomingProps = z.infer<typeof gigUpcomingSchema>;
+/** The Gigs to show; with paging when the list is set to page. */
+type GigUpcomingData = { gigs: ListedGig[]; basePath: string; total?: number } & Partial<PagedData>;
 
-/** The upcoming gig list: the next Gigs, soonest first, each with its tickets or status. */
-export function GigUpcoming({ heading, showSupport, data }: GigUpcomingProps & { data: ListedGig[] }) {
+/** The upcoming gig list: the next Gigs, soonest first, each with its tickets or status; a page at a time when set to, with a link to every date. */
+export function GigUpcoming({ heading, showSupport, pageParam, anchor, moreLink, moreLabel, layout, pagerAt, noun, emptyText, data }: GigUpcomingProps & { data: GigUpcomingData }) {
+  const { gigs: shown, paging } = data;
+  const pager = paging ? (
+    <Pager
+      basePath={data.basePath}
+      pageNumber={paging.pageNumber}
+      pageCount={paging.pageCount}
+      label={heading ? `${heading}: pages` : "Upcoming gig pages"}
+      param={pageParam}
+      anchor={anchor}
+      summary={`Page ${paging.pageNumber} of ${paging.pageCount} · ${(data.total ?? 0).toLocaleString("en-GB")} ${noun}`}
+    />
+  ) : null;
   return (
-    <section className="c-gig-upcoming" aria-label={heading ? undefined : "Upcoming gigs"}>
+    <section className="c-gig-upcoming" aria-label={heading ? undefined : "Upcoming gigs"} id={anchor || undefined}>
       {heading ? <h2 className="c-gig-upcoming__heading">{heading}</h2> : null}
-      {data.length === 0 ? (
-        <p className="c-gig-upcoming__empty">No gigs announced yet.</p>
+      {pagerAt === "above" ? pager : null}
+      {shown.length === 0 ? (
+        <p className="c-gig-upcoming__empty">{emptyText || "No gigs announced yet."}</p>
       ) : (
-        <ul className="c-gig-upcoming__items">
-          {data.map((gig) => (
-            <GigItem key={gig.id} gig={gig} block="c-gig-upcoming" headingLevel={heading ? 3 : 2} showTickets showSupport={showSupport} />
-          ))}
+        <ul className={`c-gig-upcoming__items c-gig-upcoming__items--${layout}`}>
+          {shown.map((gig) =>
+            layout === "line" ? (
+              <GigLine key={gig.id} gig={gig} block="c-gig-upcoming" />
+            ) : (
+              <GigItem key={gig.id} gig={gig} block="c-gig-upcoming" headingLevel={heading ? 3 : 2} showTickets showSupport={showSupport} />
+            ),
+          )}
         </ul>
       )}
+      {pagerAt === "below" ? pager : null}
+      {moreLink ? (
+        <p className="c-gig-upcoming__more">
+          <a href={moreLink}>
+            {moreLabel || "All gigs"}
+            <span aria-hidden="true"> →</span>
+          </a>
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -152,26 +216,105 @@ const listClassNames = (block: string, name: string) => [
   { selector: `.${block}__support`, description: `${name}: its support acts` },
 ];
 
-export const gigUpcomingComponent = defineComponent<GigUpcomingProps, ListedGig[]>({
+export const gigUpcomingComponent = defineComponent<GigUpcomingProps, GigUpcomingData>({
   type: "gig-upcoming",
   name: "Upcoming gig list",
   description: "The next Gigs, soonest first, with ticket buttons.",
   schema: gigUpcomingSchema,
-  defaults: { heading: "Upcoming gigs", limit: 50, showSupport: true },
+  defaults: {
+    heading: "Upcoming gigs",
+    limit: 50,
+    showSupport: true,
+    paged: false,
+    pageParam: "",
+    anchor: "",
+    moreLink: "",
+    moreLabel: "",
+    layout: "stacked",
+    pagerAt: "below",
+    noun: "gigs",
+    emptyText: "",
+  },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
-    { name: "limit", label: "Most Gigs to show", kind: "number", hint: "From 1 to 200." },
-    { name: "showSupport", label: "Show support acts", kind: "checkbox" },
+    { name: "limit", label: "Most Gigs to show", kind: "number", hint: "From 1 to 200; a page's worth when paged." },
+    {
+      name: "layout",
+      label: "Layout",
+      kind: "select",
+      options: [
+        { value: "stacked", label: "Date, venue and place stacked, with ticket buttons" },
+        { value: "line", label: "One line each (date — venue, city, country), with Tickets links" },
+      ],
+    },
+    { name: "showSupport", label: "Show support acts", kind: "checkbox", hint: "Stacked layout only." },
+    { name: "emptyText", label: "Words when no Gigs are announced", kind: "text", hint: "Optional. Leave empty for: No gigs announced yet." },
+    { name: "paged", label: "Show every upcoming Gig, a page at a time", kind: "checkbox" },
+    ...pagingFields,
+    { name: "pagerAt", label: "Page links", kind: "select", options: [{ value: "below", label: "Below the list" }, { value: "above", label: "Above the list" }] },
+    { name: "noun", label: "Count them as", kind: "select", options: [{ value: "gigs", label: "gigs" }, { value: "shows", label: "shows" }, { value: "dates", label: "dates" }], hint: "As in: Page 1 of 3 · 41 gigs." },
+    { name: "moreLink", label: "Link to every date", kind: "text", hint: "Optional: the gigs Page's address, such as /tour-dates." },
+    { name: "moreLabel", label: "That link's words", kind: "text", hint: "Such as All tour dates." },
   ],
-  load: async ({ limit }, context) => listed(await upcomingGigs(context.db, context.artistId, today(context), limit), context),
+  async load({ limit, paged, pageParam }, context) {
+    const day = today(context);
+    if (!paged) return { gigs: listed(await upcomingGigs(context.db, context.artistId, day, limit), context), basePath: context.basePath };
+    const pageNumber = listPageNumber(context, pageParam);
+    const found = await upcomingGigsPage(context.db, context.artistId, day, pageWindow(0, limit, pageNumber));
+    const { pageCount } = pageWindow(found.total, limit, pageNumber);
+    return {
+      gigs: listed(found.gigs, context),
+      basePath: context.basePath,
+      total: found.total,
+      paging: { pageNumber, pageCount, ...(pageParam ? { param: pageParam } : {}) },
+    };
+  },
   classNames: [
     ...listClassNames("c-gig-upcoming", "Upcoming gig list"),
+    { selector: ".c-gig-upcoming__more", description: "Upcoming gig list: the link to every date, after the list" },
+    { selector: ".c-gig-upcoming__items--stacked, .c-gig-upcoming__items--line", description: "Upcoming gig list: the list in its chosen layout" },
+    { selector: ".c-gig-upcoming__line", description: "Upcoming gig list, one-line layout: a Gig's date, place and status" },
+    { selector: ".c-gig-upcoming__dash", description: "Upcoming gig list, one-line layout: the dash after the date (hidden in narrow lists)" },
+    { selector: ".c-gig-upcoming__where", description: "Upcoming gig list, one-line layout: venue, city and country" },
     { selector: ".c-gig-upcoming__tickets", description: "Upcoming gig list: a Gig's ticket button" },
     { selector: ".c-gig-upcoming__status", description: "Upcoming gig list: a Gig's status when not on sale (sold out, cancelled...)" },
     { selector: ".c-gig-upcoming__status--sold-out, .c-gig-upcoming__status--cancelled", description: "Upcoming gig list: one status (also --tickets-soon, --free, --postponed, --on-sale)" },
     { selector: ".c-gig-upcoming__empty", description: "Upcoming gig list: shown when no Gigs are announced" },
   ],
-  css: LIST_CSS("c-gig-upcoming", { tickets: true }),
+  css: `${LIST_CSS("c-gig-upcoming", { tickets: true })}
+.c-gig-upcoming__items--line {
+  container-type: inline-size;
+}
+.c-gig-upcoming__items--line .c-gig-upcoming__item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--bc-space-2);
+}
+.c-gig-upcoming__line {
+  min-width: 0;
+  margin: 0;
+}
+.c-gig-upcoming__items--line .c-gig-upcoming__date {
+  font-weight: inherit;
+}
+.c-gig-upcoming__where {
+  font-weight: 700;
+}
+.c-gig-upcoming__items--line .c-gig-upcoming__tickets {
+  flex-shrink: 0;
+}
+@container (max-width: 36rem) {
+  .c-gig-upcoming__items--line .c-gig-upcoming__date {
+    display: block;
+  }
+  .c-gig-upcoming__dash {
+    display: none;
+  }
+}
+.c-gig-upcoming__more {
+  text-align: end;
+}`,
   render: GigUpcoming,
 });
 
@@ -376,13 +519,20 @@ export const gigArchiveComponent = defineComponent<GigArchiveProps, GigArchiveDa
   render: GigArchive,
 });
 
-const gigOnThisDaySchema = z.object({ heading: z.string().trim().max(200), limit: z.number().int().min(1).max(20) });
+const gigOnThisDaySchema = z.object({
+  heading: z.string().trim().max(200),
+  limit: z.number().int().min(1).max(20),
+  layout: z.enum(["dates", "years"]).default("dates"),
+});
 type GigOnThisDayProps = z.infer<typeof gigOnThisDaySchema>;
-type GigOnThisDayData = { gigs: ListedGig[]; thisYear: number };
+type GigOnThisDayData = { gigs: ListedGig[]; thisYear: number; artistName: string };
+
+const yearsAgoText = (years: number) => (years === 1 ? "1 year ago" : `${years} years ago`);
 
 /** On this day: Gigs played on today's date in earlier years. Shows nothing on days with none. */
-export function GigOnThisDay({ heading, data }: GigOnThisDayProps & { data: GigOnThisDayData }) {
+export function GigOnThisDay({ heading, layout, data }: GigOnThisDayProps & { data: GigOnThisDayData }) {
   if (data.gigs.length === 0) return null;
+  if (layout === "years") return <GigOnThisDayByYear heading={heading} data={data} />;
   return (
     <section className="c-gig-on-this-day" aria-label={heading || "On this day"}>
       {heading ? <h2 className="c-gig-on-this-day__heading">{heading}</h2> : null}
@@ -394,8 +544,32 @@ export function GigOnThisDay({ heading, data }: GigOnThisDayProps & { data: GigO
               <time dateTime={gig.date} className="c-gig-on-this-day__date">
                 {formatSiteDay(gig.date)}
               </time>
-              {` (${yearsAgo === 1 ? "1 year ago" : `${yearsAgo} years ago`}): `}
+              {` (${yearsAgoText(yearsAgo)}): `}
               {gig.href ? <a href={gig.href}>{gigName(gig)}</a> : gigName(gig)}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** On this day by year: "1979  47 years ago today — The Undertones played Ulster Hall, Belfast". */
+function GigOnThisDayByYear({ heading, data }: { heading: string; data: GigOnThisDayData }) {
+  return (
+    <section className="c-gig-on-this-day c-gig-on-this-day--years" aria-label={heading || "On this day"}>
+      {heading ? <h2 className="c-gig-on-this-day__heading">{heading}</h2> : null}
+      <ul className="c-gig-on-this-day__items">
+        {data.gigs.map((gig) => {
+          const year = Number(gig.date.slice(0, 4));
+          const what = `${data.artistName} played ${gigName(gig)}`;
+          return (
+            <li key={gig.id} className="c-gig-on-this-day__item">
+              <span className="c-gig-on-this-day__year">{year}</span>{" "}
+              <span className="c-gig-on-this-day__ago">
+                {`${yearsAgoText(data.thisYear - year)} today — `}
+                <span className="c-gig-on-this-day__what">{gig.href ? <a href={gig.href}>{what}</a> : what}</span>
+              </span>
             </li>
           );
         })}
@@ -409,14 +583,27 @@ export const gigOnThisDayComponent = defineComponent<GigOnThisDayProps, GigOnThi
   name: "On this day",
   description: "Gigs played on today's date in earlier years.",
   schema: gigOnThisDaySchema,
-  defaults: { heading: "On this day", limit: 5 },
+  defaults: { heading: "On this day", limit: 5, layout: "dates" },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
     { name: "limit", label: "Most Gigs to show", kind: "number", hint: "From 1 to 20." },
+    {
+      name: "layout",
+      label: "Layout",
+      kind: "select",
+      options: [
+        { value: "dates", label: "Full date: Monday 10 December 1979 (47 years ago): Ulster Hall, Belfast" },
+        { value: "years", label: "Year first: 1979, 47 years ago today — the Artist played Ulster Hall, Belfast" },
+      ],
+    },
   ],
   async load({ limit }, context) {
     const day = today(context);
-    return { gigs: listed(await gigsOnThisDay(context.db, context.artistId, day, limit), context), thisYear: Number(day.slice(0, 4)) };
+    const [found, [artist]] = await Promise.all([
+      gigsOnThisDay(context.db, context.artistId, day, limit),
+      context.db.select({ name: artists.name }).from(artists).where(eq(artists.id, context.artistId)),
+    ]);
+    return { gigs: listed(found, context), thisYear: Number(day.slice(0, 4)), artistName: artist?.name ?? "" };
   },
   classNames: [
     { selector: ".c-gig-on-this-day", description: "On this day: the whole block" },
@@ -424,6 +611,10 @@ export const gigOnThisDayComponent = defineComponent<GigOnThisDayProps, GigOnThi
     { selector: ".c-gig-on-this-day__items", description: "On this day: the list of Gigs" },
     { selector: ".c-gig-on-this-day__item", description: "On this day: one Gig" },
     { selector: ".c-gig-on-this-day__date", description: "On this day: a Gig's date" },
+    { selector: ".c-gig-on-this-day--years", description: "On this day, year-first layout: the whole block" },
+    { selector: ".c-gig-on-this-day__year", description: "On this day, year-first layout: the year" },
+    { selector: ".c-gig-on-this-day__ago", description: "On this day, year-first layout: how long ago, and what was played" },
+    { selector: ".c-gig-on-this-day__what", description: "On this day, year-first layout: the Artist and where they played" },
   ],
   css: `.c-gig-on-this-day {
   max-width: 70ch;
@@ -441,6 +632,23 @@ export const gigOnThisDayComponent = defineComponent<GigOnThisDayProps, GigOnThi
 }
 .c-gig-on-this-day__date {
   font-weight: 700;
+}
+.c-gig-on-this-day--years .c-gig-on-this-day__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--bc-space-2);
+}
+.c-gig-on-this-day__year {
+  font-family: var(--bc-font-heading);
+  font-size: 1.5rem;
+  color: var(--bc-color-link);
+}
+.c-gig-on-this-day__ago {
+  color: var(--bc-color-muted-text);
+}
+.c-gig-on-this-day__what {
+  color: var(--bc-color-text);
 }`,
   render: GigOnThisDay,
 });

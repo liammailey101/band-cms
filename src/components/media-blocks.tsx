@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { useId, type CSSProperties } from "react";
 import { z } from "zod";
 import type { ArtistLink } from "../db/schema";
@@ -487,6 +488,105 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
   .c-hero-banner__vhs { display: none; }
 }`,
   render: HeroBanner,
+});
+
+/* ---------- Call to action ---------- */
+
+const callToActionSchema = z.object({
+  heading: z.string().trim().max(200),
+  text: z.string().trim().max(1000),
+  label: z.string().trim().max(60),
+  link: optionalLink,
+  frame: z.enum(["none", "box"]),
+});
+type CallToActionProps = z.infer<typeof callToActionSchema>;
+
+/** A heading, a few words and one button, such as Join the club: Sign up. Shows nothing without a heading or a button. */
+export function CallToAction({ heading, text, label, link, frame }: CallToActionProps) {
+  const target = label && link ? linkTarget(link) : null;
+  if (!heading && !target) return null;
+  const lines = text ? text.split("\n") : [];
+  return (
+    <section className={`c-call-to-action c-call-to-action--${frame}`}>
+      <div className="c-call-to-action__inner">
+        {heading ? <h2 className="c-call-to-action__heading">{heading}</h2> : null}
+        {lines.length > 0 ? (
+          <p className="c-call-to-action__text">
+            {lines.map((line, i) => (
+              <Fragment key={i}>
+                {i > 0 ? <br /> : null}
+                {line}
+              </Fragment>
+            ))}
+          </p>
+        ) : null}
+        {target ? (
+          <p className="c-call-to-action__action">
+            <a href={target.href} className="bc-button c-call-to-action__button">
+              {label}
+            </a>
+          </p>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+export const callToActionComponent = defineComponent<CallToActionProps>({
+  type: "call-to-action",
+  name: "Call to action",
+  description: "A heading, a few words and one button, such as Join the fan club: Sign up.",
+  schema: callToActionSchema,
+  defaults: { heading: "", text: "", label: "", link: "", frame: "box" },
+  fields: [
+    { name: "heading", label: "Heading", kind: "text", hint: "Such as Join the fan club." },
+    { name: "text", label: "Words", kind: "textarea", hint: "Optional: a line or two under the heading." },
+    { name: "label", label: "Button label", kind: "text", hint: "Say what it does, such as Sign up." },
+    { name: "link", label: "Button address", kind: "text", hint: linkHint },
+    {
+      name: "frame",
+      label: "Look",
+      kind: "select",
+      options: [
+        { value: "box", label: "In a box" },
+        { value: "none", label: "Plain" },
+      ],
+    },
+  ],
+  classNames: [
+    { selector: ".c-call-to-action", description: "Call to action: the whole block" },
+    { selector: ".c-call-to-action--box, .c-call-to-action--none", description: "Call to action: in a box or plain" },
+    { selector: ".c-call-to-action__inner", description: "Call to action: the box holding its heading, words and button" },
+    { selector: ".c-call-to-action__heading", description: "Call to action: its heading" },
+    { selector: ".c-call-to-action__text", description: "Call to action: its words" },
+    { selector: ".c-call-to-action__action", description: "Call to action: the paragraph holding the button" },
+    { selector: ".c-call-to-action__button", description: "Call to action: the button" },
+  ],
+  css: `.c-call-to-action {
+  max-width: var(--bc-content-width);
+  margin: var(--bc-space-4) auto;
+  padding-inline: var(--bc-space-3);
+}
+.c-call-to-action--box .c-call-to-action__inner {
+  padding: var(--bc-space-4);
+  border: 2px solid var(--bc-color-primary);
+  border-radius: var(--bc-radius);
+  background: var(--bc-color-surface);
+}
+.c-call-to-action__heading {
+  margin: 0;
+}
+.c-call-to-action__text {
+  margin-block: var(--bc-space-2) 0;
+  color: var(--bc-color-muted-text);
+}
+.c-call-to-action__action {
+  margin-block: var(--bc-space-3) 0;
+}
+.c-call-to-action__button {
+  min-height: 44px;
+}`,
+  render: CallToAction,
 });
 
 /* ---------- Button ---------- */

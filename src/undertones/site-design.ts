@@ -81,10 +81,40 @@ export function undertonesHome(images: { homeHero: string }): ComponentSpec[] {
       type: "news-latest",
       props: { heading: "News", count: 5, tag: "", leaveOut: "", moreLink: "", moreLabel: "", showAuthor: false, layout: "boxes", leaveOutFeatured: true },
     },
-    // Picked videos, else the newest three, with "All videos →" beside the heading, as before. (Next shows and On this day go between, #86.)
+    // Upcoming shows one line each, 20 a page at /?page=N#next-shows with the count above, then a link to every date, as before.
+    {
+      type: "gig-upcoming",
+      props: {
+        heading: "Next shows",
+        limit: 20,
+        showSupport: false,
+        paged: true,
+        pageParam: "page",
+        anchor: "next-shows",
+        moreLink: "/tour-dates",
+        moreLabel: "All tour dates",
+        layout: "line",
+        pagerAt: "above",
+        noun: "shows",
+        emptyText: "No upcoming shows at the moment — check back soon.",
+      },
+    },
+    // Every past show on today's date, by year; hidden on days with none.
+    { type: "gig-on-this-day", props: { heading: "On this day", limit: 20, layout: "years" } },
+    // Picked videos, else the newest three, with "All videos →" beside the heading, as before.
     {
       type: "video-picks",
       props: { heading: "Videos", picks: "", count: 3, showDates: true, showDescriptions: true, moreLink: "/videos", moreLabel: "All videos" },
+    },
+    {
+      type: "call-to-action",
+      props: {
+        heading: "Join the Rocking Humdingers Club",
+        text: "News, tour dates, presale codes and exclusive content — straight to your inbox. Free to join.",
+        label: "Sign up",
+        link: "/rocking-humdingers-club/join",
+        frame: "box",
+      },
     },
   ];
 }
@@ -367,6 +397,57 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 [data-section="cookies"],
 [data-section="accessibility"],
 [data-section="terms"] { --bc-color-primary: #8a94a6; --bc-color-link: #8a94a6; }
+
+/* Home sections (#87): each in the content column, 48px above and below, a faint line between them and 72px above the first. */
+.c-news-latest,
+.c-gig-upcoming,
+.c-gig-on-this-day,
+.c-video-picks,
+.c-call-to-action { max-width: var(--bc-content-width); margin: 0 auto; padding: 48px 24px; }
+:is(.c-news-latest, .c-gig-upcoming, .c-gig-on-this-day, .c-video-picks, .c-call-to-action) + :is(.c-news-latest, .c-gig-upcoming, .c-gig-on-this-day, .c-video-picks, .c-call-to-action) {
+  border-top: 1px solid rgb(212 212 208 / 0.15);
+}
+.c-hero-banner + * { padding-top: 72px; }
+.c-gig-upcoming { scroll-margin-top: 16px; }
+/* Their headings as the Section heading above */
+.c-news-latest__heading,
+.c-gig-upcoming__heading,
+.c-gig-on-this-day__heading,
+.c-video-picks__heading {
+  display: inline-block;
+  margin: 0 0 24px;
+  padding-bottom: 4px;
+  border-bottom: 4px solid rgb(163 163 160 / 0.6);
+  font-size: 24px;
+}
+.c-video-picks__head { margin-bottom: 0; }
+
+/* Next shows: one line each, faint rule under, the count and page links above */
+.c-gig-upcoming .bc-pager { margin: 0 0 16px; padding: 0; }
+.bc-pager__summary { color: var(--bc-color-muted-text); }
+.c-gig-upcoming__items--line { gap: 12px; }
+.c-gig-upcoming__items--line .c-gig-upcoming__item { padding-block: 0 12px; border-bottom: 1px solid rgb(212 212 208 / 0.1); }
+.c-gig-upcoming__tickets { color: var(--bc-color-link); text-decoration: none; }
+.c-gig-upcoming__tickets:hover { text-decoration: underline; }
+.c-gig-upcoming__empty { color: var(--bc-color-muted-text); }
+.c-gig-upcoming__more { margin: 16px 0 0; }
+.c-gig-upcoming__more a { text-decoration: none; }
+.c-gig-upcoming__more a:hover { text-decoration: underline; }
+
+/* On this day */
+.c-gig-on-this-day__items { gap: 8px; }
+.c-gig-on-this-day--years .c-gig-on-this-day__item { column-gap: 12px; }
+
+/* Club sign-up box */
+.c-call-to-action--box .c-call-to-action__inner { border-color: rgb(242 183 5 / 0.7); border-radius: 8px; padding: 24px; }
+@media (min-width: 48em) {
+  .c-call-to-action--box .c-call-to-action__inner { padding: 32px; }
+  .c-call-to-action__heading { font-size: 30px; }
+}
+.c-call-to-action__heading { font-size: 24px; }
+.c-call-to-action__action { margin-top: 20px; }
+.c-call-to-action__button { padding: 10px 24px; font-size: 14px; letter-spacing: 0.05em; }
+.c-call-to-action__button:hover { background: var(--bc-color-primary); color: var(--bc-color-on-primary); filter: brightness(1.1); }
 
 /* Logo wash: the white logo tinted a quarter of the way to the section's colour, clearing on hover; none on the home Page. */
 .c-header__brand { position: relative; }
