@@ -353,6 +353,8 @@ export type NewsPostDraft = {
   /** A media id from the Artist's library, or null. */
   coverImage: string | null;
   tags: string[];
+  /** Who wrote it, such as "Jane Doe", shown as "By Jane Doe"; "" when not given. Drafts saved before authors existed have none. */
+  author?: string;
 };
 
 /**
@@ -377,6 +379,8 @@ export const newsPosts = pgTable(
     coverImage: uuid("cover_image").references(() => media.id, { onDelete: "set null" }),
     /** Lower case, so filters match however they were typed. */
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    /** Who wrote it; "" when not given. */
+    author: text("author").notNull().default(""),
     /** When it goes or went live, shown as its date; null while never published. */
     publishedAt: timestamp("published_at", { withTimezone: true }),
     /** Unpublished changes (CONTEXT.md: Draft), or null when there are none. */
@@ -560,6 +564,8 @@ export type PhotoGalleryDraft = {
   title: string;
   /** "1979-12-10": when the photos were taken, or the gallery's date. */
   date: string;
+  /** "" when none; shown under the gallery's title on its page. Drafts saved before descriptions existed have none. */
+  description?: string;
   /** A media id; null to use the first photo. */
   cover: string | null;
   /** In the order shown. */
@@ -581,8 +587,11 @@ export const photoGalleries = pgTable(
     slug: text("slug").notNull(),
     title: text("title").notNull(),
     date: date("date", { mode: "string" }).notNull(),
+    description: text("description").notNull().default(""),
     cover: uuid("cover").references(() => media.id, { onDelete: "set null" }),
     photos: jsonb("photos").$type<GalleryPhoto[]>().notNull().default([]),
+    /** Its place in a hand-set order of the Artist's galleries (1 first); null when Editors have not placed it. */
+    listPosition: integer("list_position"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     draft: jsonb("draft").$type<PhotoGalleryDraft>(),
     createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
@@ -607,6 +616,8 @@ export type GalleryVideo = {
   title: string;
   /** "" when none. */
   description: string;
+  /** "1979-12-10": when the video was made; "" or missing (videos saved before dates existed) when not given. */
+  date?: string;
   /** Uploads only: a media id of a WebVTT captions file; null when none. */
   captions: string | null;
 };
@@ -644,6 +655,8 @@ export const videoGalleries = pgTable(
     description: text("description").notNull().default(""),
     cover: uuid("cover").references(() => media.id, { onDelete: "set null" }),
     videos: jsonb("videos").$type<GalleryVideo[]>().notNull().default([]),
+    /** Its place in a hand-set order of the Artist's galleries (1 first); null when Editors have not placed it. */
+    listPosition: integer("list_position"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     draft: jsonb("draft").$type<VideoGalleryDraft>(),
     createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),

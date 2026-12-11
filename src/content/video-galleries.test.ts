@@ -99,9 +99,9 @@ describe("Video galleries", () => {
     const editable = await editableVideoGallery(db, editor, artist.id, gallery.id);
     expect(editable.draft).toMatchObject({ description: "The whole set." });
     expect(editable.draft.videos).toEqual([
-      { source: "upload", ref: upload.id, title: "Encore", description: "", captions: captions.id },
-      { source: "youtube", ref: "dQw4w9WgXcQ", title: "Teenage Kicks", description: "Opening song.", captions: null },
-      { source: "vimeo", ref: "76979871/ab12cd34ef", title: "", description: "", captions: null },
+      { source: "upload", ref: upload.id, title: "Encore", description: "", date: "", captions: captions.id },
+      { source: "youtube", ref: "dQw4w9WgXcQ", title: "Teenage Kicks", description: "Opening song.", date: "", captions: null },
+      { source: "vimeo", ref: "76979871/ab12cd34ef", title: "", description: "", date: "", captions: null },
     ]);
     expect(await liveVideoGallery(db, artist.id, { slug: "live-at-the-ulster-hall" })).toBeNull();
 
@@ -182,6 +182,25 @@ describe("Video galleries", () => {
     const { editor, artist } = await givenTeam();
     const gallery = await createVideoGallery(db, editor, artist.id, { title: "Videos", date: "1979-12-10" });
     await expect(saveVideoGalleryDraft(db, editor, artist.id, gallery.id, form(change))).rejects.toMatchObject({ code, field });
+  });
+
+  it("give each video an optional date, refusing one that is not a real day and naming the video", async () => {
+    const { editor, artist } = await givenTeam();
+    const gallery = await createVideoGallery(db, editor, artist.id, { title: "Promos", date: "1979-12-10" });
+    await saveVideoGalleryDraft(
+      db,
+      editor,
+      artist.id,
+      gallery.id,
+      form({ videos: [video("youtube", "dQw4w9WgXcQ", { date: " 1980-03-01 " }), video("vimeo", "76979871")] }),
+    );
+    await publishVideoGallery(db, editor, artist.id, gallery.id);
+    const live = await liveVideoGallery(db, artist.id, { id: gallery.id });
+    expect(live?.videos.map((v) => v.date)).toEqual(["1980-03-01", ""]);
+
+    await expect(
+      saveVideoGalleryDraft(db, editor, artist.id, gallery.id, form({ videos: [video("vimeo", "76979871"), video("youtube", "dQw4w9WgXcQ", { date: "1980-02-30" })] })),
+    ).rejects.toMatchObject({ code: "video-date-invalid", field: "videos", detail: "2" });
   });
 
   it("are for Editors and owners only, and can be deleted while uploaded videos stay in the library", async () => {

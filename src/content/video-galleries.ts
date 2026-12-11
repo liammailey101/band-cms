@@ -7,7 +7,7 @@ import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { loadArtistMedia, needsAltText } from "../media/media";
 import { draftEngine, editStatusOf } from "./draft-engine";
-import { isRealDate } from "./fields";
+import { isRealDate, MAX_DESCRIPTION } from "./fields";
 import { slugFromInput } from "./slugs";
 import { isVideoRef, parseVideoLink } from "./video-links";
 
@@ -21,7 +21,7 @@ import { isVideoRef, parseVideoLink } from "./video-links";
 
 export type VideoGalleryRow = typeof videoGalleries.$inferSelect;
 
-export type GalleryVideoInput = { source: string; ref: string; title: string; description: string; captions: string };
+export type GalleryVideoInput = { source: string; ref: string; title: string; description: string; captions: string; /** "1979-12-10", or "" for none; missing means none. */ date?: string };
 
 export type VideoGalleryDraftInput = {
   title: string;
@@ -129,7 +129,7 @@ export async function videoGalleryFieldsFromInput(db: Pick<Db, "select">, artist
   const date = input.date.trim();
   if (!isRealDate(date)) throw new WorkspaceError("gallery-date-invalid", "date");
   const description = input.description.trim();
-  if (description.length > 2000) throw new WorkspaceError("description-too-long", "description");
+  if (description.length > MAX_DESCRIPTION) throw new WorkspaceError("description-too-long", "description");
 
   const added: GalleryVideoInput[] = [];
   for (const line of input.addLinks.split(/\r?\n/)) {
@@ -141,7 +141,7 @@ export async function videoGalleryFieldsFromInput(db: Pick<Db, "select">, artist
   for (const media of input.addUploads) added.push({ source: "upload", ref: media, title: "", description: "", captions: "" });
 
   // Each refusal names the video at fault by its place (1, 2, ...) in what is kept, for the editor to point at.
-  const refuse = (code: "video-invalid" | "video-captions-invalid", place: number): never => {
+  const refuse = (code: "video-invalid" | "video-captions-invalid" | "video-date-invalid", place: number): never => {
     throw new WorkspaceError(code, "videos", String(place));
   };
   const rows: (GalleryVideo & { added: boolean })[] = [];
@@ -159,10 +159,12 @@ export async function videoGalleryFieldsFromInput(db: Pick<Db, "select">, artist
     if (source !== "upload" && !isVideoRef(source as "youtube" | "vimeo", ref)) refuse("video-invalid", place);
     const videoTitle = video.title.trim();
     const videoDescription = video.description.trim();
-    if (videoTitle.length > 200 || videoDescription.length > 2000) refuse("video-invalid", place);
+    if (videoTitle.length > 200 || videoDescription.length > MAX_DESCRIPTION) refuse("video-invalid", place);
+    const videoDate = (video.date ?? "").trim();
+    if (videoDate && !isRealDate(videoDate)) refuse("video-date-invalid", place);
     const captions = video.captions.trim().toLowerCase() || null;
     if (captions && source !== "upload") refuse("video-captions-invalid", place);
-    rows.push({ source: source as GalleryVideo["source"], ref, title: videoTitle, description: videoDescription, captions, added: i >= input.videos.length });
+    rows.push({ source: source as GalleryVideo["source"], ref, title: videoTitle, description: videoDescription, date: videoDate, captions, added: i >= input.videos.length });
   }
   if (rows.length > MAX_VIDEOS) throw new WorkspaceError("gallery-too-many-videos", "videos");
   const cover = input.cover.trim().toLowerCase() || null;

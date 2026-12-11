@@ -2,6 +2,9 @@ import { WorkspaceError, type WorkspaceErrorCode } from "../admin/workspace-erro
 
 /** Checks shared by Content forms: dates, lines of text and links. */
 
+/** The longest a gallery's or a video's description may be. */
+export const MAX_DESCRIPTION = 2000;
+
 /** "2026-12-10" that names a real day. */
 export function isRealDate(text: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;

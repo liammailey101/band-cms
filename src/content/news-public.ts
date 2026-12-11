@@ -14,6 +14,8 @@ export type SiteNewsPost = {
   slug: string;
   title: string;
   summary: string;
+  /** "" when not given. */
+  author: string;
   body: RichTextBlock[];
   coverImage: string | null;
   tags: string[];
@@ -31,6 +33,7 @@ const columns = {
   slug: newsPosts.slug,
   title: newsPosts.title,
   summary: newsPosts.summary,
+  author: newsPosts.author,
   body: newsPosts.body,
   coverImage: newsPosts.coverImage,
   tags: newsPosts.tags,
@@ -92,6 +95,7 @@ const EXAMPLE_POST = (now: Date): SiteNewsPost => ({
   slug: "example-news-post",
   title: "Example News post",
   summary: "Once a News post is published, the preview shows the newest one here.",
+  author: "",
   body: [
     { type: "heading", level: 2, text: "A heading in the text" },
     { type: "paragraph", text: "This is how a News post's text will look on this Site." },

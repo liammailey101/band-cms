@@ -479,6 +479,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Photo gallery", () => `/midnight-mango${galleryPath}?published=1`],
     ["Photo gallery with refused photos", () => `/midnight-mango${galleryPath}?error=gallery-photo-invalid&field=photos`],
     ["Delete Photo gallery", () => `/midnight-mango${galleryPath}/delete`],
+    ["Order of Photo galleries", () => `/midnight-mango/artists/${undertonesId}/photo-galleries/order?saved=1`],
+    ["Order of Video galleries refused", () => `/midnight-mango/artists/${undertonesId}/video-galleries/order?error=gallery-order-invalid`],
     ["Video galleries", () => `/midnight-mango/artists/${undertonesId}/video-galleries`],
     ["Add a Video gallery", () => `/midnight-mango/artists/${undertonesId}/video-galleries/new`],
     ["Video gallery", () => `/midnight-mango${videoGalleryPath}?published=1`],

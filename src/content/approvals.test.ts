@@ -120,7 +120,7 @@ describe("Artist contributors", () => {
 
     // Once a live News post shows it, it is no longer theirs to change.
     const post = await createNewsPost(db, editor, artist.id, { title: "Cover" });
-    await saveNewsDraft(db, editor, artist.id, post.id, { title: "Cover", slug: "", summary: "", body: "", coverImage: theirs.id, tags: "" });
+    await saveNewsDraft(db, editor, artist.id, post.id, { title: "Cover", slug: "", summary: "", body: "", coverImage: theirs.id, tags: "", author: "" });
     await publishNewsPost(db, editor, artist.id, post.id);
     await expect(updateMedia(db, band, artist.id, theirs.id, details)).rejects.toMatchObject({ code: "media-live-needs-staff" });
     await expect(deleteMedia(db, band, artist.id, theirs.id, { storage })).rejects.toMatchObject({ code: "media-live-needs-staff" });

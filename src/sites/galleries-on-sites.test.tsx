@@ -11,6 +11,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
+import { setGalleryOrder } from "../content/gallery-order";
 import { createPhotoGallery, publishPhotoGallery, savePhotoGalleryDraft } from "../content/photo-galleries";
 import { updateMedia, uploadMedia } from "../media/media";
 import { diskStorage } from "../media/storage";
@@ -41,10 +42,10 @@ async function givenPhotos(owner: Owner, artistId: string, count: number) {
   return ids;
 }
 
-async function publishGalleryWith(owner: Owner, artistId: string, input: { title: string; date: string; photos: string[]; caption?: string }) {
+async function publishGalleryWith(owner: Owner, artistId: string, input: { title: string; date: string; photos: string[]; caption?: string; description?: string }) {
   const gallery = await createPhotoGallery(db, owner, artistId, { title: input.title, date: input.date });
   const photos = input.photos.map((media, i) => ({ media, caption: i === 0 ? (input.caption ?? "") : "", credit: i === 0 ? "Jane Doe" : "" }));
-  await savePhotoGalleryDraft(db, owner, artistId, gallery.id, { title: input.title, slug: "", date: input.date, cover: "", photos, add: [] });
+  await savePhotoGalleryDraft(db, owner, artistId, gallery.id, { title: input.title, slug: "", date: input.date, description: input.description ?? "", cover: "", photos, add: [] });
   await publishPhotoGallery(db, owner, artistId, gallery.id);
   return gallery;
 }
@@ -116,6 +117,25 @@ describe("photo galleries on Sites", () => {
     expect(shown.status).toBe(200);
     expect(shown.html).toContain("<h1>Gallery 1</h1>");
     expect(shown.html).toContain('alt="Crowd shot 1"');
+  });
+
+  it("show a gallery's description under its title, and list galleries in their hand-set order when set to", async () => {
+    const { owner, artist, site } = await givenArtistSite();
+    const [photo] = await givenPhotos(owner, artist.id, 1);
+    const first = await publishGalleryWith(owner, artist.id, { title: "Derry", date: "1977-01-01", photos: [photo], description: "Our first gig.\nThe Casbah." });
+    const second = await publishGalleryWith(owner, artist.id, { title: "London", date: "1979-01-01", photos: [photo] });
+    await setGalleryOrder(db, owner, artist.id, "photo-gallery", [first.id, second.id]);
+    const layout = await createDetailLayout(db, owner, site.id, "photo-gallery");
+    await publishPage(db, owner, layout.id);
+    await givenPageWith(owner, site.id, "photos", "photo-gallery-list", { heading: "Photos", pageSize: "12", order: "hand-set" });
+    await givenPageWith(owner, site.id, "newest", "photo-gallery-list", { heading: "Photos", pageSize: "12" });
+
+    expect((await visit(site, "/photos")).html).toMatch(/Derry[\s\S]*London/);
+    expect((await visit(site, "/newest")).html).toMatch(/London[\s\S]*Derry/);
+    // Lists leave descriptions to the gallery's own page, as the old site did.
+    expect((await visit(site, "/photos")).html).not.toContain("Our first gig.");
+    expect((await visit(site, "/photos/derry")).html).toContain('<p class="c-photo-gallery-header__description">Our first gig.\nThe Casbah.</p>');
+    expect((await visit(site, "/photos/london")).html).not.toContain("c-photo-gallery-header__description");
   });
 
   it("keep galleries of 150 photos quick: thumbnails past the first few load only when scrolled to, larger views only when opened", async () => {

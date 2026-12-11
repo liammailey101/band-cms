@@ -93,6 +93,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `gallery.created`, `gallery.draft_saved`, `gallery.published`, `gallery.unpublished`, `gallery.draft_discarded`, `gallery.deleted` | `artistId`, `galleryId` (a Photo gallery) |
 | `song.created`, `song.draft_saved`, `song.published`, `song.unpublished`, `song.draft_discarded`, `song.deleted` | `artistId`, `songId` |
 | `videoGallery.created`, `videoGallery.draft_saved`, `videoGallery.published`, `videoGallery.unpublished`, `videoGallery.draft_discarded`, `videoGallery.deleted` | `artistId`, `videoGalleryId` |
+| `gallery_order.saved` | `artistId`, `contentType` (`photo-gallery` or `video-gallery`), `count` (galleries placed; the hand-set order, live at once) |
 | `profile.saved` | `artistId` (the Artist profile, live at once) |
 | `lineup.member_added`, `lineup.member_updated`, `lineup.member_deleted` | `artistId`, `memberId` (a Line-up member) |
 | `lineup.reordered` | `artistId` |

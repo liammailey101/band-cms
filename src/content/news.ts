@@ -39,6 +39,8 @@ export type NewsDraftInput = {
   coverImage: string;
   /** Comma-separated. */
   tags: string;
+  /** Who wrote it; "" for no one named. */
+  author: string;
 };
 
 const MAX_TAGS = 10;
@@ -75,7 +77,7 @@ export async function createNewsPost(db: Db, actor: Actor, artistId: string, inp
   const post = await withSlugConflictsRefused(db, async (tx) => {
     await lockArtistForSlugs(tx, artistId);
     const slug = await freeSlug(tx, artistId, slugFromTitle(title));
-    const draft: NewsPostDraft = { slug, title, summary: "", body: [], coverImage: null, tags: [] };
+    const draft: NewsPostDraft = { slug, title, summary: "", body: [], coverImage: null, tags: [], author: "" };
     const [created] = await tx
       .insert(newsPosts)
       .values({ artistId, slug, title, draft, createdBy: actor.id })
@@ -180,6 +182,8 @@ export async function publishNewsPost(
         body: draft.body,
         coverImage: draft.coverImage,
         tags: draft.tags,
+        // Drafts saved before authors existed keep the live author.
+        author: draft.author ?? row.author,
         publishedAt,
         draft: null,
       })
@@ -255,7 +259,9 @@ export async function newsFieldsFromInput(db: Pick<Db, "select">, artistId: stri
     const found = isUuid(coverImage) ? (await loadArtistMedia(db, artistId, [coverImage])).get(coverImage) : undefined;
     if (!found || found.kind !== "image") throw new WorkspaceError("media-not-found", "coverImage");
   }
-  return { slug, title, summary, body, coverImage, tags: tagsFromText(input.tags) };
+  const author = input.author.trim();
+  if (author.length > 200) throw new WorkspaceError("author-too-long", "author");
+  return { slug, title, summary, body, coverImage, tags: tagsFromText(input.tags), author };
 }
 
 function liveDraft(row: NewsPostRow): NewsPostDraft {
@@ -266,6 +272,7 @@ function liveDraft(row: NewsPostRow): NewsPostDraft {
     body: row.body,
     coverImage: row.coverImage,
     tags: row.tags,
+    author: row.author,
   };
 }
 

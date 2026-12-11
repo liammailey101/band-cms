@@ -103,6 +103,7 @@ const news: Definition<Parameters<typeof createNewsPostFrom>[3]> = {
     { key: "title", label: "Title", required: true, aliases: ["headline", "name"] },
     { key: "date", label: "Date", hint: "When it went (or goes) live, used when publishing. Today when left empty.", aliases: ["published", "publish date", "posted"] },
     { key: "summary", label: "Summary", aliases: ["excerpt", "intro", "standfirst"] },
+    { key: "author", label: "Author", aliases: ["by", "byline", "writer"] },
     { key: "body", label: "Text", hint: "Blank lines start new paragraphs. Link words as [the words](https://example.com).", aliases: ["body", "content", "article", "story"] },
     { key: "coverImage", label: "Cover image", hint: "Its file name in the media library.", aliases: ["image", "cover", "photo", "picture"] },
     { key: "tags", label: "Tags", hint: "Separated by commas.", aliases: ["tag", "categories", "category"] },
@@ -110,7 +111,7 @@ const news: Definition<Parameters<typeof createNewsPostFrom>[3]> = {
   ],
   toInput: (v, media) => {
     if (v.date.trim() && newsGoLiveAt(v.date) === null) throw new WorkspaceError("import-date-invalid", "date");
-    return { title: v.title, slug: v.slug, summary: v.summary, body: v.body, coverImage: image(media, v.coverImage, "coverImage"), tags: v.tags };
+    return { title: v.title, slug: v.slug, summary: v.summary, body: v.body, coverImage: image(media, v.coverImage, "coverImage"), tags: v.tags, author: v.author };
   },
   check: newsFieldsFromInput,
   create: createNewsPostFrom,
@@ -162,6 +163,7 @@ const photoGallery: Definition<Parameters<typeof createPhotoGalleryFrom>[3]> = {
   fields: [
     { key: "title", label: "Title", required: true, aliases: ["name", "gallery"] },
     { key: "date", label: "Date", required: true, aliases: ["taken", "event date"] },
+    { key: "description", label: "Description", aliases: ["about", "notes"] },
     { key: "photos", label: "Photos", hint: "File names in the media library, separated by semicolons or line breaks.", aliases: ["images", "files", "pictures"] },
     { key: "cover", label: "Cover photo", hint: "Its file name in the media library. The first photo when left empty.", aliases: ["cover", "cover image"] },
     slugField,
@@ -170,6 +172,7 @@ const photoGallery: Definition<Parameters<typeof createPhotoGalleryFrom>[3]> = {
     title: v.title,
     slug: v.slug,
     date: importDate(v.date),
+    description: v.description,
     cover: image(media, v.cover, "cover"),
     photos: listOf(v.photos).map((name) => ({ media: image(media, name, "photos"), caption: "", credit: "" })),
     add: [],

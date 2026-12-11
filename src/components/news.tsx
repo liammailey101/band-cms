@@ -22,6 +22,8 @@ export type ListedPost = {
   id: string;
   title: string;
   summary: string;
+  /** "" when not given. */
+  author: string;
   publishedAt: Date;
   tags: string[];
   href: string | null;
@@ -46,6 +48,7 @@ async function listed(posts: SiteNewsPost[], context: ComponentContext): Promise
       id: post.id,
       title: post.title,
       summary: post.summary,
+      author: post.author,
       publishedAt: post.publishedAt,
       tags: post.tags,
       href: linkTo(detailPatternFor(context, "news", post.tags), post),
@@ -54,17 +57,31 @@ async function listed(posts: SiteNewsPost[], context: ComponentContext): Promise
   });
 }
 
+/** A post's date line: its date, then " · By" its author when it has one and `showAuthor` is on. Nothing when neither shows. */
+function PostByline({ block, publishedAt, author, showDate = true, showAuthor }: { block: string; publishedAt: Date; author: string; showDate?: boolean; showAuthor: boolean }) {
+  const byline = showAuthor && author ? `By ${author}` : "";
+  if (!showDate && !byline) return null;
+  return (
+    <p className={`${block}__date`}>
+      {showDate ? <time dateTime={isoSiteDate(publishedAt)}>{formatSiteDate(publishedAt)}</time> : null}
+      {showDate && byline ? " · " : null}
+      {byline ? <span className={`${block}__author`}>{byline}</span> : null}
+    </p>
+  );
+}
+
 /**
  * One post in a list. `block` is the list Component's class name, so each
  * keeps to its own class names. The cover is decorative here: the linked
  * title beside it says what the post is.
  */
-function ListedPostItem({ post, block, headingLevel, showSummary, showCover }: {
+function ListedPostItem({ post, block, headingLevel, showSummary, showCover, showAuthor }: {
   post: ListedPost;
   block: string;
   headingLevel: 2 | 3;
   showSummary: boolean;
   showCover: boolean;
+  showAuthor: boolean;
 }) {
   const Heading = `h${headingLevel}` as const;
   return (
@@ -85,14 +102,14 @@ function ListedPostItem({ post, block, headingLevel, showSummary, showCover }: {
           />
         ) : null}
         <Heading className={`${block}__title`}>{post.href ? <a href={post.href}>{post.title}</a> : post.title}</Heading>
-        <p className={`${block}__date`}>
-          <time dateTime={isoSiteDate(post.publishedAt)}>{formatSiteDate(post.publishedAt)}</time>
-        </p>
+        <PostByline block={block} publishedAt={post.publishedAt} author={post.author} showAuthor={showAuthor} />
         {showSummary && post.summary ? <p className={`${block}__summary`}>{post.summary}</p> : null}
       </article>
     </li>
   );
 }
+
+const AUTHOR_FIELD = { name: "showAuthor", label: "Show authors", kind: "checkbox", hint: "As By and the name after the date, for posts given an author." } as const;
 
 const LIST_LAYOUTS = [
   { value: "list", label: "List: title, date and summary" },
@@ -106,12 +123,13 @@ const newsListSchema = z.object({
   tag: tagFilterSchema,
   leaveOut: leaveOutTagsSchema,
   layout: z.enum(["list", "cards", "headlines"]),
+  showAuthor: z.boolean().default(true),
 });
 type NewsListProps = z.infer<typeof newsListSchema>;
 type NewsListData = PagedData & { posts: ListedPost[]; basePath: string };
 
 /** The paged news list: the Artist's live News posts, newest first, a page at a time at stable addresses. */
-export function NewsList({ heading, layout, data }: NewsListProps & { data: NewsListData }) {
+export function NewsList({ heading, layout, showAuthor, data }: NewsListProps & { data: NewsListData }) {
   const { posts, paging, basePath } = data;
   return (
     <section className={`c-news-list c-news-list--${layout}`} aria-label={heading ? undefined : "News"}>
@@ -128,6 +146,7 @@ export function NewsList({ heading, layout, data }: NewsListProps & { data: News
               headingLevel={heading ? 3 : 2}
               showSummary={layout !== "headlines"}
               showCover={layout === "cards"}
+              showAuthor={showAuthor}
             />
           ))}
         </ul>
@@ -147,13 +166,14 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
   name: "Paged news list",
   description: "The Artist's News posts, newest first, a page at a time.",
   schema: newsListSchema,
-  defaults: { heading: "", pageSize: 10, tag: "", leaveOut: "", layout: "list" },
+  defaults: { heading: "", pageSize: 10, tag: "", leaveOut: "", layout: "list", showAuthor: true },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional, such as News." },
     { name: "pageSize", label: "Posts per page", kind: "number", hint: "From 1 to 50." },
     tagFilterField("posts"),
     leaveOutTagsField("posts"),
     { name: "layout", label: "Layout", kind: "select", options: [...LIST_LAYOUTS] },
+    AUTHOR_FIELD,
   ],
   async load({ pageSize, tag, leaveOut }, context) {
     const { offset, limit } = pageWindow(0, pageSize, context.pageNumber);
@@ -169,7 +189,8 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
     { selector: ".c-news-list__item", description: "One post" },
     { selector: ".c-news-list__cover", description: "A post's cover image (cards layout)" },
     { selector: ".c-news-list__title", description: "A post's title, linking to it" },
-    { selector: ".c-news-list__date", description: "A post's date" },
+    { selector: ".c-news-list__date", description: "A post's date, and its author when shown" },
+    { selector: ".c-news-list__author", description: "A post's author (By and the name)" },
     { selector: ".c-news-list__summary", description: "A post's summary" },
     { selector: ".c-news-list__empty", description: "Shown when there is no news" },
   ],
@@ -225,19 +246,20 @@ const newsLatestSchema = z.object({
   leaveOut: leaveOutTagsSchema,
   moreLink,
   moreLabel: z.string().trim().max(60),
+  showAuthor: z.boolean().default(true),
 });
 type NewsLatestProps = z.infer<typeof newsLatestSchema>;
 type NewsLatestData = { posts: ListedPost[] };
 
 /** The latest news strip: the newest few posts, with a link to all the news. */
-export function NewsLatest({ heading, moreLink, moreLabel, data }: NewsLatestProps & { data: NewsLatestData }) {
+export function NewsLatest({ heading, moreLink, moreLabel, showAuthor, data }: NewsLatestProps & { data: NewsLatestData }) {
   if (data.posts.length === 0) return null;
   return (
     <section className="c-news-latest" aria-label={heading ? undefined : "Latest news"}>
       {heading ? <h2 className="c-news-latest__heading">{heading}</h2> : null}
       <ul className="c-news-latest__items">
         {data.posts.map((post) => (
-          <ListedPostItem key={post.id} post={post} block="c-news-latest" headingLevel={heading ? 3 : 2} showSummary={false} showCover />
+          <ListedPostItem key={post.id} post={post} block="c-news-latest" headingLevel={heading ? 3 : 2} showSummary={false} showCover showAuthor={showAuthor} />
         ))}
       </ul>
       {moreLink ? (
@@ -256,7 +278,7 @@ export const newsLatestComponent = defineComponent<NewsLatestProps, NewsLatestDa
   name: "Latest news strip",
   description: "The newest few News posts, with a link to all the news.",
   schema: newsLatestSchema,
-  defaults: { heading: "Latest news", count: 3, tag: "", leaveOut: "", moreLink: "", moreLabel: "All news" },
+  defaults: { heading: "Latest news", count: 3, tag: "", leaveOut: "", moreLink: "", moreLabel: "All news", showAuthor: true },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
     { name: "count", label: "How many posts", kind: "number", hint: "From 1 to 12." },
@@ -264,6 +286,7 @@ export const newsLatestComponent = defineComponent<NewsLatestProps, NewsLatestDa
     leaveOutTagsField("posts"),
     { name: "moreLink", label: "Link to all news", kind: "text", hint: "Optional: the news Page's address, such as /news." },
     { name: "moreLabel", label: "Link text", kind: "text", hint: "Such as All news." },
+    AUTHOR_FIELD,
   ],
   async load({ count, tag, leaveOut }, context) {
     const { posts } = await liveNews(context.db, context.artistId, { now: context.now, tag: tag || undefined, leaveOut: leftOutTags(leaveOut), limit: count });
@@ -276,7 +299,8 @@ export const newsLatestComponent = defineComponent<NewsLatestProps, NewsLatestDa
     { selector: ".c-news-latest__item", description: "One post" },
     { selector: ".c-news-latest__cover", description: "A post's cover image" },
     { selector: ".c-news-latest__title", description: "A post's title, linking to it" },
-    { selector: ".c-news-latest__date", description: "A post's date" },
+    { selector: ".c-news-latest__date", description: "A post's date, and its author when shown" },
+    { selector: ".c-news-latest__author", description: "A post's author (By and the name)" },
     { selector: ".c-news-latest__more", description: "The link to all the news" },
   ],
   css: `.c-news-latest {
@@ -315,20 +339,16 @@ function shownPost(context: ComponentContext) {
   return context.detail?.type === "news" ? context.detail.post : null;
 }
 
-const newsPostHeaderSchema = z.object({ showDate: z.boolean(), showTags: z.boolean() });
+const newsPostHeaderSchema = z.object({ showDate: z.boolean(), showTags: z.boolean(), showAuthor: z.boolean().default(true) });
 type NewsPostHeaderProps = z.infer<typeof newsPostHeaderSchema>;
 
-/** The post's title as the Page's main heading, with its date and tags. */
-export function NewsPostHeader({ showDate, showTags, data }: NewsPostHeaderProps & { data: SiteNewsPost | null }) {
+/** The post's title as the Page's main heading, with its date, author and tags. */
+export function NewsPostHeader({ showDate, showTags, showAuthor, data }: NewsPostHeaderProps & { data: SiteNewsPost | null }) {
   if (!data) return null;
   return (
     <header className="c-news-post-header">
       <h1>{data.title}</h1>
-      {showDate ? (
-        <p className="c-news-post-header__date">
-          <time dateTime={isoSiteDate(data.publishedAt)}>{formatSiteDate(data.publishedAt)}</time>
-        </p>
-      ) : null}
+      <PostByline block="c-news-post-header" publishedAt={data.publishedAt} author={data.author} showDate={showDate} showAuthor={showAuthor} />
       {showTags && data.tags.length > 0 ? (
         <ul className="c-news-post-header__tags" aria-label="Tags">
           {data.tags.map((tag) => (
@@ -343,19 +363,21 @@ export function NewsPostHeader({ showDate, showTags, data }: NewsPostHeaderProps
 export const newsPostHeaderComponent = defineComponent<NewsPostHeaderProps, SiteNewsPost | null>({
   type: "news-post-header",
   name: "News post: title",
-  description: "The post's title, with its date and tags.",
+  description: "The post's title, with its date, author and tags.",
   detailOf: "news",
   schema: newsPostHeaderSchema,
-  defaults: { showDate: true, showTags: true },
+  defaults: { showDate: true, showTags: true, showAuthor: true },
   fields: [
     { name: "showDate", label: "Show the date", kind: "checkbox" },
+    { ...AUTHOR_FIELD, label: "Show the author" },
     { name: "showTags", label: "Show the tags", kind: "checkbox" },
   ],
   load: async (_, context) => shownPost(context),
   classNames: [
     { selector: ".c-news-post-header", description: "The title, date and tags together" },
     { selector: ".c-news-post-header h1", description: "The post's title" },
-    { selector: ".c-news-post-header__date", description: "Its date" },
+    { selector: ".c-news-post-header__date", description: "Its date, and its author when shown" },
+    { selector: ".c-news-post-header__author", description: "Its author (By and the name)" },
     { selector: ".c-news-post-header__tags", description: "Its list of tags" },
   ],
   css: `.c-news-post-header {

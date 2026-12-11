@@ -7,7 +7,7 @@ import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { loadArtistMedia, needsAltText } from "../media/media";
 import { draftEngine, editStatusOf, type EditStatus } from "./draft-engine";
-import { isRealDate } from "./fields";
+import { isRealDate, MAX_DESCRIPTION } from "./fields";
 import { slugFromInput } from "./slugs";
 
 /**
@@ -25,6 +25,7 @@ export type PhotoGalleryDraftInput = {
   title: string;
   slug: string;
   date: string;
+  description: string;
   cover: string;
   /** The gallery's photos in the order posted. */
   photos: GalleryPhotoInput[];
@@ -75,7 +76,7 @@ export const galleryEditStatus: (row: Pick<PhotoGalleryRow, "publishedAt" | "dra
 /** Start a Photo gallery from its title and date: a Draft with no photos yet. */
 export async function createPhotoGallery(db: Db, actor: Actor, artistId: string, input: { title: string; date: string }) {
   await requireOnArtist(db, actor, artistId, "edit-content");
-  const fields = await galleryFieldsFromInput(db, artistId, { ...input, slug: "", cover: "", photos: [], add: [] });
+  const fields = await galleryFieldsFromInput(db, artistId, { ...input, slug: "", description: "", cover: "", photos: [], add: [] });
   return engine.create(db, actor, artistId, fields, { slugTyped: false });
 }
 
@@ -115,6 +116,8 @@ export async function galleryFieldsFromInput(db: Pick<Db, "select">, artistId: s
   if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
   const date = input.date.trim();
   if (!isRealDate(date)) throw new WorkspaceError("gallery-date-invalid", "date");
+  const description = input.description.trim();
+  if (description.length > MAX_DESCRIPTION) throw new WorkspaceError("description-too-long", "description");
 
   const rows: GalleryPhoto[] = [];
   const seen = new Set<string>();
@@ -137,9 +140,9 @@ export async function galleryFieldsFromInput(db: Pick<Db, "select">, artistId: s
   if (!rows.every((r) => isImage(r.media))) throw new WorkspaceError("media-not-found", "photos");
   if (cover && !isImage(cover)) throw new WorkspaceError("media-not-found", "cover");
 
-  return { slug: slugFromInput(input.slug, title), title, date, cover, photos: rows };
+  return { slug: slugFromInput(input.slug, title), title, date, description, cover, photos: rows };
 }
 
 function liveDraft(row: PhotoGalleryRow): PhotoGalleryDraft {
-  return { slug: row.slug, title: row.title, date: row.date, cover: row.cover, photos: row.photos };
+  return { slug: row.slug, title: row.title, date: row.date, description: row.description, cover: row.cover, photos: row.photos };
 }

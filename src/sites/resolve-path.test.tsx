@@ -37,9 +37,9 @@ async function givenArtistWithTwoSites() {
 
 type Actor = Awaited<ReturnType<typeof givenArtistWithTwoSites>>["owner"];
 
-async function publishPost(actor: Actor, artistId: string, title: string, publishedAt: Date, tags = "") {
+async function publishPost(actor: Actor, artistId: string, title: string, publishedAt: Date, tags = "", author = "") {
   const post = await createNewsPost(db, actor, artistId, { title });
-  await saveNewsDraft(db, actor, artistId, post.id, { title, slug: "", summary: `About ${title}`, body: `${title} body`, coverImage: "", tags });
+  await saveNewsDraft(db, actor, artistId, post.id, { title, slug: "", summary: `About ${title}`, body: `${title} body`, coverImage: "", tags, author });
   await publishNewsPost(db, actor, artistId, post.id, { goLiveAt: publishedAt, now });
   return post;
 }
@@ -144,6 +144,23 @@ describe("news on Sites", () => {
     expect((await visit(main, "/news")).html).toContain('href="/news/2026/07/album-out-now"');
     await givenNewsPage(owner, tour.id, {});
     expect((await visit(tour, "/news")).html).not.toContain("<a href");
+  });
+
+  it("shows a post's author after its date, as By and the name, in lists and on the post, unless set not to", async () => {
+    const { owner, artist, main, tour } = await givenArtistWithTwoSites();
+    await publishPost(owner, artist.id, "Derry review", new Date("2026-07-01T12:00:00Z"), "", "Jane Doe");
+    await publishPost(owner, artist.id, "Album out now", new Date("2026-07-02T12:00:00Z"));
+    const layout = await createDetailLayout(db, owner, main.id, "news");
+    await publishPage(db, owner, layout.id);
+    await givenNewsPage(owner, main.id, { showAuthor: "on" });
+
+    const list = (await visit(main, "/news")).html;
+    expect(list).toContain('<p class="c-news-list__date"><time dateTime="2026-07-01">1 July 2026</time> · <span class="c-news-list__author">By Jane Doe</span></p>');
+    expect(list).toContain('<p class="c-news-list__date"><time dateTime="2026-07-02">2 July 2026</time></p>');
+    expect((await visit(main, "/news/derry-review")).html).toContain('<span class="c-news-post-header__author">By Jane Doe</span>');
+
+    await givenNewsPage(owner, tour.id, { showAuthor: "" });
+    expect((await visit(tour, "/news")).html).not.toContain("Jane Doe");
   });
 
   it("keeps scheduled posts off Sites until their time", async () => {

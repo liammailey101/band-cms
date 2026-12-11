@@ -13,6 +13,8 @@ export type EditorVideo = {
   ref: string;
   title: string;
   description: string;
+  /** "1979-12-10", or "" for none. */
+  date: string;
   /** Uploads: the captions file's media id, or "" for none. */
   captions: string;
   /** What its Remove checkbox posts (src/admin/video-gallery-form.ts). */
@@ -25,6 +27,9 @@ export type EditorVideo = {
 
 type Row = EditorVideo & { key: number };
 
+/** A video's input that a refusal can be about. */
+export type VideoField = "title" | "date" | "captions";
+
 type Props = {
   idPrefix: string;
   videos: EditorVideo[];
@@ -32,15 +37,15 @@ type Props = {
   captionFiles: { id: string; title: string }[];
   /**
    * Why the videos were refused, and which video (1, 2, ...) when known: that
-   * video's captions (for a captions problem) or title gets focus, else the first title.
+   * video's input at fault gets focus, else the first video's.
    */
-  error?: { message: string; video: number; captions: boolean };
+  error?: { message: string; video: number; field: VideoField };
 };
 
 /**
  * The videos of the Video gallery form, posted in order as repeated
- * `videoSource`, `videoRef`, `videoTitle`, `videoDescription` and
- * `videoCaptions` fields; a ticked `videoRemove` takes a video out on save.
+ * `videoSource`, `videoRef`, `videoTitle`, `videoDescription`, `videoDate`
+ * and `videoCaptions` fields; a ticked `videoRemove` takes a video out on save.
  * Reordered by dragging a video's handle or with Move up and Move down
  * (src/admin/components/use-reorderable-rows.ts).
  */
@@ -51,8 +56,8 @@ export function VideoListEditor({ idPrefix, videos, captionFiles, error }: Props
   );
   const errorId = `${idPrefix}-videos-error`;
   const errorIndex = error && error.video >= 1 && error.video <= videos.length ? error.video - 1 : 0;
-  const errorProps = (index: number, captions: boolean) =>
-    error && index === errorIndex && error.captions === captions
+  const errorProps = (index: number, field: VideoField) =>
+    error && index === errorIndex && error.field === field
       ? { "aria-invalid": true as const, "aria-describedby": errorId, autoFocus: true }
       : {};
   const hintId = `${idPrefix}-videos-hint`;
@@ -102,7 +107,7 @@ export function VideoListEditor({ idPrefix, videos, captionFiles, error }: Props
                     value={row.title}
                     maxLength={200}
                     onChange={(event) => update(index, { title: event.target.value })}
-                    {...errorProps(index, false)}
+                    {...errorProps(index, "title")}
                   />
                 </div>
                 <div className="grid gap-1">
@@ -118,13 +123,27 @@ export function VideoListEditor({ idPrefix, videos, captionFiles, error }: Props
                     onChange={(event) => update(index, { description: event.target.value })}
                   />
                 </div>
+                <div className="grid gap-1">
+                  <Label htmlFor={`${id}-date`}>
+                    Date<span className="sr-only">{` of video ${index + 1}`}</span> <span className="font-normal text-muted-foreground">(optional)</span>
+                  </Label>
+                  <Input
+                    id={`${id}-date`}
+                    name="videoDate"
+                    type="date"
+                    className="w-fit"
+                    value={row.date}
+                    onChange={(event) => update(index, { date: event.target.value })}
+                    {...errorProps(index, "date")}
+                  />
+                </div>
                 {row.source === "upload" ? (
                   <div className="grid gap-1">
                     <Label htmlFor={`${id}-captions`}>
                       Captions<span className="sr-only">{` of video ${index + 1}`}</span>
                     </Label>
                     <NativeSelect id={`${id}-captions`} name="videoCaptions" value={row.captions} onChange={(event) => update(index, { captions: event.target.value })}
-                      {...errorProps(index, true)}
+                      {...errorProps(index, "captions")}
                     >
                       <NativeSelectOption value="">None</NativeSelectOption>
                       {captionFiles.map((file) => (

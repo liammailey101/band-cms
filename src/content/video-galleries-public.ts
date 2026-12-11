@@ -1,4 +1,5 @@
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { galleryOrderBy, type GalleryOrder } from "./gallery-order";
 import type { Db } from "../db/client";
 import { videoGalleries, type GalleryVideo } from "../db/schema";
 
@@ -31,8 +32,8 @@ const columns = {
 
 const live = (artistId: string) => and(eq(videoGalleries.artistId, artistId), isNotNull(videoGalleries.publishedAt));
 
-/** One page of the Artist's published Video galleries, newest first, with their video counts; and how many there are. */
-export async function liveVideoGalleries(db: Reader, artistId: string, query: { limit: number; offset: number }) {
+/** One page of the Artist's published Video galleries, newest first or in their hand-set order, with their video counts; and how many there are. */
+export async function liveVideoGalleries(db: Reader, artistId: string, query: { limit: number; offset: number; order?: GalleryOrder }) {
   const where = live(artistId);
   const { videos: _videos, ...summary } = columns;
   const [rows, [{ total }]] = await Promise.all([
@@ -40,7 +41,7 @@ export async function liveVideoGalleries(db: Reader, artistId: string, query: { 
       .select({ ...summary, videoCount: sql<number>`jsonb_array_length(${videoGalleries.videos})::int` })
       .from(videoGalleries)
       .where(where)
-      .orderBy(desc(videoGalleries.date), desc(videoGalleries.id))
+      .orderBy(...galleryOrderBy("video-gallery", query.order ?? "newest"))
       .limit(query.limit)
       .offset(query.offset),
     db.select({ total: sql<number>`count(*)::int` }).from(videoGalleries).where(where),

@@ -2,10 +2,12 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { setStaffRoles } from "../admin/staff";
+import { newsPosts } from "../db/schema";
 import { updateMedia, uploadMedia } from "../media/media";
 import { diskStorage } from "../media/storage";
 import {
@@ -43,6 +45,7 @@ const form = (input: Partial<NewsDraftInput> = {}): NewsDraftInput => ({
   body: "# Dig Yourself Deep\n\nOut in May.",
   coverImage: "",
   tags: "Releases, Tour",
+  author: "",
   ...input,
 });
 
@@ -86,6 +89,20 @@ describe("News posts", () => {
     await discardNewsDraft(db, editor, artist.id, post.id);
     expect((await editableNewsPost(db, editor, artist.id, post.id, { now })).draft.title).toBe("Tour dates");
     await expect(publishNewsPost(db, editor, artist.id, post.id, { now })).rejects.toMatchObject({ code: "nothing-to-publish" });
+  });
+
+  it("name an optional author, live once published; a Draft saved before authors existed keeps the live one", async () => {
+    const { editor, artist } = await givenTeam();
+    const post = await createNewsPost(db, editor, artist.id, { title: "Live review" });
+    await saveNewsDraft(db, editor, artist.id, post.id, form({ title: "Live review", slug: "live-review", author: "  Jane Doe " }));
+    await publishNewsPost(db, editor, artist.id, post.id, { now });
+    expect((await liveNewsPost(db, artist.id, "live-review", now))?.author).toBe("Jane Doe");
+
+    await db.update(newsPosts).set({ draft: { slug: "live-review", title: "Live review!", summary: "", body: [], coverImage: null, tags: [] } }).where(eq(newsPosts.id, post.id));
+    await publishNewsPost(db, editor, artist.id, post.id, { now });
+    expect(await liveNewsPost(db, artist.id, "live-review", now)).toMatchObject({ title: "Live review!", author: "Jane Doe" });
+
+    await expect(saveNewsDraft(db, editor, artist.id, post.id, form({ author: "x".repeat(201) }))).rejects.toMatchObject({ code: "author-too-long", field: "author" });
   });
 
   it("can be scheduled, appearing only once their time comes, or back-dated", async () => {

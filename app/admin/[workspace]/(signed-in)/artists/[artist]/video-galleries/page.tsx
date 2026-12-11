@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
+import { roleAllows } from "@/admin/permissions";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
@@ -34,9 +35,16 @@ export default async function VideoGalleriesScreen({ params, searchParams }: Pro
         Video galleries show on every one of {artist.name}&apos;s Sites that lists them. Their videos come from YouTube, Vimeo or the media library.
       </PageHeader>
       {query.deleted ? <Notice className="mb-6">Video gallery deleted. Its uploaded videos are still in the media library.</Notice> : null}
-      <Button asChild className="mb-6">
-        <Link href={`${base}/new`}>Add a Video gallery</Link>
-      </Button>
+      <div className="mb-6 flex flex-wrap gap-3">
+        <Button asChild>
+          <Link href={`${base}/new`}>Add a Video gallery</Link>
+        </Button>
+        {found.length > 1 && roleAllows(artist.access, "edit-live-content") ? (
+          <Button asChild variant="outline">
+            <Link href={`${base}/order`}>Set the order</Link>
+          </Button>
+        ) : null}
+      </div>
       {found.length === 0 ? (
         <p className="text-sm text-muted-foreground">No Video galleries yet.</p>
       ) : (
