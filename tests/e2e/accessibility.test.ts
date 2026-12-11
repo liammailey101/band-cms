@@ -522,6 +522,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Theme with an unreadable colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`],
     ["Theme with refused CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`],
     ["Privacy and cookies", () => `/midnight-mango${sitePath}/legal?saved=1`],
+    ["Redirects", () => `/midnight-mango${sitePath}/redirects?saved=1`],
     ["Mailing list", () => `/midnight-mango/artists/${undertonesId}/mailing-list`],
     ["Enquiries", () => `/midnight-mango/artists/${undertonesId}/enquiries?deleted=1`],
     ["Import from a spreadsheet", () => `/midnight-mango/artists/${undertonesId}/import`],
@@ -571,6 +572,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["a Saved theme name", () => `/midnight-mango${sitePath}/theme?error=saved-theme-name-taken&field=name`, () => "saved-theme-name"],
     ["a Bandsintown API key", () => `/midnight-mango/artists/${undertonesId}/bandsintown?error=bandsintown-key-invalid&field=apiKey`, () => "bandsintown-apiKey"],
     ["a contact email", () => `/midnight-mango${sitePath}/legal?error=email-invalid&field=contactEmail`, () => "legal-contactEmail"],
+    ["a redirect", () => `/midnight-mango${sitePath}/redirects?error=redirect-invalid&field=redirects&detail=2`, () => "redirects"],
   ])("marks a refused %s as invalid, reads out why, and puts focus on it", async (_, path, fieldIdOf) => {
     const fieldId = fieldIdOf();
     const page = await signedIn.newPage();
