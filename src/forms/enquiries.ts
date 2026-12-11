@@ -9,7 +9,7 @@ import type { Mailer } from "../email/mailer";
 import { isEmailAddress } from "../fans/fan-sign-in";
 import { log } from "../observability/log";
 import { keyedHash, signValue, verifySignedValue } from "../security/secrets";
-import { answerName, answerProblem, enquiryFormSchema, isAsked, parseEnquiryFields, replyEmailIndex, type EnquiryField } from "./enquiry-fields";
+import { answerName, answerProblem, enquiryFormSchema, askedQuestions, parseEnquiryFields, replyEmailIndex, takesEnquiries, type EnquiryField } from "./enquiry-fields";
 
 /**
  * Enquiries (CONTEXT.md: Enquiry): what visitors send with an enquiry form
@@ -68,9 +68,10 @@ type SubmitInput = {
 
 export type SubmitResult = { outcome: EnquiryOutcome; componentId: string | null };
 
+/** A posted answer, trimmed, with each line break as one character (browsers send them as two). */
 const text = (form: FormData, name: string) => {
   const value = form.get(name);
-  return typeof value === "string" ? value.trim() : "";
+  return typeof value === "string" ? value.replace(/\r\n?/g, "\n").trim() : "";
 };
 
 /** Take an enquiry from an enquiry form on this Site: check it, keep it, and email it when the form has an address. */
@@ -117,9 +118,10 @@ export async function submitEnquiry(db: Db, mailer: Mailer, input: SubmitInput):
   const answers: EnquiryAnswer[] = [];
   const problems: string[] = [];
   if (!isEmailAddress(replyTo)) problems.push("email");
+  const asked = askedQuestions(questions, given);
   questions.forEach((question, index) => {
     // A question asked only for other answers to a choice is neither needed nor kept.
-    if (!isAsked(question, given)) return;
+    if (!asked[index]) return;
     const value = given[index];
     const problem = answerProblem(question, value);
     if (problem) problems.push(`${index}:${problem}`);
@@ -182,7 +184,7 @@ export async function submitEnquiry(db: Db, mailer: Mailer, input: SubmitInput):
   return { outcome: "sent", componentId };
 }
 
-/** The live enquiry form with this id on this Site, with its settings and questions; null if it is gone. */
+/** The live enquiry form with this id on this Site, with its settings and questions; null if it is gone or not set up. */
 async function liveForm(db: Db, siteId: string, componentId: string) {
   const [row] = await db
     .select({ props: componentInstances.props })
@@ -191,7 +193,7 @@ async function liveForm(db: Db, siteId: string, componentId: string) {
     .where(and(eq(componentInstances.id, componentId), eq(componentInstances.type, ENQUIRY_FORM_TYPE), eq(pages.siteId, siteId), isNotNull(pages.publishedAt)));
   const parsed = row ? enquiryFormSchema.safeParse(row.props) : null;
   const questions = parsed?.success ? parseEnquiryFields(parsed.data.fields) : null;
-  if (!parsed?.success || !questions) return null;
+  if (!parsed?.success || !questions || !takesEnquiries(parsed.data)) return null;
   return { settings: parsed.data, questions };
 }
 

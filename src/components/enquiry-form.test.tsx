@@ -13,8 +13,9 @@ const componentId = "11111111-1111-4111-8111-111111111111";
 const data = { questions: parseEnquiryFields(props.fields)!, componentId, started: "signed", outcome: null, returnPath: "/contact" };
 
 describe("Enquiry form Component", () => {
-  it("shows the form without an address too: its enquiries are kept in the admin", () => {
-    expect(renderToStaticMarkup(<EnquiryForm {...props} sendTo="" data={data} />)).toContain("<form");
+  it("shows the form without an address only when it keeps enquiries in the admin", () => {
+    expect(renderToStaticMarkup(<EnquiryForm {...props} sendTo="" data={data} />)).toBe("");
+    expect(renderToStaticMarkup(<EnquiryForm {...props} sendTo="" inboxOnly data={data} />)).toContain("<form");
   });
 
   it("puts the visitor's email where the form asks, hints at what each choice is for, asks some questions only for some choices, and says its own privacy words", () => {
@@ -43,7 +44,9 @@ describe("Enquiry form Component", () => {
     expect(html).toMatch(/<p id="[^"]+-3-hint" class="c-enquiry-form__hint">Up to 5,000 characters.<\/p>/);
     expect(html).toMatch(/<textarea id="[^"]+" name="answer-3" required="" class="c-enquiry-form__input" aria-describedby="[^"]+-3-hint" rows="6" minLength="20" maxLength="5000">/);
     // Asked only for some choices: marked so, and said in words for when JavaScript can't hide it.
-    expect(html).toMatch(/<div class="c-enquiry-form__field" data-when="0" data-when-answers="\[&quot;Bookings&quot;,&quot;Press&quot;\]">/);
+    // Not required in the HTML (so the form still sends without JavaScript): required once shown.
+    expect(html).toMatch(/<div class="c-enquiry-form__field" data-when="0" data-when-answers="\[&quot;Bookings&quot;,&quot;Press&quot;\]" data-required="">/);
+    expect(html.match(/<input[^>]*name="answer-2"[^>]*>/)?.[0]).not.toMatch(/required/);
     expect(html).toContain('<p class="c-enquiry-form__when">Only for Bookings or Press.</p>');
     expect(html).toContain('<p class="c-enquiry-form__privacy">We&#x27;ll only use your details to deal with your message. See our <a href="/privacy">privacy policy</a>.</p>');
   });

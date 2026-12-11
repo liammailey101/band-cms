@@ -10,9 +10,11 @@ const COUNT_FROM = 0.9;
  * rendered (which works without it):
  * - a question asked only for some answers to an earlier choice
  *   (`data-when`, `data-when-answers`) hides until one of them is chosen, and
- *   is disabled meanwhile, so the browser neither checks nor sends it;
+ *   is disabled meanwhile, so the browser neither checks nor sends it; once
+ *   shown it is required if the Designer made it so (`data-required`). A
+ *   hidden choice counts as unanswered, so questions that hang off it hide too;
  * - a choice list with option hints (`data-hints`) shows the chosen one's
- *   hint under it, read out as it changes;
+ *   hint under it (the list names it as its description);
  * - a long answer near its limit says how many characters it has.
  */
 export function EnquiryFormEnhancer({ children }: { children: ReactNode }) {
@@ -23,12 +25,16 @@ export function EnquiryFormEnhancer({ children }: { children: ReactNode }) {
     if (!root) return;
 
     function update() {
+      // In page order, so a choice is settled before the questions that hang off it.
       for (const field of root!.querySelectorAll<HTMLElement>("[data-when]")) {
         const choice = root!.querySelector<HTMLSelectElement>(`select[name="answer-${field.dataset.when}"]`);
         const answers = JSON.parse(field.dataset.whenAnswers ?? "[]") as string[];
-        const asked = !!choice && answers.includes(choice.value);
+        const asked = !!choice && !choice.disabled && answers.includes(choice.value);
         field.hidden = !asked;
-        for (const control of field.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select")) control.disabled = !asked;
+        for (const control of field.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select")) {
+          control.disabled = !asked;
+          control.required = asked && field.dataset.required !== undefined;
+        }
         // The question shows only when it applies, so the words saying when are not needed.
         const when = field.querySelector<HTMLElement>(".c-enquiry-form__when");
         if (when) when.hidden = true;
@@ -44,8 +50,10 @@ export function EnquiryFormEnhancer({ children }: { children: ReactNode }) {
         if (near && !count) {
           count = document.createElement("p");
           count.className = "c-enquiry-form__count";
-          count.setAttribute("aria-live", "polite");
+          count.id = `${area.id}-count`;
           area.after(count);
+          // Described rather than announced on every key: read when the box is reached.
+          area.setAttribute("aria-describedby", [area.getAttribute("aria-describedby"), count.id].filter(Boolean).join(" "));
         }
         if (count) {
           count.hidden = !near;

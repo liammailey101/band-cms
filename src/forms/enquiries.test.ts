@@ -5,7 +5,7 @@ import { artistRoles, artists, componentInstances, enquiries, enquiryAttempts, p
 import type { Email, Mailer } from "../email/mailer";
 import { setLogSink } from "../observability/log";
 import { eq } from "drizzle-orm";
-import { answerName, answerProblem, isAsked, parseEnquiryFields } from "./enquiry-fields";
+import { answerName, answerProblem, askedQuestions, parseEnquiryFields } from "./enquiry-fields";
 import { deleteEnquiry, enquiryStartedToken, ENQUIRIES_PER_SENDER, findEnquiry, listEnquiries, submitEnquiry } from "./enquiries";
 
 const db = useTestDb({ beforeEach, afterAll });
@@ -87,6 +87,8 @@ describe("the questions Designers write", () => {
     expect(parseEnquiryFields("Kind | choice: Wedding, Festival\nVenue | text | | when Kind is Funeral")).toBeNull();
     expect(parseEnquiryFields("Message | long text: 50 to 20")).toBeNull();
     expect(parseEnquiryFields("Email | reply email\nAgain | reply email")).toBeNull();
+    // The visitor's email is always needed, so it can't be asked only sometimes.
+    expect(parseEnquiryFields("Kind | choice: A, B\nEmail | reply email | | when Kind is A")).toBeNull();
   });
 
   it("asks some questions only for some answers to a choice, puts the visitor's email where the Designer wants it, and sets how long a long answer must be", () => {
@@ -108,10 +110,13 @@ describe("the questions Designers write", () => {
     ]);
     const [, , , organisation, message] = fields!;
     expect(answerProblem(message, "Too short")).toBe("too-short");
+    expect(parseEnquiryFields("Name | text: 2 to 100")).toEqual([{ label: "Name", type: "text", required: false, options: [], minLength: 2, maxLength: 100 }]);
     expect(answerProblem(message, "x".repeat(5001))).toBe("too-long");
-    // Asked only when the choice it depends on is one of those answers.
-    expect(isAsked(organisation, ["Something else"])).toBe(false);
-    expect(isAsked(organisation, ["Press & interviews"])).toBe(true);
+    // Asked only when the choice it depends on is one of those answers; a choice not asked counts as unanswered.
+    expect(askedQuestions(fields!, ["Something else", "", "", "Ltd", ""])).toEqual([true, true, true, false, true]);
+    expect(askedQuestions(fields!, ["Press & interviews", "", "", "", ""])).toEqual([true, true, true, true, true]);
+    const chained = parseEnquiryFields("A | choice: Yes, No\nB | choice: Up, Down | | when A is Yes\nC | text | required | when B is Up")!;
+    expect(askedQuestions(chained, ["No", "Up", "smuggled"])).toEqual([true, false, false]);
   });
 });
 
@@ -177,7 +182,7 @@ describe("sending an enquiry", () => {
       "Organisation | text | required | when What's it about? is Bookings, Press",
       "Your message | long text: 20 to 5000 | required",
     ].join("\n");
-    const { site, componentId } = await given({ ...settings, fields, sendTo: "" });
+    const { site, componentId } = await given({ ...settings, fields, sendTo: "", inboxOnly: true });
     const asked = parseEnquiryFields(fields)!;
     const post = (values: Record<string, string>) => {
       const data = new FormData();
@@ -202,6 +207,9 @@ describe("sending an enquiry", () => {
       { label: "What's it about?", value: "Other" },
       { label: "Your message", value: message },
     ]);
+    // Line breaks count once, however the browser sends them.
+    const lines = "a\r\n".repeat(2400) + "end";
+    expect((await submit(site, mailer, post({ [answerName(0)]: "Other", [answerName(1)]: "fan@example.com", [answerName(3)]: lines }))).outcome).toBe("sent");
   });
 
   it("takes where to send it from the live form, never from what was posted", async () => {
@@ -222,11 +230,12 @@ describe("sending an enquiry", () => {
     expect(await db.select().from(enquiries)).toHaveLength(0);
   });
 
-  it("only takes enquiries for a live Enquiry form on this Site", async () => {
-    const { site } = await given();
+  it("only takes enquiries for a live Enquiry form on this Site, with an address or set to keep them in the admin", async () => {
+    const { site, componentId } = await given({ ...settings, sendTo: "" });
     const other = await givenSite(db, { subdomain: "other", pages: [{ path: "/", title: "Home", components: [{ type: "enquiry-form", props: settings }] }] });
     const [otherForm] = await db.select({ id: componentInstances.id }).from(componentInstances).innerJoin(pages, eq(pages.id, componentInstances.pageId)).where(eq(pages.siteId, other.id));
     const { mailer, sent } = recordingMailer();
+    expect((await submit(site, mailer, form(componentId))).outcome).toBe("expired");
     expect((await submit(site, mailer, form(otherForm.id))).outcome).toBe("expired");
     await db.update(pages).set({ publishedAt: null }).where(eq(pages.siteId, other.id));
     expect((await submit(other, mailer, form(otherForm.id))).outcome).toBe("expired");

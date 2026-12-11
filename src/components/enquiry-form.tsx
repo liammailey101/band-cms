@@ -7,6 +7,7 @@ import {
   parseEnquiryFields,
   parseHints,
   replyEmailIndex,
+  takesEnquiries,
   type EnquiryField,
   type EnquiryFormSettings,
 } from "../forms/enquiry-fields";
@@ -50,7 +51,7 @@ const MESSAGES: Record<Exclude<EnquiryOutcome, "sent">, string> = {
   expired: "This form was out of date, so your enquiry wasn't sent. Please fill it in again.",
 };
 
-type QuestionProps = { id: string; field: EnquiryField; index: number; questions: EnquiryField[]; hints: Map<string, string>; choosePrompt: string };
+type QuestionProps = { id: string; field: EnquiryField; index: number; hints: Map<string, string>; choosePrompt: string };
 
 /** "Only for Bookings or Press.": said in words, for when JavaScript can't hide the question. */
 function onlyFor(answers: string[]) {
@@ -65,7 +66,9 @@ function Question({ id, field, index, hints, choosePrompt }: QuestionProps) {
   const optionHints = field.type === "choice" ? Object.fromEntries(field.options.flatMap((option) => (hints.has(option) ? [[option, hints.get(option)!]] : []))) : {};
   const hasOptionHints = Object.keys(optionHints).length > 0;
   const describedBy = [hint ? `${inputId}-hint` : "", hasOptionHints ? `${inputId}-choice-hint` : ""].filter(Boolean).join(" ") || undefined;
-  const common = { id: inputId, name, required: field.required, className: "c-enquiry-form__input", "aria-describedby": describedBy };
+  // A question asked only for some choices is not required in the HTML, so the form
+  // still sends without JavaScript; the enhancer requires it once it shows.
+  const common = { id: inputId, name, required: field.required && !field.when, className: "c-enquiry-form__input", "aria-describedby": describedBy };
   let control: ReactNode;
   switch (field.type) {
     case "long text":
@@ -96,6 +99,7 @@ function Question({ id, field, index, hints, choosePrompt }: QuestionProps) {
       className="c-enquiry-form__field"
       data-when={field.when ? field.when.question : undefined}
       data-when-answers={field.when ? JSON.stringify(field.when.answers) : undefined}
+      data-required={field.when && field.required ? "" : undefined}
     >
       <label htmlFor={inputId} className="c-enquiry-form__label">
         {field.label}
@@ -108,7 +112,7 @@ function Question({ id, field, index, hints, choosePrompt }: QuestionProps) {
         </p>
       ) : null}
       {control}
-      {hasOptionHints ? <p id={`${inputId}-choice-hint`} className="c-enquiry-form__hint c-enquiry-form__choice-hint" aria-live="polite" /> : null}
+      {hasOptionHints ? <p id={`${inputId}-choice-hint`} className="c-enquiry-form__hint c-enquiry-form__choice-hint" /> : null}
     </div>
   );
 }
@@ -118,7 +122,9 @@ function LinkedText({ text }: { text: string }) {
   return inlineRuns(text).map((run, i) => (run.href ? <a key={i} href={run.href}>{run.text}</a> : <Fragment key={i}>{run.text}</Fragment>));
 }
 
-export function EnquiryForm({ heading, intro, submitLabel, thanks, choosePrompt, hints, privacyText, data }: EnquiryFormSettings & { data: Data }) {
+export function EnquiryForm({ heading, intro, sendTo, inboxOnly, submitLabel, thanks, choosePrompt, hints, privacyText, data }: EnquiryFormSettings & { data: Data }) {
+  // With nowhere to send or keep enquiries, the form would only lose them.
+  if (!takesEnquiries({ sendTo, inboxOnly })) return null;
   // Rendered on the server only, so a fresh id keeps two forms on one Page apart.
   const id = `c-enquiry-form-${randomUUID().slice(0, 8)}`;
   const { outcome, questions } = data;
@@ -156,7 +162,7 @@ export function EnquiryForm({ heading, intro, submitLabel, thanks, choosePrompt,
                 </div>
               )}
               {questions.map((field, index) => (
-                <Question key={index} id={id} field={field} index={index} questions={questions} hints={hintsByName} choosePrompt={choosePrompt} />
+                <Question key={index} id={id} field={field} index={index} hints={hintsByName} choosePrompt={choosePrompt} />
               ))}
               {/* Left empty by people; bots that fill every box are turned away. */}
               <div className="bc-visually-hidden" aria-hidden="true">
@@ -190,7 +196,7 @@ export const enquiryFormComponent = defineComponent<EnquiryFormSettings, Data>({
   type: ENQUIRY_FORM_TYPE,
   name: "Enquiry form",
   description:
-    "A contact or booking form with your own questions. Enquiries are kept under Enquiries in the admin, and emailed to the address you give.",
+    "A contact or booking form with your own questions. Enquiries are kept under Enquiries in the admin, and emailed to the address you give (or kept there only, if you choose).",
   schema: enquiryFormSchema,
   defaults: {
     heading: "Get in touch",
@@ -203,6 +209,7 @@ export const enquiryFormComponent = defineComponent<EnquiryFormSettings, Data>({
     choosePrompt: "Choose one",
     hints: "",
     privacyText: "We'll use what you send only to answer your enquiry. [Privacy notice](/privacy)",
+    inboxOnly: false,
   },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
@@ -217,7 +224,8 @@ export const enquiryFormComponent = defineComponent<EnquiryFormSettings, Data>({
     { name: "hints", label: "Hints", kind: "textarea", hint: "Optional. One per line, as Question | hint (shown under that question) or Option | hint (shown under its choice list once that option is chosen)." },
     { name: "choosePrompt", label: "Choice list prompt", kind: "text", hint: "The first, empty entry of each choice list, such as Choose one." },
     { name: "privacyText", label: "Privacy note", kind: "textarea", hint: "Under the questions. [Words](/privacy) makes a link." },
-    { name: "sendTo", label: "Send enquiries to", kind: "text", hint: "Optional: the email address enquiries go to, such as bookings@example.com; replies go straight to the visitor. With none, they are kept under Enquiries only." },
+    { name: "sendTo", label: "Send enquiries to", kind: "text", hint: "Optional: the email address enquiries go to, such as bookings@example.com; replies go straight to the visitor. With none, the form shows only when it keeps enquiries in the admin (below)." },
+    { name: "inboxOnly", label: "Keep enquiries in the admin only", kind: "checkbox", hint: "With no address above, show the form anyway and keep what is sent under Enquiries, without emailing it." },
     { name: "submitLabel", label: "Button wording", kind: "text" },
     { name: "thanks", label: "Message after sending", kind: "textarea" },
   ],

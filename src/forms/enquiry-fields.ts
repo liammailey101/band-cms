@@ -10,7 +10,8 @@ import { isEmailAddress } from "../fans/fan-sign-in";
  *
  * A fourth part asks a question only for some answers to an earlier choice:
  * "Venue | text | required | when Type of event is Wedding, Festival". A long
- * answer can say how long it must be: "Message | long text: 20 to 5000".
+ * answer can say how long it must be: "Message | long text: 20 to 5000"
+ * (or "Name | text: 2 to 100").
  * Visitors' email address is always asked for, so replies can go to them:
  * first, unless a "reply email" question puts it elsewhere ("Your email |
  * reply email"), always required.
@@ -28,7 +29,7 @@ export type EnquiryField = {
   required: boolean;
   options: string[];
   when?: AskedWhen;
-  /** Long text only: the fewest and most characters, when the Designer sets them. */
+  /** Text and long text: the fewest and most characters, when the Designer sets them. */
   minLength?: number;
   maxLength?: number;
 };
@@ -68,7 +69,8 @@ export function parseEnquiryFields(text: string): EnquiryField[] | null {
     const field = typeOf(kind);
     if (!field) return null;
     const when = condition ? askedWhen(condition, fields) : undefined;
-    if (when === null) return null;
+    // The visitor's email is always needed, so it is always asked.
+    if (when === null || (when && field.type === "reply email")) return null;
     // The visitor's email is always needed, for the reply.
     const required = flag !== "" || field.type === "reply email";
     fields.push({ label, required, ...field, ...(when ? { when } : {}) });
@@ -92,9 +94,19 @@ function askedWhen(condition: string, earlier: EnquiryField[]): AskedWhen | null
   return { question, answers };
 }
 
-/** Whether a question is asked, given the answers so far (by place in the list): always, unless it depends on a choice. */
-export function isAsked(field: EnquiryField, answers: string[]) {
-  return !field.when || field.when.answers.includes(answers[field.when.question] ?? "");
+/**
+ * Which questions are asked, given the answers posted (by place in the list):
+ * each is, unless it depends on a choice that wasn't given one of its
+ * answers. A choice that itself wasn't asked counts as unanswered, so
+ * answers can't be slipped in down a chain of conditions.
+ */
+export function askedQuestions(fields: EnquiryField[], answers: string[]): boolean[] {
+  const asked: boolean[] = [];
+  fields.forEach((field, index) => {
+    const when = field.when;
+    asked[index] = !when || (asked[when.question] && when.answers.includes(answers[when.question] ?? ""));
+  });
+  return asked;
 }
 
 /** The visitor's email answer is the one replies go to: where the form asks for it. */
@@ -104,11 +116,13 @@ export function replyEmailIndex(fields: EnquiryField[]) {
 
 function typeOf(kind: string): Pick<EnquiryField, "type" | "options" | "minLength" | "maxLength"> | null {
   const lower = kind.toLowerCase();
-  const lengths = /^long text\s*:\s*(\d+)\s+to\s+(\d+)$/i.exec(kind);
+  // "text: 2 to 100", "long text: 20 to 5000": the fewest and most characters.
+  const lengths = /^(text|long text)\s*:\s*(\d+)\s+to\s+(\d+)$/i.exec(kind);
   if (lengths) {
-    const [minLength, maxLength] = [Number(lengths[1]), Number(lengths[2])];
-    if (minLength > maxLength || maxLength > ANSWER_LIMITS["long text"]) return null;
-    return { type: "long text", options: [], minLength, maxLength };
+    const type = lengths[1].toLowerCase() as "text" | "long text";
+    const [minLength, maxLength] = [Number(lengths[2]), Number(lengths[3])];
+    if (minLength > maxLength || maxLength > ANSWER_LIMITS[type]) return null;
+    return { type, options: [], minLength, maxLength };
   }
   if (lower.startsWith("choice")) {
     const match = /^choice\s*:(.*)$/is.exec(kind);
@@ -160,6 +174,8 @@ export const enquiryFormSchema = z.object({
     .refine((text) => text === "" || isEmailAddress(text), "An email address, such as bookings@example.com."),
   submitLabel: z.string().trim().min(1).max(60),
   thanks: z.string().trim().min(1).max(500),
+  /** With no address to send to, keep enquiries in the admin only; without this, the form waits for an address. */
+  inboxOnly: z.boolean().default(false),
   /** The empty first entry of each choice list. */
   choosePrompt: z.string().trim().min(1).max(60).default("Choose one"),
   /** "Question or option | hint", one a line: under a question, or under a choice list once that option is chosen. */
@@ -192,3 +208,8 @@ export function parseHints(text: string): Map<string, string> | null {
   return hints;
 }
 export type EnquiryFormSettings = z.infer<typeof enquiryFormSchema>;
+
+/** Whether a form takes enquiries: it has an address to email them to, or is set to keep them in the admin only. */
+export function takesEnquiries(settings: Pick<EnquiryFormSettings, "sendTo" | "inboxOnly">) {
+  return settings.sendTo !== "" || settings.inboxOnly;
+}
