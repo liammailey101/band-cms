@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { detailPatternFor } from "./detail-links";
 import { z } from "zod";
 import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
 import { excerptParts, MAX_SEARCH_LENGTH, searchArtistContent, searchArtistProfile } from "../content/site-search";
@@ -171,7 +172,7 @@ export const siteSearchComponent = defineComponent<SearchProps, SearchData>({
       const day = hit.date instanceof Date ? isoSiteDate(hit.date) : hit.date;
       return {
         title: hit.title,
-        href: fillUrlPattern(context.detailPatterns[hit.type]!, { slug: hit.slug, date: hit.date instanceof Date ? hit.date : middayOf(hit.date) }),
+        href: fillUrlPattern(detailPatternFor(context, hit.type, hit.tags)!, { slug: hit.slug, date: hit.date instanceof Date ? hit.date : middayOf(hit.date) }),
         kind: TYPE_LABELS[hit.type],
         date: day,
         dateLabel: formatSiteDay(day),

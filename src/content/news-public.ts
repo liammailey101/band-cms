@@ -1,5 +1,5 @@
 import { and, desc, eq, isNotNull, lte, sql } from "drizzle-orm";
-import { withTag } from "./filters";
+import { withoutTags, withTag } from "./filters";
 import type { Db } from "../db/client";
 import { newsPosts } from "../db/schema";
 import type { RichTextBlock } from "../components/rich-text";
@@ -42,8 +42,12 @@ function asSitePost(row: { [K in keyof typeof columns]: unknown }): SiteNewsPost
 }
 
 /** One page of the Artist's live news, newest first, optionally only posts with `tag`; and how many there are in all. */
-export async function liveNews(db: Reader, artistId: string, query: { now: Date; tag?: string; limit: number; offset?: number }) {
-  const where = and(live(artistId, query.now), withTag(newsPosts.tags, query.tag));
+export async function liveNews(
+  db: Reader,
+  artistId: string,
+  query: { now: Date; tag?: string; leaveOut?: readonly string[]; limit: number; offset?: number },
+) {
+  const where = and(live(artistId, query.now), withTag(newsPosts.tags, query.tag), withoutTags(newsPosts.tags, query.leaveOut ?? []));
   const [rows, [{ total }]] = await Promise.all([
     db
       .select(columns)
@@ -67,14 +71,14 @@ export async function liveNewsPost(db: Reader, artistId: string, slug: string, n
 }
 
 /**
- * A post to fill a news Detail layout's preview: the newest live one, else a
+ * A post to fill a news Detail layout's preview (one with the layout's tag, for a tagged layout): the newest live one, else a
  * made-up example, so a Designer can build the layout before anything is
  * published. Never an unpublished or scheduled post: preview links can be
  * passed on, and those must not show before their time.
  */
-export async function sampleNewsPost(db: Reader, artistId: string, now: Date): Promise<SiteNewsPost> {
-  const { posts } = await liveNews(db, artistId, { now, limit: 1 });
-  return posts[0] ?? EXAMPLE_POST(now);
+export async function sampleNewsPost(db: Reader, artistId: string, now: Date, tag: string | null = null): Promise<SiteNewsPost> {
+  const { posts } = await liveNews(db, artistId, { now, tag: tag ?? undefined, limit: 1 });
+  return posts[0] ?? { ...EXAMPLE_POST(now), tags: tag ? [tag] : EXAMPLE_POST(now).tags };
 }
 
 const EXAMPLE_POST = (now: Date): SiteNewsPost => ({

@@ -32,8 +32,19 @@ async function visit(site: { id: string; artistId: string }, address: string) {
   const [path, search = ""] = address.split("?");
   const resolved = await resolveSitePath(db, site, path.split("/").filter(Boolean), now);
   if ("refused" in resolved) throw new Error(`No page at ${address}`);
-  const { basePath, pageNumber, detail, detailPatterns } = resolved;
-  const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(search), basePath, pageNumber, detail, detailPatterns };
+  const { basePath, pageNumber, detail, detailPatterns, taggedDetailPatterns } = resolved;
+  const context: ComponentContext = {
+    db,
+    artistId: site.artistId,
+    siteId: site.id,
+    now,
+    query: new URLSearchParams(search),
+    basePath,
+    pageNumber,
+    detail,
+    detailPatterns,
+    taggedDetailPatterns,
+  };
   const data = await loadPageData(resolved.page, context);
   if (pageNumberOutOfRange(pageNumber, data)) return null;
   return renderToStaticMarkup(<PageView page={resolved.page} data={data} />);
@@ -55,6 +66,23 @@ describe("Site search on Sites", () => {
     expect(html).toContain('<h2 class="c-site-search__title"><a href="/live/1979/guildhall">Guildhall, Derry</a></h2>');
     expect(html).toContain('Gig · <time dateTime="1979-05-05">Saturday 5 May 1979</time>');
     expect(html).not.toContain("Derry news");
+  });
+
+  it("links a News post with a tag of its own Detail layout to that layout's address", async () => {
+    const { owner, artist, site } = await givenSearchSite({});
+    await publishPage(db, owner, (await createDetailLayout(db, owner, site.id, "news")).id);
+    const reviews = await createDetailLayout(db, owner, site.id, "news", { tag: "live review" });
+    await updatePageSettings(db, owner, reviews.id, { title: "Review", slug: "tour-dates/reviews/{slug}", seoTitle: "", seoDescription: "" });
+    await publishPage(db, owner, reviews.id);
+    const published = new Date("2026-01-01T12:00:00Z");
+    await db.insert(newsPosts).values([
+      { artistId: artist.id, slug: "derry-review", title: "Derry review", tags: ["live review"], publishedAt: published },
+      { artistId: artist.id, slug: "derry-news", title: "Derry news", publishedAt: published },
+    ]);
+
+    const html = (await visit(site, "/search?q=derry"))!;
+    expect(html).toContain('<a href="/tour-dates/reviews/derry-review">Derry review</a>');
+    expect(html).toContain('<a href="/news/derry-news">Derry news</a>');
   });
 
   it("shows just the form before a search, and says when nothing matches", async () => {

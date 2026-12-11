@@ -17,6 +17,8 @@ export type SearchHit = {
   title: string;
   /** The item's day (Gigs, Releases, galleries) as YYYY-MM-DD, or a News post's go-live time. */
   date: string | Date;
+  /** A News post's tags, which can give it its own Detail layout; empty for other types. */
+  tags: string[];
   excerpt: string;
 };
 
@@ -41,8 +43,8 @@ function richText(column: SQL) {
 
 /** For each Content type: its table's live rows, title, date, and the text searched (title weighted highest). */
 function sources(artistId: string, now: Date): Record<ContentType, SQL> {
-  const row = (type: ContentType, table: SQL, title: SQL, date: SQL, body: SQL, live: SQL) => sql`
-    select ${type}::text as type, id, slug, ${title} as title, ${date} as date, ${body} as body,
+  const row = (type: ContentType, table: SQL, title: SQL, date: SQL, body: SQL, live: SQL, tags: SQL = sql`'{}'::text[]`) => sql`
+    select ${type}::text as type, id, slug, ${title} as title, ${date} as date, ${tags} as tags, ${body} as body,
       setweight(to_tsvector('english', ${title}), 'A') || setweight(to_tsvector('english', ${body}), 'B') as doc
     from ${table} where artist_id = ${artistId} and published_at is not null ${live}`;
   return {
@@ -53,6 +55,7 @@ function sources(artistId: string, now: Date): Record<ContentType, SQL> {
       sql`to_char(published_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
       sql`summary || ' ' || array_to_string(tags, ' ') || ' ' || ${richText(sql`body`)}`,
       sql`and published_at <= ${now}`,
+      sql`tags`,
     ),
     gig: row(
       "gig",
@@ -107,7 +110,7 @@ export async function searchArtistContent(
     options.types.map((type) => all[type]),
     sql` union all `,
   );
-  const result = await db.execute<{ type: ContentType; id: string; slug: string; title: string; date: string; excerpt: string; total: string }>(sql`
+  const result = await db.execute<{ type: ContentType; id: string; slug: string; title: string; date: string; tags: string[]; excerpt: string; total: string }>(sql`
     with q as (select websearch_to_tsquery('english', ${text}) as query),
     matched as (
       select c.*, ts_rank(c.doc, q.query) as rank, count(*) over () as total
@@ -116,7 +119,7 @@ export async function searchArtistContent(
       order by rank desc, c.date desc, c.id
       limit ${options.limit} offset ${options.offset}
     )
-    select type, id, slug, title, date, total,
+    select type, id, slug, title, date, tags, total,
       ts_headline('english', body, q.query, ${`StartSel=${START}, StopSel=${STOP}, MaxWords=30, MinWords=12, MaxFragments=1, FragmentDelimiter=" … "`}) as excerpt
     from matched, q
     order by rank desc, date desc, id`);
@@ -129,6 +132,7 @@ export async function searchArtistContent(
       slug: r.slug,
       title: r.title,
       date: r.type === "news" ? new Date(r.date) : r.date,
+      tags: r.tags,
       excerpt: r.excerpt.trim(),
     })),
   };

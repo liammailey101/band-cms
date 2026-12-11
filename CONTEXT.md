@@ -110,7 +110,7 @@ _Avoid_: Website, microsite (as a separate concept), project
 A single addressable page of a Site, made of an ordered stack of components.
 
 **Detail layout**:
-The single Page design a Site uses for every item of one Content type, such as every release or every news post, filled with that item's data.
+The single Page design a Site uses for every item of one Content type, such as every release or every news post, filled with that item's data. A Site can also give one tag of News posts a Detail layout of its own, at its own URL pattern (a section of the Site, such as live reviews at `/tour-dates/reviews/{slug}`); a post with that tag shows only there, and posts with none of those tags use the main one. This is tag-based, not a "section" field, so it adds no new word.
 _Avoid_: Template, single page, item page
 
 **Component**:

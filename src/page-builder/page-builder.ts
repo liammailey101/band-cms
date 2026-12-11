@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, isNull, ne } from "drizzle-orm";
 import { isUniqueViolation } from "../db/errors";
 import type { Db } from "../db/client";
 import { artists, componentInstances, pages, previewLinks, sites, type ContentType, type PageDraft } from "../db/schema";
@@ -13,6 +13,7 @@ import { mediaIdsOf } from "../components/registry";
 import { settingsFromForm } from "../components/settings";
 import type { RichTextBlock } from "../components/rich-text";
 import { refusedHrefs } from "../components/rich-text-links";
+import { slugify } from "../content/slugs";
 import { parseUrlPattern } from "../content/url-pattern";
 import { loadArtistMedia, needsAltText } from "../media/media";
 import { log } from "../observability/log";
@@ -38,7 +39,19 @@ export type DraftChange = "settings" | "component_added" | "component_changed" |
 export type PreviewRefusal = "unknown" | "expired" | "other-site";
 
 export type PageStatus = "published" | "changed" | "unpublished";
-export type SitePage = { id: string; path: string; title: string; status: PageStatus; detailOf: ContentType | null; isFrame: boolean };
+export type SitePage = {
+  id: string;
+  path: string;
+  title: string;
+  status: PageStatus;
+  detailOf: ContentType | null;
+  /** For a News post Detail layout of one tag: that tag. */
+  detailTag: string | null;
+  isFrame: boolean;
+};
+
+/** Content types whose items have tags, so a Site can give a tag its own Detail layout (a section, such as live reviews). */
+export const TAGGED_DETAIL_TYPES: readonly ContentType[] = ["news"];
 
 type DraftComponent = PageDraft["components"][number];
 
@@ -81,6 +94,7 @@ export async function listSitePages(db: Db, actor: Actor, siteId: string): Promi
       publishedAt: pages.publishedAt,
       draft: pages.draft,
       detailOf: pages.detailOf,
+      detailTag: pages.detailTag,
       isFrame: pages.isFrame,
     })
     .from(pages)
@@ -92,6 +106,7 @@ export async function listSitePages(db: Db, actor: Actor, siteId: string): Promi
     title: row.draft?.title ?? row.title,
     status: !row.publishedAt ? "unpublished" : row.draft ? "changed" : "published",
     detailOf: row.detailOf,
+    detailTag: row.detailTag,
     isFrame: row.isFrame,
   }));
 }
@@ -137,9 +152,18 @@ export async function createPage(db: Db, actor: Actor, siteId: string, input: { 
  * pattern once published. It starts with the Components for the item and the
  * usual pattern (such as /news/{slug}), both of which the Designer can change.
  */
-export async function createDetailLayout(db: Db, actor: Actor, siteId: string, contentType: ContentType, options: Options = {}) {
+export async function createDetailLayout(
+  db: Db,
+  actor: Actor,
+  siteId: string,
+  contentType: ContentType,
+  options: Options & { tag?: string } = {},
+) {
   const site = await siteForDesign(db, actor, siteId);
-  const start = DETAIL_LAYOUT_STARTS[contentType];
+  const tag = detailTagFromInput(contentType, options.tag);
+  const main = DETAIL_LAYOUT_STARTS[contentType];
+  // A tag's layout starts at its own address under the main one, such as /news/reviews/{slug}.
+  const start = tag ? { ...main, pattern: main.pattern.replace("{slug}", `${slugify(tag)}/{slug}`), title: `${main.title}: ${tag}` } : main;
   const registry = options.registry ?? componentRegistry;
   const components = start.components.map((type) => {
     const definition = registry.get(type);
@@ -150,21 +174,31 @@ export async function createDetailLayout(db: Db, actor: Actor, siteId: string, c
     const [taken] = await tx
       .select({ id: pages.id })
       .from(pages)
-      .where(and(eq(pages.siteId, siteId), eq(pages.detailOf, contentType)));
+      .where(and(eq(pages.siteId, siteId), eq(pages.detailOf, contentType), tag ? eq(pages.detailTag, tag) : isNull(pages.detailTag)));
     if (taken) throw new WorkspaceError("detail-layout-exists");
     await requirePathFree(tx, siteId, start.pattern, null);
     const draft: PageDraft = { path: start.pattern, title: start.title, seoTitle: null, seoDescription: null, components };
     const [created] = await tx
       .insert(pages)
-      .values({ siteId, path: start.pattern, title: start.title, detailOf: contentType, draft })
+      .values({ siteId, path: start.pattern, title: start.title, detailOf: contentType, detailTag: tag, draft })
       .returning({ id: pages.id });
     return created;
   }).catch((error) => {
     if (isUniqueViolation(error, "pages_site_detail_unique")) throw new WorkspaceError("detail-layout-exists");
     throw error;
   });
-  log.info("page.created", { artistId: site.artistId, siteId, pageId: page.id, detailOf: contentType });
+  log.info("page.created", { artistId: site.artistId, siteId, pageId: page.id, detailOf: contentType, ...(tag ? { detailTag: tag } : {}) });
   return page;
+}
+
+/** A Detail layout's tag as typed: one tag, of a Content type that has tags; null for the main layout. */
+function detailTagFromInput(contentType: ContentType, input: string | undefined) {
+  // Normalised as a post's tags are (src/content/news.ts tagsFromText).
+  const tag = (input ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  if (!tag) return null;
+  if (!TAGGED_DETAIL_TYPES.includes(contentType)) throw new WorkspaceError("detail-tag-not-allowed", "tag");
+  if (tag.includes(",") || tag.length > 40) throw new WorkspaceError("detail-tag-invalid", "tag");
+  return tag;
 }
 
 /**
@@ -212,6 +246,7 @@ export async function editablePage(db: Db, actor: Actor, pageId: string) {
     isPublished: row.publishedAt !== null,
     isHome: row.path === HOME_PATH,
     detailOf: row.detailOf,
+    detailTag: row.detailTag,
     isFrame: row.isFrame,
   };
 }
@@ -498,7 +533,7 @@ export async function loadPreviewByToken(
   siteId: string,
   token: string,
   options: { now?: Date } = {},
-): Promise<{ page: PublishedPage; pageId: string; detailOf: ContentType | null; isFrame: boolean } | { refused: PreviewRefusal }> {
+): Promise<{ page: PublishedPage; pageId: string; detailOf: ContentType | null; detailTag: string | null; isFrame: boolean } | { refused: PreviewRefusal }> {
   if (!token) return { refused: "unknown" };
   const now = options.now ?? new Date();
   const [found] = await db
@@ -509,7 +544,7 @@ export async function loadPreviewByToken(
   if (!found) return { refused: "unknown" };
   if (found.row.siteId !== siteId) return { refused: "other-site" };
   if (found.expiresAt <= now) return { refused: "expired" };
-  return { page: asPage(found.row.draft ?? (await liveSnapshot(db, found.row))), pageId: found.row.id, detailOf: found.row.detailOf, isFrame: found.row.isFrame };
+  return { page: asPage(found.row.draft ?? (await liveSnapshot(db, found.row))), pageId: found.row.id, detailOf: found.row.detailOf, detailTag: found.row.detailTag, isFrame: found.row.isFrame };
 }
 
 async function pageForDesign(db: Db, actor: Actor, pageId: string) {
