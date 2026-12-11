@@ -127,7 +127,7 @@ export function undertonesHome(images: { homeHero: string }): ComponentSpec[] {
 }
 
 /** An inner Page the build makes at its old address. */
-export type PageSpec = { path: string; title: string; components: ComponentSpec[] };
+export type PageSpec = { path: string; title: string; components: ComponentSpec[]; hideFromSearch?: boolean };
 /** A Detail layout the build makes: for one Content type (and tag), at its old URL pattern. */
 export type LayoutSpec = { contentType: ContentType; tag?: string; pattern: string; title: string; components: ComponentSpec[] };
 
@@ -434,9 +434,52 @@ function contact(images: { banner: string }): PageSpec {
   };
 }
 
+/** The press kit's address, as on the old site (and in its section colours below). */
+const PRESS_KIT = "/press-kit";
+
+/**
+ * Press kit (#92): the old page's downloads (logo pack, one-sheet), press
+ * photos that download when clicked, with captions and credits, and press
+ * enquiries. Kept out of search engines, as before. The files are added in
+ * the admin (Downloads box, Artist profile press photos): until then it says
+ * press material is coming.
+ */
+function pressKit(images: { banner: string }): PageSpec {
+  return {
+    path: PRESS_KIT,
+    title: "Press kit",
+    hideFromSearch: true,
+    components: [
+      banner(images.banner, "Press kit"),
+      BREADCRUMBS,
+      { type: "downloads", props: { heading: "Downloads", file1: "", label1: "Download logo pack", file2: "", label2: "Download press one-sheet (PDF)", file3: "", label3: "" } },
+      {
+        type: "press-photos",
+        props: {
+          heading: "Press photos",
+          intro: "Full-size images — click a photo to download it. Please credit the photographer where shown.",
+          layout: "photo",
+          showCaptions: true,
+          emptyText: "Press material coming soon.",
+        },
+      },
+      {
+        type: "rich-text",
+        props: {
+          blocks: [
+            { type: "heading", level: 2, text: "Press enquiries" },
+            { type: "paragraph", text: "For interviews and press requests, [send us a message](/contact) and choose Press & interviews." },
+          ],
+          width: "content",
+        },
+      },
+    ],
+  };
+}
+
 /** The inner Pages the build makes, in build order. */
 export function undertonesPages(images: { banner: string }): PageSpec[] {
-  return [news(images), tourDates(images), music(images), songs(images), photos(images), videos(images), club(images), clubJoin(images), clubAccount(images), contact(images)];
+  return [news(images), tourDates(images), music(images), songs(images), photos(images), videos(images), club(images), clubJoin(images), clubAccount(images), contact(images), pressKit(images)];
 }
 
 /** An article (news post, live review, club article): byline above the title, the cover, the words, then Back. */

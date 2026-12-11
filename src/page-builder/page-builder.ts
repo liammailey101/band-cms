@@ -259,7 +259,7 @@ export async function loadPreviewPage(db: Db, actor: Actor, pageId: string): Pro
 }
 
 function asPage(draft: PageDraft): PublishedPage {
-  return { title: draft.title, seoTitle: draft.seoTitle, seoDescription: draft.seoDescription, components: placedComponents(draft) };
+  return { title: draft.title, seoTitle: draft.seoTitle, seoDescription: draft.seoDescription, hideFromSearch: draft.hideFromSearch ?? false, components: placedComponents(draft) };
 }
 
 /**
@@ -294,7 +294,7 @@ export async function updatePageSettings(
   db: Db,
   actor: Actor,
   pageId: string,
-  input: { title: string; slug: string; seoTitle: string; seoDescription: string },
+  input: { title: string; slug: string; seoTitle: string; seoDescription: string; hideFromSearch?: boolean },
 ) {
   await changeDraft(db, actor, pageId, "settings", async (draft, { row, tx }) => {
     if (row.isFrame) throw new WorkspaceError("frame-has-no-settings");
@@ -307,6 +307,7 @@ export async function updatePageSettings(
       title: requireTitle(input.title),
       seoTitle: optionalText(input.seoTitle, 70, "seoTitle"),
       seoDescription: optionalText(input.seoDescription, 300, "seoDescription"),
+      hideFromSearch: input.hideFromSearch ?? false,
     };
   });
 }
@@ -465,6 +466,7 @@ export async function publishPage(db: Db, actor: Actor, pageId: string, options:
         title: draft.title,
         seoTitle: draft.seoTitle,
         seoDescription: draft.seoDescription,
+        hideFromSearch: draft.hideFromSearch ?? false,
         publishedAt: new Date(),
         draft: null,
       })
@@ -641,6 +643,7 @@ async function liveSnapshot(db: Db | Tx, row: PageRow): Promise<PageDraft> {
     title: row.title,
     seoTitle: row.seoTitle,
     seoDescription: row.seoDescription,
+    hideFromSearch: row.hideFromSearch,
     components: live.map((c, i) => ({
       id: ids[i],
       type: c.type,

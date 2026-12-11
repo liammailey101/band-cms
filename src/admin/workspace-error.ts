@@ -102,6 +102,8 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "media-not-found": "That media is not in this Artist's library.",
   "image-needs-alt": "An image here has no alt text. Add it in the media library (or mark the image decorative), then try again.",
   "alt-text-too-long": "Alt text must be 500 characters or fewer.",
+  "caption-too-long": "The caption must be 300 characters or fewer.",
+  "credit-too-long": "The credit must be 200 characters or fewer.",
   "alt-text-in-use": "This image is used on a Page or in Content (such as a News post, gallery, the Artist profile or a Line-up member), so it needs alt text. Describe it, or mark it decorative.",
   "pattern-invalid":
     "A URL pattern needs {slug} once, and may use {year} and {month} (with the year; not for Songs, which have no date); other parts are lower-case letters, numbers and hyphens, such as news/{slug}.",

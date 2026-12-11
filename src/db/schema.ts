@@ -144,6 +144,8 @@ export type PageDraft = {
   title: string;
   seoTitle: string | null;
   seoDescription: string | null;
+  /** Ask search engines not to list the Page (a robots noindex). Missing in Drafts saved before it existed. */
+  hideFromSearch?: boolean;
   /**
    * Every Component on the Page, in order. One inside a layout Component
    * (CONTEXT.md: Layout Component) names it as `parent`, and which of its
@@ -178,6 +180,8 @@ export const pages = pgTable(
     /** Search-engine title and description of the live Page; the title falls back to `title`. */
     seoTitle: text("seo_title"),
     seoDescription: text("seo_description"),
+    /** The live Page asks search engines not to list it (a robots noindex), such as a press kit or search results. */
+    hideFromSearch: boolean("hide_from_search").notNull().default(false),
     /** Null while the Page is unpublished. */
     publishedAt: timestamp("published_at", { withTimezone: true }),
     /**
@@ -337,6 +341,10 @@ export const media = pgTable(
     altText: text("alt_text"),
     /** Images only: purely decorative, so it needs no alt text. */
     decorative: boolean("decorative").notNull().default(false),
+    /** Images only: words shown under the image where a Component shows captions, such as press photos. */
+    caption: text("caption").notNull().default(""),
+    /** Images only: who to credit for it (the photographer), shown with it where a Component shows credits. */
+    credit: text("credit").notNull().default(""),
     /** Resized widths stored as WebP (images only), smallest first. */
     variants: jsonb("variants").$type<number[]>().notNull().default([]),
     uploadedBy: uuid("uploaded_by").references(() => staff.id, { onDelete: "set null" }),

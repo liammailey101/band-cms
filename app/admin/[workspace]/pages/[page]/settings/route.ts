@@ -9,6 +9,7 @@ export const POST = pageAction(async ({ signedIn, pageId, field }) => {
     slug: field("slug"),
     seoTitle: field("seoTitle"),
     seoDescription: field("seoDescription"),
+    hideFromSearch: field("hideFromSearch") === "on",
   });
   return `/pages/${encodeURIComponent(pageId)}?tab=page&saved=1#settings-title`;
 });

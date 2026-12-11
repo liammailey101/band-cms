@@ -19,6 +19,7 @@ import { diskStorage } from "../media/storage";
 import { createDetailLayout, editablePage, openSiteFrame, publishPage, updateComponent, updatePageSettings } from "../page-builder/page-builder";
 import { createSong, publishSong } from "../content/songs";
 import { createRelease, publishRelease, type ReleaseDraftInput } from "../content/releases";
+import { loadPublishedPage } from "../sites/load-page";
 import { resolveSitePath } from "../sites/resolve-path";
 import { checkCustomCss } from "../themes/custom-css";
 import { loadSiteTheme, themeForDesign } from "../themes/themes";
@@ -107,6 +108,7 @@ describe("building the Undertones Site's design", () => {
       "Page /rocking-humdingers-club/join",
       "Page /rocking-humdingers-club/account",
       "Page /contact",
+      "Page /press-kit",
       "Detail layout /news/{slug}",
       "Detail layout /tour-dates/reviews/{slug}",
       "Detail layout /rocking-humdingers-club/{slug}",
@@ -406,6 +408,19 @@ describe("building the Undertones Site's design", () => {
     expect(contact).toMatch(/<textarea[^>]*minLength="20" maxLength="5000"/);
     expect(contact).toContain('See our <a href="/privacy">privacy policy</a>.</p>');
     expect(contact).toContain('class="bc-button c-enquiry-form__button">Send message</button>');
+  });
+
+  it("makes the Press kit page (#92): downloads, press photos to click, press enquiries, kept out of search engines", async () => {
+    const { owner, site, storage } = await givenUndertones();
+    await buildUndertonesSite(db, owner, site.id, { storage });
+    const press = await visit(site, "/press-kit");
+    expect(press).toContain('<h1 class="c-hero-banner__heading">Press kit</h1>');
+    // No files or photos yet: the old page's words for that.
+    expect(press).not.toContain("c-downloads");
+    expect(press).toContain('<p class="c-press-photos__empty">Press material coming soon.</p>');
+    expect(press).toContain("<h2>Press enquiries</h2>");
+    expect(await loadPublishedPage(db, site.id, "/press-kit")).toMatchObject({ hideFromSearch: true });
+    expect(await loadPublishedPage(db, site.id, "/contact")).toMatchObject({ hideFromSearch: false });
   });
 
   it("makes the News page (#89): the newest posts in columns on its first page, the rest in rows, each post at its old address", async () => {

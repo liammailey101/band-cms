@@ -74,6 +74,8 @@ describe("the Image Component", () => {
     height: 800,
     src: "/_media/8f0e3c1a-5b8f-4b6e-9d3a-2a1b0c9d8e7f/w1200.webp",
     srcSet: "/_media/8f0e3c1a-5b8f-4b6e-9d3a-2a1b0c9d8e7f/w320.webp 320w, /_media/8f0e3c1a-5b8f-4b6e-9d3a-2a1b0c9d8e7f/w1200.webp 1200w",
+    caption: "",
+    credit: "",
   };
   const page = (image: string) => ({
     title: "Gallery",

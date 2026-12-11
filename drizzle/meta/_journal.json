@@ -253,6 +253,20 @@
       "when": 1797014646666,
       "tag": "0035_enquiries_without_address",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797015981021,
+      "tag": "0036_pages_hide_from_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797016030090,
+      "tag": "0037_media_caption_credit",
+      "breakpoints": true
     }
   ]
 }

@@ -10,7 +10,7 @@ import { createSite } from "../admin/artists";
 import type { ComponentContext } from "../components/definition";
 import { loadPageData } from "../components/page-data";
 import { PageView } from "../components/page-view";
-import { saveArtistProfile } from "../content/artist-profile";
+import { saveArtistProfile, type ArtistProfileInput } from "../content/artist-profile";
 import { addLineupMember } from "../content/lineup";
 import { addPressQuote } from "../content/press";
 import { updateMedia, uploadMedia } from "../media/media";
@@ -36,6 +36,20 @@ async function givenArtistSite() {
   const rider = await uploadMedia(db, owner, artist.id, new File([new TextEncoder().encode("%PDF-1.7 rider")], "rider.pdf", { type: "application/pdf" }), { storage });
   return { owner, artist, site, image, rider };
 }
+const EMPTY_PROFILE: ArtistProfileInput = {
+  shortBio: "",
+  longBio: "",
+  genre: "",
+  logo: "",
+  heroImages: [],
+  socialLinks: "",
+  supporterLinks: "",
+  pressPhotos: [],
+  techRider: "",
+  bookingName: "",
+  bookingEmail: "",
+  bookingPhone: "",
+};
 type Owner = Awaited<ReturnType<typeof givenArtistSite>>["owner"];
 
 /** A published Page holding these Components, each with its settings. */
@@ -105,10 +119,42 @@ describe("the Artist on Sites", () => {
     expect(html).toContain('<nav class="c-artist-links c-artist-links--both" aria-label="Links">');
     expect(html).toContain('>Instagram</a>');
     expect(html).toContain('>Merch</a>');
-    expect(html).toMatch(new RegExp(`<a href="/_media/${press.id}/w\\d+\\.webp" download="" class="c-press-photos__download">Download photo 1`));
+    expect(html).toContain(`<a href="/_media/${press.id}/original" download="" class="c-press-photos__download">Download photo 1`);
     expect(html).toContain(`<a href="/_media/${rider.id}/original" class="bc-button">Download the tech rider</a>`);
     expect(html).toContain('<a href="mailto:bookings@example.com">bookings@example.com</a>');
     expect(html).toContain('<a href="tel:+4402871260000">+44 (0)28 7126 0000</a>');
+  });
+
+  it("builds a press kit: files to download, and press photos that download when clicked, with captions and credits", async () => {
+    const { owner, artist, site, image, rider } = await givenArtistSite();
+    const press = await image("The band on a wall");
+    await updateMedia(db, owner, artist.id, press.id, { title: "Band", altText: "The band on a wall", decorative: false, caption: "The Undertones, 2024", credit: "Photo: Sam Lee" });
+    await saveArtistProfile(db, owner, artist.id, { ...EMPTY_PROFILE, pressPhotos: [press.id] });
+    await givenPage(owner, site.id, "press-kit", [
+      ["downloads", { heading: "Downloads", file1: rider.id, label1: "Download press one-sheet (PDF)", file2: "", label2: "Download logo pack" }],
+      ["press-photos", { heading: "Press photos", intro: "Full-size images — click a photo to download it.", layout: "photo", showCaptions: "on", emptyText: "" }],
+    ]);
+    const html = await visit(site, "/press-kit");
+    // Only the files that are set; a label alone shows nothing.
+    expect(html).toContain(`<section class="c-downloads" aria-labelledby=`);
+    expect(html).toContain(`<li class="c-downloads__item"><a href="/_media/${rider.id}/original" download="" class="bc-button c-downloads__link">Download press one-sheet (PDF)</a></li>`);
+    expect(html).not.toContain("Download logo pack");
+    expect(html).toContain('<p class="c-press-photos__intro">Full-size images — click a photo to download it.</p>');
+    // The photo is the link, named by what it shows.
+    expect(html).toMatch(new RegExp(`<a href="/_media/${press.id}/original" download="" class="c-press-photos__photo-link"><img[^>]*alt="The band on a wall"[^>]*/><span class="bc-visually-hidden"> \\(download\\)</span></a>`));
+    expect(html).toContain('<figcaption class="c-press-photos__caption">The Undertones, 2024 <span class="c-press-photos__credit">Photo: Sam Lee</span></figcaption>');
+    expect(html).not.toContain("c-press-photos__download");
+  });
+
+  it("says so when there are no press photos, if asked, and shows no downloads box with no files", async () => {
+    const { owner, site } = await givenArtistSite();
+    await givenPage(owner, site.id, "press", [
+      ["downloads", { heading: "Downloads", file1: "", label1: "Logo pack" }],
+      ["press-photos", { heading: "Press photos", emptyText: "Press material coming soon." }],
+    ]);
+    const html = await visit(site, "/press");
+    expect(html).not.toContain("c-downloads");
+    expect(html).toContain('<p class="c-press-photos__empty">Press material coming soon.</p>');
   });
 
   it("shows current or past members only when asked, and nothing for an empty profile", async () => {

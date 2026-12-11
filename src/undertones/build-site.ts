@@ -209,7 +209,11 @@ async function ensureRedirects(db: Db, actor: Actor, siteId: string) {
 async function ensureInnerPage(db: Db, actor: Actor, siteId: string, spec: PageSpec) {
   const found = (await listSitePages(db, actor, siteId)).find((p) => p.path === spec.path && !p.isFrame && !p.detailOf);
   const page = found ?? (await createPage(db, actor, siteId, { title: spec.title, slug: spec.path.slice(1) }));
-  return ensurePage(db, actor, page.id, `Page ${spec.path}`, () => asSaved(spec.components), { title: spec.title, path: spec.path });
+  return ensurePage(db, actor, page.id, `Page ${spec.path}`, () => asSaved(spec.components), {
+    title: spec.title,
+    path: spec.path,
+    hideFromSearch: spec.hideFromSearch ?? false,
+  });
 }
 
 /** A Detail layout at its old URL pattern, made if missing, with its title and Components. */
@@ -239,14 +243,22 @@ async function ensurePage(
   pageId: string,
   name: string,
   wantedFor: (current: ComponentSpec[]) => ComponentSpec[],
-  settings?: { title: string; path: string },
+  settings?: { title: string; path: string; hideFromSearch?: boolean },
 ) {
   const current = await editablePage(db, actor, pageId);
   if (current.hasDraft && current.isPublished) throw new Error(`The ${name} has unpublished changes: publish or discard them in the admin, then run this again.`);
   const { draft } = current;
-  const settingsChanged = settings !== undefined && (draft.title !== settings.title || draft.path !== settings.path);
+  const hideFromSearch = settings?.hideFromSearch ?? draft.hideFromSearch ?? false;
+  const settingsChanged =
+    settings !== undefined && (draft.title !== settings.title || draft.path !== settings.path || (draft.hideFromSearch ?? false) !== hideFromSearch);
   if (settings && settingsChanged) {
-    await updatePageSettings(db, actor, pageId, { title: settings.title, slug: settings.path.slice(1), seoTitle: draft.seoTitle ?? "", seoDescription: draft.seoDescription ?? "" });
+    await updatePageSettings(db, actor, pageId, {
+      title: settings.title,
+      slug: settings.path.slice(1),
+      seoTitle: draft.seoTitle ?? "",
+      seoDescription: draft.seoDescription ?? "",
+      hideFromSearch,
+    });
   }
   const placed = componentTree(current.draft);
   const wanted = wantedFor(placed);

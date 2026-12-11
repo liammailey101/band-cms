@@ -12,17 +12,21 @@ const blockSchema = z.discriminatedUnion("type", [
 ]);
 /** Rich text as stored: also the shape of Content bodies, such as a News post's. */
 export const richTextBlocksSchema = z.array(blockSchema).max(500);
-const richTextSchema = z.object({ blocks: richTextBlocksSchema });
+const richTextSchema = z.object({
+  blocks: richTextBlocksSchema,
+  /** "text": a reading-width column in the middle; "content": lined up with the Page's other Components, lines still kept to reading length. */
+  width: z.enum(["text", "content"]).default("text"),
+});
 
 export type RichTextBlock = z.infer<typeof blockSchema>;
 export type RichTextProps = z.infer<typeof richTextSchema>;
 
 /** The Rich text Component: formatted text written by Staff. */
-export function RichText({ blocks }: RichTextProps) {
+export function RichText({ blocks, width }: RichTextProps) {
   // Nothing written yet: nothing shown, so an empty block can wait on a Page for its words.
   if (blocks.length === 0) return null;
   return (
-    <div className="c-rich-text">
+    <div className={width === "content" ? "c-rich-text c-rich-text--content" : "c-rich-text"}>
       <RichTextBlocks blocks={blocks} />
     </div>
   );
@@ -67,7 +71,7 @@ export const richTextComponent = defineComponent<RichTextProps>({
   name: "Rich text",
   description: "Headings and paragraphs of text.",
   schema: richTextSchema,
-  defaults: { blocks: [{ type: "paragraph", text: "Write something here." }] },
+  defaults: { blocks: [{ type: "paragraph", text: "Write something here." }], width: "text" },
   fields: [
     {
       name: "blocks",
@@ -75,9 +79,19 @@ export const richTextComponent = defineComponent<RichTextProps>({
       kind: "rich-text",
       hint: RICH_TEXT_HINT,
     },
+    {
+      name: "width",
+      label: "Width",
+      kind: "select",
+      options: [
+        { value: "text", label: "A reading-width column in the middle" },
+        { value: "content", label: "Lined up with the Page's other Components" },
+      ],
+    },
   ],
   classNames: [
     { selector: ".c-rich-text", description: "The whole block of text" },
+    { selector: ".c-rich-text--content", description: "The block of text, lined up with the Page's other Components" },
     { selector: ".c-rich-text :is(h1, h2, h3, h4, h5, h6)", description: "Its headings" },
     { selector: ".c-rich-text p", description: "Its paragraphs" },
     { selector: ".c-rich-text a", description: "Links in it" },
@@ -86,6 +100,12 @@ export const richTextComponent = defineComponent<RichTextProps>({
   max-width: 70ch;
   margin-inline: auto;
   padding: var(--bc-space-4) var(--bc-space-3);
+}
+.c-rich-text--content {
+  max-width: var(--bc-content-width);
+}
+.c-rich-text--content > * {
+  max-width: 70ch;
 }
 .c-rich-text > * + * {
   margin-block-start: var(--bc-space-2);

@@ -309,6 +309,23 @@ describe("Drafts, preview and publishing", () => {
     expect((await listSitePages(db, designer, site.id))[0].status).toBe("published");
   });
 
+  it("keeps a Page out of search engines when its Designer asks, from when it is published", async () => {
+    const { designer, site } = await givenSiteWithTeam();
+    const page = await createPage(db, designer, site.id, { title: "Press kit", slug: "press-kit" });
+    await publishPage(db, designer, page.id);
+    expect(await loadPublishedPage(db, site.id, "/press-kit")).toMatchObject({ hideFromSearch: false });
+
+    await updatePageSettings(db, designer, page.id, { title: "Press kit", slug: "press-kit", seoTitle: "", seoDescription: "", hideFromSearch: true });
+    expect(await loadPreviewPage(db, designer, page.id)).toMatchObject({ hideFromSearch: true });
+    expect(await loadPublishedPage(db, site.id, "/press-kit")).toMatchObject({ hideFromSearch: false });
+
+    await publishPage(db, designer, page.id);
+    expect(await loadPublishedPage(db, site.id, "/press-kit")).toMatchObject({ hideFromSearch: true });
+    // A later change keeps it hidden.
+    await addComponent(db, designer, page.id, "rich-text");
+    expect(await loadPreviewPage(db, designer, page.id)).toMatchObject({ hideFromSearch: true });
+  });
+
   it("keeps the home Page at /", async () => {
     const { designer, site } = await givenSiteWithTeam();
     const [home] = await listSitePages(db, designer, site.id);

@@ -260,6 +260,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-fan-stories__photo-field` | Fan stories: one photo's file and description in the form |
 | `.c-fan-stories__button` | Fan stories: the Send story button |
 | `.c-rich-text` | Rich text: the whole block of text |
+| `.c-rich-text--content` | The block of text, lined up with the Page's other Components |
 | `.c-rich-text :is(h1, h2, h3, h4, h5, h6)` | Rich text: its headings |
 | `.c-rich-text p` | Rich text: its paragraphs |
 | `.c-rich-text a` | Rich text: its links, written `[the words](address)` |
@@ -601,11 +602,22 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-press-photos__items` | Press photos: the photos |
 | `.c-press-photos__item` | Press photos: one photo and its download link |
 | `.c-press-photos__download` | Press photos: a download link |
+| `.c-press-photos__intro` | Press photos: the introduction above the photos |
+| `.c-press-photos__empty` | Press photos: the words shown when there are none |
+| `.c-press-photos__figure` | Press photos: a photo with its caption |
+| `.c-press-photos__photo-link` | Press photos: a photo that downloads when clicked |
+| `.c-press-photos__caption` | Press photos: a photo's caption and credit |
+| `.c-press-photos__credit` | Press photos: who to credit for a photo |
 | `.c-tech-rider` | Tech rider: the paragraph holding the download link |
 | `.c-booking-contact` | Booking contact: the whole block |
 | `.c-booking-contact__heading` | Booking contact: its heading |
 | `.c-booking-contact__contact` | Booking contact: the name, email and phone |
 | `.c-booking-contact__name` | Booking contact: who to contact |
+| `.c-downloads` | Downloads: the whole box |
+| `.c-downloads__heading` | Downloads: its heading |
+| `.c-downloads__items` | Downloads: the list of files |
+| `.c-downloads__item` | Downloads: one file |
+| `.c-downloads__link` | Downloads: a file's download button |
 
 ## Custom CSS
 

@@ -94,6 +94,24 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
                   <input id="media-decorative" name="decorative" type="checkbox" defaultChecked={item.decorative} className="size-4 accent-primary" />
                   <Label htmlFor="media-decorative">Decorative only: screen readers skip it</Label>
                 </div>
+                <Field
+                  id="media-caption"
+                  label="Caption"
+                  name="caption"
+                  maxLength={300}
+                  defaultValue={item.caption}
+                  error={errorOn("caption")}
+                  hint="Optional. Shown under the image where a Component shows captions, such as Press photos."
+                />
+                <Field
+                  id="media-credit"
+                  label="Credit"
+                  name="credit"
+                  maxLength={200}
+                  defaultValue={item.credit}
+                  error={errorOn("credit")}
+                  hint="Optional. Who took it, such as Photo: Sam Lee. Shown where a Component shows credits."
+                />
               </>
             ) : null}
             <Button type="submit" variant="secondary" className="justify-self-start">

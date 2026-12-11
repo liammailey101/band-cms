@@ -13,6 +13,8 @@ export async function POST(request: Request, { params }: Context) {
       title: field(form, "title"),
       altText: field(form, "altText"),
       decorative: field(form, "decorative") === "on",
+      caption: field(form, "caption"),
+      credit: field(form, "credit"),
     });
     return `${item}?saved=1`;
   });

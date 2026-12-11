@@ -100,13 +100,13 @@ export async function findMedia(db: Db, actor: Actor, artistId: string, mediaId:
   return mediaOf(db, artistId, mediaId);
 }
 
-/** Rename a media item and, for images, say what it shows (or that it is decorative). */
+/** Rename a media item and, for images, say what it shows (or that it is decorative) and set its caption and credit (kept as they are when left out). */
 export async function updateMedia(
   db: Db,
   actor: Actor,
   artistId: string,
   mediaId: string,
-  input: { title: string; altText: string; decorative: boolean },
+  input: { title: string; altText: string; decorative: boolean; caption?: string; credit?: string },
 ) {
   const item = await findMedia(db, actor, artistId, mediaId);
   await requireMayChangeMedia(db, actor, item);
@@ -116,6 +116,10 @@ export async function updateMedia(
   const altText = input.altText.trim();
   if (altText.length > 500) throw new WorkspaceError("alt-text-too-long", "altText");
   const image = item.kind === "image";
+  const caption = input.caption?.trim();
+  if (caption && caption.length > 300) throw new WorkspaceError("caption-too-long", "caption");
+  const credit = input.credit?.trim();
+  if (credit && credit.length > 200) throw new WorkspaceError("credit-too-long", "credit");
   // Pages, News posts and Releases are only published once their images are described, so the description can't be taken away while in use.
   if (image && !altText && !input.decorative && (item.altText || item.decorative)) {
     const [usage, content] = await Promise.all([pagesUsing(db, item), contentUsing(db, item)]);
@@ -127,6 +131,8 @@ export async function updateMedia(
       title,
       altText: image && altText && !input.decorative ? altText : null,
       decorative: image && input.decorative,
+      ...(caption === undefined ? {} : { caption: image ? caption : "" }),
+      ...(credit === undefined ? {} : { credit: image ? credit : "" }),
     })
     .where(eq(media.id, item.id));
   log.info("media.updated", { artistId, mediaId: item.id });

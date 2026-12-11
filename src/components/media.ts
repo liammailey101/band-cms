@@ -16,6 +16,9 @@ export type ResolvedMedia = {
   src: string;
   /** Images: every resized copy, for the browser to choose from. */
   srcSet: string;
+  /** Images: words to show under it, and who to credit, where a Component shows them ("" when none). */
+  caption: string;
+  credit: string;
 };
 
 /** Finds media by id for a Component; null if it is gone or belongs to another Artist. */
@@ -42,6 +45,8 @@ export function resolveMedia(item: {
   width: number | null;
   height: number | null;
   variants: number[];
+  caption?: string;
+  credit?: string;
 }): ResolvedMedia {
   const image = item.kind === "image";
   const largest = item.variants[item.variants.length - 1];
@@ -54,5 +59,7 @@ export function resolveMedia(item: {
     height: item.height,
     src: image ? mediaUrl(item.id, `w${largest}.webp`) : mediaUrl(item.id, "original"),
     srcSet: image ? item.variants.map((w) => `${mediaUrl(item.id, `w${w}.webp`)} ${w}w`).join(", ") : "",
+    caption: image ? (item.caption ?? "") : "",
+    credit: image ? (item.credit ?? "") : "",
   };
 }
