@@ -12,6 +12,7 @@ import { field } from "./request-context";
 export const GALLERY_FIELDS: SettingsField[] = [
   { name: "title", label: "Title", kind: "text" },
   { name: "date", label: "Date", kind: "date", hint: "When the photos were taken, such as the gig's date." },
+  { name: "description", label: "Description", kind: "textarea", hint: "Optional, up to 2,000 characters. The gallery's page can show it under the title." },
   { name: "cover", label: "Cover", kind: "media", accept: "image", hint: "Optional: lists show the first photo when none is chosen." },
   { name: "slug", label: "URL name", kind: "text", hint: "Lower-case letters, numbers and hyphens. Leave empty to make one from the title." },
 ];
@@ -19,7 +20,7 @@ export const GALLERY_FIELDS: SettingsField[] = [
 export const NEW_GALLERY_FIELDS = GALLERY_FIELDS.filter((f) => f.name === "title" || f.name === "date");
 
 export function galleryFormValues(draft: PhotoGalleryDraft): Record<string, string> {
-  return { title: draft.title, date: draft.date, cover: draft.cover ?? "", slug: draft.slug };
+  return { title: draft.title, date: draft.date, description: draft.description ?? "", cover: draft.cover ?? "", slug: draft.slug };
 }
 
 /** The posted Photo gallery form: photos in order (less those ticked Remove), plus photos ticked to add from the library. */
@@ -31,6 +32,7 @@ export function galleryInput(form: FormData): PhotoGalleryDraftInput {
     title: field(form, "title"),
     slug: field(form, "slug"),
     date: field(form, "date"),
+    description: field(form, "description"),
     cover: field(form, "cover"),
     photos: media.map((id, i) => ({ media: id, caption: captions[i] ?? "", credit: credits[i] ?? "" })).filter((p) => !removed.has(p.media)),
     add: all("addPhoto"),

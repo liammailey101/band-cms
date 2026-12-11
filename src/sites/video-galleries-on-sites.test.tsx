@@ -11,6 +11,7 @@ import type { ComponentContext } from "../components/definition";
 import { loadPageData } from "../components/page-data";
 import { PageView } from "../components/page-view";
 import { pageNumberOutOfRange } from "../components/paging";
+import { setGalleryOrder } from "../content/gallery-order";
 import { createVideoGallery, publishVideoGallery, saveVideoGalleryDraft, type VideoGalleryDraftInput } from "../content/video-galleries";
 import { updateMedia, uploadMedia } from "../media/media";
 import { diskStorage } from "../media/storage";
@@ -67,12 +68,12 @@ describe("video galleries on Sites", () => {
       title: "Ulster Hall",
       date: "1979-12-10",
       videos: [
-        { source: "youtube", ref: "dQw4w9WgXcQ", title: "Teenage Kicks", description: "Opening song.", captions: "" },
+        { source: "youtube", ref: "dQw4w9WgXcQ", title: "Teenage Kicks", description: "Opening song.", date: "1979-12-10", captions: "" },
         { source: "vimeo", ref: "76979871/ab12cd34ef", title: "", description: "", captions: "" },
         { source: "upload", ref: mp4.id, title: "Encore", description: "", captions: vtt.id },
       ],
     });
-    await givenPageWith(owner, site.id, "videos", "video-gallery", { gallery: gallery.id, heading: "", layout: "list", showDescriptions: "on" });
+    await givenPageWith(owner, site.id, "videos", "video-gallery", { gallery: gallery.id, heading: "", layout: "list", showDescriptions: "on", showDates: "on" });
     await givenPageWith(owner, site.id, "grid", "video-gallery", { gallery: gallery.id, heading: "Live", layout: "grid", showDescriptions: "" });
 
     const { html } = await visit(site, "/videos");
@@ -81,6 +82,9 @@ describe("video galleries on Sites", () => {
     expect(html).toContain('src="https://player.vimeo.com/video/76979871?dnt=1&amp;h=ab12cd34ef" title="Ulster Hall: video 2 (Vimeo video)" loading="lazy"');
     expect(html).toContain('<h2 class="c-video-gallery__title">Teenage Kicks</h2>');
     expect(html).toContain("Opening song.");
+    // A video's date sits under its title, as the old Undertones site showed it; videos without one show none.
+    expect(html).toContain('<h2 class="c-video-gallery__title">Teenage Kicks</h2><p class="c-video-gallery__date"><time dateTime="1979-12-10">10 December 1979</time></p><p class="c-video-gallery__description">');
+    expect(html.match(/c-video-gallery__date/g)).toHaveLength(1);
     expect(html).toContain('<a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ">Watch on YouTube<span class="bc-visually-hidden">: Teenage Kicks</span></a>');
     expect(html).toContain(`<video class="c-video-gallery__player" controls="" preload="metadata" src="/_media/${mp4.id}/original" aria-label="Encore">`);
     expect(html).toContain(`<track kind="captions" src="/_media/${vtt.id}/original" srcLang="en" label="English" default=""/>`);
@@ -97,6 +101,7 @@ describe("video galleries on Sites", () => {
     expect(grid).toContain("c-video-gallery--grid");
     expect(grid).toContain('<h3 class="c-video-gallery__title">Teenage Kicks</h3>');
     expect(grid).not.toContain("Opening song.");
+    expect(grid).not.toContain("c-video-gallery__date");
   });
 
   it("list galleries with covers, dates and descriptions, paged, linking through the Video gallery layout", async () => {
@@ -127,5 +132,17 @@ describe("video galleries on Sites", () => {
     expect(shown.html).toContain("<h1>Videos 1</h1>");
     expect(shown.html).toContain('<p class="c-video-gallery-header__description">About 1</p>');
     expect(shown.html).toContain("youtube-nocookie.com/embed/dQw4w9WgXcQ");
+  });
+
+  it("list galleries in their hand-set order when set to", async () => {
+    const { owner, artist, site } = await givenArtistSite();
+    const older = await publishGalleryWith(owner, artist.id, { title: "Promos", date: "1978-01-01" });
+    const newer = await publishGalleryWith(owner, artist.id, { title: "Live", date: "1980-01-01" });
+    await setGalleryOrder(db, owner, artist.id, "video-gallery", [older.id, newer.id]);
+    await givenPageWith(owner, site.id, "hand-set", "video-gallery-list", { heading: "Videos", pageSize: "12", order: "hand-set" });
+    await givenPageWith(owner, site.id, "newest", "video-gallery-list", { heading: "Videos", pageSize: "12", order: "newest" });
+
+    expect((await visit(site, "/hand-set")).html).toMatch(/Promos[\s\S]*Live/);
+    expect((await visit(site, "/newest")).html).toMatch(/Live[\s\S]*Promos/);
   });
 });

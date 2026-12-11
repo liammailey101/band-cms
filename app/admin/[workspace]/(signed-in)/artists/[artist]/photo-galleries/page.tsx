@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
+import { SetGalleryOrderLink } from "@/admin/gallery-order-screen";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
@@ -34,9 +35,12 @@ export default async function PhotoGalleriesScreen({ params, searchParams }: Pro
         Photo galleries show on every one of {artist.name}&apos;s Sites that lists them. Their photos come from the media library.
       </PageHeader>
       {query.deleted ? <Notice className="mb-6">Photo gallery deleted. Its photos are still in the media library.</Notice> : null}
-      <Button asChild className="mb-6">
-        <Link href={`${base}/new`}>Add a Photo gallery</Link>
-      </Button>
+      <div className="mb-6 flex flex-wrap gap-3">
+        <Button asChild>
+          <Link href={`${base}/new`}>Add a Photo gallery</Link>
+        </Button>
+        <SetGalleryOrderLink listPath={base} count={found.length} access={artist.access} />
+      </div>
       {found.length === 0 ? (
         <p className="text-sm text-muted-foreground">No Photo galleries yet.</p>
       ) : (

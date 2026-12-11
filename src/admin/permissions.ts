@@ -8,7 +8,7 @@ import { WorkspaceError } from "./workspace-error";
  * What Staff may do to one Artist:
  * - "edit-content": add and change Content (gigs, news, releases…) as Drafts;
  * - "publish-content": put Content live, take it off or delete it once live;
- * - "edit-live-content": change what goes live as soon as it is saved (profile, Line-up, press quotes);
+ * - "edit-live-content": change what goes live as soon as it is saved (profile, Line-up, press quotes, the hand-set order of galleries);
  * - "approve-content": approve or send back an Artist contributor's Drafts;
  * - "edit-design": Pages and Theme;
  * - "use-media": upload, pick and tidy the media library;

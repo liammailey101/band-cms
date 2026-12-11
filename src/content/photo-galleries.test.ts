@@ -43,6 +43,7 @@ const form = (input: Partial<PhotoGalleryDraftInput>): PhotoGalleryDraftInput =>
   title: "Belfast, 1979",
   slug: "",
   date: "1979-12-10",
+  description: "",
   cover: "",
   photos: [],
   add: [],
@@ -125,6 +126,20 @@ describe("Photo galleries", () => {
     const { editor, artist } = await givenTeam();
     const gallery = await createPhotoGallery(db, editor, artist.id, { title: "Belfast", date: "1979-12-10" });
     await expect(savePhotoGalleryDraft(db, editor, artist.id, gallery.id, form(change))).rejects.toMatchObject({ code, field });
+  });
+
+  it("take an optional description of up to 2,000 characters, live once published", async () => {
+    const { editor, artist } = await givenTeam();
+    const gallery = await createPhotoGallery(db, editor, artist.id, { title: "Belfast", date: "1979-12-10" });
+    await savePhotoGalleryDraft(db, editor, artist.id, gallery.id, form({ description: "  Taken at the Ulster Hall.\nBy a fan.  " }));
+    expect((await editablePhotoGallery(db, editor, artist.id, gallery.id)).draft.description).toBe("Taken at the Ulster Hall.\nBy a fan.");
+    await publishPhotoGallery(db, editor, artist.id, gallery.id);
+    expect((await liveGallery(db, artist.id, { id: gallery.id }))?.description).toBe("Taken at the Ulster Hall.\nBy a fan.");
+
+    await expect(savePhotoGalleryDraft(db, editor, artist.id, gallery.id, form({ description: "x".repeat(2001) }))).rejects.toMatchObject({
+      code: "description-too-long",
+      field: "description",
+    });
   });
 
   it("are for Editors and owners only, and can be deleted while their photos stay in the library", async () => {

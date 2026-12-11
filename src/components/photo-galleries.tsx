@@ -6,6 +6,7 @@ import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
 import { GalleryLightbox } from "./gallery-lightbox";
+import { galleryOrderField, galleryOrderSchema } from "./list-filter";
 import { resolveMedia, type ResolvedMedia } from "./media";
 import { Pager, pageWindow, type PagedData } from "./paging";
 
@@ -282,11 +283,11 @@ export const photoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
   render: PhotoGallery,
 });
 
-const headerSchema = z.object({ showCount: z.boolean() });
+const headerSchema = z.object({ showCount: z.boolean(), showDescription: z.boolean().default(true) });
 type HeaderProps = z.infer<typeof headerSchema>;
 
-/** The gallery's title as the Page's main heading, with its date and how many photos it has. */
-export function PhotoGalleryHeader({ showCount, data }: HeaderProps & { data: SitePhotoGallery | null }) {
+/** The gallery's title as the Page's main heading, with its date, how many photos it has, and its description. */
+export function PhotoGalleryHeader({ showCount, showDescription, data }: HeaderProps & { data: SitePhotoGallery | null }) {
   if (!data) return null;
   return (
     <header className="c-photo-gallery-header">
@@ -295,6 +296,7 @@ export function PhotoGalleryHeader({ showCount, data }: HeaderProps & { data: Si
         <time dateTime={data.date}>{formatSiteDay(data.date)}</time>
         {showCount ? `, ${photoCount(data.photos.length)}` : ""}
       </p>
+      {showDescription && data.description ? <p className="c-photo-gallery-header__description">{data.description}</p> : null}
     </header>
   );
 }
@@ -302,16 +304,20 @@ export function PhotoGalleryHeader({ showCount, data }: HeaderProps & { data: Si
 export const photoGalleryHeaderComponent = defineComponent<HeaderProps, SitePhotoGallery | null>({
   type: "photo-gallery-header",
   name: "Photo gallery: title and date",
-  description: "The gallery's title, date and how many photos it has.",
+  description: "The gallery's title, date, how many photos it has, and its description.",
   detailOf: "photo-gallery",
   schema: headerSchema,
-  defaults: { showCount: true },
-  fields: [{ name: "showCount", label: "Show how many photos", kind: "checkbox" }],
+  defaults: { showCount: true, showDescription: true },
+  fields: [
+    { name: "showCount", label: "Show how many photos", kind: "checkbox" },
+    { name: "showDescription", label: "Show the gallery's description", kind: "checkbox" },
+  ],
   load: async (_, context) => shownGallery(context),
   classNames: [
     { selector: ".c-photo-gallery-header", description: "Photo gallery title and date (Detail layout): the whole header" },
     { selector: ".c-photo-gallery-header h1", description: "Photo gallery title and date: the title" },
     { selector: ".c-photo-gallery-header__meta", description: "Photo gallery title and date: its date and photo count" },
+    { selector: ".c-photo-gallery-header__description", description: "Photo gallery title and date: the gallery's description" },
   ],
   css: `.c-photo-gallery-header {
   max-width: var(--bc-content-width);
@@ -321,16 +327,21 @@ export const photoGalleryHeaderComponent = defineComponent<HeaderProps, SitePhot
 .c-photo-gallery-header__meta {
   margin-block-start: var(--bc-space-1);
   color: var(--bc-color-muted-text);
+}
+.c-photo-gallery-header__description {
+  max-width: 70ch;
+  margin-block-start: var(--bc-space-1);
+  white-space: pre-line;
 }`,
   render: PhotoGalleryHeader,
 });
 
-const listSchema = z.object({ heading: z.string().trim().max(200), pageSize: z.number().int().min(1).max(50) });
+const listSchema = z.object({ heading: z.string().trim().max(200), pageSize: z.number().int().min(1).max(50), order: galleryOrderSchema });
 type ListProps = z.infer<typeof listSchema>;
 type ListedGallery = { id: string; title: string; date: string; photoCount: number; href: string | null; cover: ResolvedMedia | null };
 type ListData = PagedData & { galleries: ListedGallery[]; basePath: string };
 
-/** The photo gallery list: the Artist's galleries, newest first, a page at a time, each with its cover and photo count. */
+/** The photo gallery list: the Artist's galleries, newest first or in their hand-set order, a page at a time, each with its cover and photo count. */
 export function PhotoGalleryList({ heading, data }: ListProps & { data: ListData }) {
   const { galleries, paging } = data;
   const Heading = heading ? ("h3" as const) : ("h2" as const);
@@ -375,16 +386,17 @@ export function PhotoGalleryList({ heading, data }: ListProps & { data: ListData
 export const photoGalleryListComponent = defineComponent<ListProps, ListData>({
   type: "photo-gallery-list",
   name: "Photo gallery list",
-  description: "The Artist's Photo galleries, newest first, with covers and photo counts, a page at a time.",
+  description: "The Artist's Photo galleries, newest first or in a hand-set order, with covers and photo counts, a page at a time.",
   schema: listSchema,
-  defaults: { heading: "Photos", pageSize: 12 },
+  defaults: { heading: "Photos", pageSize: 12, order: "newest" },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
     { name: "pageSize", label: "Galleries per page", kind: "number", hint: "From 1 to 50." },
+    galleryOrderField("Content → Photo galleries"),
   ],
-  async load({ pageSize }, context) {
+  async load({ pageSize, order }, context) {
     const { offset, limit } = pageWindow(0, pageSize, context.pageNumber);
-    const found = await liveGalleries(context.db, context.artistId, { limit, offset });
+    const found = await liveGalleries(context.db, context.artistId, { limit, offset, order });
     const covers = await loadArtistMedia(
       context.db,
       context.artistId,

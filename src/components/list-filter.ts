@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GALLERY_ORDERS } from "../content/gallery-order";
 import { normaliseTag } from "../content/tags";
 import type { SettingsField } from "./definition";
 
@@ -27,4 +28,21 @@ export function leaveOutTagsField(itemsName: string): SettingsField {
 /** The setting a list Component offers for it, named `tag`. */
 export function tagFilterField(itemsName: string): SettingsField {
   return { name: "tag", label: `Only ${itemsName} tagged`, kind: "text", hint: "Optional: one tag, such as tour. Leave empty for every one." };
+}
+
+/** A gallery list's order (src/content/gallery-order.ts). Settings saved before it existed list newest first. */
+export const galleryOrderSchema = z.enum(GALLERY_ORDERS).default("newest");
+
+/** The setting a gallery list Component offers for it, named `order`; `screen` names where Editors set the hand-set order. */
+export function galleryOrderField(screen: string): SettingsField {
+  return {
+    name: "order",
+    label: "Order",
+    kind: "select",
+    options: [
+      { value: "newest", label: "Newest first" },
+      { value: "hand-set", label: "Hand-set order" },
+    ],
+    hint: `Hand-set: the order set under ${screen} → Set the order.`,
+  };
 }

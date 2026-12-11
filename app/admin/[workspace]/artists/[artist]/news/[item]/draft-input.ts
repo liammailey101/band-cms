@@ -9,5 +9,6 @@ export function draftInput(field: (name: string) => string): NewsDraftInput {
     body: field("body"),
     coverImage: field("coverImage"),
     tags: field("tags"),
+    author: field("author"),
   };
 }

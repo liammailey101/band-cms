@@ -1,4 +1,5 @@
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { galleryOrderBy, type GalleryOrder } from "./gallery-order";
 import type { Db } from "../db/client";
 import { photoGalleries, type GalleryPhoto } from "../db/schema";
 
@@ -9,6 +10,8 @@ export type SitePhotoGallery = {
   slug: string;
   title: string;
   date: string;
+  /** "" when none. */
+  description: string;
   cover: string | null;
   photos: GalleryPhoto[];
 };
@@ -23,14 +26,15 @@ const columns = {
   slug: photoGalleries.slug,
   title: photoGalleries.title,
   date: photoGalleries.date,
+  description: photoGalleries.description,
   cover: photoGalleries.cover,
   photos: photoGalleries.photos,
 };
 
 const live = (artistId: string) => and(eq(photoGalleries.artistId, artistId), isNotNull(photoGalleries.publishedAt));
 
-/** One page of the Artist's published galleries, newest first, with their photo counts and covers (the first photo when none is chosen); and how many there are. */
-export async function liveGalleries(db: Reader, artistId: string, query: { limit: number; offset: number }) {
+/** One page of the Artist's published galleries, newest first or in their hand-set order, with their photo counts and covers (the first photo when none is chosen); and how many there are. */
+export async function liveGalleries(db: Reader, artistId: string, query: { limit: number; offset: number; order?: GalleryOrder }) {
   const where = live(artistId);
   const [rows, [{ total }]] = await Promise.all([
     db
@@ -44,7 +48,7 @@ export async function liveGalleries(db: Reader, artistId: string, query: { limit
       })
       .from(photoGalleries)
       .where(where)
-      .orderBy(desc(photoGalleries.date), desc(photoGalleries.id))
+      .orderBy(...galleryOrderBy("photo-gallery", query.order ?? "newest"))
       .limit(query.limit)
       .offset(query.offset),
     db.select({ total: sql<number>`count(*)::int` }).from(photoGalleries).where(where),
@@ -62,5 +66,5 @@ export async function liveGallery(db: Reader, artistId: string, by: { slug: stri
 /** A gallery to fill a gallery Detail layout's preview: the newest published one, else an empty example. Never an unpublished gallery. */
 export async function sampleGallery(db: Reader, artistId: string, today: string): Promise<SitePhotoGallery> {
   const [row] = await db.select(columns).from(photoGalleries).where(live(artistId)).orderBy(desc(photoGalleries.date), desc(photoGalleries.id)).limit(1);
-  return row ?? { id: "00000000-0000-0000-0000-000000000000", slug: "example-gallery", title: "Example Photo gallery", date: today, cover: null, photos: [] };
+  return row ?? { id: "00000000-0000-0000-0000-000000000000", slug: "example-gallery", title: "Example Photo gallery", date: today, description: "", cover: null, photos: [] };
 }

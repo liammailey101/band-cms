@@ -35,6 +35,7 @@ const POST_FIELDS: SettingsField[] = [
   { name: "title", label: "Title", kind: "text" },
   { name: "slug", label: "URL name", kind: "text", hint: "Lower-case letters, numbers and hyphens. Leave empty to make one from the title." },
   { name: "summary", label: "Summary", kind: "textarea", hint: "One or two sentences for lists and search results. Up to 300 characters." },
+  { name: "author", label: "Author", kind: "text", hint: "Optional: who wrote it, such as Jane Doe. Sites can show it as By Jane Doe." },
   {
     name: "body",
     label: "Text",
@@ -90,6 +91,7 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
             body: textFromBlocks(draft.body as RichTextBlock[]),
             coverImage: draft.coverImage ?? "",
             tags: draft.tags.join(", "),
+            author: draft.author ?? "",
           }}
           invalid={invalid?.field === "goLiveAt" ? null : invalid}
           media={media}

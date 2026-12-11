@@ -9,7 +9,7 @@ import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { SettingsFields } from "@/admin/components/settings-fields";
-import { VideoListEditor } from "@/admin/components/video-list-editor";
+import { VideoListEditor, type VideoField } from "@/admin/components/video-list-editor";
 import { mediaPickerOptions } from "@/admin/media-options";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { VIDEO_GALLERY_FIELDS, videoGalleryEditorData, videoGalleryFormValues } from "@/admin/video-gallery-form";
@@ -68,7 +68,7 @@ export default async function VideoGalleryScreen({ params, searchParams }: Props
           captionFiles={editor.captionFiles}
           error={
             invalid?.field === "videos"
-              ? { message: invalid.message, video: Number(query.detail) || 0, captions: query.error === "video-captions-invalid" || query.error === "video-needs-captions" }
+              ? { message: invalid.message, video: Number(query.detail) || 0, field: videoErrorField(query.error) }
               : undefined
           }
         />
@@ -153,4 +153,10 @@ export default async function VideoGalleryScreen({ params, searchParams }: Props
       </SectionCard>
     </>
   );
+}
+
+/** Which of a video's inputs a refusal is about, to take the focus. */
+function videoErrorField(code: string | undefined): VideoField {
+  if (code === "video-captions-invalid" || code === "video-needs-captions") return "captions";
+  return code === "video-date-invalid" ? "date" : "title";
 }

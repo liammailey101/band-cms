@@ -247,7 +247,8 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-news-list__item` | Paged news list: one post |
 | `.c-news-list__cover` | Paged news list: a post's cover image (cards layout) |
 | `.c-news-list__title` | Paged news list: a post's title, linking to it |
-| `.c-news-list__date` | Paged news list: a post's date |
+| `.c-news-list__date` | Paged news list: a post's date, and its author when shown |
+| `.c-news-list__author` | Paged news list: a post's author (By and the name) |
 | `.c-news-list__summary` | Paged news list: a post's summary |
 | `.c-news-list__empty` | Paged news list: shown when there is no news |
 | `.c-news-latest` | Latest news strip: the whole strip |
@@ -256,11 +257,13 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-news-latest__item` | Latest news strip: one post |
 | `.c-news-latest__cover` | Latest news strip: a post's cover image |
 | `.c-news-latest__title` | Latest news strip: a post's title, linking to it |
-| `.c-news-latest__date` | Latest news strip: a post's date |
+| `.c-news-latest__date` | Latest news strip: a post's date, and its author when shown |
+| `.c-news-latest__author` | Latest news strip: a post's author (By and the name) |
 | `.c-news-latest__more` | Latest news strip: the link to all the news |
 | `.c-news-post-header` | News post title (Detail layout): the title, date and tags together |
 | `.c-news-post-header h1` | News post title: the post's title |
-| `.c-news-post-header__date` | News post title: its date |
+| `.c-news-post-header__date` | News post title: its date, and its author when shown |
+| `.c-news-post-header__author` | News post title: its author (By and the name) |
 | `.c-news-post-header__tags` | News post title: its list of tags |
 | `.c-news-post-cover` | News post cover image (Detail layout): the figure holding it |
 | `.c-news-post-cover--content, .c-news-post-cover--wide, .c-news-post-cover--full` | News post cover image: its width setting |
@@ -386,6 +389,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-photo-gallery-header` | Photo gallery title and date (Detail layout): the whole header |
 | `.c-photo-gallery-header h1` | Photo gallery title and date: the title |
 | `.c-photo-gallery-header__meta` | Photo gallery title and date: its date and photo count |
+| `.c-photo-gallery-header__description` | Photo gallery title and date: the gallery's description |
 | `.c-video-gallery` | Video gallery: the whole gallery |
 | `.c-video-gallery--list, .c-video-gallery--grid` | Video gallery: its layout setting |
 | `.c-video-gallery__heading` | Video gallery: its heading |
@@ -394,6 +398,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-video-gallery__frame` | Video gallery: the 16:9 box holding a player |
 | `.c-video-gallery__player` | Video gallery: the player (embedded or the browser's own) |
 | `.c-video-gallery__title` | Video gallery: a video's title |
+| `.c-video-gallery__date` | Video gallery: a video's date |
 | `.c-video-gallery__description` | Video gallery: a video's description |
 | `.c-video-gallery__watch` | Video gallery: the link to watch on YouTube or Vimeo |
 | `.c-video-gallery__consent` | Video gallery: in place of the player until the visitor allows cookies |

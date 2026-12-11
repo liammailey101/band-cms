@@ -33,7 +33,14 @@ export function videoKey(video: { source: string; ref: string }) {
 export function videoGalleryInput(form: FormData): VideoGalleryDraftInput {
   const all = (name: string) => form.getAll(name).map((value) => (typeof value === "string" ? value : ""));
   const removed = new Set(all("videoRemove"));
-  const [sources, refs, titles, descriptions, captions] = [all("videoSource"), all("videoRef"), all("videoTitle"), all("videoDescription"), all("videoCaptions")];
+  const [sources, refs, titles, descriptions, dates, captions] = [
+    all("videoSource"),
+    all("videoRef"),
+    all("videoTitle"),
+    all("videoDescription"),
+    all("videoDate"),
+    all("videoCaptions"),
+  ];
   return {
     title: field(form, "title"),
     slug: field(form, "slug"),
@@ -41,7 +48,7 @@ export function videoGalleryInput(form: FormData): VideoGalleryDraftInput {
     description: field(form, "description"),
     cover: field(form, "cover"),
     videos: sources
-      .map((source, i) => ({ source, ref: refs[i] ?? "", title: titles[i] ?? "", description: descriptions[i] ?? "", captions: captions[i] ?? "" }))
+      .map((source, i) => ({ source, ref: refs[i] ?? "", title: titles[i] ?? "", description: descriptions[i] ?? "", date: dates[i] ?? "", captions: captions[i] ?? "" }))
       .filter((video) => !removed.has(videoKey(video))),
     addLinks: field(form, "addLinks"),
     addUploads: all("addUpload"),
@@ -62,11 +69,12 @@ export async function videoGalleryEditorData(db: Db, actor: Actor, workspaceSlug
   ]);
   const editorVideos: EditorVideo[] = videos.map((video) => {
     if (video.source !== "upload") {
-      return { ...video, captions: "", removeKey: videoKey(video), label: `${EMBED_SOURCE_NAMES[video.source]} video ${video.ref}`, href: watchUrl({ source: video.source, ref: video.ref }) };
+      return { ...video, date: video.date ?? "", captions: "", removeKey: videoKey(video), label: `${EMBED_SOURCE_NAMES[video.source]} video ${video.ref}`, href: watchUrl({ source: video.source, ref: video.ref }) };
     }
     const item = found.get(video.ref);
     return {
       ...video,
+      date: video.date ?? "",
       captions: video.captions ?? "",
       removeKey: videoKey(video),
       label: item ? `Uploaded: ${item.title}` : "Deleted from the media library",
