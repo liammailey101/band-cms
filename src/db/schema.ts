@@ -106,6 +106,8 @@ export const sites = pgTable("sites", {
   publishedThemeVersion: integer("published_theme_version"),
   /** Not billed until this time (such as the pilot's free first year); null when billed as usual. Set by us, not by the Workspace. */
   freeUntil: timestamp("free_until", { withTimezone: true }),
+  /** The Site's redirects, one a line as "old address | where it goes" (src/sites/redirects.ts); checked when saved. */
+  redirects: text("redirects").notNull().default(""),
   createdAt: createdAt(),
 });
 

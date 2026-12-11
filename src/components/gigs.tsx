@@ -5,7 +5,7 @@ import { gigsOnThisDay, pastGigs, pastGigYears, upcomingGigs, type SiteGig } fro
 import { fillUrlPattern } from "../content/url-pattern";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
-import { Pager, pageWindow, type PagedData } from "./paging";
+import { listPageNumber, Pager, pagingFields, pagingSchema, pageWindow, type PagedData } from "./paging";
 
 /**
  * Gig Components: the upcoming gig list, next gig banner, paged gig archive
@@ -233,6 +233,7 @@ const gigArchiveSchema = z.object({
   heading: z.string().trim().max(200),
   pageSize: z.number().int().min(5).max(100),
   showFilters: z.boolean(),
+  ...pagingSchema,
 });
 type GigArchiveProps = z.infer<typeof gigArchiveSchema>;
 type GigArchiveData = PagedData & {
@@ -256,14 +257,15 @@ export function archiveFilterFrom(query: URLSearchParams) {
 }
 
 /** The paged gig archive: every past Gig, newest first, a page at a time, with year and venue filters for visitors. */
-export function GigArchive({ heading, showFilters, data }: GigArchiveProps & { data: GigArchiveData }) {
+export function GigArchive({ heading, showFilters, pageParam, anchor, data }: GigArchiveProps & { data: GigArchiveData }) {
   const { filter, paging } = data;
   const filtered = filter.year !== null || filter.venue !== "";
+  const jump = anchor ? `#${anchor}` : "";
   return (
-    <section className="c-gig-archive" aria-label={heading ? undefined : "Gig archive"}>
+    <section className="c-gig-archive" aria-label={heading ? undefined : "Gig archive"} id={anchor || undefined}>
       {heading ? <h2 className="c-gig-archive__heading">{heading}</h2> : null}
       {showFilters ? (
-        <form className="c-gig-archive__filters" method="get" action={data.basePath} role="search" aria-label="Filter the gig archive">
+        <form className="c-gig-archive__filters" method="get" action={`${data.basePath}${jump}`} role="search" aria-label="Filter the gig archive">
           <label>
             Year
             <select name="year" defaultValue={filter.year ? String(filter.year) : ""}>
@@ -282,7 +284,7 @@ export function GigArchive({ heading, showFilters, data }: GigArchiveProps & { d
           <button type="submit" className="bc-button">
             Show gigs
           </button>
-          {filtered ? <a href={data.basePath}>Show all gigs</a> : null}
+          {filtered ? <a href={`${data.basePath}${jump}`}>Show all gigs</a> : null}
         </form>
       ) : null}
       <p className="c-gig-archive__count">
@@ -302,6 +304,8 @@ export function GigArchive({ heading, showFilters, data }: GigArchiveProps & { d
         pageCount={paging.pageCount}
         label={heading ? `${heading}: pages` : "Gig archive pages"}
         query={data.query}
+        param={pageParam}
+        anchor={anchor}
       />
     </section>
   );
@@ -312,20 +316,22 @@ export const gigArchiveComponent = defineComponent<GigArchiveProps, GigArchiveDa
   name: "Paged gig archive",
   description: "Every past Gig, newest first, a page at a time, with year and venue filters.",
   schema: gigArchiveSchema,
-  defaults: { heading: "", pageSize: 25, showFilters: true },
+  defaults: { heading: "", pageSize: 25, showFilters: true, pageParam: "", anchor: "" },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional, such as Gig archive." },
     { name: "pageSize", label: "Gigs per page", kind: "number", hint: "From 5 to 100." },
     { name: "showFilters", label: "Let visitors filter by year and venue", kind: "checkbox" },
+    ...pagingFields,
   ],
-  async load({ pageSize, showFilters }, context) {
+  async load({ pageSize, showFilters, pageParam }, context) {
     const filter = showFilters ? archiveFilterFrom(context.query) : { year: null, venue: "", query: "" };
-    const { offset, limit } = pageWindow(0, pageSize, context.pageNumber);
+    const pageNumber = listPageNumber(context, pageParam);
+    const { offset, limit } = pageWindow(0, pageSize, pageNumber);
     const [found, years] = await Promise.all([
       pastGigs(context.db, context.artistId, today(context), { year: filter.year ?? undefined, venue: filter.venue || undefined, limit, offset }),
       showFilters ? pastGigYears(context.db, context.artistId, today(context)) : Promise.resolve([]),
     ]);
-    const { pageCount } = pageWindow(found.total, pageSize, context.pageNumber);
+    const { pageCount } = pageWindow(found.total, pageSize, pageNumber);
     return {
       gigs: listed(found.gigs, context),
       total: found.total,
@@ -333,7 +339,7 @@ export const gigArchiveComponent = defineComponent<GigArchiveProps, GigArchiveDa
       filter: { year: filter.year, venue: filter.venue },
       basePath: context.basePath,
       query: filter.query,
-      paging: { pageNumber: context.pageNumber, pageCount },
+      paging: { pageNumber, pageCount, ...(pageParam ? { param: pageParam } : {}) },
     };
   },
   classNames: [

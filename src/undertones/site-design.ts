@@ -89,6 +89,49 @@ export function undertonesHome(images: { homeHero: string }): ComponentSpec[] {
   ];
 }
 
+/**
+ * The old site's addresses that no Page or Content item answers at (project
+ * files undertones/old-urls.md): its own next.config redirects, then the
+ * Squarespace site's before it. Last, any other one-part address that is a
+ * Song's URL name goes to that Song, as the old Squarespace song pages did.
+ */
+export const UNDERTONES_REDIRECTS = `# The old site's redirects
+/gallery | /photos
+/gallery/{slug} | /photos/{slug}
+/merch | https://the-undertones.tmstor.es
+/about | /
+/about/* | /
+/the-band | /
+/the-band/* | /
+/tour-dates/{slug} | /tour-dates
+/articles/{slug} | news
+/video-thumbnail/{id} | /_video-thumbnail/{id}
+# The Squarespace site's pages
+/home | /
+/test-2 | /
+/test-rows | /
+/news-archive | /news
+/stories-1 | /news
+/discography | /music
+/current-releases | /music
+/digital-releases | /music
+/historical-lp-releases | /music
+/historical-single-releases | /music
+/miscellaneous-releases | /music
+/lyrics | /music/songs
+/historical-live-shows | /tour-dates
+/tv-radio | /videos/tv-appearances
+/memorabilia | /photos
+# Squarespace song pages whose Songs have another URL name now
+/bye-bye-baby-blue-lp | /music/songs/bye-bye-baby-blue
+/bye-bye-baby-blue-lp-12 | /music/songs/bye-bye-baby-blue
+/got-to-have-you-back-1 | /music/songs/got-to-have-you-back
+/more-songs-about-chocolate-girls | /music/songs/more-songs-about-chocolate-and-girls
+/smarter-than-you | /music/songs/smarter-than-u
+/youve-got-my-number | /music/songs/youve-got-my-number-why-dont-you-use-it
+# Every other Squarespace song page kept its Song's name
+/{slug} | song`;
+
 /** Film grain over the whole Page, as on the old site: SVG noise, faint. */
 const GRAIN =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E";

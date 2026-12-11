@@ -191,6 +191,14 @@ _Avoid_: Featured videos, playlist
 An Artist's upcoming Gigs brought in from its Bandsintown for Artists account, connected by Staff with the API key Bandsintown gives that Artist. Runs every few hours and on "Sync now". New events become Gigs (live or Drafts, per Artist); untouched synced Gigs follow Bandsintown's changes; a synced Gig edited by hand keeps the edit, and Bandsintown's changes wait for Staff to take or keep them. A synced Gig that Staff delete is not brought back.
 _Avoid_: Import (that is the one-off spreadsheet import), feed
 
+**Old address**:
+An address a Site answered at before and still sends visitors on from, permanently: a live Content item's URL name from before it changed (kept by itself, on every Site of the Artist), or a Redirect.
+_Avoid_: Alias, legacy URL
+
+**Redirect**:
+One of a Site's old addresses that Designers list, such as a previous site's pages, with where each now goes: an address on the Site, another website, or a Content item by its URL name. Live on save; a Page or Content item at the same address wins.
+_Avoid_: Rewrite, forward
+
 **URL pattern**:
 The address shape a Detail layout gives its items on a Site, such as `/news/{slug}` or `/news/{year}/{month}/{slug}`, where `{slug}` is the item's URL name.
 _Avoid_: Route, permalink

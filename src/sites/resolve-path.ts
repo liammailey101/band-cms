@@ -19,6 +19,8 @@ import { loadComponents, loadDetailLayouts, loadPublishedFrame, loadPublishedPag
 import { legalDocumentAt, LEGAL_TITLES, type LegalDocument } from "./legal-documents";
 import { withSiteFrame } from "./site-frame";
 import { pageHooks, type PageHooks } from "./page-hooks";
+import { matchRedirects } from "./redirects";
+import { loadRedirectRules } from "./site-redirects";
 
 /** Paths under this prefix show a Page's Draft by private link. Page addresses can't contain "_", so none clash. */
 export const PREVIEW_PREFIX = "_preview";
@@ -129,6 +131,12 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
   const detailPatterns = Object.fromEntries(layouts.filter((l) => !l.detailTag).map((l) => [l.detailOf, l.pattern])) as ResolvedPath["detailPatterns"];
   const taggedDetailPatterns = layouts.flatMap((l) => (l.detailTag ? [{ contentType: l.detailOf, tag: l.detailTag, pattern: l.pattern }] : []));
   const routes = { detailPatterns, taggedDetailPatterns };
+  /** A live item's address on this Site, if it has one. */
+  async function itemAddress(contentType: ContentType, slug: string) {
+    const found = await DETAIL_ITEMS[contentType].find(db, site.artistId, { slug }, now);
+    const pattern = found && detailPatternFor(routes, contentType, found.tags);
+    return found && pattern ? fillUrlPattern(pattern, { slug, date: found.date }) : null;
+  }
 
   if (segments[0] === PREVIEW_PREFIX) {
     const token = segments[1] ?? "";
@@ -194,9 +202,13 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
   for (const layout of layouts) {
     const match = matchUrlPattern(layout.pattern, path);
     const slug = match && (await currentSlugOf(db, site.artistId, layout.detailOf, match.slug));
-    const found = slug && slug !== match.slug ? await DETAIL_ITEMS[layout.detailOf].find(db, site.artistId, { slug }, now) : null;
-    const pattern = found && detailPatternFor(routes, layout.detailOf, found.tags);
-    if (slug && found && pattern) return { redirect: fillUrlPattern(pattern, { slug, date: found.date }) };
+    const address = slug && slug !== match.slug ? await itemAddress(layout.detailOf, slug) : null;
+    if (address) return { redirect: address };
+  }
+  // The Site's own redirects, such as a previous site's addresses.
+  for (const redirect of matchRedirects(await loadRedirectRules(db, site.id), path)) {
+    const address = "to" in redirect ? redirect.to : await itemAddress(redirect.item.contentType, redirect.item.slug);
+    if (address) return { redirect: address };
   }
   // Every Site's privacy notice, cookie page and accessibility statement, unless it has its own Page there.
   const document = legalDocumentAt(path);

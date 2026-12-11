@@ -7,5 +7,6 @@ CREATE TABLE "content_old_slugs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+ALTER TABLE "sites" ADD COLUMN "redirects" text DEFAULT '' NOT NULL;--> statement-breakpoint
 ALTER TABLE "content_old_slugs" ADD CONSTRAINT "content_old_slugs_artist_id_artists_id_fk" FOREIGN KEY ("artist_id") REFERENCES "public"."artists"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "content_old_slugs_unique" ON "content_old_slugs" USING btree ("artist_id","content_type","slug");

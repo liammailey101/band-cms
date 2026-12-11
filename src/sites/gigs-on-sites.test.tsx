@@ -112,6 +112,21 @@ describe("gigs on Sites", () => {
     expect(ulster.html).toContain('href="/gigs/archive/page/3?venue=ulster"');
   });
 
+  it("pages the archive at ?page=N with page links jumping to it, as the old Undertones site did", async () => {
+    const { owner, artist, site } = await givenArtistSite();
+    const rows = Array.from({ length: 60 }, (_, i) => ({ artistId: artist.id, slug: `gig-${i}`, date: `19${String(70 + Math.floor(i / 6)).padStart(2, "0")}-0${(i % 6) + 1}-10`, venue: `Club ${i}`, city: "Belfast", publishedAt: now }));
+    await db.insert(gigs).values(rows);
+    await givenPageWith(owner, site.id, "tour-dates", "gig-archive", { heading: "Past shows", pageSize: "20", showFilters: "on", pageParam: "page", anchor: "past-shows" });
+
+    const second = await visit(site, "/tour-dates?page=2");
+    expect(second.html).toContain("60 gigs, page 2 of 3");
+    expect(second.html).toContain('<section class="c-gig-archive" id="past-shows">');
+    expect(second.html).toContain('href="/tour-dates?page=3#past-shows" rel="next"');
+    expect(second.html).toContain('action="/tour-dates#past-shows"');
+    expect((await visit(site, "/tour-dates?year=1979&page=2")).status).toBe(404);
+    expect((await visit(site, "/tour-dates?page=4")).status).toBe(404);
+  });
+
   it("shows On this day: past Gigs on today's date in earlier years", async () => {
     const { owner, artist, site } = await givenArtistSite();
     await publishGigWith(owner, artist.id, { date: "1979-12-10", venue: "Harp Bar" });

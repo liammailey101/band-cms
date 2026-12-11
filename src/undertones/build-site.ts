@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { redirectsForDesign, saveSiteRedirects } from "../sites/site-redirects";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { and, eq } from "drizzle-orm";
@@ -27,7 +28,7 @@ import { settingsToForm } from "../components/settings";
 import { PAGE_CONTENT_TYPE } from "../components/page-tree";
 import { publishTheme, saveCustomCss, saveTheme, themeForDesign } from "../themes/themes";
 import { tokensToForm } from "../themes/tokens";
-import { UNDERTONES_CSS, UNDERTONES_FRAME, UNDERTONES_TOKENS, undertonesHome, type ComponentSpec } from "./site-design";
+import { UNDERTONES_CSS, UNDERTONES_FRAME, UNDERTONES_TOKENS, undertonesHome, type ComponentSpec, UNDERTONES_REDIRECTS } from "./site-design";
 
 /**
  * Builds the Undertones Site's design (issues #85, #82) into a Band CMS
@@ -66,6 +67,7 @@ export async function buildUndertonesSite(db: Db, actor: Actor, siteId: string, 
   if (await ensureTheme(db, actor, siteId)) changed.push("Theme");
   if (await ensureFrame(db, actor, siteId)) changed.push("Site frame");
   if (await ensureHome(db, actor, siteId, images)) changed.push("home Page");
+  if (await ensureRedirects(db, actor, siteId)) changed.push("redirects");
   log.info("undertones.site_built", { artistId: site.artistId, siteId, changed: changed.length });
   return { images, changed };
 }
@@ -141,6 +143,15 @@ async function ensureFrame(db: Db, actor: Actor, siteId: string) {
 }
 
 /** The home Page: its address is always "/". */
+/** The old site's addresses as the Site's redirects; false when it already has exactly these. */
+async function ensureRedirects(db: Db, actor: Actor, siteId: string) {
+  if ((await redirectsForDesign(db, actor, siteId)).redirects === UNDERTONES_REDIRECTS) return false;
+  const form = new FormData();
+  form.set("redirects", UNDERTONES_REDIRECTS);
+  await saveSiteRedirects(db, actor, siteId, form);
+  return true;
+}
+
 async function ensureHome(db: Db, actor: Actor, siteId: string, images: Record<ImageName, string>) {
   const home = (await listSitePages(db, actor, siteId)).find((p) => p.path === "/" && !p.isFrame && !p.detailOf);
   if (!home) throw new Error("The Site has no home Page.");
