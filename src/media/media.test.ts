@@ -110,6 +110,19 @@ describe("the media library", () => {
     });
   });
 
+  it("keeps an image's caption and photo credit, for press photos", async () => {
+    const { editor, artist } = await givenTeam();
+    const item = await uploadMedia(db, editor, artist.id, await photo("band.jpg", 100, 100), { storage });
+    await updateMedia(db, editor, artist.id, item.id, { title: "Band 2024", altText: "The band on a wall", decorative: false, caption: "  The Undertones, 2024 ", credit: "Photo: Sam Lee" });
+    expect((await listMedia(db, editor, artist.id))[0]).toMatchObject({ caption: "The Undertones, 2024", credit: "Photo: Sam Lee" });
+    // Left out, they stay as they were.
+    await updateMedia(db, editor, artist.id, item.id, { title: "Band", altText: "The band on a wall", decorative: false });
+    expect((await listMedia(db, editor, artist.id))[0]).toMatchObject({ caption: "The Undertones, 2024", credit: "Photo: Sam Lee" });
+    await expect(
+      updateMedia(db, editor, artist.id, item.id, { title: "Band", altText: "x", decorative: false, credit: "x".repeat(201) }),
+    ).rejects.toMatchObject({ code: "credit-too-long", field: "credit" });
+  });
+
   it("deletes media and its files, saying first which Pages use it", async () => {
     const { editor, artist } = await givenTeam();
     const item = await uploadMedia(db, editor, artist.id, await photo("old.jpg", 100, 100), { storage });

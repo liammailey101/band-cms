@@ -1,0 +1,1 @@
+ALTER TABLE "pages" ADD COLUMN "hide_from_search" boolean DEFAULT false NOT NULL;

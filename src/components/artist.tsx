@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { liveArtistProfile, type ArtistProfile } from "../content/artist-profile";
 import { formatSiteDay } from "../content/dates";
@@ -460,26 +461,75 @@ export const artistLinksComponent = defineComponent<LinksProps, LinksData>({
 
 /* ---------- EPK pieces ---------- */
 
-const pressPhotosSchema = z.object({ heading });
+const pressPhotosSchema = z.object({
+  heading,
+  intro: z.string().trim().max(300).default(""),
+  layout: z.enum(["link", "photo"]).default("link"),
+  showCaptions: z.boolean().default(false),
+  /** "4:3" crops each photo to that shape in the grid (the download is the whole photo). */
+  ratio: z.enum(["natural", "4:3"]).default("natural"),
+  emptyText: z.string().trim().max(200).default(""),
+});
 type PressPhotosProps = z.infer<typeof pressPhotosSchema>;
 
-/** Press photos to download, from the Artist profile: each with a download link. */
-export function PressPhotos({ heading, data }: PressPhotosProps & { data: ResolvedMedia[] }) {
-  if (data.length === 0) return null;
+/** A press photo's caption and credit, when it has either. */
+function PhotoCaption({ photo }: { photo: ResolvedMedia }) {
+  if (!photo.caption && !photo.credit) return null;
   return (
-    <section className="c-press-photos" aria-label={heading ? undefined : "Press photos"}>
+    <figcaption className="c-press-photos__caption">
+      {photo.caption}
+      {photo.caption && photo.credit ? " " : null}
+      {photo.credit ? <span className="c-press-photos__credit">{`Photo: ${photo.credit}`}</span> : null}
+    </figcaption>
+  );
+}
+
+/**
+ * Press photos to download, from the Artist profile, at the largest size
+ * the media library keeps: each with a download link under it, or (layout "photo") the photo
+ * itself as the link. Captions and credits come from the media library.
+ */
+export function PressPhotos({ heading, intro, layout, showCaptions, ratio, emptyText, data }: PressPhotosProps & { data: ResolvedMedia[] }) {
+  if (data.length === 0 && !emptyText) return null;
+  return (
+    <section className={ratio === "4:3" ? "c-press-photos c-press-photos--crop" : "c-press-photos"} aria-label={heading ? undefined : "Press photos"}>
       {heading ? <h2 className="c-press-photos__heading">{heading}</h2> : null}
-      <ul className="c-press-photos__items">
-        {data.map((photo, i) => (
-          <li key={photo.id} className="c-press-photos__item">
-            <Img image={photo} sizes="(min-width: 40rem) 20rem, 100vw" />
-            <a href={photo.src} download className="c-press-photos__download">
-              {`Download photo ${i + 1}`}
-              <span className="bc-visually-hidden">{`: ${photo.alt || photo.title}`}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
+      {data.length === 0 ? (
+        <p className="c-press-photos__empty">{emptyText}</p>
+      ) : (
+        <>
+          {intro ? <p className="c-press-photos__intro">{intro}</p> : null}
+          <ul className="c-press-photos__items">
+            {data.map((photo, i) => {
+              // The largest copy the library keeps: an image's uploaded original is never served.
+              const download = photo.src;
+              // The link's name is the photo's: what it shows, or its title when marked decorative.
+              const image = { ...photo, alt: photo.alt || photo.title };
+              return (
+                <li key={photo.id} className="c-press-photos__item">
+                  <figure className="c-press-photos__figure">
+                    {layout === "photo" ? (
+                      <a href={download} download className="c-press-photos__photo-link">
+                        <Img image={image} sizes="(min-width: 40rem) 20rem, 100vw" />
+                        <span className="bc-visually-hidden"> (download)</span>
+                      </a>
+                    ) : (
+                      <Img image={photo} sizes="(min-width: 40rem) 20rem, 100vw" />
+                    )}
+                    {showCaptions ? <PhotoCaption photo={photo} /> : null}
+                  </figure>
+                  {layout === "link" ? (
+                    <a href={download} download className="c-press-photos__download">
+                      {`Download photo ${i + 1}`}
+                      <span className="bc-visually-hidden">{`: ${photo.alt || photo.title}`}</span>
+                    </a>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
     </section>
   );
 }
@@ -487,19 +537,49 @@ export function PressPhotos({ heading, data }: PressPhotosProps & { data: Resolv
 export const pressPhotosComponent = defineComponent<PressPhotosProps, ResolvedMedia[]>({
   type: "press-photos",
   name: "Press photos",
-  description: "The press photos from the Artist profile, each with a download link. For EPK pages.",
+  description: "The press photos from the Artist profile, each downloading at full size. For EPK and press kit pages.",
   schema: pressPhotosSchema,
-  defaults: { heading: "Press photos" },
-  fields: [headingField],
+  defaults: { heading: "Press photos", intro: "", layout: "link", showCaptions: false, ratio: "natural", emptyText: "" },
+  fields: [
+    headingField,
+    { name: "intro", label: "Introduction", kind: "textarea", hint: "Optional. Shown above the photos, such as Please credit the photographer." },
+    {
+      name: "layout",
+      label: "Downloading",
+      kind: "select",
+      options: [
+        { value: "link", label: "A download link under each photo" },
+        { value: "photo", label: "Click a photo to download it" },
+      ],
+    },
+    { name: "showCaptions", label: "Show captions and credits", kind: "checkbox", hint: "From each photo's details in the media library." },
+    {
+      name: "ratio",
+      label: "Photo shape",
+      kind: "select",
+      options: [
+        { value: "natural", label: "As taken" },
+        { value: "4:3", label: "Cropped to 4:3 in the grid" },
+      ],
+    },
+    { name: "emptyText", label: "When there are none", kind: "text", hint: "Optional, such as Press material coming soon. Leave empty to show nothing." },
+  ],
   async load(_, context) {
     const profile = await liveArtistProfile(context.db, context.artistId);
     return profile ? imagesOf(context, profile.pressPhotos) : [];
   },
   classNames: [
     { selector: ".c-press-photos", description: "Press photos: the whole set" },
+    { selector: ".c-press-photos--crop", description: "Press photos: the set, with each photo cropped to 4:3" },
     { selector: ".c-press-photos__heading", description: "Press photos: its heading" },
+    { selector: ".c-press-photos__intro", description: "Press photos: the introduction above the photos" },
+    { selector: ".c-press-photos__empty", description: "Press photos: the words shown when there are none" },
     { selector: ".c-press-photos__items", description: "Press photos: the photos" },
     { selector: ".c-press-photos__item", description: "Press photos: one photo and its download link" },
+    { selector: ".c-press-photos__figure", description: "Press photos: a photo with its caption" },
+    { selector: ".c-press-photos__photo-link", description: "Press photos: a photo that downloads when clicked" },
+    { selector: ".c-press-photos__caption", description: "Press photos: a photo's caption and credit" },
+    { selector: ".c-press-photos__credit", description: "Press photos: who to credit for a photo" },
     { selector: ".c-press-photos__download", description: "Press photos: a download link" },
   ],
   css: `.c-press-photos {
@@ -507,7 +587,8 @@ export const pressPhotosComponent = defineComponent<PressPhotosProps, ResolvedMe
   margin: var(--bc-space-4) auto;
   padding-inline: var(--bc-space-3);
 }
-.c-press-photos__heading {
+.c-press-photos__heading,
+.c-press-photos__intro {
   margin-block-end: var(--bc-space-3);
 }
 .c-press-photos__items {
@@ -517,16 +598,121 @@ export const pressPhotosComponent = defineComponent<PressPhotosProps, ResolvedMe
   padding: 0;
   list-style: none;
 }
+.c-press-photos__figure {
+  margin: 0;
+}
 .c-press-photos__item img {
   display: block;
   width: 100%;
   height: auto;
+}
+.c-press-photos--crop .c-press-photos__item img {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+.c-press-photos__photo-link {
+  display: block;
+}
+.c-press-photos__photo-link:hover img,
+.c-press-photos__photo-link:focus-visible img {
+  opacity: 0.85;
+}
+.c-press-photos__caption {
+  padding-block-start: var(--bc-space-1);
+}
+.c-press-photos__credit {
+  display: block;
+  color: var(--bc-color-muted-text);
 }
 .c-press-photos__download {
   display: inline-block;
   padding-block: var(--bc-space-1);
 }`,
   render: PressPhotos,
+});
+
+/* ---------- Downloads ---------- */
+
+/** How many files one Downloads box offers. */
+const DOWNLOAD_SLOTS = [1, 2, 3] as const;
+const fileId = z.union([z.uuid(), z.literal("")]).default("");
+const label = z.string().trim().max(100).default("");
+const downloadsSchema = z.object({ heading, file1: fileId, label1: label, file2: fileId, label2: label, file3: fileId, label3: label });
+type DownloadsProps = z.infer<typeof downloadsSchema>;
+type Download = { href: string; label: string };
+
+/** Files from the media library to download, such as a logo pack or a one-sheet; shows nothing when none is set. */
+export function Downloads({ heading, data }: DownloadsProps & { data: Download[] }) {
+  if (data.length === 0) return null;
+  // Rendered on the server only, so a fresh id keeps two boxes on one Page apart.
+  const headingId = `c-downloads-${randomUUID().slice(0, 8)}`;
+  return (
+    <section className="c-downloads" aria-labelledby={heading ? headingId : undefined} aria-label={heading ? undefined : "Downloads"}>
+      {heading ? (
+        <h2 id={headingId} className="c-downloads__heading">
+          {heading}
+        </h2>
+      ) : null}
+      <ul className="c-downloads__items">
+        {data.map((file, i) => (
+          <li key={i} className="c-downloads__item">
+            <a href={file.href} download className="bc-button c-downloads__link">
+              {file.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export const downloadsComponent = defineComponent<DownloadsProps, Download[]>({
+  type: "downloads",
+  name: "Downloads",
+  description: "Up to three files from the media library to download, such as a logo pack or a press one-sheet. For press kit pages.",
+  schema: downloadsSchema,
+  defaults: { heading: "Downloads", file1: "", label1: "", file2: "", label2: "", file3: "", label3: "" },
+  fields: [
+    headingField,
+    ...DOWNLOAD_SLOTS.flatMap((n) => [
+      { name: `file${n}`, label: `File ${n}`, kind: "media", accept: "file", hint: n === 1 ? "A PDF or .zip from the media library. Files left empty don't show." : undefined } as const,
+      { name: `label${n}`, label: `File ${n} link text`, kind: "text", hint: n === 1 ? "Such as Download logo pack. Leave empty for Download and the file's title." : undefined } as const,
+    ]),
+  ],
+  async load(props, context) {
+    const chosen = DOWNLOAD_SLOTS.map((n) => ({ id: props[`file${n}`], label: props[`label${n}`] })).filter((slot) => slot.id);
+    const found = await loadArtistMedia(context.db, context.artistId, chosen.map((slot) => slot.id));
+    return chosen.flatMap((slot) => {
+      const file = found.get(slot.id);
+      return file?.kind === "file" ? [{ href: mediaUrl(file.id, "original"), label: slot.label || `Download ${file.title}` }] : [];
+    });
+  },
+  classNames: [
+    { selector: ".c-downloads", description: "Downloads: the whole box" },
+    { selector: ".c-downloads__heading", description: "Downloads: its heading" },
+    { selector: ".c-downloads__items", description: "Downloads: the list of files" },
+    { selector: ".c-downloads__item", description: "Downloads: one file" },
+    { selector: ".c-downloads__link", description: "Downloads: a file's download button" },
+  ],
+  css: `.c-downloads {
+  max-width: var(--bc-content-width);
+  margin: var(--bc-space-4) auto;
+  padding-inline: var(--bc-space-3);
+}
+.c-downloads__heading {
+  margin-block-end: var(--bc-space-3);
+}
+.c-downloads__items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bc-space-2);
+  padding: 0;
+  list-style: none;
+}
+.c-downloads__link {
+  min-height: 44px;
+}`,
+  render: Downloads,
 });
 
 const techRiderSchema = z.object({ label: z.string().trim().max(200) });

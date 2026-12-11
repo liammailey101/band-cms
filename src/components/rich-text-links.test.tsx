@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { inlineRuns, isRichTextHref, readableText, refusedHrefs } from "./rich-text-links";
-import { RichTextBlocks, richTextBlocksSchema } from "./rich-text";
+import { RichText, RichTextBlocks, richTextBlocksSchema, richTextComponent, type RichTextProps } from "./rich-text";
 
 describe("links in rich text", () => {
   it("accepts web, mailto and Site addresses, and nothing else", () => {
@@ -35,5 +35,12 @@ describe("links in rich text", () => {
   it("still reads stored text from before links existed, showing a refused link as typed", () => {
     expect(richTextBlocksSchema.safeParse([{ type: "paragraph", text: "See note [1](note)" }]).success).toBe(true);
     expect(renderToStaticMarkup(<RichTextBlocks blocks={[{ type: "paragraph", text: "See note [1](note)" }]} />)).toBe("<p>See note [1](note)</p>");
+  });
+
+  it("sits in a reading-width column by default, or lines up with the Page's content width when asked", () => {
+    const blocks = [{ type: "paragraph" as const, text: "Hi" }];
+    const defaults = richTextComponent.schema.parse({ blocks }) as RichTextProps;
+    expect(renderToStaticMarkup(<RichText {...defaults} />)).toBe('<div class="c-rich-text"><p>Hi</p></div>');
+    expect(renderToStaticMarkup(<RichText blocks={blocks} width="content" />)).toBe('<div class="c-rich-text c-rich-text--content"><p>Hi</p></div>');
   });
 });

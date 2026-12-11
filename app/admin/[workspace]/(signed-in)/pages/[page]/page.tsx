@@ -449,6 +449,24 @@ export default async function PageBuilder({ params, searchParams }: Props) {
                 error={errorOn("seoDescription")}
                 hint="One or two sentences for search results."
               />
+              {page.detailOf ? null : (
+                <div className="grid gap-1">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="page-hide-from-search"
+                      name="hideFromSearch"
+                      className="size-4 accent-primary"
+                      defaultChecked={draft.hideFromSearch ?? false}
+                      aria-describedby="page-hide-from-search-hint"
+                    />
+                    <Label htmlFor="page-hide-from-search">Keep out of search engines</Label>
+                  </div>
+                  <p id="page-hide-from-search-hint" className="text-sm text-muted-foreground">
+                    Asks Google and others not to list this Page, such as a press kit or search results. Visitors can still open it.
+                  </p>
+                </div>
+              )}
               <Button type="submit" variant="secondary" className="justify-self-start">
                 Save settings
               </Button>

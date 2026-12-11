@@ -30,7 +30,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     title: page.seoTitle ?? page.title,
     description: page.seoDescription ?? undefined,
     // Previews are private: keep them out of search engines and away from referrers.
-    ...(isPreview ? { robots: { index: false, follow: false }, referrer: "no-referrer" as const } : {}),
+    ...(isPreview
+      ? { robots: { index: false, follow: false }, referrer: "no-referrer" as const }
+      : page.hideFromSearch
+        ? { robots: { index: false, follow: true } }
+        : {}),
   };
 }
 

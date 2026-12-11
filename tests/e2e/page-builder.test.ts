@@ -50,6 +50,20 @@ describe("building a Page", () => {
     expect(live.body).toContain(`<h1>On tour ${run}</h1>`);
   });
 
+  it("keeps a live Page out of search engines when its settings ask", async () => {
+    const home = await send(adminHost, "/midnight-mango", { cookie });
+    const sitePath = /href="(\/midnight-mango\/sites\/[0-9a-f-]{36})"/.exec(home.body)![1];
+    const builder = (await post(`${sitePath}/pages`, { title: `Press ${run}`, slug: `press-${run}` })).headers.location as string;
+    await post(`${builder}/publish`);
+    expect((await get(siteHost, `/press-${run}`)).body).not.toContain('name="robots"');
+
+    const settings = await send(adminHost, `${builder}?tab=page`, { cookie });
+    expect(settings.body).toContain("Keep out of search engines");
+    await post(`${builder}/settings`, { title: `Press ${run}`, slug: `press-${run}`, seoTitle: "", seoDescription: "", hideFromSearch: "on" });
+    await post(`${builder}/publish`);
+    expect((await get(siteHost, `/press-${run}`)).body).toMatch(/<meta name="robots" content="noindex, follow"/);
+  });
+
   it("nests Components in a section's columns and shows them on the live Page", async () => {
     const home = await send(adminHost, "/midnight-mango", { cookie });
     const sitePath = /href="(\/midnight-mango\/sites\/[0-9a-f-]{36})"/.exec(home.body)![1];

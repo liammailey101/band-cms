@@ -30,6 +30,7 @@ import {
   artistHeroComponent,
   artistLinksComponent,
   bookingContactComponent,
+  downloadsComponent,
   lineupGridComponent,
   pressPhotosComponent,
   pressQuotesComponent,
@@ -143,6 +144,7 @@ export const componentRegistry = new ComponentRegistry([
   pressQuotesComponent,
   artistLinksComponent,
   pressPhotosComponent,
+  downloadsComponent,
   techRiderComponent,
   bookingContactComponent,
 ]);
