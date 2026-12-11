@@ -11,9 +11,9 @@ export function siteDateParts(date: Date) {
   return { year: get("year"), month: get("month"), day: get("day") };
 }
 
-/** "10 December 2026". */
-export function formatSiteDate(date: Date) {
-  return new Intl.DateTimeFormat("en-GB", { timeZone: SITE_TIME_ZONE, day: "numeric", month: "long", year: "numeric" }).format(date);
+/** "10 December 2026", or with `short` "10 Dec 2026". */
+export function formatSiteDate(date: Date, style: "short" | "long" = "long") {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: SITE_TIME_ZONE, day: "numeric", month: style, year: "numeric" }).format(date);
 }
 
 /** "10 December 2026, 09:30". */

@@ -24,7 +24,7 @@ export async function loadPageData(
       const parsed = definition.schema.safeParse(placed.props);
       if (!parsed.success) return undefined;
       try {
-        return await definition.load(parsed.data, { ...context, componentId: placed.id ?? null });
+        return await definition.load(parsed.data, { ...context, componentId: placed.id ?? null, pageComponents: page.components });
       } catch (error) {
         log.error("component.load_failed", error, { type: placed.type, position });
         return LOAD_FAILED;

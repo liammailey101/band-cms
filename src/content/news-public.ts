@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { withoutTags, withTag } from "./filters";
 import type { Db } from "../db/client";
 import { newsPosts } from "../db/schema";
@@ -44,13 +44,18 @@ function asSitePost(row: { [K in keyof typeof columns]: unknown }): SiteNewsPost
   return row as SiteNewsPost;
 }
 
-/** One page of the Artist's live news, newest first, optionally only posts with `tag`; and how many there are in all. */
+/** One page of the Artist's live news, newest first, optionally only posts with `tag`, less any `leaveOutPost`; and how many there are in all. */
 export async function liveNews(
   db: Reader,
   artistId: string,
-  query: { now: Date; tag?: string; leaveOut?: readonly string[]; limit: number; offset?: number },
+  query: { now: Date; tag?: string; leaveOut?: readonly string[]; leaveOutPost?: string | null; limit: number; offset?: number },
 ) {
-  const where = and(live(artistId, query.now), withTag(newsPosts.tags, query.tag), withoutTags(newsPosts.tags, query.leaveOut ?? []));
+  const where = and(
+    live(artistId, query.now),
+    withTag(newsPosts.tags, query.tag),
+    withoutTags(newsPosts.tags, query.leaveOut ?? []),
+    query.leaveOutPost ? ne(newsPosts.id, query.leaveOutPost) : undefined,
+  );
   const [rows, [{ total }]] = await Promise.all([
     db
       .select(columns)
@@ -64,12 +69,13 @@ export async function liveNews(
   return { posts: rows.map(asSitePost), total };
 }
 
-/** The Artist's live post with this URL name, if any. */
-export async function liveNewsPost(db: Reader, artistId: string, slug: string, now: Date) {
+/** The Artist's live post with this URL name (at its address) or id (chosen in a Component's settings), if any. */
+export async function liveNewsPost(db: Reader, artistId: string, by: { slug: string } | { id: string }, now: Date) {
+  const which = "slug" in by ? eq(newsPosts.slug, by.slug) : eq(newsPosts.id, by.id);
   const [row] = await db
     .select(columns)
     .from(newsPosts)
-    .where(and(live(artistId, now), eq(newsPosts.slug, slug)));
+    .where(and(live(artistId, now), which));
   return row ? asSitePost(row) : null;
 }
 

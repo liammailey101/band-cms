@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { formatSiteDate, isoSiteDate } from "../content/dates";
-import { liveNews, type SiteNewsPost } from "../content/news-public";
+import { liveNews, liveNewsPost, type SiteNewsPost } from "../content/news-public";
 import { fillUrlPattern } from "../content/url-pattern";
 import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
@@ -8,6 +8,7 @@ import { defineComponent } from "./definition";
 import { resolveMedia, type ResolvedMedia } from "./media";
 import { leaveOutTagsField, leaveOutTagsSchema, leftOutTags, tagFilterField, tagFilterSchema } from "./list-filter";
 import { detailPatternFor } from "./detail-links";
+import { leadingColumns } from "./leading-columns";
 import { Pager, pageWindow, type PagedData } from "./paging";
 import { RichTextBlocks } from "./rich-text";
 
@@ -35,6 +36,27 @@ function linkTo(pattern: string | undefined, post: SiteNewsPost) {
   return pattern ? fillUrlPattern(pattern, { slug: post.slug, date: post.publishedAt }) : null;
 }
 
+/** A Hero banner's settings for featuring a News post (src/components/media-blocks.tsx), as a news strip reads them. */
+const heroFeatureSchema = z.object({ featureNews: z.literal(true), featuredPost: z.union([z.uuid(), z.literal("")]).default("") });
+
+/** The News post a Hero banner features: the one Editors picked (`featuredPost`) if it is live, else the newest. */
+export async function featuredNewsPost(context: ComponentContext, featuredPost: string): Promise<ListedPost | null> {
+  const post =
+    (featuredPost ? await liveNewsPost(context.db, context.artistId, { id: featuredPost }, context.now) : null) ??
+    (await liveNews(context.db, context.artistId, { now: context.now, limit: 1 })).posts[0];
+  return post ? (await listed([post], context))[0] : null;
+}
+
+/** The post the Page's first Hero banner set to feature one shows, so a news strip on the same Page can leave it out; null when none is. */
+async function postFeaturedOnPage(context: ComponentContext) {
+  for (const placed of context.pageComponents ?? []) {
+    if (placed.type !== "hero-banner") continue;
+    const settings = heroFeatureSchema.safeParse(placed.props);
+    if (settings.success) return featuredNewsPost(context, settings.data.featuredPost);
+  }
+  return null;
+}
+
 /** Posts ready to list: each with its address on this Site and its cover image, if it has them. */
 async function listed(posts: SiteNewsPost[], context: ComponentContext): Promise<ListedPost[]> {
   const covers = await loadArtistMedia(
@@ -58,12 +80,19 @@ async function listed(posts: SiteNewsPost[], context: ComponentContext): Promise
 }
 
 /** A post's date line: its date, then " · By" its author when it has one and `showAuthor` is on. Nothing when neither shows. */
-function PostByline({ block, publishedAt, author, showDate = true, showAuthor }: { block: string; publishedAt: Date; author: string; showDate?: boolean; showAuthor: boolean }) {
+function PostByline({ block, publishedAt, author, showDate = true, showAuthor, dateStyle = "long" }: {
+  block: string;
+  publishedAt: Date;
+  author: string;
+  showDate?: boolean;
+  showAuthor: boolean;
+  dateStyle?: "short" | "long";
+}) {
   const byline = showAuthor && author ? `By ${author}` : "";
   if (!showDate && !byline) return null;
   return (
     <p className={`${block}__date`}>
-      {showDate ? <time dateTime={isoSiteDate(publishedAt)}>{formatSiteDate(publishedAt)}</time> : null}
+      {showDate ? <time dateTime={isoSiteDate(publishedAt)}>{formatSiteDate(publishedAt, dateStyle)}</time> : null}
       {showDate && byline ? " · " : null}
       {byline ? <span className={`${block}__author`}>{byline}</span> : null}
     </p>
@@ -73,36 +102,54 @@ function PostByline({ block, publishedAt, author, showDate = true, showAuthor }:
 /**
  * One post in a list. `block` is the list Component's class name, so each
  * keeps to its own class names. The cover is decorative here: the linked
- * title beside it says what the post is.
+ * title beside it says what the post is. As a `box` (the latest news strip's
+ * boxes layout) it reads date, title, cover, summary, with a short date;
+ * otherwise cover, title, date, summary.
  */
-function ListedPostItem({ post, block, headingLevel, showSummary, showCover, showAuthor }: {
+function ListedPostItem({ post, block, headingLevel, showSummary, showCover, showAuthor, box = false, className }: {
   post: ListedPost;
   block: string;
   headingLevel: 2 | 3;
   showSummary: boolean;
   showCover: boolean;
   showAuthor: boolean;
+  box?: boolean;
+  className?: string;
 }) {
   const Heading = `h${headingLevel}` as const;
+  const cover =
+    showCover && post.cover ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        className={`${block}__cover`}
+        src={post.cover.src}
+        srcSet={post.cover.srcSet}
+        sizes="(min-width: 40rem) 20rem, 100vw"
+        alt=""
+        width={post.cover.width ?? undefined}
+        height={post.cover.height ?? undefined}
+        loading="lazy"
+        decoding="async"
+      />
+    ) : null;
+  const title = <Heading className={`${block}__title`}>{post.href ? <a href={post.href}>{post.title}</a> : post.title}</Heading>;
+  const byline = <PostByline block={block} publishedAt={post.publishedAt} author={post.author} showAuthor={showAuthor} dateStyle={box ? "short" : "long"} />;
   return (
-    <li className={`${block}__item`}>
+    <li className={className ? `${block}__item ${className}` : `${block}__item`}>
       <article>
-        {showCover && post.cover ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            className={`${block}__cover`}
-            src={post.cover.src}
-            srcSet={post.cover.srcSet}
-            sizes="(min-width: 40rem) 20rem, 100vw"
-            alt=""
-            width={post.cover.width ?? undefined}
-            height={post.cover.height ?? undefined}
-            loading="lazy"
-            decoding="async"
-          />
-        ) : null}
-        <Heading className={`${block}__title`}>{post.href ? <a href={post.href}>{post.title}</a> : post.title}</Heading>
-        <PostByline block={block} publishedAt={post.publishedAt} author={post.author} showAuthor={showAuthor} />
+        {box ? (
+          <>
+            {byline}
+            {title}
+            {cover}
+          </>
+        ) : (
+          <>
+            {cover}
+            {title}
+            {byline}
+          </>
+        )}
         {showSummary && post.summary ? <p className={`${block}__summary`}>{post.summary}</p> : null}
       </article>
     </li>
@@ -248,21 +295,68 @@ const newsLatestSchema = z.object({
   moreLabel: z.string().trim().max(60),
   // Off: a home page's strip of headlines rarely names authors (the old Undertones home page didn't).
   showAuthor: z.boolean().default(false),
+  layout: z.enum(["row", "boxes"]).default("row"),
+  leaveOutFeatured: z.boolean().default(false),
 });
 type NewsLatestProps = z.infer<typeof newsLatestSchema>;
-type NewsLatestData = { posts: ListedPost[] };
+/** `featured`: the post the Page's Hero banner leads with, when this strip leaves it out (it then shows first on phones only, where the banner leaves it off). */
+type NewsLatestData = { posts: ListedPost[]; featured: ListedPost | null };
 
-/** The latest news strip: the newest few posts, with a link to all the news. */
-export function NewsLatest({ heading, moreLink, moreLabel, showAuthor, data }: NewsLatestProps & { data: NewsLatestData }) {
-  if (data.posts.length === 0) return null;
+/** On phones the boxes layout shows this many boxes, the featured post counting as one; the rest show from tablet width. */
+const PHONE_BOXES = 3;
+
+/**
+ * The boxes layout: the featured post first on phones only, then the posts in
+ * the leading columns (src/components/leading-columns.ts). Phones show the
+ * first few boxes; tablets and wider show every column side by side.
+ */
+function NewsBoxes({ posts, featured, most, headingLevel, showAuthor }: {
+  posts: ListedPost[];
+  featured: ListedPost | null;
+  most: number;
+  headingLevel: 2 | 3;
+  showAuthor: boolean;
+}) {
+  const columns = leadingColumns(
+    posts.map((post) => ({ ...post, hasCover: post.cover !== null })),
+    3,
+    most,
+  );
+  // Boxes in reading order (the featured post first) past the phone's share are for wider screens only.
+  const firstPlace = featured ? 1 : 0;
+  const wideOnly = new Set(columns.flat().filter((_, i) => firstPlace + i >= PHONE_BOXES).map((post) => post.id));
+  const box = (post: ListedPost, extra?: string) => (
+    <ListedPostItem key={post.id} post={post} block="c-news-latest" headingLevel={headingLevel} showSummary showCover showAuthor={showAuthor} box className={extra} />
+  );
   return (
-    <section className="c-news-latest" aria-label={heading ? undefined : "Latest news"}>
+    <div className="c-news-latest__boxes">
+      {featured ? <ul className="c-news-latest__column c-news-latest__column--featured">{box(featured)}</ul> : null}
+      {columns.map((column) => (
+        <ul key={column[0].id} className="c-news-latest__column">
+          {column.map((post) => box(post, wideOnly.has(post.id) ? "c-news-latest__item--wide-only" : undefined))}
+        </ul>
+      ))}
+    </div>
+  );
+}
+
+/** The latest news strip: the newest few posts, in a row or as boxes, with a link to all the news. */
+export function NewsLatest({ heading, count, moreLink, moreLabel, showAuthor, layout, data }: NewsLatestProps & { data: NewsLatestData }) {
+  if (data.posts.length === 0 && !data.featured) return null;
+  const headingLevel = heading ? 3 : 2;
+  return (
+    <section className={`c-news-latest c-news-latest--${layout}`} aria-label={heading ? undefined : "Latest news"}>
       {heading ? <h2 className="c-news-latest__heading">{heading}</h2> : null}
-      <ul className="c-news-latest__items">
-        {data.posts.map((post) => (
-          <ListedPostItem key={post.id} post={post} block="c-news-latest" headingLevel={heading ? 3 : 2} showSummary={false} showCover showAuthor={showAuthor} />
-        ))}
-      </ul>
+      {layout === "boxes" ? (
+        <NewsBoxes posts={data.posts} featured={data.featured} most={count} headingLevel={headingLevel} showAuthor={showAuthor} />
+      ) : (
+        <ul className="c-news-latest__items">
+          {data.featured ? <ListedPostItem post={data.featured} block="c-news-latest" headingLevel={headingLevel} showSummary={false} showCover showAuthor={showAuthor} className="c-news-latest__item--featured" /> : null}
+          {data.posts.map((post) => (
+            <ListedPostItem key={post.id} post={post} block="c-news-latest" headingLevel={headingLevel} showSummary={false} showCover showAuthor={showAuthor} />
+          ))}
+        </ul>
+      )}
       {moreLink ? (
         <p className="c-news-latest__more">
           <a href={moreLink} className="bc-button">
@@ -277,26 +371,55 @@ export function NewsLatest({ heading, moreLink, moreLabel, showAuthor, data }: N
 export const newsLatestComponent = defineComponent<NewsLatestProps, NewsLatestData>({
   type: "news-latest",
   name: "Latest news strip",
-  description: "The newest few News posts, with a link to all the news.",
+  description: "The newest few News posts, in a row or as boxes, with a link to all the news.",
   schema: newsLatestSchema,
-  defaults: { heading: "Latest news", count: 3, tag: "", leaveOut: "", moreLink: "", moreLabel: "All news", showAuthor: false },
+  defaults: { heading: "Latest news", count: 3, tag: "", leaveOut: "", moreLink: "", moreLabel: "All news", showAuthor: false, layout: "row", leaveOutFeatured: false },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
-    { name: "count", label: "How many posts", kind: "number", hint: "From 1 to 12." },
+    { name: "count", label: "How many posts", kind: "number", hint: "From 1 to 12. Boxes show up to this many, as many as make even columns." },
+    {
+      name: "layout",
+      label: "Layout",
+      kind: "select",
+      options: [
+        { value: "row", label: "Row: cover, title and date" },
+        { value: "boxes", label: "Boxes: three columns, posts with covers in a column each, the rest stacked; three boxes on phones" },
+      ],
+    },
+    {
+      name: "leaveOutFeatured",
+      label: "Leave out the post a Hero banner on this Page leads with",
+      kind: "checkbox",
+      hint: "Phones, where the banner leaves it off, show it here first instead.",
+    },
     tagFilterField("posts"),
     leaveOutTagsField("posts"),
     { name: "moreLink", label: "Link to all news", kind: "text", hint: "Optional: the news Page's address, such as /news." },
     { name: "moreLabel", label: "Link text", kind: "text", hint: "Such as All news." },
     AUTHOR_FIELD,
   ],
-  async load({ count, tag, leaveOut }, context) {
-    const { posts } = await liveNews(context.db, context.artistId, { now: context.now, tag: tag || undefined, leaveOut: leftOutTags(leaveOut), limit: count });
-    return { posts: await listed(posts, context) };
+  async load({ count, tag, leaveOut, leaveOutFeatured }, context) {
+    const featured = leaveOutFeatured ? await postFeaturedOnPage(context) : null;
+    const { posts } = await liveNews(context.db, context.artistId, {
+      now: context.now,
+      tag: tag || undefined,
+      leaveOut: leftOutTags(leaveOut),
+      leaveOutPost: featured?.id,
+      limit: count,
+    });
+    return { posts: await listed(posts, context), featured };
   },
   classNames: [
     { selector: ".c-news-latest", description: "The whole strip" },
     { selector: ".c-news-latest__heading", description: "Its heading" },
-    { selector: ".c-news-latest__items", description: "The row of posts" },
+    { selector: ".c-news-latest--row, .c-news-latest--boxes", description: "Its layout setting" },
+    { selector: ".c-news-latest__items", description: "The row of posts (row layout)" },
+    { selector: ".c-news-latest__boxes", description: "The columns of boxes (boxes layout)" },
+    { selector: ".c-news-latest__column", description: "One column of boxes" },
+    { selector: ".c-news-latest__column--featured", description: "The featured post's box, shown on phones only" },
+    { selector: ".c-news-latest__item--featured", description: "The featured post in the row layout, shown on phones only" },
+    { selector: ".c-news-latest__item--wide-only", description: "A box past the first three, left off phones" },
+    { selector: ".c-news-latest__summary", description: "A post's summary (boxes layout)" },
     { selector: ".c-news-latest__item", description: "One post" },
     { selector: ".c-news-latest__cover", description: "A post's cover image" },
     { selector: ".c-news-latest__title", description: "A post's title, linking to it" },
@@ -331,6 +454,70 @@ export const newsLatestComponent = defineComponent<NewsLatestProps, NewsLatestDa
 }
 .c-news-latest__more {
   margin-block-start: var(--bc-space-3);
+}
+.c-news-latest__boxes {
+  display: grid;
+  gap: var(--bc-space-3);
+}
+.c-news-latest__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bc-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.c-news-latest--boxes .c-news-latest__item {
+  padding: var(--bc-space-2);
+  border: 1px solid color-mix(in srgb, var(--bc-color-text) 40%, transparent);
+  border-radius: var(--bc-radius);
+  background: var(--bc-color-surface);
+}
+.c-news-latest--boxes .c-news-latest__date {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.c-news-latest--boxes .c-news-latest__summary {
+  font-size: 0.875rem;
+}
+.c-news-latest--boxes .c-news-latest__title {
+  margin-block: var(--bc-space-1) var(--bc-space-2);
+}
+.c-news-latest--boxes .c-news-latest__cover {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: 14rem;
+  aspect-ratio: auto;
+  object-fit: contain;
+  object-position: left;
+  border-radius: 0;
+}
+.c-news-latest__summary {
+  margin-block-start: var(--bc-space-1);
+  color: var(--bc-color-muted-text);
+}
+@media (max-width: 47.99em) {
+  .c-news-latest__item--wide-only {
+    display: none;
+  }
+}
+@media (min-width: 48em) {
+  .c-news-latest__boxes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+  .c-news-latest__column {
+    align-self: stretch;
+  }
+  .c-news-latest__column .c-news-latest__item {
+    flex: 1;
+  }
+  .c-news-latest__column--featured,
+  .c-news-latest__item--featured {
+    display: none;
+  }
 }`,
   render: NewsLatest,
 });

@@ -236,7 +236,7 @@ describe("media Components", () => {
         fade
         showSocial
         media={media}
-        data={[{ label: "Instagram", url: "https://instagram.com/theundertones" }]}
+        data={{ links: [{ label: "Instagram", url: "https://instagram.com/theundertones" }], featured: null }}
       />,
     );
     expect(html).toContain('<section class="c-hero-banner c-hero-banner--photo c-hero-banner--fade">');

@@ -9,6 +9,7 @@ import type { SitePhotoGallery } from "../content/photo-galleries-public";
 import type { SiteVideoGallery } from "../content/video-galleries-public";
 import type { SiteSong } from "../content/songs-public";
 import type { ConsentChoice } from "../sites/consent";
+import type { PlacedComponent } from "../sites/load-page";
 import type { MediaLookup } from "./media";
 
 /** How one setting is edited in the Page builder. Each kind maps a form value to a prop and back. */
@@ -83,6 +84,8 @@ export type ComponentContext = {
    * belongs to when it is sent.
    */
   componentId?: string | null;
+  /** Every Component on the Page, so one can follow another's settings (a news strip leaving out the post the Hero banner leads with). */
+  pageComponents?: readonly PlacedComponent[];
 };
 
 /**

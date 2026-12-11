@@ -13,6 +13,7 @@ import { PageView } from "../components/page-view";
 import { mediaIdsOf } from "../components/registry";
 import { loadArtistMedia } from "../media/media";
 import { liveArtistProfile } from "../content/artist-profile";
+import { createNewsPost, publishNewsPost } from "../content/news";
 import { diskStorage } from "../media/storage";
 import { createPage, editablePage, openSiteFrame, publishPage, updateComponent } from "../page-builder/page-builder";
 import { resolveSitePath } from "../sites/resolve-path";
@@ -75,8 +76,15 @@ describe("building the Undertones Site's design", () => {
     // No announcement until an Editor writes one.
     expect(html).not.toContain("c-announcement-bar");
 
-    // The home Page: the band photo in its own shape with the VHS effect, under a main heading for screen readers.
+    // The home Page: the band photo in its own shape with the VHS effect, under a main heading for screen readers,
+    // leading with the latest News post, which the News boxes below leave out (but show first on phones).
+    for (const [title, day] of [["Older news", "2026-11-01T12:00:00Z"], ["Big news", "2026-12-01T12:00:00Z"]]) {
+      const post = await createNewsPost(db, owner, site.artistId, { title });
+      await publishNewsPost(db, owner, site.artistId, post.id, { goLiveAt: new Date(day), now });
+    }
     const home = await visit(site, "/");
+    expect(home).toContain('<h2 class="c-hero-banner__featured-title">Big news</h2>');
+    expect(home).toMatch(/<section class="c-news-latest c-news-latest--boxes"><h2 class="c-news-latest__heading">News<\/h2><div class="c-news-latest__boxes"><ul class="c-news-latest__column c-news-latest__column--featured">[\s\S]*Big news[\s\S]*Older news/);
     expect(home).toContain('<section class="c-hero-banner c-hero-banner--photo c-hero-banner--vhs c-hero-banner--fade" style="--c-hero-banner-fringe:url(#');
     expect(home).toContain('<h1 class="bc-visually-hidden">The Undertones</h1>');
     expect(home).toContain(`/_media/${first.images.homeHero}/`);

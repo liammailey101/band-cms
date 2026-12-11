@@ -65,16 +65,21 @@ export const UNDERTONES_FRAME: ComponentSpec[] = [
 ];
 
 /**
- * The home Page, top to bottom (#82; the sections under the hero follow in
- * #84): the band photo across the Page in its own shape, never cropped, with
- * the VHS effect, the social icons down its right edge and a fade into the
- * Page, under a main heading only screen readers read.
+ * The home Page, top to bottom (#82, #84): the band photo across the Page in
+ * its own shape, never cropped, with the VHS effect, the social icons down
+ * its right edge, a fade into the Page and the latest News post over its
+ * bottom, under a main heading only screen readers read; then the News boxes.
  */
 export function undertonesHome(images: { homeHero: string }): ComponentSpec[] {
   return [
     {
       type: "hero-banner",
-      props: { image: images.homeHero, heading: "The Undertones", headingLevel: "1", hideHeading: true, height: "photo", effect: "vhs", fade: true, showSocial: true },
+      props: { image: images.homeHero, heading: "The Undertones", headingLevel: "1", hideHeading: true, height: "photo", effect: "vhs", fade: true, showSocial: true, featureNews: true },
+    },
+    // Up to five boxes under a News heading, leaving out the post over the hero (shown first on phones instead); no All news link, as before.
+    {
+      type: "news-latest",
+      props: { heading: "News", count: 5, tag: "", leaveOut: "", moreLink: "", moreLabel: "", showAuthor: false, layout: "boxes", leaveOutFeatured: true },
     },
   ];
 }
