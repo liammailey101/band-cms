@@ -38,13 +38,13 @@ function linkTo(pattern: string | undefined, post: SiteNewsPost) {
 }
 
 /** A Hero banner's settings for featuring a News post (src/components/media-blocks.tsx), as a news strip reads them. */
-const heroFeatureSchema = z.object({ featureNews: z.literal(true), featuredPost: z.union([z.uuid(), z.literal("")]).default("") });
+const heroFeatureSchema = z.object({ featureNews: z.literal(true), featuredPost: z.union([z.uuid(), z.literal("")]).default(""), featuredLeaveOut: leaveOutTagsSchema });
 
 /** The News post a Hero banner features: the one Editors picked (`featuredPost`) if it is live, else the newest. */
-export async function featuredNewsPost(context: ComponentContext, featuredPost: string): Promise<ListedPost | null> {
+export async function featuredNewsPost(context: ComponentContext, featuredPost: string, leaveOut = ""): Promise<ListedPost | null> {
   const post =
     (featuredPost ? await liveNewsPost(context.db, context.artistId, { id: featuredPost }, context.now) : null) ??
-    (await liveNews(context.db, context.artistId, { now: context.now, limit: 1 })).posts[0];
+    (await liveNews(context.db, context.artistId, { now: context.now, leaveOut: leftOutTags(leaveOut), limit: 1 })).posts[0];
   return post ? (await listed([post], context))[0] : null;
 }
 
@@ -53,7 +53,7 @@ async function postFeaturedOnPage(context: ComponentContext) {
   for (const placed of context.pageComponents ?? []) {
     if (placed.type !== "hero-banner") continue;
     const settings = heroFeatureSchema.safeParse(placed.props);
-    if (settings.success) return featuredNewsPost(context, settings.data.featuredPost);
+    if (settings.success) return featuredNewsPost(context, settings.data.featuredPost, settings.data.featuredLeaveOut);
   }
   return null;
 }
@@ -534,16 +534,23 @@ function shownPost(context: ComponentContext) {
   return context.detail?.type === "news" ? context.detail.post : null;
 }
 
-const newsPostHeaderSchema = z.object({ showDate: z.boolean(), showTags: z.boolean(), showAuthor: z.boolean().default(true) });
+const newsPostHeaderSchema = z.object({
+  showDate: z.boolean(),
+  showTags: z.boolean(),
+  showAuthor: z.boolean().default(true),
+  bylineFirst: z.boolean().default(false),
+});
 type NewsPostHeaderProps = z.infer<typeof newsPostHeaderSchema>;
 
 /** The post's title as the Page's main heading, with its date, author and tags. */
-export function NewsPostHeader({ showDate, showTags, showAuthor, data }: NewsPostHeaderProps & { data: SiteNewsPost | null }) {
+export function NewsPostHeader({ showDate, showTags, showAuthor, bylineFirst, data }: NewsPostHeaderProps & { data: SiteNewsPost | null }) {
   if (!data) return null;
+  const byline = <PostByline block="c-news-post-header" publishedAt={data.publishedAt} author={data.author} showDate={showDate} showAuthor={showAuthor} />;
   return (
-    <header className="c-news-post-header">
+    <header className={`c-news-post-header${bylineFirst ? " c-news-post-header--byline-first" : ""}`}>
+      {bylineFirst ? byline : null}
       <h1>{data.title}</h1>
-      <PostByline block="c-news-post-header" publishedAt={data.publishedAt} author={data.author} showDate={showDate} showAuthor={showAuthor} />
+      {bylineFirst ? null : byline}
       {showTags && data.tags.length > 0 ? (
         <ul className="c-news-post-header__tags" aria-label="Tags">
           {data.tags.map((tag) => (
@@ -561,15 +568,17 @@ export const newsPostHeaderComponent = defineComponent<NewsPostHeaderProps, Site
   description: "The post's title, with its date, author and tags.",
   detailOf: "news",
   schema: newsPostHeaderSchema,
-  defaults: { showDate: true, showTags: true, showAuthor: true },
+  defaults: { showDate: true, showTags: true, showAuthor: true, bylineFirst: false },
   fields: [
     { name: "showDate", label: "Show the date", kind: "checkbox" },
     { ...AUTHOR_FIELD, label: "Show the author" },
+    { name: "bylineFirst", label: "Put the date and author above the title", kind: "checkbox" },
     { name: "showTags", label: "Show the tags", kind: "checkbox" },
   ],
   load: async (_, context) => shownPost(context),
   classNames: [
     { selector: ".c-news-post-header", description: "The title, date and tags together" },
+    { selector: ".c-news-post-header--byline-first", description: "With the date and author above the title" },
     { selector: ".c-news-post-header h1", description: "The post's title" },
     { selector: ".c-news-post-header__date", description: "Its date, and its author when shown" },
     { selector: ".c-news-post-header__author", description: "Its author (By and the name)" },

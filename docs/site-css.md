@@ -117,6 +117,13 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-hero-banner__featured-date` | Hero banner: the featured post's date |
 | `.c-hero-banner__featured-title` | Hero banner: the featured post's title, linking to it |
 | `.c-hero-banner__featured-summary` | Hero banner: the featured post's summary |
+| `.c-breadcrumbs` | Breadcrumbs: the whole bar, with the Back link |
+| `.c-breadcrumbs__trail` | Breadcrumbs: the list of links |
+| `.c-breadcrumbs__item` | Breadcrumbs: one step (a / comes before every step after the first) |
+| `.c-breadcrumbs__link` | Breadcrumbs: a link to Home or a Page above |
+| `.c-breadcrumbs__current` | Breadcrumbs: this Page or item |
+| `.c-breadcrumbs__back` | Breadcrumbs: the Back link |
+| `.c-back-link` | Back link: the paragraph holding it |
 | `.c-call-to-action` | Call to action: the whole block |
 | `.c-call-to-action--box, .c-call-to-action--none` | Call to action: in a box or plain |
 | `.c-call-to-action__inner` | Call to action: the box holding its heading, words and button |
@@ -282,6 +289,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-news-latest__item--wide-only` | Latest news strip: a box past the first three, left off phones |
 | `.c-news-latest__summary` | Latest news strip: a post's summary (boxes layout) |
 | `.c-news-post-header` | News post title (Detail layout): the title, date and tags together |
+| `.c-news-post-header--byline-first` | With the date and author above the title |
 | `.c-news-post-header h1` | News post title: the post's title |
 | `.c-news-post-header__date` | News post title: its date, and its author when shown |
 | `.c-news-post-header__author` | News post title: its author (By and the name) |

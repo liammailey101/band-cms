@@ -8,6 +8,7 @@ import type { MediaLookup } from "./media";
 import { linkTarget } from "./site-links";
 import { artistLinks, SocialIconList } from "./site-chrome";
 import { featuredNewsPost, type ListedPost } from "./news";
+import { leaveOutTagsField, leaveOutTagsSchema } from "./list-filter";
 import { formatSiteDate, isoSiteDate } from "../content/dates";
 
 /** General media Components: hero banner, button and embedded player. */
@@ -34,6 +35,7 @@ const heroSchema = z.object({
   showSocial: z.boolean().default(false),
   featureNews: z.boolean().default(false),
   featuredPost: z.union([z.uuid(), z.literal("")]).default(""),
+  featuredLeaveOut: leaveOutTagsSchema,
 });
 type HeroProps = z.infer<typeof heroSchema>;
 /** The Artist's social links, when the banner shows them; and the News post it leads with, when it does. */
@@ -183,7 +185,7 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
   name: "Hero banner",
   description: "A big picture across the Page, with a heading, a line of text and a button over it; can keep the picture's own shape, add a VHS effect, fade into the Page and show social icons.",
   schema: heroSchema,
-  defaults: { image: "", heading: "", headingLevel: "1", hideHeading: false, text: "", buttonLabel: "", buttonLink: "", height: "medium", effect: "none", fade: false, showSocial: false, featureNews: false, featuredPost: "" },
+  defaults: { image: "", heading: "", headingLevel: "1", hideHeading: false, text: "", buttonLabel: "", buttonLink: "", height: "medium", effect: "none", fade: false, showSocial: false, featureNews: false, featuredPost: "", featuredLeaveOut: "" },
   fields: [
     { name: "image", label: "Image", kind: "media", accept: "image", hint: "Its alt text comes from the media library." },
     { name: "heading", label: "Heading", kind: "text" },
@@ -231,10 +233,11 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
       hint: "Its date, title and summary, on tablets and wider. Set a news strip on this Page to leave it out, and phones show it there first.",
     },
     { name: "featuredPost", label: "News post to featured with", kind: "content", contentType: "news", emptyLabel: "The latest News post" },
+    { ...leaveOutTagsField("posts"), name: "featuredLeaveOut", label: "When featuring the latest, leave out posts tagged" },
   ],
-  load: async ({ showSocial, featureNews, featuredPost }, context) => ({
+  load: async ({ showSocial, featureNews, featuredPost, featuredLeaveOut }, context) => ({
     links: showSocial ? await artistLinks(context, "social") : [],
-    featured: featureNews ? await featuredNewsPost(context, featuredPost) : null,
+    featured: featureNews ? await featuredNewsPost(context, featuredPost, featuredLeaveOut) : null,
   }),
   classNames: [
     { selector: ".c-hero-banner", description: "Hero banner: the whole banner" },

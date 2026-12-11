@@ -74,12 +74,12 @@ export function undertonesHome(images: { homeHero: string }): ComponentSpec[] {
   return [
     {
       type: "hero-banner",
-      props: { image: images.homeHero, heading: "The Undertones", headingLevel: "1", hideHeading: true, height: "photo", effect: "vhs", fade: true, showSocial: true, featureNews: true },
+      props: { image: images.homeHero, heading: "The Undertones", headingLevel: "1", hideHeading: true, height: "photo", effect: "vhs", fade: true, showSocial: true, featureNews: true, featuredLeaveOut: "live review, club" },
     },
     // Up to five boxes under a News heading, leaving out the post over the hero (shown first on phones instead); no All news link, as before.
     {
       type: "news-latest",
-      props: { heading: "News", count: 5, tag: "", leaveOut: "", moreLink: "", moreLabel: "", showAuthor: false, layout: "boxes", leaveOutFeatured: true },
+      props: { heading: "News", count: 5, tag: "", leaveOut: "live review, club", moreLink: "", moreLabel: "", showAuthor: false, layout: "boxes", leaveOutFeatured: true },
     },
     // Upcoming shows one line each, 20 a page at /?page=N#next-shows with the count above, then a link to every date, as before.
     {
@@ -118,6 +118,85 @@ export function undertonesHome(images: { homeHero: string }): ComponentSpec[] {
       },
     },
   ];
+}
+
+/** An inner Page the build makes at its old address. */
+export type PageSpec = { path: string; title: string; components: ComponentSpec[] };
+/** A Detail layout the build makes: for one Content type (and tag), at its old URL pattern. */
+export type LayoutSpec = { contentType: "news" | "gig" | "release" | "photo-gallery" | "video-gallery" | "song"; tag?: string; pattern: string; title: string; components: ComponentSpec[] };
+
+/** An inner Page's banner: the old banner photo washed in the section's colour, with the section's name. */
+const banner = (image: string, heading: string, headingLevel: "1" | "2" = "1"): ComponentSpec => ({
+  type: "hero-banner",
+  props: { image, heading, headingLevel, height: "short" },
+});
+const BREADCRUMBS: ComponentSpec = { type: "breadcrumbs", props: { homeLabel: "Home", showBack: true } };
+const BACK: ComponentSpec = { type: "back-link", props: { label: "Back" } };
+
+/** Tour dates (#88): every upcoming show, then past shows 20 a page and live reviews 10 a page, each paged in place as before. */
+function tourDates(images: { banner: string }): PageSpec {
+  return {
+    path: "/tour-dates",
+    title: "Tour dates",
+    components: [
+      banner(images.banner, "Tour dates"),
+      BREADCRUMBS,
+      {
+        type: "gig-upcoming",
+        props: { heading: "Upcoming shows", limit: 200, showSupport: false, layout: "line", emptyText: "No upcoming shows at the moment — check back soon." },
+      },
+      {
+        type: "gig-archive",
+        props: {
+          heading: "Past shows",
+          pageSize: 20,
+          showFilters: false,
+          pageParam: "page",
+          anchor: "past-shows",
+          layout: "line",
+          pagerAt: "above",
+          showSummary: true,
+          noun: "shows",
+          hideWhenEmpty: true,
+        },
+      },
+      {
+        type: "news-list",
+        props: {
+          heading: "Live reviews",
+          pageSize: 10,
+          tag: "live review",
+          layout: "cards",
+          showAuthor: true,
+          pageParam: "reviews",
+          anchor: "live-reviews",
+          showSummary: true,
+          noun: "articles",
+          hideWhenEmpty: true,
+        },
+      },
+    ],
+  };
+}
+
+/** The inner Pages the build makes, in build order. */
+export function undertonesPages(images: { banner: string }): PageSpec[] {
+  return [tourDates(images)];
+}
+
+/** An article (news post, live review, club article): byline above the title, the cover, the words, then Back. */
+const article = (images: { banner: string }, section: string): ComponentSpec[] => [
+  banner(images.banner, section, "2"),
+  BREADCRUMBS,
+  { type: "news-post-header", props: { showDate: true, showTags: false, showAuthor: true, bylineFirst: true } },
+  { type: "news-post-cover", props: { width: "content" } },
+  { type: "news-post-body", props: { showSummary: false } },
+  BACK,
+];
+
+/** The Detail layouts the build makes, in build order. */
+export function undertonesLayouts(images: { banner: string }): LayoutSpec[] {
+  return [{ contentType: "news", tag: "live review", pattern: "/tour-dates/reviews/{slug}", title: "Live review", components: article(images, "Tour dates") }];
 }
 
 /**

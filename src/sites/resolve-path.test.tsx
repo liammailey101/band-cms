@@ -144,6 +144,33 @@ describe("news on Sites", () => {
     expect((await visit(tour, "/news")).html).not.toContain("c-news-list");
   });
 
+  it("shows breadcrumbs from Home through the Pages above, and a Back link to the nearest one, as the old Undertones pages did", async () => {
+    const { owner, artist, main } = await givenArtistWithTwoSites();
+    await publishPost(owner, artist.id, "Live at the Ulster Hall", day(1), "live review");
+    const section = await createPage(db, owner, main.id, { title: "Tour dates", slug: "tour-dates" });
+    await addComponent(db, owner, section.id, "breadcrumbs");
+    await publishPage(db, owner, section.id);
+    const layout = await createDetailLayout(db, owner, main.id, "news", { tag: "live review" });
+    await updatePageSettings(db, owner, layout.id, { title: "Live review", slug: "tour-dates/reviews/{slug}", seoTitle: "", seoDescription: "" });
+    await addComponent(db, owner, layout.id, "breadcrumbs");
+    await addComponent(db, owner, layout.id, "back-link");
+    await publishPage(db, owner, layout.id);
+
+    const review = (await visit(main, "/tour-dates/reviews/live-at-the-ulster-hall")).html;
+    expect(review).toContain(
+      '<nav class="c-breadcrumbs" aria-label="Breadcrumb"><ol class="c-breadcrumbs__trail">' +
+        '<li class="c-breadcrumbs__item"><a class="c-breadcrumbs__link" href="/">Home</a></li>' +
+        '<li class="c-breadcrumbs__item"><a class="c-breadcrumbs__link" href="/tour-dates">Tour dates</a></li>' +
+        '<li class="c-breadcrumbs__item"><span class="c-breadcrumbs__current" aria-current="page">Live at the Ulster Hall</span></li></ol>' +
+        '<a class="c-breadcrumbs__back" href="/tour-dates"><span aria-hidden="true">← </span>Back</a></nav>',
+    );
+    expect(review).toContain('<p class="c-back-link"><a href="/tour-dates"><span aria-hidden="true">← </span>Back</a></p>');
+
+    const top = (await visit(main, "/tour-dates")).html;
+    expect(top).toContain('<li class="c-breadcrumbs__item"><span class="c-breadcrumbs__current" aria-current="page">Tour dates</span></li></ol></nav>');
+    expect(top).not.toContain("c-breadcrumbs__back");
+  });
+
   it("filters a list to one tag", async () => {
     const { owner, artist, main } = await givenArtistWithTwoSites();
     await publishPost(owner, artist.id, "Tour dates", day(1), "Tour");
