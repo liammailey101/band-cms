@@ -485,7 +485,7 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 :is(.c-news-latest, .c-news-list, .c-gig-upcoming, .c-gig-archive, .c-gig-on-this-day, .c-video-picks, .c-call-to-action) + :is(.c-news-latest, .c-news-list, .c-gig-upcoming, .c-gig-archive, .c-gig-on-this-day, .c-video-picks, .c-call-to-action) {
   border-top: 1px solid color-mix(in srgb, var(--bc-color-text) 15%, transparent);
 }
-.c-hero-banner + * { padding-top: 72px; }
+.c-hero-banner + :not(.c-breadcrumbs) { padding-top: 72px; }
 .c-breadcrumbs + * { padding-top: 32px; }
 /* List headings as the Section heading above */
 .c-news-list__heading,
@@ -578,7 +578,7 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 }
 .c-news-post-header h1 { margin: 24px 0; font-size: 30px; letter-spacing: 0.025em; }
 @media (min-width: 48em) { .c-news-post-header h1 { font-size: 36px; } }
-.c-back-link { margin: 40px auto 48px; }
+.c-back-link { max-width: calc(var(--bc-content-width) - 48px); margin: 40px auto 48px; padding-inline: 0; }
 .c-back-link { padding-top: 24px; border-top: 2px solid color-mix(in srgb, var(--bc-color-text) 40%, transparent); }
 
 /* On this day */
