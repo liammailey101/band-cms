@@ -28,6 +28,11 @@ export function mediaUrl(id: string, file: string) {
   return `/_media/${id}/${file}`;
 }
 
+/** Where a Site serves the poster still of a YouTube video it shows (src/sites/video-thumbnail-route.ts). */
+export function videoThumbnailUrl(youtubeId: string) {
+  return `/_video-thumbnail/${youtubeId}`;
+}
+
 export function resolveMedia(item: {
   id: string;
   kind: MediaKind;

@@ -145,4 +145,42 @@ describe("video galleries on Sites", () => {
     expect((await visit(site, "/hand-set")).html).toMatch(/Promos[\s\S]*Live/);
     expect((await visit(site, "/newest")).html).toMatch(/Live[\s\S]*Promos/);
   });
+
+  it("show picked videos from any gallery as posters, else the newest, loading nothing from YouTube or Vimeo", async () => {
+    const { owner, artist, site } = await givenArtistSite();
+    await publishGalleryWith(owner, artist.id, {
+      title: "Promos",
+      date: "1978-09-01",
+      videos: [
+        { source: "youtube", ref: "aaaaaaaaaaa", title: "Teenage Kicks", description: "The first single.", date: "1978-09-22", captions: "" },
+        { source: "youtube", ref: "bbbbbbbbbbb", title: "Jimmy Jimmy", description: "", captions: "" },
+      ],
+    });
+    await publishGalleryWith(owner, artist.id, {
+      title: "Live",
+      date: "1983-01-01",
+      videos: [{ source: "vimeo", ref: "76979871", title: "Live in Derry", description: "", captions: "" }],
+    });
+    const settings = { heading: "Videos", count: "3", showDates: "on", showDescriptions: "on", moreLink: "/videos", moreLabel: "All videos" };
+    await givenPageWith(owner, site.id, "newest", "video-picks", { ...settings, picks: "" });
+    await givenPageWith(owner, site.id, "picked", "video-picks", { ...settings, picks: "https://youtu.be/bbbbbbbbbbb\nhttps://vimeo.com/76979871" });
+
+    const newest = (await visit(site, "/newest")).html;
+    expect(newest).toMatch(/Live in Derry[\s\S]*Teenage Kicks[\s\S]*Jimmy Jimmy/);
+    expect(newest).toContain('<a class="c-video-picks__more" href="/videos">All videos<span aria-hidden="true"> →</span></a>');
+    expect(newest).toContain(
+      '<a class="c-video-picks__poster" href="https://www.youtube.com/watch?v=aaaaaaaaaaa" data-video="1"><img class="c-video-picks__image" src="/_video-thumbnail/aaaaaaaaaaa" alt=""',
+    );
+    expect(newest).toContain('<span class="bc-visually-hidden">Play Teenage Kicks (YouTube video)</span>');
+    expect(newest).toContain('<h3 class="c-video-picks__title">Teenage Kicks</h3><p class="c-video-picks__date"><time dateTime="1978-09-22">22 September 1978</time></p><p class="c-video-picks__description">The first single.</p>');
+    // A Vimeo video has no poster still: its poster is a plain box with the play mark.
+    expect(newest).toContain('<a class="c-video-picks__poster" href="https://vimeo.com/76979871" data-video="0"><span class="c-video-picks__play"');
+    // Nothing loads from YouTube or Vimeo until the visitor plays a video.
+    expect(newest).not.toContain("youtube-nocookie.com");
+    expect(newest).not.toContain("<iframe");
+
+    const picked = (await visit(site, "/picked")).html;
+    expect(picked).toMatch(/Jimmy Jimmy[\s\S]*Live in Derry/);
+    expect(picked).not.toContain("Teenage Kicks");
+  });
 });

@@ -54,6 +54,7 @@ let enquiryPath = "";
 let importPath = "";
 let importedPath = "";
 let enquiryPageUrl = "";
+let videoPicksPageUrl = "";
 const templateSubdomain = (template: string) => `a11y-${template}-${Date.now().toString(36)}`.slice(0, 63);
 const templateSites = { "photo-hero": templateSubdomain("photo-hero"), "release-spotlight": templateSubdomain("release-spotlight"), "dark-stage": templateSubdomain("dark-stage") };
 
@@ -344,6 +345,21 @@ beforeAll(async () => {
   });
   await send(adminHost, `${enquiryBuilder}/publish`, { method: "POST", cookie: ownerCookie });
   enquiryPageUrl = `${baseUrl.protocol}//${undertonesHost}${port}/${enquirySlug}`;
+  // Picked videos on a published Page: a YouTube video in an older gallery of its own, so the Video gallery layout preview (the newest gallery) stays offline.
+  const pickedCreated = await send(adminHost, `/midnight-mango/artists/${undertonesId}/video-galleries/create`, { form: { title: "A11y picks", date: "1978-01-01" }, cookie: ownerCookie });
+  await send(adminHost, `${(pickedCreated.headers.location as string).split("?")[0]}/publish`, {
+    form: { title: "A11y picks", slug: `a11y-picks-${Date.now().toString(36)}`, date: "1978-01-01", description: "", cover: "", addLinks: "https://youtu.be/dQw4w9WgXcQ" },
+    cookie: ownerCookie,
+  });
+  const picksSlug = `a11y-picks-${Date.now().toString(36)}`;
+  const picksBuilder = (await send(adminHost, `/midnight-mango${sitePath}/pages`, { form: { title: "Videos", slug: picksSlug }, cookie: ownerCookie })).headers.location as string;
+  const picks = /#c-([0-9a-f-]{36})$/.exec((await send(adminHost, `${picksBuilder}/components`, { form: { type: "video-picks" }, cookie: ownerCookie })).headers.location as string)![1];
+  await send(adminHost, `${picksBuilder}/components/${picks}`, {
+    form: { heading: "Videos", picks: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", count: "3", showDates: "on", showDescriptions: "on", moreLink: "/videos", moreLabel: "All videos" },
+    cookie: ownerCookie,
+  });
+  await send(adminHost, `${picksBuilder}/publish`, { method: "POST", cookie: ownerCookie });
+  videoPicksPageUrl = `${baseUrl.protocol}//${undertonesHost}${port}/${picksSlug}`;
   const enquiryPage = (await send(undertonesHost, `/${enquirySlug}`)).body;
   const hiddenValue = (name: string) => new RegExp(`name="${name}" value="([^"]*)"`).exec(enquiryPage)![1];
   await new Promise((resolve) => setTimeout(resolve, 3100));
@@ -709,6 +725,31 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await page.keyboard.press("Escape");
     expect(await lightbox.evaluate((d) => (d as HTMLDialogElement).open)).toBe(false);
     expect(await page.evaluate(() => document.activeElement?.classList.contains("c-photo-gallery__open"))).toBe(true);
+    await page.close();
+  });
+
+  it("Site Page with Picked videos, whose pop-up asks for the cookie choice, closes by Escape and returns focus", async () => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, videoPicksPageUrl)).toEqual([]);
+    const poster = page.locator(".c-video-picks__poster").first();
+    const dialog = page.locator("dialog.c-video-picks__dialog");
+    // Clicked before hydration the link goes to YouTube itself; try until the dialog opens.
+    await expect
+      .poll(async () => {
+        if (!page.url().startsWith(videoPicksPageUrl)) await page.goto(videoPicksPageUrl);
+        await poster.click({ timeout: 2000 }).catch(() => {});
+        return dialog.evaluate((d) => (d as HTMLDialogElement).open).catch(() => false);
+      }, { timeout: 15000 })
+      .toBe(true);
+    // No cookie choice yet: the pop-up offers it instead of loading YouTube's player.
+    expect(await dialog.locator(".c-video-picks__consent").count()).toBe(1);
+    expect(await dialog.locator("iframe").count()).toBe(0);
+    const opened = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+    expect(opened.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Close video");
+    await page.keyboard.press("Escape");
+    expect(await dialog.evaluate((d) => (d as HTMLDialogElement).open)).toBe(false);
+    expect(await page.evaluate(() => document.activeElement?.classList.contains("c-video-picks__poster"))).toBe(true);
     await page.close();
   });
 

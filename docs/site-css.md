@@ -428,6 +428,25 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-video-gallery-header h1` | Video gallery title and date: the title |
 | `.c-video-gallery-header__meta` | Video gallery title and date: its date and video count |
 | `.c-video-gallery-header__description` | Video gallery title and date: the gallery's description |
+| `.c-video-picks` | Picked videos: the whole section |
+| `.c-video-picks__head` | Picked videos: the heading with the link to all videos |
+| `.c-video-picks__heading` | Picked videos: its heading |
+| `.c-video-picks__more` | Picked videos: the link to all videos |
+| `.c-video-picks__items` | Picked videos: the grid of videos |
+| `.c-video-picks__item` | Picked videos: one video, with its title, date and description |
+| `.c-video-picks__poster` | Picked videos: the 16:9 poster that plays the video |
+| `.c-video-picks__image` | Picked videos: the poster's still (YouTube videos) |
+| `.c-video-picks__play` | Picked videos: the round play mark on the poster |
+| `.c-video-picks__title` | Picked videos: a video's title |
+| `.c-video-picks__date` | Picked videos: a video's date |
+| `.c-video-picks__description` | Picked videos: a video's description |
+| `.c-video-picks__dialog` | Picked videos: the pop-up player |
+| `.c-video-picks__dialog-body` | Picked videos: the pop-up's player and Close button |
+| `.c-video-picks__frame` | Picked videos: the 16:9 box holding the player |
+| `.c-video-picks__player` | Picked videos: the YouTube or Vimeo player |
+| `.c-video-picks__close` | Picked videos: the pop-up's Close button |
+| `.c-video-picks__consent` | Picked videos: in place of the player until the visitor allows cookies |
+| `.c-video-picks__consent-button` | Picked videos: the button that allows cookies and shows the player |
 | `.c-song-list` | Song list: the whole list |
 | `.c-song-list__heading` | Song list: its heading |
 | `.c-song-list__items` | Song list: the list of Songs |
