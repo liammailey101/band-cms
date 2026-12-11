@@ -369,7 +369,7 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
   border-radius: 0;
   margin-block: var(--bc-space-2);
 }
-.c-news-list--rows .c-news-list__item > article {
+.c-news-list--rows .c-news-list__items > .c-news-list__item > article {
   display: flex;
   align-items: flex-start;
   gap: var(--bc-space-3);
