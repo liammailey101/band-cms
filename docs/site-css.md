@@ -110,6 +110,11 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-hero-banner__scanlines, .c-hero-banner__noise` | Hero banner VHS effect: the scanlines and the tape noise |
 | `.c-hero-banner__snow` | Hero banner VHS effect: the snow that clears as it tunes in |
 | `.c-hero-banner__tear` | Hero banner VHS effect: strips of the picture that tear sideways in a jolt (--1 to --6) |
+| `.c-hero-banner__lead-row` | Hero banner: the Page-width row holding the lead News post over the bottom of the picture (tablets and wider) |
+| `.c-hero-banner__lead` | Hero banner: the lead News post (two thirds of the row) |
+| `.c-hero-banner__lead-date` | Hero banner: the lead post's date |
+| `.c-hero-banner__lead-title` | Hero banner: the lead post's title, linking to it |
+| `.c-hero-banner__lead-summary` | Hero banner: the lead post's summary |
 | `.c-button` | Button: the paragraph holding it |
 | `.c-button--start, .c-button--center` | Button: where it sits |
 | `.c-button__link` | Button: the button itself |
@@ -253,13 +258,20 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-news-list__empty` | Paged news list: shown when there is no news |
 | `.c-news-latest` | Latest news strip: the whole strip |
 | `.c-news-latest__heading` | Latest news strip: its heading |
-| `.c-news-latest__items` | Latest news strip: the row of posts |
+| `.c-news-latest__items` | Latest news strip: the row of posts (row layout) |
 | `.c-news-latest__item` | Latest news strip: one post |
 | `.c-news-latest__cover` | Latest news strip: a post's cover image |
 | `.c-news-latest__title` | Latest news strip: a post's title, linking to it |
 | `.c-news-latest__date` | Latest news strip: a post's date, and its author when shown |
 | `.c-news-latest__author` | Latest news strip: a post's author (By and the name) |
 | `.c-news-latest__more` | Latest news strip: the link to all the news |
+| `.c-news-latest--row, .c-news-latest--boxes` | Latest news strip: its layout setting |
+| `.c-news-latest__boxes` | Latest news strip: the columns of boxes (boxes layout) |
+| `.c-news-latest__column` | Latest news strip: one column of boxes |
+| `.c-news-latest__column--lead` | Latest news strip: the lead post's box, shown on phones only |
+| `.c-news-latest__item--lead` | Latest news strip: the lead post in the row layout, shown on phones only |
+| `.c-news-latest__item--wide-only` | Latest news strip: a box past the first three, left off phones |
+| `.c-news-latest__summary` | Latest news strip: a post's summary (boxes layout) |
 | `.c-news-post-header` | News post title (Detail layout): the title, date and tags together |
 | `.c-news-post-header h1` | News post title: the post's title |
 | `.c-news-post-header__date` | News post title: its date, and its author when shown |

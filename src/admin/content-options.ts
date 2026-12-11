@@ -1,7 +1,7 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { requireOnArtist, type Actor } from "./permissions";
-import { photoGalleries, videoGalleries } from "../db/schema";
+import { newsPosts, photoGalleries, videoGalleries } from "../db/schema";
 import type { ContentOptions } from "./components/settings-fields";
 
 /**
@@ -21,6 +21,15 @@ export async function contentPickerOptions(db: Db, actor: Actor, artistId: strin
         .limit(500),
     ),
   );
-  const option = (g: (typeof photos)[number]) => ({ id: g.id, title: g.publishedAt ? g.title : `${g.draft?.title ?? g.title} (not published)` });
-  return { "photo-gallery": photos.map(option), "video-gallery": videos.map(option) };
+  const posts = await db
+    .select({ id: newsPosts.id, title: newsPosts.title, draft: newsPosts.draft, publishedAt: newsPosts.publishedAt })
+    .from(newsPosts)
+    .where(eq(newsPosts.artistId, artistId))
+    .orderBy(sql`${newsPosts.publishedAt} desc nulls first`)
+    .limit(200);
+  const option = (g: { id: string; title: string; draft: { title: string } | null; publishedAt: Date | null }) => ({
+    id: g.id,
+    title: g.publishedAt ? g.title : `${g.draft?.title ?? g.title} (not published)`,
+  });
+  return { news: posts.map(option), "photo-gallery": photos.map(option), "video-gallery": videos.map(option) };
 }

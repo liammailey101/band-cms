@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { defineComponent } from "../components/definition";
 import { ComponentRegistry, componentRegistry } from "../components/registry";
+import { checkCustomCss } from "./custom-css";
 import { CSS_LAYERS, siteStylesheet } from "./stylesheet";
 import { DEFAULT_TOKENS } from "./tokens";
 
@@ -65,6 +66,11 @@ describe("the Component class names contract", () => {
   it.each(componentRegistry.all().map((d) => [d.type, d] as const))("lists every class name of %s in docs/site-css.md", (_, definition) => {
     expect(definition.classNames.length, definition.type).toBeGreaterThan(0);
     for (const { selector } of definition.classNames) expect(docs, selector).toContain(`\`${selector}\``);
+  });
+
+  // A stray brace in one Component's CSS closes the components layer early, and the browser then drops the Theme (#82 shipped one).
+  it.each(componentRegistry.all().map((d) => [d.type, d] as const))("gives %s base CSS a browser reads whole", (_, definition) => {
+    expect(checkCustomCss(definition.css ?? "")).toMatchObject({ ok: true });
   });
 
   it.each(componentRegistry.all().map((d) => [d.type, d] as const))("keeps %s's base CSS to its own class names", (_, definition) => {
