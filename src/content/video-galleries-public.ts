@@ -15,8 +15,8 @@ export type SiteVideoGallery = {
   videos: GalleryVideo[];
 };
 
-/** A gallery in a list: without its videos, which a list never shows, but with how many there are. */
-export type SiteVideoGallerySummary = Omit<SiteVideoGallery, "videos"> & { videoCount: number };
+/** A gallery in a list: without all its videos, which a list never shows, but with how many there are and its first four (for a cover and previews). */
+export type SiteVideoGallerySummary = Omit<SiteVideoGallery, "videos"> & { videoCount: number; firstVideos: GalleryVideo[] };
 
 type Reader = Pick<Db, "select">;
 
@@ -32,13 +32,17 @@ const columns = {
 
 const live = (artistId: string) => and(eq(videoGalleries.artistId, artistId), isNotNull(videoGalleries.publishedAt));
 
-/** One page of the Artist's published Video galleries, newest first or in their hand-set order, with their video counts; and how many there are. */
-export async function liveVideoGalleries(db: Reader, artistId: string, query: { limit: number; offset: number; order?: GalleryOrder }) {
-  const where = live(artistId);
+/** One page of the Artist's published Video galleries, newest first or in their hand-set order, with their video counts and first videos; and how many there are. `withVideos` leaves out galleries with no videos yet. */
+export async function liveVideoGalleries(db: Reader, artistId: string, query: { limit: number; offset: number; order?: GalleryOrder; withVideos?: boolean }) {
+  const where = query.withVideos ? and(live(artistId), sql`jsonb_array_length(${videoGalleries.videos}) > 0`) : live(artistId);
   const { videos: _videos, ...summary } = columns;
   const [rows, [{ total }]] = await Promise.all([
     db
-      .select({ ...summary, videoCount: sql<number>`jsonb_array_length(${videoGalleries.videos})::int` })
+      .select({
+        ...summary,
+        videoCount: sql<number>`jsonb_array_length(${videoGalleries.videos})::int`,
+        firstVideos: sql<GalleryVideo[]>`jsonb_path_query_array(${videoGalleries.videos}, '$[0 to 3]')`,
+      })
       .from(videoGalleries)
       .where(where)
       .orderBy(...galleryOrderBy("video-gallery", query.order ?? "newest"))

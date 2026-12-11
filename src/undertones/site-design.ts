@@ -265,9 +265,34 @@ function songs(images: { banner: string }): PageSpec {
   };
 }
 
+/** A gallery list as the old Photos and Videos pages had it: every gallery with something in it, in the hand-set order, as cards with three previews. */
+const galleryCards = { heading: "", pageSize: 50, order: "hand-set", layout: "cards", showDates: false, hideEmpty: true, previews: 3 };
+
+/** Photos (#91): every photo album as a card, in the old order. */
+function photos(images: { banner: string }): PageSpec {
+  return {
+    path: "/photos",
+    title: "Photos",
+    components: [banner(images.banner, "Photos"), BREADCRUMBS, { type: "photo-gallery-list", props: { ...galleryCards, emptyText: "No photos added yet." } }],
+  };
+}
+
+/** Videos (#91): every video section as a card, in the old order. */
+function videos(images: { banner: string }): PageSpec {
+  return {
+    path: "/videos",
+    title: "Videos",
+    components: [
+      banner(images.banner, "Videos"),
+      BREADCRUMBS,
+      { type: "video-gallery-list", props: { ...galleryCards, showDescriptions: false, emptyText: "No videos added yet." } },
+    ],
+  };
+}
+
 /** The inner Pages the build makes, in build order. */
 export function undertonesPages(images: { banner: string }): PageSpec[] {
-  return [news(images), tourDates(images), music(images), songs(images)];
+  return [news(images), tourDates(images), music(images), songs(images), photos(images), videos(images)];
 }
 
 /** An article (news post, live review, club article): byline above the title, the cover, the words, then Back. */
@@ -311,6 +336,24 @@ const song = (images: { banner: string }): ComponentSpec[] => [
   BACK,
 ];
 
+/** A photo album: how many photos above the title, its description, the photos in rows (captions over them) opening in a lightbox with a strip of small photos, then Back. */
+const photoGallery = (images: { banner: string }): ComponentSpec[] => [
+  banner(images.banner, "Photos", "none"),
+  BREADCRUMBS,
+  { type: "photo-gallery-header", props: { showCount: true, showDescription: true, showDate: false, metaFirst: true } },
+  { type: "photo-gallery", props: { gallery: "", heading: "", layout: "rows", lightbox: true, showCaptions: true, captionsOver: true, lightboxThumbnails: true } },
+  BACK,
+];
+
+/** A video section: how many videos above the title, its description, the videos as posters playing in a pop-up, then Back. */
+const videoGallery = (images: { banner: string }): ComponentSpec[] => [
+  banner(images.banner, "Videos", "none"),
+  BREADCRUMBS,
+  { type: "video-gallery-header", props: { showCount: true, showDescription: true, showDate: false, metaFirst: true } },
+  { type: "video-gallery", props: { gallery: "", heading: "", layout: "posters", showDescriptions: true, showDates: true } },
+  BACK,
+];
+
 /** The Detail layouts the build makes, in build order. */
 export function undertonesLayouts(images: { banner: string }): LayoutSpec[] {
   return [
@@ -318,6 +361,8 @@ export function undertonesLayouts(images: { banner: string }): LayoutSpec[] {
     { contentType: "news", tag: "live review", pattern: "/tour-dates/reviews/{slug}", title: "Live review", components: article(images, "Tour dates") },
     { contentType: "release", pattern: "/music/{slug}", title: "Release", components: release(images) },
     { contentType: "song", pattern: "/music/songs/{slug}", title: "Song", components: song(images) },
+    { contentType: "photo-gallery", pattern: "/photos/{slug}", title: "Photo album", components: photoGallery(images) },
+    { contentType: "video-gallery", pattern: "/videos/{slug}", title: "Video section", components: videoGallery(images) },
   ];
 }
 
@@ -848,6 +893,63 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
   font-size: 24px;
 }
 .c-song-lyrics__verse { max-width: 65ch; }
+
+/* Photos and Videos (#91): framed cards, two then three across, the whole card opening the gallery */
+.c-photo-gallery-list, .c-video-gallery-list { max-width: var(--bc-content-width); margin: 0 auto; padding: 48px 24px; }
+.c-breadcrumbs + :is(.c-photo-gallery-list, .c-video-gallery-list) { padding-top: 32px; }
+.c-photo-gallery-list__items, .c-video-gallery-list__items { gap: 24px; grid-template-columns: 1fr; }
+@media (min-width: 40em) { .c-photo-gallery-list__items, .c-video-gallery-list__items { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 64em) { .c-photo-gallery-list__items, .c-video-gallery-list__items { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+:is(.c-photo-gallery-list--cards, .c-video-gallery-list--cards) :is(.c-photo-gallery-list__item, .c-video-gallery-list__item) { padding: 12px; border-radius: 8px; overflow: hidden; transition: background-color 0.15s; }
+:is(.c-photo-gallery-list--cards, .c-video-gallery-list--cards) :is(.c-photo-gallery-list__item, .c-video-gallery-list__item):hover { background: color-mix(in srgb, var(--bc-color-surface) 80%, transparent); }
+.c-photo-gallery-list__cover, .c-video-gallery-list__cover { display: block; margin: 0; aspect-ratio: 4 / 3; border-radius: 6px; }
+.c-video-gallery-list__cover { aspect-ratio: 16 / 9; }
+@media (prefers-reduced-motion: no-preference) {
+  .c-photo-gallery-list__cover, .c-video-gallery-list__cover { transition: transform 0.3s ease; }
+  :is(.c-photo-gallery-list__item, .c-video-gallery-list__item):hover :is(.c-photo-gallery-list__cover, .c-video-gallery-list__cover) { transform: scale(1.05); }
+}
+.c-photo-gallery-list__previews, .c-video-gallery-list__previews { position: relative; gap: 6px; margin: 8px 0 0; }
+.c-photo-gallery-list__preview, .c-photo-gallery-list__more, .c-video-gallery-list__preview, .c-video-gallery-list__more { border-radius: 2px; }
+.c-photo-gallery-list__more, .c-video-gallery-list__more { background: color-mix(in srgb, var(--bc-color-text) 10%, transparent); font-size: 12px; }
+.c-photo-gallery-list__title, .c-video-gallery-list__title { margin: 8px 0 0; font-size: 16px; letter-spacing: 0.025em; }
+.c-photo-gallery-list__title a, .c-video-gallery-list__title a { color: var(--bc-color-heading); text-decoration: none; transition: color 0.15s; }
+:is(.c-photo-gallery-list__item, .c-video-gallery-list__item):hover :is(.c-photo-gallery-list__title, .c-video-gallery-list__title) a { color: var(--bc-color-primary); }
+.c-photo-gallery-list__meta, .c-video-gallery-list__meta { margin: 2px 0 0; font-size: 14px; }
+
+/* A gallery: how many above the title, the description, then the photos in rows or the videos as posters */
+.c-photo-gallery-header, .c-video-gallery-header { margin: 0 auto; padding: 48px 24px 0; }
+.c-breadcrumbs + :is(.c-photo-gallery-header, .c-video-gallery-header) { padding-top: 32px; }
+:is(.c-photo-gallery-header, .c-video-gallery-header) :is(.c-photo-gallery-header__meta, .c-video-gallery-header__meta) { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.025em; }
+.c-photo-gallery-header h1, .c-video-gallery-header h1 { margin: 4px 0 0; font-size: 24px; letter-spacing: 0.025em; }
+@media (min-width: 48em) { .c-photo-gallery-header h1, .c-video-gallery-header h1 { font-size: 30px; } }
+.c-photo-gallery-header__description, .c-video-gallery-header__description { max-width: 65ch; margin: 12px 0 0; color: var(--bc-color-muted-text); }
+.c-photo-gallery, .c-video-gallery { margin: 0 auto; padding: 32px 24px 48px; }
+.c-photo-gallery--rows .c-photo-gallery__items { --c-photo-gallery-row-height: 150px; gap: 8px; }
+@media (min-width: 40em) { .c-photo-gallery--rows .c-photo-gallery__items { --c-photo-gallery-row-height: 200px; } }
+@media (min-width: 64em) { .c-photo-gallery--rows .c-photo-gallery__items { --c-photo-gallery-row-height: 250px; } }
+.c-photo-gallery--rows .c-photo-gallery__item { border-radius: 6px; }
+@media (prefers-reduced-motion: no-preference) {
+  .c-photo-gallery--rows .c-photo-gallery__item img { transition: transform 0.3s ease; }
+  .c-photo-gallery--rows .c-photo-gallery__item:is(:hover, :focus-within) img { transform: scale(1.03); }
+}
+.c-photo-gallery--captions-over figcaption { padding: 32px 8px 8px; background: linear-gradient(transparent, rgb(0 0 0 / 0.75)); color: #fff; font-size: 14px; line-height: 1.3; }
+.c-photo-gallery--captions-over .c-photo-gallery__credit { color: rgb(255 255 255 / 0.7); font-size: 12px; }
+.c-photo-gallery__lightbox { background: rgb(0 0 0 / 0.95); color: #fff; }
+.c-photo-gallery__lightbox figcaption { margin-top: 8px; font-size: 14px; }
+.c-photo-gallery__lightbox .c-photo-gallery__credit { color: rgb(255 255 255 / 0.6); font-size: 12px; }
+.c-photo-gallery__lightbox-title { margin: 0; font-size: 14px; }
+@media (max-width: 39.99em) { .c-photo-gallery__lightbox-title { display: none; } }
+.c-photo-gallery__lightbox-nav button { border-radius: 999px; border-color: rgb(255 255 255 / 0.5); }
+.c-photo-gallery__lightbox-thumbnail { border-radius: 4px; opacity: 0.6; }
+.c-photo-gallery__lightbox-thumbnail[aria-current="true"] { opacity: 1; }
+.c-video-gallery--posters .c-video-gallery__items { gap: 24px; grid-template-columns: 1fr; }
+@media (min-width: 40em) { .c-video-gallery--posters .c-video-gallery__items { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 64em) { .c-video-gallery--posters .c-video-gallery__items { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.c-video-gallery__poster { border-radius: 6px; }
+.c-video-gallery__title { margin: 12px 0 0; font-size: 18px; letter-spacing: 0.025em; }
+.c-video-gallery__date { margin: 4px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.025em; }
+.c-video-gallery__description { margin: 8px 0 0; color: var(--bc-color-muted-text); font-size: 14px; }
+.c-video-gallery__dialog::backdrop { background: rgb(0 0 0 / 0.8); }
 
 /* On this day */
 .c-gig-on-this-day__items { gap: 8px; }

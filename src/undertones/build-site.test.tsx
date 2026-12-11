@@ -14,7 +14,7 @@ import { mediaIdsOf } from "../components/registry";
 import { loadArtistMedia } from "../media/media";
 import { liveArtistProfile } from "../content/artist-profile";
 import { createNewsPost, publishNewsPost, saveNewsDraft } from "../content/news";
-import { videoGalleries } from "../db/schema";
+import { photoGalleries, videoGalleries } from "../db/schema";
 import { diskStorage } from "../media/storage";
 import { createDetailLayout, editablePage, openSiteFrame, publishPage, updateComponent, updatePageSettings } from "../page-builder/page-builder";
 import { createSong, publishSong } from "../content/songs";
@@ -101,10 +101,14 @@ describe("building the Undertones Site's design", () => {
       "Page /tour-dates",
       "Page /music",
       "Page /music/songs",
+      "Page /photos",
+      "Page /videos",
       "Detail layout /news/{slug}",
       "Detail layout /tour-dates/reviews/{slug}",
       "Detail layout /music/{slug}",
       "Detail layout /music/songs/{slug}",
+      "Detail layout /photos/{slug}",
+      "Detail layout /videos/{slug}",
       "redirects",
     ]);
 
@@ -284,6 +288,59 @@ describe("building the Undertones Site's design", () => {
     expect(song).toContain('<p class="c-back-link"><a href="/music/songs">');
     // Every Song has a page, lyrics or not.
     expect(await visit(site, "/music/songs/julie-ocean")).toContain("<h1>Julie Ocean</h1>");
+  });
+
+  it("makes the Photos and Videos pages (#91): galleries in their hand-set order as cards, each gallery's photos in rows and videos as posters", async () => {
+    const { owner, site, storage } = await givenUndertones();
+    const { images } = await buildUndertonesSite(db, owner, site.id, { storage });
+    const photo = (media: string, caption = "", credit = "") => ({ media, caption, credit });
+    const photoIds = [images.banner, images.homeHero, images.logo, images.banner, images.homeHero];
+    await db.insert(photoGalleries).values([
+      { artistId: site.artistId, slug: "derry", title: "Derry", date: "1979-01-01", description: "Early days in Derry.", publishedAt: now, listPosition: 2, photos: photoIds.map((m, i) => photo(m, i === 0 ? "On stage" : "", i === 0 ? "Larry Doherty" : "")) },
+      { artistId: site.artistId, slug: "london", title: "London", date: "1980-01-01", publishedAt: now, listPosition: 1, photos: [photo(images.banner)] },
+      { artistId: site.artistId, slug: "empty", title: "Empty", date: "1981-01-01", publishedAt: now, listPosition: 3, photos: [] },
+    ]);
+    const video = (ref: string, title: string, date = "") => ({ source: "youtube" as const, ref, title, description: `About ${title}`, captions: null, date });
+    await db.insert(videoGalleries).values([
+      { artistId: site.artistId, slug: "promos", title: "Promos", date: "1978-09-01", publishedAt: now, listPosition: 1, videos: [video("aaaaaaaaaaa", "Teenage Kicks", "1978-10-01"), video("bbbbbbbbbbb", "Jimmy Jimmy")] },
+      { artistId: site.artistId, slug: "tv-appearances", title: "TV appearances", date: "1979-01-01", publishedAt: now, listPosition: 2, videos: [] },
+    ]);
+
+    const photos = await visit(site, "/photos");
+    expect(photos).toContain('<h1 class="c-hero-banner__heading">Photos</h1>');
+    expect(photos).toContain('<section class="c-photo-gallery-list c-photo-gallery-list--cards"');
+    // Hand-set order; the empty gallery left out; no dates, just how many photos.
+    expect([...photos.matchAll(/c-photo-gallery-list__title"><a href="\/photos\/([a-z]+)"/g)].map((m) => m[1])).toEqual(["london", "derry"]);
+    expect(photos).toContain('<p class="c-photo-gallery-list__meta">5 photos</p>');
+    // Photos 2 to 4 as small previews, then how many more.
+    const derryCard = photos.slice(photos.indexOf("/photos/derry") - 3000, photos.indexOf("/photos/derry"));
+    expect(derryCard).toMatch(/<div class="c-photo-gallery-list__previews" aria-hidden="true">(<img class="c-photo-gallery-list__preview"[^>]*>){3}<span class="c-photo-gallery-list__more">\+1<\/span><\/div>/);
+
+    const derry = await visit(site, "/photos/derry");
+    expect(derry).toContain('<p class="c-hero-banner__heading">Photos</p>');
+    expect(derry).toContain('<header class="c-photo-gallery-header c-photo-gallery-header--meta-first"><p class="c-photo-gallery-header__meta">5 photos</p><h1>Derry</h1><p class="c-photo-gallery-header__description">Early days in Derry.</p></header>');
+    expect(derry).toContain('<section class="c-photo-gallery c-photo-gallery--rows c-photo-gallery--captions-over"');
+    // Each photo keeps its own shape in the rows.
+    expect(derry).toMatch(/<li class="c-photo-gallery__item" style="--c-photo-gallery-ratio:[\d.]+">/);
+    expect(derry).toContain('<figcaption>On stage<span class="c-photo-gallery__credit">Photo: Larry Doherty</span></figcaption>');
+    expect(derry).toContain('<a class="c-breadcrumbs__link" href="/photos">Photos</a>');
+    expect(derry).toContain('<p class="c-back-link"><a href="/photos">');
+
+    const videos = await visit(site, "/videos");
+    expect(videos).toContain('<h1 class="c-hero-banner__heading">Videos</h1>');
+    expect([...videos.matchAll(/c-video-gallery-list__title"><a href="\/videos\/([a-z-]+)"/g)].map((m) => m[1])).toEqual(["promos"]);
+    expect(videos).toContain('<p class="c-video-gallery-list__meta">2 videos</p>');
+    // With no cover chosen, the first video's still.
+    expect(videos).toMatch(/<img class="c-video-gallery-list__cover" src="\/_video-thumbnail\/aaaaaaaaaaa"/);
+    expect(videos).toMatch(/<div class="c-video-gallery-list__previews" aria-hidden="true"><img class="c-video-gallery-list__preview" src="\/_video-thumbnail\/bbbbbbbbbbb"/);
+
+    const promos = await visit(site, "/videos/promos");
+    expect(promos).toContain('<header class="c-video-gallery-header c-video-gallery-header--meta-first"><p class="c-video-gallery-header__meta">2 videos</p><h1>Promos</h1></header>');
+    expect(promos).toContain('<section class="c-video-gallery c-video-gallery--posters"');
+    expect(promos).toMatch(/<a class="c-video-gallery__poster" href="https:\/\/www.youtube.com\/watch\?v=aaaaaaaaaaa" data-video="0">/);
+    expect(promos).toContain('<time dateTime="1978-10-01">1 October 1978</time>');
+    expect(promos).toContain('<p class="c-video-gallery__description">About Teenage Kicks</p>');
+    expect(promos).toContain('<p class="c-back-link"><a href="/videos">');
   });
 
   it("makes the News page (#89): the newest posts in columns on its first page, the rest in rows, each post at its old address", async () => {
