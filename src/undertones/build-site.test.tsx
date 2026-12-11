@@ -106,6 +106,7 @@ describe("building the Undertones Site's design", () => {
       "Page /rocking-humdingers-club",
       "Page /rocking-humdingers-club/join",
       "Page /rocking-humdingers-club/account",
+      "Page /contact",
       "Detail layout /news/{slug}",
       "Detail layout /tour-dates/reviews/{slug}",
       "Detail layout /rocking-humdingers-club/{slug}",
@@ -383,6 +384,28 @@ describe("building the Undertones Site's design", () => {
     };
     for (const old of ["login", "forgot-password", "reset-password", "verify"]) expect(await sentTo(`/rocking-humdingers-club/${old}`)).toBe("/rocking-humdingers-club/join");
     expect(await sentTo("/rocking-humdingers-club/account/presales")).toBe("/rocking-humdingers-club/account");
+  });
+
+  it("makes the Contact page (#92): the old questions, some only for some reasons, kept in the admin", async () => {
+    const { owner, site, storage } = await givenUndertones();
+    await buildUndertonesSite(db, owner, site.id, { storage });
+    const contact = await visit(site, "/contact");
+    expect(contact).toContain('<h1 class="c-hero-banner__heading">Contact</h1>');
+    expect(contact).toContain("<p class=\"c-enquiry-form__intro\">Choose what your message is about and we&#x27;ll make sure it reaches the right person.</p>");
+    expect([...contact.matchAll(/<label for="[^"]+" class="c-enquiry-form__label">([^<]+)/g)].map((m) => m[1])).toEqual([
+      "What&#x27;s it about?",
+      "Your name",
+      "Your email",
+      "Organisation or publication",
+      "Event date and place",
+      "Your message",
+    ]);
+    expect(contact).toContain('<option value="" selected="">Choose a reason…</option>');
+    expect(contact).toContain("&quot;Rocking Humdingers Club help&quot;:&quot;Problems joining, logging in or with presales.&quot;");
+    expect(contact).toContain('<p class="c-enquiry-form__when">Only for Bookings &amp; live shows.</p>');
+    expect(contact).toMatch(/<textarea[^>]*minLength="20" maxLength="5000"/);
+    expect(contact).toContain('See our <a href="/privacy">privacy policy</a>.</p>');
+    expect(contact).toContain('class="bc-button c-enquiry-form__button">Send message</button>');
   });
 
   it("makes the News page (#89): the newest posts in columns on its first page, the rest in rows, each post at its old address", async () => {

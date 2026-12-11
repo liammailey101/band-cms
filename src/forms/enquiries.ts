@@ -9,7 +9,7 @@ import type { Mailer } from "../email/mailer";
 import { isEmailAddress } from "../fans/fan-sign-in";
 import { log } from "../observability/log";
 import { keyedHash, signValue, verifySignedValue } from "../security/secrets";
-import { answerName, answerProblem, enquiryFormSchema, parseEnquiryFields, type EnquiryField } from "./enquiry-fields";
+import { answerName, answerProblem, enquiryFormSchema, isAsked, parseEnquiryFields, replyEmailIndex, type EnquiryField } from "./enquiry-fields";
 
 /**
  * Enquiries (CONTEXT.md: Enquiry): what visitors send with an enquiry form
@@ -73,7 +73,7 @@ const text = (form: FormData, name: string) => {
   return typeof value === "string" ? value.trim() : "";
 };
 
-/** Take an enquiry from an enquiry form on this Site: check it, keep it and email it. */
+/** Take an enquiry from an enquiry form on this Site: check it, keep it, and email it when the form has an address. */
 export async function submitEnquiry(db: Db, mailer: Mailer, input: SubmitInput): Promise<SubmitResult> {
   const { site, form } = input;
   const now = input.now ?? new Date();
@@ -110,15 +110,20 @@ export async function submitEnquiry(db: Db, mailer: Mailer, input: SubmitInput):
     return { outcome: "expired", componentId };
   }
 
-  const replyTo = text(form, ENQUIRY_FORM_NAMES.email);
+  const given = questions.map((_, index) => text(form, answerName(index)));
+  // The visitor's email: where the form asks for it, else its own box first.
+  const replyAt = replyEmailIndex(questions);
+  const replyTo = replyAt === -1 ? text(form, ENQUIRY_FORM_NAMES.email) : given[replyAt];
   const answers: EnquiryAnswer[] = [];
   const problems: string[] = [];
   if (!isEmailAddress(replyTo)) problems.push("email");
   questions.forEach((question, index) => {
-    const value = text(form, answerName(index));
+    // A question asked only for other answers to a choice is neither needed nor kept.
+    if (!isAsked(question, given)) return;
+    const value = given[index];
     const problem = answerProblem(question, value);
     if (problem) problems.push(`${index}:${problem}`);
-    answers.push({ label: question.label, value });
+    if (index !== replyAt) answers.push({ label: question.label, value });
   });
   if (problems.length > 0) {
     // Browsers check these before sending, so this is rare: which questions only, never the answers.
@@ -140,6 +145,7 @@ export async function submitEnquiry(db: Db, mailer: Mailer, input: SubmitInput):
     .where(eq(sites.id, site.id));
   const id = randomUUID();
   // Kept before it is emailed, so a failed email loses nothing: Staff still see it in the admin.
+  // A form with no address keeps its enquiries in the admin only.
   await db.insert(enquiries).values({
     id,
     artistId: site.artistId,
@@ -148,9 +154,13 @@ export async function submitEnquiry(db: Db, mailer: Mailer, input: SubmitInput):
     sentTo: settings.sendTo,
     replyTo,
     answers,
-    emailStatus: "failed",
+    emailStatus: settings.sendTo ? "failed" : "not emailed",
     createdAt: now,
   });
+  if (!settings.sendTo) {
+    log.info("enquiry.received", { ...logged, enquiryId: id, delivery: "not emailed", answers: answers.length });
+    return { outcome: "sent", componentId };
+  }
   let emailStatus: "sent" | "failed" = "failed";
   try {
     await mailer.send({
@@ -172,7 +182,7 @@ export async function submitEnquiry(db: Db, mailer: Mailer, input: SubmitInput):
   return { outcome: "sent", componentId };
 }
 
-/** The live enquiry form with this id on this Site, with its settings and questions; null if it is gone or not set up. */
+/** The live enquiry form with this id on this Site, with its settings and questions; null if it is gone. */
 async function liveForm(db: Db, siteId: string, componentId: string) {
   const [row] = await db
     .select({ props: componentInstances.props })
@@ -181,7 +191,7 @@ async function liveForm(db: Db, siteId: string, componentId: string) {
     .where(and(eq(componentInstances.id, componentId), eq(componentInstances.type, ENQUIRY_FORM_TYPE), eq(pages.siteId, siteId), isNotNull(pages.publishedAt)));
   const parsed = row ? enquiryFormSchema.safeParse(row.props) : null;
   const questions = parsed?.success ? parseEnquiryFields(parsed.data.fields) : null;
-  if (!parsed?.success || !questions || parsed.data.sendTo === "") return null;
+  if (!parsed?.success || !questions) return null;
   return { settings: parsed.data, questions };
 }
 

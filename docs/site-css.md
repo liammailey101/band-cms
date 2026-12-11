@@ -189,6 +189,10 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-enquiry-form__privacy` | Enquiry form: the note on how answers are used |
 | `.c-enquiry-form__button` | Enquiry form: the send button |
 | `.c-enquiry-form__preview-note` | Enquiry form: the note in place of the button in a preview |
+| `.c-enquiry-form__hint` | Enquiry form: a hint under a question |
+| `.c-enquiry-form__choice-hint` | Enquiry form: the hint for the option chosen in a list |
+| `.c-enquiry-form__when` | Enquiry form: which choices a question is for (hidden with JavaScript, which hides the question instead) |
+| `.c-enquiry-form__count` | Enquiry form: how many characters a long answer has, near its limit |
 | `.c-legal-page` | Privacy, cookies or accessibility: the whole page |
 | `.c-legal-page--privacy, .c-legal-page--cookies, .c-legal-page--accessibility` | Privacy, cookies or accessibility: which page |
 | `.c-legal-page__address` | Privacy, cookies or accessibility: the postal address |

@@ -57,7 +57,7 @@ export default async function EnquiriesScreen({ params, searchParams }: Props) {
                 <TableCell className="font-medium">{enquiry.replyTo}</TableCell>
                 <TableCell>{enquiry.formName}</TableCell>
                 <TableCell>{enquiry.siteName}</TableCell>
-                <TableCell>{enquiry.emailStatus === "sent" ? "Sent" : "Not sent"}</TableCell>
+                <TableCell>{enquiry.emailStatus === "sent" ? "Sent" : enquiry.emailStatus === "not emailed" ? "Kept here only" : "Not sent"}</TableCell>
               </TableRow>
             ))}
           </TableBody>

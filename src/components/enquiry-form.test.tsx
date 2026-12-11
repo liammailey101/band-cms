@@ -13,8 +13,39 @@ const componentId = "11111111-1111-4111-8111-111111111111";
 const data = { questions: parseEnquiryFields(props.fields)!, componentId, started: "signed", outcome: null, returnPath: "/contact" };
 
 describe("Enquiry form Component", () => {
-  it("shows nothing until it has an address to send to", () => {
-    expect(renderToStaticMarkup(<EnquiryForm {...props} sendTo="" data={data} />)).toBe("");
+  it("shows the form without an address too: its enquiries are kept in the admin", () => {
+    expect(renderToStaticMarkup(<EnquiryForm {...props} sendTo="" data={data} />)).toContain("<form");
+  });
+
+  it("puts the visitor's email where the form asks, hints at what each choice is for, asks some questions only for some choices, and says its own privacy words", () => {
+    const fields = [
+      "What's it about? | choice: Bookings, Press, Other | required",
+      "Your email | reply email",
+      "Organisation | text | required | when What's it about? is Bookings, Press",
+      "Your message | long text: 20 to 5000 | required",
+    ].join("\n");
+    const html = renderToStaticMarkup(
+      <EnquiryForm
+        {...props}
+        fields={fields}
+        choosePrompt="Choose a reason…"
+        hints={"Bookings | Promoters wanting to book the band.\nYour message | Up to 5,000 characters."}
+        privacyText="We'll only use your details to deal with your message. See our [privacy policy](/privacy)."
+        data={{ ...data, questions: parseEnquiryFields(fields)! }}
+      />,
+    );
+    // No email box of its own: the form's "Your email" question is it, required.
+    expect(html).not.toContain('name="email"');
+    expect(html).toMatch(/<input (?=[^>]*name="answer-1")(?=[^>]*required="")(?=[^>]*type="email")(?=[^>]*autoComplete="email")/);
+    expect(html).toContain('<option value="" selected="">Choose a reason…</option>');
+    // The chosen option's hint shows under the list (with JavaScript); a question's own hint is always there.
+    expect(html).toContain('data-hints="{&quot;Bookings&quot;:&quot;Promoters wanting to book the band.&quot;}"');
+    expect(html).toMatch(/<p id="[^"]+-3-hint" class="c-enquiry-form__hint">Up to 5,000 characters.<\/p>/);
+    expect(html).toMatch(/<textarea id="[^"]+" name="answer-3" required="" class="c-enquiry-form__input" aria-describedby="[^"]+-3-hint" rows="6" minLength="20" maxLength="5000">/);
+    // Asked only for some choices: marked so, and said in words for when JavaScript can't hide it.
+    expect(html).toMatch(/<div class="c-enquiry-form__field" data-when="0" data-when-answers="\[&quot;Bookings&quot;,&quot;Press&quot;\]">/);
+    expect(html).toContain('<p class="c-enquiry-form__when">Only for Bookings or Press.</p>');
+    expect(html).toContain('<p class="c-enquiry-form__privacy">We&#x27;ll only use your details to deal with your message. See our <a href="/privacy">privacy policy</a>.</p>');
   });
 
   it("asks for the visitor's email first, then each question with a label, the right kind of box, and checks the browser can make", () => {

@@ -382,9 +382,59 @@ function clubAccount(images: { banner: string }): PageSpec {
   };
 }
 
+/** The old contact form's reasons, each with its hint, in its order. */
+const CONTACT_REASONS: [string, string][] = [
+  ["Bookings & live shows", "Promoters, festivals and events wanting to book the band."],
+  ["Press & interviews", "Journalists, radio, TV and podcasts."],
+  ["Licensing", "Using the band's music, photos or footage."],
+  ["Rocking Humdingers Club help", "Problems joining, logging in or with presales."],
+  ["Website feedback", "Something not working, or an idea for the site."],
+  ["Your personal data", "Ask for a copy of your data, or for it to be corrected or deleted."],
+  ["Something else", "Anything that doesn't fit above."],
+];
+
+/**
+ * Contact (#92): the old form's questions, the organisation only for
+ * bookings, press and licensing, the event only for bookings. As before, no
+ * reason goes to an email address: messages are kept under Enquiries.
+ */
+function contact(images: { banner: string }): PageSpec {
+  const reason = "What's it about?";
+  return {
+    path: "/contact",
+    title: "Contact",
+    components: [
+      banner(images.banner, "Contact"),
+      BREADCRUMBS,
+      {
+        type: "enquiry-form",
+        props: {
+          heading: "",
+          intro: "Choose what your message is about and we'll make sure it reaches the right person.",
+          formName: "Contact",
+          fields: [
+            `${reason} | choice: ${CONTACT_REASONS.map(([name]) => name).join(", ")} | required`,
+            "Your name | text | required",
+            "Your email | reply email",
+            `Organisation or publication | text | required | when ${reason} is Bookings & live shows, Press & interviews, Licensing`,
+            `Event date and place | text | | when ${reason} is Bookings & live shows`,
+            "Your message | long text: 20 to 5000 | required",
+          ].join("\n"),
+          hints: CONTACT_REASONS.map(([name, hint]) => `${name} | ${hint}`).join("\n"),
+          choosePrompt: "Choose a reason…",
+          privacyText: "We'll only use your details to deal with your message. See our [privacy policy](/privacy).",
+          sendTo: "",
+          submitLabel: "Send message",
+          thanks: "Thanks — your message has been sent.",
+        },
+      },
+    ],
+  };
+}
+
 /** The inner Pages the build makes, in build order. */
 export function undertonesPages(images: { banner: string }): PageSpec[] {
-  return [news(images), tourDates(images), music(images), songs(images), photos(images), videos(images), club(images), clubJoin(images), clubAccount(images)];
+  return [news(images), tourDates(images), music(images), songs(images), photos(images), videos(images), club(images), clubJoin(images), clubAccount(images), contact(images)];
 }
 
 /** An article (news post, live review, club article): byline above the title, the cover, the words, then Back. */

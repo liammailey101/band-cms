@@ -1073,7 +1073,8 @@ export const mailingSignUpAttempts = pgTable(
   (t) => [index("mailing_sign_up_attempts_lookup").on(t.artistId, t.emailHash, t.createdAt)],
 );
 
-export const enquiryEmailStatus = pgEnum("enquiry_email_status", ["sent", "failed"]);
+/** "not emailed": the form had no address, so the enquiry is kept in the admin only. */
+export const enquiryEmailStatus = pgEnum("enquiry_email_status", ["sent", "failed", "not emailed"]);
 export type EnquiryEmailStatus = (typeof enquiryEmailStatus.enumValues)[number];
 
 /** One answer of an Enquiry, under the question it answers as the form asked it then. */
