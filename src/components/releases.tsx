@@ -232,7 +232,7 @@ export const releaseDiscographyComponent = defineComponent<DiscographyProps, Dis
     { selector: ".c-release-discography__empty", description: "Discography grid: shown when there are no Releases" },
   ],
   css: `.c-release-discography {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin: var(--bc-space-4) auto;
   padding-inline: var(--bc-space-3);
 }

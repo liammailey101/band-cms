@@ -301,7 +301,7 @@ export const searchBoxComponent = defineComponent<BoxProps>({
   display: flex;
   justify-content: flex-end;
   gap: var(--bc-space-1);
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin: var(--bc-space-2) auto;
   padding-inline: var(--bc-space-3);
 }

@@ -56,15 +56,15 @@ const titleBand = (heading: string, text = ""): ComponentSpec => ({ type: "hero-
 const NAVIGATION = ["Home | /", "News | /news", "Gigs | /gigs", "Music | /releases", "Photos | /photos", "Videos | /videos", "About | /about"].join("\n");
 const FOOTER_LINKS = ["Search | /search", "Privacy | /privacy", "Cookies | /cookies", "Accessibility | /accessibility"].join("\n");
 
-/** Lines everything up in one 1200px column, as the header and news lists already are. Shared by every template. */
-const ONE_COLUMN_CSS = `/* Everything lines up in one 1200px column, as the header and news do. */
+/** Lines everything up in one content-width column (a Theme token), as the header and news lists already are. Shared by every template. */
+const ONE_COLUMN_CSS = `/* Everything lines up in one content-width column (a Theme token), as the header and news do. */
 .c-hero-banner--medium {
   min-height: 0;
   background: var(--bc-color-surface);
 }
 .c-hero-banner__panel {
   width: 100%;
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin: 0 auto;
   padding: var(--bc-space-6) var(--bc-space-3) var(--bc-space-4);
   background: none;
@@ -72,11 +72,11 @@ const ONE_COLUMN_CSS = `/* Everything lines up in one 1200px column, as the head
 .c-gig-upcoming,
 .c-gig-archive,
 .c-gig-on-this-day {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
 }
 .c-gig-next,
 .c-release-latest {
-  padding-inline: max(var(--bc-space-3), calc((100% - 1200px) / 2 + var(--bc-space-3)));
+  padding-inline: max(var(--bc-space-3), calc((100% - var(--bc-content-width)) / 2 + var(--bc-space-3)));
 }`;
 
 /** The frame every R1 template starts with: header with the main navigation, the Page content, footer with the legal pages. */
@@ -137,6 +137,7 @@ const PHOTO_HERO: BaseTemplate = {
       background: "#ffffff",
       surface: "#f4f4f5",
       text: "#18181b",
+      headingText: "#18181b",
       mutedText: "#52525b",
       primary: "#c2410c",
       onPrimary: "#ffffff",
@@ -163,7 +164,7 @@ const PHOTO_HERO: BaseTemplate = {
   inset-block-end: 0;
   max-width: none;
   margin: 0;
-  padding: var(--bc-space-6) max(var(--bc-space-3), calc((100% - 1200px) / 2 + var(--bc-space-3))) var(--bc-space-4);
+  padding: var(--bc-space-6) max(var(--bc-space-3), calc((100% - var(--bc-content-width)) / 2 + var(--bc-space-3))) var(--bc-space-4);
   /* At least 75% black behind every line of text (WCAG 1.4.3 over any photo), fading out only above it. */
   background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.75) calc(100% - var(--bc-space-6)), rgb(0 0 0 / 0));
   color: #ffffff;
@@ -223,6 +224,7 @@ const RELEASE_SPOTLIGHT: BaseTemplate = {
       background: "#fbf8f3",
       surface: "#f1ebe1",
       text: "#1f1b16",
+      headingText: "#1f1b16",
       mutedText: "#5c5348",
       primary: "#0f5f58",
       onPrimary: "#ffffff",
@@ -303,6 +305,7 @@ const DARK_STAGE: BaseTemplate = {
       background: "#0b0b0d",
       surface: "#18181c",
       text: "#f5f5f4",
+      headingText: "#f5f5f4",
       mutedText: "#b4b4b8",
       primary: "#e11d74",
       onPrimary: "#ffffff",
@@ -329,7 +332,7 @@ const DARK_STAGE: BaseTemplate = {
   inset: auto 0 0;
   max-width: none;
   margin: 0;
-  padding: var(--bc-space-4) max(var(--bc-space-3), calc((100% - 1200px) / 2 + var(--bc-space-3)));
+  padding: var(--bc-space-4) max(var(--bc-space-3), calc((100% - var(--bc-content-width)) / 2 + var(--bc-space-3)));
   background: rgb(0 0 0 / 0.6);
 }
 .c-artist-hero:not(:has(.c-artist-hero__image)) .c-artist-hero__text {

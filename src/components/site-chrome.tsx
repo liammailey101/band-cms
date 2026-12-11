@@ -4,6 +4,8 @@ import type { ArtistLink } from "../db/schema";
 import { loadArtistMedia } from "../media/media";
 import { brandIconPath } from "./brand-icons";
 import { defineComponent, type ComponentContext } from "./definition";
+import { AnnouncementDismiss } from "./announcement-dismiss";
+import { ANNOUNCEMENT_STORAGE_KEY } from "./announcement-key";
 import { HeaderMenu, type MenuLink } from "./header-menu";
 import { resolveMedia, type ResolvedMedia } from "./media";
 import { isCurrent, linkTarget, LINK_LINES_HINT, parseLinkLines } from "./site-links";
@@ -110,7 +112,7 @@ export const socialIconsComponent = defineComponent<SocialProps, SocialData>({
   ],
   css: `${SOCIAL_ICON_CSS}
 .c-social-icons {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin: var(--bc-space-3) auto;
   padding-inline: var(--bc-space-3);
 }`,
@@ -125,12 +127,16 @@ const headerSchema = z.object({
   shopLink: optionalLink,
   showLogo: z.boolean(),
   showName: z.boolean(),
+  // Added later: settings saved before them take these defaults.
+  shopNewTab: z.boolean().default(false),
+  searchLink: optionalLink.default(""),
+  phoneMenu: z.enum(["list", "full-screen"]).default("list"),
 });
 type HeaderProps = z.infer<typeof headerSchema>;
 type HeaderData = { name: string; logo: ResolvedMedia | null; basePath: string };
 
 /** The Site header: the Artist's logo or name linking home, and the main navigation, with a shop link-out if set. */
-export function Header({ navigation, shopLabel, shopLink, showLogo, showName, data }: HeaderProps & { data: HeaderData }) {
+export function Header({ navigation, shopLabel, shopLink, shopNewTab, searchLink, phoneMenu, showLogo, showName, data }: HeaderProps & { data: HeaderData }) {
   const logo = showLogo ? data.logo : null;
   const links: MenuLink[] = (parseLinkLines(navigation) ?? []).map((link) => ({
     label: link.label,
@@ -139,7 +145,9 @@ export function Header({ navigation, shopLabel, shopLink, showLogo, showName, da
     shop: false,
   }));
   const shop = shopLabel && shopLink ? linkTarget(shopLink) : null;
-  if (shop) links.push({ label: shopLabel, href: shop.href, current: false, shop: true });
+  if (shop) links.push({ label: shopLabel, href: shop.href, current: false, shop: true, newTab: shopNewTab });
+  const search = searchLink ? linkTarget(searchLink) : null;
+  if (search) links.push({ label: "Search", href: search.href, current: isCurrent({ label: "Search", ...search }, data.basePath), shop: false, search: true });
   return (
     <header className="c-header">
       <div className="c-header__inner">
@@ -158,7 +166,7 @@ export function Header({ navigation, shopLabel, shopLink, showLogo, showName, da
           ) : null}
           {showName || !logo ? <span className="c-header__name">{data.name}</span> : null}
         </a>
-        {links.length > 0 ? <HeaderMenu links={links} label="Main" /> : null}
+        {links.length > 0 ? <HeaderMenu links={links} label="Main" fullScreen={phoneMenu === "full-screen"} /> : null}
       </div>
     </header>
   );
@@ -169,11 +177,22 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
   name: "Header",
   description: "The Artist's logo or name and the main navigation, folding into a menu button on phones. Site frame only.",
   schema: headerSchema,
-  defaults: { navigation: "Home | /", shopLabel: "", shopLink: "", showLogo: true, showName: true },
+  defaults: { navigation: "Home | /", shopLabel: "", shopLink: "", shopNewTab: false, searchLink: "", phoneMenu: "list", showLogo: true, showName: true },
   fields: [
     { name: "navigation", label: "Navigation", kind: "textarea", hint: LINK_LINES_HINT },
     { name: "shopLabel", label: "Shop link label", kind: "text", hint: "Optional, such as Shop. Shown last, picked out from the other links." },
     { name: "shopLink", label: "Shop link address", kind: "text", hint: "Your existing online shop, such as https://shop.example.com." },
+    { name: "shopNewTab", label: "Open the shop in a new tab", kind: "checkbox", hint: "Screen readers are told it opens a new tab." },
+    { name: "searchLink", label: "Search link address", kind: "text", hint: "Optional: the Page with your Search box, such as /search. Shown last, as a magnifying glass on wide screens." },
+    {
+      name: "phoneMenu",
+      label: "Menu on phones",
+      kind: "select",
+      options: [
+        { value: "list", label: "A list under the header" },
+        { value: "full-screen", label: "A full-screen menu" },
+      ],
+    },
     { name: "showLogo", label: "Show the logo from the Artist profile", kind: "checkbox" },
     { name: "showName", label: "Show the Artist's name", kind: "checkbox", hint: "Shown anyway when there is no logo." },
   ],
@@ -194,6 +213,10 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
     { selector: ".c-header__links", description: "Header: the list of links" },
     { selector: ".c-header__item", description: "Header: one link's list item" },
     { selector: ".c-header__item--shop", description: "Header: the shop link's list item" },
+    { selector: ".c-header__item--search", description: "Header: the search link's list item" },
+    { selector: ".c-header__search-icon", description: "Header: the search link's magnifying glass" },
+    { selector: ".c-header__search-label", description: "Header: the search link's word Search (read out only, on wide screens)" },
+    { selector: ".c-header__nav--full-screen", description: 'Header: the navigation when phones get a full-screen menu (its Menu button has [aria-expanded="true"] while open)' },
     { selector: ".c-header__link", description: "Header: one link ([aria-current] marks the Page shown)" },
   ],
   css: `.c-header {
@@ -205,7 +228,7 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
   align-items: center;
   justify-content: space-between;
   gap: var(--bc-space-2);
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin-inline: auto;
   padding: var(--bc-space-2) var(--bc-space-3);
 }
@@ -267,9 +290,48 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
     display: none;
   }
 }
+.c-header__link--search {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bc-space-1);
+}
+.c-header__search-icon {
+  width: 1.25em;
+  height: 1.25em;
+}
+@media (max-width: 47.99em) {
+  /* The open list covers the screen, so the Menu button can sit beside the logo. */
+  .c-header__nav--full-screen {
+    flex-basis: auto;
+  }
+  .c-header__nav--full-screen [aria-expanded="true"] + .c-header__links {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    margin: 0;
+    padding: calc(var(--bc-space-6) + 44px) var(--bc-space-3) var(--bc-space-4);
+    overflow-y: auto;
+    background: var(--bc-color-background);
+    font-size: 1.5rem;
+  }
+  .c-header__nav--full-screen .c-header__toggle[aria-expanded="true"] {
+    position: fixed;
+    inset-block-start: var(--bc-space-2);
+    inset-inline-end: var(--bc-space-3);
+    z-index: 91;
+  }
+}
 @media (min-width: 48em) {
   .c-header__toggle {
     display: none;
+  }
+  .c-header__search-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }`,
   render: Header,
@@ -348,7 +410,7 @@ export const footerComponent = defineComponent<FooterProps, FooterData>({
   display: grid;
   gap: var(--bc-space-2);
   justify-items: center;
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin-inline: auto;
   padding: var(--bc-space-4) var(--bc-space-3);
   text-align: center;
@@ -377,15 +439,27 @@ const announcementSchema = z.object({
   message: z.string().trim().max(200),
   linkLabel: z.string().trim().max(60),
   link: optionalLink,
+  // Added later: settings saved before it take this default.
+  dismissable: z.boolean().default(false),
 });
 type AnnouncementProps = z.infer<typeof announcementSchema>;
 
-/** A one-line message across the top of every Page, such as a new single or a tour, with an optional link. Empty, it shows nothing. */
-export function AnnouncementBar({ message, linkLabel, link }: AnnouncementProps) {
+/**
+ * Hides a dismissed bar before the Page first paints, so it never flashes up.
+ * The key is JSON with "<" escaped, so it can't end the script early.
+ */
+function hideIfDismissedScript(key: string) {
+  const literal = JSON.stringify(key).replaceAll("<", "\\u003c");
+  return `try{if(localStorage.getItem(${JSON.stringify(ANNOUNCEMENT_STORAGE_KEY)})===${literal})document.currentScript.previousElementSibling.hidden=true}catch(e){}`;
+}
+
+/** A one-line message across the top of every Page, such as a new single or a tour, with an optional link. Empty, it shows nothing. A dismissed bar stays hidden in that browser until its message or link changes. */
+export function AnnouncementBar({ message, linkLabel, link, dismissable }: AnnouncementProps) {
   if (!message) return null;
   const target = link ? linkTarget(link) : null;
-  return (
-    <aside className="c-announcement-bar" aria-label="Announcement">
+  const key = `${message}|${link}`;
+  const bar = (
+    <aside className="c-announcement-bar" aria-label="Announcement" suppressHydrationWarning={dismissable}>
       <p className="c-announcement-bar__message">
         {message}
         {target ? (
@@ -397,7 +471,15 @@ export function AnnouncementBar({ message, linkLabel, link }: AnnouncementProps)
           </>
         ) : null}
       </p>
+      {dismissable ? <AnnouncementDismiss storageKey={key} /> : null}
     </aside>
+  );
+  if (!dismissable) return bar;
+  return (
+    <>
+      {bar}
+      <script dangerouslySetInnerHTML={{ __html: hideIfDismissedScript(key) }} />
+    </>
   );
 }
 
@@ -406,17 +488,19 @@ export const announcementBarComponent = defineComponent<AnnouncementProps>({
   name: "Announcement bar",
   description: "A one-line message across the top of every Page, with an optional link. One per Site, in the Site frame.",
   schema: announcementSchema,
-  defaults: { message: "", linkLabel: "", link: "" },
+  defaults: { message: "", linkLabel: "", link: "", dismissable: false },
   fields: [
     { name: "message", label: "Message", kind: "text", hint: "Leave empty to hide the bar." },
     { name: "linkLabel", label: "Link label", kind: "text", hint: "Optional, such as Get tickets." },
     { name: "link", label: "Link address", kind: "text", hint: "An address on this Site such as /tour, or a full https:// address." },
+    { name: "dismissable", label: "Visitors can close it", kind: "checkbox", hint: "It stays closed in their browser until you change the message or link." },
   ],
   frame: "once",
   classNames: [
     { selector: ".c-announcement-bar", description: "Announcement bar: the whole bar" },
     { selector: ".c-announcement-bar__message", description: "Announcement bar: the message" },
     { selector: ".c-announcement-bar__link", description: "Announcement bar: its link" },
+    { selector: ".c-announcement-bar__close", description: "Announcement bar: its Close button, when visitors can close it" },
   ],
   css: `.c-announcement-bar {
   padding: var(--bc-space-1) var(--bc-space-3);
@@ -427,6 +511,25 @@ export const announcementBarComponent = defineComponent<AnnouncementProps>({
 .c-announcement-bar__link {
   color: inherit;
   font-weight: 700;
+}
+.c-announcement-bar:has(.c-announcement-bar__close) {
+  position: relative;
+  padding-inline-end: calc(44px + var(--bc-space-2));
+}
+.c-announcement-bar__close {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--bc-space-1);
+  width: 44px;
+  height: 44px;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
 }`,
   render: AnnouncementBar,
 });

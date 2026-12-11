@@ -43,6 +43,18 @@ describe("design tokens", () => {
     });
   });
 
+  it("reads Themes saved before heading colour, heading letters and content width existed", () => {
+    const { headingText: _h, headingCase: _c, contentWidth: _w, ...older } = { ...DEFAULT_TOKENS, text: "#222222" };
+    expect(parseTokens(older)).toEqual({ ok: true, tokens: { ...DEFAULT_TOKENS, text: "#222222", headingText: "#222222", headingCase: "as-typed", contentWidth: 1200 } });
+  });
+
+  it("checks the heading colour for contrast and the content width for range", () => {
+    const base = tokensToForm(DEFAULT_TOKENS);
+    expect(tokensFromForm(form({ ...base, headingText: "#eeeeee" }))).toEqual({ ok: false, field: "headingText", code: "theme-contrast" });
+    expect(tokensFromForm(form({ ...base, contentWidth: "300" }))).toMatchObject({ ok: false, field: "contentWidth" });
+    expect(tokensFromForm(form({ ...base, headingCase: "shouty" }))).toMatchObject({ ok: false, field: "headingCase" });
+  });
+
   it("measures contrast as WCAG defines it", () => {
     expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21, 5);
     expect(contrastRatio("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
@@ -58,6 +70,9 @@ describe("Theme CSS", () => {
     expect(css).toContain("--bc-space-1: 10px;");
     expect(css).toContain("--bc-space-6: 80px;");
     expect(css).toContain("--bc-radius: 4px;");
+    expect(themeCss({ ...DEFAULT_TOKENS, headingText: "#000000", headingCase: "uppercase", contentWidth: 1152 })).toMatch(
+      /--bc-color-heading: #000000;[\s\S]*--bc-heading-case: uppercase;[\s\S]*--bc-content-width: 1152px;/,
+    );
     expect(css).toContain(`--bc-font-heading: "Playfair Display", serif;`);
   });
 
@@ -74,5 +89,10 @@ describe("Theme CSS", () => {
     expect(fontStylesheetUrl({ ...DEFAULT_TOKENS, headingFont: "inter", bodyFont: "inter" }, "https://fonts.example")).toBe(
       "https://fonts.example/css?family=inter:400,700&display=swap",
     );
+    // Arial is already on visitors' devices: never downloaded.
+    expect(fontStylesheetUrl({ ...DEFAULT_TOKENS, headingFont: "anton", bodyFont: "arial" }, "https://fonts.example")).toBe(
+      "https://fonts.example/css?family=anton:400,700&display=swap",
+    );
+    expect(themeCss({ ...DEFAULT_TOKENS, bodyFont: "arial" })).toContain("--bc-font-body: Arial, Helvetica, sans-serif;");
   });
 });

@@ -52,6 +52,9 @@ function readField(field: SettingsField, value: FormDataEntryValue | null): unkn
       return text.trim() === "" ? undefined : Number(text);
     case "rich-text":
       return blocksFromText(text);
+    case "select":
+      // A choice left out of the form (one added since it was made) takes the schema's default.
+      return value === null ? undefined : text;
     default:
       return text;
   }

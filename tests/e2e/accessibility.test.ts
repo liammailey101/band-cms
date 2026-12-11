@@ -267,13 +267,22 @@ beforeAll(async () => {
   const frameBuilder = await send(adminHost, `/midnight-mango${framePath}`, { cookie: ownerCookie });
   const headerId = /id="c-([0-9a-f-]{36})"/.exec(frameBuilder.body)![1];
   await send(adminHost, `/midnight-mango${framePath}/components/${headerId}`, {
-    form: { navigation: "Home | /\nNews | /news\nTour | /tour", shopLabel: "Shop", shopLink: "https://shop.example/a11y", showLogo: "on", showName: "on" },
+    form: {
+      navigation: "Home | /\nNews | /news\nTour | /tour",
+      shopLabel: "Shop",
+      shopLink: "https://shop.example/a11y",
+      shopNewTab: "on",
+      searchLink: "/search",
+      phoneMenu: "full-screen",
+      showLogo: "on",
+      showName: "on",
+    },
     cookie: ownerCookie,
   });
   const bar = await send(adminHost, `/midnight-mango${framePath}/components`, { form: { type: "announcement-bar" }, cookie: ownerCookie });
   const barId = /#c-([0-9a-f-]{36})$/.exec(bar.headers.location as string)?.[1];
   if (barId) {
-    await send(adminHost, `/midnight-mango${framePath}/components/${barId}`, { form: { message: "A11y tour announced", linkLabel: "Get tickets", link: "/tour" }, cookie: ownerCookie });
+    await send(adminHost, `/midnight-mango${framePath}/components/${barId}`, { form: { message: "A11y tour announced", linkLabel: "Get tickets", link: "/tour", dismissable: "on" }, cookie: ownerCookie });
   }
   const framePreview = await send(adminHost, `/midnight-mango${framePath}/preview`, { method: "POST", cookie: ownerCookie });
   framePreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(framePreview.headers.location as string).pathname}`;
@@ -591,11 +600,11 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await page.close();
   });
 
-  it("opens and closes the header's menu on a phone by keyboard, with the skip link first", async () => {
+  it("opens and closes the header's full-screen menu on a phone by keyboard, with the skip link first", async () => {
     const page = await signedOut.newPage();
     await page.setViewportSize({ width: 375, height: 700 });
     await page.goto(framePreviewUrl);
-    const toggle = page.getByRole("button", { name: "Menu" });
+    const toggle = page.locator(".c-header__toggle");
     await toggle.waitFor();
     expect(await toggle.getAttribute("aria-expanded")).toBe("false");
     expect(await page.getByRole("link", { name: "News" }).isVisible()).toBe(false);
@@ -606,11 +615,33 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await page.keyboard.press("Enter");
     expect(await toggle.getAttribute("aria-expanded")).toBe("true");
     expect(await page.getByRole("link", { name: "News" }).isVisible()).toBe(true);
+    expect(await toggle.textContent()).toBe("Close");
+    // The menu covers the Page: it doesn't scroll behind, and Tab stays in the menu.
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe("hidden");
+    const opened = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+    expect(opened.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
     await page.keyboard.press("Tab");
     expect(await page.locator(":focus").textContent()).toBe("Home");
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Shift+Tab");
+    expect(await page.locator(":focus").textContent()).toBe("Search");
     await page.keyboard.press("Escape");
     expect(await toggle.getAttribute("aria-expanded")).toBe("false");
     expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Menu");
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe("");
+    await page.close();
+  });
+
+  it("lets visitors close the announcement bar, which stays closed when the Page loads again", async () => {
+    const page = await signedOut.newPage();
+    await page.goto(framePreviewUrl);
+    const bar = page.locator(".c-announcement-bar");
+    await page.getByRole("button", { name: "Close announcement" }).click();
+    expect(await bar.isVisible()).toBe(false);
+    await page.reload();
+    expect(await bar.count()).toBe(1);
+    expect(await bar.isVisible()).toBe(false);
+    await page.evaluate(() => localStorage.clear());
     await page.close();
   });
 

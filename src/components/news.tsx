@@ -173,7 +173,7 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
   padding-inline: var(--bc-space-3);
 }
 .c-news-list--cards {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
 }
 .c-news-list__heading {
   margin-block-end: var(--bc-space-3);
@@ -272,7 +272,7 @@ export const newsLatestComponent = defineComponent<NewsLatestProps, NewsLatestDa
     { selector: ".c-news-latest__more", description: "The link to all the news" },
   ],
   css: `.c-news-latest {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin: var(--bc-space-4) auto;
   padding-inline: var(--bc-space-3);
 }
@@ -434,7 +434,7 @@ export const newsPostCoverComponent = defineComponent<NewsPostCoverProps, Resolv
   padding-inline: var(--bc-space-3);
 }
 .c-news-post-cover--wide {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
 }
 .c-news-post-cover--full {
   max-width: none;

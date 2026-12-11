@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { findFont, fontStack, SYSTEM_FONT_ID } from "./fonts";
+import { findFont, fontStack, isDownloaded, SYSTEM_FONT_ID } from "./fonts";
 
 /**
  * A Theme's design tokens (CONTEXT.md: Theme): the colours, fonts, spacing,
@@ -14,30 +14,39 @@ const hex = z
   .regex(/^#[0-9a-f]{6}$/);
 const font = z.string().refine((id) => findFont(id) !== null);
 
-const tokensSchema = z.object({
-  background: hex,
-  surface: hex,
-  text: hex,
-  mutedText: hex,
-  primary: hex,
-  onPrimary: hex,
-  link: hex,
-  headingFont: font,
-  bodyFont: font,
-  /** The smallest spacing step, in px; larger steps are multiples of it. */
-  spacing: z.coerce.number().int().min(2).max(16),
-  /** Corner radius of buttons, cards and images, in px. */
-  radius: z.coerce.number().int().min(0).max(32),
-  buttonStyle: z.enum(["solid", "outline"]),
-});
+const tokensSchema = z
+  .object({
+    background: hex,
+    surface: hex,
+    text: hex,
+    /** Heading colour; Themes saved before it existed use the text colour. */
+    headingText: hex.optional(),
+    mutedText: hex,
+    primary: hex,
+    onPrimary: hex,
+    link: hex,
+    headingFont: font,
+    bodyFont: font,
+    /** The smallest spacing step, in px; larger steps are multiples of it. */
+    spacing: z.coerce.number().int().min(2).max(16),
+    /** Corner radius of buttons, cards and images, in px. */
+    radius: z.coerce.number().int().min(0).max(32),
+    buttonStyle: z.enum(["solid", "outline"]),
+    /** Headings as typed, or in capitals. */
+    headingCase: z.enum(["as-typed", "uppercase"]).default("as-typed"),
+    /** The widest the Site's content column grows, in px. */
+    contentWidth: z.coerce.number().int().min(640).max(1600).default(1200),
+  })
+  .transform((t) => ({ ...t, headingText: t.headingText ?? t.text }));
 
-export type ThemeTokens = z.infer<typeof tokensSchema>;
+export type ThemeTokens = z.output<typeof tokensSchema>;
 export type TokenName = keyof ThemeTokens;
 
 export const DEFAULT_TOKENS: ThemeTokens = {
   background: "#ffffff",
   surface: "#f5f5f4",
   text: "#1c1917",
+  headingText: "#1c1917",
   mutedText: "#57534e",
   primary: "#b91c1c",
   onPrimary: "#ffffff",
@@ -47,6 +56,8 @@ export const DEFAULT_TOKENS: ThemeTokens = {
   spacing: 8,
   radius: 6,
   buttonStyle: "solid",
+  headingCase: "as-typed",
+  contentWidth: 1200,
 };
 
 export const TOKEN_NAMES = Object.keys(DEFAULT_TOKENS) as TokenName[];
@@ -61,7 +72,7 @@ function contrastChecks(t: ThemeTokens): [TokenName, string, string][] {
   // Text, quiet text, links (and focus outlines, which use the link colour)
   // may sit on the page or on a panel; outlined buttons show the main colour
   // as text there too.
-  const onBothBackgrounds: TokenName[] = ["text", "mutedText", "link", ...(isOutline(t) ? ["primary" as const] : [])];
+  const onBothBackgrounds: TokenName[] = ["text", "headingText", "mutedText", "link", ...(isOutline(t) ? ["primary" as const] : [])];
   return [
     ...onBothBackgrounds.flatMap((name): [TokenName, string, string][] => [
       [name, t[name] as string, t.background],
@@ -92,7 +103,8 @@ export function tokensFromForm(form: FormData): TokensResult {
   const raw: Record<string, unknown> = {};
   for (const name of TOKEN_NAMES) {
     const value = form.get(name);
-    raw[name] = typeof value === "string" ? value : "";
+    // A token left out of the form (one added since it was made) takes its default.
+    raw[name] = value === null ? undefined : typeof value === "string" ? value : "";
   }
   return parseTokens(raw);
 }
@@ -130,6 +142,7 @@ export function themeCss(t: ThemeTokens) {
     ["--bc-color-background", t.background],
     ["--bc-color-surface", t.surface],
     ["--bc-color-text", t.text],
+    ["--bc-color-heading", t.headingText],
     ["--bc-color-muted-text", t.mutedText],
     ["--bc-color-primary", t.primary],
     ["--bc-color-on-primary", t.onPrimary],
@@ -138,6 +151,8 @@ export function themeCss(t: ThemeTokens) {
     ["--bc-font-body", fontStack(t.bodyFont)],
     ...SPACE_STEPS.map((m, i): [string, string] => [`--bc-space-${i + 1}`, `${t.spacing * m}px`]),
     ["--bc-radius", `${t.radius}px`],
+    ["--bc-heading-case", t.headingCase === "uppercase" ? "uppercase" : "none"],
+    ["--bc-content-width", `${t.contentWidth}px`],
     ["--bc-button-background", outline ? "transparent" : "var(--bc-color-primary)"],
     ["--bc-button-text", outline ? "var(--bc-color-primary)" : "var(--bc-color-on-primary)"],
     ["--bc-button-border", "var(--bc-color-primary)"],
@@ -147,7 +162,7 @@ export function themeCss(t: ThemeTokens) {
 
 /** The font service stylesheet for the Theme's fonts, or null when it uses only the system font. */
 export function fontStylesheetUrl(t: ThemeTokens, origin: string) {
-  const ids = [...new Set([t.headingFont, t.bodyFont])].filter((id) => id !== SYSTEM_FONT_ID);
+  const ids = [...new Set([t.headingFont, t.bodyFont])].filter(isDownloaded);
   if (ids.length === 0) return null;
   return `${origin}/css?family=${ids.map((id) => `${id}:400,700`).join("|")}&display=swap`;
 }

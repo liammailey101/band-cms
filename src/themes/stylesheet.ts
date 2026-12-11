@@ -22,7 +22,7 @@ body {
   line-height: 1.6;
   -webkit-text-size-adjust: 100%;
 }
-h1, h2, h3, h4, h5, h6 { font-family: var(--bc-font-heading); line-height: 1.2; margin: 0; }
+h1, h2, h3, h4, h5, h6 { font-family: var(--bc-font-heading); color: var(--bc-color-heading); text-transform: var(--bc-heading-case); line-height: 1.2; margin: 0; }
 p, ul, ol, figure, blockquote { margin: 0; }
 img, video, svg { display: block; max-width: 100%; height: auto; }
 a { color: var(--bc-color-link); }

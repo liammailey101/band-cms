@@ -1,0 +1,266 @@
+import type { ThemeTokens } from "../themes/tokens";
+
+/**
+ * The Undertones Site's look (issue #85), from the old site's design
+ * (project files undertones/design-brief.md): Theme tokens first, then a
+ * little customer CSS for what no token or Component setting covers yet.
+ */
+
+export const UNDERTONES_TOKENS: ThemeTokens = {
+  background: "#0b0b0c",
+  surface: "#16161a",
+  text: "#d4d4d0",
+  headingText: "#f5f5f4",
+  mutedText: "#a3a3a0",
+  primary: "#f2b705",
+  onPrimary: "#000000",
+  link: "#f2b705",
+  headingFont: "anton",
+  bodyFont: "arial",
+  spacing: 8,
+  radius: 4,
+  buttonStyle: "solid",
+  headingCase: "uppercase",
+  contentWidth: 1152,
+};
+
+const NAVIGATION = [
+  "News | /news",
+  "Tour dates | /tour-dates",
+  "Music | /music",
+  "Videos | /videos",
+  "Photos | /photos",
+  "Rocking Humdingers Club | /rocking-humdingers-club",
+].join("\n");
+
+/** The Site frame, top to bottom. "page-content" is where each Page's own Components go. */
+export const UNDERTONES_FRAME: { type: string; props: Record<string, unknown> }[] = [
+  // The old site's bar had no message when it was migrated: it stays hidden until an Editor writes one.
+  { type: "announcement-bar", props: { message: "", linkLabel: "Read more →", link: "", dismissable: true } },
+  {
+    type: "header",
+    props: {
+      navigation: NAVIGATION,
+      shopLabel: "Shop",
+      shopLink: "https://the-undertones.tmstor.es",
+      shopNewTab: true,
+      searchLink: "/search",
+      phoneMenu: "full-screen",
+      showLogo: true,
+      showName: false,
+    },
+  },
+  { type: "page-content", props: {} },
+  {
+    type: "footer",
+    props: {
+      links: ["Contact | /contact", "Privacy & cookies | /privacy", "Terms of use | /terms"].join("\n"),
+      text: "© {year} Do The Fast Ltd",
+      showSocial: true,
+    },
+  },
+];
+
+/** Film grain over the whole Page, as on the old site: SVG noise, faint. */
+const GRAIN =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E";
+
+/**
+ * Customer CSS: only looks the Theme tokens and Component settings can't
+ * give yet. Each block names what it styles; candidates for new tokens or
+ * settings are listed in the #85 PR.
+ */
+export const UNDERTONES_CSS = `/* The Undertones: customer CSS (Band CMS #85). Colours and fonts come from the Theme. */
+
+/* Film grain */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("${GRAIN}");
+}
+h1, h2, h3, h4 { letter-spacing: 0.02em; }
+:focus-visible { outline-color: var(--bc-color-primary); outline-offset: 3px; }
+
+/* Skip link */
+.bc-skip-link {
+  position: fixed;
+  z-index: 70;
+  border-radius: var(--bc-radius);
+  background: var(--bc-color-primary);
+  color: var(--bc-color-on-primary);
+  padding: 8px 16px;
+}
+
+/* Announcement bar */
+.c-announcement-bar {
+  border-bottom: 1px solid var(--bc-color-primary);
+  background: #000;
+  color: var(--bc-color-primary);
+  font-size: 14px;
+  text-align: start;
+}
+.c-announcement-bar__message {
+  max-width: var(--bc-content-width);
+  margin-inline: auto;
+  font-family: var(--bc-font-heading);
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+}
+.c-announcement-bar__link {
+  font-family: var(--bc-font-body);
+  font-size: 12px;
+  font-weight: 400;
+  text-transform: none;
+}
+
+/* Header */
+.c-header { background: var(--bc-color-background); }
+.c-header__inner { padding-block: 16px; }
+@media (min-width: 64em) { .c-header__inner { padding-inline: 40px; } }
+.c-header__logo { height: 27px; max-height: none; }
+@media (min-width: 40em) { .c-header__logo { height: 36px; } }
+.c-header__links { gap: 8px 20px; }
+.c-header__link {
+  color: var(--bc-color-muted-text);
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+  text-decoration: none;
+  text-underline-offset: 8px;
+  text-decoration-thickness: 4px;
+}
+.c-header__link:hover { color: var(--bc-color-primary); text-decoration: underline; text-decoration-color: #fff; }
+.c-header__link[aria-current="page"] { color: var(--bc-color-text); font-weight: 700; text-decoration: underline; text-decoration-color: rgb(255 255 255 / 0.6); }
+.c-header__item--shop .c-header__link { padding-inline: 0; background: none; color: var(--bc-color-muted-text); }
+.c-header__toggle {
+  min-width: 44px;
+  border: 2px solid rgb(212 212 208 / 0.4);
+  color: var(--bc-color-text);
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+@media (max-width: 47.99em) {
+  .c-header__nav--full-screen [aria-expanded="true"] + .c-header__links { background: #000; gap: 8px; }
+  .c-header__nav--full-screen [aria-expanded="true"] + .c-header__links .c-header__link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px;
+    border-inline-start: 4px solid var(--bc-color-primary);
+    color: var(--bc-color-heading);
+    font-family: var(--bc-font-heading);
+    font-size: 30px;
+    font-weight: 400;
+  }
+  .c-header__nav--full-screen [aria-expanded="true"] + .c-header__links .c-header__link[aria-current="page"] { background: rgb(242 183 5 / 0.2); text-decoration: none; }
+}
+
+/* Footer: small print and social icons on one row, links below */
+.c-footer {
+  margin-block-start: 0;
+  border-top: 2px solid rgb(212 212 208 / 0.4);
+  background: var(--bc-color-background);
+  color: var(--bc-color-muted-text);
+  font-size: 14px;
+}
+.c-footer__inner {
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "text social" "nav nav";
+  align-items: center;
+  justify-items: stretch;
+  padding: 40px 24px;
+  text-align: start;
+}
+.c-footer__text { grid-area: text; text-transform: uppercase; letter-spacing: 0.025em; }
+.c-footer .c-social-icons { grid-area: social; }
+.c-footer__nav { grid-area: nav; margin-top: 8px; padding-top: 16px; border-top: 1px solid rgb(212 212 208 / 0.15); }
+.c-footer__links { justify-content: flex-end; }
+.c-footer__link { color: var(--bc-color-muted-text); font-size: 12px; text-transform: uppercase; letter-spacing: 0.025em; text-decoration: none; }
+.c-footer__link:hover { color: var(--bc-color-text); text-decoration: underline; }
+.c-footer .c-social-icons__link {
+  border: 2px solid rgb(212 212 208 / 0.3);
+  border-radius: 50%;
+  color: var(--bc-color-muted-text);
+  transition: transform 0.2s, color 0.2s;
+}
+.c-footer .c-social-icons__link:hover { color: var(--bc-color-primary); border-color: var(--bc-color-primary); transform: rotate(-6deg); }
+@media (max-width: 39.99em) {
+  .c-footer__inner { grid-template-columns: 1fr; grid-template-areas: "text" "social" "nav"; }
+}
+
+/* Page banner: a short Hero banner at the top of inner Pages */
+.c-hero-banner--short {
+  min-height: 144px;
+  border-top: 1px solid var(--bc-color-primary);
+  background: var(--bc-color-surface);
+}
+@media (min-width: 40em) { .c-hero-banner--short { min-height: 176px; } }
+@media (min-width: 48em) { .c-hero-banner--short { min-height: 192px; } }
+.c-hero-banner--short .c-hero-banner__image { object-position: top; filter: grayscale(1) contrast(1.25); }
+.c-hero-banner--short::before,
+.c-hero-banner--short::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.c-hero-banner--short::before { background: var(--bc-color-primary); mix-blend-mode: multiply; }
+.c-hero-banner--short::after { background: linear-gradient(to top, #000 0%, rgb(0 0 0 / 0.4) 30%, rgb(11 11 12 / 0.5) 100%); }
+.c-hero-banner--short .c-hero-banner__panel {
+  z-index: 2;
+  width: 100%;
+  max-width: var(--bc-content-width);
+  margin: 0 auto 24px;
+  padding: 0 24px;
+  background: none;
+}
+.c-hero-banner--short .c-hero-banner__heading {
+  justify-self: start;
+  padding: 2px 8px;
+  border: 2px solid #0b0b0c;
+  background: #d4d4d0;
+  color: #0b0b0c;
+  font-size: 24px;
+  transform: rotate(-2deg);
+}
+@media (min-width: 40em) { .c-hero-banner--short .c-hero-banner__heading { font-size: 30px; } }
+@media (min-width: 48em) { .c-hero-banner--short .c-hero-banner__heading { font-size: 36px; } }
+
+/* Section headings */
+.c-section { padding-block: 48px; }
+.c-section + .c-section .c-section__inner { border-top: 1px solid rgb(212 212 208 / 0.15); padding-top: 48px; }
+.c-section__heading {
+  display: inline-block;
+  margin-bottom: 24px;
+  padding-bottom: 4px;
+  border-bottom: 4px solid rgb(163 163 160 / 0.6);
+  font-size: 24px;
+}
+
+/* Buttons */
+.bc-button {
+  padding: 8px 20px;
+  font-family: var(--bc-font-heading);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+}
+.bc-button:hover { background: transparent; color: var(--bc-color-primary); }
+
+/* Paging bar */
+.bc-pager { max-width: var(--bc-content-width); font-size: 12px; text-transform: uppercase; letter-spacing: 0.025em; }
+.bc-pager ul { justify-content: flex-end; }
+.bc-pager a {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid rgb(212 212 208 / 0.3);
+  border-radius: var(--bc-radius);
+  color: var(--bc-color-text);
+  text-decoration: none;
+}
+.bc-pager a:hover { border-color: var(--bc-color-primary); color: var(--bc-color-primary); }
+.bc-pager a[aria-current="page"] { border-color: var(--bc-color-primary); background: var(--bc-color-primary); color: var(--bc-color-on-primary); }
+`;
