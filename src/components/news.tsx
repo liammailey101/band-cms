@@ -9,7 +9,7 @@ import { resolveMedia, type ResolvedMedia } from "./media";
 import { leaveOutTagsField, leaveOutTagsSchema, leftOutTags, tagFilterField, tagFilterSchema } from "./list-filter";
 import { detailPatternFor } from "./detail-links";
 import { leadingColumns } from "./leading-columns";
-import { Pager, pageWindow, type PagedData } from "./paging";
+import { listPageNumber, Pager, pagingFields, pagingSchema, pageWindow, type PagedData } from "./paging";
 import { moreLinkSchema } from "./site-links";
 import { RichTextBlocks } from "./rich-text";
 
@@ -172,15 +172,16 @@ const newsListSchema = z.object({
   leaveOut: leaveOutTagsSchema,
   layout: z.enum(["list", "cards", "headlines"]),
   showAuthor: z.boolean().default(true),
+  ...pagingSchema,
 });
 type NewsListProps = z.infer<typeof newsListSchema>;
 type NewsListData = PagedData & { posts: ListedPost[]; basePath: string };
 
 /** The paged news list: the Artist's live News posts, newest first, a page at a time at stable addresses. */
-export function NewsList({ heading, layout, showAuthor, data }: NewsListProps & { data: NewsListData }) {
+export function NewsList({ heading, layout, showAuthor, pageParam, anchor, data }: NewsListProps & { data: NewsListData }) {
   const { posts, paging, basePath } = data;
   return (
-    <section className={`c-news-list c-news-list--${layout}`} aria-label={heading ? undefined : "News"}>
+    <section className={`c-news-list c-news-list--${layout}`} aria-label={heading ? undefined : "News"} id={anchor || undefined}>
       {heading ? <h2 className="c-news-list__heading">{heading}</h2> : null}
       {posts.length === 0 ? (
         <p className="c-news-list__empty">No news yet.</p>
@@ -204,6 +205,8 @@ export function NewsList({ heading, layout, showAuthor, data }: NewsListProps & 
         pageNumber={paging.pageNumber}
         pageCount={paging.pageCount}
         label={heading ? `${heading}: pages` : "News pages"}
+        param={pageParam}
+        anchor={anchor}
       />
     </section>
   );
@@ -214,7 +217,7 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
   name: "Paged news list",
   description: "The Artist's News posts, newest first, a page at a time.",
   schema: newsListSchema,
-  defaults: { heading: "", pageSize: 10, tag: "", leaveOut: "", layout: "list", showAuthor: true },
+  defaults: { heading: "", pageSize: 10, tag: "", leaveOut: "", layout: "list", showAuthor: true, pageParam: "", anchor: "" },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional, such as News." },
     { name: "pageSize", label: "Posts per page", kind: "number", hint: "From 1 to 50." },
@@ -222,12 +225,14 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
     leaveOutTagsField("posts"),
     { name: "layout", label: "Layout", kind: "select", options: [...LIST_LAYOUTS] },
     AUTHOR_FIELD,
+    ...pagingFields,
   ],
-  async load({ pageSize, tag, leaveOut }, context) {
-    const { offset, limit } = pageWindow(0, pageSize, context.pageNumber);
+  async load({ pageSize, tag, leaveOut, pageParam }, context) {
+    const pageNumber = listPageNumber(context, pageParam);
+    const { offset, limit } = pageWindow(0, pageSize, pageNumber);
     const { posts, total } = await liveNews(context.db, context.artistId, { now: context.now, tag: tag || undefined, leaveOut: leftOutTags(leaveOut), limit, offset });
-    const { pageCount } = pageWindow(total, pageSize, context.pageNumber);
-    return { posts: await listed(posts, context), paging: { pageNumber: context.pageNumber, pageCount }, basePath: context.basePath };
+    const { pageCount } = pageWindow(total, pageSize, pageNumber);
+    return { posts: await listed(posts, context), paging: { pageNumber, pageCount, ...(pageParam ? { param: pageParam } : {}) }, basePath: context.basePath };
   },
   classNames: [
     { selector: ".c-news-list", description: "The whole list, with its heading and page links" },

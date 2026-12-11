@@ -39,6 +39,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `site.detail.served` | info | `path`, `contentType` (`news`, `gig`, `release`, `photo-gallery`, `video-gallery`, `song`), `itemId`, `durationMs`, Site tags | A Content item was shown through the Site's Detail layout |
 | `site.preview.served` | info | `pageId`, `durationMs`, Site tags | A private preview link showed a Page's Draft |
 | `site.preview.refused` | info | `reason` (`unknown`, `expired`, `other-site`), `durationMs`, Site tags | A preview link showed nothing. `unknown` also covers links ended by publishing or discarding. |
+| `site.old_address.redirected` | info | `path`, `to`, `durationMs`, Site tags | An old address was sent on permanently (308): a Content item's URL name from before it changed, or one of the Site's redirects |
 | `site.media.not_found` | info | `siteId` (or null), `mediaId` | A Site was asked for media that isn't its Artist's, doesn't exist, or isn't served (such as an image's original) |
 | `site.video_thumbnail.not_found` | info | `siteId` (or null), `videoId` | A Site was asked for a video poster that isn't a YouTube video in its Artist's published Video galleries |
 | `site.video_thumbnail.none_on_youtube` | info | `siteId`, `videoId` | YouTube has no still for a video a Site shows (removed or private there); a blank poster is served |
@@ -144,6 +145,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `secrets.dev_key` (warn) | `SECRETS_KEY` is not set, so local development's fixed key encrypts stored API keys |
 | `site.consent.chosen` | `siteId`, `artistId`, `choice` (`all` or `essential`). Never anything about the visitor. |
 | `site.legal_saved` | `artistId`, `siteId`, `staffId`: a Site's legal settings (who runs it, contact) were saved |
+| `site.redirects_saved` | `artistId`, `siteId`, `staffId`, `count`: a Designer saved a Site's redirects |
 | `theme.saved` | `artistId`, `siteId`, `version`, `change` (`tokens`, `custom_css`, `restored`, `saved_theme`), and `restoredFrom` for a restore or `savedThemeId` for a Saved theme copied in |
 | `saved_theme.saved` | `artistId`, `siteId` (the Site it was saved from), `savedThemeId`, `replaced` (an existing Saved theme of that name was updated), `staffId` |
 | `saved_theme.deleted` | `artistId`, `siteId` (the Site whose screen it was deleted from), `savedThemeId`, `staffId` |

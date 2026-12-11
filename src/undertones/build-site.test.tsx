@@ -16,7 +16,8 @@ import { liveArtistProfile } from "../content/artist-profile";
 import { createNewsPost, publishNewsPost } from "../content/news";
 import { videoGalleries } from "../db/schema";
 import { diskStorage } from "../media/storage";
-import { createPage, editablePage, openSiteFrame, publishPage, updateComponent } from "../page-builder/page-builder";
+import { createDetailLayout, createPage, editablePage, openSiteFrame, publishPage, updateComponent, updatePageSettings } from "../page-builder/page-builder";
+import { createSong, publishSong } from "../content/songs";
 import { resolveSitePath } from "../sites/resolve-path";
 import { checkCustomCss } from "../themes/custom-css";
 import { loadSiteTheme, themeForDesign } from "../themes/themes";
@@ -38,7 +39,7 @@ async function givenUndertones() {
 
 async function visit(site: { id: string; artistId: string }, address: string) {
   const resolved = await resolveSitePath(db, site, address.split("/").filter(Boolean), now);
-  if ("refused" in resolved) throw new Error(`No page at ${address}`);
+  if ("refused" in resolved || "redirect" in resolved) throw new Error(`No page at ${address}`);
   const { basePath, pageNumber, detail, detailPatterns } = resolved;
   const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(), basePath, pageNumber, detail, detailPatterns };
   // As the Site route does: the media the Page's settings name.
@@ -85,7 +86,7 @@ describe("building the Undertones Site's design", () => {
   it("publishes the Theme, logo and Site frame, and changes nothing when run again", async () => {
     const { owner, artist, site, storage } = await givenUndertones();
     const first = await buildUndertonesSite(db, owner, site.id, { storage });
-    expect(first.changed).toEqual(["image logo.png", "image banner.jpg", "image home-hero.jpg", "profile logo", "Theme", "Site frame", "home Page"]);
+    expect(first.changed).toEqual(["image logo.png", "image banner.jpg", "image home-hero.jpg", "profile logo", "Theme", "Site frame", "home Page", "redirects"]);
 
     expect(await loadSiteTheme(db, site.id)).toEqual({ tokens: UNDERTONES_TOKENS, customCss: UNDERTONES_CSS });
     expect((await liveArtistProfile(db, artist.id))?.logo).toBe(first.images.logo);
@@ -126,6 +127,23 @@ describe("building the Undertones Site's design", () => {
     expect(home).toContain('<section class="c-hero-banner c-hero-banner--photo c-hero-banner--vhs c-hero-banner--fade" style="--c-hero-banner-fringe:url(#');
     expect(home).toContain('<h1 class="bc-visually-hidden">The Undertones</h1>');
     expect(home).toContain(`/_media/${first.images.homeHero}/`);
+
+    // The old site's addresses go where they went before.
+    const song = await createSong(db, owner, site.artistId, { title: "Teenage Kicks", slug: "", writers: "", notes: "", lyrics: "" });
+    await publishSong(db, owner, site.artistId, song.id);
+    const songLayout = await createDetailLayout(db, owner, site.id, "song");
+    await updatePageSettings(db, owner, songLayout.id, { title: "Song", slug: "music/songs/{slug}", seoTitle: "", seoDescription: "" });
+    await publishPage(db, owner, songLayout.id);
+    const sentTo = async (address: string) => {
+      const resolved = await resolveSitePath(db, site, address.split("/").filter(Boolean), now);
+      return "redirect" in resolved ? resolved.redirect : "refused" in resolved ? 404 : 200;
+    };
+    expect(await sentTo("/gallery/derry")).toBe("/photos/derry");
+    expect(await sentTo("/tour-dates/1979-ulster-hall")).toBe("/tour-dates");
+    expect(await sentTo("/discography")).toBe("/music");
+    expect(await sentTo("/teenage-kicks")).toBe("/music/songs/teenage-kicks");
+    expect(await sentTo("/no-such-song")).toBe(404);
+    expect(await sentTo("/smarter-than-you")).toBe("/music/songs/smarter-than-u");
 
     const versions = (await themeForDesign(db, owner, site.id)).versions.length;
     const again = await buildUndertonesSite(db, owner, site.id, { storage });

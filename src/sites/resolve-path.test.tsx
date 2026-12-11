@@ -20,6 +20,7 @@ import {
   updatePageSettings,
 } from "../page-builder/page-builder";
 import { resolveSitePath, type ResolvedPath } from "./resolve-path";
+import { redirectsForDesign, saveSiteRedirects } from "./site-redirects";
 
 const db = useTestDb({ beforeEach, afterAll });
 const now = new Date("2026-12-10T12:00:00Z");
@@ -61,6 +62,7 @@ async function visit(site: { id: string; artistId: string }, address: string) {
   const segments = path.split("/").filter(Boolean);
   const resolved = await resolveSitePath(db, site, segments, now);
   if ("refused" in resolved) return { status: 404 as const, resolved };
+  if ("redirect" in resolved) return { status: 308 as const, resolved };
   const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(search), ...pick(resolved) };
   const data = await loadPageData(resolved.page, context);
   if (pageNumberOutOfRange(resolved.pageNumber, data)) return { status: 404 as const, resolved };
@@ -106,6 +108,23 @@ describe("news on Sites", () => {
 
     expect((await visit(main, "/news/page/4")).status).toBe(404);
     expect((await visit(main, "/news/page/1")).status).toBe(404);
+  });
+
+  it("pages a list by its own query name when set to, keeping an old site's addresses", async () => {
+    const { owner, artist, main } = await givenArtistWithTwoSites();
+    for (let i = 1; i <= 5; i++) await publishPost(owner, artist.id, `Post ${i}`, day(i));
+    await givenNewsPage(owner, main.id, { pageSize: "2", pageParam: "page", anchor: "latest" });
+
+    const first = await visit(main, "/news");
+    expect(first.html).toContain('<section class="c-news-list c-news-list--list" aria-label="News" id="latest">');
+    expect(first.html).toContain('href="/news?page=2#latest"');
+    const third = await visit(main, "/news?page=3");
+    expect(third.html).toContain("Post 5");
+    expect(third.html).toContain('href="/news?page=2#latest" rel="prev"');
+    expect((await visit(main, "/news?page=1")).html).toContain("Post 1");
+    expect((await visit(main, "/news?page=4")).status).toBe(404);
+    // Its pages have one address each.
+    expect((await visit(main, "/news/page/2")).status).toBe(404);
   });
 
   it("filters a list to one tag", async () => {
@@ -239,6 +258,53 @@ describe("news on Sites", () => {
     // The hooks wrap the whole Page, Site frame included.
     expect((await visit(main, "/tour-dates/reviews")).html).toMatch(/^<div class="bc-page" data-page="\/tour-dates\/reviews" data-section="tour-dates"><a class="bc-skip-link"/);
     expect((await visit(main, "/news/album-out-now")).html).toContain('<div class="bc-page" data-page="/news/album-out-now" data-section="news" data-item="news">');
+  });
+
+  it("sends a post's old address to its new one when its URL name changes, on every Site", async () => {
+    const { owner, artist, main, tour } = await givenArtistWithTwoSites();
+    const post = await publishPost(owner, artist.id, "Album out now", new Date("2026-07-01T23:30:00Z"));
+    for (const [site, slug] of [[main, "news/{year}/{slug}"], [tour, "updates/{slug}"]] as const) {
+      const layout = await createDetailLayout(db, owner, site.id, "news");
+      await updatePageSettings(db, owner, layout.id, { title: "News post", slug, seoTitle: "", seoDescription: "" });
+      await publishPage(db, owner, layout.id);
+    }
+
+    await saveNewsDraft(db, owner, artist.id, post.id, { title: "Album out now", slug: "new-album", summary: "", body: "", coverImage: "", tags: "", author: "" });
+    // Not until the new name is published.
+    expect((await visit(main, "/news/2026/album-out-now")).status).toBe(200);
+    await publishNewsPost(db, owner, artist.id, post.id, { now });
+
+    expect((await visit(main, "/news/2026/album-out-now")).resolved).toEqual({ redirect: "/news/2026/new-album" });
+    expect((await visit(tour, "/updates/album-out-now")).resolved).toEqual({ redirect: "/updates/new-album" });
+    expect((await visit(main, "/news/2026/new-album")).status).toBe(200);
+    // The old name can be taken by another post, which then shows there.
+    await publishPost(owner, artist.id, "Album out now", new Date("2026-08-01T12:00:00Z"));
+    expect((await visit(main, "/news/2026/album-out-now")).status).toBe(200);
+  });
+
+  it("sends the Site's listed old addresses on, when nothing else answers there", async () => {
+    const { owner, artist, main, tour } = await givenArtistWithTwoSites();
+    await publishPost(owner, artist.id, "Album out now", new Date("2026-07-01T23:30:00Z"));
+    const layout = await createDetailLayout(db, owner, main.id, "news");
+    await updatePageSettings(db, owner, layout.id, { title: "News post", slug: "news/{slug}", seoTitle: "", seoDescription: "" });
+    await publishPage(db, owner, layout.id);
+    await givenNewsPage(owner, main.id, {});
+    const form = new FormData();
+    form.set("redirects", "/news-archive | /news\n/news | /elsewhere\n/articles/{slug} | news\n/merch | https://shop.example.com\n/privacy | /elsewhere");
+    await saveSiteRedirects(db, owner, main.id, form);
+
+    expect((await visit(main, "/news-archive")).resolved).toEqual({ redirect: "/news" });
+    expect((await visit(main, "/articles/album-out-now")).resolved).toEqual({ redirect: "/news/album-out-now" });
+    expect((await visit(main, "/merch")).resolved).toEqual({ redirect: "https://shop.example.com/" });
+    // A Page there wins; an item that isn't live, or another Site, finds nothing.
+    expect((await visit(main, "/news")).status).toBe(200);
+    expect((await visit(main, "/privacy")).status).toBe(200);
+    expect((await visit(main, "/articles/no-such-post")).status).toBe(404);
+    expect((await visit(tour, "/news-archive")).status).toBe(404);
+
+    form.set("redirects", "/a | /b\nnews | /c");
+    await expect(saveSiteRedirects(db, owner, main.id, form)).rejects.toMatchObject({ code: "redirect-invalid", field: "redirects" });
+    expect((await redirectsForDesign(db, owner, main.id)).redirects).toContain("/news-archive | /news");
   });
 
   it("previews a news Detail layout with the newest live post, or an example, never an unpublished one", async () => {

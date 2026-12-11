@@ -1,14 +1,41 @@
+import { z } from "zod";
+
 /**
- * Paging shared by every list Component that pages (news now; gigs,
- * releases and galleries later). Page 1 of a list lives at its Page's own
- * address and page N at `<address>/page/N`, so every page has a stable
- * address that can be linked to, bookmarked and indexed.
+ * Paging shared by every list Component that pages. Page 1 of a list lives
+ * at its Page's own address and page N at `<address>/page/N`, so every page
+ * has a stable address that can be linked to, bookmarked and indexed. A list
+ * can instead be paged by a query name of its own (`?page=N`, or `?reviews=N`
+ * for a second list on the Page), with page links jumping to the list's
+ * anchor, to keep an old site's addresses.
  */
 
 const PAGED = /^(.*?)\/page\/([1-9]\d{0,4})$/;
 
 /** A list Component's data says where it is in its pages, so a page number past every list's end is not found. */
-export type PagedData = { paging: { pageNumber: number; pageCount: number } };
+export type PagedData = { paging: { pageNumber: number; pageCount: number; /** Set when the list is paged by this query name, not /page/N. */ param?: string } };
+
+/** A list's own paging settings: a query name to page by ("" for /page/N), and the id its page links jump to ("" for none). */
+export const pagingSchema = {
+  pageParam: z.string().trim().regex(/^(?:[a-z][a-z0-9-]{0,19})?$/, "Lower-case letters, numbers and hyphens, starting with a letter").default(""),
+  anchor: z.string().trim().regex(/^(?:[a-z][a-z0-9-]{0,39})?$/, "Lower-case letters, numbers and hyphens, starting with a letter").default(""),
+};
+
+export const pagingFields = [
+  {
+    name: "pageParam",
+    label: "Page addresses",
+    kind: "text",
+    hint: "Optional. A name such as page gives later pages addresses like ?page=2, to keep an old site's; leave empty for /page/2. Two lists on a Page need different names.",
+  },
+  { name: "anchor", label: "Anchor", kind: "text", hint: "Optional. An id for this list, such as past-shows: its page links jump to it." },
+] as const;
+
+/** The page of the list a visitor asked for: from the list's own query name (anything but a whole number of 2 or more is page 1), else the address's /page/N. */
+export function listPageNumber(context: { query: URLSearchParams; pageNumber: number }, pageParam: string) {
+  if (!pageParam) return context.pageNumber;
+  const asked = context.query.get(pageParam) ?? "";
+  return /^[1-9]\d{0,4}$/.test(asked) ? Number(asked) : 1;
+}
 
 /** "/news/page/3" → the Page at "/news", page 3. Page 1 has no /page/1 address: that would be a second address for the same thing. */
 export function splitPagedPath(path: string): { basePath: string; pageNumber: number } | null {
@@ -37,11 +64,15 @@ export function isPagedData(data: unknown): data is PagedData {
 
 /**
  * Whether a page number asks for more than the Page has: true when it is past
- * page 1 and no list on the Page reaches that far (or the Page has no list).
+ * page 1 and no list paged by /page/N reaches that far (or the Page has
+ * none), or a list paged by its own query name was asked for a page past its end.
  */
 export function pageNumberOutOfRange(pageNumber: number, data: unknown[]) {
+  const lists = data.filter(isPagedData);
+  // A list paged by its own query name, asked for a page past its end.
+  if (lists.some((d) => d.paging.param && d.paging.pageNumber > d.paging.pageCount)) return true;
   if (pageNumber <= 1) return false;
-  return !data.some((d) => isPagedData(d) && pageNumber <= d.paging.pageCount);
+  return !lists.some((d) => !d.paging.param && pageNumber <= d.paging.pageCount);
 }
 
 /** Visitors' page links: previous, every page number, next. Shared class names `bc-pager`. */
@@ -51,6 +82,8 @@ export function Pager({
   pageCount,
   label,
   query = "",
+  param = "",
+  anchor = "",
 }: {
   basePath: string;
   pageNumber: number;
@@ -58,9 +91,18 @@ export function Pager({
   label: string;
   /** Filters to keep on every page link, as a query string without "?". */
   query?: string;
+  /** The list's own query name to page by; "" for /page/N. */
+  param?: string;
+  /** The id page links jump to; "" for none. */
+  anchor?: string;
 }) {
   if (pageCount <= 1) return null;
-  const href = (n: number) => `${pagedPath(basePath, n)}${query ? `?${query}` : ""}`;
+  const href = (n: number) => {
+    const search = new URLSearchParams(query);
+    if (param && n > 1) search.set(param, String(n));
+    const searchText = search.toString();
+    return `${param ? basePath : pagedPath(basePath, n)}${searchText ? `?${searchText}` : ""}${anchor ? `#${anchor}` : ""}`;
+  };
   return (
     <nav className="bc-pager" aria-label={label}>
       <ul>

@@ -9,7 +9,7 @@ import { platformDomain } from "../routing/platform-domain";
 import { findSignedInFan, FAN_COOKIE } from "../fans/fan-sign-in";
 import { CONSENT_COOKIE, parseConsent, type ConsentChoice } from "./consent";
 import { resolveSiteByHost } from "./resolve-site";
-import { resolveSitePath, type ResolvedPath } from "./resolve-path";
+import { resolveSitePath, type PathRedirect, type ResolvedPath } from "./resolve-path";
 
 export { PREVIEW_PREFIX } from "./resolve-path";
 
@@ -23,7 +23,7 @@ export type RequestedPage = ResolvedPath & { siteId: string; artistId: string; d
  * with its Components' data loaded. A page number past every list's end is
  * not found.
  */
-export const getRequestedPage = cache(async (pathSegments: string[] | undefined, search = ""): Promise<RequestedPage | null> => {
+export const getRequestedPage = cache(async (pathSegments: string[] | undefined, search = ""): Promise<RequestedPage | PathRedirect | null> => {
   const host = (await headers()).get("host") ?? "";
   const segments = pathSegments ?? [];
   const path = "/" + segments.join("/");
@@ -44,6 +44,10 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined,
         if (resolved.refused === "preview") log.info("site.preview.refused", { reason: resolved.reason, durationMs: durationMs() });
         else log.info("site.page.not_found", { path: loggablePath(path), durationMs: durationMs() });
         return null;
+      }
+      if ("redirect" in resolved) {
+        log.info("site.old_address.redirected", { path: loggablePath(path), to: loggablePath(resolved.redirect), durationMs: durationMs() });
+        return resolved;
       }
       // Previews show the Page as a signed-out visitor sees it.
       const fanToken = resolved.isPreview ? "" : ((await cookies()).get(FAN_COOKIE)?.value ?? "");

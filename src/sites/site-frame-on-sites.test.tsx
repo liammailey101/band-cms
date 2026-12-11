@@ -44,7 +44,7 @@ function settings(values: Record<string, string>) {
 
 async function visit(site: { id: string; artistId: string }, address: string) {
   const resolved = await resolveSitePath(db, site, address.split("/").filter(Boolean), now);
-  if ("refused" in resolved) throw new Error(`No page at ${address}`);
+  if ("refused" in resolved || "redirect" in resolved) throw new Error(`No page at ${address}`);
   const { basePath, pageNumber, detail, detailPatterns } = resolved;
   const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(), basePath, pageNumber, detail, detailPatterns };
   return renderToStaticMarkup(<PageView page={resolved.page} data={await loadPageData(resolved.page, context)} />);

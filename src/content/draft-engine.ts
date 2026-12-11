@@ -1,4 +1,5 @@
 import { and, eq, ne } from "drizzle-orm";
+import { rememberOldSlug } from "./old-slugs";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client";
 import { isUniqueViolation } from "../db/errors";
@@ -44,7 +45,7 @@ type Config<Row, Draft> = {
   beforePublish?: (tx: Tx, artistId: string, draft: Draft) => Promise<void>;
 };
 
-type BaseRow<Draft> = { id: string; artistId: string; publishedAt: Date | null; draft: Draft | null };
+type BaseRow<Draft> = { id: string; artistId: string; slug: string; publishedAt: Date | null; draft: Draft | null };
 
 export function editStatusOf(row: { publishedAt: Date | null; draft: unknown }): EditStatus {
   if (!row.publishedAt) return "draft";
@@ -145,6 +146,8 @@ export function draftEngine<Row extends BaseRow<Draft>, Draft extends { slug: st
         const draft = row.draft ?? config.liveDraft(row);
         await config.beforePublish?.(tx, artistId, draft);
         await requireSlugFree(tx, artistId, draft.slug, row.id);
+        const liveSlug = row.publishedAt ? row.slug : null;
+        await rememberOldSlug(tx, { artistId, contentType: config.contentType, itemId: row.id, liveSlug, newSlug: draft.slug });
         await tx
           .update(table)
           .set({ ...draft, publishedAt: row.publishedAt ?? options.now ?? new Date(), draft: null } as never)

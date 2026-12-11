@@ -1,4 +1,5 @@
 import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { rememberOldSlug } from "./old-slugs";
 import { normaliseTag } from "./tags";
 import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
@@ -173,6 +174,7 @@ export async function publishNewsPost(
     // The form shows times to the minute: the same minute sent back keeps the exact time, and so the order of posts.
     const unchanged = options.goLiveAt && row.publishedAt && sameMinute(options.goLiveAt, row.publishedAt);
     const publishedAt = (unchanged ? row.publishedAt : options.goLiveAt) ?? row.publishedAt ?? options.now ?? new Date();
+    await rememberOldSlug(tx, { artistId, contentType: "news", itemId: row.id, liveSlug: row.publishedAt && row.publishedAt <= (options.now ?? new Date()) ? row.slug : null, newSlug: draft.slug });
     await tx
       .update(newsPosts)
       .set({

@@ -34,6 +34,9 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "mailing-provider-invalid": "Choose Mailchimp or Kit.",
   "mailing-not-connected": "Connect a Mailchimp or Kit account first.",
   "mailing-list-not-found": "That list isn't in the connected account any more. Pick another.",
+  "redirect-invalid":
+    "A redirect can't be used. Write each as the old address, |, then where it goes: an address on the Site, an https address, or a Content type such as news (with {slug} in the old address). {name} stands for one part and a final * for the rest; the new address can use only those.",
+  "redirects-too-long": "That is too many redirects: keep to 1,000 lines and 100,000 characters.",
   "legal-too-long": "That is too long: the name can be up to 200 characters, the email 320, the postal address 500 and other services 2,000.",
   "already-staff": "That person already has a Staff account in this Workspace.",
   "staff-not-found": "That person is not Staff of this Workspace.",

@@ -10,6 +10,7 @@ export type NavIcon =
   | "pages"
   | "theme"
   | "legal"
+  | "redirects"
   | "media"
   | "news"
   | "gigs"
@@ -45,7 +46,7 @@ type NavInput = {
 
 /**
  * The sidebar's groups for one screen: Overview; the current Artist's Site
- * (Pages, Theme, Privacy and cookies, Media library), Content, Fan club and Inbox (Enquiries); and the Workspace (Approvals,
+ * (Pages, Theme, Privacy and cookies, Redirects, Media library), Content, Fan club and Inbox (Enquiries); and the Workspace (Approvals,
  * Staff and roles, Billing). Each Staff member sees only what their role allows.
  */
 export function adminNav({ path, slug, isOwner, approves, artist }: NavInput): NavGroup[] {
@@ -58,6 +59,7 @@ export function adminNav({ path, slug, isOwner, approves, artist }: NavInput): N
       draft.push({ group: "Site", label: "Pages", href: `${base}/sites/${site.id}`, icon: "pages" });
       draft.push({ group: "Site", label: "Theme", href: `${base}/sites/${site.id}/theme`, icon: "theme" });
       draft.push({ group: "Site", label: "Privacy and cookies", href: `${base}/sites/${site.id}/legal`, icon: "legal" });
+      draft.push({ group: "Site", label: "Redirects", href: `${base}/sites/${site.id}/redirects`, icon: "redirects" });
     }
     if (roleAllows(artist.access, "use-media")) draft.push({ group: "Site", label: "Media library", href: `${at}/media`, icon: "media" });
     if (roleAllows(artist.access, "edit-content")) {

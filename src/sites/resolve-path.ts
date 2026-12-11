@@ -10,7 +10,8 @@ import { liveRelease, sampleRelease } from "../content/releases-public";
 import { liveGallery, sampleGallery } from "../content/photo-galleries-public";
 import { liveVideoGallery, sampleVideoGallery } from "../content/video-galleries-public";
 import { liveSong, sampleSong } from "../content/songs-public";
-import { matchFitsDate, matchUrlPattern, type PatternMatch } from "../content/url-pattern";
+import { currentSlugOf } from "../content/old-slugs";
+import { fillUrlPattern, matchFitsDate, matchUrlPattern, type PatternMatch } from "../content/url-pattern";
 import type { Db } from "../db/client";
 import type { ContentType } from "../db/schema";
 import { loadPreviewByToken, type PreviewRefusal } from "../page-builder/page-builder";
@@ -18,6 +19,8 @@ import { loadComponents, loadDetailLayouts, loadPublishedFrame, loadPublishedPag
 import { legalDocumentAt, LEGAL_TITLES, type LegalDocument } from "./legal-documents";
 import { withSiteFrame } from "./site-frame";
 import { pageHooks, type PageHooks } from "./page-hooks";
+import { matchRedirects } from "./redirects";
+import { loadRedirectRules } from "./site-redirects";
 
 /** Paths under this prefix show a Page's Draft by private link. Page addresses can't contain "_", so none clash. */
 export const PREVIEW_PREFIX = "_preview";
@@ -25,7 +28,7 @@ export const PREVIEW_PREFIX = "_preview";
 type Site = { id: string; artistId: string };
 
 /** A Content item found at an address, as its Detail layout shows it. */
-type FoundItem = { detail: DetailItem; id: string; title: string; description: string | null; tags: string[] };
+type FoundItem = { detail: DetailItem; id: string; title: string; description: string | null; tags: string[]; /** For its address's {year} and {month}; none for undated types. */ date?: Date };
 
 /**
  * How each Content type's items are found for its Detail layout: the live
@@ -41,7 +44,7 @@ const DETAIL_ITEMS: Record<ContentType, {
     async find(db, artistId, match, now) {
       const post = await liveNewsPost(db, artistId, { slug: match.slug }, now);
       if (!post || !matchFitsDate(match, post.publishedAt)) return null;
-      return { detail: { type: "news", post }, id: post.id, title: post.title, description: post.summary || null, tags: post.tags };
+      return { detail: { type: "news", post }, id: post.id, title: post.title, description: post.summary || null, tags: post.tags, date: post.publishedAt };
     },
     sample: async (db, artistId, now, tag, leaveOut) => ({ type: "news", post: await sampleNewsPost(db, artistId, now, tag ? { tag } : { leaveOut }) }),
   },
@@ -49,7 +52,7 @@ const DETAIL_ITEMS: Record<ContentType, {
     async find(db, artistId, match) {
       const gig = await liveGig(db, artistId, match.slug);
       if (!gig || !matchFitsDate(match, middayOf(gig.date))) return null;
-      return { detail: { type: "gig", gig }, id: gig.id, title: `${gigName(gig)}, ${formatSiteDay(gig.date)}`, description: null, tags: [] };
+      return { detail: { type: "gig", gig }, id: gig.id, title: `${gigName(gig)}, ${formatSiteDay(gig.date)}`, description: null, tags: [], date: middayOf(gig.date) };
     },
     sample: async (db, artistId, now) => ({ type: "gig", gig: await sampleGig(db, artistId, isoSiteDate(now)) }),
   },
@@ -58,7 +61,7 @@ const DETAIL_ITEMS: Record<ContentType, {
       const release = await liveRelease(db, artistId, match.slug);
       if (!release || !matchFitsDate(match, middayOf(release.releaseDate))) return null;
       const description = `${RELEASE_TYPE_LABELS[release.type]}, ${formatSiteDay(release.releaseDate)}`;
-      return { detail: { type: "release", release }, id: release.id, title: release.title, description, tags: [] };
+      return { detail: { type: "release", release }, id: release.id, title: release.title, description, tags: [], date: middayOf(release.releaseDate) };
     },
     sample: async (db, artistId, now) => ({ type: "release", release: await sampleRelease(db, artistId, isoSiteDate(now)) }),
   },
@@ -66,7 +69,7 @@ const DETAIL_ITEMS: Record<ContentType, {
     async find(db, artistId, match) {
       const gallery = await liveGallery(db, artistId, { slug: match.slug });
       if (!gallery || !matchFitsDate(match, middayOf(gallery.date))) return null;
-      return { detail: { type: "photo-gallery", gallery }, id: gallery.id, title: gallery.title, description: null, tags: [] };
+      return { detail: { type: "photo-gallery", gallery }, id: gallery.id, title: gallery.title, description: null, tags: [], date: middayOf(gallery.date) };
     },
     sample: async (db, artistId, now) => ({ type: "photo-gallery", gallery: await sampleGallery(db, artistId, isoSiteDate(now)) }),
   },
@@ -74,7 +77,7 @@ const DETAIL_ITEMS: Record<ContentType, {
     async find(db, artistId, match) {
       const gallery = await liveVideoGallery(db, artistId, { slug: match.slug });
       if (!gallery || !matchFitsDate(match, middayOf(gallery.date))) return null;
-      return { detail: { type: "video-gallery", gallery }, id: gallery.id, title: gallery.title, description: gallery.description || null, tags: [] };
+      return { detail: { type: "video-gallery", gallery }, id: gallery.id, title: gallery.title, description: gallery.description || null, tags: [], date: middayOf(gallery.date) };
     },
     sample: async (db, artistId, now) => ({ type: "video-gallery", gallery: await sampleVideoGallery(db, artistId, isoSiteDate(now)) }),
   },
@@ -111,6 +114,9 @@ export type ResolvedPath = {
 
 export type PathRefusal = { refused: "not-found" } | { refused: "preview"; reason: PreviewRefusal };
 
+/** An old address: where it moved to (sent on permanently). */
+export type PathRedirect = { redirect: string };
+
 /**
  * Find what a Site shows at an address, in this order: a Page at exactly
  * that address; page N of a Page's lists (`<address>/page/N`); an item of a
@@ -120,11 +126,17 @@ export type PathRefusal = { refused: "not-found" } | { refused: "preview"; reaso
  * page numbers. Every Page shows inside the Site's live Site frame; a preview
  * of the frame itself shows its Draft around the live home Page.
  */
-export async function resolveSitePath(db: Db, site: Site, segments: string[], now: Date): Promise<ResolvedPath | PathRefusal> {
+export async function resolveSitePath(db: Db, site: Site, segments: string[], now: Date): Promise<ResolvedPath | PathRefusal | PathRedirect> {
   const [layouts, frame] = await Promise.all([loadDetailLayouts(db, site.id), loadPublishedFrame(db, site.id)]);
   const detailPatterns = Object.fromEntries(layouts.filter((l) => !l.detailTag).map((l) => [l.detailOf, l.pattern])) as ResolvedPath["detailPatterns"];
   const taggedDetailPatterns = layouts.flatMap((l) => (l.detailTag ? [{ contentType: l.detailOf, tag: l.detailTag, pattern: l.pattern }] : []));
   const routes = { detailPatterns, taggedDetailPatterns };
+  /** A live item's address on this Site, if it has one. */
+  async function itemAddress(contentType: ContentType, slug: string) {
+    const found = await DETAIL_ITEMS[contentType].find(db, site.artistId, { slug }, now);
+    const pattern = found && detailPatternFor(routes, contentType, found.tags);
+    return found && pattern ? fillUrlPattern(pattern, { slug, date: found.date }) : null;
+  }
 
   if (segments[0] === PREVIEW_PREFIX) {
     const token = segments[1] ?? "";
@@ -186,6 +198,13 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
       served: { kind: "detail", contentType: layout.detailOf, itemId: found.id },
     };
   }
+  // An item's old address, from before its URL name changed: on to where it is now.
+  for (const layout of layouts) {
+    const match = matchUrlPattern(layout.pattern, path);
+    const slug = match && (await currentSlugOf(db, site.artistId, layout.detailOf, match.slug));
+    const address = slug && slug !== match.slug ? await itemAddress(layout.detailOf, slug) : null;
+    if (address) return { redirect: address };
+  }
   // Every Site's privacy notice, cookie page and accessibility statement, unless it has its own Page there.
   const document = legalDocumentAt(path);
   if (document) {
@@ -199,6 +218,11 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
       hooks: pageHooks(path, null),
       served: { kind: "legal", document },
     };
+  }
+  // The Site's own redirects, such as a previous site's addresses.
+  for (const redirect of matchRedirects(await loadRedirectRules(db, site.id), path)) {
+    const address = "to" in redirect ? redirect.to : await itemAddress(redirect.item.contentType, redirect.item.slug);
+    if (address) return { redirect: address };
   }
   return { refused: "not-found" };
 }

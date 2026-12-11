@@ -37,7 +37,7 @@ async function givenPageWith(owner: Owner, siteId: string, slug: string, type: s
 
 async function visit(site: { id: string; artistId: string }, address: string, consent: ComponentContext["consent"] = null) {
   const resolved = await resolveSitePath(db, site, address.split("/").filter(Boolean), now);
-  if ("refused" in resolved) return null;
+  if ("refused" in resolved || "redirect" in resolved) return null;
   const { basePath, pageNumber, detail, detailPatterns } = resolved;
   const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(), basePath, pageNumber, detail, detailPatterns, consent };
   const data = await loadPageData(resolved.page, context);
