@@ -58,8 +58,10 @@ describe("building the Undertones Site's design", () => {
 
   it("gives each section its old colour in readable contrast, and leaves the logo unwashed on the home Page", () => {
     // The old site's section colours (project design brief); the home Page keeps the Theme's gold.
-    const sections = [...UNDERTONES_CSS.matchAll(/\[data-section="([a-z-]+)"\][^{]*\{ --bc-color-primary: (#[0-9a-f]{6}); --bc-color-link: (#[0-9a-f]{6}); \}/g)];
-    expect(Object.fromEntries(sections.map(([, section, primary]) => [section, primary]))).toEqual({
+    const sections = [...UNDERTONES_CSS.matchAll(/((?:\[data-section="[a-z-]+"\],?\s*)+)\{ --bc-color-primary: (#[0-9a-f]{6}); --bc-color-link: (#[0-9a-f]{6}); \}/g)].flatMap(
+      ([, selectors, primary, link]) => [...selectors.matchAll(/data-section="([a-z-]+)"/g)].map(([, section]) => [section, primary, link] as const),
+    );
+    expect(Object.fromEntries(sections.map(([section, primary]) => [section, primary]))).toEqual({
       news: "#dc593e",
       "tour-dates": "#cb58a5",
       music: "#8b72e7",
@@ -73,7 +75,7 @@ describe("building the Undertones Site's design", () => {
       accessibility: "#8a94a6",
       terms: "#8a94a6",
     });
-    for (const [, , primary, link] of sections) {
+    for (const [, primary, link] of sections) {
       expect(contrastRatio(link, UNDERTONES_TOKENS.surface)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(primary, UNDERTONES_TOKENS.onPrimary)).toBeGreaterThanOrEqual(4.5);
     }

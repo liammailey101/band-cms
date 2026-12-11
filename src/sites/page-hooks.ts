@@ -1,4 +1,4 @@
-import type { ContentType } from "../db/schema";
+import { contentType, type ContentType } from "../db/schema";
 
 /**
  * What customer CSS can tell a Page by (docs/site-css.md, "Styling one Page
@@ -26,9 +26,9 @@ export function pageHookAttributes(hooks: PageHooks) {
   return { "data-page": hooks.page, "data-section": hooks.section, ...(hooks.item ? { "data-item": hooks.item } : {}) };
 }
 
-/** The hooks as the Theme screen and docs/site-css.md list them for Designers, with an example each. */
+/** The hooks as the Theme screen lists them for Designers, with an example each (docs/site-css.md describes them too). */
 export const PAGE_HOOK_SELECTORS = [
   { selector: '[data-page="/tour-dates/reviews"]', description: "One Page, by its address (the home Page is \"/\"; a page of a list has its Page's address)" },
   { selector: '[data-section="tour-dates"]', description: "Every Page whose address starts with that part (\"\" on the home Page)" },
-  { selector: '[data-item="news"]', description: "Every Content item's page of that type (news, gig, release, photo-gallery, video-gallery, song)" },
+  { selector: '[data-item="news"]', description: `Every Content item's page of that type (${contentType.enumValues.join(", ")})` },
 ] as const;

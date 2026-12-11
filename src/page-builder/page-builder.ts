@@ -525,6 +525,17 @@ export async function createPreviewLink(db: Db, actor: Actor, pageId: string, op
   return token;
 }
 
+/** What a preview link shows: the Page's Draft (or live version), at the address the Draft gives it. */
+export type PreviewedPage = {
+  page: PublishedPage;
+  pageId: string;
+  /** Its address as the Draft has it (a Detail layout's: its URL pattern). */
+  path: string;
+  detailOf: ContentType | null;
+  detailTag: string | null;
+  isFrame: boolean;
+};
+
 /**
  * The Draft a preview link shows, if the token is live and belongs to a Page
  * of this Site; otherwise why not, for the log.
@@ -534,10 +545,7 @@ export async function loadPreviewByToken(
   siteId: string,
   token: string,
   options: { now?: Date } = {},
-): Promise<
-  | { page: PublishedPage; pageId: string; /** Its address (a Detail layout's URL pattern). */ path: string; detailOf: ContentType | null; detailTag: string | null; isFrame: boolean }
-  | { refused: PreviewRefusal }
-> {
+): Promise<PreviewedPage | { refused: PreviewRefusal }> {
   if (!token) return { refused: "unknown" };
   const now = options.now ?? new Date();
   const [found] = await db
@@ -548,7 +556,7 @@ export async function loadPreviewByToken(
   if (!found) return { refused: "unknown" };
   if (found.row.siteId !== siteId) return { refused: "other-site" };
   if (found.expiresAt <= now) return { refused: "expired" };
-  return { page: asPage(found.row.draft ?? (await liveSnapshot(db, found.row))), pageId: found.row.id, path: found.row.path, detailOf: found.row.detailOf, detailTag: found.row.detailTag, isFrame: found.row.isFrame };
+  return { page: asPage(found.row.draft ?? (await liveSnapshot(db, found.row))), pageId: found.row.id, path: found.row.draft?.path ?? found.row.path, detailOf: found.row.detailOf, detailTag: found.row.detailTag, isFrame: found.row.isFrame };
 }
 
 async function pageForDesign(db: Db, actor: Actor, pageId: string) {

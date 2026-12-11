@@ -1,5 +1,4 @@
 import type { DetailItem, TaggedDetailPattern } from "../components/definition";
-import { pageHooks, type PageHooks } from "./page-hooks";
 import { detailPatternFor } from "../components/detail-links";
 import { splitPagedPath } from "../components/paging";
 import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
@@ -18,6 +17,7 @@ import { loadPreviewByToken, type PreviewRefusal } from "../page-builder/page-bu
 import { loadComponents, loadDetailLayouts, loadPublishedFrame, loadPublishedPage, type PublishedPage } from "./load-page";
 import { legalDocumentAt, LEGAL_TITLES, type LegalDocument } from "./legal-documents";
 import { withSiteFrame } from "./site-frame";
+import { pageHooks, type PageHooks } from "./page-hooks";
 
 /** Paths under this prefix show a Page's Draft by private link. Page addresses can't contain "_", so none clash. */
 export const PREVIEW_PREFIX = "_preview";

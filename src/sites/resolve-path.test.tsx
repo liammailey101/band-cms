@@ -232,6 +232,9 @@ describe("news on Sites", () => {
     // Previews name the Page they preview, so Designers see its section's look; a Detail layout's address is its URL pattern.
     expect(await hooksAt(`/_preview/${await createPreviewLink(db, owner, reviews.id, { now: day(1) })}`)).toEqual({ page: "/tour-dates/reviews", section: "tour-dates", item: null });
     expect(await hooksAt(`/_preview/${await createPreviewLink(db, owner, layout.id, { now: day(1) })}`)).toEqual({ page: "/news/{slug}", section: "news", item: "news" });
+    // A Draft that moves the Page previews at its new address.
+    await updatePageSettings(db, owner, reviews.id, { title: "Reviews", slug: "press/reviews", seoTitle: "", seoDescription: "" });
+    expect(await hooksAt(`/_preview/${await createPreviewLink(db, owner, reviews.id, { now: day(1) })}`)).toEqual({ page: "/press/reviews", section: "press", item: null });
 
     // The hooks wrap the whole Page, Site frame included.
     expect((await visit(main, "/tour-dates/reviews")).html).toMatch(/^<div class="bc-page" data-page="\/tour-dates\/reviews" data-section="tour-dates"><a class="bc-skip-link"/);

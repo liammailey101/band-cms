@@ -319,10 +319,10 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 [data-section="photos"] { --bc-color-primary: #199d95; --bc-color-link: #199d95; }
 [data-section="rocking-humdingers-club"] { --bc-color-primary: #549f25; --bc-color-link: #549f25; }
 [data-section="press-kit"] { --bc-color-primary: #ca8a04; --bc-color-link: #ca8a04; }
-[data-section="contact"] { --bc-color-primary: #8a94a6; --bc-color-link: #8a94a6; }
-[data-section="privacy"] { --bc-color-primary: #8a94a6; --bc-color-link: #8a94a6; }
-[data-section="cookies"] { --bc-color-primary: #8a94a6; --bc-color-link: #8a94a6; }
-[data-section="accessibility"] { --bc-color-primary: #8a94a6; --bc-color-link: #8a94a6; }
+[data-section="contact"],
+[data-section="privacy"],
+[data-section="cookies"],
+[data-section="accessibility"],
 [data-section="terms"] { --bc-color-primary: #8a94a6; --bc-color-link: #8a94a6; }
 
 /* Logo wash: the white logo tinted a quarter of the way to the section's colour, clearing on hover; none on the home Page. */
@@ -337,6 +337,7 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
   pointer-events: none;
   transition: opacity 0.2s;
 }
-.c-header__brand:hover::after { opacity: 0; }
+.c-header__brand:hover::after,
+.c-header__brand:focus-visible::after { opacity: 0; }
 [data-page="/"] .c-header__brand::after { content: none; }
 `;

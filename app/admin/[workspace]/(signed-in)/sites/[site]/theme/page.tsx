@@ -242,20 +242,20 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
               </TableRow>
             </TableHeader>
             <TableBody>
+              {PAGE_HOOK_SELECTORS.map((hook) => (
+                <TableRow key={hook.selector}>
+                  <TableCell>
+                    <code>{hook.selector}</code>
+                  </TableCell>
+                  <TableCell>{`${hook.description}. Set Theme colours and fonts here, such as --bc-color-primary, to change them on those Pages, header and footer included (the page background: body:has(…)).`}</TableCell>
+                </TableRow>
+              ))}
               <TableRow>
                 <TableCell>
                   <code>.bc-button</code>
                 </TableCell>
                 <TableCell>Any button or button-style link</TableCell>
               </TableRow>
-              {PAGE_HOOK_SELECTORS.map((hook) => (
-                <TableRow key={hook.selector}>
-                  <TableCell>
-                    <code>{hook.selector}</code>
-                  </TableCell>
-                  <TableCell>{`${hook.description}. Set Theme colours here, such as --bc-color-primary, to change them on those Pages, header and footer included.`}</TableCell>
-                </TableRow>
-              ))}
               {componentRegistry.all().flatMap((definition) =>
                 definition.classNames.map((entry) => (
                   <TableRow key={entry.selector}>
