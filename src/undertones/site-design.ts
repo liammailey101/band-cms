@@ -1,4 +1,5 @@
 import type { ThemeTokens } from "../themes/tokens";
+import type { ContentType } from "../db/schema";
 
 /**
  * The Undertones Site's look (issue #85), from the old site's design
@@ -74,12 +75,12 @@ export function undertonesHome(images: { homeHero: string }): ComponentSpec[] {
   return [
     {
       type: "hero-banner",
-      props: { image: images.homeHero, heading: "The Undertones", headingLevel: "1", hideHeading: true, height: "photo", effect: "vhs", fade: true, showSocial: true, featureNews: true },
+      props: { image: images.homeHero, heading: "The Undertones", headingLevel: "1", hideHeading: true, height: "photo", effect: "vhs", fade: true, showSocial: true, featureNews: true, featuredLeaveOut: "live review, club" },
     },
     // Up to five boxes under a News heading, leaving out the post over the hero (shown first on phones instead); no All news link, as before.
     {
       type: "news-latest",
-      props: { heading: "News", count: 5, tag: "", leaveOut: "", moreLink: "", moreLabel: "", showAuthor: false, layout: "boxes", leaveOutFeatured: true },
+      props: { heading: "News", count: 5, tag: "", leaveOut: "live review, club", moreLink: "", moreLabel: "", showAuthor: false, layout: "boxes", leaveOutFeatured: true },
     },
     // Upcoming shows one line each, 20 a page at /?page=N#next-shows with the count above, then a link to every date, as before.
     {
@@ -95,6 +96,7 @@ export function undertonesHome(images: { homeHero: string }): ComponentSpec[] {
         moreLabel: "All tour dates",
         layout: "line",
         pagerAt: "above",
+        showSummary: true,
         noun: "shows",
         emptyText: "No upcoming shows at the moment — check back soon.",
       },
@@ -117,6 +119,87 @@ export function undertonesHome(images: { homeHero: string }): ComponentSpec[] {
       },
     },
   ];
+}
+
+/** An inner Page the build makes at its old address. */
+export type PageSpec = { path: string; title: string; components: ComponentSpec[] };
+/** A Detail layout the build makes: for one Content type (and tag), at its old URL pattern. */
+export type LayoutSpec = { contentType: ContentType; tag?: string; pattern: string; title: string; components: ComponentSpec[] };
+
+/** An inner Page's banner: the old banner photo washed in the section's colour, with the section's name. */
+const banner = (image: string, heading: string, headingLevel: "1" | "none" = "1"): ComponentSpec => ({
+  type: "hero-banner",
+  props: { image, heading, headingLevel, height: "short", showSocial: true },
+});
+const BREADCRUMBS: ComponentSpec = { type: "breadcrumbs", props: { homeLabel: "Home", showBack: true } };
+const BACK: ComponentSpec = { type: "back-link", props: { label: "Back" } };
+
+/** Tour dates (#88): every upcoming show, then past shows 20 a page and live reviews 10 a page, each paged in place as before. */
+function tourDates(images: { banner: string }): PageSpec {
+  return {
+    path: "/tour-dates",
+    title: "Tour dates",
+    components: [
+      banner(images.banner, "Tour dates"),
+      BREADCRUMBS,
+      {
+        type: "gig-upcoming",
+        props: { heading: "Upcoming shows", limit: 200, showSupport: false, layout: "line", emptyText: "No upcoming shows at the moment — check back soon." },
+      },
+      {
+        type: "gig-archive",
+        props: {
+          heading: "Past shows",
+          pageSize: 20,
+          showFilters: false,
+          pageParam: "page",
+          anchor: "past-shows",
+          layout: "line",
+          pagerAt: "above",
+          showSummary: true,
+          noun: "shows",
+          hideWhenEmpty: true,
+        },
+      },
+      {
+        type: "news-list",
+        props: {
+          heading: "Live reviews",
+          pageSize: 10,
+          tag: "live review",
+          layout: "cards",
+          showAuthor: true,
+          bylineFirst: true,
+          shortDates: true,
+          pageParam: "reviews",
+          anchor: "live-reviews",
+          showSummary: true,
+          noun: "articles",
+          hideWhenEmpty: true,
+        },
+      },
+    ],
+  };
+}
+
+/** The inner Pages the build makes, in build order. */
+export function undertonesPages(images: { banner: string }): PageSpec[] {
+  return [tourDates(images)];
+}
+
+/** An article (news post, live review, club article): byline above the title, the cover, the words, then Back. */
+const article = (images: { banner: string }, section: string): ComponentSpec[] => [
+  banner(images.banner, section, "none"),
+  BREADCRUMBS,
+  { type: "news-post-header", props: { showDate: true, showTags: false, showAuthor: true, bylineFirst: true } },
+  { type: "news-post-cover", props: { width: "beside" } },
+  { type: "news-post-body", props: { showSummary: false } },
+  BACK,
+];
+
+/** The Detail layouts the build makes, in build order. */
+export function undertonesLayouts(images: { banner: string }): LayoutSpec[] {
+  return [{ contentType: "news", tag: "live review", pattern: "/tour-dates/reviews/{slug}", title: "Live review", components: article(images, "Tour dates") }];
 }
 
 /**
@@ -398,12 +481,17 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 [data-section="accessibility"],
 [data-section="terms"] { --bc-color-primary: #8a94a6; --bc-color-link: #8a94a6; }
 
-/* Home sections (#87): each in the content column, 48px above and below, a faint line between them and 72px above the first. */
-[data-page="/"] :is(.c-news-latest, .c-gig-upcoming, .c-gig-on-this-day, .c-video-picks, .c-call-to-action) { max-width: var(--bc-content-width); margin: 0 auto; padding: 48px 24px; }
-[data-page="/"] :is(.c-news-latest, .c-gig-upcoming, .c-gig-on-this-day, .c-video-picks, .c-call-to-action) + * { border-top: 1px solid color-mix(in srgb, var(--bc-color-text) 15%, transparent); }
-[data-page="/"] .c-hero-banner + * { padding-top: 72px; }
-.c-gig-upcoming { scroll-margin-top: 16px; }
+/* Sections (#87, #88): each list in the content column, 48px above and below, a faint line between them;
+   72px above the first under the home hero, 32px under breadcrumbs. */
+:is(.c-news-latest, .c-news-list, .c-gig-upcoming, .c-gig-archive, .c-gig-on-this-day, .c-video-picks, .c-call-to-action) { max-width: var(--bc-content-width); margin: 0 auto; padding: 48px 24px; scroll-margin-top: 16px; }
+:is(.c-news-latest, .c-news-list, .c-gig-upcoming, .c-gig-archive, .c-gig-on-this-day, .c-video-picks, .c-call-to-action) + :is(.c-news-latest, .c-news-list, .c-gig-upcoming, .c-gig-archive, .c-gig-on-this-day, .c-video-picks, .c-call-to-action) {
+  border-top: 1px solid color-mix(in srgb, var(--bc-color-text) 15%, transparent);
+}
+.c-hero-banner + :not(.c-breadcrumbs) { padding-top: 72px; }
+.c-breadcrumbs + * { padding-top: 32px; }
 /* List headings as the Section heading above */
+.c-news-list__heading,
+.c-gig-archive__heading,
 .c-news-latest__heading,
 .c-gig-upcoming__heading,
 .c-gig-on-this-day__heading,
@@ -416,17 +504,87 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 }
 .c-video-picks__head { margin-bottom: 0; }
 
-/* Next shows: one line each, faint rule under, the count and page links above */
-.c-gig-upcoming .bc-pager { margin: 0 0 16px; padding: 0; }
-.c-gig-upcoming__items--line { gap: 12px; }
-.c-gig-upcoming__items--line .c-gig-upcoming__item { padding-block: 0 12px; border-bottom: 1px solid color-mix(in srgb, var(--bc-color-text) 10%, transparent); }
-.c-gig-upcoming__status { font-weight: 400; }
+/* Shows: one line each, faint rule under, the count and page links above; past shows muted */
+:is(.c-gig-upcoming, .c-gig-archive, .c-news-list) .bc-pager { max-width: none; margin: 0 0 16px; padding: 0; }
+:is(.c-gig-upcoming, .c-gig-archive) :is(.c-gig-upcoming__items--line, .c-gig-archive__items--line) { gap: 12px; }
+:is(.c-gig-upcoming__items--line .c-gig-upcoming__item, .c-gig-archive__items--line .c-gig-archive__item) {
+  padding-block: 0 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--bc-color-text) 10%, transparent);
+}
+.c-gig-archive__items--line { color: var(--bc-color-muted-text); }
+:is(.c-gig-upcoming__status, .c-gig-archive__status) { font-weight: 400; }
 .c-gig-upcoming__tickets { color: var(--bc-color-link); text-decoration: none; }
 .c-gig-upcoming__tickets:hover { text-decoration: underline; }
 .c-gig-upcoming__empty { color: var(--bc-color-muted-text); }
 .c-gig-upcoming__more { margin: 16px 0 0; }
 .c-gig-upcoming__more a { text-decoration: none; }
 .c-gig-upcoming__more a:hover { text-decoration: underline; }
+
+/* Live reviews: two columns of cards from tablets, the count above, page links centred below */
+.c-news-list .bc-list-summary { margin: -12px 0 24px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.025em; }
+.c-news-list > .bc-pager { margin: 40px 0 0; }
+.c-news-list > .bc-pager ul { justify-content: center; }
+.c-news-list--cards .c-news-list__items { display: grid; gap: 24px 40px; }
+@media (min-width: 48em) { .c-news-list--cards .c-news-list__items { grid-template-columns: 1fr 1fr; } }
+.c-news-list--cards .c-news-list__item { padding-bottom: 16px; border-bottom: 1px solid color-mix(in srgb, var(--bc-color-text) 40%, transparent); }
+.c-news-list--cards .c-news-list__cover {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 12px;
+  object-fit: cover;
+  border: 1px solid color-mix(in srgb, var(--bc-color-text) 30%, transparent);
+  border-radius: 6px;
+}
+.c-news-list__date { margin: 0; color: var(--bc-color-muted-text); font-size: 12px; text-transform: uppercase; letter-spacing: 0.025em; }
+.c-news-list__title { margin: 4px 0 0; font-family: var(--bc-font-body); font-size: 18px; text-transform: none; letter-spacing: 0; }
+@media (min-width: 40em) { .c-news-list__title { font-size: 20px; } }
+.c-news-list--cards .c-news-list__cover { transition: transform 0.2s; }
+.c-news-list--cards .c-news-list__item:hover .c-news-list__cover { transform: scale(1.03); }
+.c-news-list__title a { color: var(--bc-color-heading); text-decoration: none; }
+.c-news-list__title a:hover { color: var(--bc-color-primary); }
+.c-news-list__summary { margin: 8px 0 0; color: var(--bc-color-muted-text); font-size: 14px; }
+
+/* Breadcrumbs: links as paper patches, each tilted its own way; Back on the right */
+.c-breadcrumbs { margin-top: 20px; margin-bottom: 0; padding-inline: 24px; }
+.c-breadcrumbs__trail { gap: 8px; align-items: center; }
+.c-breadcrumbs__item + .c-breadcrumbs__item::before { margin-inline-end: 8px; color: var(--bc-color-text); }
+.c-breadcrumbs__link {
+  display: inline-block;
+  padding: 2px 6px;
+  border: 2px solid #fff;
+  background: var(--bc-color-primary);
+  color: var(--bc-color-on-primary);
+  font-family: var(--bc-font-heading);
+  font-size: 12px;
+  text-transform: uppercase;
+  text-decoration: none;
+  transform: rotate(-2deg);
+}
+.c-breadcrumbs__item:nth-child(2) .c-breadcrumbs__link { transform: rotate(1.5deg); }
+.c-breadcrumbs__item:nth-child(3) .c-breadcrumbs__link { transform: rotate(-1deg); }
+.c-breadcrumbs__item:nth-child(4) .c-breadcrumbs__link { transform: rotate(2deg); }
+.c-breadcrumbs__link:hover { background: #fff; }
+.c-breadcrumbs__current { font-size: 12px; text-transform: uppercase; }
+.c-breadcrumbs__back, .c-back-link a { color: var(--bc-color-link); font-size: 14px; text-transform: uppercase; text-decoration: none; }
+.c-breadcrumbs__back:hover, .c-back-link a:hover { text-decoration: underline; }
+
+/* Articles (live reviews, news, club): byline, a rule, the title; cover floated right from phones up; Back after a rule */
+.c-news-post-header, .c-news-post-body, .c-back-link { max-width: var(--bc-content-width); padding-inline: 24px; }
+.c-news-post-cover--beside img { border: 1px solid color-mix(in srgb, var(--bc-color-text) 30%, transparent); border-radius: 8px; }
+.c-news-post-header { margin: 0 auto; padding-top: 32px; }
+.c-news-post-header--byline-first .c-news-post-header__date {
+  margin: 0;
+  padding-bottom: 16px;
+  border-bottom: 2px solid color-mix(in srgb, var(--bc-color-text) 40%, transparent);
+  color: var(--bc-color-muted-text);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+}
+.c-news-post-header h1 { margin: 24px 0; font-size: 30px; letter-spacing: 0.025em; }
+@media (min-width: 48em) { .c-news-post-header h1 { font-size: 36px; } }
+.c-back-link { max-width: calc(var(--bc-content-width) - 48px); margin: 40px auto 48px; padding-inline: 0; }
+.c-back-link { padding-top: 24px; border-top: 2px solid color-mix(in srgb, var(--bc-color-text) 40%, transparent); }
 
 /* On this day */
 .c-gig-on-this-day__items { gap: 8px; }

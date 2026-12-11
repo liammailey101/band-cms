@@ -10,7 +10,7 @@ A later layer always wins over an earlier one, whatever the selectors' specifici
 
 | Layer | Holds | From |
 |---|---|---|
-| `reset` | Box sizing, plain-element defaults, shared `bc-` classes (`.bc-button`, `.bc-pager`, `.bc-skip-link`, `.bc-consent`, `.bc-cookie-settings`), reduced motion | `src/themes/stylesheet.ts`, `src/components/paging.tsx`, `src/components/consent-banner.tsx` |
+| `reset` | Box sizing, plain-element defaults, shared `bc-` classes (`.bc-button`, `.bc-pager`, `.bc-list-summary`, `.bc-skip-link`, `.bc-consent`, `.bc-cookie-settings`), reduced motion | `src/themes/stylesheet.ts`, `src/components/paging.tsx`, `src/components/consent-banner.tsx` |
 | `components` | Each Component's base CSS | the `css` of each definition in the Component library |
 | `theme` | The Site's design tokens as custom properties on `:root`; those made from other tokens (button colours) again on `.bc-page` (see "Styling one Page or part of a Site") | the Site's Theme (`src/themes/tokens.ts`) |
 | `custom` | The Site's own custom CSS | the Site's Theme (see below) |
@@ -46,7 +46,8 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 |---|---|
 | `.bc-button` | Any button or button-style link (from the Theme's button style) |
 | `.bc-pager` | Page links under any paged list (a `nav`, a flex row, holding an optional `.bc-pager__summary` then a `ul`; the current page has `aria-current="page"`) |
-| `.bc-pager__summary` | Words before a list's page links, such as "Page 2 of 3 · 41 shows" (lists that show them) |
+| `.bc-pager__summary` | Words before a list's page links, such as "Page 2 of 3 · 41 shows" (lists set to show the count, with page links above) |
+| `.bc-list-summary` | The same page count above a list whose page links are below it |
 | `.bc-visually-hidden` | Text for screen readers only |
 | `.bc-skip-link` | The Skip to content link, first on every Page, shown when focused |
 | `.bc-consent` | The cookie banner, at the top of every Page until the visitor chooses (a region landmark) |
@@ -97,7 +98,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-hero-banner--short, .c-hero-banner--medium, .c-hero-banner--tall, .c-hero-banner--photo` | Hero banner: its height (photo: the picture's own shape) |
 | `.c-hero-banner__image` | Hero banner: the picture |
 | `.c-hero-banner__panel` | Hero banner: the box holding the heading, text and button |
-| `.c-hero-banner__heading` | Hero banner: its heading |
+| `.c-hero-banner__heading` | Hero banner: its heading (a p when set not to be a heading) |
 | `.c-hero-banner__text` | Hero banner: its text |
 | `.c-hero-banner__button` | Hero banner: its button |
 | `.c-hero-banner--fade, .c-hero-banner__fade` | Hero banner: with its fade into the Page, and the fade itself |
@@ -116,6 +117,14 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-hero-banner__featured-date` | Hero banner: the featured post's date |
 | `.c-hero-banner__featured-title` | Hero banner: the featured post's title, linking to it |
 | `.c-hero-banner__featured-summary` | Hero banner: the featured post's summary |
+| `.c-breadcrumbs` | Breadcrumbs: the whole bar, with the Back link |
+| `.c-breadcrumbs__trail` | Breadcrumbs: the list of links |
+| `.c-breadcrumbs__item` | Breadcrumbs: one step (a / comes before every step after the first) |
+| `.c-breadcrumbs__link` | Breadcrumbs: a link to Home or a Page above |
+| `.c-breadcrumbs__current` | Breadcrumbs: this Page or item |
+| `.c-breadcrumbs__back` | Breadcrumbs: the Back link |
+| `.c-back-link` | Back link: the paragraph holding it |
+| `.c-back-link a` | Back link: the link itself |
 | `.c-call-to-action` | Call to action: the whole block |
 | `.c-call-to-action--box, .c-call-to-action--none` | Call to action: in a box or plain |
 | `.c-call-to-action__inner` | Call to action: the box holding its heading, words and button |
@@ -281,12 +290,13 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-news-latest__item--wide-only` | Latest news strip: a box past the first three, left off phones |
 | `.c-news-latest__summary` | Latest news strip: a post's summary (boxes layout) |
 | `.c-news-post-header` | News post title (Detail layout): the title, date and tags together |
+| `.c-news-post-header--byline-first` | With the date and author above the title |
 | `.c-news-post-header h1` | News post title: the post's title |
 | `.c-news-post-header__date` | News post title: its date, and its author when shown |
 | `.c-news-post-header__author` | News post title: its author (By and the name) |
 | `.c-news-post-header__tags` | News post title: its list of tags |
 | `.c-news-post-cover` | News post cover image (Detail layout): the figure holding it |
-| `.c-news-post-cover--content, .c-news-post-cover--wide, .c-news-post-cover--full` | News post cover image: its width setting |
+| `.c-news-post-cover--content, .c-news-post-cover--wide, .c-news-post-cover--full, .c-news-post-cover--beside` | News post cover image: its width setting |
 | `.c-news-post-cover img` | News post cover image: the image itself |
 | `.c-news-post-body` | News post text (Detail layout): the post's text |
 | `.c-news-post-body__summary` | News post text: its summary, when shown first |
@@ -325,7 +335,13 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-gig-archive__place` | Paged gig archive: its city and country |
 | `.c-gig-archive__support` | Paged gig archive: its support acts |
 | `.c-gig-archive__filters` | Paged gig archive: the year and venue filters |
-| `.c-gig-archive__count` | Paged gig archive: how many Gigs match, and which page |
+| `.c-gig-archive__count` | Paged gig archive: how many Gigs match, and which page (unless set to show the page count) |
+| `.c-gig-archive__items--stacked, .c-gig-archive__items--line` | Paged gig archive: the list in its chosen layout |
+| `.c-gig-archive__line` | Paged gig archive, one-line layout: a Gig's date, place and status (status in .c-gig-archive__status) |
+| `.c-gig-archive__dash` | Paged gig archive, one-line layout: the dash after the date (hidden in narrow lists) |
+| `.c-gig-archive__where` | Paged gig archive, one-line layout: venue, city and country |
+| `.c-gig-archive__status` | Paged gig archive, one-line layout: a Gig's status when it wasn't played as planned (cancelled, postponed...) |
+| `.c-gig-archive__empty` | Paged gig archive: the words shown when there are no past Gigs |
 | `.c-gig-on-this-day` | On this day: the whole block |
 | `.c-gig-on-this-day__heading` | On this day: its heading |
 | `.c-gig-on-this-day__items` | On this day: the list of Gigs |

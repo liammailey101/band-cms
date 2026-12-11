@@ -8,6 +8,7 @@ import type { MediaLookup } from "./media";
 import { linkTarget } from "./site-links";
 import { artistLinks, SocialIconList } from "./site-chrome";
 import { featuredNewsPost, type ListedPost } from "./news";
+import { leaveOutTagsField, leaveOutTagsSchema } from "./list-filter";
 import { formatSiteDate, isoSiteDate } from "../content/dates";
 
 /** General media Components: hero banner, button and embedded player. */
@@ -23,7 +24,7 @@ const linkHint = "An address on this Site such as /tour, or a full https:// addr
 const heroSchema = z.object({
   image: z.union([z.uuid(), z.literal("")]),
   heading: z.string().trim().max(200),
-  headingLevel: z.enum(["1", "2"]),
+  headingLevel: z.enum(["1", "2", "none"]),
   hideHeading: z.boolean().default(false),
   text: z.string().trim().max(500),
   buttonLabel: z.string().trim().max(60),
@@ -34,6 +35,7 @@ const heroSchema = z.object({
   showSocial: z.boolean().default(false),
   featureNews: z.boolean().default(false),
   featuredPost: z.union([z.uuid(), z.literal("")]).default(""),
+  featuredLeaveOut: leaveOutTagsSchema,
 });
 type HeroProps = z.infer<typeof heroSchema>;
 /** The Artist's social links, when the banner shows them; and the News post it leads with, when it does. */
@@ -135,7 +137,7 @@ export function HeroBanner({ image, heading, headingLevel, hideHeading, text, bu
   const picture = found?.kind === "image" ? found : null;
   const target = buttonLabel && buttonLink ? linkTarget(buttonLink) : null;
   if (!picture && !heading && !text && !data.featured) return null;
-  const Heading = headingLevel === "1" ? "h1" : "h2";
+  const Heading = headingLevel === "1" ? "h1" : headingLevel === "2" ? "h2" : "p";
   const hasVhs = effect === "vhs" && picture !== null;
   const shownHeading = hideHeading ? "" : heading;
   const classes = ["c-hero-banner", `c-hero-banner--${height}`, hasVhs ? "c-hero-banner--vhs" : "", fade ? "c-hero-banner--fade" : ""].filter(Boolean).join(" ");
@@ -183,7 +185,7 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
   name: "Hero banner",
   description: "A big picture across the Page, with a heading, a line of text and a button over it; can keep the picture's own shape, add a VHS effect, fade into the Page and show social icons.",
   schema: heroSchema,
-  defaults: { image: "", heading: "", headingLevel: "1", hideHeading: false, text: "", buttonLabel: "", buttonLink: "", height: "medium", effect: "none", fade: false, showSocial: false, featureNews: false, featuredPost: "" },
+  defaults: { image: "", heading: "", headingLevel: "1", hideHeading: false, text: "", buttonLabel: "", buttonLink: "", height: "medium", effect: "none", fade: false, showSocial: false, featureNews: false, featuredPost: "", featuredLeaveOut: "" },
   fields: [
     { name: "image", label: "Image", kind: "media", accept: "image", hint: "Its alt text comes from the media library." },
     { name: "heading", label: "Heading", kind: "text" },
@@ -194,6 +196,7 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
       options: [
         { value: "1", label: "Main heading of the Page" },
         { value: "2", label: "Section heading" },
+        { value: "none", label: "Not a heading (a label, such as the section's name over an item's own page)" },
       ],
       hint: "Each Page should have one main heading.",
     },
@@ -231,17 +234,18 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
       hint: "Its date, title and summary, on tablets and wider. Set a news strip on this Page to leave it out, and phones show it there first.",
     },
     { name: "featuredPost", label: "News post to featured with", kind: "content", contentType: "news", emptyLabel: "The latest News post" },
+    { ...leaveOutTagsField("posts"), name: "featuredLeaveOut", label: "When featuring the latest, leave out posts tagged" },
   ],
-  load: async ({ showSocial, featureNews, featuredPost }, context) => ({
+  load: async ({ showSocial, featureNews, featuredPost, featuredLeaveOut }, context) => ({
     links: showSocial ? await artistLinks(context, "social") : [],
-    featured: featureNews ? await featuredNewsPost(context, featuredPost) : null,
+    featured: featureNews ? await featuredNewsPost(context, featuredPost, featuredLeaveOut) : null,
   }),
   classNames: [
     { selector: ".c-hero-banner", description: "Hero banner: the whole banner" },
     { selector: ".c-hero-banner--short, .c-hero-banner--medium, .c-hero-banner--tall, .c-hero-banner--photo", description: "Hero banner: its height (photo: the picture's own shape)" },
     { selector: ".c-hero-banner__image", description: "Hero banner: the picture" },
     { selector: ".c-hero-banner__panel", description: "Hero banner: the box holding the heading, text and button" },
-    { selector: ".c-hero-banner__heading", description: "Hero banner: its heading" },
+    { selector: ".c-hero-banner__heading", description: "Hero banner: its heading (a p when set not to be a heading)" },
     { selector: ".c-hero-banner__text", description: "Hero banner: its text" },
     { selector: ".c-hero-banner__button", description: "Hero banner: its button" },
     { selector: ".c-hero-banner--fade, .c-hero-banner__fade", description: "Hero banner: with its fade into the Page, and the fade itself" },
@@ -261,7 +265,15 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
     { selector: ".c-hero-banner__snow", description: "Hero banner VHS effect: the snow that clears as it tunes in" },
     { selector: ".c-hero-banner__tear", description: "Hero banner VHS effect: strips of the picture that tear sideways in a jolt (--1 to --6)" },
   ],
-  css: `.c-hero-banner {
+  css: `/* A label set not to be a heading still looks like one. */
+p.c-hero-banner__heading {
+  margin: 0;
+  font-family: var(--bc-font-heading);
+  color: var(--bc-heading-ink, inherit);
+  text-transform: var(--bc-heading-case);
+  line-height: 1.2;
+}
+.c-hero-banner {
   position: relative;
   display: grid;
   align-items: end;

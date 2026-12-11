@@ -67,6 +67,7 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined,
         detail: resolved.detail,
         detailPatterns: resolved.detailPatterns,
         taggedDetailPatterns: resolved.taggedDetailPatterns,
+        shown: { address: resolved.hooks.page, title: resolved.page.title },
         query: new URLSearchParams(search),
       });
       if (pageNumberOutOfRange(resolved.pageNumber, data)) {

@@ -9,7 +9,7 @@ import { resolveMedia, type ResolvedMedia } from "./media";
 import { leaveOutTagsField, leaveOutTagsSchema, leftOutTags, tagFilterField, tagFilterSchema } from "./list-filter";
 import { detailPatternFor } from "./detail-links";
 import { leadingColumns } from "./leading-columns";
-import { listPageNumber, Pager, pagingFields, pagingSchema, pageWindow, type PagedData } from "./paging";
+import { listPageNumber, listPagingParts, listShowingFields, listShowingSchema, LIST_SHOWING_DEFAULTS, pagingFields, pagingSchema, pageWindow, type PagedData } from "./paging";
 import { moreLinkSchema } from "./site-links";
 import { RichTextBlocks } from "./rich-text";
 
@@ -38,13 +38,13 @@ function linkTo(pattern: string | undefined, post: SiteNewsPost) {
 }
 
 /** A Hero banner's settings for featuring a News post (src/components/media-blocks.tsx), as a news strip reads them. */
-const heroFeatureSchema = z.object({ featureNews: z.literal(true), featuredPost: z.union([z.uuid(), z.literal("")]).default("") });
+const heroFeatureSchema = z.object({ featureNews: z.literal(true), featuredPost: z.union([z.uuid(), z.literal("")]).default(""), featuredLeaveOut: leaveOutTagsSchema });
 
 /** The News post a Hero banner features: the one Editors picked (`featuredPost`) if it is live, else the newest. */
-export async function featuredNewsPost(context: ComponentContext, featuredPost: string): Promise<ListedPost | null> {
+export async function featuredNewsPost(context: ComponentContext, featuredPost: string, leaveOut = ""): Promise<ListedPost | null> {
   const post =
     (featuredPost ? await liveNewsPost(context.db, context.artistId, { id: featuredPost }, context.now) : null) ??
-    (await liveNews(context.db, context.artistId, { now: context.now, limit: 1 })).posts[0];
+    (await liveNews(context.db, context.artistId, { now: context.now, leaveOut: leftOutTags(leaveOut), limit: 1 })).posts[0];
   return post ? (await listed([post], context))[0] : null;
 }
 
@@ -53,7 +53,7 @@ async function postFeaturedOnPage(context: ComponentContext) {
   for (const placed of context.pageComponents ?? []) {
     if (placed.type !== "hero-banner") continue;
     const settings = heroFeatureSchema.safeParse(placed.props);
-    if (settings.success) return featuredNewsPost(context, settings.data.featuredPost);
+    if (settings.success) return featuredNewsPost(context, settings.data.featuredPost, settings.data.featuredLeaveOut);
   }
   return null;
 }
@@ -107,7 +107,7 @@ function PostByline({ block, publishedAt, author, showDate = true, showAuthor, d
  * boxes layout) it reads date, title, cover, summary, with a short date;
  * otherwise cover, title, date, summary.
  */
-function ListedPostItem({ post, block, headingLevel, showSummary, showCover, showAuthor, box = false, className }: {
+function ListedPostItem({ post, block, headingLevel, showSummary, showCover, showAuthor, box = false, bylineFirst = false, dateStyle, className }: {
   post: ListedPost;
   block: string;
   headingLevel: 2 | 3;
@@ -115,6 +115,10 @@ function ListedPostItem({ post, block, headingLevel, showSummary, showCover, sho
   showCover: boolean;
   showAuthor: boolean;
   box?: boolean;
+  /** Cover, date, title (rather than cover, title, date). */
+  bylineFirst?: boolean;
+  /** The date's style; boxes default to short, others to long. */
+  dateStyle?: "short" | "long";
   className?: string;
 }) {
   const Heading = `h${headingLevel}` as const;
@@ -134,7 +138,7 @@ function ListedPostItem({ post, block, headingLevel, showSummary, showCover, sho
       />
     ) : null;
   const title = <Heading className={`${block}__title`}>{post.href ? <a href={post.href}>{post.title}</a> : post.title}</Heading>;
-  const byline = <PostByline block={block} publishedAt={post.publishedAt} author={post.author} showAuthor={showAuthor} dateStyle={box ? "short" : "long"} />;
+  const byline = <PostByline block={block} publishedAt={post.publishedAt} author={post.author} showAuthor={showAuthor} dateStyle={dateStyle ?? (box ? "short" : "long")} />;
   return (
     <li className={className ? `${block}__item ${className}` : `${block}__item`}>
       <article>
@@ -147,8 +151,9 @@ function ListedPostItem({ post, block, headingLevel, showSummary, showCover, sho
         ) : (
           <>
             {cover}
+            {bylineFirst ? byline : null}
             {title}
-            {byline}
+            {bylineFirst ? null : byline}
           </>
         )}
         {showSummary && post.summary ? <p className={`${block}__summary`}>{post.summary}</p> : null}
@@ -172,19 +177,34 @@ const newsListSchema = z.object({
   leaveOut: leaveOutTagsSchema,
   layout: z.enum(["list", "cards", "headlines"]),
   showAuthor: z.boolean().default(true),
+  bylineFirst: z.boolean().default(false),
+  shortDates: z.boolean().default(false),
   ...pagingSchema,
+  ...listShowingSchema,
 });
 type NewsListProps = z.infer<typeof newsListSchema>;
-type NewsListData = PagedData & { posts: ListedPost[]; basePath: string };
+type NewsListData = PagedData & { posts: ListedPost[]; basePath: string; total: number };
 
 /** The paged news list: the Artist's live News posts, newest first, a page at a time at stable addresses. */
-export function NewsList({ heading, layout, showAuthor, pageParam, anchor, data }: NewsListProps & { data: NewsListData }) {
+export function NewsList({ heading, layout, showAuthor, bylineFirst, shortDates, pageParam, anchor, emptyText, hideWhenEmpty, data, ...showing }: NewsListProps & { data: NewsListData }) {
   const { posts, paging, basePath } = data;
+  if (posts.length === 0 && hideWhenEmpty) return null;
+  const parts = listPagingParts(showing, {
+    basePath,
+    pageNumber: paging.pageNumber,
+    pageCount: paging.pageCount,
+    label: heading ? `${heading}: pages` : "News pages",
+    param: pageParam,
+    anchor,
+    total: data.total,
+    items: "posts",
+  });
   return (
     <section className={`c-news-list c-news-list--${layout}`} aria-label={heading ? undefined : "News"} id={anchor || undefined}>
       {heading ? <h2 className="c-news-list__heading">{heading}</h2> : null}
+      {parts.above}
       {posts.length === 0 ? (
-        <p className="c-news-list__empty">No news yet.</p>
+        <p className="c-news-list__empty">{emptyText || "No news yet."}</p>
       ) : (
         <ul className="c-news-list__items">
           {posts.map((post) => (
@@ -196,18 +216,13 @@ export function NewsList({ heading, layout, showAuthor, pageParam, anchor, data 
               showSummary={layout !== "headlines"}
               showCover={layout === "cards"}
               showAuthor={showAuthor}
+              bylineFirst={bylineFirst}
+              dateStyle={shortDates ? "short" : "long"}
             />
           ))}
         </ul>
       )}
-      <Pager
-        basePath={basePath}
-        pageNumber={paging.pageNumber}
-        pageCount={paging.pageCount}
-        label={heading ? `${heading}: pages` : "News pages"}
-        param={pageParam}
-        anchor={anchor}
-      />
+      {parts.below}
     </section>
   );
 }
@@ -217,7 +232,7 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
   name: "Paged news list",
   description: "The Artist's News posts, newest first, a page at a time.",
   schema: newsListSchema,
-  defaults: { heading: "", pageSize: 10, tag: "", leaveOut: "", layout: "list", showAuthor: true, pageParam: "", anchor: "" },
+  defaults: { heading: "", pageSize: 10, tag: "", leaveOut: "", layout: "list", showAuthor: true, bylineFirst: false, shortDates: false, pageParam: "", anchor: "", ...LIST_SHOWING_DEFAULTS },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional, such as News." },
     { name: "pageSize", label: "Posts per page", kind: "number", hint: "From 1 to 50." },
@@ -225,14 +240,17 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
     leaveOutTagsField("posts"),
     { name: "layout", label: "Layout", kind: "select", options: [...LIST_LAYOUTS] },
     AUTHOR_FIELD,
+    { name: "bylineFirst", label: "Put each post's date and author above its title", kind: "checkbox" },
+    { name: "shortDates", label: "Short dates (5 Nov 2026)", kind: "checkbox" },
     ...pagingFields,
+    ...listShowingFields("posts"),
   ],
   async load({ pageSize, tag, leaveOut, pageParam }, context) {
     const pageNumber = listPageNumber(context, pageParam);
     const { offset, limit } = pageWindow(0, pageSize, pageNumber);
     const { posts, total } = await liveNews(context.db, context.artistId, { now: context.now, tag: tag || undefined, leaveOut: leftOutTags(leaveOut), limit, offset });
     const { pageCount } = pageWindow(total, pageSize, pageNumber);
-    return { posts: await listed(posts, context), paging: { pageNumber, pageCount, ...(pageParam ? { param: pageParam } : {}) }, basePath: context.basePath };
+    return { posts: await listed(posts, context), total, paging: { pageNumber, pageCount, ...(pageParam ? { param: pageParam } : {}) }, basePath: context.basePath };
   },
   classNames: [
     { selector: ".c-news-list", description: "The whole list, with its heading and page links" },
@@ -527,16 +545,23 @@ function shownPost(context: ComponentContext) {
   return context.detail?.type === "news" ? context.detail.post : null;
 }
 
-const newsPostHeaderSchema = z.object({ showDate: z.boolean(), showTags: z.boolean(), showAuthor: z.boolean().default(true) });
+const newsPostHeaderSchema = z.object({
+  showDate: z.boolean(),
+  showTags: z.boolean(),
+  showAuthor: z.boolean().default(true),
+  bylineFirst: z.boolean().default(false),
+});
 type NewsPostHeaderProps = z.infer<typeof newsPostHeaderSchema>;
 
 /** The post's title as the Page's main heading, with its date, author and tags. */
-export function NewsPostHeader({ showDate, showTags, showAuthor, data }: NewsPostHeaderProps & { data: SiteNewsPost | null }) {
+export function NewsPostHeader({ showDate, showTags, showAuthor, bylineFirst, data }: NewsPostHeaderProps & { data: SiteNewsPost | null }) {
   if (!data) return null;
+  const byline = <PostByline block="c-news-post-header" publishedAt={data.publishedAt} author={data.author} showDate={showDate} showAuthor={showAuthor} />;
   return (
-    <header className="c-news-post-header">
+    <header className={`c-news-post-header${bylineFirst ? " c-news-post-header--byline-first" : ""}`}>
+      {bylineFirst ? byline : null}
       <h1>{data.title}</h1>
-      <PostByline block="c-news-post-header" publishedAt={data.publishedAt} author={data.author} showDate={showDate} showAuthor={showAuthor} />
+      {bylineFirst ? null : byline}
       {showTags && data.tags.length > 0 ? (
         <ul className="c-news-post-header__tags" aria-label="Tags">
           {data.tags.map((tag) => (
@@ -554,15 +579,17 @@ export const newsPostHeaderComponent = defineComponent<NewsPostHeaderProps, Site
   description: "The post's title, with its date, author and tags.",
   detailOf: "news",
   schema: newsPostHeaderSchema,
-  defaults: { showDate: true, showTags: true, showAuthor: true },
+  defaults: { showDate: true, showTags: true, showAuthor: true, bylineFirst: false },
   fields: [
     { name: "showDate", label: "Show the date", kind: "checkbox" },
     { ...AUTHOR_FIELD, label: "Show the author" },
+    { name: "bylineFirst", label: "Put the date and author above the title", kind: "checkbox" },
     { name: "showTags", label: "Show the tags", kind: "checkbox" },
   ],
   load: async (_, context) => shownPost(context),
   classNames: [
     { selector: ".c-news-post-header", description: "The title, date and tags together" },
+    { selector: ".c-news-post-header--byline-first", description: "With the date and author above the title" },
     { selector: ".c-news-post-header h1", description: "The post's title" },
     { selector: ".c-news-post-header__date", description: "Its date, and its author when shown" },
     { selector: ".c-news-post-header__author", description: "Its author (By and the name)" },
@@ -593,9 +620,14 @@ export const newsPostHeaderComponent = defineComponent<NewsPostHeaderProps, Site
   render: NewsPostHeader,
 });
 
-const newsPostCoverSchema = z.object({ width: z.enum(["content", "wide", "full"]) });
+const newsPostCoverSchema = z.object({ width: z.enum(["content", "wide", "full", "beside"]) });
 type NewsPostCoverProps = z.infer<typeof newsPostCoverSchema>;
-const COVER_SIZES = { content: "(min-width: 70ch) 70ch, 100vw", wide: "(min-width: 1200px) 1200px, 100vw", full: "100vw" } as const;
+const COVER_SIZES = {
+  content: "(min-width: 70ch) 70ch, 100vw",
+  wide: "(min-width: 1200px) 1200px, 100vw",
+  full: "100vw",
+  beside: "(min-width: 40em) 50vw, 100vw",
+} as const;
 
 /** The post's cover image, described by its alt text from the media library. */
 export function NewsPostCover({ width, data }: NewsPostCoverProps & { data: ResolvedMedia | null }) {
@@ -632,6 +664,7 @@ export const newsPostCoverComponent = defineComponent<NewsPostCoverProps, Resolv
         { value: "content", label: "Text width" },
         { value: "wide", label: "Wide" },
         { value: "full", label: "Full width of the window" },
+        { value: "beside", label: "Beside the text, on the right (half the width, from tablets up)" },
       ],
     },
   ],
@@ -643,7 +676,7 @@ export const newsPostCoverComponent = defineComponent<NewsPostCoverProps, Resolv
   },
   classNames: [
     { selector: ".c-news-post-cover", description: "The figure holding the cover image" },
-    { selector: ".c-news-post-cover--content, .c-news-post-cover--wide, .c-news-post-cover--full", description: "Its width setting" },
+    { selector: ".c-news-post-cover--content, .c-news-post-cover--wide, .c-news-post-cover--full, .c-news-post-cover--beside", description: "Its width setting" },
     { selector: ".c-news-post-cover img", description: "The image itself" },
   ],
   css: `.c-news-post-cover {
@@ -665,6 +698,15 @@ export const newsPostCoverComponent = defineComponent<NewsPostCoverProps, Resolv
 }
 .c-news-post-cover--full img {
   border-radius: 0;
+}
+/* Beside: floated right in the content column, so the post's text runs down its left. */
+@media (min-width: 40em) {
+  .c-news-post-cover--beside {
+    float: right;
+    width: calc(min(100%, var(--bc-content-width)) / 2);
+    margin: 0 max(var(--bc-space-3), calc((100% - var(--bc-content-width)) / 2 + var(--bc-space-3))) var(--bc-space-3) var(--bc-space-3);
+    padding: 0;
+  }
 }`,
   render: NewsPostCover,
 });
@@ -712,6 +754,12 @@ export const newsPostBodyComponent = defineComponent<NewsPostBodyProps, SiteNews
 }
 .c-news-post-body__summary {
   font-weight: 700;
+}
+/* Ends below a cover set beside the text. */
+.c-news-post-body::after {
+  content: "";
+  display: block;
+  clear: both;
 }`,
   render: NewsPostBody,
 });

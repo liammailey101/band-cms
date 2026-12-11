@@ -69,8 +69,8 @@ async function visit(site: { id: string; artistId: string }, address: string) {
   return { status: 200 as const, resolved, html: renderToStaticMarkup(<PageView page={resolved.page} data={data} hooks={resolved.hooks} />) };
 }
 
-function pick({ basePath, pageNumber, detail, detailPatterns, taggedDetailPatterns }: ResolvedPath) {
-  return { basePath, pageNumber, detail, detailPatterns, taggedDetailPatterns };
+function pick({ basePath, pageNumber, detail, detailPatterns, taggedDetailPatterns, hooks, page }: ResolvedPath) {
+  return { basePath, pageNumber, detail, detailPatterns, taggedDetailPatterns, shown: { address: hooks.page, title: page.title } };
 }
 
 const day = (n: number) => new Date(now.getTime() - n * 24 * 3600_000);
@@ -125,6 +125,55 @@ describe("news on Sites", () => {
     expect((await visit(main, "/news?page=4")).status).toBe(404);
     // Its pages have one address each.
     expect((await visit(main, "/news/page/2")).status).toBe(404);
+  });
+
+  it("shows a list's page count above it and its page links below when set to, as the old Undertones lists did", async () => {
+    const { owner, artist, main } = await givenArtistWithTwoSites();
+    for (let i = 1; i <= 5; i++) await publishPost(owner, artist.id, `Post ${i}`, day(i));
+    await givenNewsPage(owner, main.id, { pageSize: "2", pageParam: "reviews", anchor: "live-reviews", showSummary: "on", noun: "articles" });
+
+    const { html } = await visit(main, "/news?reviews=2");
+    expect(html).toMatch(/<p class="bc-list-summary">Page 2 of 3 · 5 articles<\/p><ul class="c-news-list__items">[\s\S]*<nav class="bc-pager"/);
+  });
+
+  it("says what the Designer chose, or shows nothing, when a list has no posts", async () => {
+    const { owner, main, tour } = await givenArtistWithTwoSites();
+    await givenNewsPage(owner, main.id, { emptyText: "No news posted yet." });
+    expect((await visit(main, "/news")).html).toContain('<p class="c-news-list__empty">No news posted yet.</p>');
+    await givenNewsPage(owner, tour.id, { heading: "Live reviews", hideWhenEmpty: "on" });
+    expect((await visit(tour, "/news")).html).not.toContain("c-news-list");
+  });
+
+  it("shows breadcrumbs from Home through the Pages above, and a Back link to the nearest one, as the old Undertones pages did", async () => {
+    const { owner, artist, main } = await givenArtistWithTwoSites();
+    await publishPost(owner, artist.id, "Live at the Ulster Hall", day(1), "live review");
+    const section = await createPage(db, owner, main.id, { title: "Tour dates", slug: "tour-dates" });
+    await addComponent(db, owner, section.id, "breadcrumbs");
+    await publishPage(db, owner, section.id);
+    const layout = await createDetailLayout(db, owner, main.id, "news", { tag: "live review" });
+    await updatePageSettings(db, owner, layout.id, { title: "Live review", slug: "tour-dates/reviews/{slug}", seoTitle: "", seoDescription: "" });
+    await addComponent(db, owner, layout.id, "breadcrumbs");
+    await addComponent(db, owner, layout.id, "back-link");
+    await publishPage(db, owner, layout.id);
+
+    const review = (await visit(main, "/tour-dates/reviews/live-at-the-ulster-hall")).html;
+    expect(review).toContain(
+      '<nav class="c-breadcrumbs" aria-label="Breadcrumb"><ol class="c-breadcrumbs__trail">' +
+        '<li class="c-breadcrumbs__item"><a class="c-breadcrumbs__link" href="/">Home</a></li>' +
+        '<li class="c-breadcrumbs__item"><a class="c-breadcrumbs__link" href="/tour-dates">Tour dates</a></li>' +
+        '<li class="c-breadcrumbs__item"><span class="c-breadcrumbs__current" aria-current="page">Live at the Ulster Hall</span></li></ol>' +
+        '<a class="c-breadcrumbs__back" href="/tour-dates"><span aria-hidden="true">← </span>Back</a></nav>',
+    );
+    expect(review).toContain('<p class="c-back-link"><a href="/tour-dates"><span aria-hidden="true">← </span>Back</a></p>');
+
+    // A preview of the layout's Draft shows where its items will be, ending with the layout's name.
+    const preview = (await visit(main, `/_preview/${await createPreviewLink(db, owner, layout.id, { now: day(1) })}`)).html;
+    expect(preview).toContain('<a class="c-breadcrumbs__link" href="/tour-dates">Tour dates</a>');
+    expect(preview).toContain('<span class="c-breadcrumbs__current" aria-current="page">Live review</span>');
+
+    const top = (await visit(main, "/tour-dates")).html;
+    expect(top).toContain('<li class="c-breadcrumbs__item"><span class="c-breadcrumbs__current" aria-current="page">Tour dates</span></li></ol></nav>');
+    expect(top).not.toContain("c-breadcrumbs__back");
   });
 
   it("filters a list to one tag", async () => {

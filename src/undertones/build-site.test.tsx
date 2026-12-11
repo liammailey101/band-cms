@@ -13,7 +13,7 @@ import { PageView } from "../components/page-view";
 import { mediaIdsOf } from "../components/registry";
 import { loadArtistMedia } from "../media/media";
 import { liveArtistProfile } from "../content/artist-profile";
-import { createNewsPost, publishNewsPost } from "../content/news";
+import { createNewsPost, publishNewsPost, saveNewsDraft } from "../content/news";
 import { videoGalleries } from "../db/schema";
 import { diskStorage } from "../media/storage";
 import { createDetailLayout, createPage, editablePage, openSiteFrame, publishPage, updateComponent, updatePageSettings } from "../page-builder/page-builder";
@@ -40,8 +40,9 @@ async function givenUndertones() {
 async function visit(site: { id: string; artistId: string }, address: string) {
   const resolved = await resolveSitePath(db, site, address.split("/").filter(Boolean), now);
   if ("refused" in resolved || "redirect" in resolved) throw new Error(`No page at ${address}`);
-  const { basePath, pageNumber, detail, detailPatterns } = resolved;
-  const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(), basePath, pageNumber, detail, detailPatterns };
+  const { basePath, pageNumber, detail, detailPatterns, taggedDetailPatterns } = resolved;
+  const shown = { address: resolved.hooks.page, title: resolved.page.title };
+  const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(), basePath, pageNumber, detail, detailPatterns, taggedDetailPatterns, shown };
   // As the Site route does: the media the Page's settings name.
   const found = await loadArtistMedia(db, site.artistId, mediaIdsOf(resolved.page));
   const media: MediaLookup = (id) => {
@@ -86,7 +87,18 @@ describe("building the Undertones Site's design", () => {
   it("publishes the Theme, logo and Site frame, and changes nothing when run again", async () => {
     const { owner, artist, site, storage } = await givenUndertones();
     const first = await buildUndertonesSite(db, owner, site.id, { storage });
-    expect(first.changed).toEqual(["image logo.png", "image banner.jpg", "image home-hero.jpg", "profile logo", "Theme", "Site frame", "home Page", "redirects"]);
+    expect(first.changed).toEqual([
+      "image logo.png",
+      "image banner.jpg",
+      "image home-hero.jpg",
+      "profile logo",
+      "Theme",
+      "Site frame",
+      "home Page",
+      "Page /tour-dates",
+      "Detail layout /tour-dates/reviews/{slug}",
+      "redirects",
+    ]);
 
     expect(await loadSiteTheme(db, site.id)).toEqual({ tokens: UNDERTONES_TOKENS, customCss: UNDERTONES_CSS });
     expect((await liveArtistProfile(db, artist.id))?.logo).toBe(first.images.logo);
@@ -145,12 +157,28 @@ describe("building the Undertones Site's design", () => {
     expect(await sentTo("/no-such-song")).toBe(404);
     expect(await sentTo("/smarter-than-you")).toBe("/music/songs/smarter-than-u");
 
+    // Tour dates (#88): upcoming shows, past shows paged in place, live reviews at their old addresses.
+    const review = await createNewsPost(db, owner, site.artistId, { title: "Live at the Ulster Hall" });
+    await saveNewsDraft(db, owner, site.artistId, review.id, { title: "Live at the Ulster Hall", slug: "", summary: "A night to remember", body: "Loud.", coverImage: "", tags: "live review", author: "Mickey" });
+    await publishNewsPost(db, owner, site.artistId, review.id, { goLiveAt: new Date("2026-11-20T12:00:00Z"), now });
+    const tourDates = await visit(site, "/tour-dates");
+    expect(tourDates).toContain('<h1 class="c-hero-banner__heading">Tour dates</h1>');
+    expect(tourDates).toContain('<h2 class="c-gig-upcoming__heading">Upcoming shows</h2>');
+    expect(tourDates).toContain("No upcoming shows at the moment — check back soon.");
+    expect(tourDates).not.toContain("Past shows");
+    expect(tourDates).toMatch(/<section class="c-news-list c-news-list--cards" id="live-reviews"><h2 class="c-news-list__heading">Live reviews<\/h2>[\s\S]*href="\/tour-dates\/reviews\/live-at-the-ulster-hall"/);
+    const reviewPage = await visit(site, "/tour-dates/reviews/live-at-the-ulster-hall");
+    expect(reviewPage).toMatch(/<header class="c-news-post-header c-news-post-header--byline-first"><p class="c-news-post-header__date">[\s\S]*20 November 2026[\s\S]*By Mickey[\s\S]*<h1>Live at the Ulster Hall<\/h1>/);
+    expect(reviewPage).toContain('<a class="c-breadcrumbs__link" href="/tour-dates">Tour dates</a>');
+    expect(reviewPage).toContain('<p class="c-back-link"><a href="/tour-dates">');
+
     const versions = (await themeForDesign(db, owner, site.id)).versions.length;
     const again = await buildUndertonesSite(db, owner, site.id, { storage });
     expect(again).toEqual({ images: first.images, changed: [] });
     expect((await themeForDesign(db, owner, site.id)).versions.length).toBe(versions);
     expect(await visit(site, "/news")).toBe(html);
     expect(await visit(site, "/")).toBe(home);
+    expect(await visit(site, "/tour-dates")).toBe(tourDates);
   });
 
   it("keeps the announcement an Editor wrote when run again, and stops while the frame has unpublished changes", async () => {

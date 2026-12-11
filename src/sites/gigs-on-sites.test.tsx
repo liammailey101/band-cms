@@ -176,7 +176,7 @@ describe("gigs on Sites", () => {
     await db.insert(gigs).values(rows);
     await publishGigWith(owner, artist.id, { date: "2027-01-01", venue: "Ulster Hall", city: "Belfast", country: "UK", ticketUrl: "https://t.example/u" });
     await publishGigWith(owner, artist.id, { date: "2027-01-01", venue: "Vicar Street", city: "Dublin", country: "Ireland", status: "sold-out" });
-    await givenPageWith(owner, site.id, "shows", "gig-upcoming", { heading: "Next shows", limit: "20", showSupport: "on", paged: "on", pageParam: "page", anchor: "next-shows", layout: "line", pagerAt: "above", noun: "shows", emptyText: "" });
+    await givenPageWith(owner, site.id, "shows", "gig-upcoming", { heading: "Next shows", limit: "20", showSupport: "on", paged: "on", pageParam: "page", anchor: "next-shows", layout: "line", pagerAt: "above", showSummary: "on", noun: "shows", emptyText: "" });
 
     const { html } = await visit(site, "/shows");
     expect(html).toContain('<ul class="c-gig-upcoming__items c-gig-upcoming__items--line">');
@@ -185,6 +185,21 @@ describe("gigs on Sites", () => {
     expect(html).toContain('<span class="c-gig-upcoming__where">Vicar Street, Dublin, Ireland</span><span class="c-gig-upcoming__status c-gig-upcoming__status--sold-out"> (sold out)</span>');
     expect(html).toContain('<p class="bc-pager__summary">Page 1 of 2 · 27 shows</p>');
     expect(html.indexOf("bc-pager")).toBeLessThan(html.indexOf("c-gig-upcoming__items"));
+  });
+
+  it("lists past Gigs one line each with the count and page links above, hidden when there are none, as the old tour dates page did", async () => {
+    const { owner, artist, site } = await givenArtistSite();
+    await givenPageWith(owner, site.id, "tour-dates", "gig-archive", { heading: "Past shows", pageSize: "20", pageParam: "page", anchor: "past-shows", layout: "line", pagerAt: "above", showSummary: "on", noun: "shows", hideWhenEmpty: "on" });
+    expect((await visit(site, "/tour-dates")).html).not.toContain("c-gig-archive");
+
+    const rows = Array.from({ length: 25 }, (_, i) => ({ artistId: artist.id, slug: `past-${i}`, date: `1979-0${Math.floor(i / 9) + 1}-${String((i % 9) + 1).padStart(2, "0")}`, venue: `Club ${i}`, city: "Derry", country: "UK", publishedAt: now }));
+    await db.insert(gigs).values(rows);
+    const { html } = await visit(site, "/tour-dates?page=2");
+    expect(html).toMatch(/<h2 class="c-gig-archive__heading">Past shows<\/h2><nav class="bc-pager" aria-label="Past shows: pages"><p class="bc-pager__summary">Page 2 of 2 · 25 shows<\/p>/);
+    expect(html).toContain('<ul class="c-gig-archive__items c-gig-archive__items--line">');
+    expect(html).toContain('<span class="c-gig-archive__where">Club 0, Derry, UK</span>');
+    expect(html).not.toContain("c-gig-archive__count");
+    expect(html).not.toContain("c-gig-archive__tickets");
   });
 
   it("says what the Designer chose when no Gigs are announced", async () => {

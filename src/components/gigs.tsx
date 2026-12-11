@@ -4,9 +4,9 @@ import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
 import { GIG_STATUS_LABELS, gigName, gigPlace } from "../content/gig-names";
 import { gigsOnThisDay, pastGigs, pastGigYears, upcomingGigs, upcomingGigsPage, type SiteGig } from "../content/gigs-public";
 import { fillUrlPattern } from "../content/url-pattern";
-import type { ComponentContext } from "./definition";
+import type { ComponentContext, SettingsField } from "./definition";
 import { defineComponent } from "./definition";
-import { listPageNumber, Pager, pagingFields, pagingSchema, pageWindow, type PagedData } from "./paging";
+import { listPageNumber, listPagingParts, listShowingFields, listShowingSchema, LIST_SHOWING_DEFAULTS, pagingFields, pagingSchema, pageWindow, type PagedData } from "./paging";
 import { moreLinkSchema } from "./site-links";
 
 /**
@@ -70,9 +70,9 @@ function GigItem({ gig, block, headingLevel, showTickets, showSupport }: {
  * brackets, and a plain Tickets link while on sale. Narrow lists put the date
  * on a line of its own.
  */
-function GigLine({ gig, block }: { gig: ListedGig; block: string }) {
+function GigLine({ gig, block, showTickets }: { gig: ListedGig; block: string; showTickets: boolean }) {
   const where = [gig.venue, gig.city, gig.country].filter(Boolean).join(", ");
-  const onSale = gig.status === "on-sale" && gig.ticketUrl;
+  const onSale = showTickets && gig.status === "on-sale" && gig.ticketUrl;
   return (
     <li className={`${block}__item`}>
       <p className={`${block}__line`}>
@@ -92,6 +92,39 @@ function GigLine({ gig, block }: { gig: ListedGig; block: string }) {
   );
 }
 
+const gigLayoutSchema = z.enum(["stacked", "line"]).default("stacked");
+const GIG_LAYOUT_FIELD: SettingsField = {
+  name: "layout",
+  label: "Layout",
+  kind: "select",
+  options: [
+    { value: "stacked", label: "Date, venue and place stacked" },
+    { value: "line", label: "One line each (date — venue, city, country)" },
+  ],
+};
+
+/** A list's Gigs in its chosen layout; `block` is the list Component's class name. */
+function GigRows({ gigs: shown, block, layout, headingLevel, showTickets, showSupport }: {
+  gigs: ListedGig[];
+  block: string;
+  layout: z.infer<typeof gigLayoutSchema>;
+  headingLevel: 2 | 3;
+  showTickets: boolean;
+  showSupport: boolean;
+}) {
+  return (
+    <ul className={`${block}__items ${block}__items--${layout}`}>
+      {shown.map((gig) =>
+        layout === "line" ? (
+          <GigLine key={gig.id} gig={gig} block={block} showTickets={showTickets} />
+        ) : (
+          <GigItem key={gig.id} gig={gig} block={block} headingLevel={headingLevel} showTickets={showTickets} showSupport={showSupport} />
+        ),
+      )}
+    </ul>
+  );
+}
+
 const gigUpcomingSchema = z.object({
   heading: z.string().trim().max(200),
   limit: z.number().int().min(1).max(200),
@@ -100,47 +133,41 @@ const gigUpcomingSchema = z.object({
   ...pagingSchema,
   moreLink: moreLinkSchema.default(""),
   moreLabel: z.string().trim().max(60).default(""),
-  layout: z.enum(["stacked", "line"]).default("stacked"),
-  pagerAt: z.enum(["below", "above"]).default("below"),
-  noun: z.enum(["gigs", "shows", "dates"]).default("gigs"),
-  emptyText: z.string().trim().max(200).default(""),
+  layout: gigLayoutSchema,
+  ...listShowingSchema,
+  // Paged upcoming lists showed their page count before it was a setting.
+  showSummary: z.boolean().default(true),
 });
 type GigUpcomingProps = z.infer<typeof gigUpcomingSchema>;
 /** The Gigs to show; with paging when the list is set to page. */
 type GigUpcomingData = { gigs: ListedGig[]; basePath: string; total?: number } & Partial<PagedData>;
 
 /** The upcoming gig list: the next Gigs, soonest first, each with its tickets or status; a page at a time when set to, with a link to all Gigs. */
-export function GigUpcoming({ heading, showSupport, pageParam, anchor, moreLink, moreLabel, layout, pagerAt, noun, emptyText, data }: GigUpcomingProps & { data: GigUpcomingData }) {
+export function GigUpcoming({ heading, showSupport, pageParam, anchor, moreLink, moreLabel, layout, emptyText, hideWhenEmpty, data, ...showing }: GigUpcomingProps & { data: GigUpcomingData }) {
   const { gigs: shown, paging } = data;
-  const pager = paging ? (
-    <Pager
-      basePath={data.basePath}
-      pageNumber={paging.pageNumber}
-      pageCount={paging.pageCount}
-      label={heading ? `${heading}: pages` : "Upcoming gig pages"}
-      param={pageParam}
-      anchor={anchor}
-      summary={`Page ${paging.pageNumber} of ${paging.pageCount} · ${(data.total ?? 0).toLocaleString("en-GB")} ${noun}`}
-    />
-  ) : null;
+  if (shown.length === 0 && hideWhenEmpty) return null;
+  const parts = paging
+    ? listPagingParts(showing, {
+        basePath: data.basePath,
+        pageNumber: paging.pageNumber,
+        pageCount: paging.pageCount,
+        label: heading ? `${heading}: pages` : "Upcoming gig pages",
+        param: pageParam,
+        anchor,
+        total: data.total ?? 0,
+        items: "gigs",
+      })
+    : { above: null, below: null };
   return (
     <section className="c-gig-upcoming" aria-label={heading ? undefined : "Upcoming gigs"} id={anchor || undefined}>
       {heading ? <h2 className="c-gig-upcoming__heading">{heading}</h2> : null}
-      {pagerAt === "above" ? pager : null}
+      {parts.above}
       {shown.length === 0 ? (
         <p className="c-gig-upcoming__empty">{emptyText || "No gigs announced yet."}</p>
       ) : (
-        <ul className={`c-gig-upcoming__items c-gig-upcoming__items--${layout}`}>
-          {shown.map((gig) =>
-            layout === "line" ? (
-              <GigLine key={gig.id} gig={gig} block="c-gig-upcoming" />
-            ) : (
-              <GigItem key={gig.id} gig={gig} block="c-gig-upcoming" headingLevel={heading ? 3 : 2} showTickets showSupport={showSupport} />
-            ),
-          )}
-        </ul>
+        <GigRows gigs={shown} block="c-gig-upcoming" layout={layout} headingLevel={heading ? 3 : 2} showTickets showSupport={showSupport} />
       )}
-      {pagerAt === "below" ? pager : null}
+      {parts.below}
       {moreLink ? (
         <p className="c-gig-upcoming__more">
           <a href={moreLink}>
@@ -152,6 +179,38 @@ export function GigUpcoming({ heading, showSupport, pageParam, anchor, moreLink,
     </section>
   );
 }
+
+/** The one-line layout's CSS for the list Component `block`. */
+const LINE_CSS = (block: string) => `.${block}__items--line {
+  container-type: inline-size;
+}
+.${block}__items--line .${block}__item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--bc-space-2);
+}
+.${block}__line {
+  min-width: 0;
+  margin: 0;
+}
+.${block}__items--line .${block}__date {
+  font-weight: inherit;
+}
+.${block}__where {
+  font-weight: 700;
+}
+.${block}__items--line .${block}__tickets {
+  flex-shrink: 0;
+}
+@container (max-width: 36rem) {
+  .${block}__items--line .${block}__date {
+    display: block;
+  }
+  .${block}__dash {
+    display: none;
+  }
+}`;
 
 const LIST_CSS = (block: string, { tickets }: { tickets: boolean }) => `.${block} {
   max-width: 70ch;
@@ -206,6 +265,13 @@ ${
   }
 }`;
 
+const lineClassNames = (block: string, name: string) => [
+  { selector: `.${block}__items--stacked, .${block}__items--line`, description: `${name}: the list in its chosen layout` },
+  { selector: `.${block}__line`, description: `${name}, one-line layout: a Gig's date, place and status (status in .${block}__status)` },
+  { selector: `.${block}__dash`, description: `${name}, one-line layout: the dash after the date (hidden in narrow lists)` },
+  { selector: `.${block}__where`, description: `${name}, one-line layout: venue, city and country` },
+];
+
 const listClassNames = (block: string, name: string) => [
   { selector: `.${block}`, description: `${name}: the whole list` },
   { selector: `.${block}__heading`, description: `${name}: its heading` },
@@ -232,28 +298,17 @@ export const gigUpcomingComponent = defineComponent<GigUpcomingProps, GigUpcomin
     moreLink: "",
     moreLabel: "",
     layout: "stacked",
-    pagerAt: "below",
-    noun: "gigs",
-    emptyText: "",
+    ...LIST_SHOWING_DEFAULTS,
+    showSummary: true,
   },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
     { name: "limit", label: "Most Gigs to show", kind: "number", hint: "From 1 to 200; a page's worth when paged." },
-    {
-      name: "layout",
-      label: "Layout",
-      kind: "select",
-      options: [
-        { value: "stacked", label: "Date, venue and place stacked, with ticket buttons" },
-        { value: "line", label: "One line each (date — venue, city, country), with Tickets links" },
-      ],
-    },
+    GIG_LAYOUT_FIELD,
     { name: "showSupport", label: "Show support acts", kind: "checkbox", hint: "Stacked layout only." },
-    { name: "emptyText", label: "Words when no Gigs are announced", kind: "text", hint: "Optional. Leave empty for: No gigs announced yet." },
     { name: "paged", label: "Show every upcoming Gig, a page at a time", kind: "checkbox" },
     ...pagingFields,
-    { name: "pagerAt", label: "Page links", kind: "select", options: [{ value: "below", label: "Below the list" }, { value: "above", label: "Above the list" }] },
-    { name: "noun", label: "Visitors read the count as", kind: "select", options: [{ value: "gigs", label: "gigs" }, { value: "shows", label: "shows" }, { value: "dates", label: "dates" }], hint: "As in: Page 1 of 3 · 41 gigs." },
+    ...listShowingFields("gigs"),
     { name: "moreLink", label: "Link to all Gigs", kind: "text", hint: "Optional: the gigs Page's address, such as /tour-dates." },
     { name: "moreLabel", label: "That link's words", kind: "text", hint: "Such as All tour dates." },
   ],
@@ -273,46 +328,14 @@ export const gigUpcomingComponent = defineComponent<GigUpcomingProps, GigUpcomin
   classNames: [
     ...listClassNames("c-gig-upcoming", "Upcoming gig list"),
     { selector: ".c-gig-upcoming__more", description: "Upcoming gig list: the link to all Gigs, after the list" },
-    { selector: ".c-gig-upcoming__items--stacked, .c-gig-upcoming__items--line", description: "Upcoming gig list: the list in its chosen layout" },
-    { selector: ".c-gig-upcoming__line", description: "Upcoming gig list, one-line layout: a Gig's date, place and status (status in .c-gig-upcoming__status)" },
-    { selector: ".c-gig-upcoming__dash", description: "Upcoming gig list, one-line layout: the dash after the date (hidden in narrow lists)" },
-    { selector: ".c-gig-upcoming__where", description: "Upcoming gig list, one-line layout: venue, city and country" },
+    ...lineClassNames("c-gig-upcoming", "Upcoming gig list"),
     { selector: ".c-gig-upcoming__tickets", description: "Upcoming gig list: a Gig's ticket button" },
     { selector: ".c-gig-upcoming__status", description: "Upcoming gig list: a Gig's status when not on sale (sold out, cancelled...)" },
     { selector: ".c-gig-upcoming__status--sold-out, .c-gig-upcoming__status--cancelled", description: "Upcoming gig list: one status (also --tickets-soon, --free, --postponed, --on-sale)" },
     { selector: ".c-gig-upcoming__empty", description: "Upcoming gig list: shown when no Gigs are announced" },
   ],
   css: `${LIST_CSS("c-gig-upcoming", { tickets: true })}
-.c-gig-upcoming__items--line {
-  container-type: inline-size;
-}
-.c-gig-upcoming__items--line .c-gig-upcoming__item {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--bc-space-2);
-}
-.c-gig-upcoming__line {
-  min-width: 0;
-  margin: 0;
-}
-.c-gig-upcoming__items--line .c-gig-upcoming__date {
-  font-weight: inherit;
-}
-.c-gig-upcoming__where {
-  font-weight: 700;
-}
-.c-gig-upcoming__items--line .c-gig-upcoming__tickets {
-  flex-shrink: 0;
-}
-@container (max-width: 36rem) {
-  .c-gig-upcoming__items--line .c-gig-upcoming__date {
-    display: block;
-  }
-  .c-gig-upcoming__dash {
-    display: none;
-  }
-}
+${LINE_CSS("c-gig-upcoming")}
 .c-gig-upcoming__more {
   text-align: end;
 }`,
@@ -380,6 +403,8 @@ const gigArchiveSchema = z.object({
   ...pagingSchema,
   // The filters' own query names, so a page number can't be read as a year or venue.
   pageParam: pagingSchema.pageParam.refine((name) => name !== "year" && name !== "venue", "The filters use year and venue"),
+  layout: gigLayoutSchema,
+  ...listShowingSchema,
 });
 type GigArchiveProps = z.infer<typeof gigArchiveSchema>;
 type GigArchiveData = PagedData & {
@@ -403,10 +428,22 @@ export function archiveFilterFrom(query: URLSearchParams) {
 }
 
 /** The paged gig archive: every past Gig, newest first, a page at a time, with year and venue filters for visitors. */
-export function GigArchive({ heading, showFilters, pageParam, anchor, data }: GigArchiveProps & { data: GigArchiveData }) {
+export function GigArchive({ heading, showFilters, pageParam, anchor, layout, emptyText, hideWhenEmpty, data, ...showing }: GigArchiveProps & { data: GigArchiveData }) {
   const { filter, paging } = data;
   const filtered = filter.year !== null || filter.venue !== "";
+  if (data.total === 0 && !filtered && hideWhenEmpty) return null;
   const jump = anchor ? `#${anchor}` : "";
+  const parts = listPagingParts(showing, {
+    basePath: data.basePath,
+    pageNumber: paging.pageNumber,
+    pageCount: paging.pageCount,
+    label: heading ? `${heading}: pages` : "Gig archive pages",
+    query: data.query,
+    param: pageParam,
+    anchor,
+    total: data.total,
+    items: "gigs",
+  });
   return (
     <section className="c-gig-archive" aria-label={heading ? undefined : "Gig archive"} id={anchor || undefined}>
       {heading ? <h2 className="c-gig-archive__heading">{heading}</h2> : null}
@@ -433,26 +470,20 @@ export function GigArchive({ heading, showFilters, pageParam, anchor, data }: Gi
           {filtered ? <a href={`${data.basePath}${jump}`}>Show all gigs</a> : null}
         </form>
       ) : null}
-      <p className="c-gig-archive__count">
-        {data.total === 1 ? "1 gig" : `${data.total.toLocaleString("en-GB")} gigs`}
-        {paging.pageCount > 1 ? `, page ${paging.pageNumber} of ${paging.pageCount}` : ""}
-      </p>
+      {/* The archive's own count, unless set to show the page count instead. */}
+      {showing.showSummary ? null : (
+        <p className="c-gig-archive__count">
+          {data.total === 1 ? "1 gig" : `${data.total.toLocaleString("en-GB")} gigs`}
+          {paging.pageCount > 1 ? `, page ${paging.pageNumber} of ${paging.pageCount}` : ""}
+        </p>
+      )}
+      {parts.above}
       {data.gigs.length > 0 ? (
-        <ul className="c-gig-archive__items">
-          {data.gigs.map((gig) => (
-            <GigItem key={gig.id} gig={gig} block="c-gig-archive" headingLevel={heading ? 3 : 2} showTickets={false} showSupport />
-          ))}
-        </ul>
+        <GigRows gigs={data.gigs} block="c-gig-archive" layout={layout} headingLevel={heading ? 3 : 2} showTickets={false} showSupport />
+      ) : emptyText ? (
+        <p className="c-gig-archive__empty">{emptyText}</p>
       ) : null}
-      <Pager
-        basePath={data.basePath}
-        pageNumber={paging.pageNumber}
-        pageCount={paging.pageCount}
-        label={heading ? `${heading}: pages` : "Gig archive pages"}
-        query={data.query}
-        param={pageParam}
-        anchor={anchor}
-      />
+      {parts.below}
     </section>
   );
 }
@@ -462,12 +493,14 @@ export const gigArchiveComponent = defineComponent<GigArchiveProps, GigArchiveDa
   name: "Paged gig archive",
   description: "Every past Gig, newest first, a page at a time, with year and venue filters.",
   schema: gigArchiveSchema,
-  defaults: { heading: "", pageSize: 25, showFilters: true, pageParam: "", anchor: "" },
+  defaults: { heading: "", pageSize: 25, showFilters: true, pageParam: "", anchor: "", layout: "stacked", ...LIST_SHOWING_DEFAULTS },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional, such as Gig archive." },
     { name: "pageSize", label: "Gigs per page", kind: "number", hint: "From 5 to 100." },
+    GIG_LAYOUT_FIELD,
     { name: "showFilters", label: "Let visitors filter by year and venue", kind: "checkbox" },
     ...pagingFields,
+    ...listShowingFields("gigs"),
   ],
   async load({ pageSize, showFilters, pageParam }, context) {
     const filter = showFilters ? archiveFilterFrom(context.query) : { year: null, venue: "", query: "" };
@@ -491,9 +524,13 @@ export const gigArchiveComponent = defineComponent<GigArchiveProps, GigArchiveDa
   classNames: [
     ...listClassNames("c-gig-archive", "Paged gig archive"),
     { selector: ".c-gig-archive__filters", description: "Paged gig archive: the year and venue filters" },
-    { selector: ".c-gig-archive__count", description: "Paged gig archive: how many Gigs match, and which page" },
+    { selector: ".c-gig-archive__count", description: "Paged gig archive: how many Gigs match, and which page (unless set to show the page count)" },
+    ...lineClassNames("c-gig-archive", "Paged gig archive"),
+    { selector: ".c-gig-archive__status", description: "Paged gig archive, one-line layout: a Gig's status when it wasn't played as planned (cancelled, postponed...)" },
+    { selector: ".c-gig-archive__empty", description: "Paged gig archive: the words shown when there are no past Gigs" },
   ],
   css: `${LIST_CSS("c-gig-archive", { tickets: false })}
+${LINE_CSS("c-gig-archive")}
 .c-gig-archive__item {
   grid-template-columns: 9rem 1fr;
 }

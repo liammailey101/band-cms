@@ -12,6 +12,8 @@ import type { MediaStorage } from "../media/storage";
 import { log } from "../observability/log";
 import {
   addComponent,
+  createDetailLayout,
+  createPage,
   editablePage,
   listSitePages,
   moveComponent,
@@ -21,6 +23,7 @@ import {
   removeComponent,
   siteForDesign,
   updateComponent,
+  updatePageSettings,
 } from "../page-builder/page-builder";
 import { componentRegistry } from "../components/registry";
 import { textFromBlocks } from "../components/rich-text-format";
@@ -28,7 +31,18 @@ import { settingsToForm } from "../components/settings";
 import { PAGE_CONTENT_TYPE } from "../components/page-tree";
 import { publishTheme, saveCustomCss, saveTheme, themeForDesign } from "../themes/themes";
 import { tokensToForm } from "../themes/tokens";
-import { UNDERTONES_CSS, UNDERTONES_FRAME, UNDERTONES_TOKENS, undertonesHome, type ComponentSpec, UNDERTONES_REDIRECTS } from "./site-design";
+import {
+  UNDERTONES_CSS,
+  UNDERTONES_FRAME,
+  UNDERTONES_REDIRECTS,
+  UNDERTONES_TOKENS,
+  undertonesHome,
+  undertonesLayouts,
+  undertonesPages,
+  type ComponentSpec,
+  type LayoutSpec,
+  type PageSpec,
+} from "./site-design";
 
 /**
  * Builds the Undertones Site's design (issues #85, #82) into a Band CMS
@@ -67,6 +81,8 @@ export async function buildUndertonesSite(db: Db, actor: Actor, siteId: string, 
   if (await ensureTheme(db, actor, siteId)) changed.push("Theme");
   if (await ensureFrame(db, actor, siteId)) changed.push("Site frame");
   if (await ensureHome(db, actor, siteId, images)) changed.push("home Page");
+  for (const spec of undertonesPages(images)) if (await ensureInnerPage(db, actor, siteId, spec)) changed.push(`Page ${spec.path}`);
+  for (const spec of undertonesLayouts(images)) if (await ensureLayout(db, actor, siteId, spec)) changed.push(`Detail layout ${spec.pattern}`);
   if (await ensureRedirects(db, actor, siteId)) changed.push("redirects");
   log.info("undertones.site_built", { artistId: site.artistId, siteId, changed: changed.length });
   return { images, changed };
@@ -151,6 +167,21 @@ async function ensureRedirects(db: Db, actor: Actor, siteId: string) {
   return true;
 }
 
+/** An inner Page at its old address, made if missing, with its title and Components. */
+async function ensureInnerPage(db: Db, actor: Actor, siteId: string, spec: PageSpec) {
+  const found = (await listSitePages(db, actor, siteId)).find((p) => p.path === spec.path && !p.isFrame && !p.detailOf);
+  const page = found ?? (await createPage(db, actor, siteId, { title: spec.title, slug: spec.path.slice(1) }));
+  return ensurePage(db, actor, page.id, `Page ${spec.path}`, () => asSaved(spec.components), { title: spec.title, path: spec.path });
+}
+
+/** A Detail layout at its old URL pattern, made if missing, with its title and Components. */
+async function ensureLayout(db: Db, actor: Actor, siteId: string, spec: LayoutSpec) {
+  const tag = spec.tag ?? null;
+  const found = (await listSitePages(db, actor, siteId)).find((p) => p.detailOf === spec.contentType && (p.detailTag ?? null) === tag);
+  const layout = found ?? (await createDetailLayout(db, actor, siteId, spec.contentType, { tag: spec.tag }));
+  return ensurePage(db, actor, layout.id, `Detail layout ${spec.pattern}`, () => asSaved(spec.components), { title: spec.title, path: spec.pattern });
+}
+
 /** The home Page: its address is always "/". */
 async function ensureHome(db: Db, actor: Actor, siteId: string, images: Record<ImageName, string>) {
   const home = (await listSitePages(db, actor, siteId)).find((p) => p.path === "/" && !p.isFrame && !p.detailOf);
@@ -160,17 +191,30 @@ async function ensureHome(db: Db, actor: Actor, siteId: string, images: Record<I
 
 /**
  * Makes a Page hold exactly the Components `wanted` gives (in order, top
- * level), then publishes it; false when it already did. Stops if the Page
+ * level), and the title and address `settings` gives, then publishes it;
+ * false when it already did. Stops if the Page
  * has unpublished changes, which publishing would put live with ours.
  */
-async function ensurePage(db: Db, actor: Actor, pageId: string, name: string, wantedFor: (current: ComponentSpec[]) => ComponentSpec[]) {
+async function ensurePage(
+  db: Db,
+  actor: Actor,
+  pageId: string,
+  name: string,
+  wantedFor: (current: ComponentSpec[]) => ComponentSpec[],
+  settings?: { title: string; path: string },
+) {
   const current = await editablePage(db, actor, pageId);
   if (current.hasDraft && current.isPublished) throw new Error(`The ${name} has unpublished changes: publish or discard them in the admin, then run this again.`);
+  const { draft } = current;
+  const settingsChanged = settings !== undefined && (draft.title !== settings.title || draft.path !== settings.path);
+  if (settings && settingsChanged) {
+    await updatePageSettings(db, actor, pageId, { title: settings.title, slug: settings.path.slice(1), seoTitle: draft.seoTitle ?? "", seoDescription: draft.seoDescription ?? "" });
+  }
   const placed = placedComponents(current.draft);
   const wanted = wantedFor(placed);
   // Stored settings keep no key order, so compare them as values.
   const same = placed.length === wanted.length && placed.every((c, i) => c.type === wanted[i].type && isDeepStrictEqual(c.props, wanted[i].props));
-  if (same && current.isPublished && !current.hasDraft) return false;
+  if (same && !settingsChanged && current.isPublished && !current.hasDraft) return false;
   if (!same) {
     for (const c of current.draft.components) if (c.type !== PAGE_CONTENT_TYPE && !c.parent) await removeComponent(db, actor, pageId, c.id);
     for (const [position, { type, props }] of wanted.entries()) {
