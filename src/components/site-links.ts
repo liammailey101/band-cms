@@ -5,6 +5,8 @@
  * 1's shop is a link-out). Anything else, javascript: included, is refused.
  */
 
+import { z } from "zod";
+
 export type SiteLink = { label: string; href: string; external: boolean };
 
 const SITE_PATH = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?(?:#[A-Za-z][\w-]*)?$/;
@@ -51,3 +53,10 @@ export function isCurrent(link: SiteLink, basePath: string) {
 
 export const LINK_LINES_HINT =
   'One link per line, as "Label | address": an address on this Site such as /tour, or a full https:// address such as your existing online shop.';
+
+/** A list Component's "see them all" link: "" for none, a path on the Site, such as /news, or an https address. */
+export const moreLinkSchema = z
+  .string()
+  .trim()
+  .max(200)
+  .refine((v) => v === "" || /^\/(?!\/)/.test(v) || /^https:\/\//.test(v), "A path on the Site, such as /news, or an https address");

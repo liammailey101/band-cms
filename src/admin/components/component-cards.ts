@@ -41,6 +41,7 @@ export const ICONS: [prefix: string, icon: LucideIcon][] = [
   ["release-", Disc3Icon],
   ["photo-gallery", ImagesIcon],
   ["video-gallery", ClapperboardIcon],
+  ["video-picks", ClapperboardIcon],
   ["song-", MusicIcon],
   ["fan-invite", TicketIcon],
   ["presale-", TicketIcon],

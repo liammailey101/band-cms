@@ -14,6 +14,7 @@ import { mediaIdsOf } from "../components/registry";
 import { loadArtistMedia } from "../media/media";
 import { liveArtistProfile } from "../content/artist-profile";
 import { createNewsPost, publishNewsPost } from "../content/news";
+import { videoGalleries } from "../db/schema";
 import { diskStorage } from "../media/storage";
 import { createPage, editablePage, openSiteFrame, publishPage, updateComponent } from "../page-builder/page-builder";
 import { resolveSitePath } from "../sites/resolve-path";
@@ -82,7 +83,18 @@ describe("building the Undertones Site's design", () => {
       const post = await createNewsPost(db, owner, site.artistId, { title });
       await publishNewsPost(db, owner, site.artistId, post.id, { goLiveAt: new Date(day), now });
     }
+    // Then the newest videos, with "All videos →" beside the heading.
+    await db.insert(videoGalleries).values({
+      artistId: site.artistId,
+      slug: "promos",
+      title: "Promos",
+      date: "1978-09-01",
+      publishedAt: now,
+      videos: [{ source: "youtube", ref: "aaaaaaaaaaa", title: "Teenage Kicks", description: "", captions: null }],
+    });
     const home = await visit(site, "/");
+    expect(home).toMatch(/c-news-latest--boxes[\s\S]*<section class="c-video-picks"><div class="c-video-picks__head"><h2 class="c-video-picks__heading">Videos<\/h2><a class="c-video-picks__more" href="\/videos">All videos/);
+    expect(home).toContain('<h3 class="c-video-picks__title">Teenage Kicks</h3>');
     expect(home).toContain('<h2 class="c-hero-banner__featured-title">Big news</h2>');
     expect(home).toMatch(/<section class="c-news-latest c-news-latest--boxes"><h2 class="c-news-latest__heading">News<\/h2><div class="c-news-latest__boxes"><ul class="c-news-latest__column c-news-latest__column--featured">[\s\S]*Big news[\s\S]*Older news/);
     expect(home).toContain('<section class="c-hero-banner c-hero-banner--photo c-hero-banner--vhs c-hero-banner--fade" style="--c-hero-banner-fringe:url(#');

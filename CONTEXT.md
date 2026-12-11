@@ -183,6 +183,10 @@ _Avoid_: Album (that is a Release), slideshow
 Videos of an Artist, each embedded from YouTube or Vimeo or uploaded to its media library, in an order Editors choose, each with a title, description and optional date, under a gallery title, date and description. Shown on Sites as players in a list or grid, and listed with covers, dates and descriptions, newest first or in a hand-set order, as Photo galleries are. Uploaded videos need a WebVTT captions file before the gallery can be published (WCAG 1.2.2). Deleting one leaves its uploads in the media library.
 _Avoid_: Playlist, channel
 
+**Picked videos**:
+Single YouTube or Vimeo videos an Editor picks, by link, from any of an Artist's published Video galleries, shown on a Page in the order picked, or the newest few when none are picked. Each shows as a poster (YouTube's still, trimmed of black bars and served by the Site) that plays the video in a pop-up player, so nothing loads from YouTube or Vimeo until a visitor plays one.
+_Avoid_: Featured videos, playlist
+
 **Bandsintown sync**:
 An Artist's upcoming Gigs brought in from its Bandsintown for Artists account, connected by Staff with the API key Bandsintown gives that Artist. Runs every few hours and on "Sync now". New events become Gigs (live or Drafts, per Artist); untouched synced Gigs follow Bandsintown's changes; a synced Gig edited by hand keeps the edit, and Bandsintown's changes wait for Staff to take or keep them. A synced Gig that Staff delete is not brought back.
 _Avoid_: Import (that is the one-off spreadsheet import), feed

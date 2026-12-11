@@ -55,14 +55,16 @@ export function isVideoRef(source: Exclude<VideoSource, "upload">, ref: string) 
 }
 
 /**
- * The player a Site embeds for a video: YouTube's privacy-enhanced player
+ * The player a Site embeds for a video (set to start at once when the
+ * visitor has just chosen to play it): YouTube's privacy-enhanced player
  * and Vimeo's with Do Not Track, so neither sets tracking cookies before
  * the visitor plays.
  */
-export function embedUrl(video: EmbeddedVideo) {
-  if (video.source === "youtube") return `https://www.youtube-nocookie.com/embed/${video.ref}?rel=0`;
+export function embedUrl(video: EmbeddedVideo, options: { autoplay?: boolean } = {}) {
+  const play = options.autoplay ? "&autoplay=1" : "";
+  if (video.source === "youtube") return `https://www.youtube-nocookie.com/embed/${video.ref}?rel=0${play}`;
   const [id, hash] = video.ref.split("/");
-  return `https://player.vimeo.com/video/${id}?dnt=1${hash ? `&h=${hash}` : ""}`;
+  return `https://player.vimeo.com/video/${id}?dnt=1${hash ? `&h=${hash}` : ""}${play}`;
 }
 
 /** The video's own page, for visitors whose browser won't show the player. */

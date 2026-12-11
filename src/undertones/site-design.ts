@@ -81,6 +81,11 @@ export function undertonesHome(images: { homeHero: string }): ComponentSpec[] {
       type: "news-latest",
       props: { heading: "News", count: 5, tag: "", leaveOut: "", moreLink: "", moreLabel: "", showAuthor: false, layout: "boxes", leaveOutFeatured: true },
     },
+    // Picked videos, else the newest three, with "All videos →" beside the heading, as before. (Next shows and On this day go between, #86.)
+    {
+      type: "video-picks",
+      props: { heading: "Videos", picks: "", count: 3, showDates: true, showDescriptions: true, moreLink: "/videos", moreLabel: "All videos" },
+    },
   ];
 }
 

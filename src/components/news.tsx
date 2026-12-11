@@ -10,6 +10,7 @@ import { leaveOutTagsField, leaveOutTagsSchema, leftOutTags, tagFilterField, tag
 import { detailPatternFor } from "./detail-links";
 import { leadingColumns } from "./leading-columns";
 import { Pager, pageWindow, type PagedData } from "./paging";
+import { moreLinkSchema } from "./site-links";
 import { RichTextBlocks } from "./rich-text";
 
 /**
@@ -280,18 +281,12 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
   render: NewsList,
 });
 
-const moreLink = z
-  .string()
-  .trim()
-  .max(200)
-  .refine((v) => v === "" || /^\/(?!\/)/.test(v) || /^https:\/\//.test(v), "A path on the Site, such as /news, or an https address");
-
 const newsLatestSchema = z.object({
   heading: z.string().trim().max(200),
   count: z.number().int().min(1).max(12),
   tag: tagFilterSchema,
   leaveOut: leaveOutTagsSchema,
-  moreLink,
+  moreLink: moreLinkSchema,
   moreLabel: z.string().trim().max(60),
   // Off: a home page's strip of headlines rarely names authors (the old Undertones home page didn't).
   showAuthor: z.boolean().default(false),
