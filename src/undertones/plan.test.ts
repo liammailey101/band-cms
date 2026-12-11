@@ -303,15 +303,33 @@ describe("planning the Undertones migration", () => {
     expect(plan.profile).toEqual({ socialLinks: ["https://www.instagram.com/theundertones.official"], pressPhotos: [migrationId(ARTIST, "media", 14)] });
   });
 
-  it("keeps a live post the old site never dated live, dated the day it was added, and names other sections", () => {
+  it("keeps a live post the old site never dated live, dated the day it was added", () => {
     const plan = planMigration(
       ARTIST,
       snapshot({
-        articles: [{ id: 5, title: "Gig review", slug: "gig-review", status: "published", date: null, excerpt: null, body: null, coverImageId: null, authorName: null, category: "live-reviews", createdAt: "2026-10-01T00:00:00.000Z" }],
+        articles: [{ id: 5, title: "Old news", slug: "old-news", status: "published", date: null, excerpt: null, body: null, coverImageId: null, authorName: null, category: "news", createdAt: "2026-10-01T00:00:00.000Z" }],
       }),
     );
     expect(plan.news[0].publishedAt).toEqual(new Date("2026-10-01T00:00:00.000Z"));
-    expect(plan.notCarried).toContainEqual(expect.stringContaining('"live-reviews" section of 1 article'));
+  });
+
+  it("tags live reviews and club posts so their Site can lay them out apart, and names any other section", () => {
+    const article = { title: "Post", status: "published", date: null, excerpt: null, body: null, coverImageId: null, authorName: null, createdAt: "2026-10-01T00:00:00.000Z" };
+    const plan = planMigration(
+      ARTIST,
+      snapshot({
+        articles: [
+          { ...article, id: 1, slug: "news", category: "news" },
+          { ...article, id: 2, slug: "review", category: "live-reviews" },
+          { ...article, id: 3, slug: "club-post", category: "rocking-humdingers-club" },
+          { ...article, id: 4, slug: "other", category: "interviews" },
+        ],
+      }),
+    );
+    expect(plan.news.map((n) => n.input.tags)).toEqual(["", "live review", "club", ""]);
+    expect(plan.notCarried.filter((line) => line.includes("section"))).toEqual([
+      'The "interviews" section of 1 article: they become News posts, and lose their old section\'s address.',
+    ]);
   });
 
   it("carries links in News posts, and names only those whose address Band CMS refuses", () => {

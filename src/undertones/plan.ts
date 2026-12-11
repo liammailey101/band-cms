@@ -27,6 +27,13 @@ export const LOOSE_VIDEOS_GALLERY = 0;
 
 export type Planned<Input> = { id: string; sourceId: number; publishedAt: Date | null; input: Input };
 
+/**
+ * The old site's article sections kept as a News post tag, which a Site can
+ * give its own Detail layout and address (#80): /tour-dates/reviews/... and
+ * /rocking-humdingers-club/... on the rebuilt Undertones Site.
+ */
+const SECTION_TAGS: Record<string, string> = { "live-reviews": "live review", "rocking-humdingers-club": "club" };
+
 /** A News post, with its body as a run from before Band CMS had links wrote it: its links' words only. */
 export type PlannedNews = Planned<NewsDraftInput> & { bodyWithoutLinks: string };
 export type PlannedMedia = { id: string; sourceId: number; filename: string; altText: string };
@@ -112,13 +119,13 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
     sourceId: a.id,
     // A live post the old site never dated is dated the day it was added, rather than taken off the site.
     publishedAt: live(a.status, a.date ?? a.createdAt),
-    input: { title: a.title, slug: a.slug, summary: a.excerpt ?? "", body: textFromBlocks(blocksFromLexical(a.body)), coverImage: mediaRef(a.coverImageId), tags: "" },
+    input: { title: a.title, slug: a.slug, summary: a.excerpt ?? "", body: textFromBlocks(blocksFromLexical(a.body)), coverImage: mediaRef(a.coverImageId), tags: SECTION_TAGS[a.category] ?? "" },
     bodyWithoutLinks: textFromBlocks(blocksFromLexical(a.body, "words only")),
   }));
   const authors = source.articles.filter((a) => a.authorName?.trim());
   if (authors.length) notCarried.push(`The author name on ${plural(authors.length, "News post")} (${authors.map((a) => `"${a.title}"`).join(", ")}): News posts have no author.`);
   const sections = new Map<string, number>();
-  for (const a of source.articles) if (a.category !== "news") sections.set(a.category, (sections.get(a.category) ?? 0) + 1);
+  for (const a of source.articles) if (a.category !== "news" && !(a.category in SECTION_TAGS)) sections.set(a.category, (sections.get(a.category) ?? 0) + 1);
   for (const [section, n] of sections) notCarried.push(`The "${section}" section of ${plural(n, "article")}: they become News posts, and lose their old section's address.`);
   const refusedLinks = (body: unknown, where: string) => {
     for (const { words, address } of linksIn(body).filter((link) => !canWriteLink(link))) {
