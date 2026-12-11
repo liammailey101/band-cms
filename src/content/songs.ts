@@ -1,0 +1,96 @@
+import { asc, eq, sql } from "drizzle-orm";
+import { contentArtist } from "./content-artist";
+import type { Db } from "../db/client";
+import { songs, type SongDraft } from "../db/schema";
+import { requireOnArtist, type Actor } from "../admin/permissions";
+import { WorkspaceError } from "../admin/workspace-error";
+import { draftEngine, editStatusOf, type EditStatus } from "./draft-engine";
+import { richTextFromInput } from "./rich-text-input";
+import { slugFromInput } from "./slugs";
+
+/**
+ * Songs (CONTEXT.md: Song): an Artist's songs, each with its writers, notes
+ * and lyrics, managed by Editors and owners and shown on every Site of the
+ * Artist (ADR 0001). A Release's tracks link to the Song of the same title
+ * (src/content/song-titles.ts). Changes go to a Draft first
+ * (src/content/draft-engine.ts).
+ */
+
+export type SongRow = typeof songs.$inferSelect;
+
+export type SongDraftInput = {
+  title: string;
+  slug: string;
+  writers: string;
+  /** Rich text as typed (src/components/rich-text-format.ts). */
+  notes: string;
+  lyrics: string;
+};
+
+const MAX_LYRICS = 20_000;
+
+const engine = draftEngine<SongRow, SongDraft>({
+  contentType: "song",
+  table: songs,
+  kind: "song",
+  notFound: "song-not-found",
+  slugIndex: "songs_artist_slug_unique",
+  liveDraft,
+});
+
+/** The Artist's Songs for the admin list, by title. */
+export async function listSongs(db: Db, actor: Actor, artistId: string) {
+  await requireOnArtist(db, actor, artistId, "edit-content");
+  const shownTitle = sql<string>`coalesce(${songs.draft}->>'title', ${songs.title})`;
+  const rows = await db
+    .select({ id: songs.id, title: shownTitle, writers: sql<string>`coalesce(${songs.draft}->>'writers', ${songs.writers})`, publishedAt: songs.publishedAt, draft: songs.draft })
+    .from(songs)
+    .where(eq(songs.artistId, artistId))
+    .orderBy(asc(sql`lower(${shownTitle})`), asc(songs.id))
+    .limit(2000);
+  return rows.map((row) => ({ id: row.id, title: row.title, writers: row.writers, editStatus: songEditStatus(row) }));
+}
+
+export const songEditStatus: (row: Pick<SongRow, "publishedAt" | "draft">) => EditStatus = editStatusOf;
+
+/** Add a Song: a Draft only, until published. */
+export async function createSong(db: Db, actor: Actor, artistId: string, input: SongDraftInput) {
+  return engine.create(db, actor, artistId, songFieldsFromInput(input), { slugTyped: input.slug.trim() !== "" });
+}
+
+/** A Song as its editor sees it: the Draft if there is one, else the live Song. */
+export const editableSong = engine.editable;
+
+/** Save the form to the Song's Draft. */
+export async function saveSongDraft(db: Db, actor: Actor, artistId: string, songId: string, input: SongDraftInput) {
+  return engine.save(db, actor, artistId, songId, songFieldsFromInput(input));
+}
+
+/** Make the Song's Draft live on every Site of the Artist. */
+export const publishSong = engine.publish;
+/** Take a Song off every Site, keeping it as a Draft. */
+export const unpublishSong = engine.unpublish;
+/** Throw away a live Song's unpublished changes. */
+export const discardSongDraft = engine.discard;
+/** Delete a Song for good, from every Site. Tracks of its title stay on their Releases, unlinked. */
+export const deleteSong = engine.remove;
+
+/** The Artist whose Songs these are, for those who may manage them. */
+export const songsArtist = contentArtist;
+
+/** The form's values, checked. The URL name is made from the title when left empty. */
+export function songFieldsFromInput(input: SongDraftInput): SongDraft {
+  const title = input.title.trim();
+  if (!title) throw new WorkspaceError("name-missing", "title");
+  if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
+  const writers = input.writers.trim();
+  if (writers.length > 200) throw new WorkspaceError("name-too-long", "writers");
+  const notes = richTextFromInput(input.notes, "notes");
+  const lyrics = input.lyrics.replace(/\r\n?/g, "\n").trim();
+  if (lyrics.length > MAX_LYRICS) throw new WorkspaceError("lyrics-too-long", "lyrics");
+  return { slug: slugFromInput(input.slug, title), title, writers, notes, lyrics };
+}
+
+function liveDraft(row: SongRow): SongDraft {
+  return { slug: row.slug, title: row.title, writers: row.writers, notes: row.notes, lyrics: row.lyrics };
+}

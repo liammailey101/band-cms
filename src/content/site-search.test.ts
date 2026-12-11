@@ -1,12 +1,12 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenWorkspace } from "../../tests/fixtures";
-import { artistProfiles, gigs, lineupMembers, newsPosts, photoGalleries, releases, videoGalleries } from "../db/schema";
+import { artistProfiles, gigs, lineupMembers, newsPosts, photoGalleries, releases, songs, videoGalleries } from "../db/schema";
 import { excerptParts, searchArtistContent, searchArtistProfile } from "./site-search";
 
 const db = useTestDb({ beforeEach, afterAll });
 const now = new Date("2026-12-10T12:00:00Z");
-const ALL = ["news", "gig", "release", "photo-gallery", "video-gallery"] as const;
+const ALL = ["news", "gig", "release", "photo-gallery", "video-gallery", "song"] as const;
 const published = new Date("2026-01-01T12:00:00Z");
 
 async function givenArtists() {
@@ -39,12 +39,17 @@ describe("site search", () => {
     } as typeof releases.$inferInsert);
     await db.insert(photoGalleries).values({ artistId: artist.id, slug: "derry-photos", title: "Live photos", date: "2025-06-01", photos: [{ media: crypto.randomUUID(), caption: "Encore in Derry", credit: "" }], publishedAt: published });
     await db.insert(videoGalleries).values({ artistId: artist.id, slug: "videos", title: "Videos", date: "2025-06-02", description: "Filmed in Derry.", publishedAt: published });
+    await db.insert(songs).values({ artistId: artist.id, slug: "jimmy-jimmy", title: "Jimmy Jimmy", writers: "Damian O'Neill", lyrics: "Jimmy Jimmy\nWalking down the Derry road", publishedAt: published });
+    await db.insert(songs).values({ artistId: artist.id, slug: "draft-song", title: "Derry draft song", publishedAt: null });
 
     const derry = await search(artist.id, "derry");
-    expect(derry.total).toBe(4);
+    expect(derry.total).toBe(5);
     // A title match ranks above a match in the text.
     expect(derry.hits[0]).toMatchObject({ type: "news", slug: "derry-show", title: "Derry homecoming show" });
-    expect(derry.hits.map((h) => h.type).sort()).toEqual(["gig", "news", "photo-gallery", "video-gallery"]);
+    expect(derry.hits.map((h) => h.type).sort()).toEqual(["gig", "news", "photo-gallery", "song", "video-gallery"]);
+    // Songs have no date: they come after dated matches of the same rank, and say so.
+    expect(derry.hits.find((h) => h.type === "song")).toMatchObject({ slug: "jimmy-jimmy", date: null });
+    expect((await search(artist.id, "o'neill")).hits.map((h) => h.slug)).toEqual(["jimmy-jimmy"]);
 
     // English word forms: "tour" finds "Touring"; set lists and tracklists are searched.
     expect((await search(artist.id, "tour")).hits.map((h) => h.slug)).toEqual(["derry-show"]);

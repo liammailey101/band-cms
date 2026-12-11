@@ -6,6 +6,7 @@ import { createNewsPostFrom, newsFieldsFromInput, publishNewsPost } from "../con
 import { createPhotoGalleryFrom, galleryFieldsFromInput, publishPhotoGallery } from "../content/photo-galleries";
 import { RELEASE_TYPE_LABELS, STREAMING_SERVICE_LABELS } from "../content/release-names";
 import { createRelease, publishRelease, releaseFieldsFromInput } from "../content/releases";
+import { createSong, publishSong, songFieldsFromInput } from "../content/songs";
 import { createVideoGalleryFrom, publishVideoGallery, videoGalleryFieldsFromInput } from "../content/video-galleries";
 import type { Db } from "../db/client";
 import { STREAMING_SERVICES, type ContentType, type MediaKind } from "../db/schema";
@@ -203,6 +204,20 @@ const videoGallery: Definition<Parameters<typeof createVideoGalleryFrom>[3]> = {
   fieldOf: { addLinks: "videos" },
 };
 
+const song: Definition<Parameters<typeof createSong>[3]> = {
+  fields: [
+    { key: "title", label: "Title", required: true, aliases: ["name", "song"] },
+    { key: "writers", label: "Writers", aliases: ["writer", "written by", "songwriters", "composer"] },
+    { key: "notes", label: "Notes", aliases: ["about", "story", "description"] },
+    { key: "lyrics", label: "Lyrics", aliases: ["words"] },
+    slugField,
+  ],
+  toInput: (v) => ({ title: v.title, slug: v.slug, writers: v.writers, notes: v.notes, lyrics: v.lyrics }),
+  check: async (_db, _artistId, input) => songFieldsFromInput(input),
+  create: createSong,
+  publish: (db, actor, artistId, id) => publishSong(db, actor, artistId, id),
+};
+
 /** Every Content type's import, by Content type. */
 export const IMPORT_TYPES: Record<ContentType, Definition<unknown>> = {
   gig,
@@ -210,4 +225,5 @@ export const IMPORT_TYPES: Record<ContentType, Definition<unknown>> = {
   release,
   "photo-gallery": photoGallery,
   "video-gallery": videoGallery,
+  song,
 };

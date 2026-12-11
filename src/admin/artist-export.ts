@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { artistProfiles, artists, gigs, lineupMembers, media, newsPosts, photoGalleries, pressQuotes, releases, sites, videoGalleries } from "../db/schema";
+import { artistProfiles, artists, gigs, lineupMembers, media, newsPosts, photoGalleries, pressQuotes, releases, sites, songs, videoGalleries } from "../db/schema";
 import { mediaKeys, mediaStorage, type MediaStorage } from "../media/storage";
 import { log } from "../observability/log";
 import type { Actor } from "./permissions";
@@ -48,7 +48,7 @@ function slugOf(name: string) {
 const README = `This archive holds an Artist's Content, exported from Band CMS.
 
 artist.json            The Artist and its Sites.
-content/*.json         Every Content type: news posts, gigs, releases, photo and video galleries,
+content/*.json         Every Content type: news posts, gigs, releases, photo and video galleries, songs,
                        the profile, the Line-up and press quotes. Drafts not yet live are in each
                        item's "draft" field. Media is referred to by id.
 media.json             Every media file's details (title, alt text, size), with "file": where its
@@ -67,13 +67,14 @@ export async function exportArtist(db: Db, actor: Actor, artistId: string, optio
   if (!artist) throw new WorkspaceError("artist-not-found");
   if (!actor.isOwner) throw new WorkspaceError("not-permitted");
 
-  const [artistSites, news, gigRows, releaseRows, photoRows, videoRows, [profile], lineup, press, mediaRows] = await Promise.all([
+  const [artistSites, news, gigRows, releaseRows, photoRows, videoRows, songRows, [profile], lineup, press, mediaRows] = await Promise.all([
     db.select({ name: sites.name, subdomain: sites.subdomain }).from(sites).where(eq(sites.artistId, artist.id)).orderBy(asc(sites.name)),
     db.select().from(newsPosts).where(eq(newsPosts.artistId, artist.id)).orderBy(asc(newsPosts.createdAt)),
     db.select().from(gigs).where(eq(gigs.artistId, artist.id)).orderBy(asc(gigs.date)),
     db.select().from(releases).where(eq(releases.artistId, artist.id)).orderBy(asc(releases.releaseDate)),
     db.select().from(photoGalleries).where(eq(photoGalleries.artistId, artist.id)).orderBy(asc(photoGalleries.date)),
     db.select().from(videoGalleries).where(eq(videoGalleries.artistId, artist.id)).orderBy(asc(videoGalleries.date)),
+    db.select().from(songs).where(eq(songs.artistId, artist.id)).orderBy(asc(songs.title)),
     db.select().from(artistProfiles).where(eq(artistProfiles.artistId, artist.id)),
     db.select().from(lineupMembers).where(eq(lineupMembers.artistId, artist.id)).orderBy(asc(lineupMembers.position)),
     db.select().from(pressQuotes).where(eq(pressQuotes.artistId, artist.id)).orderBy(asc(pressQuotes.createdAt)),
@@ -86,6 +87,7 @@ export async function exportArtist(db: Db, actor: Actor, artistId: string, optio
     ["releases", releaseRows.map(withoutInternal)],
     ["photo-galleries", photoRows.map(withoutInternal)],
     ["video-galleries", videoRows.map(withoutInternal)],
+    ["songs", songRows.map(withoutInternal)],
     ["profile", profile ? withoutInternal(profile) : null],
     ["line-up", lineup.map(withoutInternal)],
     ["press-quotes", press.map(withoutInternal)],

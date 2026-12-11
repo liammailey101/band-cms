@@ -41,6 +41,8 @@ let approvalId = "";
 let sentBackPostPath = "";
 const sentBackTitle = `A11y sent back ${Date.now().toString(36)}`;
 let videoLayoutPreviewUrl = "";
+let songPath = "";
+let songLayoutPreviewUrl = "";
 let layoutPreviewUrl = "";
 let framePath = "";
 let framePreviewUrl = "";
@@ -160,7 +162,7 @@ beforeAll(async () => {
   const releaseCreated = await send(adminHost, `/midnight-mango/artists/${undertonesId}/releases/create`, { form: releaseForm, cookie: ownerCookie });
   releasePath = (releaseCreated.headers.location as string).split("?")[0].replace("/midnight-mango", "");
   await send(adminHost, `/midnight-mango${releasePath}/publish`, { form: releaseForm, cookie: ownerCookie });
-  for (const type of ["news-list", "news-latest", "gig-upcoming", "gig-next", "gig-archive", "gig-on-this-day", "release-discography", "release-latest", "release-links", "artist-bio", "lineup-grid", "press-quotes", "artist-links", "press-photos", "tech-rider", "booking-contact"]) {
+  for (const type of ["news-list", "news-latest", "gig-upcoming", "gig-next", "gig-archive", "gig-on-this-day", "release-discography", "release-latest", "release-links", "song-list", "artist-bio", "lineup-grid", "press-quotes", "artist-links", "press-photos", "tech-rider", "booking-contact"]) {
     await send(adminHost, `/midnight-mango${builderPath}/components`, { form: { type }, cookie: ownerCookie });
   }
   const preview = await send(adminHost, `/midnight-mango${builderPath}/preview`, { method: "POST", cookie: ownerCookie });
@@ -206,6 +208,13 @@ beforeAll(async () => {
       videoDescription: ["The last song.", ""],
       videoCaptions: [captionsId, ""],
     },
+    cookie: ownerCookie,
+  });
+  // A Song with notes and lyrics, for its screens and the Song layout.
+  const songCreated = await send(adminHost, `/midnight-mango/artists/${undertonesId}/songs/create`, { form: { title: "A11y song" }, cookie: ownerCookie });
+  songPath = (songCreated.headers.location as string).split("?")[0].replace("/midnight-mango", "");
+  await send(adminHost, `/midnight-mango${songPath}/publish`, {
+    form: { title: "A11y song", slug: `a11y-${Date.now().toString(36)}`, writers: "Someone", notes: "## Story\n\nWritten on a bus.", lyrics: "First line\nSecond line\n\nChorus" },
     cookie: ownerCookie,
   });
   // The Artist profile, a Line-up member and a press quote, for their screens and the EPK Components on the previewed Page.
@@ -309,6 +318,10 @@ beforeAll(async () => {
   const videoLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Video gallery layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
   const videoLayoutPreview = await send(adminHost, `/midnight-mango${videoLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
   videoLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(videoLayoutPreview.headers.location as string).pathname}`;
+  await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "song" }, cookie: ownerCookie });
+  const songLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Song layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
+  const songLayoutPreview = await send(adminHost, `/midnight-mango${songLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
+  songLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(songLayoutPreview.headers.location as string).pathname}`;
   // A live Page with an Enquiry form, and one enquiry sent with it (deleted again afterwards).
   const enquirySlug = `a11y-enquiry-${Date.now().toString(36)}`;
   const enquiryBuilder = (await send(adminHost, `/midnight-mango${sitePath}/pages`, { form: { title: "Enquiries", slug: enquirySlug }, cookie: ownerCookie })).headers.location as string;
@@ -358,6 +371,7 @@ afterAll(async () => {
   if (releasePath) await send(adminHost, `/midnight-mango${releasePath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (galleryPath) await send(adminHost, `/midnight-mango${galleryPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   if (videoGalleryPath) await send(adminHost, `/midnight-mango${videoGalleryPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
+  if (songPath) await send(adminHost, `/midnight-mango${songPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
   // Put the shared Undertones profile back to empty: it is live, with no Draft to throw away.
   await send(adminHost, `/midnight-mango/artists/${undertonesId}/profile/save`, { method: "POST", form: {}, cookie: ownerCookie });
   if (memberPath) await send(adminHost, `/midnight-mango${memberPath}/delete/confirm`, { method: "POST", cookie: ownerCookie });
@@ -468,6 +482,11 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Video gallery", () => `/midnight-mango${videoGalleryPath}?published=1`],
     ["Video gallery with refused videos", () => `/midnight-mango${videoGalleryPath}?error=video-invalid&field=videos`],
     ["Delete Video gallery", () => `/midnight-mango${videoGalleryPath}/delete`],
+    ["Songs", () => `/midnight-mango/artists/${undertonesId}/songs`],
+    ["Add a Song", () => `/midnight-mango/artists/${undertonesId}/songs/new`],
+    ["Song", () => `/midnight-mango${songPath}?published=1`],
+    ["Song with refused lyrics", () => `/midnight-mango${songPath}?error=lyrics-too-long&field=lyrics`],
+    ["Delete Song", () => `/midnight-mango${songPath}/delete`],
     ["Artist profile", () => `/midnight-mango/artists/${undertonesId}/profile?saved=1`],
     ["Line-up", () => `/midnight-mango/artists/${undertonesId}/lineup?reordered=1`],
     ["Add a Line-up member", () => `/midnight-mango/artists/${undertonesId}/lineup/new`],
@@ -683,6 +702,12 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await page.keyboard.press("Escape");
     expect(await lightbox.evaluate((d) => (d as HTMLDialogElement).open)).toBe(false);
     expect(await page.evaluate(() => document.activeElement?.classList.contains("c-photo-gallery__open"))).toBe(true);
+    await page.close();
+  });
+
+  it("Site preview of the Song layout", async () => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, songLayoutPreviewUrl)).toEqual([]);
     await page.close();
   });
 

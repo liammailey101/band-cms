@@ -36,7 +36,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `site.page.served` | info | `path`, `pageNumber` (above 1 for `<address>/page/N`), `durationMs`, Site tags | A Site Page was rendered |
 | `site.legal.served` | info | `document` (`privacy`, `cookies`, `accessibility`), `durationMs`, Site tags | A generated legal page was rendered (the Site has no Page of its own there) |
 | `site.page.not_found` | info | `path`, `durationMs`, Site tags, and `reason: "page-number"` for a page number past every list's end | The Site exists but nothing is at the path: no Page, no page of a Page's lists, no live item under a Detail layout's URL pattern; or a page number past every list's end |
-| `site.detail.served` | info | `path`, `contentType` (`news`, `gig`), `itemId`, `durationMs`, Site tags | A Content item was shown through the Site's Detail layout |
+| `site.detail.served` | info | `path`, `contentType` (`news`, `gig`, `release`, `photo-gallery`, `video-gallery`, `song`), `itemId`, `durationMs`, Site tags | A Content item was shown through the Site's Detail layout |
 | `site.preview.served` | info | `pageId`, `durationMs`, Site tags | A private preview link showed a Page's Draft |
 | `site.preview.refused` | info | `reason` (`unknown`, `expired`, `other-site`), `durationMs`, Site tags | A preview link showed nothing. `unknown` also covers links ended by publishing or discarding. |
 | `site.media.not_found` | info | `siteId` (or null), `mediaId` | A Site was asked for media that isn't its Artist's, doesn't exist, or isn't served (such as an image's original) |
@@ -79,7 +79,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `staff.invited` | `workspaceId`, `staffId`, `roles` (Artist id → role) |
 | `staff.roles_changed` | `workspaceId`, `staffId`, `roles` (Artist id → role, or null when taken away) |
 | `staff.removed` | `workspaceId`, `staffId` |
-| `page.created` | `artistId`, `siteId`, `pageId`, and `path`, or `detailOf` (`news`, `gig`) for a Detail layout (with `detailTag` for a News post layout of one tag), or `frame: true` for the Site frame |
+| `page.created` | `artistId`, `siteId`, `pageId`, and `path`, or `detailOf` (a Content type: `news`, `gig`, `release`, `photo-gallery`, `video-gallery`, `song`) for a Detail layout (with `detailTag` for a News post layout of one tag), or `frame: true` for the Site frame |
 | `page.draft_saved` | `artistId`, `siteId`, `pageId`, `change` (`settings`, `component_added`, `component_changed`, `component_moved`, `component_removed`); for Component changes also `componentId` and `type`, `direction` (`up`, `down`) or `position` (the place dragged to, from 0) for moves, `parentId` and `slot` when added inside a layout Component, and `removedInside` (how many went with it) when a layout Component is removed |
 | `page.published` | `artistId`, `siteId`, `pageId`, `path`, `components` (how many) |
 | `page.draft_discarded` | `artistId`, `siteId`, `pageId` |
@@ -91,12 +91,13 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `gig.created`, `gig.draft_saved`, `gig.published`, `gig.unpublished`, `gig.draft_discarded`, `gig.deleted` | `artistId`, `gigId` |
 | `release.created`, `release.draft_saved`, `release.published`, `release.unpublished`, `release.draft_discarded`, `release.deleted` | `artistId`, `releaseId` |
 | `gallery.created`, `gallery.draft_saved`, `gallery.published`, `gallery.unpublished`, `gallery.draft_discarded`, `gallery.deleted` | `artistId`, `galleryId` (a Photo gallery) |
+| `song.created`, `song.draft_saved`, `song.published`, `song.unpublished`, `song.draft_discarded`, `song.deleted` | `artistId`, `songId` |
 | `videoGallery.created`, `videoGallery.draft_saved`, `videoGallery.published`, `videoGallery.unpublished`, `videoGallery.draft_discarded`, `videoGallery.deleted` | `artistId`, `videoGalleryId` |
 | `profile.saved` | `artistId` (the Artist profile, live at once) |
 | `lineup.member_added`, `lineup.member_updated`, `lineup.member_deleted` | `artistId`, `memberId` (a Line-up member) |
 | `lineup.reordered` | `artistId` |
 | `press.quote_added`, `press.quote_updated`, `press.quote_deleted` | `artistId`, `quoteId` (a press quote) |
-| `approval.submitted`, `approval.approved`, `approval.sent_back` | `artistId`, `contentType` (`news`, `gig`, `release`, `photo-gallery`, `video-gallery`), `itemId`, `staffId` (who submitted or decided). The note sent back is never logged. |
+| `approval.submitted`, `approval.approved`, `approval.sent_back` | `artistId`, `contentType` (`news`, `gig`, `release`, `photo-gallery`, `video-gallery`, `song`), `itemId`, `staffId` (who submitted or decided). The note sent back is never logged. |
 | `mailing_list.connected` | `artistId`, `provider` (`mailchimp`, `kit`), `staffId`, `lists` (how many the account has). Never the API key. |
 | `mailing_list.list_chosen` | `artistId`, `provider`, `staffId`, `listId` |
 | `mailing_list.disconnected` | `artistId`, `provider`, `staffId` |

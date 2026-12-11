@@ -133,7 +133,7 @@ export const artistRoles = pgTable(
  * The Content types a Site can give a Detail layout (CONTEXT.md: Detail
  * layout). Each later Content type (releases, gigs...) joins this list.
  */
-export const contentType = pgEnum("content_type", ["news", "gig", "release", "photo-gallery", "video-gallery"]);
+export const contentType = pgEnum("content_type", ["news", "gig", "release", "photo-gallery", "video-gallery", "song"]);
 export type ContentType = (typeof contentType.enumValues)[number];
 
 /** A Page as a Designer is editing it; the shape of `pages.draft`. */
@@ -652,6 +652,47 @@ export const videoGalleries = pgTable(
   (t) => [
     uniqueIndex("video_galleries_artist_slug_unique").on(t.artistId, t.slug),
     index("video_galleries_artist_date").on(t.artistId, t.date),
+  ],
+);
+
+/** A Song as an Editor is changing it; the shape of `songs.draft`. */
+export type SongDraft = {
+  slug: string;
+  title: string;
+  /** Plain text, such as "John O'Neill"; "" when not given. */
+  writers: string;
+  /** Rich text blocks (src/components/rich-text.tsx): notes about the song. */
+  notes: unknown[];
+  /** Plain text, lines kept; "" when none. */
+  lyrics: string;
+};
+
+/**
+ * A Song (CONTEXT.md: Song): one song of an Artist, with its writers, notes
+ * and lyrics, which any number of Releases can have on their tracklists
+ * (tracks link to the Song of the same title). Content, so every Site of the
+ * Artist shows it (ADR 0001). Changed through a Draft like Releases.
+ */
+export const songs = pgTable(
+  "songs",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    writers: text("writers").notNull().default(""),
+    notes: jsonb("notes").$type<unknown[]>().notNull().default([]),
+    lyrics: text("lyrics").notNull().default(""),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    draft: jsonb("draft").$type<SongDraft>(),
+    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("songs_artist_slug_unique").on(t.artistId, t.slug),
+    index("songs_artist_title").on(t.artistId, t.title),
   ],
 );
 

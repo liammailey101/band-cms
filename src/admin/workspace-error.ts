@@ -101,7 +101,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "alt-text-too-long": "Alt text must be 500 characters or fewer.",
   "alt-text-in-use": "This image is used on a Page or in Content (such as a News post, gallery, the Artist profile or a Line-up member), so it needs alt text. Describe it, or mark it decorative.",
   "pattern-invalid":
-    "A URL pattern needs {slug} once, and may use {year} and {month} (with the year); other parts are lower-case letters, numbers and hyphens, such as news/{slug}.",
+    "A URL pattern needs {slug} once, and may use {year} and {month} (with the year; not for Songs, which have no date); other parts are lower-case letters, numbers and hyphens, such as news/{slug}.",
   "detail-layout-exists": "This Site already has that Detail layout.",
   "detail-tag-not-allowed": "Only News post layouts can be for one tag.",
   "detail-tag-invalid": "Write one tag, up to 40 characters, such as live reviews.",
@@ -130,6 +130,8 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "gallery-photo-invalid": "Captions must be 300 characters or fewer, and credits 200.",
   "gallery-too-many-photos": "A Photo gallery can hold up to 500 photos. Split it into more than one gallery.",
   "video-gallery-not-found": "That Video gallery is not in this Artist's galleries.",
+  "song-not-found": "That Song is not in this Artist's songs.",
+  "lyrics-too-long": "Lyrics must be 20,000 characters or fewer.",
   "video-link-invalid": "Put each video link on its own line: a YouTube or Vimeo address, such as https://www.youtube.com/watch?v=… or https://vimeo.com/….",
   "video-invalid": "Video titles must be 200 characters or fewer, and descriptions 2,000. Uploaded videos must be videos from this Artist's media library.",
   "video-captions-invalid": "Captions must be a WebVTT (.vtt) file from this Artist's media library, on an uploaded video.",

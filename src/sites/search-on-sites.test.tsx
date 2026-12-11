@@ -7,7 +7,7 @@ import type { ComponentContext } from "../components/definition";
 import { loadPageData } from "../components/page-data";
 import { pageNumberOutOfRange } from "../components/paging";
 import { PageView } from "../components/page-view";
-import { gigs, newsPosts } from "../db/schema";
+import { gigs, newsPosts, songs } from "../db/schema";
 import { addComponent, createDetailLayout, createPage, publishPage, updateComponent, updatePageSettings } from "../page-builder/page-builder";
 import { resolveSitePath } from "./resolve-path";
 
@@ -66,6 +66,17 @@ describe("Site search on Sites", () => {
     expect(html).toContain('<h2 class="c-site-search__title"><a href="/live/1979/guildhall">Guildhall, Derry</a></h2>');
     expect(html).toContain('Gig · <time dateTime="1979-05-05">Saturday 5 May 1979</time>');
     expect(html).not.toContain("Derry news");
+  });
+
+  it("links a Song to its page, with no date", async () => {
+    const { owner, artist, site } = await givenSearchSite({});
+    const songLayout = await createDetailLayout(db, owner, site.id, "song");
+    await publishPage(db, owner, songLayout.id);
+    await db.insert(songs).values({ artistId: artist.id, slug: "jimmy-jimmy", title: "Jimmy Jimmy", lyrics: "Walking down the Derry road", publishedAt: now });
+
+    const html = (await visit(site, "/search?q=derry"))!;
+    expect(html).toContain('<a href="/songs/jimmy-jimmy">Jimmy Jimmy</a>');
+    expect(html).not.toContain("<time");
   });
 
   it("links a News post with a tag of its own Detail layout to that layout's address", async () => {

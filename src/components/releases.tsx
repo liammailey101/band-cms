@@ -2,13 +2,15 @@ import { z } from "zod";
 import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
 import { RELEASE_TYPE_GROUPS, RELEASE_TYPE_LABELS, STREAMING_SERVICE_LABELS } from "../content/release-names";
 import { discography, latestRelease, nextRelease, type SiteRelease } from "../content/releases-public";
+import { songsForTitles } from "../content/songs-public";
+import { songHref } from "./songs";
 import { fillUrlPattern } from "../content/url-pattern";
-import { releaseType, STREAMING_SERVICES, type ReleaseType } from "../db/schema";
+import { releaseType, STREAMING_SERVICES, type ReleaseTrack, type ReleaseType } from "../db/schema";
 import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
 import { resolveMedia, type ResolvedMedia } from "./media";
-import { RichTextBlocks } from "./rich-text";
+import { RichTextBlocks, underHeading } from "./rich-text";
 
 /**
  * Release Components: the discography grid and latest release banner, which
@@ -571,16 +573,20 @@ export const releaseArtworkComponent = defineComponent<ArtworkProps, ResolvedMed
 const tracklistSchema = z.object({ heading: z.string().trim().max(200), showLyrics: z.boolean() });
 type TracklistProps = z.infer<typeof tracklistSchema>;
 
-/** The tracklist in running order, each with its length, and its lyrics to open where given. */
-export function ReleaseTracklist({ heading, showLyrics, data }: TracklistProps & { data: SiteRelease | null }) {
-  if (!data || data.tracks.length === 0) return null;
+/** A track with the address of its Song's page on this Site (src/content/song-titles.ts), or null when it has none. */
+type LinkedTrack = ReleaseTrack & { songHref: string | null };
+type TracklistData = LinkedTrack[] | null;
+
+/** The tracklist in running order, each with its length, linking to its Song's page where it has one, and its lyrics to open where given. */
+export function ReleaseTracklist({ heading, showLyrics, data }: TracklistProps & { data: TracklistData }) {
+  if (!data || data.length === 0) return null;
   return (
     <section className="c-release-tracklist" aria-label={heading ? undefined : "Tracklist"}>
       {heading ? <h2>{heading}</h2> : null}
       <ol className="c-release-tracklist__tracks">
-        {data.tracks.map((track, i) => (
+        {data.map((track, i) => (
           <li key={i} className="c-release-tracklist__track">
-            <span className="c-release-tracklist__title">{track.title}</span>
+            <span className="c-release-tracklist__title">{track.songHref ? <a href={track.songHref}>{track.title}</a> : track.title}</span>
             {track.length ? (
               <span className="c-release-tracklist__length">
                 <span className="bc-visually-hidden">, length </span>
@@ -602,10 +608,10 @@ export function ReleaseTracklist({ heading, showLyrics, data }: TracklistProps &
   );
 }
 
-export const releaseTracklistComponent = defineComponent<TracklistProps, SiteRelease | null>({
+export const releaseTracklistComponent = defineComponent<TracklistProps, TracklistData>({
   type: "release-tracklist",
   name: "Release: tracklist",
-  description: "The tracks in running order, with lengths and lyrics.",
+  description: "The tracks in running order, with lengths and lyrics; each links to its Song's page when the Site has a Song layout.",
   detailOf: "release",
   schema: tracklistSchema,
   defaults: { heading: "Tracklist", showLyrics: true },
@@ -613,13 +619,23 @@ export const releaseTracklistComponent = defineComponent<TracklistProps, SiteRel
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
     { name: "showLyrics", label: "Show lyrics (visitors open them one track at a time)", kind: "checkbox" },
   ],
-  load: async (_, context) => shownRelease(context),
+  async load(_, context) {
+    const release = shownRelease(context);
+    if (!release) return null;
+    // Without a Song layout there is nowhere to link, so the Songs are not looked up.
+    const songs = context.detailPatterns.song ? await songsForTitles(context.db, context.artistId, release.tracks.map((t) => t.title)) : new Map();
+    const tracks = release.tracks.map((track) => {
+      const song = songs.get(track.title);
+      return { ...track, songHref: song ? songHref(context, song.slug) : null };
+    });
+    return tracks;
+  },
   classNames: [
     { selector: ".c-release-tracklist", description: "Release tracklist (Detail layout): the whole block" },
     { selector: ".c-release-tracklist h2", description: "Release tracklist: its heading" },
     { selector: ".c-release-tracklist__tracks", description: "Release tracklist: the numbered tracks" },
     { selector: ".c-release-tracklist__track", description: "Release tracklist: one track" },
-    { selector: ".c-release-tracklist__title", description: "Release tracklist: a track's title" },
+    { selector: ".c-release-tracklist__title", description: "Release tracklist: a track's title, linking to its Song" },
     { selector: ".c-release-tracklist__length", description: "Release tracklist: a track's length" },
     { selector: ".c-release-tracklist__lyrics", description: "Release tracklist: a track's lyrics, opened by the visitor" },
   ],
@@ -658,11 +674,10 @@ type StoryProps = z.infer<typeof storySchema>;
 /** The story behind the Release. Headings in it start below the Page's own. */
 export function ReleaseStory({ heading, data }: StoryProps & { data: SiteRelease | null }) {
   if (!data || data.story.length === 0) return null;
-  const shift = heading ? 3 : 2;
   return (
     <section className="c-release-story" aria-label={heading ? undefined : "The story"}>
       {heading ? <h2>{heading}</h2> : null}
-      <RichTextBlocks blocks={data.story.map((b) => (b.type === "heading" && b.level < shift ? { ...b, level: shift as 2 | 3 } : b))} />
+      <RichTextBlocks blocks={underHeading(data.story, !!heading)} />
     </section>
   );
 }

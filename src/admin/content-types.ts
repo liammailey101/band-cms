@@ -13,6 +13,7 @@ export const CONTENT_TYPES = {
   release: { item: "Release", items: "Releases", layout: "Release layout", sample: "the latest Release out (or the next one)", section: "releases" },
   "photo-gallery": { item: "Photo gallery", items: "Photo galleries", layout: "Photo gallery layout", sample: "the newest Photo gallery", section: "photo-galleries" },
   "video-gallery": { item: "Video gallery", items: "Video galleries", layout: "Video gallery layout", sample: "the newest Video gallery", section: "video-galleries" },
+  song: { item: "Song", items: "Songs", layout: "Song layout", sample: "the first Song by title", section: "songs" },
 } as const satisfies Record<ContentType, { item: string; items: string; layout: string; sample: string; section: string }>;
 
 /** The admin section of a Content type's items, such as "photo-galleries". */

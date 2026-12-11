@@ -1,4 +1,4 @@
-import { newsPosts, photoGalleries, releases, videoGalleries, type ContentType } from "../db/schema";
+import { newsPosts, photoGalleries, releases, songs, videoGalleries, type ContentType } from "../db/schema";
 
 /**
  * The Content types named by a title, and their tables (a Gig is named by its
@@ -10,6 +10,7 @@ export const TITLED_CONTENT = {
   release: releases,
   "photo-gallery": photoGalleries,
   "video-gallery": videoGalleries,
+  song: songs,
 } as const satisfies Record<Exclude<ContentType, "gig">, unknown>;
 
 /** What an item is called in the admin: its Draft's title when it has one, else its live title. */

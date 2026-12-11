@@ -7,6 +7,7 @@ import {
   newsPosts,
   photoGalleries,
   releases,
+  songs,
   staff,
   videoGalleries,
   type ApprovalStatus,
@@ -21,6 +22,7 @@ import { publishGig } from "./gigs";
 import { publishNewsPost } from "./news";
 import { publishPhotoGallery } from "./photo-galleries";
 import { publishRelease } from "./releases";
+import { publishSong } from "./songs";
 import { publishVideoGallery } from "./video-galleries";
 
 /** Puts one item's Draft live, as the Staff member approving it. */
@@ -30,7 +32,7 @@ type Publisher = (db: Db, actor: Actor, artistId: string, itemId: string) => Pro
 type Namer = (db: Db, ids: string[]) => Promise<{ id: string; name: string; live: boolean }[]>;
 
 /** Names items of a Content type whose name is its title. */
-function byTitle(table: typeof newsPosts | typeof releases | typeof photoGalleries | typeof videoGalleries): Namer {
+function byTitle(table: typeof newsPosts | typeof releases | typeof photoGalleries | typeof videoGalleries | typeof songs): Namer {
   return async (db, ids) => {
     const found = await db.select({ id: table.id, title: table.title, draft: table.draft, publishedAt: table.publishedAt }).from(table).where(inArray(table.id, ids));
     return found.map((row) => ({ id: row.id, name: row.draft?.title ?? row.title, live: row.publishedAt !== null }));
@@ -43,12 +45,13 @@ const gigNames: Namer = async (db, ids) => {
 };
 
 /** How Approval reaches each Content type: its table, how the queue names its items, and how it goes live. */
-const TYPES: Record<ContentType, { table: typeof gigs | typeof newsPosts | typeof releases | typeof photoGalleries | typeof videoGalleries; names: Namer; publish: Publisher }> = {
+const TYPES: Record<ContentType, { table: typeof gigs | typeof newsPosts | typeof releases | typeof photoGalleries | typeof videoGalleries | typeof songs; names: Namer; publish: Publisher }> = {
   news: { table: newsPosts, names: byTitle(newsPosts), publish: (db, actor, artistId, id) => publishNewsPost(db, actor, artistId, id) },
   gig: { table: gigs, names: gigNames, publish: publishGig },
   release: { table: releases, names: byTitle(releases), publish: publishRelease },
   "photo-gallery": { table: photoGalleries, names: byTitle(photoGalleries), publish: publishPhotoGallery },
   "video-gallery": { table: videoGalleries, names: byTitle(videoGalleries), publish: publishVideoGallery },
+  song: { table: songs, names: byTitle(songs), publish: publishSong },
 };
 
 /** Where one item stands with Approval, for its edit screen; null when nothing is waiting or sent back. */

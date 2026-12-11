@@ -15,8 +15,8 @@ export type SearchHit = {
   id: string;
   slug: string;
   title: string;
-  /** The item's day (Gigs, Releases, galleries) as YYYY-MM-DD, or a News post's go-live time. */
-  date: string | Date;
+  /** The item's day (Gigs, Releases, galleries) as YYYY-MM-DD, a News post's go-live time, or null for a Song, which has no date. */
+  date: string | Date | null;
   /** A News post's tags, which can give it its own Detail layout; empty for other types. */
   tags: string[];
   excerpt: string;
@@ -89,6 +89,7 @@ function sources(artistId: string, now: Date): Record<ContentType, SQL> {
       sql`description || ' ' || ${jsonText(sql`videos`, "$[*].title")} || ' ' || ${jsonText(sql`videos`, "$[*].description")}`,
       sql``,
     ),
+    song: row("song", sql`songs`, sql`title`, sql`null::text`, sql`writers || ' ' || lyrics || ' ' || ${richText(sql`notes`)}`, sql``),
   };
 }
 
@@ -110,19 +111,19 @@ export async function searchArtistContent(
     options.types.map((type) => all[type]),
     sql` union all `,
   );
-  const result = await db.execute<{ type: ContentType; id: string; slug: string; title: string; date: string; tags: string[]; excerpt: string; total: string }>(sql`
+  const result = await db.execute<{ type: ContentType; id: string; slug: string; title: string; date: string | null; tags: string[]; excerpt: string; total: string }>(sql`
     with q as (select websearch_to_tsquery('english', ${text}) as query),
     matched as (
       select c.*, ts_rank(c.doc, q.query) as rank, count(*) over () as total
       from (${union}) c, q
       where numnode(q.query) > 0 and c.doc @@ q.query
-      order by rank desc, c.date desc, c.id
+      order by rank desc, c.date desc nulls last, c.id
       limit ${options.limit} offset ${options.offset}
     )
     select type, id, slug, title, date, tags, total,
       ts_headline('english', body, q.query, ${`StartSel=${START}, StopSel=${STOP}, MaxWords=30, MinWords=12, MaxFragments=1, FragmentDelimiter=" … "`}) as excerpt
     from matched, q
-    order by rank desc, date desc, id`);
+    order by rank desc, date desc nulls last, id`);
   const rows = result.rows;
   return {
     total: rows.length > 0 ? Number(rows[0].total) : options.offset > 0 ? await countOnly(db, union, text) : 0,
@@ -131,7 +132,7 @@ export async function searchArtistContent(
       id: r.id,
       slug: r.slug,
       title: r.title,
-      date: r.type === "news" ? new Date(r.date) : r.date,
+      date: r.type === "news" && r.date ? new Date(r.date) : (r.date ?? null),
       tags: r.tags,
       excerpt: r.excerpt.trim(),
     })),
