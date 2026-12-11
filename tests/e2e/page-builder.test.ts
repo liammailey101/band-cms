@@ -50,6 +50,25 @@ describe("building a Page", () => {
     expect(live.body).toContain(`<h1>On tour ${run}</h1>`);
   });
 
+  it("shows the Site's own Page not found, inside its Site frame, at any address with nothing there", async () => {
+    const missing = `/nothing-here-${run}`;
+    expect((await get(siteHost, missing)).status).toBe(404);
+
+    const home = await send(adminHost, "/midnight-mango", { cookie });
+    const sitePath = /href="(\/midnight-mango\/sites\/[0-9a-f-]{36})"/.exec(home.body)![1];
+    const builder = (await post(`${sitePath}/pages`, { title: "Page not found", slug: "not-found" })).headers.location as string;
+    await post(`${builder}/components`, { type: "rich-text" });
+    const componentId = /id="c-([0-9a-f-]{36})"/.exec((await send(adminHost, builder, { cookie })).body)![1];
+    await post(`${builder}/components/${componentId}`, { blocks: `# Page not found ${run}\n\nSorry — that page doesn't exist, or it has moved.`, width: "text" });
+    await post(`${builder}/publish`);
+    const after = await get(siteHost, missing);
+    expect(after.status).toBe(404);
+    // Next.js sends a 404's page for the browser to draw (#113), so look in what it sends rather than the first HTML.
+    expect(after.body).toContain(`Page not found ${run}`);
+    // With the Site's own stylesheet.
+    expect(after.body).toMatch(/site-[0-9a-f-]{36}/);
+  });
+
   it("keeps a live Page out of search engines when its settings ask", async () => {
     const home = await send(adminHost, "/midnight-mango", { cookie });
     const sitePath = /href="(\/midnight-mango\/sites\/[0-9a-f-]{36})"/.exec(home.body)![1];

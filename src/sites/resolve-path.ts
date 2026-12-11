@@ -112,6 +112,9 @@ export type ResolvedPath = {
     | { kind: "legal"; document: LegalDocument };
 };
 
+/** Where a Site's own Page not found lives: shown, with a 404, at any address with nothing there. */
+export const NOT_FOUND_PATH = "/not-found";
+
 export type PathRefusal = { refused: "not-found" } | { refused: "preview"; reason: PreviewRefusal };
 
 /** An old address: where it moved to (sent on permanently). */

@@ -478,9 +478,88 @@ function pressKit(images: { banner: string }): PageSpec {
   };
 }
 
+/**
+ * Search (#92): the old results, grouped by kind with the old group names,
+ * up to 20 each; kept out of search engines, as before.
+ */
+function search(images: { banner: string }): PageSpec {
+  return {
+    path: "/search",
+    title: "Search",
+    hideFromSearch: true,
+    components: [
+      banner(images.banner, "Search"),
+      BREADCRUMBS,
+      {
+        type: "site-search",
+        props: {
+          heading: "",
+          pageSize: "20",
+          aboutPage: "",
+          label: "Search the site",
+          hideLabel: true,
+          placeholder: "Songs, shows, news…",
+          emptyText: "Nothing found for “{query}”. Try fewer or different words.",
+          layout: "groups",
+          groupNames: [
+            "news | News",
+            "club | Rocking Humdingers Club",
+            "live review | Live review",
+            "release | Release",
+            "song | Song",
+            "gig | Show",
+            "photo-gallery | Photo album",
+            "video-gallery | Video",
+          ].join("\n"),
+        },
+      },
+    ],
+  };
+}
+
+/**
+ * Terms of use (#92): the old wording isn't in the old site's source (Editors
+ * wrote it in its CMS), so it starts as the old page's own words for an
+ * empty page, for Editors to replace. Privacy is the generated /privacy.
+ */
+function terms(images: { banner: string }): PageSpec {
+  return {
+    path: "/terms",
+    title: "Terms of use",
+    components: [
+      banner(images.banner, "Terms of use"),
+      BREADCRUMBS,
+      { type: "rich-text", props: { blocks: [{ type: "paragraph", text: "This page hasn't been written yet." }], width: "content" } },
+    ],
+  };
+}
+
+/** Page not found (#92): shown, with a 404, at any address with nothing there; as the old one, with links on. */
+function notFound(images: { banner: string }): PageSpec {
+  return {
+    path: "/not-found",
+    title: "Page not found",
+    hideFromSearch: true,
+    components: [
+      banner(images.banner, "Page not found"),
+      BREADCRUMBS,
+      {
+        type: "rich-text",
+        props: {
+          blocks: [
+            { type: "paragraph", text: "Sorry — that page doesn't exist, or it has moved." },
+            { type: "paragraph", text: "[Home →](/)  [Latest news →](/news)  [Tour dates →](/tour-dates)" },
+          ],
+          width: "content",
+        },
+      },
+    ],
+  };
+}
+
 /** The inner Pages the build makes, in build order. */
 export function undertonesPages(images: { banner: string }): PageSpec[] {
-  return [news(images), tourDates(images), music(images), songs(images), photos(images), videos(images), club(images), clubJoin(images), clubAccount(images), contact(images), pressKit(images)];
+  return [news(images), tourDates(images), music(images), songs(images), photos(images), videos(images), club(images), clubJoin(images), clubAccount(images), contact(images), pressKit(images), search(images), terms(images), notFound(images)];
 }
 
 /** An article (news post, live review, club article): byline above the title, the cover, the words, then Back. */

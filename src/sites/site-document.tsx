@@ -1,0 +1,38 @@
+import { ConsentBanner, CookieSettingsLink } from "../components/consent-banner";
+import { resolveMedia, type MediaLookup } from "../components/media";
+import { PageView } from "../components/page-view";
+import { mediaIdsOf } from "../components/registry";
+import { getDb } from "../db/client";
+import { loadArtistMedia } from "../media/media";
+import { fontCssOrigin } from "../themes/fonts";
+import { siteStylesheet } from "../themes/stylesheet";
+import { loadSiteTheme } from "../themes/themes";
+import { fontStylesheetUrl } from "../themes/tokens";
+import type { RequestedPage } from "./current-site";
+
+/**
+ * A Site Page as visitors get it: the Site's stylesheet (the published
+ * Theme for visitors, unpublished Theme changes in previews), the Page in
+ * its Site frame, and the cookie banner until the visitor chooses.
+ * `here` is the address the visitor asked for, for the banner to return to.
+ */
+export async function SiteDocument({ requested, here }: { requested: RequestedPage; here: string }) {
+  // Previews are for Staff; visitors see the banner until they choose.
+  const banner = !requested.isPreview && requested.consent === null ? <ConsentBanner returnPath={here} /> : null;
+  const { tokens, customCss } = await loadSiteTheme(getDb(), requested.siteId, { preview: requested.isPreview });
+  const fonts = fontStylesheetUrl(tokens, fontCssOrigin());
+  const found = await loadArtistMedia(getDb(), requested.artistId, mediaIdsOf(requested.page));
+  const media: MediaLookup = (id) => {
+    const item = typeof id === "string" ? found.get(id) : undefined;
+    return item ? resolveMedia(item) : null;
+  };
+  return (
+    <>
+      {fonts ? <link rel="stylesheet" href={fonts} precedence="default" /> : null}
+      <style href={`site-${requested.siteId}`} precedence="default">
+        {siteStylesheet({ tokens, customCss })}
+      </style>
+      <PageView page={requested.page} media={media} data={requested.data} banner={banner} after={requested.isPreview ? null : <CookieSettingsLink />} hooks={requested.hooks} />
+    </>
+  );
+}

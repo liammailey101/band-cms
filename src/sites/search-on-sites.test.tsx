@@ -109,6 +109,42 @@ describe("Site search on Sites", () => {
     expect(html).not.toContain("Derry news");
   });
 
+  it("can group results by kind, each group named as the Designer says, a News tag making a group of its own", async () => {
+    const { owner, artist, site } = await givenSearchSite({
+      layout: "groups",
+      pageSize: "10",
+      groupNames: "news | News\nlive review | Live reviews\ngig | Shows",
+      label: "Search the site",
+      hideLabel: "on",
+      placeholder: "Songs, shows, news…",
+      emptyText: "Nothing found for “{query}”. Try fewer or different words.",
+    });
+    await publishPage(db, owner, (await createDetailLayout(db, owner, site.id, "news")).id);
+    await publishPage(db, owner, (await createDetailLayout(db, owner, site.id, "gig")).id);
+    await publishPage(db, owner, (await createDetailLayout(db, owner, site.id, "song")).id);
+    const published = new Date("2026-01-01T12:00:00Z");
+    await db.insert(newsPosts).values([
+      { artistId: artist.id, slug: "derry-review", title: "Derry review", tags: ["live review"], publishedAt: published },
+      { artistId: artist.id, slug: "derry-news", title: "Derry news", publishedAt: published },
+    ]);
+    await db.insert(gigs).values(
+      Array.from({ length: 12 }, (_, i) => ({ artistId: artist.id, slug: `derry-${i}`, date: `1980-01-${String(i + 1).padStart(2, "0")}`, venue: "Guildhall", city: "Derry", publishedAt: now })),
+    );
+    await db.insert(songs).values({ artistId: artist.id, slug: "jimmy-jimmy", title: "Jimmy Jimmy", lyrics: "Walking down the Derry road", publishedAt: now });
+
+    const html = (await visit(site, "/search?q=derry"))!;
+    expect(html).toContain('<label for="');
+    expect(html).toMatch(/<label for="[^"]+" class="c-site-search__label bc-visually-hidden">Search the site<\/label>/);
+    expect(html).toContain('placeholder="Songs, shows, news…"');
+    expect(html).toContain("15 results for “derry”.");
+    // Groups in the Designer's order, then the rest by kind; each group up to the page size, and no pages.
+    expect([...html.matchAll(/<h2 class="c-site-search__group-heading">([^<]+)<\/h2>/g)].map((m) => m[1])).toEqual(["News", "Live reviews", "Shows", "Song"]);
+    expect(html.match(/<a href="\/gigs\/[^"]+">/g)).toHaveLength(10);
+    expect(html).toContain('<h3 class="c-site-search__title"><a href="/news/derry-review">Derry review</a></h3>');
+    expect(html).not.toContain("c-pager");
+    expect(await visit(site, "/search?q=zzzz")).toContain("Nothing found for “zzzz”. Try fewer or different words.");
+  });
+
   it("shows just the form before a search, and says when nothing matches", async () => {
     const { site } = await givenSearchSite({});
     const empty = (await visit(site, "/search"))!;
