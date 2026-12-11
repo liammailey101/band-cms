@@ -103,7 +103,7 @@ export const sectionComponent = defineComponent<SectionProps>({
 
 const columnsSchema = z.object({
   count: z.enum(["2", "3", "4"]),
-  widths: z.enum(["equal", "wide-first", "wide-last"]),
+  widths: z.enum(["equal", "wide-first", "wide-last", "fit-first"]),
 });
 type ColumnsProps = z.infer<typeof columnsSchema>;
 
@@ -146,6 +146,7 @@ export const columnsComponent = defineComponent<ColumnsProps>({
         { value: "equal", label: "All the same" },
         { value: "wide-first", label: "First column twice as wide" },
         { value: "wide-last", label: "Last column twice as wide" },
+        { value: "fit-first", label: "First column as wide as what it holds (such as artwork)" },
       ],
     },
   ],
@@ -153,7 +154,7 @@ export const columnsComponent = defineComponent<ColumnsProps>({
   classNames: [
     { selector: ".c-columns", description: "Columns: the row of columns" },
     { selector: ".c-columns--2, .c-columns--3, .c-columns--4", description: "Columns: how many" },
-    { selector: ".c-columns--equal, .c-columns--wide-first, .c-columns--wide-last", description: "Columns: their widths" },
+    { selector: ".c-columns--equal, .c-columns--wide-first, .c-columns--wide-last, .c-columns--fit-first", description: "Columns: their widths" },
     { selector: ".c-columns__column", description: "Columns: one column" },
   ],
   css: `.c-columns {
@@ -175,6 +176,9 @@ export const columnsComponent = defineComponent<ColumnsProps>({
   .c-columns--3.c-columns--wide-last { grid-template-columns: 1fr 1fr 2fr; }
   .c-columns--4.c-columns--wide-first { grid-template-columns: 2fr 1fr 1fr 1fr; }
   .c-columns--4.c-columns--wide-last { grid-template-columns: 1fr 1fr 1fr 2fr; }
+  .c-columns--2.c-columns--fit-first { grid-template-columns: auto 1fr; }
+  .c-columns--3.c-columns--fit-first { grid-template-columns: auto 1fr 1fr; }
+  .c-columns--4.c-columns--fit-first { grid-template-columns: auto 1fr 1fr 1fr; }
 }`,
   render: Columns,
 });

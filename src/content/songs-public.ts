@@ -16,13 +16,13 @@ export type SiteSong = {
   lyrics: string;
 };
 
-/** A Song in a list: without its notes and lyrics, which a list never shows. */
-export type SiteSongSummary = Pick<SiteSong, "id" | "slug" | "title" | "writers">;
+/** A Song in a list: without its notes and lyrics, which a list never shows, but whether it has lyrics. */
+export type SiteSongSummary = Pick<SiteSong, "id" | "slug" | "title" | "writers"> & { hasLyrics: boolean };
 
 type Reader = Pick<Db, "select">;
 
 const columns = { id: songs.id, slug: songs.slug, title: songs.title, writers: songs.writers, notes: songs.notes, lyrics: songs.lyrics };
-const summary = { id: songs.id, slug: songs.slug, title: songs.title, writers: songs.writers };
+const summary = { id: songs.id, slug: songs.slug, title: songs.title, writers: songs.writers, hasLyrics: sql<boolean>`${songs.lyrics} <> ''` };
 
 const live = (artistId: string) => and(eq(songs.artistId, artistId), isNotNull(songs.publishedAt));
 const titleOrder = [asc(sql`lower(${songs.title})`), asc(songs.id)];

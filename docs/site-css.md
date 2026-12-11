@@ -61,7 +61,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-section__heading` | Section: its heading |
 | `.c-columns` | Columns: the row of columns |
 | `.c-columns--2, .c-columns--3, .c-columns--4` | Columns: how many |
-| `.c-columns--equal, .c-columns--wide-first, .c-columns--wide-last` | Columns: their widths |
+| `.c-columns--equal, .c-columns--wide-first, .c-columns--wide-last, .c-columns--fit-first` | Columns: their widths |
 | `.c-columns__column` | Columns: one column |
 | `.c-spacer` | Spacer: the empty space |
 | `.c-spacer--small, .c-spacer--medium, .c-spacer--large` | Spacer: its size |
@@ -382,6 +382,9 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-release-discography__title` | Discography grid: its title, linking to the Release |
 | `.c-release-discography__meta` | Discography grid: its kind and year (or release date, when still to come) |
 | `.c-release-discography__empty` | Discography grid: shown when there are no Releases |
+| `.c-release-discography--grid, .c-release-discography--compact` | Discography grid: its layout setting |
+| `.c-release-discography__text` | Discography grid: a Release's kind, year, label and title beside its artwork (compact layout) |
+| `.c-release-discography__more` | Discography grid: the link after the Releases |
 | `.c-release-latest` | Latest release banner: the whole banner |
 | `.c-release-latest__artwork` | Latest release banner: the artwork |
 | `.c-release-latest__text` | Latest release banner: everything beside the artwork |
@@ -396,12 +399,22 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-release-links__service` | Streaming links: one service's link |
 | `.c-release-links__service--spotify, .c-release-links__service--bandcamp` | Streaming links: one service (also --apple-music, --youtube-music, --amazon-music, --tidal, --deezer, --soundcloud) |
 | `.c-release-links__buy` | Streaming links: where to buy |
+| `.c-release-links--players` | Streaming links: set to show players |
+| `.c-release-links__players` | Streaming links: the player buttons and the open player |
+| `.c-release-links__players-label` | Streaming links: the words above the player buttons |
+| `.c-release-links__player-buttons` | Streaming links: the list of player buttons |
+| `.c-release-links__player-button` | Streaming links: one service's player button (aria-pressed when its player is open) |
+| `.c-release-links__player-icon` | Streaming links: a service's icon on its button |
+| `.c-release-links__player` | Streaming links: where the open player shows |
+| `.c-release-links__consent` | Streaming links: in place of the player until the visitor allows cookies |
+| `.c-release-links__consent-button` | Streaming links: the button that allows cookies and shows the player |
 | `.c-release-header` | Release title and date (Detail layout): the whole header |
 | `.c-release-header h1` | Release title and date: the title |
 | `.c-release-header__meta` | Release title and date: its kind and release date |
 | `.c-release-header__label` | Release title and date: the record label |
+| `.c-release-header--meta-first` | Release title and date: with its kind, year and label in one line above the title |
 | `.c-release-artwork` | Release artwork (Detail layout): the figure holding it |
-| `.c-release-artwork--half, .c-release-artwork--content` | Release artwork: its width setting |
+| `.c-release-artwork--half, .c-release-artwork--content, .c-release-artwork--square` | Release artwork: its width setting |
 | `.c-release-artwork img` | Release artwork: the image itself |
 | `.c-release-tracklist` | Release tracklist (Detail layout): the whole block |
 | `.c-release-tracklist h2` | Release tracklist: its heading |
@@ -410,6 +423,8 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-release-tracklist__title` | Release tracklist: a track's title, linking to its Song |
 | `.c-release-tracklist__length` | Release tracklist: a track's length |
 | `.c-release-tracklist__lyrics` | Release tracklist: a track's lyrics, opened by the visitor |
+| `.c-release-tracklist--numbered` | Release tracklist: set to show each track's number |
+| `.c-release-tracklist__number` | Release tracklist: a track's number |
 | `.c-release-story` | Release story (Detail layout): the whole text |
 | `.c-release-story h2` | Release story: its heading, and headings in the text |
 | `.c-release-credits` | Release credits (Detail layout): the whole block |

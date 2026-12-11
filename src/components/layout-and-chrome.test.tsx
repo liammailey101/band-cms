@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { ComponentContext } from "./definition";
 import { playerConsent } from "./player-consent";
 import { describe, expect, it } from "vitest";
-import { parseEmbed } from "./embeds";
+import { parseEmbed, streamingPlayer } from "./embeds";
 import { Embed, Button, CallToAction, HeroBanner, heroBannerComponent } from "./media-blocks";
 import type { MediaLookup } from "./media";
 import { PageView } from "./page-view";
@@ -295,6 +295,15 @@ describe("media Components", () => {
     for (const bad of ["https://evil.test/embed", "https://bandcamp.com/EmbeddedPlayer/size=large/", "https://open.spotify.com/album/short", "javascript:alert(1)"]) {
       expect(parseEmbed(bad)).toBeNull();
     }
+  });
+
+  it("opens a Release's Spotify and Apple Music links in their players, at the heights the old Undertones site used", () => {
+    expect(streamingPlayer("spotify", "https://open.spotify.com/album/4uLU6hMCjMI75M1A2tKUQC")).toEqual({ src: "https://open.spotify.com/embed/album/4uLU6hMCjMI75M1A2tKUQC", height: 352 });
+    expect(streamingPlayer("spotify", "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC")?.height).toBe(152);
+    expect(streamingPlayer("apple-music", "https://music.apple.com/gb/album/the-undertones/1234567")).toEqual({ src: "https://embed.music.apple.com/gb/album/the-undertones/1234567", height: 450 });
+    expect(streamingPlayer("apple-music", "https://music.apple.com/gb/album/x/1234567?i=89")?.height).toBe(175);
+    expect(streamingPlayer("apple-music", "https://evil.test/gb/album/x/1")).toBeNull();
+    expect(streamingPlayer("tidal", "https://tidal.com/album/1")).toBeNull();
   });
 
   it("titles each embedded player for screen readers", () => {

@@ -18,6 +18,7 @@ import { videoGalleries } from "../db/schema";
 import { diskStorage } from "../media/storage";
 import { createDetailLayout, editablePage, openSiteFrame, publishPage, updateComponent, updatePageSettings } from "../page-builder/page-builder";
 import { createSong, publishSong } from "../content/songs";
+import { createRelease, publishRelease, type ReleaseDraftInput } from "../content/releases";
 import { resolveSitePath } from "../sites/resolve-path";
 import { checkCustomCss } from "../themes/custom-css";
 import { loadSiteTheme, themeForDesign } from "../themes/themes";
@@ -98,8 +99,10 @@ describe("building the Undertones Site's design", () => {
       "home Page",
       "Page /news",
       "Page /tour-dates",
+      "Page /music",
       "Detail layout /news/{slug}",
       "Detail layout /tour-dates/reviews/{slug}",
+      "Detail layout /music/{slug}",
       "redirects",
     ]);
 
@@ -195,6 +198,63 @@ describe("building the Undertones Site's design", () => {
 
     expect((await buildUndertonesSite(db, owner, site.id, { storage })).changed).toEqual([]);
     expect(await visit(site, "/news")).toContain("New album out now");
+  });
+
+  it("makes the Music page (#90): Releases grouped as the old page grouped them, and each Release's page", async () => {
+    const { owner, site, storage } = await givenUndertones();
+    const { images } = await buildUndertonesSite(db, owner, site.id, { storage });
+    const release = async (input: Partial<ReleaseDraftInput>) => {
+      const made = await createRelease(db, owner, site.artistId, {
+        title: "", slug: "", type: "album", releaseDate: "1979-05-13", label: "", artwork: "", tracks: [], streamingLinks: {},
+        buyLinks: "", smartLink: "", preSaveLink: "", story: "", credits: "", personnel: "", ...input,
+      });
+      await publishRelease(db, owner, site.artistId, made.id);
+    };
+    await release({ title: "Teenage Kicks", type: "single", releaseDate: "1978-09-01", label: "Good Vibrations" });
+    await release({ title: "Hypnotised", releaseDate: "1980-04-01", label: "Sire" });
+    await release({
+      title: "The Undertones",
+      label: "Sire",
+      artwork: images.banner,
+      tracks: [
+        { title: "Family Entertainment", length: "2:31", lyrics: "" },
+        { title: "Jimmy Jimmy", length: "2:46", lyrics: "" },
+      ],
+      streamingLinks: { spotify: "https://open.spotify.com/album/3ZwDdo2e8CPh1WHqkwk2ZB", "apple-music": "https://music.apple.com/gb/album/the-undertones/1234567", tidal: "https://tidal.com/album/1" },
+      story: "Recorded at Eden Studios.",
+      credits: "Produced by Roger Bechirian\nEngineered by Mike Stavrou",
+    });
+    await release({ title: "Cher O'Bowlies", type: "compilation", releaseDate: "1986-06-01", label: "EMI" });
+    for (const [title, lyrics] of [["Jimmy Jimmy", "Jimmy Jimmy"], ["Family Entertainment", ""]]) {
+      const song = await createSong(db, owner, site.artistId, { title, slug: "", writers: "O'Neill", notes: "", lyrics });
+      await publishSong(db, owner, site.artistId, song.id);
+    }
+    const songLayout = await createDetailLayout(db, owner, site.id, "song");
+    await updatePageSettings(db, owner, songLayout.id, { title: "Song", slug: "music/songs/{slug}", seoTitle: "", seoDescription: "" });
+    await publishPage(db, owner, songLayout.id);
+
+    const music = await visit(site, "/music");
+    expect(music).toContain('<h1 class="c-hero-banner__heading">Music</h1>');
+    const headings = [...music.matchAll(/c-release-discography__group-heading">([^<]+)/g)].map((m) => m[1]);
+    expect(headings).toEqual(["Studio Albums", "Singles", "Compilations"]);
+    expect(music).toMatch(/<p class="c-release-discography__meta">Studio Album · <time dateTime="1980-04-01">1980<\/time> · Sire<\/p><h3 class="c-release-discography__title"><a href="\/music\/hypnotised">Hypnotised<\/a><\/h3>[\s\S]*The Undertones/);
+    expect(music).toMatch(/<p class="c-release-discography__more"><a href="\/music\/songs">All songs, A–Z<span aria-hidden="true"> →<\/span><\/a><\/p>/);
+
+    const page = await visit(site, "/music/the-undertones");
+    expect(page).toMatch(/<header class="c-release-header c-release-header--meta-first"><p class="c-release-header__meta">Studio Album · <time dateTime="1979-05-13">1979<\/time> · Sire<\/p><h1>The Undertones<\/h1><\/header>/);
+    expect(page).toMatch(/<div class="c-columns c-columns--2 c-columns--fit-first"><div class="c-columns__column"><figure class="c-release-artwork c-release-artwork--square">[\s\S]*<\/figure><\/div><div class="c-columns__column"><section class="c-release-links c-release-links--players"/);
+    // Players only for the services that have one; Tidal is left out.
+    expect(page).toContain('<p class="c-release-links__players-label">Listen on</p>');
+    expect([...page.matchAll(/c-release-links__player-button[^>]*>(?:<[^>]+>)*([A-Za-z ]+)</g)].map((m) => m[1])).toEqual(["Spotify", "Apple Music"]);
+    expect(page).not.toContain("TIDAL");
+    // Numbered tracks; only songs with lyrics link to their page.
+    expect(page).toMatch(/<span class="c-release-tracklist__number" aria-hidden="true">1<\/span><span class="c-release-tracklist__title">Family Entertainment<\/span>/);
+    expect(page).toContain('<span class="c-release-tracklist__title"><a href="/music/songs/jimmy-jimmy">Jimmy Jimmy</a></span>');
+    expect(page).not.toContain("2:31");
+    expect(page).toContain('<h2>The story behind the record</h2>');
+    expect(page).toMatch(/<h2>Credits<\/h2><p class="c-release-credits__text">Produced by Roger Bechirian\nEngineered by Mike Stavrou<\/p>/);
+    expect(page).toContain('<a class="c-breadcrumbs__link" href="/music">Music</a>');
+    expect(page).toContain('<p class="c-back-link"><a href="/music">');
   });
 
   it("makes the News page (#89): the newest posts in columns on its first page, the rest in rows, each post at its old address", async () => {
