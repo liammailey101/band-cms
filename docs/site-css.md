@@ -508,9 +508,26 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-song-list__title` | Song list: its title, linking to the Song |
 | `.c-song-list__writers` | Song list: who wrote it |
 | `.c-song-list__empty` | Song list: shown when there are no Songs |
+| `.c-song-list--list, .c-song-list--letters` | Song list: its layout setting |
+| `.c-song-list__intro` | Song list: the words above the list |
+| `.c-song-list__letters` | Song list: the runs by letter (letters layout) |
+| `.c-song-list__group` | Song list: one letter's Songs |
+| `.c-song-list__letter` | Song list: a letter's heading |
+| `.c-song-list__title--no-lyrics` | Song list: a Song without lyrics, not linked (set to link only Songs with lyrics) |
+| `.c-song-list__lyrics-link` | Song list: a Song whose lyrics open over the page (its page without JavaScript) |
+| `.c-song-list__mark` | Song list: the ♫ marking a Song with lyrics to open |
+| `.c-song-list__dialog` | Song list: the lyrics, open over the page |
+| `.c-song-list__dialog-panel` | Song list: the box holding the open lyrics |
+| `.c-song-list__dialog-head` | Song list: the open lyrics' title, writers and Close button |
+| `.c-song-list__dialog-title` | Song list: the open Song's title |
+| `.c-song-list__dialog-writers` | Song list: who wrote the open Song |
+| `.c-song-list__close` | Song list: the button closing the lyrics |
+| `.c-song-list__dialog-lyrics` | Song list: the open Song's lyrics, scrolling |
+| `.c-song-list__dialog-foot` | Song list: the link to the open Song's page |
 | `.c-song-header` | Song title and writers (Detail layout): the whole header |
 | `.c-song-header h1` | Song title and writers: the title |
 | `.c-song-header__writers` | Song title and writers: who wrote it |
+| `.c-song-header--writers-first` | Song title and writers: with who wrote it above the title |
 | `.c-song-notes` | Song notes (Detail layout): the whole text |
 | `.c-song-notes h2` | Song notes: its heading, and headings in the text |
 | `.c-song-lyrics` | Song lyrics (Detail layout): the whole block |
