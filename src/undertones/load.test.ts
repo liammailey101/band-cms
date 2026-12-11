@@ -32,9 +32,9 @@ function undertones(): UndertonesSnapshot {
       { id: 3, filename: "missing.jpg", alt: "Not on disk", caption: null, credit: null },
     ],
     articles: [
-      { id: 1, title: "New dates", slug: "new-dates", status: "published", date: "2026-11-02T09:30:00.000Z", excerpt: "More shows", body: paragraph("Hello"), coverImageId: 1, authorName: null },
-      { id: 2, title: "Unfinished", slug: "unfinished", status: "draft", date: null, excerpt: null, body: null, coverImageId: null, authorName: null },
-      { id: 3, title: "Lost cover", slug: "lost-cover", status: "published", date: "2026-10-01T09:30:00.000Z", excerpt: null, body: null, coverImageId: 3, authorName: null },
+      { id: 1, title: "New dates", slug: "new-dates", status: "published", date: "2026-11-02T09:30:00.000Z", excerpt: "More shows", body: paragraph("Hello"), coverImageId: 1, authorName: null, category: "news", createdAt: "2026-10-01T00:00:00.000Z" },
+      { id: 2, title: "Unfinished", slug: "unfinished", status: "draft", date: null, excerpt: null, body: null, coverImageId: null, authorName: null, category: "news", createdAt: "2026-10-01T00:00:00.000Z" },
+      { id: 3, title: "Lost cover", slug: "lost-cover", status: "published", date: "2026-10-01T09:30:00.000Z", excerpt: null, body: null, coverImageId: 3, authorName: null, category: "news", createdAt: "2026-10-01T00:00:00.000Z" },
     ],
     shows: [
       { id: 9, date: "1979-10-23T12:00:00.000Z", venue: "Ulster Hall", city: "Belfast", country: "Northern Ireland", slug: "1979-10-23-ulster-hall-belfast", ticketUrl: null, showStatus: "past", support: "Rudi", notes: null, status: "published", createdAt: "2026-12-01T10:00:00.000Z" },
@@ -72,6 +72,7 @@ function undertones(): UndertonesSnapshot {
     looseVideos: [],
     socialLinks: [{ platform: "Instagram", url: "https://www.instagram.com/theundertones.official" }],
     pressPhotoIds: [1],
+    unread: { members: 0, memories: null, creditUrls: 0, presales: 0, liveReviews: 0, photoAlbums: 0, pressKitFiles: 0, legalPages: 0 },
   };
 }
 
@@ -140,5 +141,16 @@ describe("loading the Undertones into Band CMS", () => {
     expect(again.alreadyThere).toMatchObject({ media: 2, news: 2, gigs: 1, releases: 1, photoGalleries: 1, videoGalleries: 1, profile: 1 });
     expect(await db.select().from(gigs).where(eq(gigs.artistId, artist.id))).toEqual([expect.objectContaining({ venue: "Edited by hand" })]);
     expect(await db.select().from(newsPosts).where(eq(newsPosts.artistId, artist.id))).toHaveLength(2);
+  });
+
+  it("fills an Artist profile Staff have started only where it is empty", async () => {
+    const { artist, readMediaFile } = await given();
+    await db.insert(artistProfiles).values({ artistId: artist.id, shortBio: "From Derry", socialLinks: [{ label: "Bandcamp", url: "https://undertones.bandcamp.com" }] });
+
+    const result = await loadMigration(db, artist.id, planMigration(artist.id, undertones()), { storage, readMediaFile });
+
+    const [profile] = await db.select().from(artistProfiles).where(eq(artistProfiles.artistId, artist.id));
+    expect(profile).toMatchObject({ shortBio: "From Derry", socialLinks: [{ label: "Bandcamp", url: "https://undertones.bandcamp.com" }], pressPhotos: [migrationId(artist.id, "media", 1)] });
+    expect(result.added.profile).toBe(1);
   });
 });

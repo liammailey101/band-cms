@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { WorkspaceError } from "../admin/workspace-error";
 import { socialLinkLabel } from "../content/artist-profile";
+import { isLink } from "../content/fields";
 import { gigFieldsFromInput } from "../content/gigs";
 import { newsFieldsFromInput } from "../content/news";
 import { galleryFieldsFromInput } from "../content/photo-galleries";
@@ -12,10 +13,10 @@ import { isUniqueViolation } from "../db/errors";
 import { artistProfiles, gigs, media, newsPosts, photoGalleries, releases, videoGalleries } from "../db/schema";
 import { storeImageVariants } from "../media/image-variants";
 import { inspectUpload } from "../media/inspect";
-import { cleanFilename, MEDIA_SIZE_LIMITS, titleFromFilename } from "../media/media";
+import { cleanFilename, loadArtistMedia, MEDIA_SIZE_LIMITS, needsAltText, titleFromFilename } from "../media/media";
 import { mediaKeys, type MediaStorage } from "../media/storage";
 import { log } from "../observability/log";
-import type { MigrationPlan, Planned } from "./plan";
+import { ITEM_KINDS, type MigrationPlan, type Planned, type PlannedMedia } from "./plan";
 
 /**
  * Writes a migration plan into one Artist of Band CMS. Each item passes the
@@ -25,7 +26,7 @@ import type { MigrationPlan, Planned } from "./plan";
  * is listed and the rest carry on.
  */
 
-const KINDS = ["media", "news", "gigs", "releases", "photoGalleries", "videoGalleries", "profile"] as const;
+const KINDS = [...ITEM_KINDS, "profile"] as const;
 type Kind = (typeof KINDS)[number];
 
 export type MigrationResult = {
@@ -80,6 +81,7 @@ export async function loadMigration(db: Db, artistId: string, plan: MigrationPla
       }
       try {
         const fields = await check(item.input);
+        // Written straight in rather than through create and publish, to keep the old dates and the planned id.
         // Live items hold their fields with no Draft; unpublished ones hold them as a Draft too, as the admin makes them.
         const values = item.publishedAt ? { ...fields, publishedAt: item.publishedAt, draft: null } : { ...fields, publishedAt: null, draft: fields };
         await db.insert(table).values({ id: item.id, artistId, ...values } as never);
@@ -96,21 +98,42 @@ export async function loadMigration(db: Db, artistId: string, plan: MigrationPla
   await content("photoGalleries", photoGalleries, plan.photoGalleries, (input) => galleryFieldsFromInput(db, artistId, input));
   await content("videoGalleries", videoGalleries, plan.videoGalleries, (input) => videoGalleryFieldsFromInput(db, artistId, input));
 
-  const [profile] = await db.select({ artistId: artistProfiles.artistId }).from(artistProfiles).where(eq(artistProfiles.artistId, artistId));
-  if (profile) result.alreadyThere.profile += 1;
-  else {
-    const pressPhotos: string[] = [];
-    for (const id of plan.profile.pressPhotos) if (await exists(media, id)) pressPhotos.push(id);
-    await db.insert(artistProfiles).values({ artistId, socialLinks: plan.profile.socialLinks.map((url) => ({ label: socialLinkLabel(url), url })), pressPhotos });
-    result.added.profile += 1;
+  try {
+    await addToProfile(db, artistId, plan.profile, result);
+  } catch (error) {
+    fail("profile", 0, "Artist profile", reasonOf(error));
   }
 
   log.info("undertones.migrated", { artistId, added: result.added, alreadyThere: result.alreadyThere, failed: result.failed.length });
   return result;
 }
 
+/**
+ * Fill the Artist profile's social links and press photos where they are still
+ * empty, so a profile Staff have started keeps what they wrote. Press photos
+ * are the old ones now in the media library with alt text, as the profile's
+ * form requires (WCAG 1.1.1).
+ */
+async function addToProfile(db: Db, artistId: string, planned: MigrationPlan["profile"], result: MigrationResult) {
+  const [profile] = await db.select().from(artistProfiles).where(eq(artistProfiles.artistId, artistId));
+  const found = await loadArtistMedia(db, artistId, planned.pressPhotos);
+  const pressPhotos = planned.pressPhotos.filter((id) => found.get(id)?.kind === "image" && !needsAltText(found.get(id)!));
+  const socialLinks = planned.socialLinks.filter((url) => isLink(url)).map((url) => ({ label: socialLinkLabel(url), url }));
+  const changes = {
+    ...(profile?.socialLinks.length || !socialLinks.length ? {} : { socialLinks }),
+    ...(profile?.pressPhotos.length || !pressPhotos.length ? {} : { pressPhotos }),
+  };
+  if (!Object.keys(changes).length) {
+    result.alreadyThere.profile += 1;
+    return;
+  }
+  if (profile) await db.update(artistProfiles).set({ ...changes, updatedAt: new Date() }).where(eq(artistProfiles.artistId, artistId));
+  else await db.insert(artistProfiles).values({ artistId, ...changes });
+  result.added.profile += 1;
+}
+
 /** Add one old file to the media library under the planned id, as an upload would: images get resized WebP copies. */
-async function addMedia(db: Db, artistId: string, item: MigrationPlan["media"][number], { storage, readMediaFile }: LoadOptions) {
+async function addMedia(db: Db, artistId: string, item: PlannedMedia, { storage, readMediaFile }: LoadOptions) {
   const bytes = await readMediaFile(item.filename);
   if (!bytes) throw new Error("file not found");
   const inspected = await inspectUpload(bytes);

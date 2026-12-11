@@ -10,6 +10,7 @@ import type { RichTextBlock } from "../components/rich-text";
 type LexicalNode = { type?: string; tag?: string; text?: string; children?: LexicalNode[] };
 
 const childrenOf = (node: LexicalNode | undefined) => (Array.isArray(node?.children) ? node.children : []);
+const rootOf = (value: unknown) => (value as { root?: LexicalNode } | null)?.root;
 
 function inline(node: LexicalNode): string {
   if (node.type === "text") return node.text ?? "";
@@ -36,8 +37,7 @@ function listLines(list: LexicalNode, depth = 0): string[] {
 }
 
 export function blocksFromLexical(value: unknown): RichTextBlock[] {
-  const root = (value as { root?: LexicalNode } | null)?.root;
-  return childrenOf(root).flatMap((node): RichTextBlock[] => {
+  return childrenOf(rootOf(value)).flatMap((node): RichTextBlock[] => {
     if (node.type === "heading") {
       const text = inline(node).trim();
       const level = Number(/^h([1-6])$/.exec(node.tag ?? "")?.[1] ?? 2) as 1 | 2 | 3 | 4 | 5 | 6;
@@ -58,6 +58,6 @@ export function textFromLexical(value: unknown): string {
 /** Whether the rich text has links, whose addresses Band CMS rich text cannot keep. */
 export function hasLinks(value: unknown): boolean {
   const walk = (node: LexicalNode): boolean => node.type === "link" || node.type === "autolink" || childrenOf(node).some(walk);
-  const root = (value as { root?: LexicalNode } | null)?.root;
+  const root = rootOf(value);
   return root ? walk(root) : false;
 }

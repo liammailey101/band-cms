@@ -21,13 +21,16 @@ export type SourceArticle = {
   body: unknown;
   coverImageId: number | null;
   authorName: string | null;
+  /** "news", or another section of the old site such as "live-reviews". */
+  category: string;
+  createdAt: string;
 };
 
 export type SourceShow = {
   id: number;
-  /** ISO time: the day of the show, at noon UTC. */
-  date: string;
-  venue: string;
+  /** ISO time: the day of the show, at noon UTC; null when never given. */
+  date: string | null;
+  venue: string | null;
   city: string | null;
   country: string | null;
   slug: string;
@@ -107,6 +110,24 @@ export type UndertonesSnapshot = {
   looseVideos: SourceVideo[];
   socialLinks: { platform: string; url: string }[];
   pressPhotoIds: number[];
+  /** How much the old site holds that the migration reads no further, for the report. */
+  unread: UnreadCounts;
+};
+
+export type UnreadCounts = {
+  members: number;
+  /** Fan stories ("memories"); null when the old database has no such table. */
+  memories: number | null;
+  /** Links to a photographer's page on photos. */
+  creditUrls: number;
+  /** Shows with a presale code or link, a live review or a photo album linked. */
+  presales: number;
+  liveReviews: number;
+  photoAlbums: number;
+  /** The press kit's logo pack and one-sheet, where set. */
+  pressKitFiles: number;
+  /** Privacy and terms pages, the club page and the site settings: Pages and the Site frame, rebuilt by hand (#35). */
+  legalPages: number;
 };
 
 const iso = (value: Date | string | null) => (value === null ? null : new Date(value).toISOString());
@@ -120,16 +141,16 @@ export async function readUndertones(client: ClientBase): Promise<UndertonesSnap
     const media = (await rows<SourceMedia>("select id, filename, alt, caption, credit from media order by id")).map((m) => ({ ...m, alt: m.alt ?? "" }));
 
     const articles = (
-      await rows<SourceArticle & { date: Date | null }>(
-        `select id, title, slug, status::text as status, date, excerpt, body, cover_image_id as "coverImageId", author_name as "authorName" from articles order by date nulls last, id`,
+      await rows<SourceArticle & { date: Date | null; createdAt: Date }>(
+        `select id, title, slug, status::text as status, date, excerpt, body, cover_image_id as "coverImageId", author_name as "authorName", category::text as category, created_at as "createdAt" from articles order by date nulls last, id`,
       )
-    ).map((a) => ({ ...a, date: iso(a.date) }));
+    ).map((a) => ({ ...a, date: iso(a.date), createdAt: iso(a.createdAt)! }));
 
     const shows = (
-      await rows<SourceShow & { date: Date; createdAt: Date }>(
+      await rows<SourceShow & { date: Date | null; createdAt: Date }>(
         `select id, date, venue, city, country, slug, ticket_url as "ticketUrl", show_status::text as "showStatus", support, notes, status::text as status, created_at as "createdAt" from tour_dates order by date, id`,
       )
-    ).map((s) => ({ ...s, date: iso(s.date)!, createdAt: iso(s.createdAt)! }));
+    ).map((s) => ({ ...s, date: iso(s.date), createdAt: iso(s.createdAt)! }));
 
     const links = await rows<{ parent: number; label: string; url: string }>(`select _parent_id as parent, label, url from releases_streaming_links order by _parent_id, _order`);
     const tracks = await rows<{ parent: number; title: string | null; song: SourceSong | null }>(
@@ -175,7 +196,20 @@ export async function readUndertones(client: ClientBase): Promise<UndertonesSnap
     const socialLinks = await rows<{ platform: string; url: string }>(`select platform, url from site_settings_social_links order by _order`);
     const pressPhotoIds = (await rows<{ media: number }>(`select media_id as media from press_kit_rels where path = 'pressPhotos' and media_id is not null order by "order"`)).map((r) => r.media);
 
-    return { media, articles, shows, releases, albums, videoSections, looseVideos: videos.filter((v) => !inSection.has(v.id)), socialLinks, pressPhotoIds };
+    const count = async (sql: string) => Number((await rows<{ n: string }>(sql))[0].n);
+    const hasMemories = (await rows<{ t: string | null }>(`select to_regclass('public.memories')::text as t`))[0].t !== null;
+    const unread: UnreadCounts = {
+      members: await count(`select count(*) as n from members`),
+      memories: hasMemories ? await count(`select count(*) as n from memories`) : null,
+      creditUrls: await count(`select count(*) as n from media where coalesce(credit_url, '') <> ''`),
+      presales: await count(`select count(*) as n from tour_dates where coalesce(presale_code, '') <> '' or coalesce(presale_link, '') <> ''`),
+      liveReviews: await count(`select count(*) as n from tour_dates where live_review_id is not null`),
+      photoAlbums: await count(`select count(*) as n from tour_dates where photo_album_id is not null`),
+      pressKitFiles: await count(`select count(logo_pack_id) + count(one_sheet_pdf_id) as n from press_kit`),
+      legalPages: await count(`select count(*) as n from legal_pages where privacy is not null or terms is not null`),
+    };
+
+    return { media, articles, shows, releases, albums, videoSections, looseVideos: videos.filter((v) => !inSection.has(v.id)), socialLinks, pressPhotoIds, unread };
   } finally {
     await client.query("ROLLBACK");
   }

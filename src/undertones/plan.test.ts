@@ -19,6 +19,7 @@ function snapshot(over: Partial<UndertonesSnapshot> = {}): UndertonesSnapshot {
     looseVideos: [],
     socialLinks: [],
     pressPhotoIds: [],
+    unread: { members: 0, memories: null, creditUrls: 0, presales: 0, liveReviews: 0, photoAlbums: 0, pressKitFiles: 0, legalPages: 0 },
     ...over,
   };
 }
@@ -63,11 +64,11 @@ describe("Payload rich text to Band CMS rich text", () => {
 
 describe("planning the Undertones migration", () => {
   it("gives every item an id that is the same on every run, and different per Artist", () => {
-    expect(migrationId(ARTIST, "gig", 7)).toBe(migrationId(ARTIST, "gig", 7));
-    expect(migrationId(ARTIST, "gig", 7)).not.toBe(migrationId(ARTIST, "gig", 8));
-    expect(migrationId(ARTIST, "gig", 7)).not.toBe(migrationId(ARTIST, "release", 7));
-    expect(migrationId(ARTIST, "gig", 7)).not.toBe(migrationId("6b0f8a7e-3c1d-4a8b-9e2f-1a2b3c4d5e6f", "gig", 7));
-    expect(migrationId(ARTIST, "gig", 7)).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(migrationId(ARTIST, "gigs", 7)).toBe(migrationId(ARTIST, "gigs", 7));
+    expect(migrationId(ARTIST, "gigs", 7)).not.toBe(migrationId(ARTIST, "gigs", 8));
+    expect(migrationId(ARTIST, "gigs", 7)).not.toBe(migrationId(ARTIST, "releases", 7));
+    expect(migrationId(ARTIST, "gigs", 7)).not.toBe(migrationId("6b0f8a7e-3c1d-4a8b-9e2f-1a2b3c4d5e6f", "gigs", 7));
+    expect(migrationId(ARTIST, "gigs", 7)).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 
   it("carries media with its alt text, named by its file", () => {
@@ -81,8 +82,8 @@ describe("planning the Undertones migration", () => {
       snapshot({
         media: [{ id: 3, filename: "cover.jpg", alt: "Cover", caption: null, credit: null }],
         articles: [
-          { id: 1, title: "New dates", slug: "new-dates", status: "published", date: "2026-11-02T09:30:00.000Z", excerpt: "More shows", body: root({ type: "paragraph", children: [text("Hello")] }), coverImageId: 3, authorName: null },
-          { id: 2, title: "Unfinished", slug: "unfinished", status: "draft", date: null, excerpt: null, body: null, coverImageId: null, authorName: "Mickey" },
+          { id: 1, title: "New dates", slug: "new-dates", status: "published", date: "2026-11-02T09:30:00.000Z", excerpt: "More shows", body: root({ type: "paragraph", children: [text("Hello")] }), coverImageId: 3, authorName: null, category: "news", createdAt: "2026-10-01T00:00:00.000Z" },
+          { id: 2, title: "Unfinished", slug: "unfinished", status: "draft", date: null, excerpt: null, body: null, coverImageId: null, authorName: "Mickey", category: "news", createdAt: "2026-10-01T00:00:00.000Z" },
         ],
       }),
     );
@@ -113,7 +114,7 @@ describe("planning the Undertones migration", () => {
       }),
     );
     expect(plan.gigs[0]).toEqual({
-      id: migrationId(ARTIST, "gig", 9),
+      id: migrationId(ARTIST, "gigs", 9),
       sourceId: 9,
       publishedAt: new Date("2026-12-01T10:00:00.000Z"),
       input: {
@@ -166,7 +167,7 @@ describe("planning the Undertones migration", () => {
       }),
     );
     expect(plan.releases[0]).toEqual({
-      id: migrationId(ARTIST, "release", 4),
+      id: migrationId(ARTIST, "releases", 4),
       sourceId: 4,
       publishedAt: new Date("2026-12-01T10:00:00.000Z"),
       input: {
@@ -211,7 +212,7 @@ describe("planning the Undertones migration", () => {
       }),
     );
     expect(plan.photoGalleries[0]).toEqual({
-      id: migrationId(ARTIST, "photo-gallery", 20),
+      id: migrationId(ARTIST, "photoGalleries", 20),
       sourceId: 20,
       publishedAt: new Date("2026-12-06T20:37:53.734Z"),
       input: {
@@ -242,7 +243,7 @@ describe("planning the Undertones migration", () => {
     );
     expect(plan.videoGalleries).toEqual([
       {
-        id: migrationId(ARTIST, "video-gallery", 10),
+        id: migrationId(ARTIST, "videoGalleries", 10),
         sourceId: 10,
         publishedAt: new Date("2026-12-06T20:39:50.801Z"),
         input: {
@@ -257,7 +258,7 @@ describe("planning the Undertones migration", () => {
         },
       },
       {
-        id: migrationId(ARTIST, "video-gallery", 0),
+        id: migrationId(ARTIST, "videoGalleries", 0),
         sourceId: 0,
         publishedAt: null,
         input: expect.objectContaining({ slug: "videos-not-in-a-section", videos: [{ source: "youtube", ref: "fDA4pon6uMQ", title: "Part 1", description: "", captions: "" }] }),
@@ -275,5 +276,36 @@ describe("planning the Undertones migration", () => {
       }),
     );
     expect(plan.profile).toEqual({ socialLinks: ["https://www.instagram.com/theundertones.official"], pressPhotos: [migrationId(ARTIST, "media", 14)] });
+  });
+
+  it("keeps a live post the old site never dated live, dated the day it was added, and names other sections", () => {
+    const plan = planMigration(
+      ARTIST,
+      snapshot({
+        articles: [{ id: 5, title: "Gig review", slug: "gig-review", status: "published", date: null, excerpt: null, body: null, coverImageId: null, authorName: null, category: "live-reviews", createdAt: "2026-10-01T00:00:00.000Z" }],
+      }),
+    );
+    expect(plan.news[0].publishedAt).toEqual(new Date("2026-10-01T00:00:00.000Z"));
+    expect(plan.notCarried).toContainEqual(expect.stringContaining('"live-reviews" section of 1 article'));
+  });
+
+  it("leaves out shows with no date or venue, and says so", () => {
+    const show = { id: 1, date: null, venue: "Ulster Hall", city: null, country: null, slug: "no-date", ticketUrl: null, showStatus: null, support: null, notes: null, status: "published", createdAt: "2026-12-01T10:00:00.000Z" };
+    const plan = planMigration(ARTIST, snapshot({ shows: [show, { ...show, id: 2, date: "1979-01-01T12:00:00.000Z", venue: null, slug: "no-venue" }] }));
+    expect(plan.gigs).toEqual([]);
+    expect(plan.notCarried).toEqual(expect.arrayContaining([expect.stringContaining('"no-date": it has no date'), expect.stringContaining('"no-venue": it has no venue')]));
+  });
+
+  it("reports what the old site holds that is not read", () => {
+    const plan = planMigration(ARTIST, snapshot({ unread: { members: 2, memories: 1, creditUrls: 13, presales: 1, liveReviews: 0, photoAlbums: 0, pressKitFiles: 0, legalPages: 1 } }));
+    expect(plan.notCarried).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("2 club members"),
+        expect.stringContaining("1 fan story"),
+        expect.stringContaining("13 photos"),
+        expect.stringContaining("Presale codes or links on 1 show"),
+        expect.stringContaining("privacy and terms"),
+      ]),
+    );
   });
 });

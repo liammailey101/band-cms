@@ -8,7 +8,7 @@ import type { ReleaseDraftInput } from "../content/releases";
 import type { VideoGalleryDraftInput } from "../content/video-galleries";
 import { parseVideoLink } from "../content/video-links";
 import { blocksFromLexical, hasLinks, textFromLexical } from "./lexical";
-import type { SourceVideo, UndertonesSnapshot } from "./source";
+import type { SourceVideo, SourceVideoSection, UndertonesSnapshot } from "./source";
 
 /**
  * The Undertones migration worked out before anything is written: each old
@@ -17,6 +17,13 @@ import type { SourceVideo, UndertonesSnapshot } from "./source";
  * second run finds what the first added. Pure, so it is tested without
  * either database.
  */
+
+/** The kinds of item the migration adds, each by its old id. */
+export const ITEM_KINDS = ["media", "news", "gigs", "releases", "photoGalleries", "videoGalleries"] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
+/** The old id given to the gallery made for videos in no section, which has no old id of its own. */
+export const LOOSE_VIDEOS_GALLERY = 0;
 
 export type Planned<Input> = { id: string; sourceId: number; publishedAt: Date | null; input: Input };
 
@@ -35,7 +42,7 @@ export type MigrationPlan = {
 };
 
 /** A name-based (version 5 style) UUID for one old item, per Artist. */
-export function migrationId(artistId: string, kind: string, sourceId: number) {
+export function migrationId(artistId: string, kind: ItemKind, sourceId: number) {
   const hash = createHash("sha1").update(`undertones:${artistId}:${kind}:${sourceId}`).digest();
   hash[6] = (hash[6] & 0x0f) | 0x50;
   hash[8] = (hash[8] & 0x3f) | 0x80;
@@ -90,7 +97,7 @@ function dateInTitle(title: string): string | null {
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export function planMigration(artistId: string, source: UndertonesSnapshot): MigrationPlan {
-  const id = (kind: string, sourceId: number) => migrationId(artistId, kind, sourceId);
+  const id = (kind: ItemKind, sourceId: number) => migrationId(artistId, kind, sourceId);
   const mediaRef = (sourceId: number | null) => (sourceId === null ? "" : id("media", sourceId));
   const live = (status: string, when: string | null) => (status === "published" && when ? new Date(when) : null);
   const mediaById = new Map(source.media.map((m) => [m.id, m]));
@@ -101,25 +108,32 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
   const news = source.articles.map((a) => ({
     id: id("news", a.id),
     sourceId: a.id,
-    publishedAt: live(a.status, a.date),
+    // A live post the old site never dated is dated the day it was added, rather than taken off the site.
+    publishedAt: live(a.status, a.date ?? a.createdAt),
     input: { title: a.title, slug: a.slug, summary: a.excerpt ?? "", body: textFromBlocks(blocksFromLexical(a.body)), coverImage: mediaRef(a.coverImageId), tags: "" },
   }));
   const authors = source.articles.filter((a) => a.authorName?.trim());
   if (authors.length) notCarried.push(`The author name on ${plural(authors.length, "News post")} (${authors.map((a) => `"${a.title}"`).join(", ")}): News posts have no author.`);
+  const sections = new Map<string, number>();
+  for (const a of source.articles) if (a.category !== "news") sections.set(a.category, (sections.get(a.category) ?? 0) + 1);
+  for (const [section, n] of sections) notCarried.push(`The "${section}" section of ${plural(n, "article")}: they become News posts, and lose their old section's address.`);
   const linked = source.articles.filter((a) => hasLinks(a.body));
   if (linked.length) notCarried.push(`Link addresses in ${plural(linked.length, "News post")}: the linked words are kept, but Band CMS rich text has no links.`);
 
-  const gigs = source.shows.map((s) => {
+  const undated = source.shows.filter((s) => !s.date || !s.venue?.trim());
+  for (const s of undated) notCarried.push(`The show "${s.slug}": it has no ${s.date ? "venue" : "date"}, which every Gig needs.`);
+  const gigs = source.shows.filter((s) => !undated.includes(s)).map((s) => {
+    // The old site's "past" needs no status: a Gig is in the archive once its date has passed.
     const status = s.showStatus === "sold_out" ? "sold-out" : s.showStatus === "cancelled" ? "cancelled" : s.showStatus === "upcoming" && !s.ticketUrl ? "tickets-soon" : "on-sale";
     return {
-      id: id("gig", s.id),
+      id: id("gigs", s.id),
       sourceId: s.id,
       publishedAt: live(s.status, s.createdAt),
       input: {
         slug: s.slug,
-        date: dayOf(s.date),
+        date: dayOf(s.date!),
         time: "",
-        venue: s.venue,
+        venue: s.venue!,
         city: s.city ?? "",
         country: s.country ?? "",
         ticketUrl: s.ticketUrl ?? "",
@@ -156,7 +170,7 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
     });
     if (!r.releaseDate) notCarried.push(`A release date for "${r.title}": none was given, so the day it was added is used.`);
     return {
-      id: id("release", r.id),
+      id: id("releases", r.id),
       sourceId: r.id,
       publishedAt: live(r.status, r.createdAt),
       input: {
@@ -181,7 +195,7 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
   if (described) notCarried.push(`The old site's song pages (/music/songs/...): writers and "about" text for ${plural(described, "song")}. Lyrics are kept on each Release's tracks.`);
 
   const photoGalleries = source.albums.map((a) => ({
-    id: id("photo-gallery", a.id),
+    id: id("photoGalleries", a.id),
     sourceId: a.id,
     publishedAt: live(a.status, a.createdAt),
     input: {
@@ -189,7 +203,10 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
       slug: a.slug,
       date: dateInTitle(a.title) ?? dayOf(a.createdAt),
       cover: mediaRef(a.coverPhotoId),
-      photos: a.photoIds.map((p) => ({ media: id("media", p), caption: mediaById.get(p)?.caption?.trim() ?? "", credit: mediaById.get(p)?.credit?.trim() ?? "" })),
+      photos: a.photoIds.map((p) => {
+        const photo = mediaById.get(p);
+        return { media: id("media", p), caption: photo?.caption?.trim() ?? "", credit: photo?.credit?.trim() ?? "" };
+      }),
       add: [],
     },
   }));
@@ -204,19 +221,36 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
       }
       return [{ ...video, title: v.title, description: v.description ?? "", captions: "" }];
     });
-  const gallery = (sourceId: number, title: string, slug: string, description: string, date: string, publishedAt: Date | null, videos: SourceVideo[]) => ({
-    id: id("video-gallery", sourceId),
-    sourceId,
-    publishedAt,
-    input: { title, slug, date, description, cover: "", videos: videoRows(videos), addLinks: "", addUploads: [] },
+  const gallery = (section: Pick<SourceVideoSection, "id" | "title" | "slug" | "videos"> & { description: string; date: string; publishedAt: Date | null }) => ({
+    id: id("videoGalleries", section.id),
+    sourceId: section.id,
+    publishedAt: section.publishedAt,
+    input: { title: section.title, slug: section.slug, date: section.date, description: section.description, cover: "", videos: videoRows(section.videos), addLinks: "", addUploads: [] },
   });
-  const videoGalleries = source.videoSections.map((s) => gallery(s.id, s.title, s.slug, s.description ?? "", dayOf(s.createdAt), live(s.status, s.createdAt), s.videos));
+  const videoGalleries = source.videoSections.map((s) =>
+    gallery({ ...s, description: s.description ?? "", date: dayOf(s.createdAt), publishedAt: live(s.status, s.createdAt) }),
+  );
   if (source.looseVideos.length) {
     // Shown nowhere on the old site, so kept unpublished rather than lost.
-    videoGalleries.push(gallery(0, "Videos not in a section", "videos-not-in-a-section", "", dayOf(new Date().toISOString()), null, source.looseVideos));
+    const today = dayOf(new Date().toISOString());
+    videoGalleries.push(
+      gallery({ id: LOOSE_VIDEOS_GALLERY, title: "Videos not in a section", slug: "videos-not-in-a-section", description: "", date: today, publishedAt: null, videos: source.looseVideos }),
+    );
   }
   const dated = [...source.videoSections.flatMap((s) => s.videos), ...source.looseVideos].filter((v) => v.date).length;
   if (dated) notCarried.push(`The dates of ${plural(dated, "video")}: videos in a Video gallery have none.`);
+
+  const u = source.unread;
+  if (u.members) notCarried.push(`${plural(u.members, "club member")}: not copied, as agreed.`);
+  if (u.memories) notCarried.push(`${plural(u.memories, "fan story", "fan stories")}: not copied, since their club members are not.`);
+  if (u.creditUrls) notCarried.push(`Photographer links on ${plural(u.creditUrls, "photo")}: only the credit's words are kept.`);
+  if (u.presales) notCarried.push(`Presale codes or links on ${plural(u.presales, "show")}: add them as Presale codes by hand.`);
+  if (u.liveReviews) notCarried.push(`The live review linked from ${plural(u.liveReviews, "show")}.`);
+  if (u.photoAlbums) notCarried.push(`The photo album linked from ${plural(u.photoAlbums, "show")}: set each Gig's gallery link by hand.`);
+  if (u.pressKitFiles) notCarried.push(`${plural(u.pressKitFiles, "press kit file")} (logo pack, one-sheet).`);
+  notCarried.push(
+    `Pages rather than Content: the home page, the Rocking Humdingers Club page${u.legalPages ? ", privacy and terms" : ""}, the announcement bar and the contact page's settings, rebuilt as Pages and the Site frame (#35).`,
+  );
 
   return {
     media,
