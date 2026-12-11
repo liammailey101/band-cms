@@ -21,12 +21,21 @@ const rootOf = (value: unknown) => (value as { root?: LexicalNode } | null)?.roo
 const addressOf = (node: LexicalNode) =>
   typeof node.fields?.url === "string" ? node.fields.url.trim().replace(/\s/g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29") : "";
 
-/** The addresses of a body's links, as they would be written. */
-export function linkAddresses(value: unknown): string[] {
-  const walk = (node: LexicalNode): string[] => [...(isLink(node) ? [addressOf(node)] : []), ...childrenOf(node).flatMap(walk)];
+/** A link's words as Band CMS reads them: no brackets or line breaks, which would end the link early. */
+const wordsOf = (words: string) => words.replace(/[[\]]/g, "").replace(/\s+/g, " ");
+
+/** A body's links, words and address as they would be written; for saying which cannot be. */
+export function linksIn(value: unknown): { words: string; address: string }[] {
+  const walk = (node: LexicalNode): { words: string; address: string }[] => [
+    ...(isLink(node) ? [{ words: wordsOf(inline(node, "words only")), address: addressOf(node) }] : []),
+    ...childrenOf(node).flatMap(walk),
+  ];
   const root = rootOf(value);
   return root ? walk(root) : [];
 }
+
+/** Whether a link can be written as one: it has words, and an address Band CMS links to. */
+export const canWriteLink = (link: { words: string; address: string }) => link.words.trim() !== "" && isRichTextHref(link.address);
 
 function inline(node: LexicalNode, links: Links): string {
   if (node.type === "text") return node.text ?? "";
@@ -36,11 +45,8 @@ function inline(node: LexicalNode, links: Links): string {
     .map((child) => inline(child, links))
     .join("");
   if (!isLink(node) || links === "words only") return words;
-  // Link words hold no brackets or line breaks, which would end the link early.
-  const linkWords = words.replace(/[[\]]/g, "").replace(/\s+/g, " ");
-  const address = addressOf(node);
-  if (!linkWords.trim() || !isRichTextHref(address)) return linkWords;
-  return `[${linkWords}](${address})`;
+  const link = { words: wordsOf(words), address: addressOf(node) };
+  return canWriteLink(link) ? `[${link.words}](${link.address})` : words;
 }
 
 function listLines(list: LexicalNode, links: Links, depth = 0): string[] {

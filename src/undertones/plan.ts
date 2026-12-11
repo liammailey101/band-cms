@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { textFromBlocks } from "../components/rich-text-format";
-import { isRichTextHref } from "../components/rich-text-links";
 import { releaseType, type StreamingService } from "../db/schema";
 import type { GigDraftInput } from "../content/gigs";
 import type { NewsDraftInput } from "../content/news";
@@ -8,7 +7,7 @@ import type { PhotoGalleryDraftInput } from "../content/photo-galleries";
 import type { ReleaseDraftInput } from "../content/releases";
 import type { VideoGalleryDraftInput } from "../content/video-galleries";
 import { parseVideoLink } from "../content/video-links";
-import { blocksFromLexical, linkAddresses, textFromLexical } from "./lexical";
+import { blocksFromLexical, canWriteLink, linksIn, textFromLexical } from "./lexical";
 import type { SourceVideo, SourceVideoSection, UndertonesSnapshot } from "./source";
 
 /**
@@ -28,11 +27,13 @@ export const LOOSE_VIDEOS_GALLERY = 0;
 
 export type Planned<Input> = { id: string; sourceId: number; publishedAt: Date | null; input: Input };
 
+/** A News post, with its body as a run from before Band CMS had links wrote it: its links' words only. */
+export type PlannedNews = Planned<NewsDraftInput> & { bodyWithoutLinks: string };
 export type PlannedMedia = { id: string; sourceId: number; filename: string; altText: string };
 
 export type MigrationPlan = {
   media: PlannedMedia[];
-  news: Planned<NewsDraftInput>[];
+  news: PlannedNews[];
   gigs: Planned<GigDraftInput>[];
   releases: Planned<ReleaseDraftInput>[];
   photoGalleries: Planned<PhotoGalleryDraftInput>[];
@@ -106,12 +107,13 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
 
   const media = source.media.map((m) => ({ id: id("media", m.id), sourceId: m.id, filename: m.filename, altText: m.alt.trim() }));
 
-  const news = source.articles.map((a) => ({
+  const news = source.articles.map((a): PlannedNews => ({
     id: id("news", a.id),
     sourceId: a.id,
     // A live post the old site never dated is dated the day it was added, rather than taken off the site.
     publishedAt: live(a.status, a.date ?? a.createdAt),
     input: { title: a.title, slug: a.slug, summary: a.excerpt ?? "", body: textFromBlocks(blocksFromLexical(a.body)), coverImage: mediaRef(a.coverImageId), tags: "" },
+    bodyWithoutLinks: textFromBlocks(blocksFromLexical(a.body, "words only")),
   }));
   const authors = source.articles.filter((a) => a.authorName?.trim());
   if (authors.length) notCarried.push(`The author name on ${plural(authors.length, "News post")} (${authors.map((a) => `"${a.title}"`).join(", ")}): News posts have no author.`);
@@ -119,8 +121,12 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
   for (const a of source.articles) if (a.category !== "news") sections.set(a.category, (sections.get(a.category) ?? 0) + 1);
   for (const [section, n] of sections) notCarried.push(`The "${section}" section of ${plural(n, "article")}: they become News posts, and lose their old section's address.`);
   const refusedLinks = (body: unknown, where: string) => {
-    for (const address of linkAddresses(body).filter((href) => !isRichTextHref(href))) {
-      notCarried.push(`The link to ${address} in ${where}: Band CMS links only to web, email and Site addresses, so its words are kept.`);
+    for (const { words, address } of linksIn(body).filter((link) => !canWriteLink(link))) {
+      notCarried.push(
+        words.trim()
+          ? `The link to ${address} in ${where}: Band CMS links only to web, email and Site addresses, so its words are kept.`
+          : `The link to ${address} in ${where}: it has no words to link.`,
+      );
     }
   };
   for (const a of source.articles) refusedLinks(a.body, `the News post "${a.slug}"`);

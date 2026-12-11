@@ -117,8 +117,9 @@ describe("planning the Undertones migration", () => {
         sourceId: 1,
         publishedAt: new Date("2026-11-02T09:30:00.000Z"),
         input: { title: "New dates", slug: "new-dates", summary: "More shows", body: "Hello", coverImage: migrationId(ARTIST, "media", 3), tags: "" },
+        bodyWithoutLinks: "Hello",
       },
-      { id: migrationId(ARTIST, "news", 2), sourceId: 2, publishedAt: null, input: { title: "Unfinished", slug: "unfinished", summary: "", body: "", coverImage: "", tags: "" } },
+      { id: migrationId(ARTIST, "news", 2), sourceId: 2, publishedAt: null, input: { title: "Unfinished", slug: "unfinished", summary: "", body: "", coverImage: "", tags: "" }, bodyWithoutLinks: "" },
     ]);
     expect(plan.notCarried).toContainEqual(expect.stringContaining("author name"));
   });
@@ -322,11 +323,15 @@ describe("planning the Undertones migration", () => {
         articles: [
           { ...article, body: root({ type: "paragraph", children: [link("https://www.bbc.co.uk/news")] }) },
           { ...article, id: 7, slug: "bad-link", body: root({ type: "paragraph", children: [link("ftp://old.test/file")] }) },
+          { ...article, id: 8, slug: "no-words", body: root({ type: "paragraph", children: [{ type: "link", fields: { url: "https://x.test" }, children: [text(" ")] }] }) },
         ],
       }),
     );
-    expect(plan.news[0].input.body).toBe("[here](https://www.bbc.co.uk/news)");
-    expect(plan.notCarried.filter((line) => /link/i.test(line))).toEqual(['The link to ftp://old.test/file in the News post "bad-link": Band CMS links only to web, email and Site addresses, so its words are kept.']);
+    expect(plan.news[0]).toMatchObject({ input: { body: "[here](https://www.bbc.co.uk/news)" }, bodyWithoutLinks: "here" });
+    expect(plan.notCarried.filter((line) => /link/i.test(line))).toEqual([
+      'The link to ftp://old.test/file in the News post "bad-link": Band CMS links only to web, email and Site addresses, so its words are kept.',
+      'The link to https://x.test in the News post "no-words": it has no words to link.',
+    ]);
   });
 
   it("leaves out shows with no date or venue, and says so", () => {

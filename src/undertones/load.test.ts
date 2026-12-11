@@ -146,15 +146,15 @@ describe("loading the Undertones into Band CMS", () => {
   it("fills in link addresses on News posts carried before links could be, unless the words were changed since", async () => {
     const { artist, readMediaFile } = await given();
     const source = undertones();
-    const linked = (words: string) => ({ root: { type: "root", children: [{ type: "paragraph", children: [{ type: "text", text: "Read " }, { type: "link", fields: { url: "https://www.bbc.co.uk/news" }, children: [{ type: "text", text: words }] }] }] } });
-    source.articles[0].body = linked("the review");
-    source.articles[1].body = linked("the draft");
+    const linked = (...words: object[]) => ({ root: { type: "root", children: [{ type: "paragraph", children: [{ type: "text", text: "Read " }, { type: "link", fields: { url: "https://www.bbc.co.uk/news" }, children: words }] }] } });
+    source.articles[0].body = linked({ type: "text", text: "the" }, { type: "linebreak" }, { type: "text", text: "review" });
+    source.articles[1].body = linked({ type: "text", text: "the draft" });
     const plan = planMigration(artist.id, source);
     await loadMigration(db, artist.id, plan, { storage, readMediaFile });
-    // As the first run left them, before links: the words without the address.
+    // As the first run left them, before links: the words, as they were, without the address.
     const live = migrationId(artist.id, "news", 1);
     const draft = migrationId(artist.id, "news", 2);
-    await db.update(newsPosts).set({ body: [{ type: "paragraph", text: "Read the review" }] }).where(eq(newsPosts.id, live));
+    await db.update(newsPosts).set({ body: [{ type: "paragraph", text: "Read the\nreview" }] }).where(eq(newsPosts.id, live));
     const [unfinished] = await db.select().from(newsPosts).where(eq(newsPosts.id, draft));
     await db.update(newsPosts).set({ body: [{ type: "paragraph", text: "Read the draft" }], draft: { ...unfinished.draft!, body: [{ type: "paragraph", text: "Read the draft, edited" }] } }).where(eq(newsPosts.id, draft));
 
@@ -165,7 +165,11 @@ describe("loading the Undertones into Band CMS", () => {
     const [kept] = await db.select().from(newsPosts).where(eq(newsPosts.id, draft));
     expect(kept.body).toEqual([{ type: "paragraph", text: "Read [the draft](https://www.bbc.co.uk/news)" }]);
     expect(kept.draft!.body).toEqual([{ type: "paragraph", text: "Read the draft, edited" }]);
-    expect(again.linksFilledIn).toBe(2);
+    expect(again).toMatchObject({ addressesFilledIn: 2, addressesNotFilledIn: [], failed: [expect.objectContaining({ name: "missing.jpg" }), expect.objectContaining({ name: "lost-cover" })] });
+
+    await db.update(newsPosts).set({ body: [{ type: "paragraph", text: "Rewritten" }] }).where(eq(newsPosts.id, live));
+    const third = await loadMigration(db, artist.id, plan, { storage, readMediaFile });
+    expect(third).toMatchObject({ addressesFilledIn: 0, addressesNotFilledIn: ["new-dates"] });
   });
 
   it("fills an Artist profile Staff have started only where it is empty", async () => {
