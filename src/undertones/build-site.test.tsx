@@ -8,7 +8,10 @@ import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
 import type { ComponentContext } from "../components/definition";
 import { loadPageData } from "../components/page-data";
+import { resolveMedia, type MediaLookup } from "../components/media";
 import { PageView } from "../components/page-view";
+import { mediaIdsOf } from "../components/registry";
+import { loadArtistMedia } from "../media/media";
 import { liveArtistProfile } from "../content/artist-profile";
 import { diskStorage } from "../media/storage";
 import { createPage, editablePage, openSiteFrame, publishPage, updateComponent } from "../page-builder/page-builder";
@@ -36,7 +39,13 @@ async function visit(site: { id: string; artistId: string }, address: string) {
   if ("refused" in resolved) throw new Error(`No page at ${address}`);
   const { basePath, pageNumber, detail, detailPatterns } = resolved;
   const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(), basePath, pageNumber, detail, detailPatterns };
-  return renderToStaticMarkup(<PageView page={resolved.page} data={await loadPageData(resolved.page, context)} />);
+  // As the Site route does: the media the Page's settings name.
+  const found = await loadArtistMedia(db, site.artistId, mediaIdsOf(resolved.page));
+  const media: MediaLookup = (id) => {
+    const item = typeof id === "string" ? found.get(id) : undefined;
+    return item ? resolveMedia(item) : null;
+  };
+  return renderToStaticMarkup(<PageView page={resolved.page} media={media} data={await loadPageData(resolved.page, context)} />);
 }
 
 describe("building the Undertones Site's design", () => {
@@ -48,7 +57,7 @@ describe("building the Undertones Site's design", () => {
   it("publishes the Theme, logo and Site frame, and changes nothing when run again", async () => {
     const { owner, artist, site, storage } = await givenUndertones();
     const first = await buildUndertonesSite(db, owner, site.id, { storage });
-    expect(first.changed).toEqual(["image logo.png", "image banner.jpg", "image home-hero.jpg", "profile logo", "Theme", "Site frame"]);
+    expect(first.changed).toEqual(["image logo.png", "image banner.jpg", "image home-hero.jpg", "profile logo", "Theme", "Site frame", "home Page"]);
 
     expect(await loadSiteTheme(db, site.id)).toEqual({ tokens: UNDERTONES_TOKENS, customCss: UNDERTONES_CSS });
     expect((await liveArtistProfile(db, artist.id))?.logo).toBe(first.images.logo);
@@ -66,11 +75,18 @@ describe("building the Undertones Site's design", () => {
     // No announcement until an Editor writes one.
     expect(html).not.toContain("c-announcement-bar");
 
+    // The home Page: the band photo in its own shape with the VHS effect, under a main heading for screen readers.
+    const home = await visit(site, "/");
+    expect(home).toContain('<section class="c-hero-banner c-hero-banner--photo c-hero-banner--vhs c-hero-banner--fade" style="--c-hero-banner-fringe:url(#');
+    expect(home).toContain('<h1 class="bc-visually-hidden">The Undertones</h1>');
+    expect(home).toContain(`/_media/${first.images.homeHero}/`);
+
     const versions = (await themeForDesign(db, owner, site.id)).versions.length;
     const again = await buildUndertonesSite(db, owner, site.id, { storage });
     expect(again).toEqual({ images: first.images, changed: [] });
     expect((await themeForDesign(db, owner, site.id)).versions.length).toBe(versions);
     expect(await visit(site, "/news")).toBe(html);
+    expect(await visit(site, "/")).toBe(home);
   });
 
   it("keeps the announcement an Editor wrote when run again, and stops while the frame has unpublished changes", async () => {

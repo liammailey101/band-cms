@@ -24,6 +24,9 @@ export const UNDERTONES_TOKENS: ThemeTokens = {
   contentWidth: 1152,
 };
 
+/** One Component of a Page the build makes: its type and the settings it is given (the rest take the Component's defaults). */
+export type ComponentSpec = { type: string; props: Record<string, unknown> };
+
 const NAVIGATION = [
   "News | /news",
   "Tour dates | /tour-dates",
@@ -34,7 +37,7 @@ const NAVIGATION = [
 ].join("\n");
 
 /** The Site frame, top to bottom. "page-content" is where each Page's own Components go. */
-export const UNDERTONES_FRAME: { type: string; props: Record<string, unknown> }[] = [
+export const UNDERTONES_FRAME: ComponentSpec[] = [
   // The old site's bar had no message when it was migrated: it stays hidden until an Editor writes one.
   { type: "announcement-bar", props: { message: "", linkLabel: "Read more →", link: "", dismissable: true } },
   {
@@ -60,6 +63,21 @@ export const UNDERTONES_FRAME: { type: string; props: Record<string, unknown> }[
     },
   },
 ];
+
+/**
+ * The home Page, top to bottom (#82; the sections under the hero follow in
+ * #84): the band photo across the Page in its own shape, never cropped, with
+ * the VHS effect, the social icons down its right edge and a fade into the
+ * Page, under a main heading only screen readers read.
+ */
+export function undertonesHome(images: { homeHero: string }): ComponentSpec[] {
+  return [
+    {
+      type: "hero-banner",
+      props: { image: images.homeHero, heading: "The Undertones", headingLevel: "1", hideHeading: true, height: "photo", effect: "vhs", fade: true, showSocial: true },
+    },
+  ];
+}
 
 /** Film grain over the whole Page, as on the old site: SVG noise, faint. */
 const GRAIN =
@@ -264,4 +282,21 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 }
 .bc-pager a:hover { border-color: var(--bc-color-primary); color: var(--bc-color-primary); }
 .bc-pager a[aria-current="page"] { border-color: var(--bc-color-primary); background: var(--bc-color-primary); color: var(--bc-color-on-primary); }
+
+/* Home hero (#82): gold line above (outside the picture, so none of it is hidden), social icons as on the old site */
+.c-hero-banner--photo { box-sizing: content-box; border-top: 1px solid var(--bc-color-primary); }
+.c-hero-banner__social { top: 12px; right: 24px; }
+@media (min-width: 64em) { .c-hero-banner__social { right: 40px; } }
+.c-hero-banner__icons { gap: 6px; }
+.c-hero-banner__icons__link {
+  border-color: rgb(255 255 255 / 0.7);
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  transition: transform 0.15s, background-color 0.15s, border-color 0.15s;
+}
+.c-hero-banner__icons__link:hover { background: var(--bc-color-primary); border-color: var(--bc-color-primary); color: var(--bc-color-on-primary); transform: rotate(-6deg); }
+@media (min-width: 80em) {
+  .c-hero-banner__icons__link { min-width: 36px; min-height: 36px; }
+  .c-hero-banner__icons__icon { width: 18px; height: 18px; }
+}
 `;

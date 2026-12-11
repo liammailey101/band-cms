@@ -34,24 +34,30 @@ const socialSchema = z.object({
 type SocialProps = z.infer<typeof socialSchema>;
 type SocialData = ArtistLink[];
 
-async function profileLinks(context: ComponentContext, which: SocialProps["which"]) {
+/** The Artist's social links, supporter links or both, from its live profile. */
+export async function artistLinks(context: ComponentContext, which: SocialProps["which"]) {
   const profile = await liveArtistProfile(context.db, context.artistId);
   if (!profile) return [];
   return [...(which !== "supporter" ? profile.socialLinks : []), ...(which !== "social" ? profile.supporterLinks : [])];
 }
 
-/** The Artist's links as a row of icons, each named for screen readers. */
-export function SocialIconList({ links, label }: { links: ArtistLink[]; label: string }) {
+/**
+ * The Artist's links as a row of icons, each named for screen readers.
+ * `block` is the class name the list and its parts take (`__item`, `__link`,
+ * `__icon`), so a Component showing icons styles them with its own names;
+ * `newTab` opens the links in a new tab, saying so to screen readers.
+ */
+export function SocialIconList({ links, label, block = "c-social-icons", newTab = false }: { links: ArtistLink[]; label: string; block?: string; newTab?: boolean }) {
   if (links.length === 0) return null;
   return (
-    <ul className="c-social-icons" aria-label={label}>
+    <ul className={block} aria-label={label}>
       {links.map((link, i) => (
-        <li key={i} className="c-social-icons__item">
-          <a href={link.url} className="c-social-icons__link">
-            <svg className="c-social-icons__icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+        <li key={i} className={`${block}__item`}>
+          <a href={link.url} className={`${block}__link`} {...(newTab ? { target: "_blank", rel: "noopener" } : {})}>
+            <svg className={`${block}__icon`} viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
               <path d={brandIconPath(link.url)} />
             </svg>
-            <span className="bc-visually-hidden">{link.label}</span>
+            <span className="bc-visually-hidden">{newTab ? `${link.label} (opens in a new tab)` : link.label}</span>
           </a>
         </li>
       ))}
@@ -103,7 +109,7 @@ export const socialIconsComponent = defineComponent<SocialProps, SocialData>({
     },
     { name: "label", label: "Name for screen readers", kind: "text", hint: "Read out before the icons, such as Follow us." },
   ],
-  load: (props, context) => profileLinks(context, props.which),
+  load: (props, context) => artistLinks(context, props.which),
   classNames: [
     { selector: ".c-social-icons", description: "Social icons: the row of icons" },
     { selector: ".c-social-icons__item", description: "Social icons: one icon" },
@@ -295,6 +301,10 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
   display: inline-flex;
   align-items: center;
   gap: var(--bc-space-1);
+  justify-content: center;
+  /* WCAG 2.2 target size: on wide screens the link is the icon alone, under 24px. */
+  min-width: 24px;
+  min-height: 24px;
 }
 .c-header__search-icon {
   width: 1.25em;
