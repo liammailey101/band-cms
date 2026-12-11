@@ -184,6 +184,7 @@ describe("building a Page from Components", () => {
         { type: "heading", level: 1, text: "Tour" },
         { type: "paragraph", text: "See you there." },
       ],
+      width: "text",
     });
   });
 
