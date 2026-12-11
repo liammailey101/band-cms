@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { RichTextBlock } from "../components/rich-text";
 import type { Db } from "../db/client";
 import { songs } from "../db/schema";
@@ -35,6 +35,13 @@ export async function liveSongs(db: Reader, artistId: string, query: { limit: nu
     db.select({ total: sql<number>`count(*)::int` }).from(songs).where(where),
   ]);
   return { songs: rows as SiteSongSummary[], total };
+}
+
+/** The lyrics of these published Songs of the Artist, by id. */
+export async function liveSongLyrics(db: Reader, artistId: string, ids: readonly string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db.select({ id: songs.id, lyrics: songs.lyrics }).from(songs).where(and(live(artistId), inArray(songs.id, [...ids])));
+  return new Map(rows.map((row) => [row.id, row.lyrics]));
 }
 
 /** The Artist's published Song with this URL name, if any. */

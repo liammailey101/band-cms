@@ -241,9 +241,33 @@ function music(images: { banner: string }): PageSpec {
   };
 }
 
+/** Songs & Lyrics (#90): every Song A to Z by letter; those with lyrics open them over the page, the rest are plain text. */
+function songs(images: { banner: string }): PageSpec {
+  return {
+    path: "/music/songs",
+    title: "Songs & Lyrics",
+    components: [
+      banner(images.banner, "Songs & Lyrics"),
+      BREADCRUMBS,
+      {
+        type: "song-list",
+        props: {
+          heading: "",
+          pageSize: 200,
+          layout: "letters",
+          intro: "{count} songs. Click any song with a ♫ to read the lyrics.",
+          emptyText: "No songs added yet.",
+          linkSongs: "with-lyrics",
+          openLyrics: true,
+        },
+      },
+    ],
+  };
+}
+
 /** The inner Pages the build makes, in build order. */
 export function undertonesPages(images: { banner: string }): PageSpec[] {
-  return [news(images), tourDates(images), music(images)];
+  return [news(images), tourDates(images), music(images), songs(images)];
 }
 
 /** An article (news post, live review, club article): byline above the title, the cover, the words, then Back. */
@@ -277,12 +301,23 @@ const release = (images: { banner: string }): ComponentSpec[] => [
   BACK,
 ];
 
+/** A Song: who wrote it above a rule, the title, its notes, its lyrics, then Back. Every Song has a page, lyrics or not. */
+const song = (images: { banner: string }): ComponentSpec[] => [
+  banner(images.banner, "Music", "none"),
+  BREADCRUMBS,
+  { type: "song-header", props: { showWriters: true, writersFirst: true } },
+  { type: "song-notes", props: { heading: "" } },
+  { type: "song-lyrics", props: { heading: "Lyrics" } },
+  BACK,
+];
+
 /** The Detail layouts the build makes, in build order. */
 export function undertonesLayouts(images: { banner: string }): LayoutSpec[] {
   return [
     { contentType: "news", pattern: "/news/{slug}", title: "News post", components: article(images, "News") },
     { contentType: "news", tag: "live review", pattern: "/tour-dates/reviews/{slug}", title: "Live review", components: article(images, "Tour dates") },
     { contentType: "release", pattern: "/music/{slug}", title: "Release", components: release(images) },
+    { contentType: "song", pattern: "/music/songs/{slug}", title: "Song", components: song(images) },
   ];
 }
 
@@ -763,6 +798,56 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
   font-size: 24px;
 }
 .c-release-credits__text { margin: 0; line-height: 1.75; }
+
+/* Songs & Lyrics (#90): letters in one to three columns; songs with lyrics open them in a box over the page */
+.c-song-list { max-width: var(--bc-content-width); margin: 0 auto; padding: 48px 24px; }
+.c-song-list__intro { margin: 0 0 24px; }
+.c-song-list__letters { columns: 1; column-gap: 40px; }
+@media (min-width: 40em) { .c-song-list__letters { columns: 2; } }
+@media (min-width: 64em) { .c-song-list__letters { columns: 3; } }
+.c-song-list__group { margin-bottom: 24px; }
+.c-song-list__letter { margin: 0 0 8px; font-size: 20px; }
+.c-song-list__item { padding: 2px 0; }
+.c-song-list__lyrics-link { color: var(--bc-color-text); text-decoration-color: color-mix(in srgb, var(--bc-color-text) 40%, transparent); text-underline-offset: 3px; transition: color 0.15s; }
+.c-song-list__lyrics-link:hover { color: var(--bc-color-primary); text-decoration-color: currentColor; }
+.c-song-list__mark { font-size: 12px; }
+.c-song-list__dialog { width: min(42rem, 100% - 32px); max-height: calc(100% - 32px); border-radius: 8px; }
+.c-song-list__dialog::backdrop { background: rgb(0 0 0 / 0.8); }
+@media (min-width: 40em) { .c-song-list__dialog { width: min(42rem, 100% - 64px); max-height: calc(100% - 64px); } }
+@media (min-width: 48em) { .c-song-list__dialog { width: min(42rem, 100% - 96px); max-height: calc(100% - 96px); } }
+.c-song-list__dialog-head { padding: 16px 24px; }
+.c-song-list__dialog-title { font-size: 24px; letter-spacing: 0.025em; }
+.c-song-list__dialog-writers { margin-top: 4px; font-size: 14px; }
+.c-song-list__dialog-lyrics { padding: 24px; line-height: 1.625; }
+.c-song-list__dialog-foot { padding: 12px 24px; font-size: 14px; }
+.c-song-list__dialog-foot a { text-decoration: none; }
+.c-song-list__dialog-foot a:hover { text-decoration: underline; }
+
+/* A Song: who wrote it above a rule, the title, its notes; the lyrics as a Section */
+.c-song-header, .c-song-notes, .c-song-lyrics { max-width: var(--bc-content-width); margin: 0 auto; padding-inline: 24px; }
+.c-song-header { padding-top: 32px; }
+/* The rule stays when a Song has no writers: it sits above the title. */
+.c-song-header--writers-first h1 { padding-top: 24px; border-top: 2px solid color-mix(in srgb, var(--bc-color-text) 40%, transparent); }
+.c-song-header--writers-first .c-song-header__writers + h1 { margin-top: 16px; }
+.c-song-header--writers-first .c-song-header__writers {
+  margin: 0;
+  color: var(--bc-color-muted-text);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+}
+.c-song-header h1 { margin: 24px 0; font-size: 30px; letter-spacing: 0.025em; }
+@media (min-width: 48em) { .c-song-header h1 { font-size: 36px; } }
+.c-song-notes > * { max-width: 65ch; font-size: 18px; }
+.c-song-lyrics { margin-top: 48px; padding-top: 48px; border-top: 1px solid color-mix(in srgb, var(--bc-color-text) 15%, transparent); }
+.c-song-lyrics h2 {
+  display: inline-block;
+  margin: 0 0 24px;
+  padding-bottom: 4px;
+  border-bottom: 4px solid color-mix(in srgb, var(--bc-color-muted-text) 60%, transparent);
+  font-size: 24px;
+}
+.c-song-lyrics__verse { max-width: 65ch; }
 
 /* On this day */
 .c-gig-on-this-day__items { gap: 8px; }

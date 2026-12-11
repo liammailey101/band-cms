@@ -100,9 +100,11 @@ describe("building the Undertones Site's design", () => {
       "Page /news",
       "Page /tour-dates",
       "Page /music",
+      "Page /music/songs",
       "Detail layout /news/{slug}",
       "Detail layout /tour-dates/reviews/{slug}",
       "Detail layout /music/{slug}",
+      "Detail layout /music/songs/{slug}",
       "redirects",
     ]);
 
@@ -147,9 +149,6 @@ describe("building the Undertones Site's design", () => {
     // The old site's addresses go where they went before.
     const song = await createSong(db, owner, site.artistId, { title: "Teenage Kicks", slug: "", writers: "", notes: "", lyrics: "" });
     await publishSong(db, owner, site.artistId, song.id);
-    const songLayout = await createDetailLayout(db, owner, site.id, "song");
-    await updatePageSettings(db, owner, songLayout.id, { title: "Song", slug: "music/songs/{slug}", seoTitle: "", seoDescription: "" });
-    await publishPage(db, owner, songLayout.id);
     const sentTo = async (address: string) => {
       const resolved = await resolveSitePath(db, site, address.split("/").filter(Boolean), now);
       return "redirect" in resolved ? resolved.redirect : "refused" in resolved ? 404 : 200;
@@ -229,9 +228,6 @@ describe("building the Undertones Site's design", () => {
       const song = await createSong(db, owner, site.artistId, { title, slug: "", writers: "O'Neill", notes: "", lyrics });
       await publishSong(db, owner, site.artistId, song.id);
     }
-    const songLayout = await createDetailLayout(db, owner, site.id, "song");
-    await updatePageSettings(db, owner, songLayout.id, { title: "Song", slug: "music/songs/{slug}", seoTitle: "", seoDescription: "" });
-    await publishPage(db, owner, songLayout.id);
 
     const music = await visit(site, "/music");
     expect(music).toContain('<h1 class="c-hero-banner__heading">Music</h1>');
@@ -255,6 +251,39 @@ describe("building the Undertones Site's design", () => {
     expect(page).toMatch(/<h2>Credits<\/h2><p class="c-release-credits__text">Produced by Roger Bechirian\nEngineered by Mike Stavrou<\/p>/);
     expect(page).toContain('<a class="c-breadcrumbs__link" href="/music">Music</a>');
     expect(page).toContain('<p class="c-back-link"><a href="/music">');
+  });
+
+  it("makes the Songs pages (#90): every Song A to Z by letter, lyrics to open where there are some, and each Song's page", async () => {
+    const { owner, site, storage } = await givenUndertones();
+    await buildUndertonesSite(db, owner, site.id, { storage });
+    for (const [title, lyrics, writers] of [
+      ["Jimmy Jimmy", "Jimmy Jimmy\nJimmy Jimmy\n\nSecond verse", "O'Neill"],
+      ["(She's A) Runaround", "", ""],
+      ["The Love Parade", "Love parade", "O'Neill, O'Neill"],
+      ["Julie Ocean", "", "O'Neill"],
+    ]) {
+      const song = await createSong(db, owner, site.artistId, { title, slug: "", writers, notes: "", lyrics });
+      await publishSong(db, owner, site.artistId, song.id);
+    }
+
+    const songs = await visit(site, "/music/songs");
+    expect(songs).toContain('<h1 class="c-hero-banner__heading">Songs &amp; Lyrics</h1>');
+    expect(songs).toContain('<a class="c-breadcrumbs__link" href="/music">Music</a>');
+    expect(songs).toContain('<p class="c-song-list__intro">4 songs. Click any song with a ♫ to read the lyrics.</p>');
+    // Titles not starting with a letter go under #; "The" is filed under T.
+    expect([...songs.matchAll(/c-song-list__letter">([^<]+)/g)].map((m) => m[1])).toEqual(["#", "J", "T"]);
+    // A Song with lyrics opens them (its page without JavaScript); one without is plain text.
+    expect(songs).toMatch(/<a class="c-song-list__lyrics-link" href="\/music\/songs\/jimmy-jimmy" data-song="\d+">Jimmy Jimmy<span class="c-song-list__mark" aria-hidden="true"> ♫<\/span><span class="bc-visually-hidden"> \(lyrics\)<\/span><\/a>/);
+    expect(songs).toContain('<span class="c-song-list__title c-song-list__title--no-lyrics">Julie Ocean</span>');
+
+    const song = await visit(site, "/music/songs/jimmy-jimmy");
+    expect(song).toContain('<p class="c-hero-banner__heading">Music</p>');
+    expect(song).toMatch(/<header class="c-song-header c-song-header--writers-first"><p class="c-song-header__writers">Written by O&#x27;Neill<\/p><h1>Jimmy Jimmy<\/h1><\/header>/);
+    expect(song).toContain('<h2>Lyrics</h2>');
+    expect(song).toContain('<a class="c-breadcrumbs__link" href="/music/songs">Songs &amp; Lyrics</a>');
+    expect(song).toContain('<p class="c-back-link"><a href="/music/songs">');
+    // Every Song has a page, lyrics or not.
+    expect(await visit(site, "/music/songs/julie-ocean")).toContain("<h1>Julie Ocean</h1>");
   });
 
   it("makes the News page (#89): the newest posts in columns on its first page, the rest in rows, each post at its old address", async () => {
