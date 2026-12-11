@@ -508,13 +508,44 @@ const callToActionSchema = z.object({
   text: z.string().trim().max(1000),
   label: z.string().trim().max(60),
   link: optionalLink,
+  secondLabel: z.string().trim().max(60).default(""),
+  secondLink: optionalLink.default(""),
+  signedInText: z.string().trim().max(1000).default(""),
+  signedInLabel: z.string().trim().max(60).default(""),
+  signedInLink: optionalLink.default(""),
   frame: z.enum(["none", "box"]),
 });
 type CallToActionProps = z.infer<typeof callToActionSchema>;
+/** Whether a Fan of the Artist is signed in, for what signed-in Fans see instead. */
+type CallToActionData = { signedIn: boolean };
 
-/** A heading, a few words and one button, such as Join the club: Sign up. Shows nothing without a heading or a button. */
-export function CallToAction({ heading, text, label, link, frame }: CallToActionProps) {
+export const CTA_DEFAULTS: CallToActionProps = {
+  heading: "",
+  text: "",
+  label: "",
+  link: "",
+  secondLabel: "",
+  secondLink: "",
+  signedInText: "",
+  signedInLabel: "",
+  signedInLink: "",
+  frame: "box",
+};
+
+/**
+ * A heading, a few words, one button and an optional second link, such as
+ * Join the club: Sign up, or Members: log in. A signed-in Fan of the Artist
+ * sees the signed-in words and button instead, when they are set. Shows
+ * nothing without a heading or a button.
+ */
+export function CallToAction(props: CallToActionProps & { data?: CallToActionData }) {
+  const { heading, frame } = props;
+  const fanVersion = props.data?.signedIn && (props.signedInText || props.signedInLabel);
+  const text = fanVersion ? props.signedInText : props.text;
+  const label = fanVersion ? props.signedInLabel : props.label;
+  const link = fanVersion ? props.signedInLink : props.link;
   const target = label && link ? linkTarget(link) : null;
+  const second = !fanVersion && props.secondLabel && props.secondLink ? linkTarget(props.secondLink) : null;
   if (!heading && !target) return null;
   const lines = text ? text.split("\n") : [];
   return (
@@ -536,6 +567,11 @@ export function CallToAction({ heading, text, label, link, frame }: CallToAction
             <a href={target.href} className="bc-button c-call-to-action__button">
               {label}
             </a>
+            {second ? (
+              <a href={second.href} className="c-call-to-action__second">
+                {props.secondLabel}
+              </a>
+            ) : null}
           </p>
         ) : null}
       </div>
@@ -543,17 +579,22 @@ export function CallToAction({ heading, text, label, link, frame }: CallToAction
   );
 }
 
-export const callToActionComponent = defineComponent<CallToActionProps>({
+export const callToActionComponent = defineComponent<CallToActionProps, CallToActionData>({
   type: "call-to-action",
   name: "Call to action",
-  description: "A heading, a few words and one button, such as Join the fan club: Sign up.",
+  description: "A heading, a few words and one button, such as Join the fan club: Sign up; signed-in Fans can see something else.",
   schema: callToActionSchema,
-  defaults: { heading: "", text: "", label: "", link: "", frame: "box" },
+  defaults: CTA_DEFAULTS,
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Such as Join the fan club." },
     { name: "text", label: "Words", kind: "textarea", hint: "Optional: a line or two under the heading." },
     { name: "label", label: "Button label", kind: "text", hint: "Say what it does, such as Sign up." },
     { name: "link", label: "Button address", kind: "text", hint: linkHint },
+    { name: "secondLabel", label: "Second link", kind: "text", hint: "Optional: a plain link beside the button, such as Members: log in." },
+    { name: "secondLink", label: "Second link address", kind: "text", hint: linkHint },
+    { name: "signedInText", label: "Words for signed-in Fans", kind: "textarea", hint: "Optional: what a signed-in member of the Artist's Fan club sees instead." },
+    { name: "signedInLabel", label: "Button label for signed-in Fans", kind: "text", hint: "Optional, such as Your membership." },
+    { name: "signedInLink", label: "Button address for signed-in Fans", kind: "text", hint: linkHint },
     {
       name: "frame",
       label: "Look",
@@ -564,6 +605,7 @@ export const callToActionComponent = defineComponent<CallToActionProps>({
       ],
     },
   ],
+  load: async (_, context) => ({ signedIn: !!context.fan }),
   classNames: [
     { selector: ".c-call-to-action", description: "Call to action: the whole block" },
     { selector: ".c-call-to-action--box, .c-call-to-action--none", description: "Call to action: in a box or plain" },
@@ -572,6 +614,7 @@ export const callToActionComponent = defineComponent<CallToActionProps>({
     { selector: ".c-call-to-action__text", description: "Call to action: its words" },
     { selector: ".c-call-to-action__action", description: "Call to action: the paragraph holding the button" },
     { selector: ".c-call-to-action__button", description: "Call to action: the button" },
+    { selector: ".c-call-to-action__second", description: "Call to action: the second link, beside the button" },
   ],
   css: `.c-call-to-action {
   max-width: var(--bc-content-width);
@@ -593,6 +636,12 @@ export const callToActionComponent = defineComponent<CallToActionProps>({
 }
 .c-call-to-action__action {
   margin-block: var(--bc-space-3) 0;
+}
+.c-call-to-action__action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bc-space-2) var(--bc-space-3);
 }
 .c-call-to-action__button {
   min-height: 44px;

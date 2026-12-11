@@ -103,8 +103,12 @@ describe("building the Undertones Site's design", () => {
       "Page /music/songs",
       "Page /photos",
       "Page /videos",
+      "Page /rocking-humdingers-club",
+      "Page /rocking-humdingers-club/join",
+      "Page /rocking-humdingers-club/account",
       "Detail layout /news/{slug}",
       "Detail layout /tour-dates/reviews/{slug}",
+      "Detail layout /rocking-humdingers-club/{slug}",
       "Detail layout /music/{slug}",
       "Detail layout /music/songs/{slug}",
       "Detail layout /photos/{slug}",
@@ -344,6 +348,41 @@ describe("building the Undertones Site's design", () => {
     expect(promos).toContain('<time dateTime="1978-10-01">1 October 1978</time>');
     expect(promos).toContain('<p class="c-video-gallery__description">About Teenage Kicks</p>');
     expect(promos).toContain('<p class="c-back-link"><a href="/videos">');
+  });
+
+  it("makes the Rocking Humdingers Club pages (#92): join and account buttons, the club's articles, each at its old address, and the old account addresses", async () => {
+    const { owner, site, storage } = await givenUndertones();
+    await buildUndertonesSite(db, owner, site.id, { storage });
+    for (const [title, tags, day] of [["Club news", "club", 2], ["Band news", "", 3]] as const) {
+      const post = await createNewsPost(db, owner, site.artistId, { title });
+      await saveNewsDraft(db, owner, site.artistId, post.id, { title, slug: "", summary: "", body: "Words", coverImage: "", tags, author: "Billy" });
+      await publishNewsPost(db, owner, site.artistId, post.id, { goLiveAt: new Date(Date.UTC(2026, 10, day, 12)), now });
+    }
+
+    const club = await visit(site, "/rocking-humdingers-club");
+    expect(club).toContain('<h1 class="c-hero-banner__heading">Rocking Humdingers Club</h1>');
+    expect(club).toContain('<a href="/rocking-humdingers-club/join" class="bc-button c-call-to-action__button">Join the club — it&#x27;s free</a><a href="/rocking-humdingers-club/join" class="c-call-to-action__second">Members: log in</a>');
+    expect(club).toContain('<h2 class="c-news-list__heading">Club member articles</h2>');
+    expect(club).toContain('href="/rocking-humdingers-club/club-news"');
+    expect(club).not.toContain("Band news");
+
+    const article = await visit(site, "/rocking-humdingers-club/club-news");
+    expect(article).toContain('<p class="c-hero-banner__heading">Rocking Humdingers Club</p>');
+    expect(article).toContain('<a class="c-breadcrumbs__link" href="/rocking-humdingers-club">Rocking Humdingers Club</a>');
+    expect(article).toContain('<p class="c-back-link"><a href="/rocking-humdingers-club">');
+
+    const join = await visit(site, "/rocking-humdingers-club/join");
+    expect(join).toContain('<h1 class="c-hero-banner__heading">Rocking Humdingers Club</h1>');
+    expect(join).toContain('<form class="c-fan-club__form" noValidate="" action="/_fans/sign-in" method="post">');
+    const account = await visit(site, "/rocking-humdingers-club/account");
+    expect(account).toContain('<a href="/rocking-humdingers-club/join">Sign in or join the fan club</a>');
+
+    const sentTo = async (address: string) => {
+      const resolved = await resolveSitePath(db, site, address.split("/").filter(Boolean), now);
+      return "redirect" in resolved ? resolved.redirect : "refused" in resolved ? 404 : 200;
+    };
+    for (const old of ["login", "forgot-password", "reset-password", "verify"]) expect(await sentTo(`/rocking-humdingers-club/${old}`)).toBe("/rocking-humdingers-club/join");
+    expect(await sentTo("/rocking-humdingers-club/account/presales")).toBe("/rocking-humdingers-club/account");
   });
 
   it("makes the News page (#89): the newest posts in columns on its first page, the rest in rows, each post at its old address", async () => {
