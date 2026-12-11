@@ -1,4 +1,5 @@
-import type { DetailItem } from "../components/definition";
+import type { DetailItem, TaggedDetailPattern } from "../components/definition";
+import { detailPatternFor } from "../components/detail-links";
 import { splitPagedPath } from "../components/paging";
 import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
 import { gigName } from "../content/gig-names";
@@ -22,7 +23,7 @@ export const PREVIEW_PREFIX = "_preview";
 type Site = { id: string; artistId: string };
 
 /** A Content item found at an address, as its Detail layout shows it. */
-type FoundItem = { detail: DetailItem; id: string; title: string; description: string | null };
+type FoundItem = { detail: DetailItem; id: string; title: string; description: string | null; tags: string[] };
 
 /**
  * How each Content type's items are found for its Detail layout: the live
@@ -31,21 +32,22 @@ type FoundItem = { detail: DetailItem; id: string; title: string; description: s
  */
 const DETAIL_ITEMS: Record<ContentType, {
   find: (db: Db, artistId: string, match: PatternMatch, now: Date) => Promise<FoundItem | null>;
-  sample: (db: Db, artistId: string, now: Date) => Promise<DetailItem>;
+  /** `tag` is a tagged layout's tag; `leaveOut` the tags whose posts the main layout never shows. */
+  sample: (db: Db, artistId: string, now: Date, tag: string | null, leaveOut: string[]) => Promise<DetailItem>;
 }> = {
   news: {
     async find(db, artistId, match, now) {
       const post = await liveNewsPost(db, artistId, match.slug, now);
       if (!post || !matchFitsDate(match, post.publishedAt)) return null;
-      return { detail: { type: "news", post }, id: post.id, title: post.title, description: post.summary || null };
+      return { detail: { type: "news", post }, id: post.id, title: post.title, description: post.summary || null, tags: post.tags };
     },
-    sample: async (db, artistId, now) => ({ type: "news", post: await sampleNewsPost(db, artistId, now) }),
+    sample: async (db, artistId, now, tag, leaveOut) => ({ type: "news", post: await sampleNewsPost(db, artistId, now, tag ? { tag } : { leaveOut }) }),
   },
   gig: {
     async find(db, artistId, match) {
       const gig = await liveGig(db, artistId, match.slug);
       if (!gig || !matchFitsDate(match, middayOf(gig.date))) return null;
-      return { detail: { type: "gig", gig }, id: gig.id, title: `${gigName(gig)}, ${formatSiteDay(gig.date)}`, description: null };
+      return { detail: { type: "gig", gig }, id: gig.id, title: `${gigName(gig)}, ${formatSiteDay(gig.date)}`, description: null, tags: [] };
     },
     sample: async (db, artistId, now) => ({ type: "gig", gig: await sampleGig(db, artistId, isoSiteDate(now)) }),
   },
@@ -54,7 +56,7 @@ const DETAIL_ITEMS: Record<ContentType, {
       const release = await liveRelease(db, artistId, match.slug);
       if (!release || !matchFitsDate(match, middayOf(release.releaseDate))) return null;
       const description = `${RELEASE_TYPE_LABELS[release.type]}, ${formatSiteDay(release.releaseDate)}`;
-      return { detail: { type: "release", release }, id: release.id, title: release.title, description };
+      return { detail: { type: "release", release }, id: release.id, title: release.title, description, tags: [] };
     },
     sample: async (db, artistId, now) => ({ type: "release", release: await sampleRelease(db, artistId, isoSiteDate(now)) }),
   },
@@ -62,7 +64,7 @@ const DETAIL_ITEMS: Record<ContentType, {
     async find(db, artistId, match) {
       const gallery = await liveGallery(db, artistId, { slug: match.slug });
       if (!gallery || !matchFitsDate(match, middayOf(gallery.date))) return null;
-      return { detail: { type: "photo-gallery", gallery }, id: gallery.id, title: gallery.title, description: null };
+      return { detail: { type: "photo-gallery", gallery }, id: gallery.id, title: gallery.title, description: null, tags: [] };
     },
     sample: async (db, artistId, now) => ({ type: "photo-gallery", gallery: await sampleGallery(db, artistId, isoSiteDate(now)) }),
   },
@@ -70,7 +72,7 @@ const DETAIL_ITEMS: Record<ContentType, {
     async find(db, artistId, match) {
       const gallery = await liveVideoGallery(db, artistId, { slug: match.slug });
       if (!gallery || !matchFitsDate(match, middayOf(gallery.date))) return null;
-      return { detail: { type: "video-gallery", gallery }, id: gallery.id, title: gallery.title, description: gallery.description || null };
+      return { detail: { type: "video-gallery", gallery }, id: gallery.id, title: gallery.title, description: gallery.description || null, tags: [] };
     },
     sample: async (db, artistId, now) => ({ type: "video-gallery", gallery: await sampleVideoGallery(db, artistId, isoSiteDate(now)) }),
   },
@@ -85,6 +87,7 @@ export type ResolvedPath = {
   pageNumber: number;
   detail: DetailItem | null;
   detailPatterns: Partial<Record<ContentType, string>>;
+  taggedDetailPatterns: TaggedDetailPattern[];
   /** For the log: which Page, or which Draft by preview link. */
   served:
     | { kind: "page" }
@@ -106,7 +109,9 @@ export type PathRefusal = { refused: "not-found" } | { refused: "preview"; reaso
  */
 export async function resolveSitePath(db: Db, site: Site, segments: string[], now: Date): Promise<ResolvedPath | PathRefusal> {
   const [layouts, frame] = await Promise.all([loadDetailLayouts(db, site.id), loadPublishedFrame(db, site.id)]);
-  const detailPatterns = Object.fromEntries(layouts.map((l) => [l.detailOf, l.pattern])) as ResolvedPath["detailPatterns"];
+  const detailPatterns = Object.fromEntries(layouts.filter((l) => !l.detailTag).map((l) => [l.detailOf, l.pattern])) as ResolvedPath["detailPatterns"];
+  const taggedDetailPatterns = layouts.flatMap((l) => (l.detailTag ? [{ contentType: l.detailOf, tag: l.detailTag, pattern: l.pattern }] : []));
+  const routes = { detailPatterns, taggedDetailPatterns };
 
   if (segments[0] === PREVIEW_PREFIX) {
     const token = segments[1] ?? "";
@@ -114,7 +119,13 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
     if (segments.length !== 2 && !paged) return { refused: "preview", reason: "unknown" };
     const preview = await loadPreviewByToken(db, site.id, token, { now });
     if ("refused" in preview) return { refused: "preview", reason: preview.refused };
-    const sample = preview.detailOf ? await DETAIL_ITEMS[preview.detailOf].sample(db, site.artistId, now) : null;
+    const sample = preview.detailOf ? await DETAIL_ITEMS[preview.detailOf].sample(
+          db,
+          site.artistId,
+          now,
+          preview.detailTag,
+          taggedDetailPatterns.filter((t) => t.contentType === preview.detailOf).map((t) => t.tag),
+        ) : null;
     const page = preview.isFrame
       ? withSiteFrame(preview.page, (await loadPublishedPage(db, site.id, "/")) ?? { title: preview.page.title, components: [] })
       : withSiteFrame(frame, preview.page);
@@ -124,25 +135,26 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
       basePath: `/${PREVIEW_PREFIX}/${token}`,
       pageNumber: paged?.pageNumber ?? 1,
       detail: sample,
-      detailPatterns,
+      ...routes,
       served: { kind: "preview", pageId: preview.pageId },
     };
   }
 
   const path = "/" + segments.join("/");
   const exact = await loadPublishedPage(db, site.id, path);
-  if (exact) return { page: withSiteFrame(frame, exact), isPreview: false, basePath: path, pageNumber: 1, detail: null, detailPatterns, served: { kind: "page" } };
+  if (exact) return { page: withSiteFrame(frame, exact), isPreview: false, basePath: path, pageNumber: 1, detail: null, ...routes, served: { kind: "page" } };
 
   const paged = splitPagedPath(path);
   const base = paged && (await loadPublishedPage(db, site.id, paged.basePath));
   if (paged && base) {
-    return { page: withSiteFrame(frame, base), isPreview: false, basePath: paged.basePath, pageNumber: paged.pageNumber, detail: null, detailPatterns, served: { kind: "page" } };
+    return { page: withSiteFrame(frame, base), isPreview: false, basePath: paged.basePath, pageNumber: paged.pageNumber, detail: null, ...routes, served: { kind: "page" } };
   }
 
   for (const layout of layouts) {
     const match = matchUrlPattern(layout.pattern, path);
     const found = match && (await DETAIL_ITEMS[layout.detailOf].find(db, site.artistId, match, now));
-    if (!found) continue;
+    // Each item shows at one address only: the layout its tags choose (src/components/detail-links.ts).
+    if (!found || detailPatternFor(routes, layout.detailOf, found.tags) !== layout.pattern) continue;
     return {
       page: withSiteFrame(frame, {
         title: found.title,
@@ -154,7 +166,7 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
       basePath: path,
       pageNumber: 1,
       detail: found.detail,
-      detailPatterns,
+      ...routes,
       served: { kind: "detail", contentType: layout.detailOf, itemId: found.id },
     };
   }
@@ -167,7 +179,7 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
       basePath: path,
       pageNumber: 1,
       detail: null,
-      detailPatterns,
+      ...routes,
       served: { kind: "legal", document },
     };
   }

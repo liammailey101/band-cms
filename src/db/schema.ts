@@ -166,6 +166,12 @@ export const pages = pgTable(
     path: text("path").notNull(),
     /** Set when this Page is the Site's Detail layout for that Content type; never served at `path` itself. */
     detailOf: contentType("detail_of"),
+    /**
+     * For a News post Detail layout only: the tag of the posts it shows (a
+     * section of the Site, such as live reviews), always lower case. Null for
+     * the type's main Detail layout, which shows the posts no tagged layout takes.
+     */
+    detailTag: text("detail_tag"),
     title: text("title").notNull(),
     /** Search-engine title and description of the live Page; the title falls back to `title`. */
     seoTitle: text("seo_title"),
@@ -188,8 +194,10 @@ export const pages = pgTable(
   (t) => [
     uniqueIndex("pages_site_path_unique").on(t.siteId, t.path),
     uniqueIndex("pages_site_frame_unique").on(t.siteId).where(sql`${t.isFrame}`),
-    // One Detail layout per Content type per Site.
-    uniqueIndex("pages_site_detail_unique").on(t.siteId, t.detailOf).where(sql`${t.detailOf} is not null`),
+    // One Detail layout per Content type (and tag) per Site.
+    uniqueIndex("pages_site_detail_unique")
+      .on(t.siteId, t.detailOf, sql`coalesce(${t.detailTag}, '')`)
+      .where(sql`${t.detailOf} is not null`),
   ],
 );
 

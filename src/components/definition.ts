@@ -37,6 +37,9 @@ export type DetailItem = { type: "news"; post: SiteNewsPost } | { type: "gig"; g
 /** A Fan signed in to the Artist's Fan club, as Components see them. */
 export type SignedInFan = { id: string; email: string; memberNumber: number; joinedAt: Date };
 
+/** A Detail layout for the items of one tag, and the URL pattern it shows them at. */
+export type TaggedDetailPattern = { contentType: ContentType; tag: string; pattern: string };
+
 /**
  * What a Component's `load` gets to fetch its data: the Site being shown and
  * which part of it was asked for. Everything it reads must belong to
@@ -61,6 +64,8 @@ export type ComponentContext = {
   detail: DetailItem | null;
   /** Where this Site shows each Content type's items: the URL pattern of its Detail layout, if it has one. */
   detailPatterns: Partial<Record<ContentType, string>>;
+  /** Detail layouts of one tag (such as live reviews), by tag: posts with that tag show at its pattern instead. */
+  taggedDetailPatterns?: TaggedDetailPattern[];
   /** The Fan signed in to this Artist's Fan club on this Site, if any (never set in previews). */
   fan?: SignedInFan | null;
   /**

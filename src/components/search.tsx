@@ -5,6 +5,7 @@ import { excerptParts, MAX_SEARCH_LENGTH, searchArtistContent, searchArtistProfi
 import { fillUrlPattern } from "../content/url-pattern";
 import type { ContentType } from "../db/schema";
 import { defineComponent } from "./definition";
+import { detailPatternFor } from "./detail-links";
 import { pageWindow, Pager, type PagedData } from "./paging";
 import { linkTarget } from "./site-links";
 
@@ -161,17 +162,26 @@ export const siteSearchComponent = defineComponent<SearchProps, SearchData>({
   async load({ pageSize, aboutPage }, context) {
     const query = queryOf(context.query);
     const size = Number(pageSize);
-    const types = (Object.keys(context.detailPatterns) as ContentType[]).filter((type) => context.detailPatterns[type]);
+    // Content with a Detail layout on this Site: a main one, or one for a tag.
+    const types = [
+      ...new Set([
+        ...(Object.keys(context.detailPatterns) as ContentType[]).filter((type) => context.detailPatterns[type]),
+        ...(context.taggedDetailPatterns ?? []).map((t) => t.contentType),
+      ]),
+    ];
     const offset = (context.pageNumber - 1) * size;
     const [found, artist] = await Promise.all([
       searchArtistContent(context.db, context.artistId, query, { types, now: context.now, limit: size, offset }),
       aboutPage && context.pageNumber === 1 ? searchArtistProfile(context.db, context.artistId, query) : null,
     ]);
-    const results: SearchResult[] = found.hits.map((hit) => {
+    const results: SearchResult[] = found.hits.flatMap((hit) => {
       const day = hit.date instanceof Date ? isoSiteDate(hit.date) : hit.date;
+      const pattern = detailPatternFor(context, hit.type, hit.tags);
+      // A post with none of the tags that have layouts, on a Site with no main layout, has no address here.
+      if (!pattern) return [];
       return {
         title: hit.title,
-        href: fillUrlPattern(context.detailPatterns[hit.type]!, { slug: hit.slug, date: hit.date instanceof Date ? hit.date : middayOf(hit.date) }),
+        href: fillUrlPattern(pattern, { slug: hit.slug, date: hit.date instanceof Date ? hit.date : middayOf(hit.date) }),
         kind: TYPE_LABELS[hit.type],
         date: day,
         dateLabel: formatSiteDay(day),

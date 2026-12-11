@@ -102,7 +102,9 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "alt-text-in-use": "This image is used on a Page or in Content (such as a News post, gallery, the Artist profile or a Line-up member), so it needs alt text. Describe it, or mark it decorative.",
   "pattern-invalid":
     "A URL pattern needs {slug} once, and may use {year} and {month} (with the year); other parts are lower-case letters, numbers and hyphens, such as news/{slug}.",
-  "detail-layout-exists": "This Site already has a Detail layout for that kind of Content.",
+  "detail-layout-exists": "This Site already has that Detail layout.",
+  "detail-tag-not-allowed": "Only News post layouts can be for one tag.",
+  "detail-tag-invalid": "Write one tag, up to 40 characters, such as live reviews.",
   "news-not-found": "That News post is not in this Artist's news.",
   "slug-invalid": "A URL name can use only lower-case letters, numbers and hyphens, and must be 80 characters or fewer.",
   "slug-taken": "Another item of this kind for this Artist already uses that URL name.",

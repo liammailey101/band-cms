@@ -14,7 +14,7 @@ import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-erro
 import { CONTENT_TYPES } from "@/admin/content-types";
 import { getDb } from "@/db/client";
 import { contentType } from "@/db/schema";
-import { listSitePages, siteForDesign } from "@/page-builder/page-builder";
+import { listSitePages, TAGGED_DETAIL_TYPES, siteForDesign } from "@/page-builder/page-builder";
 import { platformDomain } from "@/routing/platform-domain";
 
 type Props = {
@@ -36,7 +36,11 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
   const all = await listSitePages(db, staff, siteId);
   const pages = all.filter((page) => !page.detailOf && !page.isFrame);
   const frame = all.find((page) => page.isFrame);
-  const layouts = contentType.enumValues.map((type) => ({ type, page: all.find((page) => page.detailOf === type) }));
+  const layouts = contentType.enumValues.map((type) => ({
+    type,
+    page: all.find((page) => page.detailOf === type && !page.detailTag),
+    tagged: all.filter((page) => page.detailOf === type && page.detailTag),
+  }));
   const address = siteAddress(adminOrigin(await headers()), site.subdomain, platformDomain());
 
   return (
@@ -93,8 +97,8 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
           One Page design shows every item of a kind of Content, filled with that item, at the address its URL pattern gives.
         </p>
         <ul className="grid gap-3">
-          {layouts.map(({ type, page }) => (
-            <li key={type}>
+          {layouts.map(({ type, page, tagged }) => (
+            <li key={type} className="grid gap-2">
               {page ? (
                 <p className="flex flex-wrap items-center gap-2">
                   <Link href={adminPath(slug, `/pages/${page.id}`)} className="font-medium underline underline-offset-4">
@@ -111,6 +115,32 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
                   </Button>
                 </form>
               )}
+              {tagged.map((layout) => (
+                <p key={layout.id} className="flex flex-wrap items-center gap-2 pl-4">
+                  <Link href={adminPath(slug, `/pages/${layout.id}`)} className="font-medium underline underline-offset-4">
+                    {`${CONTENT_TYPES[type].layout}: ${layout.detailTag}`}
+                  </Link>
+                  <span className="text-sm">{layout.path}</span>
+                  <PageStatusBadge status={layout.status} />
+                </p>
+              ))}
+              {TAGGED_DETAIL_TYPES.includes(type) ? (
+                <form method="post" action={adminPath(slug, `/sites/${site.id}/detail-layouts`)} className="grid gap-2 pl-4">
+                  <input type="hidden" name="contentType" value={type} />
+                  <Field
+                    id={`layout-tag-${type}`}
+                    label={`A layout for ${CONTENT_TYPES[type].items} with one tag`}
+                    name="tag"
+                    required
+                    maxLength={40}
+                    hint="Posts with that tag get their own address and design, such as live reviews under Tour dates. They show there instead of the main layout."
+                    error={errorOn("tag")}
+                  />
+                  <Button type="submit" variant="secondary" className="justify-self-start">
+                    Create the tag layout
+                  </Button>
+                </form>
+              ) : null}
             </li>
           ))}
         </ul>

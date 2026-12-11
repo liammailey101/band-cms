@@ -6,7 +6,8 @@ import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
 import { resolveMedia, type ResolvedMedia } from "./media";
-import { tagFilterField, tagFilterSchema } from "./list-filter";
+import { leaveOutTagsField, leaveOutTagsSchema, leftOutTags, tagFilterField, tagFilterSchema } from "./list-filter";
+import { detailPatternFor } from "./detail-links";
 import { Pager, pageWindow, type PagedData } from "./paging";
 import { RichTextBlocks } from "./rich-text";
 
@@ -28,9 +29,12 @@ export type ListedPost = {
 };
 
 
+function linkTo(pattern: string | undefined, post: SiteNewsPost) {
+  return pattern ? fillUrlPattern(pattern, { slug: post.slug, date: post.publishedAt }) : null;
+}
+
 /** Posts ready to list: each with its address on this Site and its cover image, if it has them. */
 async function listed(posts: SiteNewsPost[], context: ComponentContext): Promise<ListedPost[]> {
-  const pattern = context.detailPatterns.news;
   const covers = await loadArtistMedia(
     context.db,
     context.artistId,
@@ -44,7 +48,7 @@ async function listed(posts: SiteNewsPost[], context: ComponentContext): Promise
       summary: post.summary,
       publishedAt: post.publishedAt,
       tags: post.tags,
-      href: pattern ? fillUrlPattern(pattern, { slug: post.slug, date: post.publishedAt }) : null,
+      href: linkTo(detailPatternFor(context, "news", post.tags), post),
       cover: cover?.kind === "image" ? resolveMedia(cover) : null,
     };
   });
@@ -100,6 +104,7 @@ const newsListSchema = z.object({
   heading: z.string().trim().max(200),
   pageSize: z.number().int().min(1).max(50),
   tag: tagFilterSchema,
+  leaveOut: leaveOutTagsSchema,
   layout: z.enum(["list", "cards", "headlines"]),
 });
 type NewsListProps = z.infer<typeof newsListSchema>;
@@ -142,16 +147,17 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
   name: "Paged news list",
   description: "The Artist's News posts, newest first, a page at a time.",
   schema: newsListSchema,
-  defaults: { heading: "", pageSize: 10, tag: "", layout: "list" },
+  defaults: { heading: "", pageSize: 10, tag: "", leaveOut: "", layout: "list" },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional, such as News." },
     { name: "pageSize", label: "Posts per page", kind: "number", hint: "From 1 to 50." },
     tagFilterField("posts"),
+    leaveOutTagsField("posts"),
     { name: "layout", label: "Layout", kind: "select", options: [...LIST_LAYOUTS] },
   ],
-  async load({ pageSize, tag }, context) {
+  async load({ pageSize, tag, leaveOut }, context) {
     const { offset, limit } = pageWindow(0, pageSize, context.pageNumber);
-    const { posts, total } = await liveNews(context.db, context.artistId, { now: context.now, tag: tag || undefined, limit, offset });
+    const { posts, total } = await liveNews(context.db, context.artistId, { now: context.now, tag: tag || undefined, leaveOut: leftOutTags(leaveOut), limit, offset });
     const { pageCount } = pageWindow(total, pageSize, context.pageNumber);
     return { posts: await listed(posts, context), paging: { pageNumber: context.pageNumber, pageCount }, basePath: context.basePath };
   },
@@ -216,6 +222,7 @@ const newsLatestSchema = z.object({
   heading: z.string().trim().max(200),
   count: z.number().int().min(1).max(12),
   tag: tagFilterSchema,
+  leaveOut: leaveOutTagsSchema,
   moreLink,
   moreLabel: z.string().trim().max(60),
 });
@@ -249,16 +256,17 @@ export const newsLatestComponent = defineComponent<NewsLatestProps, NewsLatestDa
   name: "Latest news strip",
   description: "The newest few News posts, with a link to all the news.",
   schema: newsLatestSchema,
-  defaults: { heading: "Latest news", count: 3, tag: "", moreLink: "", moreLabel: "All news" },
+  defaults: { heading: "Latest news", count: 3, tag: "", leaveOut: "", moreLink: "", moreLabel: "All news" },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
     { name: "count", label: "How many posts", kind: "number", hint: "From 1 to 12." },
     tagFilterField("posts"),
+    leaveOutTagsField("posts"),
     { name: "moreLink", label: "Link to all news", kind: "text", hint: "Optional: the news Page's address, such as /news." },
     { name: "moreLabel", label: "Link text", kind: "text", hint: "Such as All news." },
   ],
-  async load({ count, tag }, context) {
-    const { posts } = await liveNews(context.db, context.artistId, { now: context.now, tag: tag || undefined, limit: count });
+  async load({ count, tag, leaveOut }, context) {
+    const { posts } = await liveNews(context.db, context.artistId, { now: context.now, tag: tag || undefined, leaveOut: leftOutTags(leaveOut), limit: count });
     return { posts: await listed(posts, context) };
   },
   classNames: [

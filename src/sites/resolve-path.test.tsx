@@ -14,6 +14,7 @@ import {
   createPage,
   createPreviewLink,
   editablePage,
+  listSitePages,
   publishPage,
   updateComponent,
   updatePageSettings,
@@ -66,8 +67,8 @@ async function visit(site: { id: string; artistId: string }, address: string) {
   return { status: 200 as const, resolved, html: renderToStaticMarkup(<PageView page={resolved.page} data={data} />) };
 }
 
-function pick({ basePath, pageNumber, detail, detailPatterns }: ResolvedPath) {
-  return { basePath, pageNumber, detail, detailPatterns };
+function pick({ basePath, pageNumber, detail, detailPatterns, taggedDetailPatterns }: ResolvedPath) {
+  return { basePath, pageNumber, detail, detailPatterns, taggedDetailPatterns };
 }
 
 const day = (n: number) => new Date(now.getTime() - n * 24 * 3600_000);
@@ -171,6 +172,59 @@ describe("news on Sites", () => {
 
     await publishPost(owner, artist.id, "Album out now", day(1));
     expect((await visit(main, `/_preview/${token}`)).html).toContain("<h1>Album out now</h1>");
+  });
+
+  it("shows the posts of a tag through that tag's own Detail layout, each post at one address only", async () => {
+    const { owner, artist, main } = await givenArtistWithTwoSites();
+    await publishPost(owner, artist.id, "Album out now", day(1));
+    await publishPost(owner, artist.id, "Derry review", day(2), "Live  Review");
+    await publishPost(owner, artist.id, "Club night", day(3), "club");
+    await publishPage(db, owner, (await createDetailLayout(db, owner, main.id, "news")).id);
+    const reviews = await createDetailLayout(db, owner, main.id, "news", { tag: " Live   Review " });
+    expect((await editablePage(db, owner, reviews.id)).draft.path).toBe("/news/live-review/{slug}");
+    await updatePageSettings(db, owner, reviews.id, { title: "Review", slug: "tour-dates/reviews/{slug}", seoTitle: "", seoDescription: "" });
+    await publishPage(db, owner, reviews.id);
+    const club = await createDetailLayout(db, owner, main.id, "news", { tag: "club" });
+    await updatePageSettings(db, owner, club.id, { title: "Club post", slug: "rocking-humdingers-club/{slug}", seoTitle: "", seoDescription: "" });
+    await publishPage(db, owner, club.id);
+
+    expect((await visit(main, "/tour-dates/reviews/derry-review")).html).toContain("<h1>Derry review</h1>");
+    expect((await visit(main, "/rocking-humdingers-club/club-night")).html).toContain("<h1>Club night</h1>");
+    expect((await visit(main, "/news/album-out-now")).html).toContain("<h1>Album out now</h1>");
+    // Never at the main layout's address too, nor another tag's.
+    expect((await visit(main, "/news/derry-review")).status).toBe(404);
+    expect((await visit(main, "/tour-dates/reviews/club-night")).status).toBe(404);
+    expect((await visit(main, "/tour-dates/reviews/album-out-now")).status).toBe(404);
+
+    // Lists link each post to its own address, and can leave a section's posts out.
+    await givenNewsPage(owner, main.id, { leaveOut: "Live Review, club" });
+    const news = (await visit(main, "/news")).html!;
+    expect(news).toContain('href="/news/album-out-now"');
+    expect(news).not.toContain("Derry review");
+    expect(news).not.toContain("Club night");
+    const all = await createPage(db, owner, main.id, { title: "Everything", slug: "everything" });
+    await addComponent(db, owner, all.id, "news-latest");
+    await publishPage(db, owner, all.id);
+    const everything = (await visit(main, "/everything")).html!;
+    expect(everything).toContain('href="/tour-dates/reviews/derry-review"');
+    expect(everything).toContain('href="/rocking-humdingers-club/club-night"');
+
+    // Previews show a post the layout would show: one with its tag, or for the main layout one with none of those tags.
+    const token = await createPreviewLink(db, owner, club.id, { now: day(1) });
+    expect((await visit(main, `/_preview/${token}`)).html).toContain("<h1>Club night</h1>");
+    await publishPost(owner, artist.id, "Newest review", now, "live review");
+    const mainLayout = (await listSitePages(db, owner, main.id)).find((p) => p.detailOf === "news" && !p.detailTag)!;
+    expect((await visit(main, `/_preview/${await createPreviewLink(db, owner, mainLayout.id, { now: day(1) })}`)).html).toContain("<h1>Album out now</h1>");
+  });
+
+  it("gives a tag one Detail layout, and only News posts tagged layouts", async () => {
+    const { owner, main } = await givenArtistWithTwoSites();
+    await createDetailLayout(db, owner, main.id, "news", { tag: "club" });
+    await expect(createDetailLayout(db, owner, main.id, "news", { tag: "Club" })).rejects.toMatchObject({ code: "detail-layout-exists" });
+    await expect(createDetailLayout(db, owner, main.id, "news", { tag: "a, b" })).rejects.toMatchObject({ code: "detail-tag-invalid", field: "tag" });
+    await expect(createDetailLayout(db, owner, main.id, "gig", { tag: "club" })).rejects.toMatchObject({ code: "detail-tag-not-allowed" });
+    // The main layout is still free to make.
+    await createDetailLayout(db, owner, main.id, "news");
   });
 
   it("allows one Detail layout per Content type per Site, and its item Components only there", async () => {

@@ -326,7 +326,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
           </>
         }
       >
-        {page.detailOf ? <span className="mr-2">{`Detail layout for ${CONTENT_TYPES[page.detailOf].items}, shown at`}</span> : null}
+        {page.detailOf ? <span className="mr-2">{`Detail layout for ${CONTENT_TYPES[page.detailOf].items}${page.detailTag ? ` tagged “${page.detailTag}”` : ""}, shown at`}</span> : null}
         <span className="mr-2">{draft.path}</span>
         <PageStatusBadge status={status} />
         {page.detailOf ? (

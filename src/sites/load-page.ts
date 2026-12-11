@@ -38,13 +38,14 @@ export async function loadPublishedPage(db: Db, siteId: string, path: string): P
   return { title: page.title, seoTitle: page.seoTitle, seoDescription: page.seoDescription, components: await loadComponents(db, page.id) };
 }
 
-/** The Site's published Detail layouts: which Content type each shows and its URL pattern. */
+/** The Site's published Detail layouts: which Content type (and tag) each shows and its URL pattern; tagged ones first, by tag. */
 export async function loadDetailLayouts(db: Db, siteId: string) {
   const rows = await db
-    .select({ id: pages.id, pattern: pages.path, detailOf: pages.detailOf, title: pages.title })
+    .select({ id: pages.id, pattern: pages.path, detailOf: pages.detailOf, detailTag: pages.detailTag, title: pages.title })
     .from(pages)
-    .where(and(eq(pages.siteId, siteId), isNotNull(pages.detailOf), isNotNull(pages.publishedAt)));
-  return rows as { id: string; pattern: string; detailOf: ContentType; title: string }[];
+    .where(and(eq(pages.siteId, siteId), isNotNull(pages.detailOf), isNotNull(pages.publishedAt)))
+    .orderBy(asc(pages.detailTag));
+  return rows as { id: string; pattern: string; detailOf: ContentType; detailTag: string | null; title: string }[];
 }
 
 /** The Site's published Site frame (CONTEXT.md: Site frame), or null if it has none live. */
