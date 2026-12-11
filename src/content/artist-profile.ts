@@ -1,11 +1,10 @@
 import { eq } from "drizzle-orm";
 import type { RichTextBlock } from "../components/rich-text";
-import { richTextBlocksSchema } from "../components/rich-text";
-import { blocksFromText } from "../components/rich-text-format";
 import type { Db } from "../db/client";
 import { artistProfiles, artists, type ArtistLink, type BookingContact } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
+import { richTextFromInput } from "./rich-text-input";
 import { WorkspaceError } from "../admin/workspace-error";
 import { loadArtistMedia, needsAltText } from "../media/media";
 import { log } from "../observability/log";
@@ -123,8 +122,8 @@ export async function saveArtistProfile(db: Db, actor: Actor, artistId: string, 
   await requireOnArtist(db, actor, artistId, "edit-live-content");
   const shortBio = input.shortBio.trim();
   if (shortBio.length > 500) throw new WorkspaceError("short-bio-too-long", "shortBio");
-  const longBio = richTextBlocksSchema.safeParse(blocksFromText(input.longBio));
-  if (!longBio.success || input.longBio.length > 50_000) throw new WorkspaceError("body-too-long", "longBio");
+  if (input.longBio.length > 50_000) throw new WorkspaceError("body-too-long", "longBio");
+  const longBio = richTextFromInput(input.longBio, "longBio");
   const genre = input.genre.trim();
   if (genre.length > 100) throw new WorkspaceError("genre-too-long", "genre");
 
@@ -169,7 +168,7 @@ export async function saveArtistProfile(db: Db, actor: Actor, artistId: string, 
   checkImages(pressPhotos, "pressPhotos");
   if (techRider && found.get(techRider)?.kind !== "file") throw new WorkspaceError("media-not-found", "techRider");
 
-  const values = { shortBio, longBio: longBio.data, genre, logo, heroImages, socialLinks, supporterLinks, pressPhotos, techRider, booking, updatedAt: new Date() };
+  const values = { shortBio, longBio, genre, logo, heroImages, socialLinks, supporterLinks, pressPhotos, techRider, booking, updatedAt: new Date() };
   await db
     .insert(artistProfiles)
     .values({ artistId, ...values })

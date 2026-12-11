@@ -175,6 +175,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "presale-date-invalid": "Enter a real date for the last day, or leave it empty.",
   "summary-too-long": "Summaries must be 300 characters or fewer.",
   "body-too-long": "That text is too long to save.",
+  "rich-text-link-invalid": "A link must go to a web address (https://…), an email address (mailto:…) or a page on this Site (/…). Write it as [the words](address).",
   "tags-invalid": "Use up to 10 tags, separated by commas, each 40 characters or fewer.",
   "go-live-invalid": "Enter a real date and time, such as 10/12/2026 09:30.",
   "theme-changed": "Someone saved a newer version of the Theme. Check it, then publish again.",

@@ -1,0 +1,13 @@
+import { WorkspaceError } from "../admin/workspace-error";
+import { richTextBlocksSchema, type RichTextBlock } from "../components/rich-text";
+import { blocksFromText } from "../components/rich-text-format";
+import { refusedHrefs } from "../components/rich-text-links";
+
+/** Rich text typed into a Content form (a News post's body, a Release's story, a bio), checked: links first, then length. */
+export function richTextFromInput(text: string, field: string): RichTextBlock[] {
+  const blocks = blocksFromText(text);
+  if (blocks.some((block) => refusedHrefs(block.text).length > 0)) throw new WorkspaceError("rich-text-link-invalid", field);
+  const parsed = richTextBlocksSchema.safeParse(blocks);
+  if (!parsed.success) throw new WorkspaceError("body-too-long", field);
+  return parsed.data;
+}

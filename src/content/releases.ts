@@ -14,9 +14,8 @@ import {
 } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
+import { richTextFromInput } from "./rich-text-input";
 import { WorkspaceError } from "../admin/workspace-error";
-import { richTextBlocksSchema } from "../components/rich-text";
-import { blocksFromText } from "../components/rich-text-format";
 import { loadArtistMedia, needsAltText } from "../media/media";
 import { draftEngine, editStatusOf, type EditStatus } from "./draft-engine";
 import { isLink, isRealDate, linesOf, optionalLink } from "./fields";
@@ -139,8 +138,7 @@ export async function releaseFieldsFromInput(db: Pick<Db, "select">, artistId: s
     const found = isUuid(artwork) ? (await loadArtistMedia(db, artistId, [artwork])).get(artwork) : undefined;
     if (!found || found.kind !== "image") throw new WorkspaceError("media-not-found", "artwork");
   }
-  const story = richTextBlocksSchema.safeParse(blocksFromText(input.story));
-  if (!story.success) throw new WorkspaceError("body-too-long", "story");
+  const story = richTextFromInput(input.story, "story");
   const credits = input.credits.trim();
   if (credits.length > 5000) throw new WorkspaceError("credits-too-long", "credits");
   return {
@@ -155,7 +153,7 @@ export async function releaseFieldsFromInput(db: Pick<Db, "select">, artistId: s
     buyLinks: buyLinksFromText(input.buyLinks),
     smartLink: optionalLink(input.smartLink, "release-link-invalid", "smartLink"),
     preSaveLink: optionalLink(input.preSaveLink, "release-link-invalid", "preSaveLink"),
-    story: story.data,
+    story,
     credits,
     personnel: personnelFromText(input.personnel),
   };

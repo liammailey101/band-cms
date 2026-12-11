@@ -20,6 +20,7 @@ describe("Page builder cards", () => {
     expect(componentSummary(richText, { blocks: [{ type: "paragraph", text: "Hello   there" }] })).toBe("Hello there");
     expect(componentSummary(richText, { blocks: [{ type: "paragraph", text: "x".repeat(200) }] })).toHaveLength(90);
     expect(componentSummary(richText, { blocks: [{ type: "heading", level: 1, text: "Tour" }, { type: "paragraph", text: "Dates" }] })).toBe("Tour Dates");
+    expect(componentSummary(richText, { blocks: [{ type: "paragraph", text: "See [our tour](/tour-dates) now" }] })).toBe("See our tour now");
     const divider = componentRegistry.get("divider")!;
     expect(componentSummary(divider, {})).toBe(divider.description);
   });

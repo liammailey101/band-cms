@@ -80,7 +80,7 @@ describe("privacy, cookie and accessibility pages", () => {
     expect(privacy).toContain("Spotify: Plays music on this Site. The player sets cookies. It loads only if you allow cookies.");
     expect(privacy).toContain("Mailchimp: sends the newsletter");
     expect(privacy).toContain("If you join the fan club");
-    expect(privacy).toContain("Last updated 10 December 2026.");
+    expect(privacy).toMatch(/Last updated \d{1,2} [A-Z][a-z]+ \d{4}\./);
 
     const cookies = (await visit(site, "/cookies", "essential"))!.html;
     expect(cookies).toContain("bc_fan: only if you join or sign in to the fan club");

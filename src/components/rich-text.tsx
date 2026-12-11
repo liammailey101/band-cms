@@ -1,13 +1,17 @@
 import { z } from "zod";
 import { defineComponent } from "./definition";
+import { inlineRuns, refusedHrefs, RICH_TEXT_HINT } from "./rich-text-links";
+
+/** Text with no link to a refused address (see rich-text-links.ts). */
+const linkedText = (max: number) => z.string().max(max).refine((text) => refusedHrefs(text).length === 0, { message: "rich-text-link-invalid" });
 
 const blockSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("heading"),
     level: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
-    text: z.string().max(500),
+    text: linkedText(500),
   }),
-  z.object({ type: z.literal("paragraph"), text: z.string().max(20_000) }),
+  z.object({ type: z.literal("paragraph"), text: linkedText(20_000) }),
 ]);
 /** Rich text as stored: also the shape of Content bodies, such as a News post's. */
 export const richTextBlocksSchema = z.array(blockSchema).max(500);
@@ -25,14 +29,27 @@ export function RichText({ blocks }: RichTextProps) {
   );
 }
 
-/** Rich text blocks as headings and paragraphs, always as text, never as markup. */
+/** A block's words, with its links as ordinary links (opening in the same tab), and always as text, never as markup. */
+function Inline({ text }: { text: string }) {
+  return inlineRuns(text).map((run, i) => (run.href ? <a key={i} href={run.href}>{run.text}</a> : run.text));
+}
+
+/** Rich text blocks as headings and paragraphs. */
 export function RichTextBlocks({ blocks }: { blocks: RichTextBlock[] }) {
   return blocks.map((block, i) => {
     if (block.type === "heading") {
       const Heading = `h${block.level}` as const;
-      return <Heading key={i}>{block.text}</Heading>;
+      return (
+        <Heading key={i}>
+          <Inline text={block.text} />
+        </Heading>
+      );
     }
-    return <p key={i}>{block.text}</p>;
+    return (
+      <p key={i}>
+        <Inline text={block.text} />
+      </p>
+    );
   });
 }
 
@@ -47,13 +64,14 @@ export const richTextComponent = defineComponent<RichTextProps>({
       name: "blocks",
       label: "Text",
       kind: "rich-text",
-      hint: "Leave a blank line between paragraphs. Start a line with # for a main heading, ## for a smaller one.",
+      hint: RICH_TEXT_HINT,
     },
   ],
   classNames: [
     { selector: ".c-rich-text", description: "The whole block of text" },
     { selector: ".c-rich-text :is(h1, h2, h3, h4, h5, h6)", description: "Its headings" },
     { selector: ".c-rich-text p", description: "Its paragraphs" },
+    { selector: ".c-rich-text a", description: "Links in it" },
   ],
   css: `.c-rich-text {
   max-width: 70ch;
