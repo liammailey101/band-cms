@@ -155,18 +155,26 @@ function discographyGroups(groups: string) {
   ];
 }
 
+/** One line of a Release's kind, year (or release date, when still to come) and label: "Studio Album · 1979 · Sire". */
+function ReleaseMetaLine({ release, upcoming, typeName, showLabel = true }: { release: SiteRelease; upcoming: boolean; typeName: string; showLabel?: boolean }) {
+  return (
+    <>
+      {`${typeName} · `}
+      {upcoming ? <ReleaseDate release={release} upcoming /> : <time dateTime={release.releaseDate}>{release.releaseDate.slice(0, 4)}</time>}
+      {showLabel && release.label ? ` · ${release.label}` : null}
+    </>
+  );
+}
+
 /** Compact: small artwork beside one line of kind, year and label, then the title. */
 function CompactItem({ release, headingLevel, typeName }: { release: ListedRelease; headingLevel: 2 | 3 | 4; typeName: string }) {
   const Heading = `h${headingLevel}` as const;
-  const when = release.upcoming ? <ReleaseDate release={release} upcoming /> : <time dateTime={release.releaseDate}>{release.releaseDate.slice(0, 4)}</time>;
   return (
     <li className="c-release-discography__item">
       <Artwork cover={release.cover} className="c-release-discography__artwork" sizes="8rem" />
       <div className="c-release-discography__text">
         <p className="c-release-discography__meta">
-          {`${typeName} · `}
-          {when}
-          {release.label ? ` · ${release.label}` : null}
+          <ReleaseMetaLine release={release} upcoming={release.upcoming} typeName={typeName} />
         </p>
         <Heading className="c-release-discography__title">{release.href ? <a href={release.href}>{release.title}</a> : release.title}</Heading>
       </div>
@@ -618,11 +626,11 @@ export const releaseLinksComponent = defineComponent<LinksProps, LinksData>({
 .c-release-links__player-button {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--bc-space-1);
   min-height: 2.75rem;
   padding: var(--bc-space-1) var(--bc-space-2);
   border: 1px solid color-mix(in srgb, var(--bc-color-text) 20%, transparent);
-  border-radius: 999px;
+  border-radius: var(--bc-radius);
   background: none;
   color: var(--bc-color-text);
   font: inherit;
@@ -669,9 +677,7 @@ export function ReleaseHeader({ showLabel, metaFirst, typeNames, data }: HeaderP
     return (
       <header className="c-release-header c-release-header--meta-first">
         <p className="c-release-header__meta">
-          {`${releaseTypeName(release.type, typeNames)} · `}
-          {upcoming ? <ReleaseDate release={release} upcoming /> : <time dateTime={release.releaseDate}>{release.releaseDate.slice(0, 4)}</time>}
-          {showLabel && release.label ? ` · ${release.label}` : null}
+          <ReleaseMetaLine release={release} upcoming={upcoming} typeName={releaseTypeName(release.type, typeNames)} showLabel={showLabel} />
         </p>
         <h1>{release.title}</h1>
       </header>
@@ -815,6 +821,7 @@ const tracklistSchema = z.object({
   heading: z.string().trim().max(200),
   showLyrics: z.boolean(),
   showNumbers: z.boolean().default(false),
+  showLengths: z.boolean().default(true),
   linkSongs: z.enum(["always", "with-lyrics"]).default("always"),
 });
 type TracklistProps = z.infer<typeof tracklistSchema>;
@@ -824,7 +831,7 @@ type LinkedTrack = ReleaseTrack & { songHref: string | null };
 type TracklistData = LinkedTrack[] | null;
 
 /** The tracklist in running order, each with its length, linking to its Song's page where it has one, and its lyrics to open where given. */
-export function ReleaseTracklist({ heading, showLyrics, showNumbers, data }: TracklistProps & { data: TracklistData }) {
+export function ReleaseTracklist({ heading, showLyrics, showNumbers, showLengths, data }: TracklistProps & { data: TracklistData }) {
   if (!data || data.length === 0) return null;
   return (
     <section className={`c-release-tracklist${showNumbers ? " c-release-tracklist--numbered" : ""}`} aria-label={heading ? undefined : "Tracklist"}>
@@ -839,7 +846,7 @@ export function ReleaseTracklist({ heading, showLyrics, showNumbers, data }: Tra
               </span>
             ) : null}
             <span className="c-release-tracklist__title">{track.songHref ? <a href={track.songHref}>{track.title}</a> : track.title}</span>
-            {track.length ? (
+            {showLengths && track.length ? (
               <span className="c-release-tracklist__length">
                 <span className="bc-visually-hidden">, length </span>
                 {track.length}
@@ -866,11 +873,12 @@ export const releaseTracklistComponent = defineComponent<TracklistProps, Trackli
   description: "The tracks in running order, with lengths and lyrics; each links to its Song's page when the Site has a Song layout.",
   detailOf: "release",
   schema: tracklistSchema,
-  defaults: { heading: "Tracklist", showLyrics: true, showNumbers: false, linkSongs: "always" },
+  defaults: { heading: "Tracklist", showLyrics: true, showNumbers: false, showLengths: true, linkSongs: "always" },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
     { name: "showLyrics", label: "Show lyrics (visitors open them one track at a time)", kind: "checkbox" },
     { name: "showNumbers", label: "Show each track's number in a column of its own", kind: "checkbox" },
+    { name: "showLengths", label: "Show each track's length", kind: "checkbox" },
     {
       name: "linkSongs",
       label: "Link tracks to their Songs",

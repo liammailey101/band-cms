@@ -2,7 +2,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
-import { parseEmbed, type EmbedPlayer } from "../components/embeds";
+import { parseEmbed, streamingPlayer, type EmbedPlayer } from "../components/embeds";
 import type { Db } from "../db/client";
 import { artists, componentInstances, pages, releases, siteLegal, sites, videoGalleries, workspaces, type MailingListProvider } from "../db/schema";
 import { liveMailingList } from "../mailing/mailing-lists";
@@ -76,18 +76,17 @@ async function detectServices(db: Db, site: { id: string; artistId: string }) {
     const player = typeof address === "string" ? parseEmbed(address) : null;
     if (player) players.add(player.provider);
   }
-  // Release players (src/components/releases.tsx) open the Artist's live Releases on Spotify and Apple Music.
+  // Release players (src/components/releases.tsx) open the Artist's live Releases on the services that have a player.
   let appleMusic = false;
   if (placed.some((component) => component.type === "release-links" && (component.props as { layout?: unknown }).layout === "players")) {
-    const [found] = await db
-      .select({
-        spotify: sql<boolean>`bool_or(${releases.streamingLinks} ? 'spotify')`,
-        apple: sql<boolean>`bool_or(${releases.streamingLinks} ? 'apple-music')`,
-      })
-      .from(releases)
-      .where(and(eq(releases.artistId, site.artistId), isNotNull(releases.publishedAt)));
-    if (found?.spotify) players.add("spotify");
-    appleMusic = !!found?.apple;
+    const live = await db.select({ links: releases.streamingLinks }).from(releases).where(and(eq(releases.artistId, site.artistId), isNotNull(releases.publishedAt)));
+    for (const { links } of live) {
+      for (const [service, link] of Object.entries(links)) {
+        if (!link || !streamingPlayer(service, link)) continue;
+        if (service === "spotify") players.add("spotify");
+        if (service === "apple-music") appleMusic = true;
+      }
+    }
   }
   if (VIDEO_GALLERY_TYPES.some((type) => types.has(type))) {
     const sources = await db.execute<{ source: string }>(sql`

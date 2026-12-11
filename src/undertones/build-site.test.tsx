@@ -250,6 +250,7 @@ describe("building the Undertones Site's design", () => {
     // Numbered tracks; only songs with lyrics link to their page.
     expect(page).toMatch(/<span class="c-release-tracklist__number" aria-hidden="true">1<\/span><span class="c-release-tracklist__title">Family Entertainment<\/span>/);
     expect(page).toContain('<span class="c-release-tracklist__title"><a href="/music/songs/jimmy-jimmy">Jimmy Jimmy</a></span>');
+    expect(page).not.toContain("2:31");
     expect(page).toContain('<h2>The story behind the record</h2>');
     expect(page).toMatch(/<h2>Credits<\/h2><p class="c-release-credits__text">Produced by Roger Bechirian\nEngineered by Mike Stavrou<\/p>/);
     expect(page).toContain('<a class="c-breadcrumbs__link" href="/music">Music</a>');

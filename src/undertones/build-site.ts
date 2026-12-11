@@ -140,21 +140,32 @@ function asSaved(specs: ComponentSpec[]): ComponentSpec[] {
     if (type === PAGE_CONTENT_TYPE) return { type, props };
     const definition = componentRegistry.get(type)!;
     const saved = definition.schema.parse({ ...definition.defaults, ...props }) as Record<string, unknown>;
-    return slots ? { type, props: saved, slots: slots.map(asSaved) } : { type, props: saved };
+    if (!definition.container) return { type, props: saved };
+    // A layout Component holds its slots' contents, each slot empty unless given.
+    return { type, props: saved, slots: Array.from({ length: definition.container.slots(saved) }, (_, k) => asSaved(slots?.[k] ?? [])) };
   });
 }
 
 /** A Page's Components as the build describes them: the top level in order, each layout Component with its slots' contents. */
 function componentTree(draft: Parameters<typeof placedComponents>[0]): ComponentSpec[] {
   const placed = placedComponents(draft);
+  // The Site frame's page content holds the Page shown in it, not Components of the frame's own.
+  const slotsOf = (type: string, props: Record<string, unknown>) => {
+    const definition = type === PAGE_CONTENT_TYPE ? undefined : componentRegistry.get(type);
+    if (!definition?.container) return 0;
+    const parsed = definition.schema.safeParse(props);
+    return parsed.success ? definition.container.slots(parsed.data) : 1;
+  };
+  // Where each shows, as the Page shows it: on the Page itself when its holder is no layout Component, and in the last slot when its own is gone.
+  const shownAt = placed.map((c) => {
+    const holder = c.parent === null ? 0 : slotsOf(placed[c.parent].type, placed[c.parent].props);
+    return holder === 0 ? { parent: null, slot: 0 } : { parent: c.parent, slot: Math.min(c.slot, holder - 1) };
+  });
   const inside = (parent: number | null, slot: number): ComponentSpec[] =>
     placed.flatMap((c, i) => {
-      if (c.parent !== parent || (parent !== null && c.slot !== slot)) return [];
-      // The Site frame's page content holds the Page shown in it, not Components of the frame's own.
-      const container = c.type === PAGE_CONTENT_TYPE ? undefined : componentRegistry.get(c.type)?.container;
-      if (!container) return [{ type: c.type, props: c.props }];
-      const parsed = componentRegistry.get(c.type)!.schema.safeParse(c.props);
-      const count = parsed.success ? container.slots(parsed.data) : 1;
+      if (shownAt[i].parent !== parent || shownAt[i].slot !== slot) return [];
+      const count = slotsOf(c.type, c.props);
+      if (count === 0) return [{ type: c.type, props: c.props }];
       return [{ type: c.type, props: c.props, slots: Array.from({ length: count }, (_, k) => inside(i, k)) }];
     });
   return inside(null, 0);

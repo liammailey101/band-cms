@@ -214,8 +214,9 @@ function tourDates(images: { banner: string }): PageSpec {
   };
 }
 
-/** The old site's names for kinds of Release, in its order. */
+/** The old site's kinds of Release, in its order: each group's heading, and what one is called. */
 const RELEASE_KINDS = ["album | Studio Albums | Studio Album", "single | Singles | Single", "ep | EPs | EP", "compilation | Compilations | Compilation"].join("\n");
+const RELEASE_KIND_NAMES = ["album | Studio Album", "single | Single", "ep | EP", "compilation | Compilation"].join("\n");
 
 /** Music (#90): every Release, grouped by kind as before, as compact cards; then the link to the songs. */
 function music(images: { banner: string }): PageSpec {
@@ -259,7 +260,7 @@ const article = (images: { banner: string }, section: string): ComponentSpec[] =
 const release = (images: { banner: string }): ComponentSpec[] => [
   banner(images.banner, "Music", "none"),
   BREADCRUMBS,
-  { type: "release-header", props: { showLabel: true, metaFirst: true, typeNames: RELEASE_KINDS.split("\n").map((line) => line.replace(/ \| [^|]+ \|/, " |")).join("\n") } },
+  { type: "release-header", props: { showLabel: true, metaFirst: true, typeNames: RELEASE_KIND_NAMES } },
   {
     type: "columns",
     props: { count: "2", widths: "fit-first" },
@@ -267,7 +268,7 @@ const release = (images: { banner: string }): ComponentSpec[] => [
       [{ type: "release-artwork", props: { width: "square" } }],
       [
         { type: "release-links", props: { layout: "players", playersLabel: "Listen on" } },
-        { type: "release-tracklist", props: { heading: "Tracklist", showLyrics: false, showNumbers: true, linkSongs: "with-lyrics" } },
+        { type: "release-tracklist", props: { heading: "Tracklist", showLyrics: false, showNumbers: true, showLengths: false, linkSongs: "with-lyrics" } },
       ],
     ],
   },
@@ -739,7 +740,7 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 .c-columns .c-release-links + .c-release-tracklist { margin-top: 32px; }
 .c-release-links__players { margin-top: 16px; }
 .c-release-links__players-label { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.025em; }
-.c-release-links__player-button { min-height: 32px; padding: 6px 12px; font-size: 12px; }
+.c-release-links__player-button { min-height: 32px; padding: 6px 12px; border-radius: 999px; font-size: 12px; }
 .c-release-links__player-button:hover { color: var(--bc-color-primary); }
 .c-release-links__player-button[aria-pressed="true"]:hover { color: var(--bc-color-on-primary); }
 .c-release-links__player-icon { width: 20px; height: 20px; }
@@ -751,8 +752,8 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 .c-release-tracklist--numbered .c-release-tracklist__track { gap: 16px; padding: 8px 0; }
 .c-release-tracklist--numbered .c-release-tracklist__track + .c-release-tracklist__track { border-top: 1px solid color-mix(in srgb, var(--bc-color-text) 10%, transparent); }
 .c-release-tracklist__number { font-size: 14px; }
-.c-release-tracklist__title a { color: var(--bc-color-text); text-decoration: none; }
-.c-release-tracklist__title a:hover { color: var(--bc-color-primary); text-decoration: underline; }
+.c-release-tracklist__title a { color: var(--bc-color-text); text-decoration-color: color-mix(in srgb, var(--bc-color-text) 40%, transparent); text-underline-offset: 3px; }
+.c-release-tracklist__title a:hover { color: var(--bc-color-primary); text-decoration-color: currentColor; }
 .c-release-story, .c-release-credits { margin-top: 48px; padding-top: 48px; border-top: 1px solid color-mix(in srgb, var(--bc-color-text) 15%, transparent); }
 .c-release-story h2, .c-release-credits h2 {
   display: inline-block;
