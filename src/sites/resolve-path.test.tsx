@@ -136,6 +136,21 @@ describe("news on Sites", () => {
     expect(html).toMatch(/<p class="bc-list-summary">Page 2 of 3 · 5 articles<\/p><ul class="c-news-list__items">[\s\S]*<nav class="bc-pager"/);
   });
 
+  it("leads a list's first page with its newest posts in columns, then lists the rest of that page, as the old Undertones news page did", async () => {
+    const { owner, artist, main } = await givenArtistWithTwoSites();
+    for (let i = 1; i <= 7; i++) await publishPost(owner, artist.id, `Post ${i}`, day(i));
+    await givenNewsPage(owner, main.id, { pageSize: "4", lead: "3", pageParam: "page" });
+
+    const first = (await visit(main, "/news")).html!;
+    expect(first).toMatch(/<div class="c-news-list__lead"><ul class="c-news-list__column">[\s\S]*Post 1[\s\S]*Post 2[\s\S]*Post 3[\s\S]*<\/div><ul class="c-news-list__items">[\s\S]*Post 4[\s\S]*<\/ul>/);
+    const titles = (html: string) => [...html.matchAll(/c-news-list__title">(Post \d)/g)].map((m) => m[1]);
+    expect(titles(first)).toEqual(["Post 1", "Post 2", "Post 3", "Post 4"]);
+    // Later pages carry on where the first stopped, with no leading columns.
+    const second = (await visit(main, "/news?page=2")).html!;
+    expect(second).not.toContain("c-news-list__lead");
+    expect(titles(second)).toEqual(["Post 5", "Post 6", "Post 7"]);
+  });
+
   it("says what the Designer chose, or shows nothing, when a list has no posts", async () => {
     const { owner, main, tour } = await givenArtistWithTwoSites();
     await givenNewsPage(owner, main.id, { emptyText: "No news posted yet." });

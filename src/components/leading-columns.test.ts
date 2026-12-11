@@ -30,4 +30,11 @@ describe("leading news columns", () => {
     const posts = [post("A", true, long), post("B", false, long), post("C", false, long), post("D", false, long), post("E", false, long)];
     expect(leadingColumns(posts).flat()).toHaveLength(3);
   });
+
+  it("lets a taller row through when told to, as the old news page allowed", () => {
+    // A's cover and long summary make the row about 530 pixels tall.
+    const posts = [post("A", true, "x".repeat(500)), post("B"), post("C"), post("D")];
+    expect(leadingColumns(posts).flat()).toHaveLength(3);
+    expect(leadingColumns(posts, 3, 5, 620).flat()).toHaveLength(4);
+  });
 });

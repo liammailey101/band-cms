@@ -107,7 +107,7 @@ function PostByline({ block, publishedAt, author, showDate = true, showAuthor, d
  * boxes layout) it reads date, title, cover, summary, with a short date;
  * otherwise cover, title, date, summary.
  */
-function ListedPostItem({ post, block, headingLevel, showSummary, showCover, showAuthor, box = false, bylineFirst = false, dateStyle, className }: {
+function ListedPostItem({ post, block, headingLevel, showSummary, showCover, showAuthor, box = false, row = false, bylineFirst = false, dateStyle, className }: {
   post: ListedPost;
   block: string;
   headingLevel: 2 | 3;
@@ -115,6 +115,8 @@ function ListedPostItem({ post, block, headingLevel, showSummary, showCover, sho
   showCover: boolean;
   showAuthor: boolean;
   box?: boolean;
+  /** A row: the cover as a thumbnail of its own shape (within limits) beside the words, which go in a `__text` block. */
+  row?: boolean;
   /** Cover, date, title (rather than cover, title, date). */
   bylineFirst?: boolean;
   /** The date's style; boxes default to short, others to long. */
@@ -126,10 +128,11 @@ function ListedPostItem({ post, block, headingLevel, showSummary, showCover, sho
     showCover && post.cover ? (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        className={`${block}__cover`}
+        className={row ? `${block}__thumb` : `${block}__cover`}
         src={post.cover.src}
         srcSet={post.cover.srcSet}
-        sizes="(min-width: 40rem) 20rem, 100vw"
+        sizes={row ? "(min-width: 40rem) 15rem, 10rem" : "(min-width: 40rem) 20rem, 100vw"}
+        style={row ? { aspectRatio: thumbnailShape(post.cover) } : undefined}
         alt=""
         width={post.cover.width ?? undefined}
         height={post.cover.height ?? undefined}
@@ -142,7 +145,17 @@ function ListedPostItem({ post, block, headingLevel, showSummary, showCover, sho
   return (
     <li className={className ? `${block}__item ${className}` : `${block}__item`}>
       <article>
-        {box ? (
+        {row ? (
+          <>
+            {cover}
+            <div className={`${block}__text`}>
+              {bylineFirst ? byline : null}
+              {title}
+              {bylineFirst ? null : byline}
+              {showSummary && post.summary ? <p className={`${block}__summary`}>{post.summary}</p> : null}
+            </div>
+          </>
+        ) : box ? (
           <>
             {byline}
             {title}
@@ -156,10 +169,16 @@ function ListedPostItem({ post, block, headingLevel, showSummary, showCover, sho
             {bylineFirst ? null : byline}
           </>
         )}
-        {showSummary && post.summary ? <p className={`${block}__summary`}>{post.summary}</p> : null}
+        {!row && showSummary && post.summary ? <p className={`${block}__summary`}>{post.summary}</p> : null}
       </article>
     </li>
   );
+}
+
+/** A row thumbnail's width for its height: the image's own, kept between tall-ish (0.7) and wide (1.8), as the old Undertones news rows did. */
+function thumbnailShape({ width, height }: ResolvedMedia) {
+  if (!width || !height) return "4 / 3";
+  return String(Math.round(Math.min(1.8, Math.max(0.7, width / height)) * 1000) / 1000);
 }
 
 const AUTHOR_FIELD = { name: "showAuthor", label: "Show authors", kind: "checkbox", hint: "As By and the name after the date, for posts given an author." } as const;
@@ -168,14 +187,22 @@ const LIST_LAYOUTS = [
   { value: "list", label: "List: title, date and summary" },
   { value: "cards", label: "Cards: cover image, title, date and summary" },
   { value: "headlines", label: "Headlines: title and date only" },
+  { value: "rows", label: "Rows: a small cover beside the title, date and summary" },
 ] as const;
+
+/** At most this many posts lead a list's first page (`lead`), in three columns. */
+const MOST_LEADING = 5;
+
+/** The leading columns on a list's first page may grow taller than the home page's boxes: the list has the room. */
+const LIST_ROW_TOO_TALL = 620;
 
 const newsListSchema = z.object({
   heading: z.string().trim().max(200),
   pageSize: z.number().int().min(1).max(50),
   tag: tagFilterSchema,
   leaveOut: leaveOutTagsSchema,
-  layout: z.enum(["list", "cards", "headlines"]),
+  layout: z.enum(["list", "cards", "headlines", "rows"]),
+  lead: z.number().int().min(0).max(MOST_LEADING).default(0),
   showAuthor: z.boolean().default(true),
   bylineFirst: z.boolean().default(false),
   shortDates: z.boolean().default(false),
@@ -186,9 +213,23 @@ type NewsListProps = z.infer<typeof newsListSchema>;
 type NewsListData = PagedData & { posts: ListedPost[]; basePath: string; total: number };
 
 /** The paged news list: the Artist's live News posts, newest first, a page at a time at stable addresses. */
-export function NewsList({ heading, layout, showAuthor, bylineFirst, shortDates, pageParam, anchor, emptyText, hideWhenEmpty, data, ...showing }: NewsListProps & { data: NewsListData }) {
-  const { posts, paging, basePath } = data;
-  if (posts.length === 0 && hideWhenEmpty) return null;
+export function NewsList({ heading, layout, lead, showAuthor, bylineFirst, shortDates, pageParam, anchor, emptyText, hideWhenEmpty, data, ...showing }: NewsListProps & { data: NewsListData }) {
+  const { paging, basePath } = data;
+  const headingLevel = heading ? 3 : 2;
+  const dateStyle = shortDates ? "short" : "long";
+  // The first page's newest posts lead it in columns (src/components/leading-columns.ts); the rest of that page lists below.
+  const leading =
+    lead > 0 && paging.pageNumber === 1
+      ? leadingColumns(
+          data.posts.map((post) => ({ ...post, hasCover: post.cover !== null })),
+          3,
+          lead,
+          LIST_ROW_TOO_TALL,
+        )
+      : [];
+  const led = new Set(leading.flat().map((post) => post.id));
+  const posts = data.posts.filter((post) => !led.has(post.id));
+  if (data.posts.length === 0 && hideWhenEmpty) return null;
   const parts = listPagingParts(showing, {
     basePath,
     pageNumber: paging.pageNumber,
@@ -200,28 +241,40 @@ export function NewsList({ heading, layout, showAuthor, bylineFirst, shortDates,
     items: "posts",
   });
   return (
-    <section className={`c-news-list c-news-list--${layout}`} aria-label={heading ? undefined : "News"} id={anchor || undefined}>
+    <section className={`c-news-list c-news-list--${layout}${lead > 0 ? " c-news-list--with-lead" : ""}`} aria-label={heading ? undefined : "News"} id={anchor || undefined}>
       {heading ? <h2 className="c-news-list__heading">{heading}</h2> : null}
       {parts.above}
-      {posts.length === 0 ? (
+      {leading.length > 0 ? (
+        <div className="c-news-list__lead">
+          {leading.map((column) => (
+            <ul key={column[0].id} className="c-news-list__column">
+              {column.map((post) => (
+                <ListedPostItem key={post.id} post={post} block="c-news-list" headingLevel={headingLevel} showSummary showCover showAuthor={showAuthor} box dateStyle={dateStyle} />
+              ))}
+            </ul>
+          ))}
+        </div>
+      ) : null}
+      {data.posts.length === 0 ? (
         <p className="c-news-list__empty">{emptyText || "No news yet."}</p>
-      ) : (
+      ) : posts.length > 0 ? (
         <ul className="c-news-list__items">
           {posts.map((post) => (
             <ListedPostItem
               key={post.id}
               post={post}
               block="c-news-list"
-              headingLevel={heading ? 3 : 2}
+              headingLevel={headingLevel}
               showSummary={layout !== "headlines"}
-              showCover={layout === "cards"}
+              showCover={layout === "cards" || layout === "rows"}
+              row={layout === "rows"}
               showAuthor={showAuthor}
               bylineFirst={bylineFirst}
-              dateStyle={shortDates ? "short" : "long"}
+              dateStyle={dateStyle}
             />
           ))}
         </ul>
-      )}
+      ) : null}
       {parts.below}
     </section>
   );
@@ -232,13 +285,19 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
   name: "Paged news list",
   description: "The Artist's News posts, newest first, a page at a time.",
   schema: newsListSchema,
-  defaults: { heading: "", pageSize: 10, tag: "", leaveOut: "", layout: "list", showAuthor: true, bylineFirst: false, shortDates: false, pageParam: "", anchor: "", ...LIST_SHOWING_DEFAULTS },
+  defaults: { heading: "", pageSize: 10, tag: "", leaveOut: "", layout: "list", lead: 0, showAuthor: true, bylineFirst: false, shortDates: false, pageParam: "", anchor: "", ...LIST_SHOWING_DEFAULTS },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional, such as News." },
     { name: "pageSize", label: "Posts per page", kind: "number", hint: "From 1 to 50." },
     tagFilterField("posts"),
     leaveOutTagsField("posts"),
     { name: "layout", label: "Layout", kind: "select", options: [...LIST_LAYOUTS] },
+    {
+      name: "lead",
+      label: "Posts leading the first page",
+      kind: "number",
+      hint: `0 for none, or up to ${MOST_LEADING}: the newest posts on the first page show in three columns above the rest, each with a cover in a column of its own (3 at least).`,
+    },
     AUTHOR_FIELD,
     { name: "bylineFirst", label: "Put each post's date and author above its title", kind: "checkbox" },
     { name: "shortDates", label: "Short dates (5 Nov 2026)", kind: "checkbox" },
@@ -254,7 +313,12 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
   },
   classNames: [
     { selector: ".c-news-list", description: "The whole list, with its heading and page links" },
-    { selector: ".c-news-list--list, .c-news-list--cards, .c-news-list--headlines", description: "Its layout setting" },
+    { selector: ".c-news-list--list, .c-news-list--cards, .c-news-list--headlines, .c-news-list--rows", description: "Its layout setting" },
+    { selector: ".c-news-list--with-lead", description: "A list whose first page is led by posts in columns" },
+    { selector: ".c-news-list__lead", description: "The columns of posts leading the first page" },
+    { selector: ".c-news-list__column", description: "One column of leading posts" },
+    { selector: ".c-news-list__thumb", description: "A post's small cover beside its words (rows layout)" },
+    { selector: ".c-news-list__text", description: "A post's date, title and summary beside its cover (rows layout)" },
     { selector: ".c-news-list__heading", description: "Its heading" },
     { selector: ".c-news-list__items", description: "The list of posts" },
     { selector: ".c-news-list__item", description: "One post" },
@@ -270,8 +334,61 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
   margin: var(--bc-space-4) auto;
   padding-inline: var(--bc-space-3);
 }
-.c-news-list--cards {
+.c-news-list--cards,
+.c-news-list--rows,
+.c-news-list--with-lead {
   max-width: var(--bc-content-width);
+}
+.c-news-list__lead {
+  display: grid;
+  gap: var(--bc-space-4);
+  margin-block-end: var(--bc-space-5);
+}
+@media (min-width: 48em) {
+  .c-news-list__lead {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+.c-news-list__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bc-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.c-news-list__lead .c-news-list__cover {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: 14rem;
+  aspect-ratio: auto;
+  object-fit: contain;
+  object-position: left;
+  border-radius: 0;
+  margin-block: var(--bc-space-2);
+}
+.c-news-list--rows .c-news-list__item > article {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bc-space-3);
+}
+.c-news-list__thumb {
+  flex-shrink: 0;
+  height: 5rem;
+  width: auto;
+  object-fit: cover;
+  border-radius: var(--bc-radius);
+}
+@media (min-width: 40em) {
+  .c-news-list__thumb {
+    height: 8rem;
+  }
+}
+.c-news-list__text {
+  flex: 1;
+  min-width: 0;
 }
 .c-news-list__heading {
   margin-block-end: var(--bc-space-3);

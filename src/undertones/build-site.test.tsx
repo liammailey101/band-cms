@@ -16,7 +16,7 @@ import { liveArtistProfile } from "../content/artist-profile";
 import { createNewsPost, publishNewsPost, saveNewsDraft } from "../content/news";
 import { videoGalleries } from "../db/schema";
 import { diskStorage } from "../media/storage";
-import { createDetailLayout, createPage, editablePage, openSiteFrame, publishPage, updateComponent, updatePageSettings } from "../page-builder/page-builder";
+import { createDetailLayout, editablePage, openSiteFrame, publishPage, updateComponent, updatePageSettings } from "../page-builder/page-builder";
 import { createSong, publishSong } from "../content/songs";
 import { resolveSitePath } from "../sites/resolve-path";
 import { checkCustomCss } from "../themes/custom-css";
@@ -38,11 +38,12 @@ async function givenUndertones() {
 }
 
 async function visit(site: { id: string; artistId: string }, address: string) {
-  const resolved = await resolveSitePath(db, site, address.split("/").filter(Boolean), now);
+  const [path, search = ""] = address.split("?");
+  const resolved = await resolveSitePath(db, site, path.split("/").filter(Boolean), now);
   if ("refused" in resolved || "redirect" in resolved) throw new Error(`No page at ${address}`);
   const { basePath, pageNumber, detail, detailPatterns, taggedDetailPatterns } = resolved;
   const shown = { address: resolved.hooks.page, title: resolved.page.title };
-  const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(), basePath, pageNumber, detail, detailPatterns, taggedDetailPatterns, shown };
+  const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(search), basePath, pageNumber, detail, detailPatterns, taggedDetailPatterns, shown };
   // As the Site route does: the media the Page's settings name.
   const found = await loadArtistMedia(db, site.artistId, mediaIdsOf(resolved.page));
   const media: MediaLookup = (id) => {
@@ -95,7 +96,9 @@ describe("building the Undertones Site's design", () => {
       "Theme",
       "Site frame",
       "home Page",
+      "Page /news",
       "Page /tour-dates",
+      "Detail layout /news/{slug}",
       "Detail layout /tour-dates/reviews/{slug}",
       "redirects",
     ]);
@@ -103,8 +106,6 @@ describe("building the Undertones Site's design", () => {
     expect(await loadSiteTheme(db, site.id)).toEqual({ tokens: UNDERTONES_TOKENS, customCss: UNDERTONES_CSS });
     expect((await liveArtistProfile(db, artist.id))?.logo).toBe(first.images.logo);
 
-    const page = await createPage(db, owner, site.id, { title: "News", slug: "news" });
-    await publishPage(db, owner, page.id);
     const html = await visit(site, "/news");
     expect(html).toContain('alt="The Undertones home"');
     expect(html).toContain('<nav class="c-header__nav c-header__nav--full-screen" aria-label="Main">');
@@ -134,7 +135,7 @@ describe("building the Undertones Site's design", () => {
     const home = await visit(site, "/");
     expect(home).toMatch(/c-news-latest--boxes[\s\S]*<section class="c-video-picks"><div class="c-video-picks__head"><h2 class="c-video-picks__heading">Videos<\/h2><a class="c-video-picks__more" href="\/videos">All videos/);
     expect(home).toContain('<h3 class="c-video-picks__title">Teenage Kicks</h3>');
-    expect(home).toContain('<h2 class="c-hero-banner__featured-title">Big news</h2>');
+    expect(home).toContain('<h2 class="c-hero-banner__featured-title"><a href="/news/big-news">Big news</a></h2>');
     expect(home).toMatch(/<section class="c-news-latest c-news-latest--boxes"><h2 class="c-news-latest__heading">News<\/h2><div class="c-news-latest__boxes"><ul class="c-news-latest__column c-news-latest__column--featured">[\s\S]*Big news[\s\S]*Older news/);
     expect(home).toContain('<section class="c-hero-banner c-hero-banner--photo c-hero-banner--vhs c-hero-banner--fade" style="--c-hero-banner-fringe:url(#');
     expect(home).toContain('<h1 class="bc-visually-hidden">The Undertones</h1>');
@@ -172,11 +173,12 @@ describe("building the Undertones Site's design", () => {
     expect(reviewPage).toContain('<a class="c-breadcrumbs__link" href="/tour-dates">Tour dates</a>');
     expect(reviewPage).toContain('<p class="c-back-link"><a href="/tour-dates">');
 
+    const newsNow = await visit(site, "/news");
     const versions = (await themeForDesign(db, owner, site.id)).versions.length;
     const again = await buildUndertonesSite(db, owner, site.id, { storage });
     expect(again).toEqual({ images: first.images, changed: [] });
     expect((await themeForDesign(db, owner, site.id)).versions.length).toBe(versions);
-    expect(await visit(site, "/news")).toBe(html);
+    expect(await visit(site, "/news")).toBe(newsNow);
     expect(await visit(site, "/")).toBe(home);
     expect(await visit(site, "/tour-dates")).toBe(tourDates);
   });
@@ -192,9 +194,40 @@ describe("building the Undertones Site's design", () => {
     await publishPage(db, owner, frame);
 
     expect((await buildUndertonesSite(db, owner, site.id, { storage })).changed).toEqual([]);
-    const page = await createPage(db, owner, site.id, { title: "News", slug: "news" });
-    await publishPage(db, owner, page.id);
     expect(await visit(site, "/news")).toContain("New album out now");
+  });
+
+  it("makes the News page (#89): the newest posts in columns on its first page, the rest in rows, each post at its old address", async () => {
+    const { owner, site, storage } = await givenUndertones();
+    const { images } = await buildUndertonesSite(db, owner, site.id, { storage });
+    const publish = async (title: string, day: number, input: { coverImage?: string; tags?: string; author?: string } = {}) => {
+      const post = await createNewsPost(db, owner, site.artistId, { title });
+      await saveNewsDraft(db, owner, site.artistId, post.id, { title, slug: "", summary: `About ${title}`, body: `${title} body`, coverImage: "", tags: "", author: "", ...input });
+      await publishNewsPost(db, owner, site.artistId, post.id, { goLiveAt: new Date(Date.UTC(2026, 10, day, 12)), now });
+    };
+    for (let day = 1; day <= 11; day++) await publish(`Post ${day}`, day, day === 9 ? { coverImage: images.banner, author: "Mickey" } : {});
+    await publish("Not news", 12, { tags: "live review" });
+
+    const first = await visit(site, "/news");
+    expect(first).toContain('<h1 class="c-hero-banner__heading">News</h1>');
+    expect(first).not.toContain("Not news");
+    expect(first).toContain('<p class="bc-list-summary">Page 1 of 2 · 11 posts</p>');
+    // Post 9's cover gives it a column of its own, on the left.
+    expect(first).toMatch(/<div class="c-news-list__lead"><ul class="c-news-list__column"><li class="c-news-list__item"><article><p class="c-news-list__date"><time dateTime="2026-11-09">9 November 2026<\/time> · <span class="c-news-list__author">By Mickey<\/span><\/p><h2 class="c-news-list__title"><a href="\/news\/post-9">Post 9<\/a><\/h2><img class="c-news-list__cover"/);
+    const titles = (html: string) => [...html.matchAll(/c-news-list__title"><a href="\/news\/[^"]+">([^<]+)/g)].map((m) => m[1]);
+    expect(titles(first)).toHaveLength(10);
+    expect(titles(await visit(site, "/news?page=2"))).toEqual(["Post 1"]);
+
+    const post = await visit(site, "/news/post-9");
+    expect(post).toMatch(/<header class="c-news-post-header c-news-post-header--byline-first"><p class="c-news-post-header__date">[\s\S]*9 November 2026[\s\S]*By Mickey[\s\S]*<h1>Post 9<\/h1>/);
+    expect(post).toContain('<a class="c-breadcrumbs__link" href="/news">News</a>');
+    expect(post).toContain('<p class="c-back-link"><a href="/news">');
+    const sentTo = async (address: string) => {
+      const resolved = await resolveSitePath(db, site, address.split("/").filter(Boolean), now);
+      return "redirect" in resolved ? resolved.redirect : null;
+    };
+    expect(await sentTo("/articles/post-9")).toBe("/news/post-9");
+    expect(await sentTo("/articles/not-news")).toBe("/tour-dates/reviews/not-news");
   });
 });
 

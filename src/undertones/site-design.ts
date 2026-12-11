@@ -134,6 +134,33 @@ const banner = (image: string, heading: string, headingLevel: "1" | "none" = "1"
 const BREADCRUMBS: ComponentSpec = { type: "breadcrumbs", props: { homeLabel: "Home", showBack: true } };
 const BACK: ComponentSpec = { type: "back-link", props: { label: "Back" } };
 
+/** News (#89): the news, 10 a page at ?page=N; the first page led by its newest posts in columns, the rest in rows. Live reviews and club articles list elsewhere. */
+function news(images: { banner: string }): PageSpec {
+  return {
+    path: "/news",
+    title: "News",
+    components: [
+      banner(images.banner, "News"),
+      BREADCRUMBS,
+      {
+        type: "news-list",
+        props: {
+          pageSize: 10,
+          leaveOut: "live review, club",
+          layout: "rows",
+          lead: 5,
+          showAuthor: true,
+          bylineFirst: true,
+          pageParam: "page",
+          showSummary: true,
+          noun: "posts",
+          emptyText: "No news posted yet.",
+        },
+      },
+    ],
+  };
+}
+
 /** Tour dates (#88): every upcoming show, then past shows 20 a page and live reviews 10 a page, each paged in place as before. */
 function tourDates(images: { banner: string }): PageSpec {
   return {
@@ -184,7 +211,7 @@ function tourDates(images: { banner: string }): PageSpec {
 
 /** The inner Pages the build makes, in build order. */
 export function undertonesPages(images: { banner: string }): PageSpec[] {
-  return [tourDates(images)];
+  return [news(images), tourDates(images)];
 }
 
 /** An article (news post, live review, club article): byline above the title, the cover, the words, then Back. */
@@ -199,7 +226,10 @@ const article = (images: { banner: string }, section: string): ComponentSpec[] =
 
 /** The Detail layouts the build makes, in build order. */
 export function undertonesLayouts(images: { banner: string }): LayoutSpec[] {
-  return [{ contentType: "news", tag: "live review", pattern: "/tour-dates/reviews/{slug}", title: "Live review", components: article(images, "Tour dates") }];
+  return [
+    { contentType: "news", pattern: "/news/{slug}", title: "News post", components: article(images, "News") },
+    { contentType: "news", tag: "live review", pattern: "/tour-dates/reviews/{slug}", title: "Live review", components: article(images, "Tour dates") },
+  ];
 }
 
 /**
@@ -543,6 +573,28 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 .c-news-list__title a { color: var(--bc-color-heading); text-decoration: none; }
 .c-news-list__title a:hover { color: var(--bc-color-primary); }
 .c-news-list__summary { margin: 8px 0 0; color: var(--bc-color-muted-text); font-size: 14px; }
+
+/* News: the newest posts in three columns, unframed with a rule below each, then rows with a small cover */
+.c-news-list__lead { gap: 32px; margin-bottom: 40px; }
+.c-news-list__column { gap: 32px; }
+@media (min-width: 48em) { .c-news-list__column { align-self: stretch; justify-content: space-between; } }
+.c-news-list__lead .c-news-list__item, .c-news-list--rows .c-news-list__item { border-bottom: 1px solid color-mix(in srgb, var(--bc-color-text) 40%, transparent); }
+.c-news-list__lead .c-news-list__item { padding-bottom: 20px; }
+.c-news-list__lead .c-news-list__title { margin: 8px 0 12px; font-size: 20px; font-weight: 500; }
+.c-news-list__lead .c-news-list__cover { margin: 0 0 12px; }
+@media (min-width: 48em) {
+  .c-news-list__lead .c-news-list__title { font-size: 24px; }
+  .c-news-list__lead .c-news-list__summary { font-size: 16px; }
+}
+.c-news-list--rows .c-news-list__items { gap: 24px; }
+.c-news-list--rows .c-news-list__item { padding-bottom: 24px; }
+.c-news-list--rows .c-news-list__item > article { gap: 16px; }
+.c-news-list__thumb { border: 1px solid color-mix(in srgb, var(--bc-color-text) 30%, transparent); border-radius: 6px; transition: transform 0.2s; }
+.c-news-list--rows .c-news-list__item:hover .c-news-list__thumb { transform: scale(1.03); }
+@media (min-width: 40em) {
+  .c-news-list--rows .c-news-list__item > article { gap: 24px; }
+  .c-news-list--rows .c-news-list__summary { font-size: 16px; }
+}
 
 /* Breadcrumbs: links as paper patches, each tilted its own way; Back on the right */
 .c-breadcrumbs { margin-top: 20px; margin-bottom: 0; padding-inline: 24px; }
