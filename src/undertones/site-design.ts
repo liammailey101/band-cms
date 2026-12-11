@@ -148,7 +148,7 @@ function news(images: { banner: string }): PageSpec {
           pageSize: 10,
           leaveOut: "live review, club",
           layout: "rows",
-          lead: 5,
+          leadingPosts: 5,
           showAuthor: true,
           bylineFirst: true,
           pageParam: "page",
@@ -589,8 +589,9 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 .c-news-list--rows .c-news-list__items { gap: 24px; }
 .c-news-list--rows .c-news-list__items > .c-news-list__item { padding-bottom: 24px; }
 .c-news-list--rows .c-news-list__items > .c-news-list__item > article { gap: 16px; }
-.c-news-list__thumb { border: 1px solid color-mix(in srgb, var(--bc-color-text) 30%, transparent); border-radius: 6px; transition: transform 0.2s; }
-.c-news-list--rows .c-news-list__items > .c-news-list__item:hover .c-news-list__thumb { transform: scale(1.03); }
+.c-news-list__thumb { border: 1px solid color-mix(in srgb, var(--bc-color-text) 30%, transparent); border-radius: 6px; }
+.c-news-list__thumb img { transition: transform 0.2s; }
+.c-news-list--rows .c-news-list__items > .c-news-list__item:hover .c-news-list__thumb img { transform: scale(1.03); }
 @media (min-width: 40em) {
   .c-news-list--rows .c-news-list__items > .c-news-list__item > article { gap: 24px; }
   .c-news-list--rows .c-news-list__summary { font-size: 16px; }

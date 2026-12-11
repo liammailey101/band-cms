@@ -35,6 +35,6 @@ describe("leading news columns", () => {
     // A's cover and long summary make the row about 530 pixels tall.
     const posts = [post("A", true, "x".repeat(500)), post("B"), post("C"), post("D")];
     expect(leadingColumns(posts).flat()).toHaveLength(3);
-    expect(leadingColumns(posts, 3, 5, 620).flat()).toHaveLength(4);
+    expect(leadingColumns(posts, { tooTall: 620 }).flat()).toHaveLength(4);
   });
 });

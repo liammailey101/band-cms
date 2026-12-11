@@ -139,7 +139,7 @@ describe("news on Sites", () => {
   it("leads a list's first page with its newest posts in columns, then lists the rest of that page, as the old Undertones news page did", async () => {
     const { owner, artist, main } = await givenArtistWithTwoSites();
     for (let i = 1; i <= 7; i++) await publishPost(owner, artist.id, `Post ${i}`, day(i));
-    await givenNewsPage(owner, main.id, { pageSize: "4", lead: "3", pageParam: "page" });
+    await givenNewsPage(owner, main.id, { pageSize: "4", leadingPosts: "3", pageParam: "page" });
 
     const first = (await visit(main, "/news")).html!;
     expect(first).toMatch(/<div class="c-news-list__lead"><ul class="c-news-list__column">[\s\S]*Post 1[\s\S]*Post 2[\s\S]*Post 3[\s\S]*<\/div><ul class="c-news-list__items">[\s\S]*Post 4[\s\S]*<\/ul>/);

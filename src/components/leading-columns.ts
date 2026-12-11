@@ -28,10 +28,9 @@ function splits<T>(items: T[], parts: number): T[][][] {
 
 /**
  * `tooTall`: a row estimated taller than this many pixels, showing more than
- * one post a column, counts as too tall (520 on the old home page, 620 on its
- * news page, which had the room).
+ * one post a column, counts as too tall.
  */
-export function leadingColumns<T extends Box>(posts: T[], columns = 3, most = 5, tooTall = 520): T[][] {
+export function leadingColumns<T extends Box>(posts: T[], { columns = 3, most = 5, tooTall = 520 }: { columns?: number; most?: number; tooTall?: number } = {}): T[][] {
   const newest = posts.slice(0, Math.max(columns, most));
   const withCoversFirst = (some: T[]) => [...some.filter((p) => p.hasCover), ...some.filter((p) => !p.hasCover)];
   if (newest.length <= columns) return withCoversFirst(newest).map((post) => [post]);
