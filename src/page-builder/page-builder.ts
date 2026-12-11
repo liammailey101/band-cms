@@ -70,6 +70,7 @@ const DETAIL_LAYOUT_STARTS: Record<ContentType, { pattern: string; title: string
   },
   "photo-gallery": { pattern: "/photos/{slug}", title: "Photo gallery", components: ["photo-gallery-header", "photo-gallery"] },
   "video-gallery": { pattern: "/videos/{slug}", title: "Video gallery", components: ["video-gallery-header", "video-gallery"] },
+  song: { pattern: "/songs/{slug}", title: "Song", components: ["song-header", "song-notes", "song-lyrics", "song-releases"] },
 };
 
 const SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -297,7 +298,7 @@ export async function updatePageSettings(
 ) {
   await changeDraft(db, actor, pageId, "settings", async (draft, { row, tx }) => {
     if (row.isFrame) throw new WorkspaceError("frame-has-no-settings");
-    const path = row.detailOf ? parseUrlPattern(input.slug) : row.path === HOME_PATH ? homePath(input.slug) : pathFromSlug(input.slug);
+    const path = row.detailOf ? parseUrlPattern(input.slug, { contentType: row.detailOf }) : row.path === HOME_PATH ? homePath(input.slug) : pathFromSlug(input.slug);
     if (!row.detailOf && row.path !== HOME_PATH && path === HOME_PATH) throw new WorkspaceError("path-invalid", "slug");
     await requirePathFree(tx, row.siteId, path, row.id);
     return {

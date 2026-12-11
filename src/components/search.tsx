@@ -23,6 +23,7 @@ const TYPE_LABELS: Record<ContentType, string> = {
   release: "Release",
   "photo-gallery": "Photo gallery",
   "video-gallery": "Video gallery",
+  song: "Song",
 };
 
 const sitePath = z
@@ -176,15 +177,16 @@ export const siteSearchComponent = defineComponent<SearchProps, SearchData>({
     ]);
     const results: SearchResult[] = found.hits.flatMap((hit) => {
       const day = hit.date instanceof Date ? isoSiteDate(hit.date) : hit.date;
+      const date = hit.date instanceof Date ? hit.date : hit.date ? middayOf(hit.date) : undefined;
       const pattern = detailPatternFor(context, hit.type, hit.tags);
       // A post with none of the tags that have layouts, on a Site with no main layout, has no address here.
       if (!pattern) return [];
       return {
         title: hit.title,
-        href: fillUrlPattern(pattern, { slug: hit.slug, date: hit.date instanceof Date ? hit.date : middayOf(hit.date) }),
+        href: fillUrlPattern(pattern, { slug: hit.slug, date }),
         kind: TYPE_LABELS[hit.type],
         date: day,
-        dateLabel: formatSiteDay(day),
+        dateLabel: day ? formatSiteDay(day) : null,
         excerpt: hit.excerpt,
       };
     });

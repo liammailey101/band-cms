@@ -6,7 +6,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { readZip, streamBytes } from "../../tests/zip";
-import { artistProfiles, artistRoles, gigs, lineupMembers, newsPosts, photoGalleries, pressQuotes, releases, videoGalleries } from "../db/schema";
+import { artistProfiles, artistRoles, gigs, lineupMembers, newsPosts, photoGalleries, pressQuotes, releases, songs, videoGalleries } from "../db/schema";
 import { uploadMedia } from "../media/media";
 import { diskStorage, type MediaStorage } from "../media/storage";
 import { setLogSink } from "../observability/log";
@@ -33,6 +33,7 @@ async function givenContent(artistId: string, owner: { id: string; workspaceId: 
   await db.insert(releases).values({ artistId, slug: "first-album", title: "The Undertones", releaseDate: "1979-05-13", artwork: image.id });
   await db.insert(photoGalleries).values({ artistId, slug: "belfast", title: "Belfast", date: "1979-05-01" });
   await db.insert(videoGalleries).values({ artistId, slug: "tv", title: "On TV", date: "1979-01-01" });
+  await db.insert(songs).values({ artistId, slug: "jimmy-jimmy", title: "Jimmy Jimmy", lyrics: "Jimmy Jimmy" });
   await db.insert(artistProfiles).values({ artistId, shortBio: "Derry band." });
   await db.insert(lineupMembers).values({ artistId, name: "Feargal", position: 0 });
   await db.insert(pressQuotes).values({ artistId, outlet: "NME", quote: "Teenage kicks." });
@@ -58,6 +59,7 @@ describe("exportArtist", () => {
     expect(json("content/releases.json")).toMatchObject([{ slug: "first-album" }]);
     expect(json("content/photo-galleries.json")).toMatchObject([{ slug: "belfast" }]);
     expect(json("content/video-galleries.json")).toMatchObject([{ slug: "tv" }]);
+    expect(json("content/songs.json")).toMatchObject([{ slug: "jimmy-jimmy", lyrics: "Jimmy Jimmy" }]);
     expect(json("content/profile.json")).toMatchObject({ shortBio: "Derry band." });
     expect(json("content/line-up.json")).toMatchObject([{ name: "Feargal" }]);
     expect(json("content/press-quotes.json")).toMatchObject([{ outlet: "NME" }]);

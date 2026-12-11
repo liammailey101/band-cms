@@ -74,6 +74,9 @@ export default async function AdminHome({ params, searchParams }: Props) {
                         <Link href={adminPath(slug, `/artists/${artist.id}/video-galleries`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                           Video galleries<span className="sr-only">{` of ${artist.name}`}</span>
                         </Link>
+                        <Link href={adminPath(slug, `/artists/${artist.id}/songs`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
+                          Songs<span className="sr-only">{` of ${artist.name}`}</span>
+                        </Link>
                       </>
                     ) : null}
                     {roleAllows(roleOn ? roleOn.get(artist.id) : OWNER, "edit-live-content") ? (

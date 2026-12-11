@@ -167,6 +167,10 @@ _Avoid_: Show, event, concert, tour date
 A record by an Artist (album, EP, single, live album, compilation or other) with its release date, label, artwork, tracklist and lyrics, streaming and buy links, smart link, pre-save link, story, credits and personnel. Shown on Sites once published, even before its release date, when Listen buttons become Pre-save.
 _Avoid_: Record, album (for all kinds), product
 
+**Song**:
+One song of an Artist, with who wrote it, notes about it and its lyrics, at its own address on Sites with a Song layout and listed A to Z. Content in its own right, because the same song is on many Releases: a Release's track links to the Song of the same title, ignoring case, punctuation and a version note in brackets at the end ("Teenage Kicks (Live)" is the Song "Teenage Kicks"), and a Song's page lists the Releases it is on. A track's own lyrics stay with that Release. Songs have no date, so a Song layout's URL pattern has no year or month.
+_Avoid_: Track (one Song's place on a Release), composition
+
 **Smart link**:
 One link for a Release that sends each fan to their own streaming service. Where set, Listen buttons use it ahead of the per-service links.
 _Avoid_: Fan link, link-in-bio (a different, later feature)

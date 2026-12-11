@@ -1,0 +1,76 @@
+import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
+import type { RichTextBlock } from "../components/rich-text";
+import type { Db } from "../db/client";
+import { songs } from "../db/schema";
+import { songKey } from "./song-titles";
+
+/** Songs as Sites show them: published Songs of the Site's own Artist (ADR 0001), by title. */
+
+export type SiteSong = {
+  id: string;
+  slug: string;
+  title: string;
+  writers: string;
+  notes: RichTextBlock[];
+  lyrics: string;
+};
+
+/** A Song in a list: without its notes and lyrics, which a list never shows. */
+export type SiteSongSummary = Pick<SiteSong, "id" | "slug" | "title" | "writers">;
+
+type Reader = Pick<Db, "select">;
+
+const columns = { id: songs.id, slug: songs.slug, title: songs.title, writers: songs.writers, notes: songs.notes, lyrics: songs.lyrics };
+const summary = { id: songs.id, slug: songs.slug, title: songs.title, writers: songs.writers };
+
+const live = (artistId: string) => and(eq(songs.artistId, artistId), isNotNull(songs.publishedAt));
+const byTitle = [asc(sql`lower(${songs.title})`), asc(songs.id)];
+
+/** One page of the Artist's published Songs, A to Z by title; and how many there are. */
+export async function liveSongs(db: Reader, artistId: string, query: { limit: number; offset: number }) {
+  const where = live(artistId);
+  const [rows, [{ total }]] = await Promise.all([
+    db.select(summary).from(songs).where(where).orderBy(...byTitle).limit(query.limit).offset(query.offset),
+    db.select({ total: sql<number>`count(*)::int` }).from(songs).where(where),
+  ]);
+  return { songs: rows as SiteSongSummary[], total };
+}
+
+/** The Artist's published Song with this URL name, if any. */
+export async function liveSong(db: Reader, artistId: string, slug: string): Promise<SiteSong | null> {
+  const [row] = await db.select(columns).from(songs).where(and(live(artistId), eq(songs.slug, slug)));
+  return (row as SiteSong | undefined) ?? null;
+}
+
+/**
+ * The published Songs that tracks of these titles are (src/content/song-titles.ts),
+ * by each title as given. A title no Song matches is left out; where two Songs
+ * share a title, the first by URL name wins.
+ */
+export async function songsForTitles(db: Reader, artistId: string, titles: readonly string[]): Promise<Map<string, SiteSongSummary>> {
+  const found = new Map<string, SiteSongSummary>();
+  if (titles.length === 0) return found;
+  const rows = await db.select(summary).from(songs).where(live(artistId)).orderBy(asc(songs.slug));
+  const byKey = new Map<string, SiteSongSummary>();
+  for (const row of rows) if (!byKey.has(songKey(row.title))) byKey.set(songKey(row.title), row);
+  for (const title of titles) {
+    const song = byKey.get(songKey(title));
+    if (song) found.set(title, song);
+  }
+  return found;
+}
+
+/** A Song to fill a song Detail layout's preview: the first published one by title, else a made-up example. Never an unpublished Song. */
+export async function sampleSong(db: Reader, artistId: string): Promise<SiteSong> {
+  const [row] = await db.select(columns).from(songs).where(live(artistId)).orderBy(...byTitle).limit(1);
+  return (
+    (row as SiteSong | undefined) ?? {
+      id: "00000000-0000-0000-0000-000000000000",
+      slug: "example-song",
+      title: "Example Song",
+      writers: "An example writer",
+      notes: [{ type: "paragraph", text: "Once a Song is published, the preview shows it here." }],
+      lyrics: "First line of the lyrics\nSecond line",
+    }
+  );
+}

@@ -7,6 +7,7 @@ import type { SiteNewsPost } from "../content/news-public";
 import type { SiteRelease } from "../content/releases-public";
 import type { SitePhotoGallery } from "../content/photo-galleries-public";
 import type { SiteVideoGallery } from "../content/video-galleries-public";
+import type { SiteSong } from "../content/songs-public";
 import type { ConsentChoice } from "../sites/consent";
 import type { MediaLookup } from "./media";
 
@@ -32,7 +33,8 @@ export type SettingsField = {
 /** The item a Detail layout is showing, for the Components on it. */
 export type DetailItem = { type: "news"; post: SiteNewsPost } | { type: "gig"; gig: SiteGig } | { type: "release"; release: SiteRelease }
   | { type: "photo-gallery"; gallery: SitePhotoGallery }
-  | { type: "video-gallery"; gallery: SiteVideoGallery };
+  | { type: "video-gallery"; gallery: SiteVideoGallery }
+  | { type: "song"; song: SiteSong };
 
 /** A Fan signed in to the Artist's Fan club, as Components see them. */
 export type SignedInFan = { id: string; email: string; memberNumber: number; joinedAt: Date };

@@ -9,6 +9,7 @@ import { RELEASE_TYPE_LABELS } from "../content/release-names";
 import { liveRelease, sampleRelease } from "../content/releases-public";
 import { liveGallery, sampleGallery } from "../content/photo-galleries-public";
 import { liveVideoGallery, sampleVideoGallery } from "../content/video-galleries-public";
+import { liveSong, sampleSong } from "../content/songs-public";
 import { matchFitsDate, matchUrlPattern, type PatternMatch } from "../content/url-pattern";
 import type { Db } from "../db/client";
 import type { ContentType } from "../db/schema";
@@ -75,6 +76,15 @@ const DETAIL_ITEMS: Record<ContentType, {
       return { detail: { type: "video-gallery", gallery }, id: gallery.id, title: gallery.title, description: gallery.description || null, tags: [] };
     },
     sample: async (db, artistId, now) => ({ type: "video-gallery", gallery: await sampleVideoGallery(db, artistId, isoSiteDate(now)) }),
+  },
+  song: {
+    // Songs have no date, so their patterns have no year or month to check.
+    async find(db, artistId, match) {
+      const song = await liveSong(db, artistId, match.slug);
+      if (!song) return null;
+      return { detail: { type: "song", song }, id: song.id, title: song.title, description: song.writers ? `Written by ${song.writers}` : null, tags: [] };
+    },
+    sample: async (db, artistId) => ({ type: "song", song: await sampleSong(db, artistId) }),
   },
 };
 

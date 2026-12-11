@@ -23,6 +23,7 @@ import {
 } from "./releases";
 import { photoGalleryComponent, photoGalleryHeaderComponent, photoGalleryListComponent } from "./photo-galleries";
 import { videoGalleryComponent, videoGalleryHeaderComponent, videoGalleryListComponent } from "./video-galleries";
+import { songHeaderComponent, songListComponent, songLyricsComponent, songNotesComponent, songReleasesComponent } from "./songs";
 import {
   artistBioComponent,
   artistHeroComponent,
@@ -125,6 +126,11 @@ export const componentRegistry = new ComponentRegistry([
   videoGalleryComponent,
   videoGalleryListComponent,
   videoGalleryHeaderComponent,
+  songListComponent,
+  songHeaderComponent,
+  songNotesComponent,
+  songLyricsComponent,
+  songReleasesComponent,
   artistHeroComponent,
   artistBioComponent,
   lineupGridComponent,

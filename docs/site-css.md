@@ -342,7 +342,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-release-tracklist h2` | Release tracklist: its heading |
 | `.c-release-tracklist__tracks` | Release tracklist: the numbered tracks |
 | `.c-release-tracklist__track` | Release tracklist: one track |
-| `.c-release-tracklist__title` | Release tracklist: a track's title |
+| `.c-release-tracklist__title` | Release tracklist: a track's title, linking to its Song |
 | `.c-release-tracklist__length` | Release tracklist: a track's length |
 | `.c-release-tracklist__lyrics` | Release tracklist: a track's lyrics, opened by the visitor |
 | `.c-release-story` | Release story (Detail layout): the whole text |
@@ -400,6 +400,26 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-video-gallery-header h1` | Video gallery title and date: the title |
 | `.c-video-gallery-header__meta` | Video gallery title and date: its date and video count |
 | `.c-video-gallery-header__description` | Video gallery title and date: the gallery's description |
+| `.c-song-list` | Song list: the whole list |
+| `.c-song-list__heading` | Song list: its heading |
+| `.c-song-list__items` | Song list: the list of Songs |
+| `.c-song-list__item` | Song list: one Song |
+| `.c-song-list__title` | Song list: its title, linking to the Song |
+| `.c-song-list__writers` | Song list: who wrote it |
+| `.c-song-list__empty` | Song list: shown when there are no Songs |
+| `.c-song-header` | Song title and writers (Detail layout): the whole header |
+| `.c-song-header h1` | Song title and writers: the title |
+| `.c-song-header__writers` | Song title and writers: who wrote it |
+| `.c-song-notes` | Song notes (Detail layout): the whole text |
+| `.c-song-notes h2` | Song notes: its heading, and headings in the text |
+| `.c-song-lyrics` | Song lyrics (Detail layout): the whole block |
+| `.c-song-lyrics h2` | Song lyrics: its heading |
+| `.c-song-lyrics__verse` | Song lyrics: one verse (lines kept) |
+| `.c-song-releases` | Song releases (Detail layout): the whole block |
+| `.c-song-releases h2` | Song releases: its heading |
+| `.c-song-releases__items` | Song releases: the list of Releases |
+| `.c-song-releases__item` | Song releases: one Release, linking to its page |
+| `.c-song-releases__meta` | Song releases: a Release's kind and year |
 | `.c-artist-hero` | Artist hero: the whole banner |
 | `.c-artist-hero__image` | Artist hero: the image |
 | `.c-artist-hero__text` | Artist hero: the name and short bio |

@@ -1,5 +1,6 @@
 import { WorkspaceError } from "../admin/workspace-error";
 import { trimSlashes } from "../routing/paths";
+import type { ContentType } from "../db/schema";
 import { siteDateParts } from "./dates";
 
 /**
@@ -14,8 +15,11 @@ const PLACEHOLDERS = ["{slug}", "{year}", "{month}"] as const;
 
 export type PatternMatch = { slug: string; year?: string; month?: string };
 
-/** A typed pattern made tidy ("news/{slug}/" → "/news/{slug}"), or refused on the field `field`. */
-export function parseUrlPattern(input: string, field = "slug"): string {
+/** Content types whose items have no date, so their patterns can't use `{year}` or `{month}`. */
+const UNDATED: readonly ContentType[] = ["song"];
+
+/** A typed pattern for a Content type's items made tidy ("news/{slug}/" → "/news/{slug}"), or refused on the field `field`. */
+export function parseUrlPattern(input: string, { contentType, field = "slug" }: { contentType?: ContentType; field?: string } = {}): string {
   const parts = trimSlashes(input.trim()).toLowerCase().split("/");
   const valid =
     parts.every((p) => SEGMENT.test(p) || (PLACEHOLDERS as readonly string[]).includes(p)) &&
@@ -23,7 +27,8 @@ export function parseUrlPattern(input: string, field = "slug"): string {
     parts.filter((p) => p === "{year}").length <= 1 &&
     parts.filter((p) => p === "{month}").length <= 1 &&
     // A month alone would make addresses that don't say which year.
-    (!parts.includes("{month}") || parts.includes("{year}"));
+    (!parts.includes("{month}") || parts.includes("{year}")) &&
+    !(contentType && UNDATED.includes(contentType) && parts.includes("{year}"));
   const pattern = "/" + parts.join("/");
   if (!valid || pattern.length > 200) throw new WorkspaceError("pattern-invalid", field);
   return pattern;
@@ -59,8 +64,10 @@ export function matchFitsDate(match: PatternMatch, date: Date) {
   return (!match.year || match.year === year) && (!match.month || match.month === month);
 }
 
-/** The address of one item under the pattern. */
-export function fillUrlPattern(pattern: string, item: { slug: string; date: Date }) {
+/** The address of one item under the pattern. An undated item (a Song) has no `date`: its patterns never use one. */
+export function fillUrlPattern(pattern: string, item: { slug: string; date?: Date }) {
+  const filled = pattern.replace("{slug}", item.slug);
+  if (!item.date) return filled;
   const { year, month } = siteDateParts(item.date);
-  return pattern.replace("{slug}", item.slug).replace("{year}", year).replace("{month}", month);
+  return filled.replace("{year}", year).replace("{month}", month);
 }

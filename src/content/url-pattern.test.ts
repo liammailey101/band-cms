@@ -15,6 +15,12 @@ describe("Detail layout URL patterns", () => {
     },
   );
 
+  it("keeps dates out of the patterns of Songs, which have none", () => {
+    expect(parseUrlPattern("music/songs/{slug}", { contentType: "song" })).toBe("/music/songs/{slug}");
+    expect(() => parseUrlPattern("songs/{year}/{slug}", { contentType: "song" })).toThrow(expect.objectContaining({ code: "pattern-invalid" }));
+    expect(fillUrlPattern("/music/songs/{slug}", { slug: "jimmy-jimmy" })).toBe("/music/songs/jimmy-jimmy");
+  });
+
   it("matches paths and fills them in, with dates in UK time", () => {
     expect(matchUrlPattern("/news/{slug}", "/news/new-album")).toEqual({ slug: "new-album" });
     expect(matchUrlPattern("/news/{slug}", "/news/new-album/more")).toBeNull();

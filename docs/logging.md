@@ -91,12 +91,13 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `gig.created`, `gig.draft_saved`, `gig.published`, `gig.unpublished`, `gig.draft_discarded`, `gig.deleted` | `artistId`, `gigId` |
 | `release.created`, `release.draft_saved`, `release.published`, `release.unpublished`, `release.draft_discarded`, `release.deleted` | `artistId`, `releaseId` |
 | `gallery.created`, `gallery.draft_saved`, `gallery.published`, `gallery.unpublished`, `gallery.draft_discarded`, `gallery.deleted` | `artistId`, `galleryId` (a Photo gallery) |
+| `song.created`, `song.draft_saved`, `song.published`, `song.unpublished`, `song.draft_discarded`, `song.deleted` | `artistId`, `songId` |
 | `videoGallery.created`, `videoGallery.draft_saved`, `videoGallery.published`, `videoGallery.unpublished`, `videoGallery.draft_discarded`, `videoGallery.deleted` | `artistId`, `videoGalleryId` |
 | `profile.saved` | `artistId` (the Artist profile, live at once) |
 | `lineup.member_added`, `lineup.member_updated`, `lineup.member_deleted` | `artistId`, `memberId` (a Line-up member) |
 | `lineup.reordered` | `artistId` |
 | `press.quote_added`, `press.quote_updated`, `press.quote_deleted` | `artistId`, `quoteId` (a press quote) |
-| `approval.submitted`, `approval.approved`, `approval.sent_back` | `artistId`, `contentType` (`news`, `gig`, `release`, `photo-gallery`, `video-gallery`), `itemId`, `staffId` (who submitted or decided). The note sent back is never logged. |
+| `approval.submitted`, `approval.approved`, `approval.sent_back` | `artistId`, `contentType` (`news`, `gig`, `release`, `photo-gallery`, `video-gallery`, `song`), `itemId`, `staffId` (who submitted or decided). The note sent back is never logged. |
 | `mailing_list.connected` | `artistId`, `provider` (`mailchimp`, `kit`), `staffId`, `lists` (how many the account has). Never the API key. |
 | `mailing_list.list_chosen` | `artistId`, `provider`, `staffId`, `listId` |
 | `mailing_list.disconnected` | `artistId`, `provider`, `staffId` |

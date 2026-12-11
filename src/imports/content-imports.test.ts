@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
-import { artistRoles, gigs, media, newsPosts, photoGalleries, releases, videoGalleries } from "../db/schema";
+import { artistRoles, gigs, media, newsPosts, photoGalleries, releases, songs, videoGalleries } from "../db/schema";
 import { setLogSink } from "../observability/log";
 import { checkImport, chooseColumns, findImport, guessColumns, runImport, uploadImport } from "./content-imports";
 import { IMPORT_TYPES } from "./import-types";
@@ -179,5 +179,14 @@ describe("importing every Content type", () => {
 
     expect(await run("video-gallery", "Title,Date,Videos\nLive,1979-03-02,https://www.youtube.com/watch?v=dQw4w9WgXcQ https://vimeo.com/76979871", false)).toMatchObject({ created: 1 });
     expect((await db.select().from(videoGalleries))[0].draft?.videos).toHaveLength(2);
+
+    expect(await run("song", "Song,Written by,Lyrics\nJimmy Jimmy,Damian O'Neill,\"Jimmy Jimmy\nJimmy Jimmy\"\n,Nobody,")).toMatchObject({
+      created: 1,
+      published: 1,
+      failed: [{ row: 3, problem: expect.stringMatching(/^Title: /) }],
+    });
+    expect(await db.select({ title: songs.title, writers: songs.writers, lyrics: songs.lyrics }).from(songs)).toEqual([
+      { title: "Jimmy Jimmy", writers: "Damian O'Neill", lyrics: "Jimmy Jimmy\nJimmy Jimmy" },
+    ]);
   });
 });
