@@ -310,13 +310,13 @@ async function mediaOf(db: Db, artistId: string, mediaId: string) {
 }
 
 /** A file name safe to keep and offer for download: no paths, control characters or quotes. */
-function cleanFilename(name: string) {
+export function cleanFilename(name: string) {
   const base = name.split(/[\\/]/).pop() ?? "";
   const clean = base.replace(/[\u0000-\u001f\u007f"<>]/g, "").trim().slice(0, 200);
   return clean || "upload";
 }
 
-function titleFromFilename(filename: string) {
+export function titleFromFilename(filename: string) {
   return filename.replace(/\.[a-z0-9]{1,5}$/i, "").replace(/[_]+/g, " ").trim() || filename;
 }
 

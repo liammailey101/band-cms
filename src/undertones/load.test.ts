@@ -1,0 +1,144 @@
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import sharp from "sharp";
+import { eq } from "drizzle-orm";
+import { useTestDb } from "../../tests/db";
+import { givenArtist, givenWorkspace } from "../../tests/fixtures";
+import { artistProfiles, gigs, media, newsPosts, photoGalleries, releases, videoGalleries } from "../db/schema";
+import { diskStorage, mediaKeys, type MediaStorage } from "../media/storage";
+import { setLogSink } from "../observability/log";
+import { loadMigration } from "./load";
+import { migrationId, planMigration } from "./plan";
+import type { UndertonesSnapshot } from "./source";
+
+const db = useTestDb({ beforeEach, afterAll });
+let storage: MediaStorage;
+
+beforeEach(async () => {
+  storage = diskStorage(await mkdtemp(path.join(tmpdir(), "bandcms-undertones-")));
+  setLogSink(() => {});
+});
+
+const photo = async () => new Uint8Array(await sharp({ create: { width: 800, height: 600, channels: 3, background: "#224488" } }).jpeg().toBuffer());
+const paragraph = (t: string) => ({ root: { type: "root", children: [{ type: "paragraph", children: [{ type: "text", text: t }] }] } });
+
+function undertones(): UndertonesSnapshot {
+  return {
+    media: [
+      { id: 1, filename: "stage.jpg", alt: "The band on stage", caption: "Ulster Hall", credit: "Photo: Larry Doherty" },
+      { id: 2, filename: "sleeve.jpg", alt: "The sleeve", caption: null, credit: null },
+      { id: 3, filename: "missing.jpg", alt: "Not on disk", caption: null, credit: null },
+    ],
+    articles: [
+      { id: 1, title: "New dates", slug: "new-dates", status: "published", date: "2026-11-02T09:30:00.000Z", excerpt: "More shows", body: paragraph("Hello"), coverImageId: 1, authorName: null },
+      { id: 2, title: "Unfinished", slug: "unfinished", status: "draft", date: null, excerpt: null, body: null, coverImageId: null, authorName: null },
+      { id: 3, title: "Lost cover", slug: "lost-cover", status: "published", date: "2026-10-01T09:30:00.000Z", excerpt: null, body: null, coverImageId: 3, authorName: null },
+    ],
+    shows: [
+      { id: 9, date: "1979-10-23T12:00:00.000Z", venue: "Ulster Hall", city: "Belfast", country: "Northern Ireland", slug: "1979-10-23-ulster-hall-belfast", ticketUrl: null, showStatus: "past", support: "Rudi", notes: null, status: "published", createdAt: "2026-12-01T10:00:00.000Z" },
+    ],
+    releases: [
+      {
+        id: 4,
+        title: "Teenage Kicks",
+        slug: "teenage-kicks",
+        status: "published",
+        releaseDate: "1978-09-21T00:00:00.000Z",
+        type: "ep",
+        recordLabel: "Good Vibrations",
+        coverArtId: 2,
+        player: null,
+        story: paragraph("Recorded in Belfast."),
+        credits: "",
+        createdAt: "2026-12-01T10:00:00.000Z",
+        streamingLinks: [],
+        tracks: [{ title: null, song: { title: "Teenage Kicks", lyricsPlain: "Are teenage dreams so hard to beat?", lyrics: null, publishLyrics: true, writers: null, about: null } }],
+      },
+    ],
+    albums: [{ id: 20, title: "Derry 1977", slug: "derry-1977", status: "published", description: null, coverPhotoId: null, createdAt: "2026-12-06T20:37:53.734Z", photoIds: [1, 2] }],
+    videoSections: [
+      {
+        id: 10,
+        title: "Interviews",
+        slug: "interviews",
+        status: "published",
+        description: "The band talking",
+        createdAt: "2026-12-06T20:39:50.801Z",
+        videos: [{ id: 83, title: "1979", youtubeUrl: "https://www.youtube.com/watch?v=o0a9A-iHpdg", description: null, date: null }],
+      },
+    ],
+    looseVideos: [],
+    socialLinks: [{ platform: "Instagram", url: "https://www.instagram.com/theundertones.official" }],
+    pressPhotoIds: [1],
+  };
+}
+
+async function given() {
+  const workspace = await givenWorkspace(db);
+  const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
+  const files: Record<string, Uint8Array> = { "stage.jpg": await photo(), "sleeve.jpg": await photo() };
+  const readMediaFile = async (filename: string) => files[filename] ?? null;
+  return { artist, readMediaFile };
+}
+
+describe("loading the Undertones into Band CMS", () => {
+  it("adds media with resized copies and alt text, and live Content dated as on the old site", async () => {
+    const { artist, readMediaFile } = await given();
+    const result = await loadMigration(db, artist.id, planMigration(artist.id, undertones()), { storage, readMediaFile });
+
+    const stage = migrationId(artist.id, "media", 1);
+    const [item] = await db.select().from(media).where(eq(media.id, stage));
+    expect(item).toMatchObject({ artistId: artist.id, kind: "image", filename: "stage.jpg", title: "stage", altText: "The band on stage", width: 800 });
+    expect(item.variants.length).toBeGreaterThan(0);
+    expect(await storage.get(mediaKeys.original(artist.id, stage))).not.toBeNull();
+
+    const posts = await db.select().from(newsPosts).where(eq(newsPosts.artistId, artist.id));
+    const live = posts.find((p) => p.slug === "new-dates")!;
+    expect(live).toMatchObject({ title: "New dates", summary: "More shows", body: [{ type: "paragraph", text: "Hello" }], coverImage: stage, draft: null });
+    expect(live.publishedAt).toEqual(new Date("2026-11-02T09:30:00.000Z"));
+    const draft = posts.find((p) => p.slug === "unfinished")!;
+    expect(draft.publishedAt).toBeNull();
+    expect(draft.draft).toMatchObject({ title: "Unfinished", slug: "unfinished" });
+
+    const [gig] = await db.select().from(gigs).where(eq(gigs.artistId, artist.id));
+    expect(gig).toMatchObject({ date: "1979-10-23", venue: "Ulster Hall", supportActs: ["Rudi"], draft: null });
+    const [release] = await db.select().from(releases).where(eq(releases.artistId, artist.id));
+    expect(release).toMatchObject({ type: "ep", releaseDate: "1978-09-21", artwork: migrationId(artist.id, "media", 2), tracks: [{ title: "Teenage Kicks", length: null, lyrics: "Are teenage dreams so hard to beat?" }] });
+    const [gallery] = await db.select().from(photoGalleries).where(eq(photoGalleries.artistId, artist.id));
+    expect(gallery.photos).toEqual([
+      { media: stage, caption: "Ulster Hall", credit: "Photo: Larry Doherty" },
+      { media: migrationId(artist.id, "media", 2), caption: "", credit: "" },
+    ]);
+    const [videos] = await db.select().from(videoGalleries).where(eq(videoGalleries.artistId, artist.id));
+    expect(videos.videos).toEqual([{ source: "youtube", ref: "o0a9A-iHpdg", title: "1979", description: "", captions: null }]);
+    const [profile] = await db.select().from(artistProfiles).where(eq(artistProfiles.artistId, artist.id));
+    expect(profile).toMatchObject({ socialLinks: [{ label: "Instagram", url: "https://www.instagram.com/theundertones.official" }], pressPhotos: [stage] });
+
+    expect(result.added).toMatchObject({ media: 2, news: 2, gigs: 1, releases: 1, photoGalleries: 1, videoGalleries: 1, profile: 1 });
+  });
+
+  it("lists what it could not carry, and carries the rest", async () => {
+    const { artist, readMediaFile } = await given();
+    const result = await loadMigration(db, artist.id, planMigration(artist.id, undertones()), { storage, readMediaFile });
+    expect(result.failed).toEqual([
+      { kind: "media", sourceId: 3, name: "missing.jpg", reason: "file not found" },
+      { kind: "news", sourceId: 3, name: "lost-cover", reason: "media-not-found" },
+    ]);
+  });
+
+  it("adds nothing twice when run again", async () => {
+    const { artist, readMediaFile } = await given();
+    const plan = planMigration(artist.id, undertones());
+    await loadMigration(db, artist.id, plan, { storage, readMediaFile });
+    await db.update(gigs).set({ venue: "Edited by hand" }).where(eq(gigs.artistId, artist.id));
+
+    const again = await loadMigration(db, artist.id, plan, { storage, readMediaFile });
+
+    expect(again.added).toMatchObject({ media: 0, news: 0, gigs: 0, releases: 0, photoGalleries: 0, videoGalleries: 0, profile: 0 });
+    expect(again.alreadyThere).toMatchObject({ media: 2, news: 2, gigs: 1, releases: 1, photoGalleries: 1, videoGalleries: 1, profile: 1 });
+    expect(await db.select().from(gigs).where(eq(gigs.artistId, artist.id))).toEqual([expect.objectContaining({ venue: "Edited by hand" })]);
+    expect(await db.select().from(newsPosts).where(eq(newsPosts.artistId, artist.id))).toHaveLength(2);
+  });
+});

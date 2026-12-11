@@ -1,0 +1,141 @@
+import { eq } from "drizzle-orm";
+import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
+import { WorkspaceError } from "../admin/workspace-error";
+import { socialLinkLabel } from "../content/artist-profile";
+import { gigFieldsFromInput } from "../content/gigs";
+import { newsFieldsFromInput } from "../content/news";
+import { galleryFieldsFromInput } from "../content/photo-galleries";
+import { releaseFieldsFromInput } from "../content/releases";
+import { videoGalleryFieldsFromInput } from "../content/video-galleries";
+import type { Db } from "../db/client";
+import { isUniqueViolation } from "../db/errors";
+import { artistProfiles, gigs, media, newsPosts, photoGalleries, releases, videoGalleries } from "../db/schema";
+import { storeImageVariants } from "../media/image-variants";
+import { inspectUpload } from "../media/inspect";
+import { cleanFilename, MEDIA_SIZE_LIMITS, titleFromFilename } from "../media/media";
+import { mediaKeys, type MediaStorage } from "../media/storage";
+import { log } from "../observability/log";
+import type { MigrationPlan, Planned } from "./plan";
+
+/**
+ * Writes a migration plan into one Artist of Band CMS. Each item passes the
+ * same checks as the admin's forms, keeps its id from the plan, and is
+ * skipped if that id is already there: running it again adds only what is
+ * missing and never undoes changes made since. An item that fails its checks
+ * is listed and the rest carry on.
+ */
+
+const KINDS = ["media", "news", "gigs", "releases", "photoGalleries", "videoGalleries", "profile"] as const;
+type Kind = (typeof KINDS)[number];
+
+export type MigrationResult = {
+  added: Record<Kind, number>;
+  alreadyThere: Record<Kind, number>;
+  failed: { kind: Kind; sourceId: number; name: string; reason: string }[];
+};
+
+export type LoadOptions = {
+  storage: MediaStorage;
+  /** The bytes of one of the old site's media files, or null when there is no such file. */
+  readMediaFile: (filename: string) => Promise<Uint8Array | null>;
+};
+
+const counts = () => Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<Kind, number>;
+
+const reasonOf = (error: unknown) =>
+  error instanceof WorkspaceError ? error.code : isUniqueViolation(error) ? "slug-taken" : error instanceof Error ? error.message : String(error);
+
+export async function loadMigration(db: Db, artistId: string, plan: MigrationPlan, options: LoadOptions): Promise<MigrationResult> {
+  const result: MigrationResult = { added: counts(), alreadyThere: counts(), failed: [] };
+  const fail = (kind: Kind, sourceId: number, name: string, reason: string) => {
+    result.failed.push({ kind, sourceId, name, reason });
+    log.warn("undertones.item_failed", { artistId, kind, sourceId, reason });
+  };
+  const exists = async (table: PgTable & { id: AnyPgColumn }, id: string) => (await db.select({ id: table.id }).from(table).where(eq(table.id, id))).length > 0;
+
+  for (const item of plan.media) {
+    if (await exists(media, item.id)) {
+      result.alreadyThere.media += 1;
+      continue;
+    }
+    try {
+      await addMedia(db, artistId, item, options);
+      result.added.media += 1;
+    } catch (error) {
+      fail("media", item.sourceId, item.filename, reasonOf(error));
+    }
+  }
+
+  // Each Content type: its table, and its form's checks turning planned values into the row's fields.
+  async function content<Input extends { slug: string }, Fields extends object>(
+    kind: Kind,
+    table: PgTable & { id: AnyPgColumn },
+    items: Planned<Input>[],
+    check: (input: Input) => Fields | Promise<Fields>,
+  ) {
+    for (const item of items) {
+      if (await exists(table, item.id)) {
+        result.alreadyThere[kind] += 1;
+        continue;
+      }
+      try {
+        const fields = await check(item.input);
+        // Live items hold their fields with no Draft; unpublished ones hold them as a Draft too, as the admin makes them.
+        const values = item.publishedAt ? { ...fields, publishedAt: item.publishedAt, draft: null } : { ...fields, publishedAt: null, draft: fields };
+        await db.insert(table).values({ id: item.id, artistId, ...values } as never);
+        result.added[kind] += 1;
+      } catch (error) {
+        fail(kind, item.sourceId, item.input.slug, reasonOf(error));
+      }
+    }
+  }
+
+  await content("news", newsPosts, plan.news, (input) => newsFieldsFromInput(db, artistId, input));
+  await content("gigs", gigs, plan.gigs, gigFieldsFromInput);
+  await content("releases", releases, plan.releases, (input) => releaseFieldsFromInput(db, artistId, input));
+  await content("photoGalleries", photoGalleries, plan.photoGalleries, (input) => galleryFieldsFromInput(db, artistId, input));
+  await content("videoGalleries", videoGalleries, plan.videoGalleries, (input) => videoGalleryFieldsFromInput(db, artistId, input));
+
+  const [profile] = await db.select({ artistId: artistProfiles.artistId }).from(artistProfiles).where(eq(artistProfiles.artistId, artistId));
+  if (profile) result.alreadyThere.profile += 1;
+  else {
+    const pressPhotos: string[] = [];
+    for (const id of plan.profile.pressPhotos) if (await exists(media, id)) pressPhotos.push(id);
+    await db.insert(artistProfiles).values({ artistId, socialLinks: plan.profile.socialLinks.map((url) => ({ label: socialLinkLabel(url), url })), pressPhotos });
+    result.added.profile += 1;
+  }
+
+  log.info("undertones.migrated", { artistId, added: result.added, alreadyThere: result.alreadyThere, failed: result.failed.length });
+  return result;
+}
+
+/** Add one old file to the media library under the planned id, as an upload would: images get resized WebP copies. */
+async function addMedia(db: Db, artistId: string, item: MigrationPlan["media"][number], { storage, readMediaFile }: LoadOptions) {
+  const bytes = await readMediaFile(item.filename);
+  if (!bytes) throw new Error("file not found");
+  const inspected = await inspectUpload(bytes);
+  if (!inspected.ok) throw new Error(`file ${inspected.reason}`);
+  if (bytes.length > MEDIA_SIZE_LIMITS[inspected.kind]) throw new Error("file too large");
+  await storage.put(mediaKeys.original(artistId, item.id), bytes);
+  try {
+    const variants =
+      inspected.kind === "image" ? await storeImageVariants(storage, artistId, item.id, bytes, inspected.width!, () => new Error("image unreadable")) : [];
+    const filename = cleanFilename(item.filename);
+    await db.insert(media).values({
+      id: item.id,
+      artistId,
+      kind: inspected.kind,
+      title: titleFromFilename(filename),
+      filename,
+      contentType: inspected.contentType,
+      size: bytes.length,
+      width: inspected.width ?? null,
+      height: inspected.height ?? null,
+      altText: inspected.kind === "image" ? item.altText || null : null,
+      variants,
+    });
+  } catch (error) {
+    await storage.deleteFolder(mediaKeys.folder(artistId, item.id));
+    throw error;
+  }
+}
