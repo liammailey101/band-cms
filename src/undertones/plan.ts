@@ -124,11 +124,9 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
     sourceId: a.id,
     // A live post the old site never dated is dated the day it was added, rather than taken off the site.
     publishedAt: live(a.status, a.date ?? a.createdAt),
-    input: { title: a.title, slug: a.slug, summary: a.excerpt ?? "", body: textFromBlocks(blocksFromLexical(a.body)), coverImage: mediaRef(a.coverImageId), tags: SECTION_TAGS[a.category] ?? "" },
+    input: { title: a.title, slug: a.slug, summary: a.excerpt ?? "", body: textFromBlocks(blocksFromLexical(a.body)), coverImage: mediaRef(a.coverImageId), tags: SECTION_TAGS[a.category] ?? "", author: a.authorName?.trim() ?? "" },
     bodyWithoutLinks: textFromBlocks(blocksFromLexical(a.body, "words only")),
   }));
-  const authors = source.articles.filter((a) => a.authorName?.trim());
-  if (authors.length) notCarried.push(`The author name on ${plural(authors.length, "News post")} (${authors.map((a) => `"${a.title}"`).join(", ")}): News posts have no author.`);
   const sections = new Map<string, number>();
   for (const a of source.articles) if (a.category !== "news" && !(a.category in SECTION_TAGS)) sections.set(a.category, (sections.get(a.category) ?? 0) + 1);
   for (const [section, n] of sections) notCarried.push(`The "${section}" section of ${plural(n, "article")}: they become News posts, and lose their old section's address.`);
@@ -172,7 +170,7 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
     };
   });
   const noted = source.shows.filter((s) => s.notes?.trim()).length;
-  if (noted) notCarried.push(`Notes ("About the show") on ${plural(noted, "Gig")}: Gigs have no notes, and the old site never showed them.`);
+  if (noted) notCarried.push(`Notes ("About the show") on ${plural(noted, "Gig")}: left out by decision (#83), as the old site never showed them.`);
 
   const releases = source.releases.map((r) => {
     refusedLinks(r.story, `the story of the Release "${r.title}"`);
@@ -229,6 +227,7 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
       title: a.title,
       slug: a.slug,
       date: dateInTitle(a.title) ?? dayOf(a.createdAt),
+      description: a.description?.trim() ?? "",
       cover: mediaRef(a.coverPhotoId),
       photos: a.photoIds.map((p) => {
         const photo = mediaById.get(p);
@@ -237,7 +236,6 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
       add: [],
     },
   }));
-  for (const a of source.albums.filter((a) => a.description?.trim())) notCarried.push(`The description of the photo album "${a.title}": Photo galleries have none.`);
 
   const videoRows = (videos: SourceVideo[]) =>
     videos.flatMap((v) => {
@@ -246,7 +244,7 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
         notCarried.push(`The video "${v.title}" (${v.youtubeUrl}): not a YouTube or Vimeo link.`);
         return [];
       }
-      return [{ ...video, title: v.title, description: v.description ?? "", captions: "" }];
+      return [{ ...video, title: v.title, description: v.description ?? "", date: v.date ? dayOf(v.date) : "", captions: "" }];
     });
   const gallery = (section: Pick<SourceVideoSection, "id" | "title" | "slug" | "videos"> & { description: string; date: string; publishedAt: Date | null }) => ({
     id: id("videoGalleries", section.id),
@@ -264,8 +262,6 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
       gallery({ id: LOOSE_VIDEOS_GALLERY, title: "Videos not in a section", slug: "videos-not-in-a-section", description: "", date: today, publishedAt: null, videos: source.looseVideos }),
     );
   }
-  const dated = [...source.videoSections.flatMap((s) => s.videos), ...source.looseVideos].filter((v) => v.date).length;
-  if (dated) notCarried.push(`The dates of ${plural(dated, "video")}: videos in a Video gallery have none.`);
 
   const u = source.unread;
   if (u.members) notCarried.push(`${plural(u.members, "club member")}: not copied, as agreed.`);

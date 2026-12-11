@@ -75,6 +75,7 @@ try {
     console.log("Already there:  %o", result.alreadyThere);
     console.log("Links filled in on News posts already there: %d", result.addressesFilledIn);
     if (result.addressesNotFilledIn.length) console.log("Links left out, as the words were changed since: %s", result.addressesNotFilledIn.join(", "));
+    console.log("Filled in on items already there: %o", result.filledIn);
     console.log("\nFailed (%d):", result.failed.length);
     for (const f of result.failed) console.log("  - %s %d (%s): %s", f.kind, f.sourceId, f.name, f.reason);
   }

@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { RichTextBlock } from "../components/rich-text";
@@ -15,7 +15,7 @@ import { songFieldsFromInput } from "../content/songs";
 import { videoGalleryFieldsFromInput } from "../content/video-galleries";
 import type { Db } from "../db/client";
 import { isUniqueViolation } from "../db/errors";
-import { artistProfiles, gigs, media, newsPosts, photoGalleries, releases, songs, videoGalleries } from "../db/schema";
+import { artistProfiles, gigs, media, newsPosts, photoGalleries, releases, songs, videoGalleries, type GalleryVideo } from "../db/schema";
 import { storeImageVariants } from "../media/image-variants";
 import { inspectUpload } from "../media/inspect";
 import { cleanFilename, loadArtistMedia, MEDIA_SIZE_LIMITS, needsAltText, titleFromFilename } from "../media/media";
@@ -40,6 +40,8 @@ export type MigrationResult = {
   alreadyThere: Record<Kind, number>;
   /** News posts already there whose links' addresses were filled in. Not "links…": log fields so named are redacted. */
   addressesFilledIn: number;
+  /** Fields added to Band CMS after an earlier run, filled in on items already there where still empty. */
+  filledIn: { authors: number; descriptions: number; videoDates: number; galleryOrder: number };
   /** News posts already there whose words were changed since, so their links' addresses were left out. */
   addressesNotFilledIn: string[];
   failed: { kind: Kind; sourceId: number; name: string; reason: string }[];
@@ -57,7 +59,7 @@ const reasonOf = (error: unknown) =>
   error instanceof WorkspaceError ? error.code : isUniqueViolation(error) ? "slug-taken" : error instanceof Error ? error.message : String(error);
 
 export async function loadMigration(db: Db, artistId: string, plan: MigrationPlan, options: LoadOptions): Promise<MigrationResult> {
-  const result: MigrationResult = { added: counts(), alreadyThere: counts(), addressesFilledIn: 0, addressesNotFilledIn: [], failed: [] };
+  const result: MigrationResult = { added: counts(), alreadyThere: counts(), addressesFilledIn: 0, addressesNotFilledIn: [], filledIn: { authors: 0, descriptions: 0, videoDates: 0, galleryOrder: 0 }, failed: [] };
   const fail = (kind: Kind, sourceId: number, name: string, reason: string) => {
     result.failed.push({ kind, sourceId, name, reason });
     log.warn("undertones.item_failed", { artistId, kind, sourceId, reason });
@@ -119,12 +121,18 @@ export async function loadMigration(db: Db, artistId: string, plan: MigrationPla
   await content("videoGalleries", videoGalleries, plan.videoGalleries, (input) => videoGalleryFieldsFromInput(db, artistId, input));
 
   try {
+    await fillInEmptyFields(db, artistId, plan, result.filledIn);
+  } catch (error) {
+    fail("photoGalleries", 0, "filling in fields added since", reasonOf(error));
+  }
+
+  try {
     await addToProfile(db, artistId, plan.profile, result);
   } catch (error) {
     fail("profile", 0, "Artist profile", reasonOf(error));
   }
 
-  log.info("undertones.migrated", { artistId, added: result.added, alreadyThere: result.alreadyThere, addressesFilledIn: result.addressesFilledIn, failed: result.failed.length });
+  log.info("undertones.migrated", { artistId, added: result.added, alreadyThere: result.alreadyThere, addressesFilledIn: result.addressesFilledIn, filledIn: result.filledIn, failed: result.failed.length });
   return result;
 }
 
@@ -148,6 +156,74 @@ async function fillInLinks(db: Db, item: PlannedNews): Promise<"filled in" | "ch
     return "filled in";
   }
   return isDeepStrictEqual(post.body, linked) ? "nothing to do" : "changed since";
+}
+
+/**
+ * Fill in, on items an earlier run carried, the fields Band CMS gained since
+ * (#83): News post authors, Photo gallery descriptions and video dates, each
+ * only where still empty, live and in the Draft alike. And place the galleries
+ * in the old site's order, unless Editors have placed any of that kind.
+ */
+async function fillInEmptyFields(db: Db, artistId: string, plan: MigrationPlan, filled: MigrationResult["filledIn"]) {
+  for (const item of plan.news.filter((n) => n.input.author)) {
+    const [post] = await db.select({ author: newsPosts.author, draft: newsPosts.draft }).from(newsPosts).where(eq(newsPosts.id, item.id));
+    if (!post) continue;
+    const author = item.input.author.trim();
+    const changes = {
+      ...(post.author ? {} : { author }),
+      ...(post.draft && !post.draft.author ? { draft: { ...post.draft, author } } : {}),
+    };
+    if (!Object.keys(changes).length) continue;
+    await db.update(newsPosts).set(changes).where(eq(newsPosts.id, item.id));
+    filled.authors += 1;
+  }
+
+  for (const item of plan.photoGalleries.filter((g) => g.input.description)) {
+    const [gallery] = await db.select({ description: photoGalleries.description, draft: photoGalleries.draft }).from(photoGalleries).where(eq(photoGalleries.id, item.id));
+    if (!gallery) continue;
+    const description = item.input.description.trim();
+    const changes = {
+      ...(gallery.description ? {} : { description }),
+      ...(gallery.draft && !gallery.draft.description ? { draft: { ...gallery.draft, description } } : {}),
+    };
+    if (!Object.keys(changes).length) continue;
+    await db.update(photoGalleries).set(changes).where(eq(photoGalleries.id, item.id));
+    filled.descriptions += 1;
+  }
+
+  for (const item of plan.videoGalleries) {
+    const dates = new Map(item.input.videos.filter((v) => v.date).map((v) => [`${v.source}:${v.ref}`, v.date!]));
+    if (!dates.size) continue;
+    const [gallery] = await db.select({ videos: videoGalleries.videos, draft: videoGalleries.draft }).from(videoGalleries).where(eq(videoGalleries.id, item.id));
+    if (!gallery) continue;
+    let count = 0;
+    const dated = (videos: GalleryVideo[]) =>
+      videos.map((v) => {
+        const date = dates.get(`${v.source}:${v.ref}`);
+        if (v.date || !date) return v;
+        count += 1;
+        return { ...v, date };
+      });
+    const videos = dated(gallery.videos);
+    const datedLive = count;
+    const draft = gallery.draft ? { ...gallery.draft, videos: dated(gallery.draft.videos) } : null;
+    if (!count) continue;
+    await db.update(videoGalleries).set({ videos, draft }).where(eq(videoGalleries.id, item.id));
+    // Videos dated in the live gallery; a Draft's copies of them are not counted again.
+    filled.videoDates += datedLive;
+  }
+
+  for (const [table, items] of [
+    [photoGalleries, plan.photoGalleries],
+    [videoGalleries, plan.videoGalleries],
+  ] as const) {
+    const placed = await db.select({ id: table.id }).from(table).where(and(eq(table.artistId, artistId), isNotNull(table.listPosition))).limit(1);
+    if (placed.length) continue;
+    for (const [i, item] of items.entries()) {
+      const updated = await db.update(table).set({ listPosition: i + 1 }).where(eq(table.id, item.id)).returning({ id: table.id });
+      filled.galleryOrder += updated.length;
+    }
+  }
 }
 
 /**

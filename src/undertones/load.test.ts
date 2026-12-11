@@ -32,7 +32,7 @@ function undertones(): UndertonesSnapshot {
       { id: 3, filename: "missing.jpg", alt: "Not on disk", caption: null, credit: null },
     ],
     articles: [
-      { id: 1, title: "New dates", slug: "new-dates", status: "published", date: "2026-11-02T09:30:00.000Z", excerpt: "More shows", body: paragraph("Hello"), coverImageId: 1, authorName: null, category: "news", createdAt: "2026-10-01T00:00:00.000Z" },
+      { id: 1, title: "New dates", slug: "new-dates", status: "published", date: "2026-11-02T09:30:00.000Z", excerpt: "More shows", body: paragraph("Hello"), coverImageId: 1, authorName: "Vinny Cunningham", category: "news", createdAt: "2026-10-01T00:00:00.000Z" },
       { id: 2, title: "Unfinished", slug: "unfinished", status: "draft", date: null, excerpt: null, body: null, coverImageId: null, authorName: null, category: "news", createdAt: "2026-10-01T00:00:00.000Z" },
       { id: 3, title: "Lost cover", slug: "lost-cover", status: "published", date: "2026-10-01T09:30:00.000Z", excerpt: null, body: null, coverImageId: 3, authorName: null, category: "news", createdAt: "2026-10-01T00:00:00.000Z" },
     ],
@@ -57,7 +57,7 @@ function undertones(): UndertonesSnapshot {
         tracks: [{ title: null, song: { title: "Teenage Kicks", lyricsPlain: "Are teenage dreams so hard to beat?", lyrics: null, publishLyrics: true, writers: null, about: null } }],
       },
     ],
-    albums: [{ id: 20, title: "Derry 1977", slug: "derry-1977", status: "published", description: null, coverPhotoId: null, createdAt: "2026-12-06T20:37:53.734Z", photoIds: [1, 2] }],
+    albums: [{ id: 20, title: "Derry 1977", slug: "derry-1977", status: "published", description: "Early days", coverPhotoId: null, createdAt: "2026-12-06T20:37:53.734Z", photoIds: [1, 2] }],
     videoSections: [
       {
         id: 10,
@@ -66,7 +66,7 @@ function undertones(): UndertonesSnapshot {
         status: "published",
         description: "The band talking",
         createdAt: "2026-12-06T20:39:50.801Z",
-        videos: [{ id: 83, title: "1979", youtubeUrl: "https://www.youtube.com/watch?v=o0a9A-iHpdg", description: null, date: null }],
+        videos: [{ id: 83, title: "1979", youtubeUrl: "https://www.youtube.com/watch?v=o0a9A-iHpdg", description: null, date: "1979-12-10T12:00:00.000Z" }],
       },
     ],
     looseVideos: [],
@@ -98,7 +98,7 @@ describe("loading the Undertones into Band CMS", () => {
 
     const posts = await db.select().from(newsPosts).where(eq(newsPosts.artistId, artist.id));
     const live = posts.find((p) => p.slug === "new-dates")!;
-    expect(live).toMatchObject({ title: "New dates", summary: "More shows", body: [{ type: "paragraph", text: "Hello" }], coverImage: stage, draft: null });
+    expect(live).toMatchObject({ title: "New dates", author: "Vinny Cunningham", summary: "More shows", body: [{ type: "paragraph", text: "Hello" }], coverImage: stage, draft: null });
     expect(live.publishedAt).toEqual(new Date("2026-11-02T09:30:00.000Z"));
     const draft = posts.find((p) => p.slug === "unfinished")!;
     expect(draft.publishedAt).toBeNull();
@@ -109,12 +109,14 @@ describe("loading the Undertones into Band CMS", () => {
     const [release] = await db.select().from(releases).where(eq(releases.artistId, artist.id));
     expect(release).toMatchObject({ type: "ep", releaseDate: "1978-09-21", artwork: migrationId(artist.id, "media", 2), tracks: [{ title: "Teenage Kicks", length: null, lyrics: "Are teenage dreams so hard to beat?" }] });
     const [gallery] = await db.select().from(photoGalleries).where(eq(photoGalleries.artistId, artist.id));
+    expect(gallery).toMatchObject({ description: "Early days", listPosition: 1 });
     expect(gallery.photos).toEqual([
       { media: stage, caption: "Ulster Hall", credit: "Photo: Larry Doherty" },
       { media: migrationId(artist.id, "media", 2), caption: "", credit: "" },
     ]);
     const [videos] = await db.select().from(videoGalleries).where(eq(videoGalleries.artistId, artist.id));
-    expect(videos.videos).toEqual([{ source: "youtube", ref: "o0a9A-iHpdg", title: "1979", description: "", captions: null }]);
+    expect(videos.videos).toEqual([{ source: "youtube", ref: "o0a9A-iHpdg", title: "1979", description: "", date: "1979-12-10", captions: null }]);
+    expect(videos.listPosition).toBe(1);
     const [profile] = await db.select().from(artistProfiles).where(eq(artistProfiles.artistId, artist.id));
     expect(profile).toMatchObject({ socialLinks: [{ label: "Instagram", url: "https://www.instagram.com/theundertones.official" }], pressPhotos: [stage] });
 
@@ -175,6 +177,44 @@ describe("loading the Undertones into Band CMS", () => {
     await db.update(newsPosts).set({ body: [{ type: "paragraph", text: "Rewritten" }] }).where(eq(newsPosts.id, live));
     const third = await loadMigration(db, artist.id, plan, { storage, readMediaFile });
     expect(third).toMatchObject({ addressesFilledIn: 0, addressesNotFilledIn: ["new-dates"] });
+  });
+
+  it("fills in authors, album descriptions, video dates and gallery order on items carried before they could be, where still empty", async () => {
+    const { artist, readMediaFile } = await given();
+    const plan = planMigration(artist.id, undertones());
+    await loadMigration(db, artist.id, plan, { storage, readMediaFile });
+    // As an earlier run left them, before these fields existed.
+    await db.update(newsPosts).set({ author: "" }).where(eq(newsPosts.artistId, artist.id));
+    const [unfinished] = await db.select().from(newsPosts).where(eq(newsPosts.slug, "unfinished"));
+    await db.update(newsPosts).set({ author: "Edited by hand", draft: { ...unfinished.draft!, author: undefined } }).where(eq(newsPosts.id, unfinished.id));
+    await db.update(photoGalleries).set({ description: "", listPosition: null }).where(eq(photoGalleries.artistId, artist.id));
+    const [videos] = await db.select().from(videoGalleries).where(eq(videoGalleries.artistId, artist.id));
+    await db.update(videoGalleries).set({ videos: videos.videos.map(({ date: _, ...v }) => v), listPosition: null }).where(eq(videoGalleries.id, videos.id));
+
+    const again = await loadMigration(db, artist.id, plan, { storage, readMediaFile });
+
+    const posts = await db.select().from(newsPosts).where(eq(newsPosts.artistId, artist.id));
+    expect(posts.find((p) => p.slug === "new-dates")!.author).toBe("Vinny Cunningham");
+    expect(posts.find((p) => p.slug === "unfinished")!.author).toBe("Edited by hand");
+    const [gallery] = await db.select().from(photoGalleries).where(eq(photoGalleries.artistId, artist.id));
+    expect(gallery).toMatchObject({ description: "Early days", listPosition: 1 });
+    const [filled] = await db.select().from(videoGalleries).where(eq(videoGalleries.artistId, artist.id));
+    expect(filled.videos[0].date).toBe("1979-12-10");
+    expect(filled.listPosition).toBe(1);
+    expect(again.filledIn).toEqual({ authors: 1, descriptions: 1, videoDates: 1, galleryOrder: 2 });
+  });
+
+  it("leaves a gallery order Editors have set", async () => {
+    const { artist, readMediaFile } = await given();
+    const plan = planMigration(artist.id, undertones());
+    await loadMigration(db, artist.id, plan, { storage, readMediaFile });
+    await db.update(photoGalleries).set({ listPosition: 5 }).where(eq(photoGalleries.artistId, artist.id));
+
+    const again = await loadMigration(db, artist.id, plan, { storage, readMediaFile });
+
+    const [gallery] = await db.select().from(photoGalleries).where(eq(photoGalleries.artistId, artist.id));
+    expect(gallery.listPosition).toBe(5);
+    expect(again.filledIn.galleryOrder).toBe(0);
   });
 
   it("fills an Artist profile Staff have started only where it is empty", async () => {

@@ -117,12 +117,12 @@ describe("planning the Undertones migration", () => {
         id: migrationId(ARTIST, "news", 1),
         sourceId: 1,
         publishedAt: new Date("2026-11-02T09:30:00.000Z"),
-        input: { title: "New dates", slug: "new-dates", summary: "More shows", body: "Hello", coverImage: migrationId(ARTIST, "media", 3), tags: "" },
+        input: { title: "New dates", slug: "new-dates", summary: "More shows", body: "Hello", coverImage: migrationId(ARTIST, "media", 3), tags: "", author: "" },
         bodyWithoutLinks: "Hello",
       },
-      { id: migrationId(ARTIST, "news", 2), sourceId: 2, publishedAt: null, input: { title: "Unfinished", slug: "unfinished", summary: "", body: "", coverImage: "", tags: "" }, bodyWithoutLinks: "" },
+      { id: migrationId(ARTIST, "news", 2), sourceId: 2, publishedAt: null, input: { title: "Unfinished", slug: "unfinished", summary: "", body: "", coverImage: "", tags: "", author: "Mickey" }, bodyWithoutLinks: "" },
     ]);
-    expect(plan.notCarried).toContainEqual(expect.stringContaining("author name"));
+    expect(plan.notCarried).not.toContainEqual(expect.stringContaining("author"));
   });
 
   it("makes Gigs of tour dates, on their UK day, with support acts one per line", () => {
@@ -267,6 +267,7 @@ describe("planning the Undertones migration", () => {
         title: "Leopardstown 16th June 2011",
         slug: "leopardstown",
         date: "2011-06-16",
+        description: "",
         cover: migrationId(ARTIST, "media", 2),
         photos: [
           { media: migrationId(ARTIST, "media", 1), caption: "On stage", credit: "Photo: Larry Doherty" },
@@ -275,18 +276,18 @@ describe("planning the Undertones migration", () => {
         add: [],
       },
     });
-    expect(plan.photoGalleries[1]).toMatchObject({ publishedAt: null, input: { date: "1977-01-01", cover: "" } });
+    expect(plan.photoGalleries[1]).toMatchObject({ publishedAt: null, input: { date: "1977-01-01", description: "Early days", cover: "" } });
     expect(plan.photoGalleries[2].input.date).toBe("2026-12-06");
-    expect(plan.notCarried).toContainEqual(expect.stringContaining("Derry 1977"));
+    expect(plan.notCarried).not.toContainEqual(expect.stringContaining("Derry 1977"));
   });
 
   it("makes Video galleries of video sections, and keeps videos in no section in an unpublished gallery", () => {
-    const video = { id: 83, title: "Part 1", youtubeUrl: "https://www.youtube.com/watch?v=o0a9A-iHpdg", description: "Documentary, 2001", date: null };
+    const video = { id: 83, title: "Part 1", youtubeUrl: "https://www.youtube.com/watch?v=o0a9A-iHpdg", description: "Documentary, 2001", date: "2001-06-30T23:30:00.000Z" };
     const plan = planMigration(
       ARTIST,
       snapshot({
         videoSections: [{ id: 10, title: "Teenage Kicks documentary", slug: "teenage-kicks-documentary", status: "published", description: "The 2001 documentary", createdAt: "2026-12-06T20:39:50.801Z", videos: [video] }],
-        looseVideos: [{ ...video, id: 90, youtubeUrl: "https://youtu.be/fDA4pon6uMQ", description: null }],
+        looseVideos: [{ ...video, id: 90, youtubeUrl: "https://youtu.be/fDA4pon6uMQ", description: null, date: null }],
       }),
     );
     expect(plan.videoGalleries).toEqual([
@@ -300,7 +301,7 @@ describe("planning the Undertones migration", () => {
           date: "2026-12-06",
           description: "The 2001 documentary",
           cover: "",
-          videos: [{ source: "youtube", ref: "o0a9A-iHpdg", title: "Part 1", description: "Documentary, 2001", captions: "" }],
+          videos: [{ source: "youtube", ref: "o0a9A-iHpdg", title: "Part 1", description: "Documentary, 2001", date: "2001-07-01", captions: "" }],
           addLinks: "",
           addUploads: [],
         },
@@ -309,9 +310,10 @@ describe("planning the Undertones migration", () => {
         id: migrationId(ARTIST, "videoGalleries", 0),
         sourceId: 0,
         publishedAt: null,
-        input: expect.objectContaining({ slug: "videos-not-in-a-section", videos: [{ source: "youtube", ref: "fDA4pon6uMQ", title: "Part 1", description: "", captions: "" }] }),
+        input: expect.objectContaining({ slug: "videos-not-in-a-section", videos: [{ source: "youtube", ref: "fDA4pon6uMQ", title: "Part 1", description: "", date: "", captions: "" }] }),
       },
     ]);
+    expect(plan.notCarried).not.toContainEqual(expect.stringContaining("dates of"));
   });
 
   it("fills the Artist profile's social links and press photos", () => {
@@ -373,6 +375,12 @@ describe("planning the Undertones migration", () => {
       'The link to ftp://old.test/file in the News post "bad-link": Band CMS links only to web, email and Site addresses, so its words are kept.',
       'The link to https://x.test in the News post "no-words": it has no words to link.',
     ]);
+  });
+
+  it("says gig notes are left out by decision, as the old site never showed them", () => {
+    const show = { id: 1, date: "1979-10-23T12:00:00.000Z", venue: "Ulster Hall", city: null, country: null, slug: "ulster-hall", ticketUrl: null, showStatus: "past", support: null, notes: "Great night", status: "published", createdAt: "2026-12-01T10:00:00.000Z" };
+    const plan = planMigration(ARTIST, snapshot({ shows: [show] }));
+    expect(plan.notCarried).toContainEqual('Notes ("About the show") on 1 Gig: left out by decision (#83), as the old site never showed them.');
   });
 
   it("leaves out shows with no date or venue, and says so", () => {
