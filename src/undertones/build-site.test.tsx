@@ -325,6 +325,9 @@ describe("building the Undertones Site's design", () => {
     expect(derry).toContain('<figcaption>On stage<span class="c-photo-gallery__credit">Photo: Larry Doherty</span></figcaption>');
     expect(derry).toContain('<a class="c-breadcrumbs__link" href="/photos">Photos</a>');
     expect(derry).toContain('<p class="c-back-link"><a href="/photos">');
+    // A gallery with nothing in it yet still has its page, saying so.
+    expect(await visit(site, "/photos/empty")).toContain('<p class="c-photo-gallery__empty">No photos in this album yet.</p>');
+    expect(await visit(site, "/videos/tv-appearances")).toContain('<p class="c-video-gallery__empty">No videos in this section yet.</p>');
 
     const videos = await visit(site, "/videos");
     expect(videos).toContain('<h1 class="c-hero-banner__heading">Videos</h1>');

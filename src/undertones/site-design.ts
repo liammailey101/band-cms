@@ -265,10 +265,10 @@ function songs(images: { banner: string }): PageSpec {
   };
 }
 
-/** A gallery list as the old Photos and Videos pages had it: every gallery with something in it, in the hand-set order, as cards with three previews. */
+/** A gallery list as the old Photos and Videos pages had them: every gallery with something in it, in the hand-set order, as cards with three previews. */
 const galleryCards = { heading: "", pageSize: 50, order: "hand-set", layout: "cards", showDates: false, hideEmpty: true, previews: 3 };
 
-/** Photos (#91): every photo album as a card, in the old order. */
+/** Photos (#91): every Photo gallery as a card, in the old order. */
 function photos(images: { banner: string }): PageSpec {
   return {
     path: "/photos",
@@ -277,7 +277,7 @@ function photos(images: { banner: string }): PageSpec {
   };
 }
 
-/** Videos (#91): every video section as a card, in the old order. */
+/** Videos (#91): every Video gallery as a card, in the old order. */
 function videos(images: { banner: string }): PageSpec {
   return {
     path: "/videos",
@@ -336,21 +336,21 @@ const song = (images: { banner: string }): ComponentSpec[] => [
   BACK,
 ];
 
-/** A photo album: how many photos above the title, its description, the photos in rows (captions over them) opening in a lightbox with a strip of small photos, then Back. */
+/** A Photo gallery: how many photos above the title, its description, the photos in rows (captions over them) opening in a lightbox with a strip of small photos, then Back. */
 const photoGallery = (images: { banner: string }): ComponentSpec[] => [
   banner(images.banner, "Photos", "none"),
   BREADCRUMBS,
   { type: "photo-gallery-header", props: { showCount: true, showDescription: true, showDate: false, metaFirst: true } },
-  { type: "photo-gallery", props: { gallery: "", heading: "", layout: "rows", lightbox: true, showCaptions: true, captionsOver: true, lightboxThumbnails: true } },
+  { type: "photo-gallery", props: { gallery: "", heading: "", layout: "rows", lightbox: true, showCaptions: true, captionsOver: true, lightboxThumbnails: true, emptyText: "No photos in this album yet." } },
   BACK,
 ];
 
-/** A video section: how many videos above the title, its description, the videos as posters playing in a pop-up, then Back. */
+/** A Video gallery: how many videos above the title, its description, the videos as posters playing in a pop-up, then Back. */
 const videoGallery = (images: { banner: string }): ComponentSpec[] => [
   banner(images.banner, "Videos", "none"),
   BREADCRUMBS,
   { type: "video-gallery-header", props: { showCount: true, showDescription: true, showDate: false, metaFirst: true } },
-  { type: "video-gallery", props: { gallery: "", heading: "", layout: "posters", showDescriptions: true, showDates: true } },
+  { type: "video-gallery", props: { gallery: "", heading: "", layout: "posters", showDescriptions: true, showDates: true, emptyText: "No videos in this section yet." } },
   BACK,
 ];
 
@@ -361,8 +361,8 @@ export function undertonesLayouts(images: { banner: string }): LayoutSpec[] {
     { contentType: "news", tag: "live review", pattern: "/tour-dates/reviews/{slug}", title: "Live review", components: article(images, "Tour dates") },
     { contentType: "release", pattern: "/music/{slug}", title: "Release", components: release(images) },
     { contentType: "song", pattern: "/music/songs/{slug}", title: "Song", components: song(images) },
-    { contentType: "photo-gallery", pattern: "/photos/{slug}", title: "Photo album", components: photoGallery(images) },
-    { contentType: "video-gallery", pattern: "/videos/{slug}", title: "Video section", components: videoGallery(images) },
+    { contentType: "photo-gallery", pattern: "/photos/{slug}", title: "Photo gallery", components: photoGallery(images) },
+    { contentType: "video-gallery", pattern: "/videos/{slug}", title: "Video gallery", components: videoGallery(images) },
   ];
 }
 
@@ -932,15 +932,19 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
   .c-photo-gallery--rows .c-photo-gallery__item img { transition: transform 0.3s ease; }
   .c-photo-gallery--rows .c-photo-gallery__item:is(:hover, :focus-within) img { transform: scale(1.03); }
 }
-.c-photo-gallery--captions-over figcaption { padding: 32px 8px 8px; background: linear-gradient(transparent, rgb(0 0 0 / 0.75)); color: #fff; font-size: 14px; line-height: 1.3; }
-.c-photo-gallery--captions-over .c-photo-gallery__credit { color: rgb(255 255 255 / 0.7); font-size: 12px; }
+.c-photo-gallery--captions-over figcaption { padding: 32px 8px 8px; background: linear-gradient(transparent, rgb(0 0 0 / 0.85) 24px); color: #fff; font-size: 14px; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .c-photo-gallery--captions-over .c-photo-gallery__item figcaption { transition: opacity 0.2s, translate 0.2s; }
+  .c-photo-gallery--captions-over .c-photo-gallery__item:has(.c-photo-gallery__open):not(:hover, :focus-within) figcaption { translate: 0 100%; }
+}
+.c-photo-gallery--captions-over .c-photo-gallery__credit { color: rgb(255 255 255 / 0.7); font-size: 12px; display: inline; margin-left: 6px; }
 .c-photo-gallery__lightbox { background: rgb(0 0 0 / 0.95); color: #fff; }
 .c-photo-gallery__lightbox figcaption { margin-top: 8px; font-size: 14px; }
-.c-photo-gallery__lightbox .c-photo-gallery__credit { color: rgb(255 255 255 / 0.6); font-size: 12px; }
+.c-photo-gallery__lightbox .c-photo-gallery__credit { color: rgb(255 255 255 / 0.5); font-size: 12px; }
 .c-photo-gallery__lightbox-title { margin: 0; font-size: 14px; }
 @media (max-width: 39.99em) { .c-photo-gallery__lightbox-title { display: none; } }
-.c-photo-gallery__lightbox-nav button { border-radius: 999px; border-color: rgb(255 255 255 / 0.5); }
-.c-photo-gallery__lightbox-thumbnail { border-radius: 4px; opacity: 0.6; }
+.c-photo-gallery__lightbox-nav button { min-width: 48px; min-height: 48px; border-radius: 999px; border-color: rgb(255 255 255 / 0.5); }
+.c-photo-gallery__lightbox-thumbnail { border-radius: 4px; opacity: 0.4; }
 .c-photo-gallery__lightbox-thumbnail[aria-current="true"] { opacity: 1; }
 .c-video-gallery--posters .c-video-gallery__items { gap: 24px; grid-template-columns: 1fr; }
 @media (min-width: 40em) { .c-video-gallery--posters .c-video-gallery__items { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -950,6 +954,7 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 .c-video-gallery__date { margin: 4px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.025em; }
 .c-video-gallery__description { margin: 8px 0 0; color: var(--bc-color-muted-text); font-size: 14px; }
 .c-video-gallery__dialog::backdrop { background: rgb(0 0 0 / 0.8); }
+.c-photo-gallery__empty, .c-video-gallery__empty { max-width: var(--bc-content-width); margin: 0 auto; padding: 32px 24px 48px; }
 
 /* On this day */
 .c-gig-on-this-day__items { gap: 8px; }

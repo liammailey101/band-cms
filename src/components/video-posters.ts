@@ -1,6 +1,6 @@
 /**
  * The look shared by Components that show videos as posters playing in a
- * pop-up player (src/components/video-picks-player.tsx): Picked videos and
+ * pop-up player (src/components/video-popup-player.tsx): Picked videos and
  * the Video gallery's "posters" layout (whose inline players use the
  * same frame and player classes). Class names are each Component's own
  * (`<block>__poster`, `<block>__dialog`, ...), so its CSS contract stays its own.

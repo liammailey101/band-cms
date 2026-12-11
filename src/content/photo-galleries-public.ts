@@ -1,4 +1,5 @@
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { previewsPath } from "./gallery-previews";
 import { galleryOrderBy, type GalleryOrder } from "./gallery-order";
 import type { Db } from "../db/client";
 import { photoGalleries, type GalleryPhoto } from "../db/schema";
@@ -59,7 +60,7 @@ export async function liveGalleries(db: Reader, artistId: string, query: { limit
         date: photoGalleries.date,
         coverMedia: sql<string | null>`coalesce(${photoGalleries.cover}::text, ${photoGalleries.photos}->0->>'media')`,
         photoCount: sql<number>`jsonb_array_length(${photoGalleries.photos})::int`,
-        previewMedia: sql<string[]>`jsonb_path_query_array(${photoGalleries.photos}, '$[1 to 3].media')`,
+        previewMedia: sql<string[]>`jsonb_path_query_array(${photoGalleries.photos}, ${previewsPath(1, ".media")}::jsonpath)`,
       })
       .from(photoGalleries)
       .where(where)

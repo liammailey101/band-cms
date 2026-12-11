@@ -1,8 +1,11 @@
 import { z } from "zod";
+import { formatSiteDay } from "../content/dates";
+import { MAX_GALLERY_PREVIEWS as MAX_PREVIEWS } from "../content/gallery-previews";
 import type { SettingsField } from "./definition";
 
 /**
- * What the Photo gallery list and Video gallery list share: how each shows
+ * What Photo galleries and Video galleries share. Their Detail layouts'
+ * headers: the title, date, count and description. Their lists: how each shows
  * its galleries (plain, or as framed cards the whole of which opens the
  * gallery), whether dates show, whether galleries with nothing in them yet
  * are left out, the small previews under each cover, and the empty text.
@@ -10,8 +13,6 @@ import type { SettingsField } from "./definition";
 
 export const GALLERY_LIST_LAYOUTS = ["plain", "cards"] as const;
 
-/** Previews a card can show under its cover, after the first item (which is the cover). */
-export const MAX_PREVIEWS = 3;
 
 export const galleryListSettings = {
   layout: z.enum(GALLERY_LIST_LAYOUTS).default("plain"),
@@ -57,8 +58,65 @@ export function GalleryPreviews({ block, previews, more }: { block: string; prev
 }
 
 /** How many items a card's "+N" counts: those after the cover and previews. */
-export function moreThanShown(count: number, previews: number) {
-  return previews === 0 ? 0 : Math.max(0, count - 1 - previews);
+export function moreThanShown(count: number, shownPreviews: number) {
+  return shownPreviews === 0 ? 0 : Math.max(0, count - 1 - shownPreviews);
+}
+
+/** A gallery's date (when shown) and how many items it has, as its list and header show them: "1 May 1979, 12 photos". */
+export function DateAndCount({ date, count }: { date: string | null; count: string }) {
+  return (
+    <>
+      {date ? <time dateTime={date}>{formatSiteDay(date)}</time> : null}
+      {date && count ? ", " : ""}
+      {count}
+    </>
+  );
+}
+
+export const galleryHeaderSchema = z.object({
+  showCount: z.boolean(),
+  showDescription: z.boolean().default(true),
+  showDate: z.boolean().default(true),
+  metaFirst: z.boolean().default(false),
+});
+export type GalleryHeaderProps = z.infer<typeof galleryHeaderSchema>;
+
+export const GALLERY_HEADER_DEFAULTS: GalleryHeaderProps = { showCount: true, showDescription: true, showDate: true, metaFirst: false };
+
+export function galleryHeaderFields(items: string): SettingsField[] {
+  return [
+    { name: "showCount", label: `Show how many ${items}`, kind: "checkbox" },
+    { name: "showDate", label: "Show the gallery's date", kind: "checkbox" },
+    { name: "metaFirst", label: "Date and count above the title", kind: "checkbox" },
+    { name: "showDescription", label: "Show the gallery's description", kind: "checkbox" },
+  ];
+}
+
+/** A gallery's title as the Page's main heading, with its date, how many items it has (`count`, such as "12 photos"), and its description. */
+export function GalleryHeader({
+  block,
+  gallery,
+  count,
+  showCount,
+  showDescription,
+  showDate,
+  metaFirst,
+}: GalleryHeaderProps & { block: string; gallery: { title: string; date: string; description: string }; count: string }) {
+  const shownCount = showCount ? count : "";
+  const meta =
+    showDate || shownCount ? (
+      <p className={`${block}__meta`}>
+        <DateAndCount date={showDate ? gallery.date : null} count={shownCount} />
+      </p>
+    ) : null;
+  return (
+    <header className={metaFirst ? `${block} ${block}--meta-first` : block}>
+      {metaFirst ? meta : null}
+      <h1>{gallery.title}</h1>
+      {metaFirst ? null : meta}
+      {showDescription && gallery.description ? <p className={`${block}__description`}>{gallery.description}</p> : null}
+    </header>
+  );
 }
 
 export function galleryListClassNames(block: string, name: string) {

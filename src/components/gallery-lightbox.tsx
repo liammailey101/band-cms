@@ -67,14 +67,12 @@ export function GalleryLightbox({ title, photos, showCaptions, showThumbnails, c
         className="c-photo-gallery__lightbox"
         aria-label={index === null ? "Photo" : `Photo ${index + 1} of ${total}`}
         onKeyDown={onKeyDown}
-        onTouchStart={onTouchStart}
-        onTouchEnd={onTouchEnd}
         onClose={() => setIndex(null)}
       >
         {photo ? (
           <>
             <p className="c-photo-gallery__lightbox-title">{title}</p>
-            <figure>
+            <figure onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={photo.src} srcSet={photo.srcSet} sizes="100vw" alt={photo.alt} width={photo.width ?? undefined} height={photo.height ?? undefined} />
               {showCaptions && (photo.caption || photo.credit) ? (

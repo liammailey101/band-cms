@@ -6,14 +6,14 @@ import { defineComponent } from "./definition";
 import { videoThumbnailUrl } from "./media";
 import { PlayerConsent, playerConsent, playerConsentClassNames, playerConsentCss, type PlayerConsentData } from "./player-consent";
 import { moreLinkSchema } from "./site-links";
-import { VideoPicksPlayer } from "./video-picks-player";
+import { VideoPopUpPlayer } from "./video-popup-player";
 import { videoPosterClassNames, videoPosterCss } from "./video-posters";
 
 /**
  * Picked videos (CONTEXT.md): single YouTube and Vimeo videos from any of
  * the Artist's published Video galleries, in the order Editors pick them,
  * else the newest few. Each shows as a poster that plays the video in a
- * pop-up player (src/components/video-picks-player.tsx). Posters of YouTube
+ * pop-up player (src/components/video-popup-player.tsx). Posters of YouTube
  * videos come from the Site itself (src/sites/video-thumbnail-route.ts), so
  * nothing loads from YouTube or Vimeo until the visitor plays a video.
  */
@@ -54,7 +54,7 @@ export function VideoPicks({ heading, showDates, showDescriptions, moreLink, mor
           ) : null}
         </div>
       ) : null}
-      <VideoPicksPlayer
+      <VideoPopUpPlayer
         block="c-video-picks"
         videos={data.videos.map((video) => ({ title: video.title, service: video.service, embed: video.embed }))}
         consentBoxes={
@@ -87,7 +87,7 @@ export function VideoPicks({ heading, showDates, showDescriptions, moreLink, mor
             </li>
           ))}
         </ul>
-      </VideoPicksPlayer>
+      </VideoPopUpPlayer>
     </section>
   );
 }

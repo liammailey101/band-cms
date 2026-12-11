@@ -436,8 +436,8 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-photo-gallery` | Photo gallery: the whole gallery |
 | `.c-photo-gallery--grid, .c-photo-gallery--masonry, .c-photo-gallery--carousel, .c-photo-gallery--rows` | Photo gallery: its layout setting |
 | `.c-photo-gallery__heading` | Photo gallery: its heading |
-| `.c-photo-gallery__items` | Photo gallery: the photos |
-| `.c-photo-gallery__item` | Photo gallery: one photo, with its caption |
+| `.c-photo-gallery__items` | Photo gallery: the photos; in rows, --c-photo-gallery-row-height sets the rows' height (12rem) |
+| `.c-photo-gallery__item` | Photo gallery: one photo, with its caption; in rows, --c-photo-gallery-ratio is the photo's own shape (width over height) |
 | `.c-photo-gallery__scroller` | Photo gallery: the carousel's sideways-scrolling region |
 | `.c-photo-gallery__open` | Photo gallery: the link opening a photo larger |
 | `.c-photo-gallery__credit` | Photo gallery: who took a photo |
@@ -448,6 +448,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-photo-gallery__lightbox-title` | Photo gallery: the gallery's title in the larger view |
 | `.c-photo-gallery__lightbox-thumbnails` | Photo gallery: the small photos to pick from in the larger view |
 | `.c-photo-gallery__lightbox-thumbnail` | Photo gallery: one small photo in the larger view (aria-current on the one shown) |
+| `.c-photo-gallery__empty` | Photo gallery: shown when the gallery has no photos yet |
 | `.c-photo-gallery-list` | Photo gallery list: the whole list |
 | `.c-photo-gallery-list__heading` | Photo gallery list: its heading |
 | `.c-photo-gallery-list__items` | Photo gallery list: the grid of galleries |
@@ -471,7 +472,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-video-gallery__items` | Video gallery: the videos |
 | `.c-video-gallery__item` | Video gallery: one video, with its title and description |
 | `.c-video-gallery__frame` | Video gallery: the 16:9 box holding a player |
-| `.c-video-gallery__player` | Video gallery: the player (embedded or the browser's own) |
+| `.c-video-gallery__player` | Video gallery: a player (YouTube, Vimeo or the browser's own) |
 | `.c-video-gallery__title` | Video gallery: a video's title |
 | `.c-video-gallery__date` | Video gallery: a video's date |
 | `.c-video-gallery__description` | Video gallery: a video's description |
@@ -484,6 +485,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-video-gallery__dialog` | Video gallery: the pop-up player |
 | `.c-video-gallery__dialog-body` | Video gallery: the pop-up's player and Close button |
 | `.c-video-gallery__close` | Video gallery: the pop-up's Close button |
+| `.c-video-gallery__empty` | Video gallery: shown when the gallery has no videos yet |
 | `.c-video-gallery-list` | Video gallery list: the whole list |
 | `.c-video-gallery-list__heading` | Video gallery list: its heading |
 | `.c-video-gallery-list__items` | Video gallery list: the grid of galleries |
@@ -516,8 +518,8 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-video-picks__description` | Picked videos: a video's description |
 | `.c-video-picks__dialog` | Picked videos: the pop-up player |
 | `.c-video-picks__dialog-body` | Picked videos: the pop-up's player and Close button |
-| `.c-video-picks__frame` | Picked videos: the 16:9 box holding the player |
-| `.c-video-picks__player` | Picked videos: the YouTube or Vimeo player |
+| `.c-video-picks__frame` | Picked videos: the 16:9 box holding a player |
+| `.c-video-picks__player` | Picked videos: a player (YouTube, Vimeo or the browser's own) |
 | `.c-video-picks__close` | Picked videos: the pop-up's Close button |
 | `.c-video-picks__consent` | Picked videos: in place of the player until the visitor allows cookies |
 | `.c-video-picks__consent-button` | Picked videos: the button that allows cookies and shows the player |

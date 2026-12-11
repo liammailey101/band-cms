@@ -1,4 +1,5 @@
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { previewsPath } from "./gallery-previews";
 import { galleryOrderBy, type GalleryOrder } from "./gallery-order";
 import type { Db } from "../db/client";
 import { videoGalleries, type GalleryVideo } from "../db/schema";
@@ -41,7 +42,7 @@ export async function liveVideoGalleries(db: Reader, artistId: string, query: { 
       .select({
         ...summary,
         videoCount: sql<number>`jsonb_array_length(${videoGalleries.videos})::int`,
-        firstVideos: sql<GalleryVideo[]>`jsonb_path_query_array(${videoGalleries.videos}, '$[0 to 3]')`,
+        firstVideos: sql<GalleryVideo[]>`jsonb_path_query_array(${videoGalleries.videos}, ${previewsPath(0)}::jsonpath)`,
       })
       .from(videoGalleries)
       .where(where)

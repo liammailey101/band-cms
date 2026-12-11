@@ -23,7 +23,7 @@ type Props = {
  * video), and focus returns to the poster. Until the visitor allows cookies
  * the dialog holds the cookie choice instead of the player.
  */
-export function VideoPicksPlayer({ block, videos, consentBoxes, children }: Props) {
+export function VideoPopUpPlayer({ block, videos, consentBoxes, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [index, setIndex] = useState<number | null>(null);
 
