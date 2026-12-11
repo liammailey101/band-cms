@@ -46,7 +46,8 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 |---|---|
 | `.bc-button` | Any button or button-style link (from the Theme's button style) |
 | `.bc-pager` | Page links under any paged list (a `nav`, a flex row, holding an optional `.bc-pager__summary` then a `ul`; the current page has `aria-current="page"`) |
-| `.bc-pager__summary` | Words before a list's page links, such as "Page 2 of 3 · 41 shows" (lists that show them) |
+| `.bc-pager__summary` | Words before a list's page links, such as "Page 2 of 3 · 41 shows" (lists set to show the count, with page links above) |
+| `.bc-list-summary` | The same page count above a list whose page links are below it |
 | `.bc-visually-hidden` | Text for screen readers only |
 | `.bc-skip-link` | The Skip to content link, first on every Page, shown when focused |
 | `.bc-consent` | The cookie banner, at the top of every Page until the visitor chooses (a region landmark) |
@@ -325,7 +326,13 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-gig-archive__place` | Paged gig archive: its city and country |
 | `.c-gig-archive__support` | Paged gig archive: its support acts |
 | `.c-gig-archive__filters` | Paged gig archive: the year and venue filters |
-| `.c-gig-archive__count` | Paged gig archive: how many Gigs match, and which page |
+| `.c-gig-archive__count` | Paged gig archive: how many Gigs match, and which page (unless set to show the page count) |
+| `.c-gig-archive__items--stacked, .c-gig-archive__items--line` | Paged gig archive: the list in its chosen layout |
+| `.c-gig-archive__line` | Paged gig archive, one-line layout: a Gig's date, place and status (status in .c-gig-archive__status) |
+| `.c-gig-archive__dash` | Paged gig archive, one-line layout: the dash after the date (hidden in narrow lists) |
+| `.c-gig-archive__where` | Paged gig archive, one-line layout: venue, city and country |
+| `.c-gig-archive__status` | Paged gig archive, one-line layout: a Gig's status when it wasn't played as planned (cancelled, postponed...) |
+| `.c-gig-archive__empty` | Paged gig archive: the words shown when there are no past Gigs |
 | `.c-gig-on-this-day` | On this day: the whole block |
 | `.c-gig-on-this-day__heading` | On this day: its heading |
 | `.c-gig-on-this-day__items` | On this day: the list of Gigs |

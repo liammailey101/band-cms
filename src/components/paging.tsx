@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { SettingsField } from "./definition";
 
 /**
  * Paging shared by every list Component that pages. Page 1 of a list lives
@@ -29,6 +30,46 @@ export const pagingFields = [
   },
   { name: "anchor", label: "Anchor", kind: "text", hint: "Optional. An id for this list, such as past-shows: its page links jump to it." },
 ] as const;
+
+/**
+ * How a paged list shows its pages, its count and an empty list: page links
+ * above or below it; "Page 2 of 3 · 41 shows" above it (beside the page links
+ * when they are above too); words for an empty list, or nothing at all.
+ */
+export const listShowingSchema = {
+  pagerAt: z.enum(["below", "above"]).default("below"),
+  showSummary: z.boolean().default(false),
+  noun: z.string().trim().max(30).default(""),
+  emptyText: z.string().trim().max(200).default(""),
+  hideWhenEmpty: z.boolean().default(false),
+};
+export type ListShowing = { [K in keyof typeof listShowingSchema]: z.infer<(typeof listShowingSchema)[K]> };
+export const LIST_SHOWING_DEFAULTS: ListShowing = { pagerAt: "below", showSummary: false, noun: "", emptyText: "", hideWhenEmpty: false };
+
+/** The settings fields for how a list shows; `items` names what it lists, such as gigs. */
+export function listShowingFields(items: string): SettingsField[] {
+  return [
+    { name: "pagerAt", label: "Page links", kind: "select", options: [{ value: "below", label: "Below the list" }, { value: "above", label: "Above the list" }] },
+    { name: "showSummary", label: "Show the page count above the list", kind: "checkbox", hint: `As in: Page 1 of 3 · 41 ${items}. Only when there is more than one page.` },
+    { name: "noun", label: "Count them as", kind: "text", hint: `Optional: the word visitors read in the page count, such as shows. Leave empty for ${items}.` },
+    { name: "emptyText", label: "Words when there are none", kind: "text", hint: "Optional." },
+    { name: "hideWhenEmpty", label: "Show nothing when there are none", kind: "checkbox" },
+  ];
+}
+
+/**
+ * The parts around a paged list, as its settings place them: what goes above
+ * the list (count, page links) and below it (page links).
+ */
+export function listPagingParts(
+  showing: Pick<ListShowing, "pagerAt" | "showSummary" | "noun">,
+  pager: { basePath: string; pageNumber: number; pageCount: number; label: string; query?: string; param?: string; anchor?: string; total: number; items: string },
+) {
+  const { total, items, ...links } = pager;
+  const summary = showing.showSummary && pager.pageCount > 1 ? `Page ${pager.pageNumber} of ${pager.pageCount} · ${total.toLocaleString("en-GB")} ${showing.noun || items}` : "";
+  if (showing.pagerAt === "above") return { above: <Pager {...links} summary={summary} />, below: null };
+  return { above: summary ? <p className="bc-list-summary">{summary}</p> : null, below: <Pager {...links} /> };
+}
 
 /** The page of the list a visitor asked for: from the list's own query name (anything but a whole number of 2 or more is page 1), else the address's /page/N. */
 export function listPageNumber(context: { query: URLSearchParams; pageNumber: number }, pageParam: string) {
@@ -174,7 +215,7 @@ export const PAGING_CSS = `.bc-visually-hidden {
   padding-inline: var(--bc-space-3);
   max-width: 70ch;
 }
-.bc-pager__summary {
+.bc-pager__summary, .bc-list-summary {
   margin: 0;
   color: var(--bc-color-muted-text);
 }

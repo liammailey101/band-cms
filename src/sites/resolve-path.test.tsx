@@ -127,6 +127,23 @@ describe("news on Sites", () => {
     expect((await visit(main, "/news/page/2")).status).toBe(404);
   });
 
+  it("shows a list's page count above it and its page links below when set to, as the old Undertones lists did", async () => {
+    const { owner, artist, main } = await givenArtistWithTwoSites();
+    for (let i = 1; i <= 5; i++) await publishPost(owner, artist.id, `Post ${i}`, day(i));
+    await givenNewsPage(owner, main.id, { pageSize: "2", pageParam: "reviews", anchor: "live-reviews", showSummary: "on", noun: "articles" });
+
+    const { html } = await visit(main, "/news?reviews=2");
+    expect(html).toMatch(/<p class="bc-list-summary">Page 2 of 3 · 5 articles<\/p><ul class="c-news-list__items">[\s\S]*<nav class="bc-pager"/);
+  });
+
+  it("says what the Designer chose, or shows nothing, when a list has no posts", async () => {
+    const { owner, main, tour } = await givenArtistWithTwoSites();
+    await givenNewsPage(owner, main.id, { emptyText: "No news posted yet." });
+    expect((await visit(main, "/news")).html).toContain('<p class="c-news-list__empty">No news posted yet.</p>');
+    await givenNewsPage(owner, tour.id, { heading: "Live reviews", hideWhenEmpty: "on" });
+    expect((await visit(tour, "/news")).html).not.toContain("c-news-list");
+  });
+
   it("filters a list to one tag", async () => {
     const { owner, artist, main } = await givenArtistWithTwoSites();
     await publishPost(owner, artist.id, "Tour dates", day(1), "Tour");

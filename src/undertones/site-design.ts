@@ -95,6 +95,7 @@ export function undertonesHome(images: { homeHero: string }): ComponentSpec[] {
         moreLabel: "All tour dates",
         layout: "line",
         pagerAt: "above",
+        showSummary: true,
         noun: "shows",
         emptyText: "No upcoming shows at the moment — check back soon.",
       },
