@@ -59,7 +59,7 @@ async function givenPageWith(owner: Owner, siteId: string, slug: string, type: s
 async function visit(site: { id: string; artistId: string }, address: string) {
   const [path, search = ""] = address.split("?");
   const resolved = await resolveSitePath(db, site, path.split("/").filter(Boolean), now);
-  if ("refused" in resolved) return { status: 404 as const, html: "" };
+  if ("refused" in resolved || "redirect" in resolved) return { status: 404 as const, html: "" };
   const { basePath, pageNumber, detail, detailPatterns } = resolved;
   const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(search), basePath, pageNumber, detail, detailPatterns };
   const data = await loadPageData(resolved.page, context);

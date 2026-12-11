@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { resolveMedia, type MediaLookup } from "@/components/media";
 import { ConsentBanner, CookieSettingsLink } from "@/components/consent-banner";
 import { PageView } from "@/components/page-view";
@@ -24,6 +24,7 @@ async function searchOf(searchParams: Props["searchParams"]) {
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const requested = await getRequestedPage((await params).path, await searchOf(searchParams));
   if (!requested) return { title: "Not found" };
+  if ("redirect" in requested) return {};
   const { page, isPreview } = requested;
   return {
     title: page.seoTitle ?? page.title,
@@ -46,6 +47,8 @@ export default async function SitePage({ params, searchParams }: Props) {
   // The same arguments as generateMetadata's, so the request loads the Page once.
   const requested = await getRequestedPage(path, search);
   if (!requested) notFound();
+  // An old address: on to where it is now (308).
+  if ("redirect" in requested) permanentRedirect(requested.redirect);
   const here = `/${(path ?? []).map(encodeURIComponent).join("/")}${search ? `?${search}` : ""}`;
   // Previews are for Staff; visitors see the banner until they choose.
   const banner = !requested.isPreview && requested.consent === null ? <ConsentBanner returnPath={here} /> : null;

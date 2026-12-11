@@ -709,6 +709,27 @@ export const songs = pgTable(
   ],
 );
 
+/**
+ * A URL name a live Content item used to have (CONTEXT.md: Old address): its
+ * old addresses on every Site send visitors on to where it is now. One item
+ * per old name and type; the latest to give it up has it.
+ */
+export const contentOldSlugs = pgTable(
+  "content_old_slugs",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    contentType: contentType("content_type").notNull(),
+    slug: text("slug").notNull(),
+    /** The item that gave the name up. Not a foreign key (items live in one table per type); a deleted item's old names simply find nothing. */
+    itemId: uuid("item_id").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("content_old_slugs_unique").on(t.artistId, t.contentType, t.slug)],
+);
+
 /** A link the Artist wants fans to follow or use, such as its Instagram or a Ko-fi page. */
 export type ArtistLink = { label: string; url: string };
 

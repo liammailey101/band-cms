@@ -31,7 +31,7 @@ async function givenSearchSite(settings: Record<string, string>) {
 async function visit(site: { id: string; artistId: string }, address: string) {
   const [path, search = ""] = address.split("?");
   const resolved = await resolveSitePath(db, site, path.split("/").filter(Boolean), now);
-  if ("refused" in resolved) throw new Error(`No page at ${address}`);
+  if ("refused" in resolved || "redirect" in resolved) throw new Error(`No page at ${address}`);
   const { basePath, pageNumber, detail, detailPatterns, taggedDetailPatterns } = resolved;
   const context: ComponentContext = {
     db,

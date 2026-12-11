@@ -39,6 +39,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `site.detail.served` | info | `path`, `contentType` (`news`, `gig`, `release`, `photo-gallery`, `video-gallery`, `song`), `itemId`, `durationMs`, Site tags | A Content item was shown through the Site's Detail layout |
 | `site.preview.served` | info | `pageId`, `durationMs`, Site tags | A private preview link showed a Page's Draft |
 | `site.preview.refused` | info | `reason` (`unknown`, `expired`, `other-site`), `durationMs`, Site tags | A preview link showed nothing. `unknown` also covers links ended by publishing or discarding. |
+| `site.old_address.redirected` | info | `path`, `to`, `durationMs`, Site tags | An old address (a Content item's URL name from before it changed) was sent on permanently to the item's address now |
 | `site.media.not_found` | info | `siteId` (or null), `mediaId` | A Site was asked for media that isn't its Artist's, doesn't exist, or isn't served (such as an image's original) |
 | `site.video_thumbnail.not_found` | info | `siteId` (or null), `videoId` | A Site was asked for a video poster that isn't a YouTube video in its Artist's published Video galleries |
 | `site.video_thumbnail.none_on_youtube` | info | `siteId`, `videoId` | YouTube has no still for a video a Site shows (removed or private there); a blank poster is served |

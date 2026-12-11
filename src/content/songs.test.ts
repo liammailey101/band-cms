@@ -4,6 +4,7 @@ import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { setStaffRoles } from "../admin/staff";
 import { createSong, deleteSong, discardSongDraft, editableSong, listSongs, publishSong, saveSongDraft, unpublishSong, type SongDraftInput } from "./songs";
 import { liveSong, liveSongs, songsForTitles } from "./songs-public";
+import { currentSlugOf } from "./old-slugs";
 
 const db = useTestDb({ beforeEach, afterAll });
 
@@ -101,5 +102,23 @@ describe("Songs", () => {
     const found = await songsForTitles(db, artist.id, ["Teenage Kicks (Live)", "Jimmy Jimmy", "True Confessions"]);
     expect([...found.keys()]).toEqual(["Teenage Kicks (Live)"]);
     expect(found.get("Teenage Kicks (Live)")?.slug).toBe("teenage-kicks");
+  });
+
+  it("keeps a live Song's old URL name when a new one is published, so its old addresses still find it", async () => {
+    const { editor, artist } = await givenTeam();
+    const song = await createSong(db, editor, artist.id, form());
+    await saveSongDraft(db, editor, artist.id, song.id, form({ slug: "kicks" }));
+    // Never live under "teenage-kicks": nothing to keep.
+    await publishSong(db, editor, artist.id, song.id);
+    expect(await currentSlugOf(db, artist.id, "song", "teenage-kicks")).toBeNull();
+
+    await saveSongDraft(db, editor, artist.id, song.id, form({ slug: "teenage-kicks" }));
+    await publishSong(db, editor, artist.id, song.id);
+    expect(await currentSlugOf(db, artist.id, "song", "kicks")).toBe("teenage-kicks");
+    // Taking a name back stops keeping it as old.
+    await saveSongDraft(db, editor, artist.id, song.id, form({ slug: "kicks" }));
+    await publishSong(db, editor, artist.id, song.id);
+    expect(await currentSlugOf(db, artist.id, "song", "kicks")).toBeNull();
+    expect(await currentSlugOf(db, artist.id, "song", "teenage-kicks")).toBe("kicks");
   });
 });

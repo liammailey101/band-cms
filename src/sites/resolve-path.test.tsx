@@ -61,6 +61,7 @@ async function visit(site: { id: string; artistId: string }, address: string) {
   const segments = path.split("/").filter(Boolean);
   const resolved = await resolveSitePath(db, site, segments, now);
   if ("refused" in resolved) return { status: 404 as const, resolved };
+  if ("redirect" in resolved) return { status: 308 as const, resolved };
   const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(search), ...pick(resolved) };
   const data = await loadPageData(resolved.page, context);
   if (pageNumberOutOfRange(resolved.pageNumber, data)) return { status: 404 as const, resolved };
@@ -239,6 +240,28 @@ describe("news on Sites", () => {
     // The hooks wrap the whole Page, Site frame included.
     expect((await visit(main, "/tour-dates/reviews")).html).toMatch(/^<div class="bc-page" data-page="\/tour-dates\/reviews" data-section="tour-dates"><a class="bc-skip-link"/);
     expect((await visit(main, "/news/album-out-now")).html).toContain('<div class="bc-page" data-page="/news/album-out-now" data-section="news" data-item="news">');
+  });
+
+  it("sends a post's old address to its new one when its URL name changes, on every Site", async () => {
+    const { owner, artist, main, tour } = await givenArtistWithTwoSites();
+    const post = await publishPost(owner, artist.id, "Album out now", new Date("2026-07-01T23:30:00Z"));
+    for (const [site, slug] of [[main, "news/{year}/{slug}"], [tour, "updates/{slug}"]] as const) {
+      const layout = await createDetailLayout(db, owner, site.id, "news");
+      await updatePageSettings(db, owner, layout.id, { title: "News post", slug, seoTitle: "", seoDescription: "" });
+      await publishPage(db, owner, layout.id);
+    }
+
+    await saveNewsDraft(db, owner, artist.id, post.id, { title: "Album out now", slug: "new-album", summary: "", body: "", coverImage: "", tags: "", author: "" });
+    // Not until the new name is published.
+    expect((await visit(main, "/news/2026/album-out-now")).status).toBe(200);
+    await publishNewsPost(db, owner, artist.id, post.id, { now });
+
+    expect((await visit(main, "/news/2026/album-out-now")).resolved).toEqual({ redirect: "/news/2026/new-album" });
+    expect((await visit(tour, "/updates/album-out-now")).resolved).toEqual({ redirect: "/updates/new-album" });
+    expect((await visit(main, "/news/2026/new-album")).status).toBe(200);
+    // The old name can be taken by another post, which then shows there.
+    await publishPost(owner, artist.id, "Album out now", new Date("2026-08-01T12:00:00Z"));
+    expect((await visit(main, "/news/2026/album-out-now")).status).toBe(200);
   });
 
   it("previews a news Detail layout with the newest live post, or an example, never an unpublished one", async () => {
