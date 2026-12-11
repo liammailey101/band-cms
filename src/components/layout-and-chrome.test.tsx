@@ -3,7 +3,7 @@ import type { ComponentContext } from "./definition";
 import { playerConsent } from "./player-consent";
 import { describe, expect, it } from "vitest";
 import { parseEmbed } from "./embeds";
-import { Embed, Button, HeroBanner, heroBannerComponent } from "./media-blocks";
+import { Embed, Button, CallToAction, HeroBanner, heroBannerComponent } from "./media-blocks";
 import type { MediaLookup } from "./media";
 import { PageView } from "./page-view";
 import { AnnouncementBar, announcementBarComponent, Footer, Header, headerComponent, SocialIconList } from "./site-chrome";
@@ -210,6 +210,19 @@ describe("media Components", () => {
       '<p class="c-button c-button--center"><a href="https://shop.example.com/" class="bc-button c-button__link c-button__link--primary">Shop</a></p>',
     );
     expect(renderToStaticMarkup(<Button label="" link="/tour" style="primary" align="start" />)).toBe("");
+  });
+
+  it("asks visitors to act with a heading, words and one button, in a box when set to", () => {
+    const html = renderToStaticMarkup(
+      <CallToAction heading="Join the club" text={"News and presale codes.\nFree to join."} label="Sign up" link="/club/join" frame="box" />,
+    );
+    expect(html).toBe(
+      '<section class="c-call-to-action c-call-to-action--box"><div class="c-call-to-action__inner">' +
+        '<h2 class="c-call-to-action__heading">Join the club</h2>' +
+        '<p class="c-call-to-action__text">News and presale codes.<br/>Free to join.</p>' +
+        '<p class="c-call-to-action__action"><a href="/club/join" class="bc-button c-call-to-action__button">Sign up</a></p></div></section>',
+    );
+    expect(renderToStaticMarkup(<CallToAction heading="" text="" label="" link="" frame="none" />)).toBe("");
   });
 
   it("lays a heading and button over a hero banner's picture", () => {

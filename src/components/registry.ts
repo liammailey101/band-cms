@@ -37,7 +37,7 @@ import {
 } from "./artist";
 import { imageComponent } from "./image";
 import { columnsComponent, dividerComponent, pageContentComponent, sectionComponent, spacerComponent } from "./layout";
-import { buttonComponent, embedComponent, heroBannerComponent } from "./media-blocks";
+import { buttonComponent, callToActionComponent, embedComponent, heroBannerComponent } from "./media-blocks";
 import { announcementBarComponent, footerComponent, headerComponent, socialIconsComponent } from "./site-chrome";
 import { newsLatestComponent, newsListComponent, newsPostBodyComponent, newsPostCoverComponent, newsPostHeaderComponent } from "./news";
 import { richTextComponent } from "./rich-text";
@@ -88,6 +88,7 @@ export const componentRegistry = new ComponentRegistry([
   imageComponent,
   heroBannerComponent,
   buttonComponent,
+  callToActionComponent,
   embedComponent,
   socialIconsComponent,
   siteSearchComponent,

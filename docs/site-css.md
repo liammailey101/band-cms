@@ -45,7 +45,8 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | Selector | Styles |
 |---|---|
 | `.bc-button` | Any button or button-style link (from the Theme's button style) |
-| `.bc-pager` | Page links under any paged list (`nav` holding a `ul`; the current page has `aria-current="page"`) |
+| `.bc-pager` | Page links under any paged list (a `nav`, a flex row, holding an optional `.bc-pager__summary` then a `ul`; the current page has `aria-current="page"`) |
+| `.bc-pager__summary` | Words before a list's page links, such as "Page 2 of 3 · 41 shows" (lists that show them) |
 | `.bc-visually-hidden` | Text for screen readers only |
 | `.bc-skip-link` | The Skip to content link, first on every Page, shown when focused |
 | `.bc-consent` | The cookie banner, at the top of every Page until the visitor chooses (a region landmark) |
@@ -115,6 +116,13 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-hero-banner__featured-date` | Hero banner: the featured post's date |
 | `.c-hero-banner__featured-title` | Hero banner: the featured post's title, linking to it |
 | `.c-hero-banner__featured-summary` | Hero banner: the featured post's summary |
+| `.c-call-to-action` | Call to action: the whole block |
+| `.c-call-to-action--box, .c-call-to-action--none` | Call to action: in a box or plain |
+| `.c-call-to-action__inner` | Call to action: the box holding its heading, words and button |
+| `.c-call-to-action__heading` | Call to action: its heading |
+| `.c-call-to-action__text` | Call to action: its words |
+| `.c-call-to-action__action` | Call to action: the paragraph holding the button |
+| `.c-call-to-action__button` | Call to action: the button |
 | `.c-button` | Button: the paragraph holding it |
 | `.c-button--start, .c-button--center` | Button: where it sits |
 | `.c-button__link` | Button: the button itself |
@@ -296,6 +304,11 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-gig-upcoming__status` | Upcoming gig list: a Gig's status when not on sale (sold out, cancelled...) |
 | `.c-gig-upcoming__status--sold-out, .c-gig-upcoming__status--cancelled` | Upcoming gig list: one status (also --tickets-soon, --free, --postponed, --on-sale) |
 | `.c-gig-upcoming__empty` | Upcoming gig list: shown when no Gigs are announced |
+| `.c-gig-upcoming__more` | Upcoming gig list: the link to all Gigs, after the list |
+| `.c-gig-upcoming__items--stacked, .c-gig-upcoming__items--line` | Upcoming gig list: the list in its chosen layout |
+| `.c-gig-upcoming__line` | Upcoming gig list, one-line layout: a Gig's date, place and status (status in .c-gig-upcoming__status) |
+| `.c-gig-upcoming__dash` | Upcoming gig list, one-line layout: the dash after the date (hidden in narrow lists) |
+| `.c-gig-upcoming__where` | Upcoming gig list, one-line layout: venue, city and country |
 | `.c-gig-next` | Next gig banner: the whole banner |
 | `.c-gig-next__heading` | Next gig banner: its label |
 | `.c-gig-next__date` | Next gig banner: the date and time |
@@ -318,6 +331,10 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-gig-on-this-day__items` | On this day: the list of Gigs |
 | `.c-gig-on-this-day__item` | On this day: one Gig |
 | `.c-gig-on-this-day__date` | On this day: a Gig's date |
+| `.c-gig-on-this-day--years` | On this day, year-first layout: the whole block |
+| `.c-gig-on-this-day__year` | On this day, year-first layout: the year |
+| `.c-gig-on-this-day__ago` | On this day, year-first layout: how long ago, and what was played |
+| `.c-gig-on-this-day__what` | On this day, year-first layout: the Artist and where they played |
 | `.c-gig-header` | Gig venue and date (Detail layout): the whole header |
 | `.c-gig-header h1` | Gig venue and date: the venue |
 | `.c-gig-header__date` | Gig venue and date: the date and time |

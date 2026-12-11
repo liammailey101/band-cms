@@ -61,6 +61,7 @@ export const ICONS: [prefix: string, icon: LucideIcon][] = [
   ["spacer", LayoutTemplateIcon],
   ["divider", LayoutTemplateIcon],
   ["button", MousePointerClickIcon],
+  ["call-to-action", MegaphoneIcon],
   ["embed", CodeIcon],
   ["rich-text", AlignLeftIcon],
   ["header", PanelTopIcon],

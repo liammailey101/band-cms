@@ -43,14 +43,27 @@ const columns = {
 
 const live = (artistId: string) => and(eq(gigs.artistId, artistId), isNotNull(gigs.publishedAt));
 
+const upcoming = (artistId: string, today: string) => and(live(artistId), gte(gigs.date, today));
+const soonestFirst = [asc(gigs.date), sql`${gigs.time} asc nulls last`, asc(gigs.id)];
+
 /** The next Gigs from today on, soonest first; `goingAhead` leaves out cancelled and postponed ones. */
 export async function upcomingGigs(db: Reader, artistId: string, today: string, limit: number, options: { goingAhead?: boolean } = {}): Promise<SiteGig[]> {
   return db
     .select(columns)
     .from(gigs)
-    .where(and(live(artistId), gte(gigs.date, today), options.goingAhead ? notInArray(gigs.status, ["cancelled", "postponed"]) : undefined))
-    .orderBy(asc(gigs.date), sql`${gigs.time} asc nulls last`, asc(gigs.id))
+    .where(and(upcoming(artistId, today), options.goingAhead ? notInArray(gigs.status, ["cancelled", "postponed"]) : undefined))
+    .orderBy(...soonestFirst)
     .limit(limit);
+}
+
+/** One page of upcoming Gigs, soonest first, and how many there are in all. */
+export async function upcomingGigsPage(db: Reader, artistId: string, today: string, page: { limit: number; offset: number }): Promise<{ gigs: SiteGig[]; total: number }> {
+  const where = upcoming(artistId, today);
+  const [rows, [{ total }]] = await Promise.all([
+    db.select(columns).from(gigs).where(where).orderBy(...soonestFirst).limit(page.limit).offset(page.offset),
+    db.select({ total: sql<number>`count(*)::int` }).from(gigs).where(where),
+  ]);
+  return { gigs: rows, total };
 }
 
 export type ArchiveFilter = { year?: number; venue?: string };

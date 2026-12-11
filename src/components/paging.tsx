@@ -84,6 +84,7 @@ export function Pager({
   query = "",
   param = "",
   anchor = "",
+  summary = "",
 }: {
   basePath: string;
   pageNumber: number;
@@ -95,6 +96,8 @@ export function Pager({
   param?: string;
   /** The id page links jump to; "" for none. */
   anchor?: string;
+  /** Words before the links, such as "Page 2 of 3 · 41 shows"; "" for none. */
+  summary?: string;
 }) {
   if (pageCount <= 1) return null;
   const href = (n: number) => {
@@ -105,6 +108,7 @@ export function Pager({
   };
   return (
     <nav className="bc-pager" aria-label={label}>
+      {summary ? <p className="bc-pager__summary">{summary}</p> : null}
       <ul>
         {pageNumber > 1 ? (
           <li>
@@ -162,11 +166,21 @@ export const PAGING_CSS = `.bc-visually-hidden {
   white-space: nowrap;
 }
 .bc-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bc-space-2);
   margin: var(--bc-space-4) auto;
   padding-inline: var(--bc-space-3);
   max-width: 70ch;
 }
+.bc-pager__summary {
+  margin: 0;
+  color: var(--bc-color-muted-text);
+}
 .bc-pager ul {
+  flex: 1 1 auto;
+  margin: 0;
   display: flex;
   flex-wrap: wrap;
   gap: var(--bc-space-1);
