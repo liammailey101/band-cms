@@ -9,6 +9,7 @@
 /** A piece of a block's text: plain words, or words linking somewhere. */
 export type InlineRun = { text: string; href?: string };
 
+/** Also written in SQL in src/content/site-search.ts (richText): keep them in step. */
 const LINK = /\[([^\]\n]+)\]\(([^()\s]+)\)/g;
 const MAX_ADDRESS = 2000;
 
