@@ -32,8 +32,8 @@ describe("links in rich text", () => {
     expect(html).toBe('<p>Read <a href="https://example.com/a&amp;b">&lt;b&gt;this&lt;/b&gt;</a> now.</p>');
   });
 
-  it("refuses to save rich text linking to a refused address", () => {
-    expect(richTextBlocksSchema.safeParse([{ type: "paragraph", text: "[x](javascript:alert)" }]).success).toBe(false);
-    expect(richTextBlocksSchema.safeParse([{ type: "heading", level: 2, text: "[Tour](/tour)" }]).success).toBe(true);
+  it("still reads stored text from before links existed, showing a refused link as typed", () => {
+    expect(richTextBlocksSchema.safeParse([{ type: "paragraph", text: "See note [1](note)" }]).success).toBe(true);
+    expect(renderToStaticMarkup(<RichTextBlocks blocks={[{ type: "paragraph", text: "See note [1](note)" }]} />)).toBe("<p>See note [1](note)</p>");
   });
 });

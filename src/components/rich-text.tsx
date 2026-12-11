@@ -1,17 +1,14 @@
 import { z } from "zod";
 import { defineComponent } from "./definition";
-import { inlineRuns, refusedHrefs, RICH_TEXT_HINT } from "./rich-text-links";
-
-/** Text with no link to a refused address (see rich-text-links.ts). */
-const linkedText = (max: number) => z.string().max(max).refine((text) => refusedHrefs(text).length === 0, { message: "rich-text-link-invalid" });
+import { inlineRuns, RICH_TEXT_HINT } from "./rich-text-links";
 
 const blockSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("heading"),
     level: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
-    text: linkedText(500),
+    text: z.string().max(500),
   }),
-  z.object({ type: z.literal("paragraph"), text: linkedText(20_000) }),
+  z.object({ type: z.literal("paragraph"), text: z.string().max(20_000) }),
 ]);
 /** Rich text as stored: also the shape of Content bodies, such as a News post's. */
 export const richTextBlocksSchema = z.array(blockSchema).max(500);

@@ -102,7 +102,7 @@ const news: Definition<Parameters<typeof createNewsPostFrom>[3]> = {
     { key: "title", label: "Title", required: true, aliases: ["headline", "name"] },
     { key: "date", label: "Date", hint: "When it went (or goes) live, used when publishing. Today when left empty.", aliases: ["published", "publish date", "posted"] },
     { key: "summary", label: "Summary", aliases: ["excerpt", "intro", "standfirst"] },
-    { key: "body", label: "Text", hint: "Blank lines start new paragraphs.", aliases: ["body", "content", "article", "story"] },
+    { key: "body", label: "Text", hint: "Blank lines start new paragraphs. Link words as [the words](https://example.com).", aliases: ["body", "content", "article", "story"] },
     { key: "coverImage", label: "Cover image", hint: "Its file name in the media library.", aliases: ["image", "cover", "photo", "picture"] },
     { key: "tags", label: "Tags", hint: "Separated by commas.", aliases: ["tag", "categories", "category"] },
     slugField,

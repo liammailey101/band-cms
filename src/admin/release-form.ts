@@ -1,5 +1,6 @@
 import type { SettingsField } from "@/components/definition";
 import { textFromBlocks } from "@/components/rich-text-format";
+import { RICH_TEXT_HINT } from "@/components/rich-text-links";
 import type { RichTextBlock } from "@/components/rich-text";
 import { RELEASE_TYPE_LABELS, STREAMING_SERVICE_LABELS } from "@/content/release-names";
 import type { ReleaseDraftInput } from "@/content/releases";
@@ -26,7 +27,7 @@ export const RELEASE_FIELDS = {
     { name: "buyLinks", label: "Where to buy", kind: "textarea", hint: "One per line, as Name | https://address, such as Vinyl | https://shop.example/lp." },
   ],
   more: [
-    { name: "story", label: "Story", kind: "rich-text", hint: "The story behind it. Start a line with ## for a heading; leave an empty line between paragraphs." },
+    { name: "story", label: "Story", kind: "rich-text", hint: `The story behind it. ${RICH_TEXT_HINT}` },
     { name: "personnel", label: "Personnel", kind: "textarea", hint: "One per line, as Name | role, such as Feargal Sharkey | vocals." },
     { name: "credits", label: "Other credits", kind: "textarea", hint: "Optional, such as Produced by Roger Bechirian." },
     { name: "slug", label: "URL name", kind: "text", hint: "Lower-case letters, numbers and hyphens. Leave empty to make one from the title." },
