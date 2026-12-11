@@ -47,3 +47,31 @@ export function parseEmbed(raw: string): EmbedPlayer | null {
   if (video) return { provider: video.source, src: embedUrl(video), name: EMBED_SOURCE_NAMES[video.source], video: true };
   return null;
 }
+
+/** A Release's player on a streaming service: its address and the height it needs. */
+export type StreamingPlayer = { src: string; height: number };
+
+/**
+ * The player for a Release's link on Spotify or Apple Music (the services
+ * with a player a Site can frame), or null for any other link: Spotify's
+ * album, playlist and artist players are 352 pixels tall and its track
+ * player 152; Apple Music's 450, or 175 for one song (`?i=`).
+ */
+export function streamingPlayer(service: string, link: string): StreamingPlayer | null {
+  if (service === "spotify") {
+    const player = parseEmbed(link);
+    if (player?.provider !== "spotify") return null;
+    return { src: player.src, height: player.src.includes("/embed/track/") ? 152 : 352 };
+  }
+  if (service === "apple-music") {
+    let url: URL;
+    try {
+      url = new URL(link);
+    } catch {
+      return null;
+    }
+    if (url.protocol !== "https:" || url.hostname.toLowerCase() !== "music.apple.com") return null;
+    return { src: `https://embed.music.apple.com${url.pathname}${url.search}`, height: url.searchParams.has("i") ? 175 : 450 };
+  }
+  return null;
+}

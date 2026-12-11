@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
-import { RELEASE_TYPE_GROUPS, RELEASE_TYPE_LABELS, STREAMING_SERVICE_LABELS } from "../content/release-names";
+import { parseReleaseTypeLines, RELEASE_TYPE_GROUPS, RELEASE_TYPE_LABELS, releaseTypeName, STREAMING_SERVICE_LABELS } from "../content/release-names";
 import { discography, latestRelease, nextRelease, type SiteRelease } from "../content/releases-public";
 import { songsForTitles } from "../content/songs-public";
 import { songHref } from "./songs";
@@ -11,6 +11,11 @@ import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
 import { resolveMedia, type ResolvedMedia } from "./media";
 import { RichTextBlocks, underHeading } from "./rich-text";
+import { moreLinkSchema } from "./site-links";
+import { brandIconPath } from "./brand-icons";
+import { streamingPlayer } from "./embeds";
+import { PlayerConsent, playerConsent, playerConsentClassNames, playerConsentCss, type PlayerConsentData } from "./player-consent";
+import { ReleasePlayers, type ReleasePlayer } from "./release-players";
 
 /**
  * Release Components: the discography grid and latest release banner, which
@@ -105,11 +110,25 @@ function Artwork({ cover, className, sizes }: { cover: ResolvedMedia | null; cla
 
 const typeFilterSchema = z.enum(["", ...RELEASE_TYPES]);
 
+/** Lines of "type | names", each type a Release type, as `parseReleaseTypeLines` reads them. */
+const typeLinesSchema = (names: number) =>
+  z
+    .string()
+    .trim()
+    .max(2000)
+    .refine((text) => parseReleaseTypeLines(text, names) !== null, `Start each line with a kind (${RELEASE_TYPES.join(", ")}), each once.`)
+    .default("");
+
 const discographySchema = z.object({
   heading: z.string().trim().max(200),
   type: typeFilterSchema,
   groupByType: z.boolean(),
   showTypeFilter: z.boolean(),
+  layout: z.enum(["grid", "compact"]).default("grid"),
+  groups: typeLinesSchema(2),
+  emptyText: z.string().trim().max(200).default(""),
+  moreLink: moreLinkSchema.default(""),
+  moreLabel: z.string().trim().max(60).default(""),
 });
 type DiscographyProps = z.infer<typeof discographySchema>;
 type DiscographyData = {
@@ -127,6 +146,34 @@ export function typeFilterFrom(query: URLSearchParams): ReleaseType | null {
   return (RELEASE_TYPES as readonly string[]).includes(type) ? (type as ReleaseType) : null;
 }
 
+/** The groups a discography shows, in order: the Designer's (`groups` lines: kind, heading, one Release's name), then any other kinds as usual. */
+function discographyGroups(groups: string) {
+  const chosen = parseReleaseTypeLines(groups, 2) ?? [];
+  return [
+    ...chosen.map(({ type, names: [heading, name] }) => ({ type, heading: heading || RELEASE_TYPE_GROUPS[type], name: name || RELEASE_TYPE_LABELS[type] })),
+    ...RELEASE_TYPES.filter((t) => !chosen.some((c) => c.type === t)).map((type) => ({ type, heading: RELEASE_TYPE_GROUPS[type], name: RELEASE_TYPE_LABELS[type] })),
+  ];
+}
+
+/** Compact: small artwork beside one line of kind, year and label, then the title. */
+function CompactItem({ release, headingLevel, typeName }: { release: ListedRelease; headingLevel: 2 | 3 | 4; typeName: string }) {
+  const Heading = `h${headingLevel}` as const;
+  const when = release.upcoming ? <ReleaseDate release={release} upcoming /> : <time dateTime={release.releaseDate}>{release.releaseDate.slice(0, 4)}</time>;
+  return (
+    <li className="c-release-discography__item">
+      <Artwork cover={release.cover} className="c-release-discography__artwork" sizes="8rem" />
+      <div className="c-release-discography__text">
+        <p className="c-release-discography__meta">
+          {`${typeName} · `}
+          {when}
+          {release.label ? ` · ${release.label}` : null}
+        </p>
+        <Heading className="c-release-discography__title">{release.href ? <a href={release.href}>{release.title}</a> : release.title}</Heading>
+      </div>
+    </li>
+  );
+}
+
 function DiscographyItem({ release, headingLevel }: { release: ListedRelease; headingLevel: 2 | 3 | 4 }) {
   const Heading = `h${headingLevel}` as const;
   return (
@@ -142,13 +189,20 @@ function DiscographyItem({ release, headingLevel }: { release: ListedRelease; he
 }
 
 /** The discography grid: the Artist's Releases, newest first, optionally of one type, grouped by type, or filtered by visitors. */
-export function ReleaseDiscography({ heading, groupByType, showTypeFilter, type, data }: DiscographyProps & { data: DiscographyData }) {
+export function ReleaseDiscography({ heading, groupByType, showTypeFilter, type, layout, groups: groupLines, emptyText, moreLink, moreLabel, data }: DiscographyProps & { data: DiscographyData }) {
   const level = heading ? 3 : 2;
+  const kinds = discographyGroups(groupLines);
   const groups = groupByType
-    ? RELEASE_TYPES.map((t) => ({ type: t, releases: data.releases.filter((r) => r.type === t) })).filter((g) => g.releases.length > 0)
-    : [{ type: null, releases: data.releases }];
+    ? kinds.map((kind) => ({ ...kind, releases: data.releases.filter((r) => r.type === kind.type) })).filter((g) => g.releases.length > 0)
+    : [{ type: null, heading: "", name: "", releases: data.releases }];
+  const item = (release: ListedRelease, headingLevel: 2 | 3 | 4) =>
+    layout === "compact" ? (
+      <CompactItem key={release.id} release={release} headingLevel={headingLevel} typeName={kinds.find((k) => k.type === release.type)!.name} />
+    ) : (
+      <DiscographyItem key={release.id} release={release} headingLevel={headingLevel} />
+    );
   return (
-    <section className="c-release-discography" aria-label={heading ? undefined : "Discography"}>
+    <section className={`c-release-discography c-release-discography--${layout}`} aria-label={heading ? undefined : "Discography"}>
       {heading ? <h2 className="c-release-discography__heading">{heading}</h2> : null}
       {showTypeFilter && !type && data.types.length > 1 ? (
         <nav className="c-release-discography__filter" aria-label="Show releases of one kind">
@@ -168,29 +222,27 @@ export function ReleaseDiscography({ heading, groupByType, showTypeFilter, type,
           </ul>
         </nav>
       ) : null}
-      {data.releases.length === 0 ? <p className="c-release-discography__empty">No releases yet.</p> : null}
+      {data.releases.length === 0 ? <p className="c-release-discography__empty">{emptyText || "No releases yet."}</p> : null}
       {groups.map((group) =>
         group.type ? (
-          <section key={group.type} className="c-release-discography__group" aria-label={RELEASE_TYPE_GROUPS[group.type]}>
-            {level === 3 ? (
-              <h3 className="c-release-discography__group-heading">{RELEASE_TYPE_GROUPS[group.type]}</h3>
-            ) : (
-              <h2 className="c-release-discography__group-heading">{RELEASE_TYPE_GROUPS[group.type]}</h2>
-            )}
-            <ul className="c-release-discography__items">
-              {group.releases.map((release) => (
-                <DiscographyItem key={release.id} release={release} headingLevel={level === 3 ? 4 : 3} />
-              ))}
-            </ul>
+          <section key={group.type} className="c-release-discography__group" aria-label={group.heading}>
+            {level === 3 ? <h3 className="c-release-discography__group-heading">{group.heading}</h3> : <h2 className="c-release-discography__group-heading">{group.heading}</h2>}
+            <ul className="c-release-discography__items">{group.releases.map((release) => item(release, level === 3 ? 4 : 3))}</ul>
           </section>
         ) : group.releases.length > 0 ? (
           <ul key="all" className="c-release-discography__items">
-            {group.releases.map((release) => (
-              <DiscographyItem key={release.id} release={release} headingLevel={level} />
-            ))}
+            {group.releases.map((release) => item(release, level))}
           </ul>
         ) : null,
       )}
+      {moreLink ? (
+        <p className="c-release-discography__more">
+          <a href={moreLink}>
+            {moreLabel || "More"}
+            <span aria-hidden="true"> →</span>
+          </a>
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -202,12 +254,30 @@ export const releaseDiscographyComponent = defineComponent<DiscographyProps, Dis
   name: "Discography grid",
   description: "The Artist's Releases with artwork, newest first; can show one kind, group by kind, or let visitors filter.",
   schema: discographySchema,
-  defaults: { heading: "Discography", type: "", groupByType: true, showTypeFilter: false },
+  defaults: { heading: "Discography", type: "", groupByType: true, showTypeFilter: false, layout: "grid", groups: "", emptyText: "", moreLink: "", moreLabel: "" },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
     { name: "type", label: "Releases to show", kind: "select", options: TYPE_OPTIONS },
     { name: "groupByType", label: "Group by kind (albums, EPs, singles...)", kind: "checkbox" },
+    {
+      name: "groups",
+      label: "Kinds' order and names",
+      kind: "textarea",
+      hint: `Optional, one kind a line, in the order to show them: the kind (${RELEASE_TYPES.join(", ")}), its group's heading and what one is called, such as "album | Studio Albums | Studio Album". Kinds not listed follow, with their usual names.`,
+    },
     { name: "showTypeFilter", label: "Let visitors pick a kind", kind: "checkbox", hint: "Only when showing every kind." },
+    {
+      name: "layout",
+      label: "Layout",
+      kind: "select",
+      options: [
+        { value: "grid", label: "Grid: large artwork, title, kind and year" },
+        { value: "compact", label: "Compact: small artwork beside kind, year, label and title" },
+      ],
+    },
+    { name: "emptyText", label: "Text when there are no Releases", kind: "text", hint: "Optional. Leave empty for \"No releases yet.\"" },
+    { name: "moreLink", label: "Link after the Releases", kind: "text", hint: "Optional: an address, such as /music/songs." },
+    { name: "moreLabel", label: "That link's words", kind: "text", hint: "Such as All songs." },
   ],
   async load({ type, showTypeFilter }, context) {
     const chosen = !type && showTypeFilter ? typeFilterFrom(context.query) : null;
@@ -232,6 +302,9 @@ export const releaseDiscographyComponent = defineComponent<DiscographyProps, Dis
     { selector: ".c-release-discography__title", description: "Discography grid: its title, linking to the Release" },
     { selector: ".c-release-discography__meta", description: "Discography grid: its kind and year (or release date, when still to come)" },
     { selector: ".c-release-discography__empty", description: "Discography grid: shown when there are no Releases" },
+    { selector: ".c-release-discography--grid, .c-release-discography--compact", description: "Discography grid: its layout setting" },
+    { selector: ".c-release-discography__text", description: "Discography grid: a Release's kind, year, label and title beside its artwork (compact layout)" },
+    { selector: ".c-release-discography__more", description: "Discography grid: the link after the Releases" },
   ],
   css: `.c-release-discography {
   max-width: var(--bc-content-width);
@@ -276,6 +349,38 @@ export const releaseDiscographyComponent = defineComponent<DiscographyProps, Dis
 }
 .c-release-discography__meta {
   color: var(--bc-color-muted-text);
+}
+.c-release-discography--compact .c-release-discography__items {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+}
+.c-release-discography--compact .c-release-discography__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--bc-space-2);
+  padding: var(--bc-space-2);
+  border: 1px solid color-mix(in srgb, var(--bc-color-text) 20%, transparent);
+  border-radius: var(--bc-radius);
+  background: var(--bc-color-surface);
+}
+.c-release-discography--compact .c-release-discography__artwork {
+  flex-shrink: 0;
+  width: 7.5rem;
+  margin: 0;
+  border-radius: var(--bc-radius);
+}
+.c-release-discography__text {
+  min-width: 0;
+}
+/* The whole card follows the title's link. */
+.c-release-discography--compact .c-release-discography__title a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.c-release-discography__more {
+  margin-block-start: var(--bc-space-3);
+  text-align: end;
 }`,
   render: ReleaseDiscography,
 });
@@ -361,15 +466,46 @@ function shownRelease(context: ComponentContext) {
   return context.detail?.type === "release" ? context.detail.release : null;
 }
 
-const linksSchema = z.object({ heading: z.string().trim().max(200), showServices: z.boolean(), showBuyLinks: z.boolean() });
+const linksSchema = z.object({
+  heading: z.string().trim().max(200),
+  showServices: z.boolean(),
+  showBuyLinks: z.boolean(),
+  layout: z.enum(["links", "players"]).default("links"),
+  playersLabel: z.string().trim().max(60).default("Listen on"),
+});
 type LinksProps = z.infer<typeof linksSchema>;
+type LinksData = (ListedRelease & { consent: PlayerConsentData }) | null;
+
+/** The Release's links that open a player a Site can frame (Spotify, Apple Music), in the usual order of services. */
+function releasePlayers(release: SiteRelease): ReleasePlayer[] {
+  return STREAMING_SERVICES.flatMap((service) => {
+    const link = release.streamingLinks[service];
+    const player = link ? streamingPlayer(service, link) : null;
+    return link && player ? [{ ...player, service, name: STREAMING_SERVICE_LABELS[service], link, icon: brandIconPath(link) }] : [];
+  });
+}
 
 /**
  * Streaming and buy links: a Listen button to the smart link where set (or
  * Pre-save before release day), then each streaming service and where to buy.
  */
-export function ReleaseLinks({ heading, showServices, showBuyLinks, data }: LinksProps & { data: ListedRelease | null }) {
+export function ReleaseLinks({ heading, showServices, showBuyLinks, layout, playersLabel, data }: LinksProps & { data: LinksData }) {
   if (!data) return null;
+  if (layout === "players") {
+    const players = releasePlayers(data);
+    if (players.length === 0) return null;
+    return (
+      <section className="c-release-links c-release-links--players" aria-label={heading ? undefined : `Listen to ${data.title}`}>
+        {heading ? <h2 className="c-release-links__heading">{heading}</h2> : null}
+        <ReleasePlayers
+          label={playersLabel}
+          title={data.title}
+          players={players}
+          consentBox={data.consent.allowed ? null : <PlayerConsent block="c-release-links" service="streaming" title={data.title} returnPath={data.consent.returnPath} />}
+        />
+      </section>
+    );
+  }
   const services = STREAMING_SERVICES.filter((s) => data.streamingLinks[s]);
   const listServices = services.length > 0 && (showServices || !data.smartLink);
   const buy = showBuyLinks ? data.buyLinks : [];
@@ -404,20 +540,30 @@ export function ReleaseLinks({ heading, showServices, showBuyLinks, data }: Link
   );
 }
 
-export const releaseLinksComponent = defineComponent<LinksProps, ListedRelease | null>({
+export const releaseLinksComponent = defineComponent<LinksProps, LinksData>({
   type: "release-links",
   name: "Streaming links",
   description: "Listen (the smart link where set), each streaming service and where to buy. On a Release layout, for that Release; elsewhere, the latest one out.",
   schema: linksSchema,
-  defaults: { heading: "", showServices: true, showBuyLinks: true },
+  defaults: { heading: "", showServices: true, showBuyLinks: true, layout: "links", playersLabel: "Listen on" },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional, such as Listen." },
+    {
+      name: "layout",
+      label: "Show",
+      kind: "select",
+      options: [
+        { value: "links", label: "Links: Listen, each service, where to buy" },
+        { value: "players", label: "Players: a button for Spotify and Apple Music, each opening its player" },
+      ],
+    },
+    { name: "playersLabel", label: "Words above the player buttons", kind: "text", hint: "Such as Listen on." },
     { name: "showServices", label: "List each streaming service", kind: "checkbox", hint: "Always listed when there is no smart link." },
     { name: "showBuyLinks", label: "Show where to buy", kind: "checkbox" },
   ],
   async load(_, context) {
     const release = shownRelease(context) ?? (await latestRelease(context.db, context.artistId, today(context)));
-    return release ? (await listed([release], context))[0] : null;
+    return release ? { ...(await listed([release], context))[0], consent: playerConsent(context) } : null;
   },
   classNames: [
     { selector: ".c-release-links", description: "Streaming links: the whole block" },
@@ -427,6 +573,14 @@ export const releaseLinksComponent = defineComponent<LinksProps, ListedRelease |
     { selector: ".c-release-links__service", description: "Streaming links: one service's link" },
     { selector: ".c-release-links__service--spotify, .c-release-links__service--bandcamp", description: "Streaming links: one service (also --apple-music, --youtube-music, --amazon-music, --tidal, --deezer, --soundcloud)" },
     { selector: ".c-release-links__buy", description: "Streaming links: where to buy" },
+    { selector: ".c-release-links--players", description: "Streaming links: set to show players" },
+    { selector: ".c-release-links__players", description: "Streaming links: the player buttons and the open player" },
+    { selector: ".c-release-links__players-label", description: "Streaming links: the words above the player buttons" },
+    { selector: ".c-release-links__player-buttons", description: "Streaming links: the list of player buttons" },
+    { selector: ".c-release-links__player-button", description: "Streaming links: one service's player button (aria-pressed when its player is open)" },
+    { selector: ".c-release-links__player-icon", description: "Streaming links: a service's icon on its button" },
+    { selector: ".c-release-links__player", description: "Streaming links: where the open player shows" },
+    ...playerConsentClassNames("c-release-links", "Streaming links"),
   ],
   css: `.c-release-links {
   max-width: 70ch;
@@ -448,22 +602,86 @@ export const releaseLinksComponent = defineComponent<LinksProps, ListedRelease |
   display: inline-block;
   min-height: 2.75rem;
   padding-block: var(--bc-space-1);
-}`,
+}
+.c-release-links__players-label {
+  margin-block-end: var(--bc-space-1);
+  color: var(--bc-color-muted-text);
+}
+.c-release-links__player-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bc-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.c-release-links__player-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding: var(--bc-space-1) var(--bc-space-2);
+  border: 1px solid color-mix(in srgb, var(--bc-color-text) 20%, transparent);
+  border-radius: 999px;
+  background: none;
+  color: var(--bc-color-text);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.c-release-links__player-button:hover {
+  border-color: var(--bc-color-primary);
+}
+.c-release-links__player-button[aria-pressed="true"] {
+  border-color: var(--bc-color-primary);
+  background: var(--bc-color-primary);
+  color: var(--bc-color-on-primary);
+}
+.c-release-links__player-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: currentColor;
+}
+.c-release-links__player:not(:empty) {
+  margin-block-start: var(--bc-space-2);
+}
+.c-release-links__player iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: var(--bc-radius);
+}
+${playerConsentCss("c-release-links")}`,
   render: ReleaseLinks,
 });
 
-const headerSchema = z.object({ showLabel: z.boolean() });
+const headerSchema = z.object({ showLabel: z.boolean(), metaFirst: z.boolean().default(false), typeNames: typeLinesSchema(1) });
 type HeaderProps = z.infer<typeof headerSchema>;
 
-/** The Release's title as the Page's main heading, with its kind, date and label. */
-export function ReleaseHeader({ showLabel, data }: HeaderProps & { data: { release: SiteRelease; upcoming: boolean } | null }) {
+/**
+ * The Release's title as the Page's main heading, with its kind, date and
+ * label; or, meta first, one line of kind, year and label above the title.
+ */
+export function ReleaseHeader({ showLabel, metaFirst, typeNames, data }: HeaderProps & { data: { release: SiteRelease; upcoming: boolean } | null }) {
   if (!data) return null;
   const { release, upcoming } = data;
+  if (metaFirst) {
+    return (
+      <header className="c-release-header c-release-header--meta-first">
+        <p className="c-release-header__meta">
+          {`${releaseTypeName(release.type, typeNames)} · `}
+          {upcoming ? <ReleaseDate release={release} upcoming /> : <time dateTime={release.releaseDate}>{release.releaseDate.slice(0, 4)}</time>}
+          {showLabel && release.label ? ` · ${release.label}` : null}
+        </p>
+        <h1>{release.title}</h1>
+      </header>
+    );
+  }
   return (
     <header className="c-release-header">
       <h1>{release.title}</h1>
       <p className="c-release-header__meta">
-        {`${RELEASE_TYPE_LABELS[release.type]}, `}
+        {`${releaseTypeName(release.type, typeNames)}, `}
         <ReleaseDate release={release} upcoming={upcoming} />
       </p>
       {showLabel && release.label ? <p className="c-release-header__label">{release.label}</p> : null}
@@ -477,8 +695,17 @@ export const releaseHeaderComponent = defineComponent<HeaderProps, { release: Si
   description: "The Release's title, kind, release date and label.",
   detailOf: "release",
   schema: headerSchema,
-  defaults: { showLabel: true },
-  fields: [{ name: "showLabel", label: "Show the record label", kind: "checkbox" }],
+  defaults: { showLabel: true, metaFirst: false, typeNames: "" },
+  fields: [
+    { name: "showLabel", label: "Show the record label", kind: "checkbox" },
+    { name: "metaFirst", label: "Put the kind, year and label in one line above the title", kind: "checkbox" },
+    {
+      name: "typeNames",
+      label: "What each kind is called",
+      kind: "textarea",
+      hint: `Optional, one kind a line: the kind (${RELEASE_TYPES.join(", ")}) and its name, such as "album | Studio Album".`,
+    },
+  ],
   load: async (_, context) => {
     const release = shownRelease(context);
     return release ? { release, upcoming: release.releaseDate > today(context) } : null;
@@ -488,6 +715,7 @@ export const releaseHeaderComponent = defineComponent<HeaderProps, { release: Si
     { selector: ".c-release-header h1", description: "Release title and date: the title" },
     { selector: ".c-release-header__meta", description: "Release title and date: its kind and release date" },
     { selector: ".c-release-header__label", description: "Release title and date: the record label" },
+    { selector: ".c-release-header--meta-first", description: "Release title and date: with its kind, year and label in one line above the title" },
   ],
   css: `.c-release-header {
   max-width: 70ch;
@@ -504,9 +732,9 @@ export const releaseHeaderComponent = defineComponent<HeaderProps, { release: Si
   render: ReleaseHeader,
 });
 
-const artworkSchema = z.object({ width: z.enum(["content", "half"]) });
+const artworkSchema = z.object({ width: z.enum(["content", "half", "square"]) });
 type ArtworkProps = z.infer<typeof artworkSchema>;
-const ARTWORK_SIZES = { content: "(min-width: 70ch) 70ch, 100vw", half: "(min-width: 70ch) 35ch, 100vw" } as const;
+const ARTWORK_SIZES = { content: "(min-width: 70ch) 70ch, 100vw", half: "(min-width: 70ch) 35ch, 100vw", square: "(min-width: 48em) 15rem, 60vw" } as const;
 
 /** The Release's artwork, described by its alt text from the media library. */
 export function ReleaseArtwork({ width, data }: ArtworkProps & { data: ResolvedMedia | null }) {
@@ -542,6 +770,7 @@ export const releaseArtworkComponent = defineComponent<ArtworkProps, ResolvedMed
       options: [
         { value: "half", label: "Half the text width" },
         { value: "content", label: "Text width" },
+        { value: "square", label: "Small square (beside the tracklist, in Columns)" },
       ],
     },
   ],
@@ -553,7 +782,7 @@ export const releaseArtworkComponent = defineComponent<ArtworkProps, ResolvedMed
   },
   classNames: [
     { selector: ".c-release-artwork", description: "Release artwork (Detail layout): the figure holding it" },
-    { selector: ".c-release-artwork--half, .c-release-artwork--content", description: "Release artwork: its width setting" },
+    { selector: ".c-release-artwork--half, .c-release-artwork--content, .c-release-artwork--square", description: "Release artwork: its width setting" },
     { selector: ".c-release-artwork img", description: "Release artwork: the image itself" },
   ],
   css: `.c-release-artwork {
@@ -566,11 +795,28 @@ export const releaseArtworkComponent = defineComponent<ArtworkProps, ResolvedMed
 }
 .c-release-artwork img {
   height: auto;
+}
+.c-release-artwork--square {
+  margin: 0;
+  padding: 0;
+}
+.c-release-artwork--square img {
+  display: block;
+  width: 15rem;
+  max-width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: var(--bc-radius);
 }`,
   render: ReleaseArtwork,
 });
 
-const tracklistSchema = z.object({ heading: z.string().trim().max(200), showLyrics: z.boolean() });
+const tracklistSchema = z.object({
+  heading: z.string().trim().max(200),
+  showLyrics: z.boolean(),
+  showNumbers: z.boolean().default(false),
+  linkSongs: z.enum(["always", "with-lyrics"]).default("always"),
+});
 type TracklistProps = z.infer<typeof tracklistSchema>;
 
 /** A track with the address of its Song's page on this Site (src/content/song-titles.ts), or null when it has none. */
@@ -578,14 +824,20 @@ type LinkedTrack = ReleaseTrack & { songHref: string | null };
 type TracklistData = LinkedTrack[] | null;
 
 /** The tracklist in running order, each with its length, linking to its Song's page where it has one, and its lyrics to open where given. */
-export function ReleaseTracklist({ heading, showLyrics, data }: TracklistProps & { data: TracklistData }) {
+export function ReleaseTracklist({ heading, showLyrics, showNumbers, data }: TracklistProps & { data: TracklistData }) {
   if (!data || data.length === 0) return null;
   return (
-    <section className="c-release-tracklist" aria-label={heading ? undefined : "Tracklist"}>
+    <section className={`c-release-tracklist${showNumbers ? " c-release-tracklist--numbered" : ""}`} aria-label={heading ? undefined : "Tracklist"}>
       {heading ? <h2>{heading}</h2> : null}
       <ol className="c-release-tracklist__tracks">
         {data.map((track, i) => (
           <li key={i} className="c-release-tracklist__track">
+            {/* The list itself numbers the tracks for screen readers. */}
+            {showNumbers ? (
+              <span className="c-release-tracklist__number" aria-hidden="true">
+                {i + 1}
+              </span>
+            ) : null}
             <span className="c-release-tracklist__title">{track.songHref ? <a href={track.songHref}>{track.title}</a> : track.title}</span>
             {track.length ? (
               <span className="c-release-tracklist__length">
@@ -614,19 +866,30 @@ export const releaseTracklistComponent = defineComponent<TracklistProps, Trackli
   description: "The tracks in running order, with lengths and lyrics; each links to its Song's page when the Site has a Song layout.",
   detailOf: "release",
   schema: tracklistSchema,
-  defaults: { heading: "Tracklist", showLyrics: true },
+  defaults: { heading: "Tracklist", showLyrics: true, showNumbers: false, linkSongs: "always" },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
     { name: "showLyrics", label: "Show lyrics (visitors open them one track at a time)", kind: "checkbox" },
+    { name: "showNumbers", label: "Show each track's number in a column of its own", kind: "checkbox" },
+    {
+      name: "linkSongs",
+      label: "Link tracks to their Songs",
+      kind: "select",
+      options: [
+        { value: "always", label: "Every track that is a Song" },
+        { value: "with-lyrics", label: "Only Songs with lyrics" },
+      ],
+    },
   ],
-  async load(_, context) {
+  async load({ linkSongs }, context) {
     const release = shownRelease(context);
     if (!release) return null;
     // Without a Song layout there is nowhere to link, so the Songs are not looked up.
     const songs = context.detailPatterns.song ? await songsForTitles(context.db, context.artistId, release.tracks.map((t) => t.title)) : new Map();
     const tracks = release.tracks.map((track) => {
       const song = songs.get(track.title);
-      return { ...track, songHref: song ? songHref(context, song.slug) : null };
+      const linked = song && (linkSongs === "always" || song.hasLyrics);
+      return { ...track, songHref: linked ? songHref(context, song.slug) : null };
     });
     return tracks;
   },
@@ -638,6 +901,8 @@ export const releaseTracklistComponent = defineComponent<TracklistProps, Trackli
     { selector: ".c-release-tracklist__title", description: "Release tracklist: a track's title, linking to its Song" },
     { selector: ".c-release-tracklist__length", description: "Release tracklist: a track's length" },
     { selector: ".c-release-tracklist__lyrics", description: "Release tracklist: a track's lyrics, opened by the visitor" },
+    { selector: ".c-release-tracklist--numbered", description: "Release tracklist: set to show each track's number" },
+    { selector: ".c-release-tracklist__number", description: "Release tracklist: a track's number" },
   ],
   css: `.c-release-tracklist {
   max-width: 70ch;
@@ -652,6 +917,23 @@ export const releaseTracklistComponent = defineComponent<TracklistProps, Trackli
 }
 .c-release-tracklist__track {
   padding-block: var(--bc-space-1);
+}
+.c-release-tracklist--numbered .c-release-tracklist__tracks {
+  padding: 0;
+  list-style: none;
+}
+.c-release-tracklist--numbered .c-release-tracklist__track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--bc-space-2);
+}
+.c-release-tracklist__number {
+  flex-shrink: 0;
+  width: 1.5rem;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  color: var(--bc-color-muted-text);
 }
 .c-release-tracklist__length {
   margin-inline-start: var(--bc-space-2);

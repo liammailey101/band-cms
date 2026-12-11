@@ -26,7 +26,12 @@ export const UNDERTONES_TOKENS: ThemeTokens = {
 };
 
 /** One Component of a Page the build makes: its type and the settings it is given (the rest take the Component's defaults). */
-export type ComponentSpec = { type: string; props: Record<string, unknown> };
+export type ComponentSpec = {
+  type: string;
+  props: Record<string, unknown>;
+  /** A layout Component's contents (such as Columns), slot by slot. */
+  slots?: ComponentSpec[][];
+};
 
 const NAVIGATION = [
   "News | /news",
@@ -209,9 +214,35 @@ function tourDates(images: { banner: string }): PageSpec {
   };
 }
 
+/** The old site's names for kinds of Release, in its order. */
+const RELEASE_KINDS = ["album | Studio Albums | Studio Album", "single | Singles | Single", "ep | EPs | EP", "compilation | Compilations | Compilation"].join("\n");
+
+/** Music (#90): every Release, grouped by kind as before, as compact cards; then the link to the songs. */
+function music(images: { banner: string }): PageSpec {
+  return {
+    path: "/music",
+    title: "Music",
+    components: [
+      banner(images.banner, "Music"),
+      BREADCRUMBS,
+      {
+        type: "release-discography",
+        props: {
+          heading: "",
+          layout: "compact",
+          groups: RELEASE_KINDS,
+          emptyText: "No releases added yet.",
+          moreLink: "/music/songs",
+          moreLabel: "All songs, A–Z",
+        },
+      },
+    ],
+  };
+}
+
 /** The inner Pages the build makes, in build order. */
 export function undertonesPages(images: { banner: string }): PageSpec[] {
-  return [news(images), tourDates(images)];
+  return [news(images), tourDates(images), music(images)];
 }
 
 /** An article (news post, live review, club article): byline above the title, the cover, the words, then Back. */
@@ -224,11 +255,33 @@ const article = (images: { banner: string }, section: string): ComponentSpec[] =
   BACK,
 ];
 
+/** A Release: kind, year and label above the title; the artwork beside the players and tracklist; the story, credits, then Back. */
+const release = (images: { banner: string }): ComponentSpec[] => [
+  banner(images.banner, "Music", "none"),
+  BREADCRUMBS,
+  { type: "release-header", props: { showLabel: true, metaFirst: true, typeNames: RELEASE_KINDS.split("\n").map((line) => line.replace(/ \| [^|]+ \|/, " |")).join("\n") } },
+  {
+    type: "columns",
+    props: { count: "2", widths: "fit-first" },
+    slots: [
+      [{ type: "release-artwork", props: { width: "square" } }],
+      [
+        { type: "release-links", props: { layout: "players", playersLabel: "Listen on" } },
+        { type: "release-tracklist", props: { heading: "Tracklist", showLyrics: false, showNumbers: true, linkSongs: "with-lyrics" } },
+      ],
+    ],
+  },
+  { type: "release-story", props: { heading: "The story behind the record" } },
+  { type: "release-credits", props: { heading: "Credits" } },
+  BACK,
+];
+
 /** The Detail layouts the build makes, in build order. */
 export function undertonesLayouts(images: { banner: string }): LayoutSpec[] {
   return [
     { contentType: "news", pattern: "/news/{slug}", title: "News post", components: article(images, "News") },
     { contentType: "news", tag: "live review", pattern: "/tour-dates/reviews/{slug}", title: "Live review", components: article(images, "Tour dates") },
+    { contentType: "release", pattern: "/music/{slug}", title: "Release", components: release(images) },
   ];
 }
 
@@ -638,6 +691,77 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 @media (min-width: 48em) { .c-news-post-header h1 { font-size: 36px; } }
 .c-back-link { max-width: calc(var(--bc-content-width) - 48px); margin: 40px auto 48px; padding-inline: 0; }
 .c-back-link { padding-top: 24px; border-top: 2px solid color-mix(in srgb, var(--bc-color-text) 40%, transparent); }
+
+/* Music (#90): each kind of Release a Section of compact cards; then the songs link in a Section of its own */
+.c-release-discography { max-width: var(--bc-content-width); margin: 0 auto; padding: 0 24px; }
+.c-release-discography__group, .c-release-discography__more { margin: 0; padding: 48px 0; }
+.c-release-discography__group + .c-release-discography__group, .c-release-discography__more { border-top: 1px solid color-mix(in srgb, var(--bc-color-text) 15%, transparent); }
+.c-breadcrumbs + .c-release-discography { padding-top: 0; }
+.c-breadcrumbs + .c-release-discography .c-release-discography__group:first-of-type { padding-top: 32px; }
+.c-release-discography__group-heading {
+  display: inline-block;
+  margin: 0 0 24px;
+  padding-bottom: 4px;
+  border-bottom: 4px solid color-mix(in srgb, var(--bc-color-muted-text) 60%, transparent);
+  font-size: 24px;
+}
+.c-release-discography--compact .c-release-discography__items { gap: 12px; grid-template-columns: 1fr; }
+@media (min-width: 40em) { .c-release-discography--compact .c-release-discography__items { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 64em) { .c-release-discography--compact .c-release-discography__items { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.c-release-discography--compact .c-release-discography__item { gap: 16px; padding: 12px; border-radius: 8px; transition: border-color 0.15s; }
+.c-release-discography--compact .c-release-discography__item:hover { border-color: var(--bc-color-primary); }
+.c-release-discography--compact .c-release-discography__artwork { width: 120px; height: 120px; border-radius: 4px; }
+.c-release-discography--compact .c-release-discography__meta { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.025em; overflow-wrap: anywhere; }
+.c-release-discography--compact .c-release-discography__title { margin: 0; overflow: hidden; font-size: 16px; letter-spacing: 0.025em; text-overflow: ellipsis; white-space: nowrap; }
+.c-release-discography--compact .c-release-discography__title a { color: var(--bc-color-heading); text-decoration: none; }
+.c-release-discography--compact .c-release-discography__item:hover .c-release-discography__title a { color: var(--bc-color-primary); }
+.c-release-discography__more a { text-decoration: none; }
+.c-release-discography__more a:hover { text-decoration: underline; }
+
+/* A Release: kind, year and label above a rule, the title; artwork beside players and tracklist; story and credits as Sections */
+.c-release-header, .c-release-story, .c-release-credits { max-width: var(--bc-content-width); margin: 0 auto; padding-inline: 24px; }
+.c-release-header { padding-top: 32px; }
+.c-release-header--meta-first .c-release-header__meta {
+  margin: 0;
+  padding-bottom: 16px;
+  border-bottom: 2px solid color-mix(in srgb, var(--bc-color-text) 40%, transparent);
+  color: var(--bc-color-muted-text);
+  font-size: 12px;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+}
+.c-release-header h1 { margin: 24px 0; font-size: 30px; letter-spacing: 0.025em; }
+@media (min-width: 48em) { .c-release-header h1 { font-size: 36px; } }
+.c-columns--fit-first { margin: 0 auto; padding-inline: 24px; gap: 32px; }
+.c-release-artwork--square img { width: 240px; border: 1px solid color-mix(in srgb, var(--bc-color-text) 30%, transparent); border-radius: 8px; }
+.c-columns .c-release-links, .c-columns .c-release-tracklist { max-width: none; margin: 0; padding: 0; }
+.c-columns .c-release-links + .c-release-tracklist { margin-top: 32px; }
+.c-release-links__players { margin-top: 16px; }
+.c-release-links__players-label { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.025em; }
+.c-release-links__player-button { min-height: 32px; padding: 6px 12px; font-size: 12px; }
+.c-release-links__player-button:hover { color: var(--bc-color-primary); }
+.c-release-links__player-button[aria-pressed="true"]:hover { color: var(--bc-color-on-primary); }
+.c-release-links__player-icon { width: 20px; height: 20px; }
+.c-release-links__player:not(:empty) { margin-top: 12px; }
+.c-release-links__player iframe { border-radius: 8px; }
+.c-release-tracklist { margin-top: 32px; }
+.c-release-tracklist h2 { margin: 0 0 12px; font-size: 20px; }
+.c-release-tracklist--numbered .c-release-tracklist__tracks { border-block: 1px solid color-mix(in srgb, var(--bc-color-text) 10%, transparent); }
+.c-release-tracklist--numbered .c-release-tracklist__track { gap: 16px; padding: 8px 0; }
+.c-release-tracklist--numbered .c-release-tracklist__track + .c-release-tracklist__track { border-top: 1px solid color-mix(in srgb, var(--bc-color-text) 10%, transparent); }
+.c-release-tracklist__number { font-size: 14px; }
+.c-release-tracklist__title a { color: var(--bc-color-text); text-decoration: none; }
+.c-release-tracklist__title a:hover { color: var(--bc-color-primary); text-decoration: underline; }
+.c-release-story, .c-release-credits { margin-top: 48px; padding-top: 48px; border-top: 1px solid color-mix(in srgb, var(--bc-color-text) 15%, transparent); }
+.c-release-story h2, .c-release-credits h2 {
+  display: inline-block;
+  margin: 0 0 24px;
+  padding-bottom: 4px;
+  border-bottom: 4px solid color-mix(in srgb, var(--bc-color-muted-text) 60%, transparent);
+  font-size: 24px;
+}
+.c-release-credits__text { margin: 0; line-height: 1.75; }
 
 /* On this day */
 .c-gig-on-this-day__items { gap: 8px; }

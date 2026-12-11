@@ -136,11 +136,38 @@ const EDITORS_ANNOUNCEMENT = ["message", "linkLabel", "link"] as const;
 
 /** Components as saving them makes them: settings not given take the Component's defaults, text is trimmed. */
 function asSaved(specs: ComponentSpec[]): ComponentSpec[] {
-  return specs.map(({ type, props }) => {
+  return specs.map(({ type, props, slots }) => {
     if (type === PAGE_CONTENT_TYPE) return { type, props };
     const definition = componentRegistry.get(type)!;
-    return { type, props: definition.schema.parse({ ...definition.defaults, ...props }) as Record<string, unknown> };
+    const saved = definition.schema.parse({ ...definition.defaults, ...props }) as Record<string, unknown>;
+    return slots ? { type, props: saved, slots: slots.map(asSaved) } : { type, props: saved };
   });
+}
+
+/** A Page's Components as the build describes them: the top level in order, each layout Component with its slots' contents. */
+function componentTree(draft: Parameters<typeof placedComponents>[0]): ComponentSpec[] {
+  const placed = placedComponents(draft);
+  const inside = (parent: number | null, slot: number): ComponentSpec[] =>
+    placed.flatMap((c, i) => {
+      if (c.parent !== parent || (parent !== null && c.slot !== slot)) return [];
+      // The Site frame's page content holds the Page shown in it, not Components of the frame's own.
+      const container = c.type === PAGE_CONTENT_TYPE ? undefined : componentRegistry.get(c.type)?.container;
+      if (!container) return [{ type: c.type, props: c.props }];
+      const parsed = componentRegistry.get(c.type)!.schema.safeParse(c.props);
+      const count = parsed.success ? container.slots(parsed.data) : 1;
+      return [{ type: c.type, props: c.props, slots: Array.from({ length: count }, (_, k) => inside(i, k)) }];
+    });
+  return inside(null, 0);
+}
+
+/** Adds a Component with its settings, and the contents of its slots, returning its id. */
+async function addSpec(db: Db, actor: Actor, pageId: string, { type, props, slots }: ComponentSpec, into?: { parent: string; slot: number }) {
+  const id = await addComponent(db, actor, pageId, type, into ? { into } : {});
+  await updateComponent(db, actor, pageId, id, formOf(settingsToForm(componentRegistry.get(type)!, props)));
+  for (const [slot, contents] of (slots ?? []).entries()) {
+    for (const child of contents) await addSpec(db, actor, pageId, child, { parent: id, slot });
+  }
+  return id;
 }
 
 /** The Site frame's Components, in order, keeping the announcement the frame has now. */
@@ -210,25 +237,19 @@ async function ensurePage(
   if (settings && settingsChanged) {
     await updatePageSettings(db, actor, pageId, { title: settings.title, slug: settings.path.slice(1), seoTitle: draft.seoTitle ?? "", seoDescription: draft.seoDescription ?? "" });
   }
-  const placed = placedComponents(current.draft);
+  const placed = componentTree(current.draft);
   const wanted = wantedFor(placed);
   // Stored settings keep no key order, so compare them as values.
-  const same = placed.length === wanted.length && placed.every((c, i) => c.type === wanted[i].type && isDeepStrictEqual(c.props, wanted[i].props));
+  const same = isDeepStrictEqual(placed, wanted);
   if (same && !settingsChanged && current.isPublished && !current.hasDraft) return false;
   if (!same) {
     for (const c of current.draft.components) if (c.type !== PAGE_CONTENT_TYPE && !c.parent) await removeComponent(db, actor, pageId, c.id);
-    for (const [position, { type, props }] of wanted.entries()) {
-      const draft = (await editablePage(db, actor, pageId)).draft;
-      let id: string;
-      if (type === PAGE_CONTENT_TYPE) {
-        // Only the Site frame has it, and it can't be added or removed: it is moved into place.
-        id = draft.components.find((c) => c.type === PAGE_CONTENT_TYPE)!.id;
-      } else {
-        const before = new Set(draft.components.map((c) => c.id));
-        await addComponent(db, actor, pageId, type);
-        id = (await editablePage(db, actor, pageId)).draft.components.find((c) => !before.has(c.id))!.id;
-        await updateComponent(db, actor, pageId, id, formOf(settingsToForm(componentRegistry.get(type)!, props)));
-      }
+    for (const [position, spec] of wanted.entries()) {
+      // Only the Site frame has page content, and it can't be added or removed: it is moved into place.
+      const id =
+        spec.type === PAGE_CONTENT_TYPE
+          ? (await editablePage(db, actor, pageId)).draft.components.find((c) => c.type === PAGE_CONTENT_TYPE)!.id
+          : await addSpec(db, actor, pageId, spec);
       await moveComponent(db, actor, pageId, id, position);
     }
   }

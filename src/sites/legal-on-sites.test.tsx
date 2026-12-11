@@ -7,7 +7,8 @@ import { artistRoles } from "../db/schema";
 import type { ComponentContext } from "../components/definition";
 import { loadPageData } from "../components/page-data";
 import { PageView } from "../components/page-view";
-import { addComponent, createPage, editablePage, publishPage, updateComponent } from "../page-builder/page-builder";
+import { addComponent, createDetailLayout, createPage, editablePage, publishPage, updateComponent } from "../page-builder/page-builder";
+import { createRelease, publishRelease } from "../content/releases";
 import { resolveSitePath } from "./resolve-path";
 import { legalForDesign, saveLegal } from "./site-legal";
 
@@ -88,6 +89,28 @@ describe("privacy, cookie and accessibility pages", () => {
     expect(cookies).toContain("<li>Spotify</li>");
     expect(cookies).toContain("You have chosen essential cookies only.");
     expect(cookies).toContain('name="returnPath" value="/cookies"');
+  });
+
+  it("name Spotify and Apple Music when a Release's players can open them", async () => {
+    const { owner, artist, site } = await givenArtistSite();
+    const release = await createRelease(db, owner, artist.id, {
+      title: "The Undertones", slug: "", type: "album", releaseDate: "1979-05-13", label: "", artwork: "", tracks: [],
+      streamingLinks: { spotify: "https://open.spotify.com/album/4uLU6hMCjMI75M1A2tKUQC", "apple-music": "https://music.apple.com/gb/album/x/1" },
+      buyLinks: "", smartLink: "", preSaveLink: "", story: "", credits: "", personnel: "",
+    });
+    await publishRelease(db, owner, artist.id, release.id);
+    const layout = await createDetailLayout(db, owner, site.id, "release");
+    await addComponent(db, owner, layout.id, "release-links");
+    const links = (await editablePage(db, owner, layout.id)).draft.components.find((c) => c.type === "release-links")!;
+    await publishPage(db, owner, layout.id);
+    // As links only, nothing loads from either service.
+    expect((await visit(site, "/privacy"))!.html).not.toContain("Apple Music");
+
+    await updateComponent(db, owner, layout.id, links.id, form({ heading: "", showServices: "on", showBuyLinks: "on", layout: "players", playersLabel: "Listen on" }));
+    await publishPage(db, owner, layout.id);
+    const privacy = (await visit(site, "/privacy"))!.html;
+    expect(privacy).toContain("Spotify: Plays music on this Site. The player sets cookies. It loads only if you allow cookies.");
+    expect(privacy).toContain("Apple Music (Apple): Plays music on this Site. The player sets cookies. It loads only if you allow cookies.");
   });
 
   it("give way to a Page of the Site's own at the same address", async () => {

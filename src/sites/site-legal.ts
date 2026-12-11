@@ -4,7 +4,7 @@ import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { parseEmbed, type EmbedPlayer } from "../components/embeds";
 import type { Db } from "../db/client";
-import { artists, componentInstances, pages, siteLegal, sites, videoGalleries, workspaces, type MailingListProvider } from "../db/schema";
+import { artists, componentInstances, pages, releases, siteLegal, sites, videoGalleries, workspaces, type MailingListProvider } from "../db/schema";
 import { liveMailingList } from "../mailing/mailing-lists";
 import { isEmailAddress } from "../fans/fan-sign-in";
 import { log } from "../observability/log";
@@ -54,6 +54,8 @@ const PLAYERS: Record<EmbedPlayer["provider"], SiteService> = {
   bandcamp: { name: "Bandcamp", purpose: "Plays music on this Site. The player sets cookies.", consent: true, outsideUk: true },
 };
 
+const APPLE_MUSIC: SiteService = { name: "Apple Music (Apple)", purpose: "Plays music on this Site. The player sets cookies.", consent: true, outsideUk: true };
+
 const MAILING_SERVICES: Record<MailingListProvider, SiteService> = {
   mailchimp: { name: "Mailchimp (Intuit)", purpose: "Keeps the mailing list and sends its emails, if you sign up.", consent: false, outsideUk: true },
   kit: { name: "Kit", purpose: "Keeps the mailing list and sends its emails, if you sign up.", consent: false, outsideUk: true },
@@ -74,6 +76,19 @@ async function detectServices(db: Db, site: { id: string; artistId: string }) {
     const player = typeof address === "string" ? parseEmbed(address) : null;
     if (player) players.add(player.provider);
   }
+  // Release players (src/components/releases.tsx) open the Artist's live Releases on Spotify and Apple Music.
+  let appleMusic = false;
+  if (placed.some((component) => component.type === "release-links" && (component.props as { layout?: unknown }).layout === "players")) {
+    const [found] = await db
+      .select({
+        spotify: sql<boolean>`bool_or(${releases.streamingLinks} ? 'spotify')`,
+        apple: sql<boolean>`bool_or(${releases.streamingLinks} ? 'apple-music')`,
+      })
+      .from(releases)
+      .where(and(eq(releases.artistId, site.artistId), isNotNull(releases.publishedAt)));
+    if (found?.spotify) players.add("spotify");
+    appleMusic = !!found?.apple;
+  }
   if (VIDEO_GALLERY_TYPES.some((type) => types.has(type))) {
     const sources = await db.execute<{ source: string }>(sql`
       select distinct video->>'source' as source
@@ -88,6 +103,7 @@ async function detectServices(db: Db, site: { id: string; artistId: string }) {
     services.push({ name: "Bunny Fonts", purpose: "Serves this Site's fonts. It sees your IP address but sets no cookies.", consent: false });
   }
   for (const provider of ["youtube", "vimeo", "spotify", "bandcamp"] as const) if (players.has(provider)) services.push(PLAYERS[provider]);
+  if (appleMusic) services.push(APPLE_MUSIC);
   const list = types.has("mailing-list") ? await liveMailingList(db, site.artistId) : null;
   if (list) services.push(MAILING_SERVICES[list.provider]);
   return { services, fanClub: FAN_CLUB_TYPES.some((type) => types.has(type)), enquiryForms: types.has("enquiry-form") };
