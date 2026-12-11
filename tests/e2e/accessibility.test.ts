@@ -485,6 +485,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Add a Video gallery", () => `/midnight-mango/artists/${undertonesId}/video-galleries/new`],
     ["Video gallery", () => `/midnight-mango${videoGalleryPath}?published=1`],
     ["Video gallery with refused videos", () => `/midnight-mango${videoGalleryPath}?error=video-invalid&field=videos`],
+    ["Video gallery with a refused video date", () => `/midnight-mango${videoGalleryPath}?error=video-date-invalid&field=videos&detail=1`],
     ["Delete Video gallery", () => `/midnight-mango${videoGalleryPath}/delete`],
     ["Songs", () => `/midnight-mango/artists/${undertonesId}/songs`],
     ["Add a Song", () => `/midnight-mango/artists/${undertonesId}/songs/new`],

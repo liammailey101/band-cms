@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { photoGalleries, videoGalleries } from "../db/schema";
+import { photoGalleries, videoGalleries, type ContentType } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import { log } from "../observability/log";
@@ -13,7 +13,7 @@ import { log } from "../observability/log";
  * not yet placed (a new one) comes after those placed, newest first.
  */
 
-export type GalleryKind = "photo-gallery" | "video-gallery";
+export type GalleryKind = Extract<ContentType, "photo-gallery" | "video-gallery">;
 
 /** How a gallery list orders its galleries. */
 export const GALLERY_ORDERS = ["newest", "hand-set"] as const;
@@ -41,8 +41,8 @@ export async function galleriesInOrder(db: Db, actor: Actor, artistId: string, k
     })
     .from(table)
     .where(eq(table.artistId, artistId))
-    .orderBy(...galleryOrderBy(kind, "hand-set"))
-    .limit(1000);
+    // No limit: saving the order names every gallery, so the screen must show every one.
+    .orderBy(...galleryOrderBy(kind, "hand-set"));
 }
 
 /**

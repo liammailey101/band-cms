@@ -28,7 +28,11 @@ export function GalleryOrderList({ galleries }: { galleries: OrderedGallery[] })
               ⠿
             </span>
             <span className="min-w-48 flex-1">
-              <span className="font-medium">{`${index + 1}. ${row.title}`}</span>
+              <span className="font-medium">
+                {/* The list's own numbering is read out; this one is for the eye. */}
+                <span aria-hidden="true">{`${index + 1}. `}</span>
+                {row.title}
+              </span>
               <span className="block text-sm text-muted-foreground">{row.dateLabel}</span>
             </span>
             {row.published ? null : <Badge variant="muted">Not published</Badge>}

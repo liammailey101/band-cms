@@ -55,7 +55,7 @@ describe("news", () => {
 
   it("publishes posts to every Site of the Artist, paged at stable addresses and shown through the Detail layout", async () => {
     const [mainSite, tourSite] = [...new Set(sitePaths)];
-    const first = await writePost("First gig", { goLiveAt: "2026-06-01T20:00" });
+    const first = await writePost("First gig", { goLiveAt: "2026-06-01T20:00", author: "Jane Doe" });
     expect(first.published.headers.location).toBe(`${first.editor}?published=1`);
     await writePost("Second gig");
     const later = await writePost("Secret show", { goLiveAt: "2099-01-01T09:00" });
@@ -79,11 +79,13 @@ describe("news", () => {
     expect(detail.status).toBe(200);
     expect(detail.body).toContain("<h1>First gig</h1>");
     expect(detail.body).toContain("<title>First gig</title>");
-    expect(detail.body).toContain('<time dateTime="2026-06-01">1 June 2026</time>');
+    expect(detail.body).toContain('<time dateTime="2026-06-01">1 June 2026</time> · <span class="c-news-post-header__author">By Jane Doe</span>');
 
     const tour = await get(tourHost, "/latest");
     expect(tour.body).toContain("First gig");
     expect(tour.body).toContain("Second gig");
+    // The latest news strip leaves authors out unless set to show them.
+    expect(tour.body).not.toContain("Jane Doe");
     for (const body of [page1.body, page2.body, tour.body]) expect(body).not.toContain("Secret show");
     expect((await get(mainHost, "/news/2099/secret-show")).status).toBe(404);
   });

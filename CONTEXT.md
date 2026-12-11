@@ -30,7 +30,7 @@ Staff who shape Pages and Themes.
 Staff who add and change Content for the Artists they are assigned.
 
 **Artist contributor**:
-A member of the Artist given a login to edit that Artist's Content, but not its Pages or Theme. Off unless the Workspace turns it on for that Artist. While their Drafts need Approval they submit rather than publish, and cannot change what goes live on save (Artist profile, Line-up, press quotes).
+A member of the Artist given a login to edit that Artist's Content, but not its Pages or Theme. Off unless the Workspace turns it on for that Artist. While their Drafts need Approval they submit rather than publish, and cannot change what goes live on save (Artist profile, Line-up, press quotes, the hand-set order of galleries).
 _Avoid_: Band user, artist login
 
 **Artist export**:

@@ -246,7 +246,8 @@ const newsLatestSchema = z.object({
   leaveOut: leaveOutTagsSchema,
   moreLink,
   moreLabel: z.string().trim().max(60),
-  showAuthor: z.boolean().default(true),
+  // Off: a home page's strip of headlines rarely names authors (the old Undertones home page didn't).
+  showAuthor: z.boolean().default(false),
 });
 type NewsLatestProps = z.infer<typeof newsLatestSchema>;
 type NewsLatestData = { posts: ListedPost[] };
@@ -278,7 +279,7 @@ export const newsLatestComponent = defineComponent<NewsLatestProps, NewsLatestDa
   name: "Latest news strip",
   description: "The newest few News posts, with a link to all the news.",
   schema: newsLatestSchema,
-  defaults: { heading: "Latest news", count: 3, tag: "", leaveOut: "", moreLink: "", moreLabel: "All news", showAuthor: true },
+  defaults: { heading: "Latest news", count: 3, tag: "", leaveOut: "", moreLink: "", moreLabel: "All news", showAuthor: false },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
     { name: "count", label: "How many posts", kind: "number", hint: "From 1 to 12." },

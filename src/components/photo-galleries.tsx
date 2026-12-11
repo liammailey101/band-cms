@@ -329,7 +329,7 @@ export const photoGalleryHeaderComponent = defineComponent<HeaderProps, SitePhot
   color: var(--bc-color-muted-text);
 }
 .c-photo-gallery-header__description {
-  max-width: 65ch;
+  max-width: 70ch;
   margin-block-start: var(--bc-space-1);
   white-space: pre-line;
 }`,

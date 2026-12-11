@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
-import { roleAllows } from "@/admin/permissions";
+import { SetGalleryOrderLink } from "@/admin/gallery-order-screen";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
@@ -39,11 +39,7 @@ export default async function PhotoGalleriesScreen({ params, searchParams }: Pro
         <Button asChild>
           <Link href={`${base}/new`}>Add a Photo gallery</Link>
         </Button>
-        {found.length > 1 && roleAllows(artist.access, "edit-live-content") ? (
-          <Button asChild variant="outline">
-            <Link href={`${base}/order`}>Set the order</Link>
-          </Button>
-        ) : null}
+        <SetGalleryOrderLink listPath={base} count={found.length} access={artist.access} />
       </div>
       {found.length === 0 ? (
         <p className="text-sm text-muted-foreground">No Photo galleries yet.</p>

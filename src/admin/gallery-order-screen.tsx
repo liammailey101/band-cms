@@ -3,12 +3,14 @@ import { GalleryOrderList } from "./components/gallery-order-list";
 import { Notice } from "./components/notice";
 import { PageHeader } from "./components/page-header";
 import { CONTENT_TYPES } from "./content-types";
-import { adminPath, handleStaffForm, requireStaff } from "./request-context";
+import { roleAllows, type ArtistAccess } from "./permissions";
+import { adminPath, requireStaff } from "./request-context";
+import Link from "next/link";
 import { Button } from "./ui/button";
 import { notFoundOnRefusal, workspaceErrorMessage } from "./workspace-error";
 import { contentArtist } from "@/content/content-artist";
 import { formatSiteDay } from "@/content/dates";
-import { galleriesInOrder, setGalleryOrder, type GalleryKind } from "@/content/gallery-order";
+import { galleriesInOrder, type GalleryKind } from "@/content/gallery-order";
 import { getDb } from "@/db/client";
 
 type ScreenProps = {
@@ -56,17 +58,12 @@ export async function GalleryOrderScreen({ kind, params, searchParams }: ScreenP
   );
 }
 
-type RouteContext = { params: Promise<{ workspace: string; artist: string }> };
-
-/** The POST handler saving that screen's order. */
-export function galleryOrderAction(kind: GalleryKind) {
-  return async function POST(request: Request, { params }: RouteContext) {
-    const { workspace, artist } = await params;
-    const screen = `/artists/${encodeURIComponent(artist)}/${CONTENT_TYPES[kind].section}/order`;
-    return handleStaffForm(request, workspace, screen, async (signedIn, form) => {
-      const ids = form.getAll("gallery").map((value) => (typeof value === "string" ? value : ""));
-      await setGalleryOrder(getDb(), signedIn.staff, artist, kind, ids);
-      return `${screen}?saved=1`;
-    });
-  };
+/** The gallery list screen's link to this screen: for those who may set the order, once there are galleries to order. */
+export function SetGalleryOrderLink({ listPath, count, access }: { listPath: string; count: number; access: ArtistAccess }) {
+  if (count < 2 || !roleAllows(access, "edit-live-content")) return null;
+  return (
+    <Button asChild variant="outline">
+      <Link href={`${listPath}/order`}>Set the order</Link>
+    </Button>
+  );
 }
