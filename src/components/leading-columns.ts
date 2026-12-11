@@ -26,10 +26,11 @@ function splits<T>(items: T[], parts: number): T[][][] {
   return found;
 }
 
-/** A row taller than this, showing more than one post a column, counts as too tall. */
-const TOO_TALL = 520;
-
-export function leadingColumns<T extends Box>(posts: T[], columns = 3, most = 5): T[][] {
+/**
+ * `tooTall`: a row estimated taller than this many pixels, showing more than
+ * one post a column, counts as too tall.
+ */
+export function leadingColumns<T extends Box>(posts: T[], { columns = 3, most = 5, tooTall = 520 }: { columns?: number; most?: number; tooTall?: number } = {}): T[][] {
   const newest = posts.slice(0, Math.max(columns, most));
   const withCoversFirst = (some: T[]) => [...some.filter((p) => p.hasCover), ...some.filter((p) => !p.hasCover)];
   if (newest.length <= columns) return withCoversFirst(newest).map((post) => [post]);
@@ -46,7 +47,7 @@ export function leadingColumns<T extends Box>(posts: T[], columns = 3, most = 5)
       const heights = arranged.map((column) => column.reduce((sum, post) => sum + boxHeight(post), 0));
       const row = Math.max(...heights);
       const emptySpace = heights.reduce((sum, h) => sum + (row - h), 0) / heights.length;
-      const score = emptySpace - 45 * shown + (row > TOO_TALL && shown > columns ? 10_000 : 0);
+      const score = emptySpace - 45 * shown + (row > tooTall && shown > columns ? 10_000 : 0);
       if (!best || score < best.score) best = { columns: arranged, score };
     }
   }

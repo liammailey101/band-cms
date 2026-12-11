@@ -263,7 +263,13 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-image img` | Image: the image itself |
 | `.c-image figcaption` | Image: the caption |
 | `.c-news-list` | Paged news list: the whole list, with its heading and page links |
-| `.c-news-list--list, .c-news-list--cards, .c-news-list--headlines` | Paged news list: its layout setting |
+| `.c-news-list--list, .c-news-list--cards, .c-news-list--headlines, .c-news-list--rows` | Paged news list: its layout setting |
+| `.c-news-list--with-lead` | Paged news list: a list whose first page is led by posts in columns |
+| `.c-news-list__lead` | Paged news list: the columns of posts leading the first page |
+| `.c-news-list__column` | Paged news list: one column of leading posts |
+| `.c-news-list__thumb` | Paged news list: the frame of a post's small cover beside its words (rows layout); --c-news-list-thumb-shape is the photo's own shape, within limits |
+| `.c-news-list__thumb img` | Paged news list: a post's small cover in its frame |
+| `.c-news-list__text` | Paged news list: a post's date, title and summary beside its cover (rows layout) |
 | `.c-news-list__heading` | Paged news list: its heading |
 | `.c-news-list__items` | Paged news list: the list of posts |
 | `.c-news-list__item` | Paged news list: one post |
