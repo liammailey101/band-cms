@@ -161,6 +161,8 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-site-search__meta` | Site search: a result's kind and date |
 | `.c-site-search__excerpt` | Site search: a piece of a result's text |
 | `.c-site-search__match` | Site search: a matched word in that text (a mark) |
+| `.c-site-search__group` | Site search: one group of results, in grouped results |
+| `.c-site-search__group-heading` | Site search: a group's heading |
 | `.c-search-box` | Search box: the form |
 | `.c-search-box__input` | Search box: the search box itself |
 | `.c-search-box__button` | Search box: the Search button |

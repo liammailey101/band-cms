@@ -109,6 +109,53 @@ describe("Site search on Sites", () => {
     expect(html).not.toContain("Derry news");
   });
 
+  it("can group results by kind, each group named as the Designer says, a News tag making a group of its own", async () => {
+    const { owner, artist, site } = await givenSearchSite({
+      layout: "groups",
+      pageSize: "10",
+      groupNames: "news | News\nlive review | Live reviews\ngig | Shows",
+      label: "Search the site",
+      hideLabel: "on",
+      placeholder: "Songs, shows, news…",
+      emptyText: "Nothing found for “{query}”. Try fewer or different words.",
+    });
+    await publishPage(db, owner, (await createDetailLayout(db, owner, site.id, "news")).id);
+    await publishPage(db, owner, (await createDetailLayout(db, owner, site.id, "gig")).id);
+    await publishPage(db, owner, (await createDetailLayout(db, owner, site.id, "song")).id);
+    const published = new Date("2026-01-01T12:00:00Z");
+    await db.insert(newsPosts).values([
+      { artistId: artist.id, slug: "derry-review", title: "Derry review", tags: ["live review"], publishedAt: published },
+      { artistId: artist.id, slug: "derry-news", title: "Derry news", publishedAt: published },
+    ]);
+    await db.insert(gigs).values(
+      Array.from({ length: 12 }, (_, i) => ({ artistId: artist.id, slug: `derry-${i}`, date: `1980-01-${String(i + 1).padStart(2, "0")}`, venue: "Guildhall", city: "Derry", publishedAt: now })),
+    );
+    await db.insert(songs).values({ artistId: artist.id, slug: "jimmy-jimmy", title: "Jimmy Jimmy", lyrics: "Walking down the Derry road", publishedAt: now });
+
+    const html = (await visit(site, "/search?q=derry"))!;
+    expect(html).toContain('<label for="');
+    expect(html).toMatch(/<label for="[^"]+" class="c-site-search__label bc-visually-hidden">Search the site<\/label>/);
+    expect(html).toContain('placeholder="Songs, shows, news…"');
+    // The count is of the results shown: each group stops at the page size.
+    expect(html).toContain("13 results for “derry”.");
+    // Groups in the Designer's order, then the rest by kind; each group up to the page size, and no pages.
+    expect([...html.matchAll(/<h2 class="c-site-search__group-heading">([^<]+)<\/h2>/g)].map((m) => m[1])).toEqual(["News", "Live reviews", "Shows", "Song"]);
+    expect(html.match(/<a href="\/gigs\/[^"]+">/g)).toHaveLength(10);
+    expect(html).toContain('<h3 class="c-site-search__title"><a href="/news/derry-review">Derry review</a></h3>');
+    // The group says what kind they are, so each result doesn't.
+    expect(html).not.toContain('<p class="c-site-search__meta">Gig');
+    expect(html).not.toContain("c-pager");
+    expect(await visit(site, "/search?q=zzzz")).toContain("Nothing found for “zzzz”. Try fewer or different words.");
+    // A visitor's words are shown as typed.
+    expect(await visit(site, "/search?q=%24%26x")).toContain("Nothing found for “$&amp;x”.");
+  });
+
+  it("links Content with no Detail layout to the Page the Designer names for it, such as shows to the tour dates", async () => {
+    const { artist, site } = await givenSearchSite({ listPages: "gig | /tour-dates" });
+    await db.insert(gigs).values({ artistId: artist.id, slug: "guildhall", date: "1979-05-05", venue: "Guildhall", city: "Derry", publishedAt: now });
+    expect(await visit(site, "/search?q=derry")).toContain('<a href="/tour-dates">Guildhall, Derry</a>');
+  });
+
   it("shows just the form before a search, and says when nothing matches", async () => {
     const { site } = await givenSearchSite({});
     const empty = (await visit(site, "/search"))!;

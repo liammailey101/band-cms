@@ -1,16 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { resolveMedia, type MediaLookup } from "@/components/media";
-import { ConsentBanner, CookieSettingsLink } from "@/components/consent-banner";
-import { PageView } from "@/components/page-view";
-import { mediaIdsOf } from "@/components/registry";
-import { loadArtistMedia } from "@/media/media";
-import { getDb } from "@/db/client";
-import { getRequestedPage } from "@/sites/current-site";
-import { fontCssOrigin } from "@/themes/fonts";
-import { siteStylesheet } from "@/themes/stylesheet";
-import { loadSiteTheme } from "@/themes/themes";
-import { fontStylesheetUrl } from "@/themes/tokens";
+import { getRequestedPage, siteNotFoundPage } from "@/sites/current-site";
+import { SiteDocument } from "@/sites/site-document";
 
 type Props = { params: Promise<{ path?: string[] }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -23,7 +14,10 @@ async function searchOf(searchParams: Props["searchParams"]) {
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const requested = await getRequestedPage((await params).path, await searchOf(searchParams));
-  if (!requested) return { title: "Not found" };
+  if (!requested) {
+    const notFound = await siteNotFoundPage();
+    return { title: notFound ? (notFound.page.seoTitle ?? notFound.page.title) : "Not found" };
+  }
   if ("redirect" in requested) return {};
   const { page, isPreview } = requested;
   return {
@@ -41,9 +35,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 /**
  * Every Site's every Page: the host name picks the Site, the path picks the
  * Page, a page of its lists, a Content item's Detail layout, or a private
- * preview, with its Components' data already loaded. The Site's
- * stylesheet comes with it: the published Theme for visitors, unpublished
- * Theme changes in previews.
+ * preview, with its Components' data already loaded (src/sites/site-document.tsx).
+ * Nothing there: the Site's own Page not found (./not-found.tsx).
  */
 export default async function SitePage({ params, searchParams }: Props) {
   const path = (await params).path;
@@ -55,22 +48,5 @@ export default async function SitePage({ params, searchParams }: Props) {
   // A query the visitor brought (such as ?page=2) goes with them, unless the new address sets its own.
   if ("redirect" in requested) permanentRedirect(search && !requested.redirect.includes("?") ? `${requested.redirect}?${search}` : requested.redirect);
   const here = `/${(path ?? []).map(encodeURIComponent).join("/")}${search ? `?${search}` : ""}`;
-  // Previews are for Staff; visitors see the banner until they choose.
-  const banner = !requested.isPreview && requested.consent === null ? <ConsentBanner returnPath={here} /> : null;
-  const { tokens, customCss } = await loadSiteTheme(getDb(), requested.siteId, { preview: requested.isPreview });
-  const fonts = fontStylesheetUrl(tokens, fontCssOrigin());
-  const found = await loadArtistMedia(getDb(), requested.artistId, mediaIdsOf(requested.page));
-  const media: MediaLookup = (id) => {
-    const item = typeof id === "string" ? found.get(id) : undefined;
-    return item ? resolveMedia(item) : null;
-  };
-  return (
-    <>
-      {fonts ? <link rel="stylesheet" href={fonts} precedence="default" /> : null}
-      <style href={`site-${requested.siteId}`} precedence="default">
-        {siteStylesheet({ tokens, customCss })}
-      </style>
-      <PageView page={requested.page} media={media} data={requested.data} banner={banner} after={requested.isPreview ? null : <CookieSettingsLink />} hooks={requested.hooks} />
-    </>
-  );
+  return <SiteDocument requested={requested} here={here} />;
 }

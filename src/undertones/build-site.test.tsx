@@ -109,6 +109,9 @@ describe("building the Undertones Site's design", () => {
       "Page /rocking-humdingers-club/account",
       "Page /contact",
       "Page /press-kit",
+      "Page /search",
+      "Page /terms",
+      "Page /not-found",
       "Detail layout /news/{slug}",
       "Detail layout /tour-dates/reviews/{slug}",
       "Detail layout /rocking-humdingers-club/{slug}",
@@ -421,6 +424,26 @@ describe("building the Undertones Site's design", () => {
     expect(press).toContain("<h2>Press enquiries</h2>");
     expect(await loadPublishedPage(db, site.id, "/press-kit")).toMatchObject({ hideFromSearch: true });
     expect(await loadPublishedPage(db, site.id, "/contact")).toMatchObject({ hideFromSearch: false });
+  });
+
+  it("makes the Search, Terms of use and Page not found pages (#92)", async () => {
+    const { owner, site, storage } = await givenUndertones();
+    await buildUndertonesSite(db, owner, site.id, { storage });
+    const search = await visit(site, "/search");
+    expect(search).toContain('<h1 class="c-hero-banner__heading">Search</h1>');
+    expect(search).toMatch(/class="c-site-search__label bc-visually-hidden">Search the site<\/label>/);
+    expect(search).toContain('placeholder="Songs, shows, news…"');
+    expect(await loadPublishedPage(db, site.id, "/search")).toMatchObject({ hideFromSearch: true });
+
+    const terms = await visit(site, "/terms");
+    expect(terms).toContain('<h1 class="c-hero-banner__heading">Terms of use</h1>');
+    expect(terms).toContain("This page hasn&#x27;t been written yet.");
+
+    const notFound = await visit(site, "/not-found");
+    expect(notFound).toContain('<h1 class="c-hero-banner__heading">Page not found</h1>');
+    expect(notFound).toContain("Sorry — that page doesn&#x27;t exist, or it has moved.");
+    expect(notFound).toContain('<a href="/news">Latest news →</a>');
+    expect(await loadPublishedPage(db, site.id, "/not-found")).toMatchObject({ hideFromSearch: true });
   });
 
   it("makes the News page (#89): the newest posts in columns on its first page, the rest in rows, each post at its old address", async () => {

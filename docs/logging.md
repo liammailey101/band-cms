@@ -35,6 +35,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 |---|---|---|---|
 | `site.page.served` | info | `path`, `pageNumber` (above 1 for `<address>/page/N`), `durationMs`, Site tags | A Site Page was rendered |
 | `site.legal.served` | info | `document` (`privacy`, `cookies`, `accessibility`), `durationMs`, Site tags | A generated legal page was rendered (the Site has no Page of its own there) |
+| `site.not_found_page.served` | info | `path` (always /not-found), `durationMs`, Site tags | The Site's own Page not found was rendered for an address with nothing there (logged after `site.page.not_found`) |
 | `site.page.not_found` | info | `path`, `durationMs`, Site tags, and `reason: "page-number"` for a page number past every list's end | The Site exists but nothing is at the path: no Page, no page of a Page's lists, no live item under a Detail layout's URL pattern; or a page number past every list's end |
 | `site.detail.served` | info | `path`, `contentType` (`news`, `gig`, `release`, `photo-gallery`, `video-gallery`, `song`), `itemId`, `durationMs`, Site tags | A Content item was shown through the Site's Detail layout |
 | `site.preview.served` | info | `pageId`, `durationMs`, Site tags | A private preview link showed a Page's Draft |

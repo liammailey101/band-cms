@@ -9,7 +9,7 @@ import { platformDomain } from "../routing/platform-domain";
 import { findSignedInFan, FAN_COOKIE } from "../fans/fan-sign-in";
 import { CONSENT_COOKIE, parseConsent, type ConsentChoice } from "./consent";
 import { resolveSiteByHost } from "./resolve-site";
-import { resolveSitePath, type PathRedirect, type ResolvedPath } from "./resolve-path";
+import { NOT_FOUND_PATH, resolveSitePath, type PathRedirect, type ResolvedPath } from "./resolve-path";
 
 export { PREVIEW_PREFIX } from "./resolve-path";
 
@@ -21,9 +21,10 @@ export type RequestedPage = ResolvedPath & { siteId: string; artistId: string; d
  * published Page, a page of its lists, a Content item through its Detail
  * layout, or a Draft at `/_preview/<token>` (src/sites/resolve-path.ts),
  * with its Components' data loaded. A page number past every list's end is
- * not found.
+ * not found. `purpose` "not-found" asks for the Site's own Page not found,
+ * shown for another address (logged as such).
  */
-export const getRequestedPage = cache(async (pathSegments: string[] | undefined, search = ""): Promise<RequestedPage | PathRedirect | null> => {
+export const getRequestedPage = cache(async (pathSegments: string[] | undefined, search = "", purpose: "page" | "not-found" = "page"): Promise<RequestedPage | PathRedirect | null> => {
   const host = (await headers()).get("host") ?? "";
   const segments = pathSegments ?? [];
   const path = "/" + segments.join("/");
@@ -79,8 +80,15 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined,
       else if (served.kind === "detail") {
         log.info("site.detail.served", { path, contentType: served.contentType, itemId: served.itemId, durationMs: durationMs() });
       } else if (served.kind === "legal") log.info("site.legal.served", { document: served.document, durationMs: durationMs() });
+      else if (purpose === "not-found") log.info("site.not_found_page.served", { path, durationMs: durationMs() });
       else log.info("site.page.served", { path, pageNumber: resolved.pageNumber, durationMs: durationMs() });
       return { ...resolved, siteId: site.id, artistId: site.artistId, data, consent };
     });
   });
 });
+
+/** The Site's own Page not found, if it has a live one (app/site/[[...path]]/not-found.tsx shows it, and its title is the 404's). */
+export async function siteNotFoundPage() {
+  const requested = await getRequestedPage(NOT_FOUND_PATH.slice(1).split("/"), "", "not-found");
+  return requested && !("redirect" in requested) && !requested.isPreview ? requested : null;
+}
