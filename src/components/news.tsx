@@ -107,7 +107,7 @@ function PostByline({ block, publishedAt, author, showDate = true, showAuthor, d
  * boxes layout) it reads date, title, cover, summary, with a short date;
  * otherwise cover, title, date, summary.
  */
-function ListedPostItem({ post, block, headingLevel, showSummary, showCover, showAuthor, box = false, className }: {
+function ListedPostItem({ post, block, headingLevel, showSummary, showCover, showAuthor, box = false, bylineFirst = false, className }: {
   post: ListedPost;
   block: string;
   headingLevel: 2 | 3;
@@ -115,6 +115,8 @@ function ListedPostItem({ post, block, headingLevel, showSummary, showCover, sho
   showCover: boolean;
   showAuthor: boolean;
   box?: boolean;
+  /** Cover, date, title (rather than cover, title, date). */
+  bylineFirst?: boolean;
   className?: string;
 }) {
   const Heading = `h${headingLevel}` as const;
@@ -147,8 +149,9 @@ function ListedPostItem({ post, block, headingLevel, showSummary, showCover, sho
         ) : (
           <>
             {cover}
+            {bylineFirst ? byline : null}
             {title}
-            {byline}
+            {bylineFirst ? null : byline}
           </>
         )}
         {showSummary && post.summary ? <p className={`${block}__summary`}>{post.summary}</p> : null}
@@ -172,6 +175,7 @@ const newsListSchema = z.object({
   leaveOut: leaveOutTagsSchema,
   layout: z.enum(["list", "cards", "headlines"]),
   showAuthor: z.boolean().default(true),
+  bylineFirst: z.boolean().default(false),
   ...pagingSchema,
   ...listShowingSchema,
 });
@@ -179,7 +183,7 @@ type NewsListProps = z.infer<typeof newsListSchema>;
 type NewsListData = PagedData & { posts: ListedPost[]; basePath: string; total: number };
 
 /** The paged news list: the Artist's live News posts, newest first, a page at a time at stable addresses. */
-export function NewsList({ heading, layout, showAuthor, pageParam, anchor, emptyText, hideWhenEmpty, data, ...showing }: NewsListProps & { data: NewsListData }) {
+export function NewsList({ heading, layout, showAuthor, bylineFirst, pageParam, anchor, emptyText, hideWhenEmpty, data, ...showing }: NewsListProps & { data: NewsListData }) {
   const { posts, paging, basePath } = data;
   if (posts.length === 0 && hideWhenEmpty) return null;
   const parts = listPagingParts(showing, {
@@ -209,6 +213,7 @@ export function NewsList({ heading, layout, showAuthor, pageParam, anchor, empty
               showSummary={layout !== "headlines"}
               showCover={layout === "cards"}
               showAuthor={showAuthor}
+              bylineFirst={bylineFirst}
             />
           ))}
         </ul>
@@ -223,7 +228,7 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
   name: "Paged news list",
   description: "The Artist's News posts, newest first, a page at a time.",
   schema: newsListSchema,
-  defaults: { heading: "", pageSize: 10, tag: "", leaveOut: "", layout: "list", showAuthor: true, pageParam: "", anchor: "", ...LIST_SHOWING_DEFAULTS },
+  defaults: { heading: "", pageSize: 10, tag: "", leaveOut: "", layout: "list", showAuthor: true, bylineFirst: false, pageParam: "", anchor: "", ...LIST_SHOWING_DEFAULTS },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional, such as News." },
     { name: "pageSize", label: "Posts per page", kind: "number", hint: "From 1 to 50." },
@@ -231,6 +236,7 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
     leaveOutTagsField("posts"),
     { name: "layout", label: "Layout", kind: "select", options: [...LIST_LAYOUTS] },
     AUTHOR_FIELD,
+    { name: "bylineFirst", label: "Put each post's date and author above its title", kind: "checkbox" },
     ...pagingFields,
     ...listShowingFields("posts"),
   ],
@@ -609,9 +615,14 @@ export const newsPostHeaderComponent = defineComponent<NewsPostHeaderProps, Site
   render: NewsPostHeader,
 });
 
-const newsPostCoverSchema = z.object({ width: z.enum(["content", "wide", "full"]) });
+const newsPostCoverSchema = z.object({ width: z.enum(["content", "wide", "full", "beside"]) });
 type NewsPostCoverProps = z.infer<typeof newsPostCoverSchema>;
-const COVER_SIZES = { content: "(min-width: 70ch) 70ch, 100vw", wide: "(min-width: 1200px) 1200px, 100vw", full: "100vw" } as const;
+const COVER_SIZES = {
+  content: "(min-width: 70ch) 70ch, 100vw",
+  wide: "(min-width: 1200px) 1200px, 100vw",
+  full: "100vw",
+  beside: "(min-width: 40em) 50vw, 100vw",
+} as const;
 
 /** The post's cover image, described by its alt text from the media library. */
 export function NewsPostCover({ width, data }: NewsPostCoverProps & { data: ResolvedMedia | null }) {
@@ -648,6 +659,7 @@ export const newsPostCoverComponent = defineComponent<NewsPostCoverProps, Resolv
         { value: "content", label: "Text width" },
         { value: "wide", label: "Wide" },
         { value: "full", label: "Full width of the window" },
+        { value: "beside", label: "Beside the text, on the right (half the width, from tablets up)" },
       ],
     },
   ],
@@ -659,7 +671,7 @@ export const newsPostCoverComponent = defineComponent<NewsPostCoverProps, Resolv
   },
   classNames: [
     { selector: ".c-news-post-cover", description: "The figure holding the cover image" },
-    { selector: ".c-news-post-cover--content, .c-news-post-cover--wide, .c-news-post-cover--full", description: "Its width setting" },
+    { selector: ".c-news-post-cover--content, .c-news-post-cover--wide, .c-news-post-cover--full, .c-news-post-cover--beside", description: "Its width setting" },
     { selector: ".c-news-post-cover img", description: "The image itself" },
   ],
   css: `.c-news-post-cover {
@@ -681,6 +693,15 @@ export const newsPostCoverComponent = defineComponent<NewsPostCoverProps, Resolv
 }
 .c-news-post-cover--full img {
   border-radius: 0;
+}
+/* Beside: floated right in the content column, so the post's text runs down its left. */
+@media (min-width: 40em) {
+  .c-news-post-cover--beside {
+    float: right;
+    width: calc(min(100%, var(--bc-content-width)) / 2);
+    margin: 0 max(var(--bc-space-3), calc((100% - var(--bc-content-width)) / 2 + var(--bc-space-3))) var(--bc-space-3) var(--bc-space-3);
+    padding: 0;
+  }
 }`,
   render: NewsPostCover,
 });
@@ -728,6 +749,12 @@ export const newsPostBodyComponent = defineComponent<NewsPostBodyProps, SiteNews
 }
 .c-news-post-body__summary {
   font-weight: 700;
+}
+/* Ends below a cover set beside the text. */
+.c-news-post-body::after {
+  content: "";
+  display: block;
+  clear: both;
 }`,
   render: NewsPostBody,
 });

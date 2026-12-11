@@ -295,7 +295,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-news-post-header__author` | News post title: its author (By and the name) |
 | `.c-news-post-header__tags` | News post title: its list of tags |
 | `.c-news-post-cover` | News post cover image (Detail layout): the figure holding it |
-| `.c-news-post-cover--content, .c-news-post-cover--wide, .c-news-post-cover--full` | News post cover image: its width setting |
+| `.c-news-post-cover--content, .c-news-post-cover--wide, .c-news-post-cover--full, .c-news-post-cover--beside` | News post cover image: its width setting |
 | `.c-news-post-cover img` | News post cover image: the image itself |
 | `.c-news-post-body` | News post text (Detail layout): the post's text |
 | `.c-news-post-body__summary` | News post text: its summary, when shown first |
