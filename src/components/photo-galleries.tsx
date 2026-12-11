@@ -174,7 +174,7 @@ export const photoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
     { selector: ".c-photo-gallery__close", description: "Photo gallery: the Close button of the larger view" },
   ],
   css: `.c-photo-gallery {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin: var(--bc-space-4) auto;
   padding-inline: var(--bc-space-3);
 }
@@ -314,7 +314,7 @@ export const photoGalleryHeaderComponent = defineComponent<HeaderProps, SitePhot
     { selector: ".c-photo-gallery-header__meta", description: "Photo gallery title and date: its date and photo count" },
   ],
   css: `.c-photo-gallery-header {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin: var(--bc-space-4) auto var(--bc-space-3);
   padding-inline: var(--bc-space-3);
 }
@@ -419,7 +419,7 @@ export const photoGalleryListComponent = defineComponent<ListProps, ListData>({
     { selector: ".c-photo-gallery-list__empty", description: "Photo gallery list: shown when there are no galleries" },
   ],
   css: `.c-photo-gallery-list {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin: var(--bc-space-4) auto;
   padding-inline: var(--bc-space-3);
 }

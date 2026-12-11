@@ -77,12 +77,13 @@ export const sectionComponent = defineComponent<SectionProps>({
 .c-section--primary {
   background: var(--bc-color-primary);
   color: var(--bc-color-on-primary);
+  --bc-heading-ink: currentColor;
 }
 .c-section--primary a {
   color: inherit;
 }
 .c-section__inner {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin-inline: auto;
 }
 .c-section--content .c-section__inner {
@@ -158,7 +159,7 @@ export const columnsComponent = defineComponent<ColumnsProps>({
   css: `.c-columns {
   display: grid;
   gap: var(--bc-space-3);
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin: var(--bc-space-3) auto;
 }
 .c-columns__column {
@@ -247,7 +248,7 @@ export const dividerComponent = defineComponent<DividerProps>({
     { selector: ".c-divider--content, .c-divider--wide, .c-divider--full", description: "Divider: its width" },
   ],
   css: `.c-divider {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin: var(--bc-space-4) auto;
   border: 0;
   border-block-start: 1px solid currentColor;

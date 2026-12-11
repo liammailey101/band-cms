@@ -22,7 +22,7 @@ const heroSchema = z.object({
   text: z.string().trim().max(500),
   buttonLabel: z.string().trim().max(60),
   buttonLink: optionalLink,
-  height: z.enum(["medium", "tall"]),
+  height: z.enum(["short", "medium", "tall"]),
 });
 type HeroProps = z.infer<typeof heroSchema>;
 
@@ -89,6 +89,7 @@ export const heroBannerComponent = defineComponent<HeroProps>({
       label: "Height",
       kind: "select",
       options: [
+        { value: "short", label: "Short: a strip across the top of a Page" },
         { value: "medium", label: "Medium" },
         { value: "tall", label: "Tall" },
       ],
@@ -96,7 +97,7 @@ export const heroBannerComponent = defineComponent<HeroProps>({
   ],
   classNames: [
     { selector: ".c-hero-banner", description: "Hero banner: the whole banner" },
-    { selector: ".c-hero-banner--medium, .c-hero-banner--tall", description: "Hero banner: its height" },
+    { selector: ".c-hero-banner--short, .c-hero-banner--medium, .c-hero-banner--tall", description: "Hero banner: its height" },
     { selector: ".c-hero-banner__image", description: "Hero banner: the picture" },
     { selector: ".c-hero-banner__panel", description: "Hero banner: the box holding the heading, text and button" },
     { selector: ".c-hero-banner__heading", description: "Hero banner: its heading" },
@@ -109,6 +110,9 @@ export const heroBannerComponent = defineComponent<HeroProps>({
   align-items: end;
   min-height: 50vh;
   overflow: hidden;
+}
+.c-hero-banner--short {
+  min-height: 12rem;
 }
 .c-hero-banner--tall {
   min-height: 80vh;
@@ -192,7 +196,7 @@ export const buttonComponent = defineComponent<ButtonProps>({
     { selector: ".c-button__link--primary, .c-button__link--secondary", description: "Button: filled or outline" },
   ],
   css: `.c-button {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin: var(--bc-space-3) auto;
   padding-inline: var(--bc-space-3);
 }

@@ -43,11 +43,16 @@ const BUTTON_STYLES = [
   { value: "solid", label: "Solid (main colour fill)" },
   { value: "outline", label: "Outline (main colour border and text)" },
 ];
+const HEADING_CASES = [
+  { value: "as-typed", label: "As typed" },
+  { value: "uppercase", label: "All capitals" },
+];
 
 const COLOURS: { name: TokenName; label: string; hint: string }[] = [
   { name: "background", label: "Page background", hint: "Behind everything." },
   { name: "surface", label: "Panel background", hint: "Cards and boxed areas." },
   { name: "text", label: "Text", hint: "Must be readable on both backgrounds." },
+  { name: "headingText", label: "Headings", hint: "Often the same as Text, or a little brighter. Must be readable on both backgrounds." },
   { name: "mutedText", label: "Quiet text", hint: "Dates and captions. Must be readable on both backgrounds." },
   { name: "primary", label: "Main colour", hint: "Buttons and highlights." },
   { name: "onPrimary", label: "Text on main colour", hint: "Button labels." },
@@ -113,11 +118,19 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
           <div className="grid gap-4 sm:grid-cols-2">
             <SelectField id="theme-headingFont" name="headingFont" label="Headings" options={FONT_OPTIONS} defaultValue={values.headingFont} error={errorOn("headingFont")} />
             <SelectField id="theme-bodyFont" name="bodyFont" label="Body text" options={FONT_OPTIONS} defaultValue={values.bodyFont} error={errorOn("bodyFont")} />
+            <SelectField
+              id="theme-headingCase"
+              name="headingCase"
+              label="Heading letters"
+              options={HEADING_CASES}
+              defaultValue={values.headingCase}
+              error={errorOn("headingCase")}
+            />
           </div>
         </SectionCard>
 
         <SectionCard title="Spacing and shape">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field
               id="theme-spacing"
               label="Spacing step (px)"
@@ -149,6 +162,18 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
               options={BUTTON_STYLES}
               defaultValue={values.buttonStyle}
               error={errorOn("buttonStyle")}
+            />
+            <Field
+              id="theme-contentWidth"
+              label="Content width (px)"
+              name="contentWidth"
+              type="number"
+              min={640}
+              max={1600}
+              required
+              defaultValue={values.contentWidth}
+              hint="640 to 1600. The widest the Site's content grows."
+              error={errorOn("contentWidth")}
             />
           </div>
         </SectionCard>

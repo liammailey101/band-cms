@@ -67,7 +67,7 @@ export const imageComponent = defineComponent<ImageProps>({
   padding-inline: var(--bc-space-3);
 }
 .c-image--wide {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
 }
 .c-image--full {
   max-width: none;

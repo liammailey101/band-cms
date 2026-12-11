@@ -6,7 +6,7 @@ import { parseEmbed } from "./embeds";
 import { Embed, Button, HeroBanner } from "./media-blocks";
 import type { MediaLookup } from "./media";
 import { PageView } from "./page-view";
-import { AnnouncementBar, Footer, Header, SocialIconList } from "./site-chrome";
+import { AnnouncementBar, announcementBarComponent, Footer, Header, headerComponent, SocialIconList } from "./site-chrome";
 import { linkTarget, parseLinkLines } from "./site-links";
 
 const text = (t: string) => ({ type: "rich-text", props: { blocks: [{ type: "paragraph", text: t }] } });
@@ -109,10 +109,11 @@ describe("links Designers type", () => {
 
 describe("Site chrome", () => {
   const data = { name: "The Undertones", logo: null, basePath: "/tour" };
+  const later = { shopNewTab: false, searchLink: "", phoneMenu: "list" } as const;
 
   it("shows the header's navigation with the current Page marked and the shop link-out last", () => {
     const html = renderToStaticMarkup(
-      <Header navigation={"Home | /\nTour | /tour"} shopLabel="Shop" shopLink="https://shop.example.com" showLogo showName data={data} />,
+      <Header navigation={"Home | /\nTour | /tour"} shopLabel="Shop" shopLink="https://shop.example.com" showLogo showName {...later} data={data} />,
     );
     expect(html).toContain('<a href="/" class="c-header__brand"><span class="c-header__name">The Undertones</span></a>');
     expect(html).toContain('<nav class="c-header__nav" aria-label="Main">');
@@ -123,9 +124,37 @@ describe("Site chrome", () => {
     expect(html).not.toContain("c-header__toggle");
   });
 
+  it("can open the shop in a new tab (saying so), end with a search link, and cover phones with a full-screen menu", () => {
+    const html = renderToStaticMarkup(
+      <Header
+        navigation="Tour | /tour"
+        shopLabel="Shop"
+        shopLink="https://shop.example.com"
+        shopNewTab
+        searchLink="/search"
+        phoneMenu="full-screen"
+        showLogo
+        showName
+        data={{ ...data, basePath: "/search" }}
+      />,
+    );
+    expect(html).toContain('<nav class="c-header__nav c-header__nav--full-screen" aria-label="Main">');
+    expect(html).toContain(
+      '<a href="https://shop.example.com/" class="c-header__link" target="_blank" rel="noopener">Shop<span class="bc-visually-hidden"> (opens in a new tab)</span></a>',
+    );
+    expect(html).toMatch(
+      /<li class="c-header__item c-header__item--search"><a href="\/search" class="c-header__link c-header__link--search" aria-current="page"><svg class="c-header__search-icon"[^>]*aria-hidden="true"[\s\S]*<span class="c-header__search-label">Search<\/span><\/a><\/li><\/ul>/,
+    );
+  });
+
+  it("reads header and announcement bar settings saved before their newer options", () => {
+    expect(headerComponent.schema.parse({ navigation: "", shopLabel: "", shopLink: "", showLogo: true, showName: true })).toMatchObject(later);
+    expect(announcementBarComponent.schema.parse({ message: "Hi", linkLabel: "", link: "" })).toMatchObject({ dismissable: false });
+  });
+
   it("names a logo-only header link for screen readers", () => {
     const logo = { id: "x", kind: "image", src: "/m/logo.webp", srcSet: "", alt: "Logo", title: "Logo", width: 10, height: 10 } as never;
-    const html = renderToStaticMarkup(<Header navigation="" shopLabel="" shopLink="" showLogo showName={false} data={{ ...data, logo }} />);
+    const html = renderToStaticMarkup(<Header navigation="" shopLabel="" shopLink="" showLogo showName={false} {...later} data={{ ...data, logo }} />);
     expect(html).toContain('alt="The Undertones home"');
     expect(html).not.toContain("c-header__name");
     expect(html).not.toContain("<nav");
@@ -140,10 +169,18 @@ describe("Site chrome", () => {
   });
 
   it("hides an empty announcement bar", () => {
-    expect(renderToStaticMarkup(<AnnouncementBar message="" linkLabel="" link="" />)).toBe("");
-    expect(renderToStaticMarkup(<AnnouncementBar message="Tour dates added" linkLabel="" link="/tour" />)).toContain(
-      '<a href="/tour" class="c-announcement-bar__link">Find out more</a>',
-    );
+    expect(renderToStaticMarkup(<AnnouncementBar message="" linkLabel="" link="" dismissable={false} />)).toBe("");
+    const html = renderToStaticMarkup(<AnnouncementBar message="Tour dates added" linkLabel="" link="/tour" dismissable={false} />);
+    expect(html).toContain('<a href="/tour" class="c-announcement-bar__link">Find out more</a>');
+    expect(html).not.toContain("<script");
+  });
+
+  it("keeps a closed announcement hidden before paint, until its message changes, never letting the message end the script", () => {
+    const html = renderToStaticMarkup(<AnnouncementBar message="New album </script><b>out" linkLabel="" link="/news" dismissable />);
+    const script = /<script>([\s\S]*)<\/script>/.exec(html)![1];
+    expect(script).not.toContain("</script");
+    expect(script).toContain('localStorage.getItem("bc-announcement-dismissed")===');
+    expect(script).toContain("\\u003c/script>\\u003cb>out|/news");
   });
 
   it("names each social icon for screen readers, with a plain icon for sites it doesn't know", () => {

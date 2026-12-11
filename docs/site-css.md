@@ -25,11 +25,15 @@ Component CSS and custom CSS read the Theme only through these custom properties
 |---|---|
 | `--bc-color-background`, `--bc-color-surface` | Page and panel backgrounds |
 | `--bc-color-text`, `--bc-color-muted-text` | Text and quiet text |
+| `--bc-color-heading` | The heading colour (the text colour in Themes saved before it existed) |
+| `--bc-heading-ink` | What headings are coloured with: set only when the heading colour differs from the text. A box in another colour sets it to `currentColor` so its headings match its text |
 | `--bc-color-primary`, `--bc-color-on-primary` | Main colour and text on it |
 | `--bc-color-link` | Links and focus outlines |
 | `--bc-font-heading`, `--bc-font-body` | Font stacks |
 | `--bc-space-1` … `--bc-space-6` | Spacing: 1, 2, 3, 4, 6 and 8 times the spacing step |
 | `--bc-radius` | Corner radius |
+| `--bc-heading-case` | `uppercase` or `none`: headings in capitals or as typed |
+| `--bc-content-width` | The widest the content column grows (1200px unless the Theme says otherwise) |
 | `--bc-button-background`, `--bc-button-text`, `--bc-button-border` | Set by the button style (solid or outline) |
 
 Saving a Theme is refused when a text colour falls below WCAG AA contrast (4.5:1) against its background (ADR 0006): text on both backgrounds, quiet text, links, text on the main colour, and the main colour itself for outline buttons.
@@ -71,10 +75,16 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-header__links` | Header: the list of links |
 | `.c-header__item` | Header: one link's list item |
 | `.c-header__item--shop` | Header: the shop link's list item |
+| `.c-header__item--search` | Header: the search link's list item |
+| `.c-header__link--search` | Header: the search link |
+| `.c-header__search-icon` | Header: the search link's magnifying glass |
+| `.c-header__search-label` | Header: the search link's word Search (read out only, on wide screens) |
+| `.c-header__nav--full-screen` | Header: the navigation when phones get a full-screen menu (its Menu button has [aria-expanded="true"] while open) |
 | `.c-header__link` | Header: one link ([aria-current] marks the Page shown) |
 | `.c-announcement-bar` | Announcement bar: the whole bar |
 | `.c-announcement-bar__message` | Announcement bar: the message |
 | `.c-announcement-bar__link` | Announcement bar: its link |
+| `.c-announcement-bar__close` | Announcement bar: its Close button, when visitors can close it |
 | `.c-footer` | Footer: the whole footer |
 | `.c-footer__inner` | Footer: its contents |
 | `.c-footer__nav` | Footer: its links |
@@ -83,7 +93,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-footer__text` | Footer: the small print |
 | `.c-page-content` | Page content: each Page's own Components (the main landmark) |
 | `.c-hero-banner` | Hero banner: the whole banner |
-| `.c-hero-banner--medium, .c-hero-banner--tall` | Hero banner: its height |
+| `.c-hero-banner--short, .c-hero-banner--medium, .c-hero-banner--tall` | Hero banner: its height |
 | `.c-hero-banner__image` | Hero banner: the picture |
 | `.c-hero-banner__panel` | Hero banner: the box holding the heading, text and button |
 | `.c-hero-banner__heading` | Hero banner: its heading |

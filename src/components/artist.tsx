@@ -189,7 +189,7 @@ export const artistHeroComponent = defineComponent<HeroProps, HeroData>({
   object-fit: cover;
 }
 .c-artist-hero__text {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin: var(--bc-space-3) auto 0;
   padding-inline: var(--bc-space-3);
 }
@@ -270,7 +270,7 @@ export const lineupGridComponent = defineComponent<LineupProps, ShownMember[]>({
     { selector: ".c-lineup-grid__bio", description: "Line-up: a member's bio" },
   ],
   css: `.c-lineup-grid {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin: var(--bc-space-4) auto;
   padding-inline: var(--bc-space-3);
 }
@@ -441,7 +441,7 @@ export const artistLinksComponent = defineComponent<LinksProps, LinksData>({
     { selector: ".c-artist-links__link", description: "Artist links: one link" },
   ],
   css: `.c-artist-links {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin: var(--bc-space-3) auto;
   padding-inline: var(--bc-space-3);
 }
@@ -504,7 +504,7 @@ export const pressPhotosComponent = defineComponent<PressPhotosProps, ResolvedMe
     { selector: ".c-press-photos__download", description: "Press photos: a download link" },
   ],
   css: `.c-press-photos {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin: var(--bc-space-4) auto;
   padding-inline: var(--bc-space-3);
 }

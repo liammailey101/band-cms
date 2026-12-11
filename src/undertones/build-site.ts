@@ -1,0 +1,160 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { and, eq } from "drizzle-orm";
+import type { Actor } from "../admin/permissions";
+import { editableArtistProfile, saveArtistProfile } from "../content/artist-profile";
+import type { Db } from "../db/client";
+import { media } from "../db/schema";
+import { updateMedia, uploadMedia } from "../media/media";
+import type { MediaStorage } from "../media/storage";
+import { log } from "../observability/log";
+import {
+  addComponent,
+  editablePage,
+  moveComponent,
+  openSiteFrame,
+  placedComponents,
+  publishPage,
+  removeComponent,
+  siteForDesign,
+  updateComponent,
+} from "../page-builder/page-builder";
+import { componentRegistry } from "../components/registry";
+import { textFromBlocks } from "../components/rich-text-format";
+import { settingsToForm } from "../components/settings";
+import { PAGE_CONTENT_TYPE } from "../components/page-tree";
+import { publishTheme, saveCustomCss, saveTheme, themeForDesign } from "../themes/themes";
+import { tokensToForm } from "../themes/tokens";
+import { UNDERTONES_CSS, UNDERTONES_FRAME, UNDERTONES_TOKENS } from "./site-design";
+
+/**
+ * Builds the Undertones Site's design (issue #85) into a Band CMS Site:
+ * its images in the media library, the logo on the Artist profile, the
+ * Theme and the Site frame. Everything goes through the admin's own
+ * services, with their checks. Safe to run again: what already matches is
+ * left alone, so a second run changes nothing. It defines the design: a run
+ * puts back the Theme and Site frame it builds (keeping only the
+ * announcement Editors write), and stops if the frame has unpublished changes.
+ */
+
+export const ASSETS_DIR = path.join(process.cwd(), "src/undertones/assets");
+
+/** The old site's images, by file name, with what the media library says about them. */
+export const UNDERTONES_IMAGES = {
+  logo: { file: "logo.png", title: "The Undertones logo", altText: "The Undertones", decorative: false },
+  banner: { file: "banner.jpg", title: "Page banner", altText: "", decorative: true },
+  homeHero: { file: "home-hero.jpg", title: "Home page hero", altText: "", decorative: true },
+} as const;
+type ImageName = keyof typeof UNDERTONES_IMAGES;
+
+export type BuildOptions = { storage?: MediaStorage; assetsDir?: string };
+export type BuildReport = { images: Record<ImageName, string>; changed: string[] };
+
+export async function buildUndertonesSite(db: Db, actor: Actor, siteId: string, options: BuildOptions = {}): Promise<BuildReport> {
+  const site = await siteForDesign(db, actor, siteId);
+  const changed: string[] = [];
+  const images = {} as Record<ImageName, string>;
+  for (const name of Object.keys(UNDERTONES_IMAGES) as ImageName[]) {
+    const { id, added } = await ensureImage(db, actor, site.artistId, name, options);
+    images[name] = id;
+    if (added) changed.push(`image ${UNDERTONES_IMAGES[name].file}`);
+  }
+  if (await ensureLogo(db, actor, site.artistId, images.logo)) changed.push("profile logo");
+  if (await ensureTheme(db, actor, siteId)) changed.push("Theme");
+  if (await ensureFrame(db, actor, siteId)) changed.push("Site frame");
+  log.info("undertones.site_built", { artistId: site.artistId, siteId, changed: changed.length });
+  return { images, changed };
+}
+
+/** The image in the Artist's media library, found by its title, else uploaded and described. */
+async function ensureImage(db: Db, actor: Actor, artistId: string, name: ImageName, options: BuildOptions) {
+  const image = UNDERTONES_IMAGES[name];
+  const [found] = await db
+    .select({ id: media.id })
+    .from(media)
+    .where(and(eq(media.artistId, artistId), eq(media.title, image.title)));
+  if (found) return { id: found.id, added: false };
+  const bytes = await readFile(path.join(options.assetsDir ?? ASSETS_DIR, image.file));
+  const item = await uploadMedia(db, actor, artistId, new File([bytes], image.file), { storage: options.storage });
+  await updateMedia(db, actor, artistId, item.id, { title: image.title, altText: image.altText, decorative: image.decorative });
+  return { id: item.id, added: true };
+}
+
+async function ensureLogo(db: Db, actor: Actor, artistId: string, logo: string) {
+  const profile = await editableArtistProfile(db, actor, artistId);
+  if (profile.logo) return false;
+  await saveArtistProfile(db, actor, artistId, {
+    shortBio: profile.shortBio,
+    longBio: textFromBlocks(profile.longBio),
+    genre: profile.genre,
+    logo,
+    heroImages: profile.heroImages,
+    socialLinks: profile.socialLinks.map((l) => l.url).join("\n"),
+    supporterLinks: profile.supporterLinks.map((l) => `${l.label} | ${l.url}`).join("\n"),
+    pressPhotos: profile.pressPhotos,
+    techRider: profile.techRider ?? "",
+    bookingName: profile.booking.name,
+    bookingEmail: profile.booking.email,
+    bookingPhone: profile.booking.phone,
+  });
+  return true;
+}
+
+async function ensureTheme(db: Db, actor: Actor, siteId: string) {
+  const tokens = await saveTheme(db, actor, siteId, formOf(tokensToForm(UNDERTONES_TOKENS)));
+  const css = await saveCustomCss(db, actor, siteId, formOf({ customCss: UNDERTONES_CSS }));
+  const theme = await themeForDesign(db, actor, siteId);
+  if (!theme.hasUnpublished) return tokens !== null || css !== null;
+  await publishTheme(db, actor, siteId, String(theme.versions[0].number));
+  return true;
+}
+
+type FrameComponent = { type: string; props: Record<string, unknown> };
+
+/** The announcement is the Editors' to write: a run keeps what the bar says now. */
+const EDITORS_ANNOUNCEMENT = ["message", "linkLabel", "link"] as const;
+
+/** The Site frame's Components, in order, with their settings (as saving them makes them: defaults filled in, text trimmed). */
+function wantedFrame(current: FrameComponent[]): FrameComponent[] {
+  const bar = current.find((c) => c.type === "announcement-bar");
+  return UNDERTONES_FRAME.map(({ type, props }) => {
+    if (type === PAGE_CONTENT_TYPE) return { type, props };
+    const kept = type === "announcement-bar" && bar ? Object.fromEntries(EDITORS_ANNOUNCEMENT.map((k) => [k, bar.props[k]])) : {};
+    return { type, props: componentRegistry.get(type)!.schema.parse({ ...props, ...kept }) as Record<string, unknown> };
+  });
+}
+
+async function ensureFrame(db: Db, actor: Actor, siteId: string) {
+  const { id: pageId } = await openSiteFrame(db, actor, siteId);
+  const current = await editablePage(db, actor, pageId);
+  // Publishing below would put someone's unfinished changes live with ours.
+  if (current.hasDraft && current.isPublished) throw new Error("The Site frame has unpublished changes: publish or discard them in the admin, then run this again.");
+  const placed = placedComponents(current.draft);
+  const wanted = wantedFrame(placed);
+  // Stored settings keep no key order, so compare them as values.
+  const same = placed.length === wanted.length && placed.every((c, i) => c.type === wanted[i].type && isDeepStrictEqual(c.props, wanted[i].props));
+  if (same && current.isPublished && !current.hasDraft) return false;
+  if (!same) {
+    for (const c of current.draft.components) if (c.type !== PAGE_CONTENT_TYPE && !c.parent) await removeComponent(db, actor, pageId, c.id);
+    for (const [position, { type, props }] of wanted.entries()) {
+      const draft = (await editablePage(db, actor, pageId)).draft;
+      let id = draft.components.find((c) => c.type === PAGE_CONTENT_TYPE)!.id;
+      if (type !== PAGE_CONTENT_TYPE) {
+        const before = new Set(draft.components.map((c) => c.id));
+        await addComponent(db, actor, pageId, type);
+        id = (await editablePage(db, actor, pageId)).draft.components.find((c) => !before.has(c.id))!.id;
+        await updateComponent(db, actor, pageId, id, formOf(settingsToForm(componentRegistry.get(type)!, props)));
+      }
+      await moveComponent(db, actor, pageId, id, position);
+    }
+  }
+  await publishPage(db, actor, pageId);
+  return true;
+}
+
+function formOf(values: Record<string, string>) {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(values)) form.set(name, value);
+  return form;
+}

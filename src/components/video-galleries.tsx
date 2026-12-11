@@ -162,7 +162,7 @@ export const videoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
     ...playerConsentClassNames("c-video-gallery", "Video gallery"),
   ],
   css: `.c-video-gallery {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin: var(--bc-space-4) auto;
   padding-inline: var(--bc-space-3);
 }
@@ -244,7 +244,7 @@ export const videoGalleryHeaderComponent = defineComponent<HeaderProps, SiteVide
     { selector: ".c-video-gallery-header__description", description: "Video gallery title and date: the gallery's description" },
   ],
   css: `.c-video-gallery-header {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin: var(--bc-space-4) auto var(--bc-space-3);
   padding-inline: var(--bc-space-3);
 }
@@ -358,7 +358,7 @@ export const videoGalleryListComponent = defineComponent<ListProps, ListData>({
     { selector: ".c-video-gallery-list__empty", description: "Video gallery list: shown when there are no galleries" },
   ],
   css: `.c-video-gallery-list {
-  max-width: 1200px;
+  max-width: var(--bc-content-width);
   margin: var(--bc-space-4) auto;
   padding-inline: var(--bc-space-3);
 }

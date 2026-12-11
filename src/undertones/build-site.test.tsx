@@ -1,0 +1,97 @@
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { useTestDb } from "../../tests/db";
+import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { createSite } from "../admin/artists";
+import type { ComponentContext } from "../components/definition";
+import { loadPageData } from "../components/page-data";
+import { PageView } from "../components/page-view";
+import { liveArtistProfile } from "../content/artist-profile";
+import { diskStorage } from "../media/storage";
+import { createPage, editablePage, openSiteFrame, publishPage, updateComponent } from "../page-builder/page-builder";
+import { resolveSitePath } from "../sites/resolve-path";
+import { checkCustomCss } from "../themes/custom-css";
+import { loadSiteTheme, themeForDesign } from "../themes/themes";
+import { parseTokens } from "../themes/tokens";
+import { buildUndertonesSite } from "./build-site";
+import { UNDERTONES_CSS, UNDERTONES_TOKENS } from "./site-design";
+
+const db = useTestDb({ beforeEach, afterAll });
+const now = new Date("2026-12-10T12:00:00Z");
+
+async function givenUndertones() {
+  const workspace = await givenWorkspace(db);
+  const owner = await givenStaff(db, { workspaceId: workspace.id, email: "owner@x.test", isOwner: true });
+  const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
+  const site = { ...(await createSite(db, workspace.id, artist.id, { name: "The Undertones", subdomain: "undertones" })), artistId: artist.id };
+  const storage = diskStorage(await mkdtemp(path.join(tmpdir(), "bandcms-undertones-")));
+  return { owner, artist, site, storage };
+}
+
+async function visit(site: { id: string; artistId: string }, address: string) {
+  const resolved = await resolveSitePath(db, site, address.split("/").filter(Boolean), now);
+  if ("refused" in resolved) throw new Error(`No page at ${address}`);
+  const { basePath, pageNumber, detail, detailPatterns } = resolved;
+  const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(), basePath, pageNumber, detail, detailPatterns };
+  return renderToStaticMarkup(<PageView page={resolved.page} data={await loadPageData(resolved.page, context)} />);
+}
+
+describe("building the Undertones Site's design", () => {
+  it("uses a Theme that passes the Theme's own checks and customer CSS that passes the CSS check", () => {
+    expect(parseTokens(UNDERTONES_TOKENS)).toEqual({ ok: true, tokens: UNDERTONES_TOKENS });
+    expect(checkCustomCss(UNDERTONES_CSS)).toMatchObject({ ok: true });
+  });
+
+  it("publishes the Theme, logo and Site frame, and changes nothing when run again", async () => {
+    const { owner, artist, site, storage } = await givenUndertones();
+    const first = await buildUndertonesSite(db, owner, site.id, { storage });
+    expect(first.changed).toEqual(["image logo.png", "image banner.jpg", "image home-hero.jpg", "profile logo", "Theme", "Site frame"]);
+
+    expect(await loadSiteTheme(db, site.id)).toEqual({ tokens: UNDERTONES_TOKENS, customCss: UNDERTONES_CSS });
+    expect((await liveArtistProfile(db, artist.id))?.logo).toBe(first.images.logo);
+
+    const page = await createPage(db, owner, site.id, { title: "News", slug: "news" });
+    await publishPage(db, owner, page.id);
+    const html = await visit(site, "/news");
+    expect(html).toContain('alt="The Undertones home"');
+    expect(html).toContain('<nav class="c-header__nav c-header__nav--full-screen" aria-label="Main">');
+    expect(html).toContain('<a href="/news" class="c-header__link" aria-current="page">News</a>');
+    expect(html).toContain('href="https://the-undertones.tmstor.es/" class="c-header__link" target="_blank" rel="noopener">Shop');
+    expect(html).toContain('class="c-header__link c-header__link--search"');
+    expect(html).toContain('<p class="c-footer__text">© 2026 Do The Fast Ltd</p>');
+    expect(html).toContain('<a href="/privacy" class="c-footer__link">Privacy &amp; cookies</a>');
+    // No announcement until an Editor writes one.
+    expect(html).not.toContain("c-announcement-bar");
+
+    const versions = (await themeForDesign(db, owner, site.id)).versions.length;
+    const again = await buildUndertonesSite(db, owner, site.id, { storage });
+    expect(again).toEqual({ images: first.images, changed: [] });
+    expect((await themeForDesign(db, owner, site.id)).versions.length).toBe(versions);
+    expect(await visit(site, "/news")).toBe(html);
+  });
+
+  it("keeps the announcement an Editor wrote when run again, and stops while the frame has unpublished changes", async () => {
+    const { owner, site, storage } = await givenUndertones();
+    await buildUndertonesSite(db, owner, site.id, { storage });
+    const { id: frame } = await openSiteFrame(db, owner, site.id);
+    const bar = (await editablePage(db, owner, frame)).draft.components.find((c) => c.type === "announcement-bar")!;
+    await updateComponent(db, owner, frame, bar.id, form({ message: "New album out now", linkLabel: "Read more →", link: "/news", dismissable: "on" }));
+    // Never puts someone's unfinished frame changes live.
+    await expect(buildUndertonesSite(db, owner, site.id, { storage })).rejects.toThrow(/unpublished changes/);
+    await publishPage(db, owner, frame);
+
+    expect((await buildUndertonesSite(db, owner, site.id, { storage })).changed).toEqual([]);
+    const page = await createPage(db, owner, site.id, { title: "News", slug: "news" });
+    await publishPage(db, owner, page.id);
+    expect(await visit(site, "/news")).toContain("New album out now");
+  });
+});
+
+function form(values: Record<string, string>) {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(values)) f.set(k, v);
+  return f;
+}
