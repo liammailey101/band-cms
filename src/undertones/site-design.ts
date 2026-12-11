@@ -292,22 +292,25 @@ function videos(images: { banner: string }): PageSpec {
 
 /** Where the club's Pages are, and where Fans join or sign in (by an emailed link: the old club's passwords are gone). */
 const CLUB = "/rocking-humdingers-club";
+const CLUB_NAME = "Rocking Humdingers Club";
 const CLUB_JOIN = `${CLUB}/join`;
 const CLUB_ACCOUNT = `${CLUB}/account`;
 
 /**
  * The Rocking Humdingers Club (#92): join and log-in links (Your membership
  * once signed in), then the club's own articles, 10 a page in place at
- * ?page=N#articles. The club's words go in a Rich text Component above the
- * links once Editors copy them across (the old site kept them in its database).
+ * ?page=N#articles. The club's own words go in the Rich text Component above
+ * the links, empty (and so not shown) until Editors copy them across: the old
+ * site kept them in its database.
  */
 function club(images: { banner: string }): PageSpec {
   return {
     path: CLUB,
-    title: "Rocking Humdingers Club",
+    title: CLUB_NAME,
     components: [
-      banner(images.banner, "Rocking Humdingers Club"),
+      banner(images.banner, CLUB_NAME),
       BREADCRUMBS,
+      { type: "rich-text", props: { blocks: [] } },
       {
         type: "call-to-action",
         props: {
@@ -350,7 +353,7 @@ function clubJoin(images: { banner: string }): PageSpec {
     path: CLUB_JOIN,
     title: "Join the club",
     components: [
-      banner(images.banner, "Rocking Humdingers Club"),
+      banner(images.banner, CLUB_NAME),
       BREADCRUMBS,
       {
         type: "fan-club",
@@ -364,13 +367,13 @@ function clubJoin(images: { banner: string }): PageSpec {
   };
 }
 
-/** A member's own page: their membership card, presale codes, inviting a friend, and signing out. */
+/** A Fan's own page: their membership card, presale codes, inviting a friend, and signing out. */
 function clubAccount(images: { banner: string }): PageSpec {
   return {
     path: CLUB_ACCOUNT,
     title: "Your membership",
     components: [
-      banner(images.banner, "Rocking Humdingers Club"),
+      banner(images.banner, CLUB_NAME),
       BREADCRUMBS,
       { type: "membership-card", props: { heading: "Your membership card", signInPage: CLUB_JOIN } },
       { type: "presale-codes", props: { heading: "Presale codes", signInPage: CLUB_JOIN } },
@@ -448,7 +451,7 @@ export function undertonesLayouts(images: { banner: string }): LayoutSpec[] {
   return [
     { contentType: "news", pattern: "/news/{slug}", title: "News post", components: article(images, "News") },
     { contentType: "news", tag: "live review", pattern: "/tour-dates/reviews/{slug}", title: "Live review", components: article(images, "Tour dates") },
-    { contentType: "news", tag: "club", pattern: `${CLUB}/{slug}`, title: "Club article", components: article(images, "Rocking Humdingers Club") },
+    { contentType: "news", tag: "club", pattern: `${CLUB}/{slug}`, title: "Club article", components: article(images, CLUB_NAME) },
     { contentType: "release", pattern: "/music/{slug}", title: "Release", components: release(images) },
     { contentType: "song", pattern: "/music/songs/{slug}", title: "Song", components: song(images) },
     { contentType: "photo-gallery", pattern: "/photos/{slug}", title: "Photo gallery", components: photoGallery(images) },
@@ -474,11 +477,8 @@ export const UNDERTONES_REDIRECTS = `# The old site's redirects
 /articles/{slug} | news
 /video-thumbnail/{id} | /_video-thumbnail/{id}
 # The old club's account pages: Fans join and log in by an emailed link now
-/rocking-humdingers-club/login | /rocking-humdingers-club/join
-/rocking-humdingers-club/forgot-password | /rocking-humdingers-club/join
-/rocking-humdingers-club/reset-password | /rocking-humdingers-club/join
-/rocking-humdingers-club/verify | /rocking-humdingers-club/join
-/rocking-humdingers-club/account/* | /rocking-humdingers-club/account
+${["login", "forgot-password", "reset-password", "verify"].map((old) => `${CLUB}/${old} | ${CLUB_JOIN}`).join("\n")}
+${CLUB}/account/* | ${CLUB_ACCOUNT}
 # The Squarespace site's pages
 /home | /
 /test-2 | /

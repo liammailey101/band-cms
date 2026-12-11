@@ -3,7 +3,7 @@ import type { ComponentContext } from "./definition";
 import { playerConsent } from "./player-consent";
 import { describe, expect, it } from "vitest";
 import { parseEmbed, streamingPlayer } from "./embeds";
-import { Embed, Button, CallToAction, CTA_DEFAULTS, HeroBanner, heroBannerComponent } from "./media-blocks";
+import { Embed, Button, CallToAction, CALL_TO_ACTION_DEFAULTS, HeroBanner, heroBannerComponent } from "./media-blocks";
 import type { MediaLookup } from "./media";
 import { PageView } from "./page-view";
 import { AnnouncementBar, announcementBarComponent, Footer, Header, headerComponent, SocialIconList } from "./site-chrome";
@@ -214,7 +214,7 @@ describe("media Components", () => {
 
   it("asks visitors to act with a heading, words and one button, in a box when set to", () => {
     const html = renderToStaticMarkup(
-      <CallToAction {...CTA_DEFAULTS} heading="Join the club" text={"News and presale codes.\nFree to join."} label="Sign up" link="/club/join" frame="box" />,
+      <CallToAction {...CALL_TO_ACTION_DEFAULTS} heading="Join the club" text={"News and presale codes.\nFree to join."} label="Sign up" link="/club/join" frame="box" />,
     );
     expect(html).toBe(
       '<section class="c-call-to-action c-call-to-action--box"><div class="c-call-to-action__inner">' +
@@ -222,12 +222,12 @@ describe("media Components", () => {
         '<p class="c-call-to-action__text">News and presale codes.<br/>Free to join.</p>' +
         '<p class="c-call-to-action__action"><a href="/club/join" class="bc-button c-call-to-action__button">Sign up</a></p></div></section>',
     );
-    expect(renderToStaticMarkup(<CallToAction {...CTA_DEFAULTS} frame="none" />)).toBe("");
+    expect(renderToStaticMarkup(<CallToAction {...CALL_TO_ACTION_DEFAULTS} frame="none" />)).toBe("");
   });
 
   it("offers a second link beside the button, and something else to a signed-in Fan", () => {
     const props = {
-      ...CTA_DEFAULTS,
+      ...CALL_TO_ACTION_DEFAULTS,
       label: "Join the club — it's free",
       link: "/club/join",
       secondLabel: "Members: log in",
@@ -243,8 +243,12 @@ describe("media Components", () => {
     expect(signedIn).toContain('<p class="c-call-to-action__text">Welcome back —</p>');
     expect(signedIn).toContain('<a href="/club/account" class="bc-button c-call-to-action__button">Your membership</a></p>');
     expect(signedIn).not.toContain("Members: log in");
-    // With nothing set for signed-in Fans, they see what everyone sees.
-    expect(renderToStaticMarkup(<CallToAction {...props} signedInLabel="" signedInText="" data={{ signedIn: true }} />)).toBe(out);
+    // Words alone for signed-in Fans: they keep everyone's button.
+    const wordsOnly = renderToStaticMarkup(<CallToAction {...props} signedInLabel="" data={{ signedIn: true }} />);
+    expect(wordsOnly).toContain('<p class="c-call-to-action__text">Welcome back —</p>');
+    expect(wordsOnly).toContain('<a href="/club/join" class="bc-button c-call-to-action__button">');
+    // With nothing set for signed-in Fans, they see what everyone sees, less the link for those not signed in.
+    expect(renderToStaticMarkup(<CallToAction {...props} signedInLabel="" signedInText="" data={{ signedIn: true }} />)).toBe(out.replace('<a href="/club/join" class="c-call-to-action__second">Members: log in</a>', ""));
   });
 
   it("lays a heading and button over a hero banner's picture", () => {

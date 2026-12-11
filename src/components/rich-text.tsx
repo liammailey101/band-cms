@@ -19,6 +19,8 @@ export type RichTextProps = z.infer<typeof richTextSchema>;
 
 /** The Rich text Component: formatted text written by Staff. */
 export function RichText({ blocks }: RichTextProps) {
+  // Nothing written yet: nothing shown, so an empty block can wait on a Page for its words.
+  if (blocks.length === 0) return null;
   return (
     <div className="c-rich-text">
       <RichTextBlocks blocks={blocks} />

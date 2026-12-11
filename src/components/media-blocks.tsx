@@ -519,7 +519,7 @@ type CallToActionProps = z.infer<typeof callToActionSchema>;
 /** Whether a Fan of the Artist is signed in, for what signed-in Fans see instead. */
 type CallToActionData = { signedIn: boolean };
 
-export const CTA_DEFAULTS: CallToActionProps = {
+export const CALL_TO_ACTION_DEFAULTS: CallToActionProps = {
   heading: "",
   text: "",
   label: "",
@@ -540,12 +540,15 @@ export const CTA_DEFAULTS: CallToActionProps = {
  */
 export function CallToAction(props: CallToActionProps & { data?: CallToActionData }) {
   const { heading, frame } = props;
-  const fanVersion = props.data?.signedIn && (props.signedInText || props.signedInLabel);
-  const text = fanVersion ? props.signedInText : props.text;
-  const label = fanVersion ? props.signedInLabel : props.label;
-  const link = fanVersion ? props.signedInLink : props.link;
+  const forFan = !!props.data?.signedIn;
+  // Each part the signed-in version sets replaces its own; what it leaves empty stays as everyone sees it.
+  const text = (forFan && props.signedInText) || props.text;
+  const fanButton = forFan && !!props.signedInLabel && !!props.signedInLink;
+  const label = fanButton ? props.signedInLabel : props.label;
+  const link = fanButton ? props.signedInLink : props.link;
   const target = label && link ? linkTarget(link) : null;
-  const second = !fanVersion && props.secondLabel && props.secondLink ? linkTarget(props.secondLink) : null;
+  // The second link (such as Members: log in) is for visitors who aren't signed in.
+  const secondTarget = !forFan && props.secondLabel && props.secondLink ? linkTarget(props.secondLink) : null;
   if (!heading && !target) return null;
   const lines = text ? text.split("\n") : [];
   return (
@@ -567,8 +570,8 @@ export function CallToAction(props: CallToActionProps & { data?: CallToActionDat
             <a href={target.href} className="bc-button c-call-to-action__button">
               {label}
             </a>
-            {second ? (
-              <a href={second.href} className="c-call-to-action__second">
+            {secondTarget ? (
+              <a href={secondTarget.href} className="c-call-to-action__second">
                 {props.secondLabel}
               </a>
             ) : null}
@@ -584,7 +587,7 @@ export const callToActionComponent = defineComponent<CallToActionProps, CallToAc
   name: "Call to action",
   description: "A heading, a few words and one button, such as Join the fan club: Sign up; signed-in Fans can see something else.",
   schema: callToActionSchema,
-  defaults: CTA_DEFAULTS,
+  defaults: CALL_TO_ACTION_DEFAULTS,
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Such as Join the fan club." },
     { name: "text", label: "Words", kind: "textarea", hint: "Optional: a line or two under the heading." },
@@ -592,7 +595,7 @@ export const callToActionComponent = defineComponent<CallToActionProps, CallToAc
     { name: "link", label: "Button address", kind: "text", hint: linkHint },
     { name: "secondLabel", label: "Second link", kind: "text", hint: "Optional: a plain link beside the button, such as Members: log in." },
     { name: "secondLink", label: "Second link address", kind: "text", hint: linkHint },
-    { name: "signedInText", label: "Words for signed-in Fans", kind: "textarea", hint: "Optional: what a signed-in member of the Artist's Fan club sees instead." },
+    { name: "signedInText", label: "Words for signed-in Fans", kind: "textarea", hint: "Optional: what a signed-in Fan of the Artist sees instead." },
     { name: "signedInLabel", label: "Button label for signed-in Fans", kind: "text", hint: "Optional, such as Your membership." },
     { name: "signedInLink", label: "Button address for signed-in Fans", kind: "text", hint: linkHint },
     {
@@ -636,14 +639,17 @@ export const callToActionComponent = defineComponent<CallToActionProps, CallToAc
 }
 .c-call-to-action__action {
   margin-block: var(--bc-space-3) 0;
-}
-.c-call-to-action__action {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--bc-space-2) var(--bc-space-3);
 }
 .c-call-to-action__button {
+  min-height: 44px;
+}
+.c-call-to-action__second {
+  display: inline-flex;
+  align-items: center;
   min-height: 44px;
 }`,
   render: CallToAction,
