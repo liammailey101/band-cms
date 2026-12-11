@@ -434,7 +434,7 @@ function contact(images: { banner: string }): PageSpec {
   };
 }
 
-/** The press kit's address, as on the old site (and in its section colours below). */
+/** The press kit's address, as on the old site. */
 const PRESS_KIT = "/press-kit";
 
 /**
@@ -460,6 +460,7 @@ function pressKit(images: { banner: string }): PageSpec {
           intro: "Full-size images — click a photo to download it. Please credit the photographer where shown.",
           layout: "photo",
           showCaptions: true,
+          ratio: "4:3",
           emptyText: "Press material coming soon.",
         },
       },
@@ -949,6 +950,9 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 /* Articles (live reviews, news, club): byline, a rule, the title; cover floated right from phones up; Back after a rule */
 .c-news-post-header, .c-news-post-body, .c-back-link { max-width: var(--bc-content-width); padding-inline: 24px; }
 .c-news-post-cover--beside img { border: 1px solid color-mix(in srgb, var(--bc-color-text) 30%, transparent); border-radius: 8px; }
+/* Press kit (#92): photos three across on wide screens, framed like news covers. */
+@media (min-width: 64rem) { .c-press-photos__items { grid-template-columns: repeat(3, 1fr); } }
+.c-press-photos__item img { border: 1px solid color-mix(in srgb, var(--bc-color-text) 30%, transparent); border-radius: 8px; }
 .c-news-post-header { margin: 0 auto; padding-top: 32px; }
 .c-news-post-header--byline-first .c-news-post-header__date {
   margin: 0;

@@ -466,6 +466,8 @@ const pressPhotosSchema = z.object({
   intro: z.string().trim().max(300).default(""),
   layout: z.enum(["link", "photo"]).default("link"),
   showCaptions: z.boolean().default(false),
+  /** "4:3" crops each photo to that shape in the grid (the download is the whole photo). */
+  ratio: z.enum(["natural", "4:3"]).default("natural"),
   emptyText: z.string().trim().max(200).default(""),
 });
 type PressPhotosProps = z.infer<typeof pressPhotosSchema>;
@@ -477,20 +479,20 @@ function PhotoCaption({ photo }: { photo: ResolvedMedia }) {
     <figcaption className="c-press-photos__caption">
       {photo.caption}
       {photo.caption && photo.credit ? " " : null}
-      {photo.credit ? <span className="c-press-photos__credit">{photo.credit}</span> : null}
+      {photo.credit ? <span className="c-press-photos__credit">{`Photo: ${photo.credit}`}</span> : null}
     </figcaption>
   );
 }
 
 /**
- * Press photos to download, from the Artist profile, as their original
- * files: each with a download link under it, or (layout "photo") the photo
+ * Press photos to download, from the Artist profile, at the largest size
+ * the media library keeps: each with a download link under it, or (layout "photo") the photo
  * itself as the link. Captions and credits come from the media library.
  */
-export function PressPhotos({ heading, intro, layout, showCaptions, emptyText, data }: PressPhotosProps & { data: ResolvedMedia[] }) {
+export function PressPhotos({ heading, intro, layout, showCaptions, ratio, emptyText, data }: PressPhotosProps & { data: ResolvedMedia[] }) {
   if (data.length === 0 && !emptyText) return null;
   return (
-    <section className="c-press-photos" aria-label={heading ? undefined : "Press photos"}>
+    <section className={ratio === "4:3" ? "c-press-photos c-press-photos--crop" : "c-press-photos"} aria-label={heading ? undefined : "Press photos"}>
       {heading ? <h2 className="c-press-photos__heading">{heading}</h2> : null}
       {data.length === 0 ? (
         <p className="c-press-photos__empty">{emptyText}</p>
@@ -499,7 +501,8 @@ export function PressPhotos({ heading, intro, layout, showCaptions, emptyText, d
           {intro ? <p className="c-press-photos__intro">{intro}</p> : null}
           <ul className="c-press-photos__items">
             {data.map((photo, i) => {
-              const download = mediaUrl(photo.id, "original");
+              // The largest copy the library keeps: an image's uploaded original is never served.
+              const download = photo.src;
               // The link's name is the photo's: what it shows, or its title when marked decorative.
               const image = { ...photo, alt: photo.alt || photo.title };
               return (
@@ -536,7 +539,7 @@ export const pressPhotosComponent = defineComponent<PressPhotosProps, ResolvedMe
   name: "Press photos",
   description: "The press photos from the Artist profile, each downloading at full size. For EPK and press kit pages.",
   schema: pressPhotosSchema,
-  defaults: { heading: "Press photos", intro: "", layout: "link", showCaptions: false, emptyText: "" },
+  defaults: { heading: "Press photos", intro: "", layout: "link", showCaptions: false, ratio: "natural", emptyText: "" },
   fields: [
     headingField,
     { name: "intro", label: "Introduction", kind: "textarea", hint: "Optional. Shown above the photos, such as Please credit the photographer." },
@@ -550,6 +553,15 @@ export const pressPhotosComponent = defineComponent<PressPhotosProps, ResolvedMe
       ],
     },
     { name: "showCaptions", label: "Show captions and credits", kind: "checkbox", hint: "From each photo's details in the media library." },
+    {
+      name: "ratio",
+      label: "Photo shape",
+      kind: "select",
+      options: [
+        { value: "natural", label: "As taken" },
+        { value: "4:3", label: "Cropped to 4:3 in the grid" },
+      ],
+    },
     { name: "emptyText", label: "When there are none", kind: "text", hint: "Optional, such as Press material coming soon. Leave empty to show nothing." },
   ],
   async load(_, context) {
@@ -558,6 +570,7 @@ export const pressPhotosComponent = defineComponent<PressPhotosProps, ResolvedMe
   },
   classNames: [
     { selector: ".c-press-photos", description: "Press photos: the whole set" },
+    { selector: ".c-press-photos--crop", description: "Press photos: the set, with each photo cropped to 4:3" },
     { selector: ".c-press-photos__heading", description: "Press photos: its heading" },
     { selector: ".c-press-photos__intro", description: "Press photos: the introduction above the photos" },
     { selector: ".c-press-photos__empty", description: "Press photos: the words shown when there are none" },
@@ -592,6 +605,10 @@ export const pressPhotosComponent = defineComponent<PressPhotosProps, ResolvedMe
   display: block;
   width: 100%;
   height: auto;
+}
+.c-press-photos--crop .c-press-photos__item img {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
 }
 .c-press-photos__photo-link {
   display: block;
@@ -637,8 +654,8 @@ export function Downloads({ heading, data }: DownloadsProps & { data: Download[]
         </h2>
       ) : null}
       <ul className="c-downloads__items">
-        {data.map((file) => (
-          <li key={file.href} className="c-downloads__item">
+        {data.map((file, i) => (
+          <li key={i} className="c-downloads__item">
             <a href={file.href} download className="bc-button c-downloads__link">
               {file.label}
             </a>

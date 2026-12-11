@@ -50,7 +50,7 @@ A line from the press about an Artist, with the outlet, a link to the article an
 _Avoid_: Review, testimonial
 
 **EPK**:
-Electronic press kit: an ordinary Page built from the bio, Line-up, press quotes, press photos, tech rider and booking contact Components, for promoters and the press.
+Electronic press kit: an ordinary Page built from the bio, Line-up, press quotes, press photos, tech rider, downloads and booking contact Components, for promoters and the press. Often kept out of search engines (a Page setting). The Undertones call theirs the press kit.
 _Avoid_: Press page, one-sheet
 
 ### Fans
@@ -107,7 +107,7 @@ One website with its own address, belonging to an Artist. An Artist can have sev
 _Avoid_: Website, microsite (as a separate concept), project
 
 **Page**:
-A single addressable page of a Site, made of an ordered stack of components.
+A single addressable page of a Site, made of an ordered stack of components. Its settings can keep it out of search engines (noindex) while visitors can still open it.
 
 **Detail layout**:
 The Page design a Site uses for every item of one Content type, such as every release or every news post, filled with that item's data. Each Content type has one main Detail layout per Site. A Site can also give one tag of News posts a Detail layout of its own, at its own URL pattern (such as live reviews at `/tour-dates/reviews/{slug}`); a post with that tag shows only there (with several such tags, the first by name), and posts with none of those tags use the main one. Chosen for #80 over a new field on News posts, so it adds no new word.
@@ -152,7 +152,7 @@ The material an Artist publishes (gigs, releases, news, galleries and the like).
 _Avoid_: Site content, posts (as a catch-all)
 
 **Media**:
-Images, videos, audio and files in an Artist's media library. Like Content it belongs to the Artist: any of that Artist's Sites can use it, no other Artist's can.
+Images, videos, audio and files in an Artist's media library. Like Content it belongs to the Artist: any of that Artist's Sites can use it, no other Artist's can. An image can carry alt text, a caption and a photo credit, which Components such as Press photos show.
 _Avoid_: Assets, uploads, files (as a catch-all)
 
 **News post**:

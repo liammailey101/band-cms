@@ -110,7 +110,7 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
                   maxLength={200}
                   defaultValue={item.credit}
                   error={errorOn("credit")}
-                  hint="Optional. Who took it, such as Photo: Sam Lee. Shown where a Component shows credits."
+                  hint="Optional. Who took it, such as Sam Lee. Shown as Photo: Sam Lee where a Component shows credits."
                 />
               </>
             ) : null}

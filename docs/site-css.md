@@ -608,6 +608,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-press-photos__photo-link` | Press photos: a photo that downloads when clicked |
 | `.c-press-photos__caption` | Press photos: a photo's caption and credit |
 | `.c-press-photos__credit` | Press photos: who to credit for a photo |
+| `.c-press-photos--crop` | Press photos: the set, with each photo cropped to 4:3 |
 | `.c-tech-rider` | Tech rider: the paragraph holding the download link |
 | `.c-booking-contact` | Booking contact: the whole block |
 | `.c-booking-contact__heading` | Booking contact: its heading |
