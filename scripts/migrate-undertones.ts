@@ -72,6 +72,7 @@ try {
     const result = await loadMigration(db, site.artistId, plan, { storage: mediaStorage(), readMediaFile });
     console.log("\nAdded:          %o", result.added);
     console.log("Already there:  %o", result.alreadyThere);
+    console.log("Links filled in on News posts already there: %d", result.linksFilledIn);
     console.log("\nFailed (%d):", result.failed.length);
     for (const f of result.failed) console.log("  - %s %d (%s): %s", f.kind, f.sourceId, f.name, f.reason);
   }

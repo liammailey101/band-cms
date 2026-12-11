@@ -25,7 +25,7 @@ function snapshot(over: Partial<UndertonesSnapshot> = {}): UndertonesSnapshot {
 }
 
 describe("Payload rich text to Band CMS rich text", () => {
-  it("keeps headings and paragraphs, with the words of links and line breaks", () => {
+  it("keeps headings and paragraphs, with links written as [words](address) and line breaks", () => {
     const body = root(
       { type: "heading", tag: "h2", children: [text("Tour news")] },
       {
@@ -37,7 +37,7 @@ describe("Payload rich text to Band CMS rich text", () => {
     );
     expect(blocksFromLexical(body)).toEqual([
       { type: "heading", level: 2, text: "Tour news" },
-      { type: "paragraph", text: "Tickets from our shop\nnow." },
+      { type: "paragraph", text: "Tickets from [our shop](https://x.test)\nnow." },
       { type: "heading", level: 3, text: "Support" },
     ]);
   });
@@ -53,6 +53,30 @@ describe("Payload rich text to Band CMS rich text", () => {
       { type: "paragraph", text: "1. One\n2. Two" },
       { type: "paragraph", text: "Teenage dreams, so hard to beat" },
     ]);
+  });
+
+  it("keeps a link's words but leaves out what would break it, and keeps a refused address's words plain", () => {
+    const link = (url: string, ...children: object[]) => ({ type: "link", fields: { linkType: "custom", url }, children });
+    const body = root({
+      type: "paragraph",
+      children: [
+        link("https://en.wikipedia.org/wiki/Teenage_Kicks_(song)", text("Teenage [Kicks]")),
+        text(", "),
+        link("/tour-dates", text("dates"), { type: "linebreak" }, text("here")),
+        text(", "),
+        link("javascript:alert(1)", text("click")),
+        text(", "),
+        link("https://x.test", text("")),
+      ],
+    });
+    expect(blocksFromLexical(body)).toEqual([
+      { type: "paragraph", text: "[Teenage Kicks](https://en.wikipedia.org/wiki/Teenage_Kicks_%28song%29), [dates here](/tour-dates), click," },
+    ]);
+  });
+
+  it("writes lyrics as plain words, without link addresses", () => {
+    const body = root({ type: "paragraph", children: [text("Hear it "), { type: "link", fields: { url: "https://x.test" }, children: [text("here")] }] });
+    expect(textFromLexical(body)).toBe("Hear it here");
   });
 
   it("reads nothing from an empty or missing body", () => {
@@ -287,6 +311,22 @@ describe("planning the Undertones migration", () => {
     );
     expect(plan.news[0].publishedAt).toEqual(new Date("2026-10-01T00:00:00.000Z"));
     expect(plan.notCarried).toContainEqual(expect.stringContaining('"live-reviews" section of 1 article'));
+  });
+
+  it("carries links in News posts, and names only those whose address Band CMS refuses", () => {
+    const link = (url: string) => ({ type: "link", fields: { linkType: "custom", url }, children: [text("here")] });
+    const article = { id: 6, title: "Links", slug: "links", status: "published", date: null, excerpt: null, coverImageId: null, authorName: null, category: "news", createdAt: "2026-10-01T00:00:00.000Z" };
+    const plan = planMigration(
+      ARTIST,
+      snapshot({
+        articles: [
+          { ...article, body: root({ type: "paragraph", children: [link("https://www.bbc.co.uk/news")] }) },
+          { ...article, id: 7, slug: "bad-link", body: root({ type: "paragraph", children: [link("ftp://old.test/file")] }) },
+        ],
+      }),
+    );
+    expect(plan.news[0].input.body).toBe("[here](https://www.bbc.co.uk/news)");
+    expect(plan.notCarried.filter((line) => /link/i.test(line))).toEqual(['The link to ftp://old.test/file in the News post "bad-link": Band CMS links only to web, email and Site addresses, so its words are kept.']);
   });
 
   it("leaves out shows with no date or venue, and says so", () => {

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { textFromBlocks } from "../components/rich-text-format";
+import { isRichTextHref } from "../components/rich-text-links";
 import { releaseType, type StreamingService } from "../db/schema";
 import type { GigDraftInput } from "../content/gigs";
 import type { NewsDraftInput } from "../content/news";
@@ -7,7 +8,7 @@ import type { PhotoGalleryDraftInput } from "../content/photo-galleries";
 import type { ReleaseDraftInput } from "../content/releases";
 import type { VideoGalleryDraftInput } from "../content/video-galleries";
 import { parseVideoLink } from "../content/video-links";
-import { blocksFromLexical, hasLinks, textFromLexical } from "./lexical";
+import { blocksFromLexical, linkAddresses, textFromLexical } from "./lexical";
 import type { SourceVideo, SourceVideoSection, UndertonesSnapshot } from "./source";
 
 /**
@@ -117,8 +118,12 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
   const sections = new Map<string, number>();
   for (const a of source.articles) if (a.category !== "news") sections.set(a.category, (sections.get(a.category) ?? 0) + 1);
   for (const [section, n] of sections) notCarried.push(`The "${section}" section of ${plural(n, "article")}: they become News posts, and lose their old section's address.`);
-  const linked = source.articles.filter((a) => hasLinks(a.body));
-  if (linked.length) notCarried.push(`Link addresses in ${plural(linked.length, "News post")}: the linked words are kept, but Band CMS rich text has no links.`);
+  const refusedLinks = (body: unknown, where: string) => {
+    for (const address of linkAddresses(body).filter((href) => !isRichTextHref(href))) {
+      notCarried.push(`The link to ${address} in ${where}: Band CMS links only to web, email and Site addresses, so its words are kept.`);
+    }
+  };
+  for (const a of source.articles) refusedLinks(a.body, `the News post "${a.slug}"`);
 
   const undated = source.shows.filter((s) => !s.date || !s.venue?.trim());
   for (const s of undated) notCarried.push(`The show "${s.slug}": it has no ${s.date ? "venue" : "date"}, which every Gig needs.`);
@@ -153,6 +158,7 @@ export function planMigration(artistId: string, source: UndertonesSnapshot): Mig
 
   const songs = new Map<string, { writers: string | null; about: string | null }>();
   const releases = source.releases.map((r) => {
+    refusedLinks(r.story, `the story of the Release "${r.title}"`);
     const streamingLinks: Partial<Record<StreamingService, string>> = {};
     for (const link of r.streamingLinks) {
       const service = STREAMING_LABELS[link.label.trim().toLowerCase()] ?? serviceOfLink(link.url);

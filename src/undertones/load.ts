@@ -1,12 +1,16 @@
+import { isDeepStrictEqual } from "node:util";
 import { eq } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { WorkspaceError } from "../admin/workspace-error";
+import type { RichTextBlock } from "../components/rich-text";
+import { readableText } from "../components/rich-text-links";
 import { socialLinkLabel } from "../content/artist-profile";
 import { isLink } from "../content/fields";
 import { gigFieldsFromInput } from "../content/gigs";
 import { newsFieldsFromInput } from "../content/news";
 import { galleryFieldsFromInput } from "../content/photo-galleries";
 import { releaseFieldsFromInput } from "../content/releases";
+import { richTextFromInput } from "../content/rich-text-input";
 import { videoGalleryFieldsFromInput } from "../content/video-galleries";
 import type { Db } from "../db/client";
 import { isUniqueViolation } from "../db/errors";
@@ -23,7 +27,8 @@ import { ITEM_KINDS, type MigrationPlan, type Planned, type PlannedMedia } from 
  * same checks as the admin's forms, keeps its id from the plan, and is
  * skipped if that id is already there: running it again adds only what is
  * missing and never undoes changes made since. An item that fails its checks
- * is listed and the rest carry on.
+ * is listed and the rest carry on. News posts carried before Band CMS had
+ * links get their links' addresses filled in, where their words are unchanged.
  */
 
 const KINDS = [...ITEM_KINDS, "profile"] as const;
@@ -32,6 +37,8 @@ type Kind = (typeof KINDS)[number];
 export type MigrationResult = {
   added: Record<Kind, number>;
   alreadyThere: Record<Kind, number>;
+  /** News posts already there whose links' addresses were filled in. */
+  linksFilledIn: number;
   failed: { kind: Kind; sourceId: number; name: string; reason: string }[];
 };
 
@@ -47,7 +54,7 @@ const reasonOf = (error: unknown) =>
   error instanceof WorkspaceError ? error.code : isUniqueViolation(error) ? "slug-taken" : error instanceof Error ? error.message : String(error);
 
 export async function loadMigration(db: Db, artistId: string, plan: MigrationPlan, options: LoadOptions): Promise<MigrationResult> {
-  const result: MigrationResult = { added: counts(), alreadyThere: counts(), failed: [] };
+  const result: MigrationResult = { added: counts(), alreadyThere: counts(), linksFilledIn: 0, failed: [] };
   const fail = (kind: Kind, sourceId: number, name: string, reason: string) => {
     result.failed.push({ kind, sourceId, name, reason });
     log.warn("undertones.item_failed", { artistId, kind, sourceId, reason });
@@ -93,6 +100,13 @@ export async function loadMigration(db: Db, artistId: string, plan: MigrationPla
   }
 
   await content("news", newsPosts, plan.news, (input) => newsFieldsFromInput(db, artistId, input));
+  for (const item of plan.news) {
+    try {
+      if (await fillInLinks(db, item.id, item.input.body)) result.linksFilledIn += 1;
+    } catch (error) {
+      fail("news", item.sourceId, item.input.slug, reasonOf(error));
+    }
+  }
   await content("gigs", gigs, plan.gigs, gigFieldsFromInput);
   await content("releases", releases, plan.releases, (input) => releaseFieldsFromInput(db, artistId, input));
   await content("photoGalleries", photoGalleries, plan.photoGalleries, (input) => galleryFieldsFromInput(db, artistId, input));
@@ -104,8 +118,29 @@ export async function loadMigration(db: Db, artistId: string, plan: MigrationPla
     fail("profile", 0, "Artist profile", reasonOf(error));
   }
 
-  log.info("undertones.migrated", { artistId, added: result.added, alreadyThere: result.alreadyThere, failed: result.failed.length });
+  log.info("undertones.migrated", { artistId, added: result.added, alreadyThere: result.alreadyThere, linksFilledIn: result.linksFilledIn, failed: result.failed.length });
   return result;
+}
+
+/**
+ * Give a News post its links' addresses where an earlier run, from before
+ * Band CMS had links, left only their words. The live body and the Draft are
+ * each changed only while their text is still exactly what that run wrote,
+ * so nothing an Editor has changed since is undone.
+ */
+async function fillInLinks(db: Db, id: string, body: string): Promise<boolean> {
+  const linked = richTextFromInput(body, "body");
+  const wordsOnly = linked.map((block) => ({ ...block, text: readableText(block.text) }));
+  if (isDeepStrictEqual(linked, wordsOnly)) return false;
+  const [post] = await db.select({ body: newsPosts.body, draft: newsPosts.draft }).from(newsPosts).where(eq(newsPosts.id, id));
+  if (!post) return false;
+  const stillWordsOnly = (blocks: unknown) => isDeepStrictEqual(blocks, wordsOnly);
+  const changes: { body?: RichTextBlock[]; draft?: typeof post.draft } = {};
+  if (stillWordsOnly(post.body)) changes.body = linked;
+  if (post.draft && stillWordsOnly(post.draft.body)) changes.draft = { ...post.draft, body: linked };
+  if (!Object.keys(changes).length) return false;
+  await db.update(newsPosts).set(changes).where(eq(newsPosts.id, id));
+  return true;
 }
 
 /**

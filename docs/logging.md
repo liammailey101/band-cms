@@ -117,7 +117,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `import.row_failed` (error) | `artistId`, `importId`, `row`: an unexpected error on one row (refusals by the Content type's checks are listed on the import's screen instead) |
 | `import.finished` | `artistId`, `importId`, `contentType`, `rows`, `created`, `published`, `keptAsDraft`, `failed`, `durationMs`. Each item also logs its own `<type>.created` / `<type>.published`. |
 | `undertones.item_failed` (warn) | `artistId`, `kind`, `sourceId` (the old site's id), `reason`: one item the Undertones migration (`npm run migrate:undertones`) could not add |
-| `undertones.migrated` | `artistId`, `added`, `alreadyThere` (counts per kind), `failed`. Migrated items are written straight in and log no `<type>.created` of their own. |
+| `undertones.migrated` | `artistId`, `added`, `alreadyThere` (counts per kind), `linksFilledIn` (News posts already there whose links were filled in), `failed`. Migrated items are written straight in and log no `<type>.created` of their own. |
 | `bandsintown.connected` | `artistId`, `staffId`, `publishNew` (new Gigs go live rather than staying Drafts). Never the API key. |
 | `bandsintown.connect_failed` (warn) | `artistId`, `reason` (`bandsintown-key-invalid`, `bandsintown-artist-not-found`, `bandsintown-unavailable`), `status` (Bandsintown's HTTP status, or null when it didn't answer) |
 | `bandsintown.disconnected` | `artistId`, `staffId` |
