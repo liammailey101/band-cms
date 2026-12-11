@@ -12,6 +12,7 @@ import { log } from "../observability/log";
 import {
   addComponent,
   editablePage,
+  listSitePages,
   moveComponent,
   openSiteFrame,
   placedComponents,
@@ -26,16 +27,17 @@ import { settingsToForm } from "../components/settings";
 import { PAGE_CONTENT_TYPE } from "../components/page-tree";
 import { publishTheme, saveCustomCss, saveTheme, themeForDesign } from "../themes/themes";
 import { tokensToForm } from "../themes/tokens";
-import { UNDERTONES_CSS, UNDERTONES_FRAME, UNDERTONES_TOKENS } from "./site-design";
+import { UNDERTONES_CSS, UNDERTONES_FRAME, UNDERTONES_TOKENS, undertonesHome } from "./site-design";
 
 /**
- * Builds the Undertones Site's design (issue #85) into a Band CMS Site:
- * its images in the media library, the logo on the Artist profile, the
- * Theme and the Site frame. Everything goes through the admin's own
+ * Builds the Undertones Site's design (issues #85, #82) into a Band CMS
+ * Site: its images in the media library, the logo on the Artist profile, the
+ * Theme, the Site frame and the home Page. Everything goes through the admin's own
  * services, with their checks. Safe to run again: what already matches is
  * left alone, so a second run changes nothing. It defines the design: a run
- * puts back the Theme and Site frame it builds (keeping only the
- * announcement Editors write), and stops if the frame has unpublished changes.
+ * puts back the Theme, Site frame and home Page it builds (keeping only the
+ * announcement Editors write), and stops if the frame or home Page has
+ * unpublished changes.
  */
 
 export const ASSETS_DIR = path.join(process.cwd(), "src/undertones/assets");
@@ -63,6 +65,7 @@ export async function buildUndertonesSite(db: Db, actor: Actor, siteId: string, 
   if (await ensureLogo(db, actor, site.artistId, images.logo)) changed.push("profile logo");
   if (await ensureTheme(db, actor, siteId)) changed.push("Theme");
   if (await ensureFrame(db, actor, siteId)) changed.push("Site frame");
+  if (await ensureHome(db, actor, siteId, images)) changed.push("home Page");
   log.info("undertones.site_built", { artistId: site.artistId, siteId, changed: changed.length });
   return { images, changed };
 }
@@ -110,36 +113,60 @@ async function ensureTheme(db: Db, actor: Actor, siteId: string) {
   return true;
 }
 
-type FrameComponent = { type: string; props: Record<string, unknown> };
+type PlacedSpec = { type: string; props: Record<string, unknown> };
 
 /** The announcement is the Editors' to write: a run keeps what the bar says now. */
 const EDITORS_ANNOUNCEMENT = ["message", "linkLabel", "link"] as const;
 
-/** The Site frame's Components, in order, with their settings (as saving them makes them: defaults filled in, text trimmed). */
-function wantedFrame(current: FrameComponent[]): FrameComponent[] {
-  const bar = current.find((c) => c.type === "announcement-bar");
-  return UNDERTONES_FRAME.map(({ type, props }) => {
+/** Components as saving them makes them: settings not given take the Component's defaults, text is trimmed. */
+function asSaved(specs: PlacedSpec[]): PlacedSpec[] {
+  return specs.map(({ type, props }) => {
     if (type === PAGE_CONTENT_TYPE) return { type, props };
-    const kept = type === "announcement-bar" && bar ? Object.fromEntries(EDITORS_ANNOUNCEMENT.map((k) => [k, bar.props[k]])) : {};
-    return { type, props: componentRegistry.get(type)!.schema.parse({ ...props, ...kept }) as Record<string, unknown> };
+    const definition = componentRegistry.get(type)!;
+    return { type, props: definition.schema.parse({ ...definition.defaults, ...props }) as Record<string, unknown> };
   });
+}
+
+/** The Site frame's Components, in order, keeping the announcement the frame has now. */
+function wantedFrame(current: PlacedSpec[]): PlacedSpec[] {
+  const bar = current.find((c) => c.type === "announcement-bar");
+  return asSaved(
+    UNDERTONES_FRAME.map(({ type, props }) =>
+      type === "announcement-bar" && bar ? { type, props: { ...props, ...Object.fromEntries(EDITORS_ANNOUNCEMENT.map((k) => [k, bar.props[k]])) } } : { type, props },
+    ),
+  );
 }
 
 async function ensureFrame(db: Db, actor: Actor, siteId: string) {
   const { id: pageId } = await openSiteFrame(db, actor, siteId);
+  return ensurePage(db, actor, pageId, "Site frame", wantedFrame);
+}
+
+/** The home Page: its address is always "/". */
+async function ensureHome(db: Db, actor: Actor, siteId: string, images: Record<ImageName, string>) {
+  const home = (await listSitePages(db, actor, siteId)).find((p) => p.path === "/" && !p.isFrame && !p.detailOf);
+  if (!home) throw new Error("The Site has no home Page.");
+  return ensurePage(db, actor, home.id, "home Page", () => asSaved(undertonesHome(images)));
+}
+
+/**
+ * Makes a Page hold exactly the Components `wanted` gives (in order, top
+ * level), then publishes it; false when it already did. Stops if the Page
+ * has unpublished changes, which publishing would put live with ours.
+ */
+async function ensurePage(db: Db, actor: Actor, pageId: string, name: string, wanted: (current: PlacedSpec[]) => PlacedSpec[]) {
   const current = await editablePage(db, actor, pageId);
-  // Publishing below would put someone's unfinished changes live with ours.
-  if (current.hasDraft && current.isPublished) throw new Error("The Site frame has unpublished changes: publish or discard them in the admin, then run this again.");
+  if (current.hasDraft && current.isPublished) throw new Error(`The ${name} has unpublished changes: publish or discard them in the admin, then run this again.`);
   const placed = placedComponents(current.draft);
-  const wanted = wantedFrame(placed);
+  const want = wanted(placed);
   // Stored settings keep no key order, so compare them as values.
-  const same = placed.length === wanted.length && placed.every((c, i) => c.type === wanted[i].type && isDeepStrictEqual(c.props, wanted[i].props));
+  const same = placed.length === want.length && placed.every((c, i) => c.type === want[i].type && isDeepStrictEqual(c.props, want[i].props));
   if (same && current.isPublished && !current.hasDraft) return false;
   if (!same) {
     for (const c of current.draft.components) if (c.type !== PAGE_CONTENT_TYPE && !c.parent) await removeComponent(db, actor, pageId, c.id);
-    for (const [position, { type, props }] of wanted.entries()) {
+    for (const [position, { type, props }] of want.entries()) {
       const draft = (await editablePage(db, actor, pageId)).draft;
-      let id = draft.components.find((c) => c.type === PAGE_CONTENT_TYPE)!.id;
+      let id = draft.components.find((c) => c.type === PAGE_CONTENT_TYPE)?.id ?? "";
       if (type !== PAGE_CONTENT_TYPE) {
         const before = new Set(draft.components.map((c) => c.id));
         await addComponent(db, actor, pageId, type);

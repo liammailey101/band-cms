@@ -61,6 +61,21 @@ export const UNDERTONES_FRAME: { type: string; props: Record<string, unknown> }[
   },
 ];
 
+/**
+ * The home Page, top to bottom (#82; the sections under the hero follow in
+ * #84): the band photo across the Page in its own shape, never cropped, with
+ * the VHS effect, the social icons down its right edge and a fade into the
+ * Page, under a main heading only screen readers read.
+ */
+export function undertonesHome(images: { homeHero: string }): { type: string; props: Record<string, unknown> }[] {
+  return [
+    {
+      type: "hero-banner",
+      props: { image: images.homeHero, heading: "The Undertones", headingLevel: "1", hideHeading: true, height: "photo", effect: "vhs", fade: true, showSocial: true },
+    },
+  ];
+}
+
 /** Film grain over the whole Page, as on the old site: SVG noise, faint. */
 const GRAIN =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E";
@@ -264,4 +279,22 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 }
 .bc-pager a:hover { border-color: var(--bc-color-primary); color: var(--bc-color-primary); }
 .bc-pager a[aria-current="page"] { border-color: var(--bc-color-primary); background: var(--bc-color-primary); color: var(--bc-color-on-primary); }
+
+/* Home hero (#82): gold line above, black behind, social icons as on the old site */
+.c-hero-banner--photo { border-top: 1px solid var(--bc-color-primary); background: #000; }
+.c-hero-banner--photo .c-hero-banner__fade { background: linear-gradient(to top, #000 0%, rgb(0 0 0 / 0.4) 30%, transparent 60%); }
+.c-hero-banner__social { top: 12px; right: 24px; }
+@media (min-width: 64em) { .c-hero-banner__social { right: 40px; } }
+.c-hero-banner__icons { gap: 6px; }
+.c-hero-banner__icons__link {
+  border-color: rgb(255 255 255 / 0.7);
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  transition: transform 0.15s, background-color 0.15s, border-color 0.15s;
+}
+.c-hero-banner__icons__link:hover { background: var(--bc-color-primary); border-color: var(--bc-color-primary); color: var(--bc-color-on-primary); transform: rotate(-6deg); }
+@media (min-width: 80em) {
+  .c-hero-banner__icons__link { min-width: 36px; min-height: 36px; }
+  .c-hero-banner__icons__icon { width: 18px; height: 18px; }
+}
 `;

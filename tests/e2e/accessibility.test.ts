@@ -253,6 +253,8 @@ beforeAll(async () => {
     return id;
   };
   await addTo("hero-banner", { image: mediaId, heading: "A11y hero", headingLevel: "2", text: "Out now", buttonLabel: "Listen", buttonLink: "/releases", height: "medium" });
+  // The picture's own shape with the VHS effect, a fade, social icons and a heading only screen readers read.
+  await addTo("hero-banner", { image: mediaId, heading: "A11y VHS hero", headingLevel: "2", hideHeading: "on", height: "photo", effect: "vhs", fade: "on", showSocial: "on" });
   const section = await addTo("section", { heading: "A11y section", background: "surface", width: "wide" });
   const columns = await addTo("columns", { count: "2", widths: "equal" }, { parent: section, slot: 0 });
   await addTo("button", { label: "Shop", link: "https://shop.example/a11y", style: "primary", align: "start" }, { parent: columns, slot: 0 });

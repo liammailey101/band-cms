@@ -93,12 +93,21 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-footer__text` | Footer: the small print |
 | `.c-page-content` | Page content: each Page's own Components (the main landmark) |
 | `.c-hero-banner` | Hero banner: the whole banner |
-| `.c-hero-banner--short, .c-hero-banner--medium, .c-hero-banner--tall` | Hero banner: its height |
+| `.c-hero-banner--short, .c-hero-banner--medium, .c-hero-banner--tall, .c-hero-banner--photo` | Hero banner: its height (photo: the picture's own shape) |
 | `.c-hero-banner__image` | Hero banner: the picture |
 | `.c-hero-banner__panel` | Hero banner: the box holding the heading, text and button |
 | `.c-hero-banner__heading` | Hero banner: its heading |
 | `.c-hero-banner__text` | Hero banner: its text |
 | `.c-hero-banner__button` | Hero banner: its button |
+| `.c-hero-banner--fade, .c-hero-banner__fade` | Hero banner: with its fade into the Page, and the fade itself |
+| `.c-hero-banner__social` | Hero banner: the box holding the social icons down its right edge |
+| `.c-hero-banner__icons` | Hero banner: the list of social icons (a row, a column from 64em) |
+| `.c-hero-banner__icons__link` | Hero banner: one social icon's link (a circle) |
+| `.c-hero-banner__icons__icon` | Hero banner: the icon itself (coloured with currentColor) |
+| `.c-hero-banner--vhs, .c-hero-banner__vhs` | Hero banner: with the VHS effect, and the effect's layers over the picture |
+| `.c-hero-banner__scanlines, .c-hero-banner__noise` | Hero banner VHS effect: the scanlines and the tape noise |
+| `.c-hero-banner__snow` | Hero banner VHS effect: the snow that clears as it tunes in |
+| `.c-hero-banner__tear` | Hero banner VHS effect: strips of the picture that tear sideways in a jolt (--1, --2, --3) |
 | `.c-button` | Button: the paragraph holding it |
 | `.c-button--start, .c-button--center` | Button: where it sits |
 | `.c-button__link` | Button: the button itself |
