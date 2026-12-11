@@ -49,11 +49,12 @@ try {
   const snapshot = await readUndertones(source).finally(() => source.end());
   const plan = planMigration(site.artistId, snapshot);
   console.log(
-    "Read from Undertones: %d media, %d news posts, %d gigs, %d releases, %d photo galleries, %d video galleries",
+    "Read from Undertones: %d media, %d news posts, %d gigs, %d releases, %d songs, %d photo galleries, %d video galleries",
     plan.media.length,
     plan.news.length,
     plan.gigs.length,
     plan.releases.length,
+    plan.songs.length,
     plan.photoGalleries.length,
     plan.videoGalleries.length,
   );
