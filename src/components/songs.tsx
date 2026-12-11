@@ -46,7 +46,7 @@ export function songLetter(title: string) {
   return /[A-Z]/.test(first) ? first : "#";
 }
 
-/** Songs in their order, in runs by letter. */
+/** Songs in their order, in runs by letter: "#" (titles not starting with a letter) first, then A to Z, whatever the database's collation does with punctuation. */
 function byLetter(songs: ListedSong[]) {
   const runs: { letter: string; songs: ListedSong[] }[] = [];
   for (const song of songs) {
@@ -55,7 +55,7 @@ function byLetter(songs: ListedSong[]) {
     if (run) run.songs.push(song);
     else runs.push({ letter, songs: [song] });
   }
-  return runs;
+  return runs.sort((a, b) => (a.letter === b.letter ? 0 : a.letter === "#" ? -1 : b.letter === "#" ? 1 : a.letter < b.letter ? -1 : 1));
 }
 
 /** `dialogIndex`: the Song's place in the lyrics dialog's list, when its lyrics open over the page. */
