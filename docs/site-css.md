@@ -98,7 +98,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-hero-banner--short, .c-hero-banner--medium, .c-hero-banner--tall, .c-hero-banner--photo` | Hero banner: its height (photo: the picture's own shape) |
 | `.c-hero-banner__image` | Hero banner: the picture |
 | `.c-hero-banner__panel` | Hero banner: the box holding the heading, text and button |
-| `.c-hero-banner__heading` | Hero banner: its heading |
+| `.c-hero-banner__heading` | Hero banner: its heading (a p when set not to be a heading) |
 | `.c-hero-banner__text` | Hero banner: its text |
 | `.c-hero-banner__button` | Hero banner: its button |
 | `.c-hero-banner--fade, .c-hero-banner__fade` | Hero banner: with its fade into the Page, and the fade itself |

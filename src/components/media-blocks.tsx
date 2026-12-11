@@ -245,7 +245,7 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
     { selector: ".c-hero-banner--short, .c-hero-banner--medium, .c-hero-banner--tall, .c-hero-banner--photo", description: "Hero banner: its height (photo: the picture's own shape)" },
     { selector: ".c-hero-banner__image", description: "Hero banner: the picture" },
     { selector: ".c-hero-banner__panel", description: "Hero banner: the box holding the heading, text and button" },
-    { selector: ".c-hero-banner__heading", description: "Hero banner: its heading" },
+    { selector: ".c-hero-banner__heading", description: "Hero banner: its heading (a p when set not to be a heading)" },
     { selector: ".c-hero-banner__text", description: "Hero banner: its text" },
     { selector: ".c-hero-banner__button", description: "Hero banner: its button" },
     { selector: ".c-hero-banner--fade, .c-hero-banner__fade", description: "Hero banner: with its fade into the Page, and the fade itself" },
@@ -265,7 +265,15 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
     { selector: ".c-hero-banner__snow", description: "Hero banner VHS effect: the snow that clears as it tunes in" },
     { selector: ".c-hero-banner__tear", description: "Hero banner VHS effect: strips of the picture that tear sideways in a jolt (--1 to --6)" },
   ],
-  css: `.c-hero-banner {
+  css: `/* A label set not to be a heading still looks like one. */
+p.c-hero-banner__heading {
+  margin: 0;
+  font-family: var(--bc-font-heading);
+  color: var(--bc-heading-ink, inherit);
+  text-transform: var(--bc-heading-case);
+  line-height: 1.2;
+}
+.c-hero-banner {
   position: relative;
   display: grid;
   align-items: end;
