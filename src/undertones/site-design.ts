@@ -811,7 +811,10 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 .c-song-list__lyrics-link { color: var(--bc-color-text); text-decoration-color: color-mix(in srgb, var(--bc-color-text) 40%, transparent); text-underline-offset: 3px; transition: color 0.15s; }
 .c-song-list__lyrics-link:hover { color: var(--bc-color-primary); text-decoration-color: currentColor; }
 .c-song-list__mark { font-size: 12px; }
-.c-song-list__dialog { border-radius: 8px; }
+.c-song-list__dialog { width: min(42rem, 100% - 32px); max-height: calc(100% - 32px); border-radius: 8px; }
+.c-song-list__dialog::backdrop { background: rgb(0 0 0 / 0.8); }
+@media (min-width: 40em) { .c-song-list__dialog { width: min(42rem, 100% - 64px); max-height: calc(100% - 64px); } }
+@media (min-width: 48em) { .c-song-list__dialog { width: min(42rem, 100% - 96px); max-height: calc(100% - 96px); } }
 .c-song-list__dialog-head { padding: 16px 24px; }
 .c-song-list__dialog-title { font-size: 24px; letter-spacing: 0.025em; }
 .c-song-list__dialog-writers { margin-top: 4px; font-size: 14px; }
@@ -823,10 +826,11 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 /* A Song: who wrote it above a rule, the title, its notes; the lyrics as a Section */
 .c-song-header, .c-song-notes, .c-song-lyrics { max-width: var(--bc-content-width); margin: 0 auto; padding-inline: 24px; }
 .c-song-header { padding-top: 32px; }
+/* The rule stays when a Song has no writers: it sits above the title. */
+.c-song-header--writers-first h1 { padding-top: 24px; border-top: 2px solid color-mix(in srgb, var(--bc-color-text) 40%, transparent); }
+.c-song-header--writers-first .c-song-header__writers + h1 { margin-top: 16px; }
 .c-song-header--writers-first .c-song-header__writers {
   margin: 0;
-  padding-bottom: 16px;
-  border-bottom: 2px solid color-mix(in srgb, var(--bc-color-text) 40%, transparent);
   color: var(--bc-color-muted-text);
   font-size: 12px;
   text-transform: uppercase;

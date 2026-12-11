@@ -58,15 +58,17 @@ function byLetter(songs: ListedSong[]) {
   return runs;
 }
 
-function SongItem({ song, showWriters, opens }: { song: ListedSong; showWriters: boolean; opens: number | null }) {
+/** `dialogIndex`: the Song's place in the lyrics dialog's list, when its lyrics open over the page. */
+function SongItem({ song, showWriters, dialogIndex }: { song: ListedSong; showWriters: boolean; dialogIndex: number | undefined }) {
   return (
     <li className="c-song-list__item">
-      {opens !== null && song.href ? (
-        <a className="c-song-list__lyrics-link" href={song.href} data-song={opens}>
+      {dialogIndex !== undefined && song.href ? (
+        <a className="c-song-list__lyrics-link" href={song.href} data-song={dialogIndex}>
           {song.title}
           <span className="c-song-list__mark" aria-hidden="true">
             {" ♫"}
           </span>
+          <span className="bc-visually-hidden"> (lyrics)</span>
         </a>
       ) : song.href ? (
         <span className="c-song-list__title">
@@ -94,28 +96,28 @@ function SongItem({ song, showWriters, opens }: { song: ListedSong; showWriters:
 export function SongList({ heading, showWriters, layout, intro, emptyText, openLyrics, data }: ListProps & { data: ListData }) {
   const { songs, paging } = data;
   // Each Song with lyrics to open has its place in the dialog's list.
-  const withLyrics = openLyrics ? songs.filter((s) => s.lyrics && s.href) : [];
-  const opens = (song: ListedSong) => (withLyrics.includes(song) ? withLyrics.indexOf(song) : null);
-  const items = (some: ListedSong[]) => (
+  const dialogSongs = openLyrics ? songs.flatMap((s) => (s.lyrics && s.href ? [{ id: s.id, title: s.title, writers: s.writers, lyrics: s.lyrics, href: s.href }] : [])) : [];
+  const dialogIndex = new Map(dialogSongs.map((s, i) => [s.id, i]));
+  const songItems = (some: ListedSong[]) => (
     <ul className="c-song-list__items">
       {some.map((song) => (
-        <SongItem key={song.id} song={song} showWriters={showWriters} opens={opens(song)} />
+        <SongItem key={song.id} song={song} showWriters={showWriters} dialogIndex={dialogIndex.get(song.id)} />
       ))}
     </ul>
   );
-  const Letter = heading ? "h3" : "h2";
+  const LetterHeading = heading ? "h3" : "h2";
   const list =
     layout === "letters" ? (
       <div className="c-song-list__letters">
         {byLetter(songs).map((run) => (
-          <section key={run.letter} className="c-song-list__group" aria-label={run.letter === "#" ? "Other titles" : run.letter}>
-            <Letter className="c-song-list__letter">{run.letter}</Letter>
-            {items(run.songs)}
-          </section>
+          <div key={run.letter} className="c-song-list__group">
+            <LetterHeading className="c-song-list__letter">{run.letter}</LetterHeading>
+            {songItems(run.songs)}
+          </div>
         ))}
       </div>
     ) : (
-      items(songs)
+      songItems(songs)
     );
   return (
     <section className={`c-song-list c-song-list--${layout}`} aria-label={heading ? undefined : "Songs"}>
@@ -123,8 +125,8 @@ export function SongList({ heading, showWriters, layout, intro, emptyText, openL
       {songs.length > 0 && intro ? <p className="c-song-list__intro">{intro.replaceAll("{count}", String(data.total))}</p> : null}
       {songs.length === 0 ? (
         <p className="c-song-list__empty">{emptyText || "No songs yet."}</p>
-      ) : withLyrics.length > 0 ? (
-        <SongLyricsDialog songs={withLyrics.map((s) => ({ title: s.title, writers: s.writers, lyrics: s.lyrics!, href: s.href! }))}>{list}</SongLyricsDialog>
+      ) : dialogSongs.length > 0 ? (
+        <SongLyricsDialog songs={dialogSongs}>{list}</SongLyricsDialog>
       ) : (
         list
       )}
@@ -264,7 +266,7 @@ export const songListComponent = defineComponent<ListProps, ListData>({
   color: var(--bc-color-text);
 }
 .c-song-list__dialog::backdrop {
-  background: rgb(0 0 0 / 0.8);
+  background: color-mix(in srgb, var(--bc-color-background) 85%, transparent);
 }
 .c-song-list__dialog-panel {
   display: flex;

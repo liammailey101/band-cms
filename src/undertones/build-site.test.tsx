@@ -273,7 +273,7 @@ describe("building the Undertones Site's design", () => {
     // Titles not starting with a letter go under #; "The" is filed under T.
     expect([...songs.matchAll(/c-song-list__letter">([^<]+)/g)].map((m) => m[1])).toEqual(["#", "J", "T"]);
     // A Song with lyrics opens them (its page without JavaScript); one without is plain text.
-    expect(songs).toMatch(/<a class="c-song-list__lyrics-link" href="\/music\/songs\/jimmy-jimmy" data-song="\d+">Jimmy Jimmy<span class="c-song-list__mark" aria-hidden="true"> ♫<\/span><\/a>/);
+    expect(songs).toMatch(/<a class="c-song-list__lyrics-link" href="\/music\/songs\/jimmy-jimmy" data-song="\d+">Jimmy Jimmy<span class="c-song-list__mark" aria-hidden="true"> ♫<\/span><span class="bc-visually-hidden"> \(lyrics\)<\/span><\/a>/);
     expect(songs).toContain('<span class="c-song-list__title c-song-list__title--no-lyrics">Julie Ocean</span>');
 
     const song = await visit(site, "/music/songs/jimmy-jimmy");

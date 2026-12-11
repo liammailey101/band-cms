@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 export type DialogSong = { title: string; writers: string; lyrics: string; href: string };
 
@@ -19,26 +19,47 @@ type Props = {
  */
 export function SongLyricsDialog({ songs, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const pressedOnBackdrop = useRef(false);
   const [index, setIndex] = useState<number | null>(null);
   const titleId = useId();
+
+  // Opens once the Song is in the dialog, so it is named and its Close button takes focus.
+  useEffect(() => {
+    if (index !== null && !dialog.current?.open) dialog.current?.showModal();
+  }, [index]);
 
   function open(event: MouseEvent) {
     const link = (event.target as HTMLElement).closest<HTMLAnchorElement>("a[data-song]");
     if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
     event.preventDefault();
+    opener.current = link;
     setIndex(Number(link.dataset.song));
-    dialog.current?.showModal();
   }
 
+  function closed() {
+    setIndex(null);
+    // Back to the Song's link (some browsers don't focus a link when it is clicked).
+    opener.current?.focus();
+  }
+
+  // Closes on a click outside the box, but not when a drag that began inside (selecting lyrics) ends outside.
   function closeOnBackdrop(event: MouseEvent<HTMLDialogElement>) {
-    if (event.target === dialog.current) dialog.current?.close();
+    if (pressedOnBackdrop.current && event.target === dialog.current) dialog.current?.close();
   }
 
   const song = index === null ? null : songs[index];
   return (
     <div onClick={open}>
       {children}
-      <dialog ref={dialog} className="c-song-list__dialog" aria-labelledby={titleId} onClick={closeOnBackdrop} onClose={() => setIndex(null)}>
+      <dialog
+        ref={dialog}
+        className="c-song-list__dialog"
+        aria-labelledby={titleId}
+        onMouseDown={(event) => (pressedOnBackdrop.current = event.target === dialog.current)}
+        onClick={closeOnBackdrop}
+        onClose={closed}
+      >
         {song ? (
           <div className="c-song-list__dialog-panel">
             <div className="c-song-list__dialog-head">
