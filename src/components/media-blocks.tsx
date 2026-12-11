@@ -7,7 +7,7 @@ import { parseEmbed } from "./embeds";
 import type { MediaLookup } from "./media";
 import { linkTarget } from "./site-links";
 import { artistLinks, SocialIconList } from "./site-chrome";
-import { leadNews, type ListedPost } from "./news";
+import { featuredNewsPost, type ListedPost } from "./news";
 import { formatSiteDate, isoSiteDate } from "../content/dates";
 
 /** General media Components: hero banner, button and embedded player. */
@@ -32,27 +32,27 @@ const heroSchema = z.object({
   effect: z.enum(["none", "vhs"]).default("none"),
   fade: z.boolean().default(false),
   showSocial: z.boolean().default(false),
-  leadNews: z.boolean().default(false),
-  leadPost: z.union([z.uuid(), z.literal("")]).default(""),
+  featureNews: z.boolean().default(false),
+  featuredPost: z.union([z.uuid(), z.literal("")]).default(""),
 });
 type HeroProps = z.infer<typeof heroSchema>;
 /** The Artist's social links, when the banner shows them; and the News post it leads with, when it does. */
-type HeroData = { links: ArtistLink[]; lead: ListedPost | null };
+type HeroData = { links: ArtistLink[]; featured: ListedPost | null };
 
 /**
  * The News post over the bottom of the picture: its date, title (linking to
  * it) and summary, outlined so they read on any photo. Tablets and wider
  * only: on phones a news strip set to leave it out shows it first instead.
  */
-function LeadNews({ post }: { post: ListedPost }) {
+function FeaturedNews({ post }: { post: ListedPost }) {
   return (
-    <div className="c-hero-banner__lead-row">
-      <article className="c-hero-banner__lead">
-        <p className="c-hero-banner__lead-date">
+    <div className="c-hero-banner__featured-row">
+      <article className="c-hero-banner__featured">
+        <p className="c-hero-banner__featured-date">
           <time dateTime={isoSiteDate(post.publishedAt)}>{formatSiteDate(post.publishedAt, "short")}</time>
         </p>
-        <h2 className="c-hero-banner__lead-title">{post.href ? <a href={post.href}>{post.title}</a> : post.title}</h2>
-        {post.summary ? <p className="c-hero-banner__lead-summary">{post.summary}</p> : null}
+        <h2 className="c-hero-banner__featured-title">{post.href ? <a href={post.href}>{post.title}</a> : post.title}</h2>
+        {post.summary ? <p className="c-hero-banner__featured-summary">{post.summary}</p> : null}
       </article>
     </div>
   );
@@ -89,7 +89,7 @@ function FringeFilter({ id, shift }: { id: string; shift: number }) {
   );
 }
 
-const NO_DATA: HeroData = { links: [], lead: null };
+const NO_DATA: HeroData = { links: [], featured: null };
 
 /** How many strips of the picture tear sideways in a jolt. */
 const TEARS = 6;
@@ -134,7 +134,7 @@ export function HeroBanner({ image, heading, headingLevel, hideHeading, text, bu
   const found = media(image);
   const picture = found?.kind === "image" ? found : null;
   const target = buttonLabel && buttonLink ? linkTarget(buttonLink) : null;
-  if (!picture && !heading && !text && !data.lead) return null;
+  if (!picture && !heading && !text && !data.featured) return null;
   const Heading = headingLevel === "1" ? "h1" : "h2";
   const hasVhs = effect === "vhs" && picture !== null;
   const shownHeading = hideHeading ? "" : heading;
@@ -168,7 +168,7 @@ export function HeroBanner({ image, heading, headingLevel, hideHeading, text, bu
           ) : null}
         </div>
       ) : null}
-      {data.lead ? <LeadNews post={data.lead} /> : null}
+      {data.featured ? <FeaturedNews post={data.featured} /> : null}
       {showSocial && data.links.length > 0 ? (
         <div className="c-hero-banner__social">
           <SocialIconList links={data.links} label="Follow us" block="c-hero-banner__icons" newTab />
@@ -183,7 +183,7 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
   name: "Hero banner",
   description: "A big picture across the Page, with a heading, a line of text and a button over it; can keep the picture's own shape, add a VHS effect, fade into the Page and show social icons.",
   schema: heroSchema,
-  defaults: { image: "", heading: "", headingLevel: "1", hideHeading: false, text: "", buttonLabel: "", buttonLink: "", height: "medium", effect: "none", fade: false, showSocial: false, leadNews: false, leadPost: "" },
+  defaults: { image: "", heading: "", headingLevel: "1", hideHeading: false, text: "", buttonLabel: "", buttonLink: "", height: "medium", effect: "none", fade: false, showSocial: false, featureNews: false, featuredPost: "" },
   fields: [
     { name: "image", label: "Image", kind: "media", accept: "image", hint: "Its alt text comes from the media library." },
     { name: "heading", label: "Heading", kind: "text" },
@@ -225,16 +225,16 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
     { name: "fade", label: "Fade the bottom of the picture into the Page", kind: "checkbox" },
     { name: "showSocial", label: "Show the Artist's social icons down the right edge", kind: "checkbox", hint: "The social links from the Artist's profile. They open in a new tab." },
     {
-      name: "leadNews",
-      label: "Lead with a News post over the bottom of the picture",
+      name: "featureNews",
+      label: "Feature a News post over the bottom of the picture",
       kind: "checkbox",
       hint: "Its date, title and summary, on tablets and wider. Set a news strip on this Page to leave it out, and phones show it there first.",
     },
-    { name: "leadPost", label: "News post to lead with", kind: "content", contentType: "news", emptyLabel: "The latest News post" },
+    { name: "featuredPost", label: "News post to featured with", kind: "content", contentType: "news", emptyLabel: "The latest News post" },
   ],
-  load: async ({ showSocial, leadNews: leads }, context) => ({
+  load: async ({ showSocial, featureNews, featuredPost }, context) => ({
     links: showSocial ? await artistLinks(context, "social") : [],
-    lead: leads ? await leadNews(context) : null,
+    featured: featureNews ? await featuredNewsPost(context, featuredPost) : null,
   }),
   classNames: [
     { selector: ".c-hero-banner", description: "Hero banner: the whole banner" },
@@ -246,11 +246,11 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
     { selector: ".c-hero-banner__button", description: "Hero banner: its button" },
     { selector: ".c-hero-banner--fade, .c-hero-banner__fade", description: "Hero banner: with its fade into the Page, and the fade itself" },
     { selector: ".c-hero-banner__social", description: "Hero banner: the box holding the social icons down its right edge" },
-    { selector: ".c-hero-banner__lead-row", description: "Hero banner: the Page-width row holding the lead News post over the bottom of the picture (tablets and wider)" },
-    { selector: ".c-hero-banner__lead", description: "Hero banner: the lead News post (two thirds of the row)" },
-    { selector: ".c-hero-banner__lead-date", description: "Hero banner: the lead post's date" },
-    { selector: ".c-hero-banner__lead-title", description: "Hero banner: the lead post's title, linking to it" },
-    { selector: ".c-hero-banner__lead-summary", description: "Hero banner: the lead post's summary" },
+    { selector: ".c-hero-banner__featured-row", description: "Hero banner: the Page-width row holding the featured News post over the bottom of the picture (tablets and wider)" },
+    { selector: ".c-hero-banner__featured", description: "Hero banner: the featured News post (two thirds of the row)" },
+    { selector: ".c-hero-banner__featured-date", description: "Hero banner: the featured post's date" },
+    { selector: ".c-hero-banner__featured-title", description: "Hero banner: the featured post's title, linking to it" },
+    { selector: ".c-hero-banner__featured-summary", description: "Hero banner: the featured post's summary" },
     { selector: ".c-hero-banner__icons", description: "Hero banner: the list of social icons (a row, a column from 64em)" },
     { selector: ".c-hero-banner__icons__item", description: "Hero banner: one social icon" },
     { selector: ".c-hero-banner__icons__link", description: "Hero banner: one social icon's link (a circle)" },
@@ -312,15 +312,15 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
   background: linear-gradient(to top, var(--bc-color-background) 0%, color-mix(in srgb, var(--bc-color-background) 40%, transparent) 30%, transparent 60%);
   pointer-events: none;
 }
-.c-hero-banner__lead-row {
+.c-hero-banner__featured-row {
   display: none;
 }
 @media (min-width: 48em) {
-  .c-hero-banner__lead-row {
+  .c-hero-banner__featured-row {
     display: block;
     position: absolute;
     inset-inline: 0;
-    bottom: var(--bc-space-3);
+    bottom: 1.25rem;
     z-index: 2;
     max-width: var(--bc-content-width);
     margin-inline: auto;
@@ -328,7 +328,7 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
     pointer-events: none;
   }
 }
-.c-hero-banner__lead {
+.c-hero-banner__featured {
   /* Two of three columns of a news row below, with their gap. */
   width: calc((100% - 2 * var(--bc-space-3)) * 2 / 3 + var(--bc-space-3));
   color: var(--bc-color-text);
@@ -342,24 +342,30 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
     0 1px 2px var(--bc-color-background),
     0 0 14px var(--bc-color-background);
 }
-.c-hero-banner__lead-date {
+.c-hero-banner__featured-date {
+  font-size: 0.975rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
-.c-hero-banner__lead-title {
+.c-hero-banner__featured-title {
   margin-block-start: var(--bc-space-1);
   color: var(--bc-color-text);
-  font-size: clamp(1.5rem, 1rem + 2vw, 2.4375rem);
+  font-size: 1.95rem;
 }
-.c-hero-banner__lead-title a {
+@media (min-width: 64em) {
+  .c-hero-banner__featured-title {
+    font-size: 2.4375rem;
+  }
+}
+.c-hero-banner__featured-title a {
   color: inherit;
   text-decoration: none;
 }
-.c-hero-banner__lead-title a:hover,
-.c-hero-banner__lead-title a:focus-visible {
+.c-hero-banner__featured-title a:hover,
+.c-hero-banner__featured-title a:focus-visible {
   color: var(--bc-color-primary);
 }
-.c-hero-banner__lead-summary {
+.c-hero-banner__featured-summary {
   margin-block-start: var(--bc-space-1);
   font-size: 1.1375rem;
 }

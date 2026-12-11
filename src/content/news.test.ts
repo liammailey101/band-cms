@@ -70,7 +70,7 @@ describe("News posts", () => {
     expect((await liveNews(db, artist.id, { now, limit: 10 })).total).toBe(0);
 
     await publishNewsPost(db, editor, artist.id, post.id, { now });
-    const live = await liveNewsPost(db, artist.id, "new-album-announced", now);
+    const live = await liveNewsPost(db, artist.id, { slug: "new-album-announced" }, now);
     expect(live).toMatchObject({ title: "New album announced", summary: "Our first album in years.", publishedAt: now });
     expect(await listNewsPosts(db, editor, artist.id, { now })).toEqual([
       expect.objectContaining({ id: post.id, title: "New album announced", status: "published" }),
@@ -83,7 +83,7 @@ describe("News posts", () => {
     await publishNewsPost(db, editor, artist.id, post.id, { now });
 
     await saveNewsDraft(db, editor, artist.id, post.id, form({ title: "Tour dates (updated)", slug: "tour-dates" }));
-    expect((await liveNewsPost(db, artist.id, "tour-dates", now))?.title).toBe("Tour dates");
+    expect((await liveNewsPost(db, artist.id, { slug: "tour-dates" }, now))?.title).toBe("Tour dates");
     expect((await editableNewsPost(db, editor, artist.id, post.id, { now })).status).toBe("changed");
 
     await discardNewsDraft(db, editor, artist.id, post.id);
@@ -96,11 +96,11 @@ describe("News posts", () => {
     const post = await createNewsPost(db, editor, artist.id, { title: "Live review" });
     await saveNewsDraft(db, editor, artist.id, post.id, form({ title: "Live review", slug: "live-review", author: "  Jane Doe " }));
     await publishNewsPost(db, editor, artist.id, post.id, { now });
-    expect((await liveNewsPost(db, artist.id, "live-review", now))?.author).toBe("Jane Doe");
+    expect((await liveNewsPost(db, artist.id, { slug: "live-review" }, now))?.author).toBe("Jane Doe");
 
     await db.update(newsPosts).set({ draft: { slug: "live-review", title: "Live review!", summary: "", body: [], coverImage: null, tags: [] } }).where(eq(newsPosts.id, post.id));
     await publishNewsPost(db, editor, artist.id, post.id, { now });
-    expect(await liveNewsPost(db, artist.id, "live-review", now)).toMatchObject({ title: "Live review!", author: "Jane Doe" });
+    expect(await liveNewsPost(db, artist.id, { slug: "live-review" }, now)).toMatchObject({ title: "Live review!", author: "Jane Doe" });
 
     await expect(saveNewsDraft(db, editor, artist.id, post.id, form({ author: "x".repeat(201) }))).rejects.toMatchObject({ code: "author-too-long", field: "author" });
   });
@@ -126,7 +126,7 @@ describe("News posts", () => {
     await publishNewsPost(db, editor, artist.id, post.id, { now });
 
     await unpublishNewsPost(db, editor, artist.id, post.id);
-    expect(await liveNewsPost(db, artist.id, "oops", now)).toBeNull();
+    expect(await liveNewsPost(db, artist.id, { slug: "oops" }, now)).toBeNull();
     expect(await editableNewsPost(db, editor, artist.id, post.id, { now })).toMatchObject({ status: "draft", hasDraft: true });
 
     await deleteNewsPost(db, editor, artist.id, post.id);
@@ -187,7 +187,7 @@ describe("News posts", () => {
 
     await updateMedia(db, editor, artist.id, cover.id, { title: "Cover", altText: "The band in a field", decorative: false });
     await publishNewsPost(db, editor, artist.id, post.id, { now });
-    expect((await liveNewsPost(db, artist.id, "new-album-announced", now))?.coverImage).toBe(cover.id);
+    expect((await liveNewsPost(db, artist.id, { slug: "new-album-announced" }, now))?.coverImage).toBe(cover.id);
   });
 });
 

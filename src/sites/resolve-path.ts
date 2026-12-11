@@ -38,7 +38,7 @@ const DETAIL_ITEMS: Record<ContentType, {
 }> = {
   news: {
     async find(db, artistId, match, now) {
-      const post = await liveNewsPost(db, artistId, match.slug, now);
+      const post = await liveNewsPost(db, artistId, { slug: match.slug }, now);
       if (!post || !matchFitsDate(match, post.publishedAt)) return null;
       return { detail: { type: "news", post }, id: post.id, title: post.title, description: post.summary || null, tags: post.tags };
     },

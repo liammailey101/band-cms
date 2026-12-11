@@ -70,8 +70,8 @@ export async function liveNews(
 }
 
 /** The Artist's live post with this URL name (at its address) or id (chosen in a Component's settings), if any. */
-export async function liveNewsPost(db: Reader, artistId: string, by: string | { id: string }, now: Date) {
-  const which = typeof by === "string" ? eq(newsPosts.slug, by) : eq(newsPosts.id, by.id);
+export async function liveNewsPost(db: Reader, artistId: string, by: { slug: string } | { id: string }, now: Date) {
+  const which = "slug" in by ? eq(newsPosts.slug, by.slug) : eq(newsPosts.id, by.id);
   const [row] = await db
     .select(columns)
     .from(newsPosts)

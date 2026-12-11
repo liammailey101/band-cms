@@ -83,8 +83,8 @@ describe("building the Undertones Site's design", () => {
       await publishNewsPost(db, owner, site.artistId, post.id, { goLiveAt: new Date(day), now });
     }
     const home = await visit(site, "/");
-    expect(home).toContain('<h2 class="c-hero-banner__lead-title">Big news</h2>');
-    expect(home).toMatch(/<section class="c-news-latest c-news-latest--boxes"><h2 class="c-news-latest__heading">News<\/h2><div class="c-news-latest__boxes"><ul class="c-news-latest__column c-news-latest__column--lead">[\s\S]*Big news[\s\S]*Older news/);
+    expect(home).toContain('<h2 class="c-hero-banner__featured-title">Big news</h2>');
+    expect(home).toMatch(/<section class="c-news-latest c-news-latest--boxes"><h2 class="c-news-latest__heading">News<\/h2><div class="c-news-latest__boxes"><ul class="c-news-latest__column c-news-latest__column--featured">[\s\S]*Big news[\s\S]*Older news/);
     expect(home).toContain('<section class="c-hero-banner c-hero-banner--photo c-hero-banner--vhs c-hero-banner--fade" style="--c-hero-banner-fringe:url(#');
     expect(home).toContain('<h1 class="bc-visually-hidden">The Undertones</h1>');
     expect(home).toContain(`/_media/${first.images.homeHero}/`);

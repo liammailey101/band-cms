@@ -176,25 +176,25 @@ describe("news on Sites", () => {
       await updateComponent(db, owner, page.id, placed.id, form);
       return placed.id;
     };
-    const hero = await place("hero-banner", { heading: "The Undertones", headingLevel: "1", height: "medium", effect: "none", leadNews: "on", leadPost: "" });
-    await place("news-latest", { heading: "News", count: "5", tag: "", leaveOut: "", moreLink: "", moreLabel: "", layout: "boxes", leaveOutLead: "on" });
+    const hero = await place("hero-banner", { heading: "The Undertones", headingLevel: "1", height: "medium", effect: "none", featureNews: "on", featuredPost: "" });
+    await place("news-latest", { heading: "News", count: "5", tag: "", leaveOut: "", moreLink: "", moreLabel: "", layout: "boxes", leaveOutFeatured: "on" });
     await publishPage(db, owner, page.id);
 
     const html = (await visit(main, "/home")).html!;
-    expect(html).toContain('<h2 class="c-hero-banner__lead-title">Post 5</h2>');
-    expect(html).toMatch(/<ul class="c-news-latest__column c-news-latest__column--lead"><li class="c-news-latest__item"><article><p class="c-news-latest__date"><time[^>]*>\d+ \w{3} \d{4}<\/time><\/p><h3 class="c-news-latest__title">Post 5<\/h3>/);
+    expect(html).toContain('<h2 class="c-hero-banner__featured-title">Post 5</h2>');
+    expect(html).toMatch(/<ul class="c-news-latest__column c-news-latest__column--featured"><li class="c-news-latest__item"><article><p class="c-news-latest__date"><time[^>]*>\d+ \w{3} \d{4}<\/time><\/p><h3 class="c-news-latest__title">Post 5<\/h3>/);
     expect(html.match(/>Post 5</g)).toHaveLength(2);
-    // Four short text-only posts: one a column lines up best, so three show. With the lead, phones show three boxes in all.
+    // Four short text-only posts: one a column lines up best, so three show. With the featured, phones show three boxes in all.
     expect(html.match(/c-news-latest__item--wide-only/g)).toHaveLength(1);
     expect(html).not.toContain("Post 1");
 
     // A picked post leads instead, and the strip leaves that one out.
     const form = new FormData();
-    for (const [name, value] of Object.entries({ heading: "The Undertones", headingLevel: "1", height: "medium", effect: "none", leadNews: "on", leadPost: posts[1].id })) form.set(name, value);
+    for (const [name, value] of Object.entries({ heading: "The Undertones", headingLevel: "1", height: "medium", effect: "none", featureNews: "on", featuredPost: posts[1].id })) form.set(name, value);
     await updateComponent(db, owner, page.id, hero, form);
     await publishPage(db, owner, page.id);
     const picked = (await visit(main, "/home")).html!;
-    expect(picked).toContain('<h2 class="c-hero-banner__lead-title">Post 2</h2>');
+    expect(picked).toContain('<h2 class="c-hero-banner__featured-title">Post 2</h2>');
     expect(picked.match(/>Post 2</g)).toHaveLength(2);
     expect(picked.match(/>Post 5</g)).toHaveLength(1);
   });
