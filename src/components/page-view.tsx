@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { log } from "../observability/log";
 import type { PublishedPage } from "../sites/load-page";
+import { pageHookAttributes, type PageHooks } from "../sites/page-hooks";
 import { noMedia, type MediaLookup } from "./media";
 import { LOAD_FAILED } from "./page-data";
 import { contentsBySlot, PAGE_CONTENT_TYPE, pageTree } from "./page-tree";
@@ -24,6 +25,7 @@ export function PageView({
   data = [],
   banner = null,
   after = null,
+  hooks = null,
 }: {
   page: PublishedPage;
   registry?: ComponentRegistry;
@@ -33,6 +35,8 @@ export function PageView({
   banner?: ReactNode;
   /** Shown after the Page, outside its landmarks' content: the cookie settings link on live Sites. */
   after?: ReactNode;
+  /** What customer CSS can tell this Page by: the whole Page, frame included, is wrapped in a `bc-page` element carrying them. */
+  hooks?: PageHooks | null;
 }) {
   const tree = pageTree(page.components, registry);
 
@@ -66,7 +70,7 @@ export function PageView({
   }
 
   const framed = tree.roots.some((i) => page.components[i].type === PAGE_CONTENT_TYPE);
-  return (
+  const whole = (
     <>
       <a className="bc-skip-link" href="#main">
         Skip to content
@@ -75,5 +79,12 @@ export function PageView({
       {framed ? tree.roots.map(render) : <main id="main">{tree.roots.map(render)}</main>}
       {after}
     </>
+  );
+  return hooks ? (
+    <div className="bc-page" {...pageHookAttributes(hooks)}>
+      {whole}
+    </div>
+  ) : (
+    whole
   );
 }

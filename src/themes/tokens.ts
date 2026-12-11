@@ -135,7 +135,7 @@ function luminance(color: string) {
 
 const SPACE_STEPS = [1, 2, 3, 4, 6, 8];
 
-/** The tokens as custom properties, in the `theme` cascade layer. */
+/** The tokens as custom properties, in the `theme` cascade layer: on the page and again on each Page's hooks element (src/sites/page-hooks.ts), so tokens customer CSS sets for one Page or section reach the properties made from them. */
 export function themeCss(t: ThemeTokens) {
   const outline = isOutline(t);
   const properties: [string, string][] = [
@@ -159,7 +159,7 @@ export function themeCss(t: ThemeTokens) {
     ["--bc-button-text", outline ? "var(--bc-color-primary)" : "var(--bc-color-on-primary)"],
     ["--bc-button-border", "var(--bc-color-primary)"],
   ];
-  return `@layer theme {\n  :root {\n${properties.map(([name, value]) => `    ${name}: ${value};`).join("\n")}\n  }\n}\n`;
+  return `@layer theme {\n  :root, .bc-page {\n${properties.map(([name, value]) => `    ${name}: ${value};`).join("\n")}\n  }\n}\n`;
 }
 
 /** The font service stylesheet for the Theme's fonts, or null when it uses only the system font. */

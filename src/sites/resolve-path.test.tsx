@@ -64,7 +64,7 @@ async function visit(site: { id: string; artistId: string }, address: string) {
   const context: ComponentContext = { db, artistId: site.artistId, siteId: site.id, now, query: new URLSearchParams(search), ...pick(resolved) };
   const data = await loadPageData(resolved.page, context);
   if (pageNumberOutOfRange(resolved.pageNumber, data)) return { status: 404 as const, resolved };
-  return { status: 200 as const, resolved, html: renderToStaticMarkup(<PageView page={resolved.page} data={data} />) };
+  return { status: 200 as const, resolved, html: renderToStaticMarkup(<PageView page={resolved.page} data={data} hooks={resolved.hooks} />) };
 }
 
 function pick({ basePath, pageNumber, detail, detailPatterns, taggedDetailPatterns }: ResolvedPath) {
@@ -208,6 +208,34 @@ describe("news on Sites", () => {
 
     expect((await visit(main, "/news")).html).not.toContain("Not yet");
     expect((await visit(main, "/news/not-yet")).status).toBe(404);
+  });
+
+  it("names each address's Page, section and item type, so customer CSS can style one Page or section", async () => {
+    const { owner, artist, main } = await givenArtistWithTwoSites();
+    await publishPost(owner, artist.id, "Album out now", new Date("2026-07-01T23:30:00Z"));
+    const layout = await createDetailLayout(db, owner, main.id, "news");
+    await updatePageSettings(db, owner, layout.id, { title: "News post", slug: "news/{slug}", seoTitle: "", seoDescription: "" });
+    await publishPage(db, owner, layout.id);
+    await givenNewsPage(owner, main.id, {});
+    const reviews = await createPage(db, owner, main.id, { title: "Reviews", slug: "tour-dates/reviews" });
+    await publishPage(db, owner, reviews.id);
+
+    const hooksAt = async (address: string) => {
+      const shown = await visit(main, address);
+      return shown.status === 200 ? shown.resolved.hooks : null;
+    };
+    expect(await hooksAt("/")).toEqual({ page: "/", section: "", item: null });
+    expect(await hooksAt("/tour-dates/reviews")).toEqual({ page: "/tour-dates/reviews", section: "tour-dates", item: null });
+    expect(await hooksAt("/news/album-out-now")).toEqual({ page: "/news/album-out-now", section: "news", item: "news" });
+    expect(await hooksAt("/privacy")).toEqual({ page: "/privacy", section: "privacy", item: null });
+
+    // Previews name the Page they preview, so Designers see its section's look; a Detail layout's address is its URL pattern.
+    expect(await hooksAt(`/_preview/${await createPreviewLink(db, owner, reviews.id, { now: day(1) })}`)).toEqual({ page: "/tour-dates/reviews", section: "tour-dates", item: null });
+    expect(await hooksAt(`/_preview/${await createPreviewLink(db, owner, layout.id, { now: day(1) })}`)).toEqual({ page: "/news/{slug}", section: "news", item: "news" });
+
+    // The hooks wrap the whole Page, Site frame included.
+    expect((await visit(main, "/tour-dates/reviews")).html).toMatch(/^<div class="bc-page" data-page="\/tour-dates\/reviews" data-section="tour-dates"><a class="bc-skip-link"/);
+    expect((await visit(main, "/news/album-out-now")).html).toContain('<div class="bc-page" data-page="/news/album-out-now" data-section="news" data-item="news">');
   });
 
   it("previews a news Detail layout with the newest live post, or an example, never an unpublished one", async () => {

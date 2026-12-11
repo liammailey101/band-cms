@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
 import { componentRegistry } from "@/components/registry";
 import { getDb } from "@/db/client";
+import { PAGE_HOOK_SELECTORS } from "@/sites/page-hooks";
 import { CUSTOM_CSS_MAX_LENGTH } from "@/themes/custom-css";
 import { FONT_LIBRARY } from "@/themes/fonts";
 import { SAVED_THEME_NAME_MAX, savedThemesFor } from "@/themes/saved-themes";
@@ -218,7 +219,8 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
               autoFocus={!!cssError}
             />
             <p id="theme-customCss-hint" className="text-sm text-muted-foreground">
-              Target the class names below, and the Theme&apos;s colours and sizes as var(--bc-color-primary) and so on.
+              Target the class names below, and the Theme&apos;s colours and sizes as var(--bc-color-primary) and so on. To style one Page or
+              section, start a selector with its hook, listed first below.
             </p>
             {cssError ? (
               <p id="theme-customCss-error" className="text-sm font-medium text-destructive">
@@ -231,7 +233,7 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
           </Button>
         </form>
         <details className="text-sm">
-          <summary className="cursor-pointer font-medium">Class names you can target</summary>
+          <summary className="cursor-pointer font-medium">Page hooks and class names you can target</summary>
           <Table className="mt-2">
             <TableHeader>
               <TableRow>
@@ -246,6 +248,14 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
                 </TableCell>
                 <TableCell>Any button or button-style link</TableCell>
               </TableRow>
+              {PAGE_HOOK_SELECTORS.map((hook) => (
+                <TableRow key={hook.selector}>
+                  <TableCell>
+                    <code>{hook.selector}</code>
+                  </TableCell>
+                  <TableCell>{`${hook.description}. Set Theme colours here, such as --bc-color-primary, to change them on those Pages, header and footer included.`}</TableCell>
+                </TableRow>
+              ))}
               {componentRegistry.all().flatMap((definition) =>
                 definition.classNames.map((entry) => (
                   <TableRow key={entry.selector}>

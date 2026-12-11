@@ -187,7 +187,7 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
     font-size: 30px;
     font-weight: 400;
   }
-  .c-header__nav--full-screen [aria-expanded="true"] + .c-header__links .c-header__link[aria-current="page"] { background: rgb(242 183 5 / 0.2); text-decoration: none; }
+  .c-header__nav--full-screen [aria-expanded="true"] + .c-header__links .c-header__link[aria-current="page"] { background: color-mix(in srgb, var(--bc-color-primary) 20%, transparent); text-decoration: none; }
 }
 
 /* Footer: small print and social icons on one row, links below */
@@ -309,4 +309,34 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
   .c-hero-banner__icons__link { min-width: 36px; min-height: 36px; }
   .c-hero-banner__icons__icon { width: 18px; height: 18px; }
 }
+
+/* Section colours (#86): each section's Pages, header and footer included, take its old colour in place of the gold.
+   All read at 4.5:1 or more on the surface colour and under black text, so links need no lighter shade. Home keeps the gold. */
+[data-section="news"] { --bc-color-primary: #dc593e; --bc-color-link: #dc593e; }
+[data-section="tour-dates"] { --bc-color-primary: #cb58a5; --bc-color-link: #cb58a5; }
+[data-section="music"] { --bc-color-primary: #8b72e7; --bc-color-link: #8b72e7; }
+[data-section="videos"] { --bc-color-primary: #0c93d4; --bc-color-link: #0c93d4; }
+[data-section="photos"] { --bc-color-primary: #199d95; --bc-color-link: #199d95; }
+[data-section="rocking-humdingers-club"] { --bc-color-primary: #549f25; --bc-color-link: #549f25; }
+[data-section="press-kit"] { --bc-color-primary: #ca8a04; --bc-color-link: #ca8a04; }
+[data-section="contact"] { --bc-color-primary: #8a94a6; --bc-color-link: #8a94a6; }
+[data-section="privacy"] { --bc-color-primary: #8a94a6; --bc-color-link: #8a94a6; }
+[data-section="cookies"] { --bc-color-primary: #8a94a6; --bc-color-link: #8a94a6; }
+[data-section="accessibility"] { --bc-color-primary: #8a94a6; --bc-color-link: #8a94a6; }
+[data-section="terms"] { --bc-color-primary: #8a94a6; --bc-color-link: #8a94a6; }
+
+/* Logo wash: the white logo tinted a quarter of the way to the section's colour, clearing on hover; none on the home Page. */
+.c-header__brand { position: relative; }
+.c-header__brand::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--bc-color-primary);
+  mix-blend-mode: multiply;
+  opacity: 0.25;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.c-header__brand:hover::after { opacity: 0; }
+[data-page="/"] .c-header__brand::after { content: none; }
 `;

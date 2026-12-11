@@ -78,6 +78,12 @@ describe("Theme CSS", () => {
     expect(css).toContain(`--bc-font-heading: "Playfair Display", serif;`);
   });
 
+  it("sets the tokens again on each Page's hooks element, so a section's colours set there reach what is made from them", () => {
+    // Customer CSS such as [data-section="news"] { --bc-color-primary: … } sets the colour on .bc-page;
+    // buttons' colours are made from it there, not on :root where it is still the Theme's.
+    expect(themeCss(DEFAULT_TOKENS)).toMatch(/^@layer theme \{\n  :root, \.bc-page \{\n/);
+  });
+
   it("styles buttons solid or outlined", () => {
     expect(themeCss({ ...DEFAULT_TOKENS, buttonStyle: "solid" })).toContain("--bc-button-background: var(--bc-color-primary);");
     expect(themeCss({ ...DEFAULT_TOKENS, buttonStyle: "outline" })).toContain("--bc-button-background: transparent;");

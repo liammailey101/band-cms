@@ -20,7 +20,7 @@ import { createPage, editablePage, openSiteFrame, publishPage, updateComponent }
 import { resolveSitePath } from "../sites/resolve-path";
 import { checkCustomCss } from "../themes/custom-css";
 import { loadSiteTheme, themeForDesign } from "../themes/themes";
-import { parseTokens } from "../themes/tokens";
+import { contrastRatio, parseTokens } from "../themes/tokens";
 import { buildUndertonesSite } from "./build-site";
 import { UNDERTONES_CSS, UNDERTONES_TOKENS } from "./site-design";
 
@@ -54,6 +54,30 @@ describe("building the Undertones Site's design", () => {
   it("uses a Theme that passes the Theme's own checks and customer CSS that passes the CSS check", () => {
     expect(parseTokens(UNDERTONES_TOKENS)).toEqual({ ok: true, tokens: UNDERTONES_TOKENS });
     expect(checkCustomCss(UNDERTONES_CSS)).toMatchObject({ ok: true });
+  });
+
+  it("gives each section its old colour in readable contrast, and leaves the logo unwashed on the home Page", () => {
+    // The old site's section colours (project design brief); the home Page keeps the Theme's gold.
+    const sections = [...UNDERTONES_CSS.matchAll(/\[data-section="([a-z-]+)"\][^{]*\{ --bc-color-primary: (#[0-9a-f]{6}); --bc-color-link: (#[0-9a-f]{6}); \}/g)];
+    expect(Object.fromEntries(sections.map(([, section, primary]) => [section, primary]))).toEqual({
+      news: "#dc593e",
+      "tour-dates": "#cb58a5",
+      music: "#8b72e7",
+      videos: "#0c93d4",
+      photos: "#199d95",
+      "rocking-humdingers-club": "#549f25",
+      "press-kit": "#ca8a04",
+      contact: "#8a94a6",
+      privacy: "#8a94a6",
+      cookies: "#8a94a6",
+      accessibility: "#8a94a6",
+      terms: "#8a94a6",
+    });
+    for (const [, , primary, link] of sections) {
+      expect(contrastRatio(link, UNDERTONES_TOKENS.surface)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(primary, UNDERTONES_TOKENS.onPrimary)).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(UNDERTONES_CSS).toContain('[data-page="/"] .c-header__brand::after { content: none; }');
   });
 
   it("publishes the Theme, logo and Site frame, and changes nothing when run again", async () => {

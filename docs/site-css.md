@@ -515,6 +515,25 @@ A Designer writes custom CSS for a Site on its Theme screen. It goes into the `c
 
 It is checked on save (`src/themes/custom-css.ts`) and refused, naming the line, if a browser would read it differently from how it looks: an unclosed brace, comment, string or url(), or a string broken across lines (browsers end a string at a line break, which could otherwise close the layer early). It is also refused if it uses `@import`, `@charset` or `@namespace`, points url() anywhere but an https address, data or a path on the Site, contains `<`, or contains `javascript:`, `expression(` or `-moz-binding` (escapes are decoded first). Staff are trusted, so other https addresses (web fonts, images on a CDN) are allowed. A refused attempt is kept for its author to fix and is never served. The CSS is checked again before a Site is served (remembered per distinct CSS), and left out (logged once as `theme.custom_css_skipped`) if it fails, so a broken rule can't escape its layer or take the Site down. A fuzz run against Chromium found no accepted input that leaves its layer.
 
+## Styling one Page or section
+
+Every Page, Site frame included, is wrapped in a `.bc-page` element (`display: contents`, so it adds no box) carrying hooks from `src/sites/page-hooks.ts`:
+
+| Hook | Names |
+|---|---|
+| `data-page` | The Page's address, such as `/tour-dates/reviews`; `/` for the home Page. A page of a list (`/news/page/2`) has its Page's address; a Content item's page has its own (`/news/album-out-now`); a preview has the previewed Page's address, or a Detail layout's URL pattern. |
+| `data-section` | The address's first part, such as `tour-dates`; empty on the home Page and for patterns that start with a placeholder. |
+| `data-item` | On a Content item's page only: its Content type (`news`, `gig`, `release`, `photo-gallery`, `video-gallery`, `song`). |
+
+The Theme's tokens are set on `.bc-page` as well as `:root`, so custom CSS can change a token for one Page or section and everything made from it follows, header and footer included:
+
+```css
+[data-section="tour-dates"] { --bc-color-primary: #cb58a5; --bc-color-link: #e08cc4; }
+[data-page="/"] .c-header__logo { filter: none; }
+```
+
+The `body` is outside `.bc-page`; reach it with `body:has(.bc-page[data-section="news"])`. The Theme screen lists these hooks above the class names.
+
 ## Component CSS rules
 
 - Use only the Component's own `c-<type>` class names (for example `.c-rich-text`, or `c-<type>__part` for its parts) and shared `bc-` classes, and list them in `classNames`. A test checks both.

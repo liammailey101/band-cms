@@ -534,7 +534,10 @@ export async function loadPreviewByToken(
   siteId: string,
   token: string,
   options: { now?: Date } = {},
-): Promise<{ page: PublishedPage; pageId: string; detailOf: ContentType | null; detailTag: string | null; isFrame: boolean } | { refused: PreviewRefusal }> {
+): Promise<
+  | { page: PublishedPage; pageId: string; /** Its address (a Detail layout's URL pattern). */ path: string; detailOf: ContentType | null; detailTag: string | null; isFrame: boolean }
+  | { refused: PreviewRefusal }
+> {
   if (!token) return { refused: "unknown" };
   const now = options.now ?? new Date();
   const [found] = await db
@@ -545,7 +548,7 @@ export async function loadPreviewByToken(
   if (!found) return { refused: "unknown" };
   if (found.row.siteId !== siteId) return { refused: "other-site" };
   if (found.expiresAt <= now) return { refused: "expired" };
-  return { page: asPage(found.row.draft ?? (await liveSnapshot(db, found.row))), pageId: found.row.id, detailOf: found.row.detailOf, detailTag: found.row.detailTag, isFrame: found.row.isFrame };
+  return { page: asPage(found.row.draft ?? (await liveSnapshot(db, found.row))), pageId: found.row.id, path: found.row.path, detailOf: found.row.detailOf, detailTag: found.row.detailTag, isFrame: found.row.isFrame };
 }
 
 async function pageForDesign(db: Db, actor: Actor, pageId: string) {
