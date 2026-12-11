@@ -206,15 +206,15 @@ async function ensurePage(
   const current = await editablePage(db, actor, pageId);
   if (current.hasDraft && current.isPublished) throw new Error(`The ${name} has unpublished changes: publish or discard them in the admin, then run this again.`);
   const { draft } = current;
-  const resettle = settings && (draft.title !== settings.title || draft.path !== settings.path);
-  if (settings && resettle) {
+  const settingsChanged = settings !== undefined && (draft.title !== settings.title || draft.path !== settings.path);
+  if (settings && settingsChanged) {
     await updatePageSettings(db, actor, pageId, { title: settings.title, slug: settings.path.slice(1), seoTitle: draft.seoTitle ?? "", seoDescription: draft.seoDescription ?? "" });
   }
   const placed = placedComponents(current.draft);
   const wanted = wantedFor(placed);
   // Stored settings keep no key order, so compare them as values.
   const same = placed.length === wanted.length && placed.every((c, i) => c.type === wanted[i].type && isDeepStrictEqual(c.props, wanted[i].props));
-  if (same && !resettle && current.isPublished && !current.hasDraft) return false;
+  if (same && !settingsChanged && current.isPublished && !current.hasDraft) return false;
   if (!same) {
     for (const c of current.draft.components) if (c.type !== PAGE_CONTENT_TYPE && !c.parent) await removeComponent(db, actor, pageId, c.id);
     for (const [position, { type, props }] of wanted.entries()) {

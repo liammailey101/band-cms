@@ -1,4 +1,5 @@
 import type { ThemeTokens } from "../themes/tokens";
+import type { ContentType } from "../db/schema";
 
 /**
  * The Undertones Site's look (issue #85), from the old site's design
@@ -123,12 +124,12 @@ export function undertonesHome(images: { homeHero: string }): ComponentSpec[] {
 /** An inner Page the build makes at its old address. */
 export type PageSpec = { path: string; title: string; components: ComponentSpec[] };
 /** A Detail layout the build makes: for one Content type (and tag), at its old URL pattern. */
-export type LayoutSpec = { contentType: "news" | "gig" | "release" | "photo-gallery" | "video-gallery" | "song"; tag?: string; pattern: string; title: string; components: ComponentSpec[] };
+export type LayoutSpec = { contentType: ContentType; tag?: string; pattern: string; title: string; components: ComponentSpec[] };
 
 /** An inner Page's banner: the old banner photo washed in the section's colour, with the section's name. */
-const banner = (image: string, heading: string, headingLevel: "1" | "2" = "1"): ComponentSpec => ({
+const banner = (image: string, heading: string, headingLevel: "1" | "none" = "1"): ComponentSpec => ({
   type: "hero-banner",
-  props: { image, heading, headingLevel, height: "short" },
+  props: { image, heading, headingLevel, height: "short", showSocial: true },
 });
 const BREADCRUMBS: ComponentSpec = { type: "breadcrumbs", props: { homeLabel: "Home", showBack: true } };
 const BACK: ComponentSpec = { type: "back-link", props: { label: "Back" } };
@@ -169,6 +170,7 @@ function tourDates(images: { banner: string }): PageSpec {
           layout: "cards",
           showAuthor: true,
           bylineFirst: true,
+          shortDates: true,
           pageParam: "reviews",
           anchor: "live-reviews",
           showSummary: true,
@@ -187,7 +189,7 @@ export function undertonesPages(images: { banner: string }): PageSpec[] {
 
 /** An article (news post, live review, club article): byline above the title, the cover, the words, then Back. */
 const article = (images: { banner: string }, section: string): ComponentSpec[] => [
-  banner(images.banner, section, "2"),
+  banner(images.banner, section, "none"),
   BREADCRUMBS,
   { type: "news-post-header", props: { showDate: true, showTags: false, showAuthor: true, bylineFirst: true } },
   { type: "news-post-cover", props: { width: "beside" } },
@@ -535,6 +537,9 @@ h1, h2, h3, h4 { letter-spacing: 0.02em; }
 }
 .c-news-list__date { margin: 0; color: var(--bc-color-muted-text); font-size: 12px; text-transform: uppercase; letter-spacing: 0.025em; }
 .c-news-list__title { margin: 4px 0 0; font-family: var(--bc-font-body); font-size: 18px; text-transform: none; letter-spacing: 0; }
+@media (min-width: 40em) { .c-news-list__title { font-size: 20px; } }
+.c-news-list--cards .c-news-list__cover { transition: transform 0.2s; }
+.c-news-list--cards .c-news-list__item:hover .c-news-list__cover { transform: scale(1.03); }
 .c-news-list__title a { color: var(--bc-color-heading); text-decoration: none; }
 .c-news-list__title a:hover { color: var(--bc-color-primary); }
 .c-news-list__summary { margin: 8px 0 0; color: var(--bc-color-muted-text); font-size: 14px; }

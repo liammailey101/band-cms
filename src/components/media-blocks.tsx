@@ -24,7 +24,7 @@ const linkHint = "An address on this Site such as /tour, or a full https:// addr
 const heroSchema = z.object({
   image: z.union([z.uuid(), z.literal("")]),
   heading: z.string().trim().max(200),
-  headingLevel: z.enum(["1", "2"]),
+  headingLevel: z.enum(["1", "2", "none"]),
   hideHeading: z.boolean().default(false),
   text: z.string().trim().max(500),
   buttonLabel: z.string().trim().max(60),
@@ -137,7 +137,7 @@ export function HeroBanner({ image, heading, headingLevel, hideHeading, text, bu
   const picture = found?.kind === "image" ? found : null;
   const target = buttonLabel && buttonLink ? linkTarget(buttonLink) : null;
   if (!picture && !heading && !text && !data.featured) return null;
-  const Heading = headingLevel === "1" ? "h1" : "h2";
+  const Heading = headingLevel === "1" ? "h1" : headingLevel === "2" ? "h2" : "p";
   const hasVhs = effect === "vhs" && picture !== null;
   const shownHeading = hideHeading ? "" : heading;
   const classes = ["c-hero-banner", `c-hero-banner--${height}`, hasVhs ? "c-hero-banner--vhs" : "", fade ? "c-hero-banner--fade" : ""].filter(Boolean).join(" ");
@@ -196,6 +196,7 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
       options: [
         { value: "1", label: "Main heading of the Page" },
         { value: "2", label: "Section heading" },
+        { value: "none", label: "Not a heading (a label, such as the section's name over an item's own page)" },
       ],
       hint: "Each Page should have one main heading.",
     },

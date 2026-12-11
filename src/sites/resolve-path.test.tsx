@@ -69,8 +69,8 @@ async function visit(site: { id: string; artistId: string }, address: string) {
   return { status: 200 as const, resolved, html: renderToStaticMarkup(<PageView page={resolved.page} data={data} hooks={resolved.hooks} />) };
 }
 
-function pick({ basePath, pageNumber, detail, detailPatterns, taggedDetailPatterns }: ResolvedPath) {
-  return { basePath, pageNumber, detail, detailPatterns, taggedDetailPatterns };
+function pick({ basePath, pageNumber, detail, detailPatterns, taggedDetailPatterns, hooks, page }: ResolvedPath) {
+  return { basePath, pageNumber, detail, detailPatterns, taggedDetailPatterns, shown: { address: hooks.page, title: page.title } };
 }
 
 const day = (n: number) => new Date(now.getTime() - n * 24 * 3600_000);
@@ -165,6 +165,11 @@ describe("news on Sites", () => {
         '<a class="c-breadcrumbs__back" href="/tour-dates"><span aria-hidden="true">← </span>Back</a></nav>',
     );
     expect(review).toContain('<p class="c-back-link"><a href="/tour-dates"><span aria-hidden="true">← </span>Back</a></p>');
+
+    // A preview of the layout's Draft shows where its items will be, ending with the layout's name.
+    const preview = (await visit(main, `/_preview/${await createPreviewLink(db, owner, layout.id, { now: day(1) })}`)).html;
+    expect(preview).toContain('<a class="c-breadcrumbs__link" href="/tour-dates">Tour dates</a>');
+    expect(preview).toContain('<span class="c-breadcrumbs__current" aria-current="page">Live review</span>');
 
     const top = (await visit(main, "/tour-dates")).html;
     expect(top).toContain('<li class="c-breadcrumbs__item"><span class="c-breadcrumbs__current" aria-current="page">Tour dates</span></li></ol></nav>');

@@ -1,8 +1,7 @@
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { gigName } from "../content/gig-names";
 import { pages } from "../db/schema";
-import type { ComponentContext, DetailItem } from "./definition";
+import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
 
 /**
@@ -21,43 +20,30 @@ export function addressesAbove(path: string): string[] {
   return parts.slice(0, -1).map((_, i) => `/${parts.slice(0, i + 1).join("/")}`);
 }
 
-/** What a Detail layout's item is called, as its own heading names it. */
-function itemTitle(detail: DetailItem): string {
-  switch (detail.type) {
-    case "news":
-      return detail.post.title;
-    case "gig":
-      return gigName(detail.gig);
-    case "release":
-      return detail.release.title;
-    case "photo-gallery":
-    case "video-gallery":
-      return detail.gallery.title;
-    case "song":
-      return detail.song.title;
-  }
+// Breadcrumbs and a Back link on one Page ask once: by the Page's Components, the same for each.
+const asked = new WeakMap<object, Promise<Whereabouts | null>>();
+
+function whereabouts(context: ComponentContext): Promise<Whereabouts | null> {
+  const key = context.pageComponents;
+  if (!key) return findWhereabouts(context);
+  const found = asked.get(key) ?? findWhereabouts(context);
+  asked.set(key, found);
+  return found;
 }
 
-async function whereabouts(context: ComponentContext): Promise<Whereabouts | null> {
-  const path = context.basePath;
+async function findWhereabouts(context: ComponentContext): Promise<Whereabouts | null> {
+  const path = context.shown?.address ?? context.basePath;
   if (path === "/") return null;
   const above = addressesAbove(path);
-  const rows = await context.db
-    .select({ path: pages.path, title: pages.title })
-    .from(pages)
-    .where(
-      and(
-        eq(pages.siteId, context.siteId),
-        inArray(pages.path, context.detail ? above : [...above, path]),
-        isNotNull(pages.publishedAt),
-        isNull(pages.detailOf),
-        eq(pages.isFrame, false),
-      ),
-    );
+  const rows = above.length
+    ? await context.db
+        .select({ path: pages.path, title: pages.title })
+        .from(pages)
+        .where(and(eq(pages.siteId, context.siteId), inArray(pages.path, above), isNotNull(pages.publishedAt), isNull(pages.detailOf), eq(pages.isFrame, false)))
+    : [];
   const titles = new Map(rows.map((row) => [row.path, row.title]));
   const trail = above.filter((address) => titles.has(address)).map((address) => ({ label: titles.get(address)!, href: address }));
-  const current = context.detail ? itemTitle(context.detail) : (titles.get(path) ?? "");
-  return { trail, current, back: trail.at(-1)?.href ?? null };
+  return { trail, current: context.shown?.title ?? "", back: trail.at(-1)?.href ?? null };
 }
 
 const BackArrow = () => <span aria-hidden="true">← </span>;
@@ -134,7 +120,7 @@ export const breadcrumbsComponent = defineComponent<BreadcrumbsProps, Whereabout
   list-style: none;
 }
 .c-breadcrumbs__item + .c-breadcrumbs__item::before {
-  content: "/";
+  content: "/" / "";
   margin-inline-end: var(--bc-space-1);
   color: var(--bc-color-muted-text);
 }
@@ -167,7 +153,10 @@ export const backLinkComponent = defineComponent<BackLinkProps, string | null>({
   defaults: { label: "Back" },
   fields: [{ name: "label", label: "Words", kind: "text", hint: "Such as Back." }],
   load: async (_props, context) => (await whereabouts(context))?.back ?? null,
-  classNames: [{ selector: ".c-back-link", description: "Back link: the paragraph holding it" }],
+  classNames: [
+    { selector: ".c-back-link", description: "Back link: the paragraph holding it" },
+    { selector: ".c-back-link a", description: "Back link: the link itself" },
+  ],
   css: `.c-back-link {
   max-width: var(--bc-content-width);
   margin: var(--bc-space-4) auto;

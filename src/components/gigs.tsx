@@ -107,7 +107,7 @@ const GIG_LAYOUT_FIELD: SettingsField = {
 function GigRows({ gigs: shown, block, layout, headingLevel, showTickets, showSupport }: {
   gigs: ListedGig[];
   block: string;
-  layout: "stacked" | "line";
+  layout: z.infer<typeof gigLayoutSchema>;
   headingLevel: 2 | 3;
   showTickets: boolean;
   showSupport: boolean;
@@ -135,6 +135,8 @@ const gigUpcomingSchema = z.object({
   moreLabel: z.string().trim().max(60).default(""),
   layout: gigLayoutSchema,
   ...listShowingSchema,
+  // Paged upcoming lists showed their page count before it was a setting.
+  showSummary: z.boolean().default(true),
 });
 type GigUpcomingProps = z.infer<typeof gigUpcomingSchema>;
 /** The Gigs to show; with paging when the list is set to page. */
@@ -297,6 +299,7 @@ export const gigUpcomingComponent = defineComponent<GigUpcomingProps, GigUpcomin
     moreLabel: "",
     layout: "stacked",
     ...LIST_SHOWING_DEFAULTS,
+    showSummary: true,
   },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },

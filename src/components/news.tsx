@@ -107,7 +107,7 @@ function PostByline({ block, publishedAt, author, showDate = true, showAuthor, d
  * boxes layout) it reads date, title, cover, summary, with a short date;
  * otherwise cover, title, date, summary.
  */
-function ListedPostItem({ post, block, headingLevel, showSummary, showCover, showAuthor, box = false, bylineFirst = false, className }: {
+function ListedPostItem({ post, block, headingLevel, showSummary, showCover, showAuthor, box = false, bylineFirst = false, dateStyle, className }: {
   post: ListedPost;
   block: string;
   headingLevel: 2 | 3;
@@ -117,6 +117,8 @@ function ListedPostItem({ post, block, headingLevel, showSummary, showCover, sho
   box?: boolean;
   /** Cover, date, title (rather than cover, title, date). */
   bylineFirst?: boolean;
+  /** The date's style; boxes default to short, others to long. */
+  dateStyle?: "short" | "long";
   className?: string;
 }) {
   const Heading = `h${headingLevel}` as const;
@@ -136,7 +138,7 @@ function ListedPostItem({ post, block, headingLevel, showSummary, showCover, sho
       />
     ) : null;
   const title = <Heading className={`${block}__title`}>{post.href ? <a href={post.href}>{post.title}</a> : post.title}</Heading>;
-  const byline = <PostByline block={block} publishedAt={post.publishedAt} author={post.author} showAuthor={showAuthor} dateStyle={box ? "short" : "long"} />;
+  const byline = <PostByline block={block} publishedAt={post.publishedAt} author={post.author} showAuthor={showAuthor} dateStyle={dateStyle ?? (box ? "short" : "long")} />;
   return (
     <li className={className ? `${block}__item ${className}` : `${block}__item`}>
       <article>
@@ -176,6 +178,7 @@ const newsListSchema = z.object({
   layout: z.enum(["list", "cards", "headlines"]),
   showAuthor: z.boolean().default(true),
   bylineFirst: z.boolean().default(false),
+  shortDates: z.boolean().default(false),
   ...pagingSchema,
   ...listShowingSchema,
 });
@@ -183,7 +186,7 @@ type NewsListProps = z.infer<typeof newsListSchema>;
 type NewsListData = PagedData & { posts: ListedPost[]; basePath: string; total: number };
 
 /** The paged news list: the Artist's live News posts, newest first, a page at a time at stable addresses. */
-export function NewsList({ heading, layout, showAuthor, bylineFirst, pageParam, anchor, emptyText, hideWhenEmpty, data, ...showing }: NewsListProps & { data: NewsListData }) {
+export function NewsList({ heading, layout, showAuthor, bylineFirst, shortDates, pageParam, anchor, emptyText, hideWhenEmpty, data, ...showing }: NewsListProps & { data: NewsListData }) {
   const { posts, paging, basePath } = data;
   if (posts.length === 0 && hideWhenEmpty) return null;
   const parts = listPagingParts(showing, {
@@ -193,7 +196,7 @@ export function NewsList({ heading, layout, showAuthor, bylineFirst, pageParam, 
     label: heading ? `${heading}: pages` : "News pages",
     param: pageParam,
     anchor,
-    total: data.total ?? 0,
+    total: data.total,
     items: "posts",
   });
   return (
@@ -214,6 +217,7 @@ export function NewsList({ heading, layout, showAuthor, bylineFirst, pageParam, 
               showCover={layout === "cards"}
               showAuthor={showAuthor}
               bylineFirst={bylineFirst}
+              dateStyle={shortDates ? "short" : "long"}
             />
           ))}
         </ul>
@@ -228,7 +232,7 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
   name: "Paged news list",
   description: "The Artist's News posts, newest first, a page at a time.",
   schema: newsListSchema,
-  defaults: { heading: "", pageSize: 10, tag: "", leaveOut: "", layout: "list", showAuthor: true, bylineFirst: false, pageParam: "", anchor: "", ...LIST_SHOWING_DEFAULTS },
+  defaults: { heading: "", pageSize: 10, tag: "", leaveOut: "", layout: "list", showAuthor: true, bylineFirst: false, shortDates: false, pageParam: "", anchor: "", ...LIST_SHOWING_DEFAULTS },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional, such as News." },
     { name: "pageSize", label: "Posts per page", kind: "number", hint: "From 1 to 50." },
@@ -237,6 +241,7 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
     { name: "layout", label: "Layout", kind: "select", options: [...LIST_LAYOUTS] },
     AUTHOR_FIELD,
     { name: "bylineFirst", label: "Put each post's date and author above its title", kind: "checkbox" },
+    { name: "shortDates", label: "Short dates (5 Nov 2026)", kind: "checkbox" },
     ...pagingFields,
     ...listShowingFields("posts"),
   ],

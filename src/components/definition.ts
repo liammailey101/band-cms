@@ -86,6 +86,12 @@ export type ComponentContext = {
   componentId?: string | null;
   /** Every Component on the Page, so one can follow another's settings (a news strip leaving out the post the Hero banner leads with). */
   pageComponents?: readonly PlacedComponent[];
+  /**
+   * The Page as visitors know it, for breadcrumbs: its address (a Detail
+   * layout's item address, or the Draft's own address in a preview) and its
+   * title (the item's, on a Detail layout).
+   */
+  shown?: { address: string; title: string };
 };
 
 /**

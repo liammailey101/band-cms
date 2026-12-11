@@ -10,7 +10,7 @@ A later layer always wins over an earlier one, whatever the selectors' specifici
 
 | Layer | Holds | From |
 |---|---|---|
-| `reset` | Box sizing, plain-element defaults, shared `bc-` classes (`.bc-button`, `.bc-pager`, `.bc-skip-link`, `.bc-consent`, `.bc-cookie-settings`), reduced motion | `src/themes/stylesheet.ts`, `src/components/paging.tsx`, `src/components/consent-banner.tsx` |
+| `reset` | Box sizing, plain-element defaults, shared `bc-` classes (`.bc-button`, `.bc-pager`, `.bc-list-summary`, `.bc-skip-link`, `.bc-consent`, `.bc-cookie-settings`), reduced motion | `src/themes/stylesheet.ts`, `src/components/paging.tsx`, `src/components/consent-banner.tsx` |
 | `components` | Each Component's base CSS | the `css` of each definition in the Component library |
 | `theme` | The Site's design tokens as custom properties on `:root`; those made from other tokens (button colours) again on `.bc-page` (see "Styling one Page or part of a Site") | the Site's Theme (`src/themes/tokens.ts`) |
 | `custom` | The Site's own custom CSS | the Site's Theme (see below) |
@@ -124,6 +124,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-breadcrumbs__current` | Breadcrumbs: this Page or item |
 | `.c-breadcrumbs__back` | Breadcrumbs: the Back link |
 | `.c-back-link` | Back link: the paragraph holding it |
+| `.c-back-link a` | Back link: the link itself |
 | `.c-call-to-action` | Call to action: the whole block |
 | `.c-call-to-action--box, .c-call-to-action--none` | Call to action: in a box or plain |
 | `.c-call-to-action__inner` | Call to action: the box holding its heading, words and button |
