@@ -7,7 +7,7 @@ import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
 import { pageRequestFor } from "@/admin/list-page-sizes";
 import { FilterBar } from "@/admin/components/filter-bar";
-import { readListFilter } from "@/admin/lists/list-filter";
+import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
 import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
@@ -82,6 +82,7 @@ export default async function StaffPage({ params, searchParams }: Props) {
             ))}
           </TableBody>
         </Table>
+        {people.total === 0 && isFiltered(filter) ? <p className="mt-4 text-muted-foreground">No people match these filters.</p> : null}
         <ListPager workspace={slug} path="/staff" query={filter} list="staff" paged={people} noun={["person", "people"]} />
 
         <SectionCard title="Invite someone" className="mt-10 max-w-xl">

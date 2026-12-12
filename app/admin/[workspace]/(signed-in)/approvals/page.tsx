@@ -124,7 +124,8 @@ export default async function ApprovalsScreen({ params, searchParams }: Props) {
             <ListPager workspace={slug} path="/approvals" query={{ ...filter, storiesPage: query.storiesPage }} list="approvals" paged={queue} noun={["item", "items"]} />
           </>
         )}
-        {stories.total > 0 ? (
+        {/* The filter bar is the queue's: while it filters, the fan stories below would look filtered too, so they wait. */}
+        {stories.total > 0 && !isFiltered(filter) ? (
           <section aria-labelledby="fan-stories-heading" className="mt-8">
             <h2 id="fan-stories-heading" className="mb-4 text-lg">
               Fan stories

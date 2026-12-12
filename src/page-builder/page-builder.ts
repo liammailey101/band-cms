@@ -110,7 +110,7 @@ export async function listSitePages(
     filter.status === "draft" ? isNull(pages.publishedAt) : undefined,
     filter.status === "changed" ? and(isNotNull(pages.publishedAt), isNotNull(pages.draft)) : undefined,
   );
-  const order = filter.sort === "title" ? [asc(sql`lower(${shownTitle})`), asc(pages.id)] : [asc(pages.path), asc(pages.id)];
+  const order = filter.sort === "title" ? [asc(sql`lower(${shownTitle})`), asc(pages.id)] : [asc(shownPath), asc(pages.id)];
   return fetchPage(options.page, () => countRows(db, pages, where), async (limit, offset) => {
     const rows = await limited(db
       .select({

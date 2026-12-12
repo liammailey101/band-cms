@@ -80,9 +80,9 @@ export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, f
 /** How many of the newest files a form's picker offers, until the media browser (#125) pages them. */
 export const PICKER_PAGE = { page: 1, size: 500 };
 
-/** The Artist's media, newest first; `query` matches titles and file names, `kind` narrows to one kind. */
 const isMediaKind = (value: string | undefined): value is MediaKind => (mediaKind.enumValues as readonly (string | undefined)[]).includes(value);
 
+/** The Artist's media, newest first unless sorted otherwise; `q` matches titles and file names, `type` narrows to one kind of media. */
 export async function listMedia(db: Db, actor: Actor, artistId: string, options: { filter?: ListFilter; page?: PageRequest } = {}) {
   await requireOnArtist(db, actor, artistId, "use-media");
   const { filter = {}, page } = options;
