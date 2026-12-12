@@ -42,7 +42,7 @@ export function TrackListEditor({ idPrefix, tracks, error }: Props) {
   }
 
   return (
-    <fieldset className="grid gap-3" aria-describedby={error ? `${idPrefix}-tracks-hint ${errorId}` : `${idPrefix}-tracks-hint`}>
+    <fieldset id={`${idPrefix}-tracks`} tabIndex={-1} className="grid gap-3 outline-none" aria-describedby={error ? `${idPrefix}-tracks-hint ${errorId}` : `${idPrefix}-tracks-hint`}>
       <legend className="mb-1 text-sm font-medium">Tracklist</legend>
       <p id={`${idPrefix}-tracks-hint`} className="text-sm text-muted-foreground">
         In running order. Drag a track by its handle, or use Move up and Move down. Empty rows are left out.
@@ -85,7 +85,6 @@ export function TrackListEditor({ idPrefix, tracks, error }: Props) {
                     onChange={(event) => update(index, { title: event.target.value })}
                     aria-invalid={error && index === 0 ? true : undefined}
                     aria-describedby={error && index === 0 ? errorId : undefined}
-                    autoFocus={!!error && index === 0}
                   />
                 </div>
                 <div className="grid w-24 gap-1">

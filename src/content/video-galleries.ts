@@ -1,4 +1,7 @@
 import { desc, eq, sql } from "drizzle-orm";
+import { GALLERY_MESSAGES } from "@/admin/forms/messages";
+import { checkFieldsAsync, need } from "@/admin/forms/problems";
+import { CHECKS } from "@/admin/forms/rules";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
@@ -8,8 +11,9 @@ import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { loadArtistMedia, needsAltText } from "../media/media";
 import { draftEngine, editStatusOf } from "./draft-engine";
-import { isRealDate, MAX_DESCRIPTION } from "./fields";
-import { slugFromInput } from "./slugs";
+import { artistImage } from "./artist-image";
+import { descriptionFromInput, isRealDate, MAX_DESCRIPTION } from "./fields";
+import { withSlug } from "./slugs";
 import { isVideoRef, parseVideoLink } from "./video-links";
 
 /**
@@ -131,14 +135,20 @@ export const videoGalleriesArtist = contentArtist;
  * A video added twice is kept once.
  */
 export async function videoGalleryFieldsFromInput(db: Pick<Db, "select">, artistId: string, input: VideoGalleryDraftInput): Promise<VideoGalleryDraft> {
-  const title = input.title.trim();
-  if (!title) throw new WorkspaceError("name-missing", "title");
-  if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
-  const date = input.date.trim();
-  if (!isRealDate(date)) throw new WorkspaceError("gallery-date-invalid", "date");
-  const description = input.description.trim();
-  if (description.length > MAX_DESCRIPTION) throw new WorkspaceError("description-too-long", "description");
+  // Every field is checked, so a refused form lists all its problems at once.
+  const fields = await checkFieldsAsync({
+    title: () => need(CHECKS.title(input.title), "title"),
+    date: () => need(CHECKS.requiredDate(input.date), "date", GALLERY_MESSAGES),
+    description: () => descriptionFromInput(input.description),
+    videos: () => galleryVideosFromInput(db, artistId, input),
+    cover: () => artistImage(db, artistId, input.cover, "cover"),
+    slug: () => need(CHECKS.slug(input.slug), "slug"),
+  });
+  return withSlug(fields);
+}
 
+/** The gallery's videos in order, then the links and uploads added; a video added twice is kept once. */
+async function galleryVideosFromInput(db: Pick<Db, "select">, artistId: string, input: VideoGalleryDraftInput): Promise<GalleryVideo[]> {
   const added: GalleryVideoInput[] = [];
   for (const line of input.addLinks.split(/\r?\n/)) {
     if (!line.trim()) continue;
@@ -175,10 +185,9 @@ export async function videoGalleryFieldsFromInput(db: Pick<Db, "select">, artist
     rows.push({ source: source as GalleryVideo["source"], ref, title: videoTitle, description: videoDescription, date: videoDate, captions, added: i >= input.videos.length });
   }
   if (rows.length > MAX_VIDEOS) throw new WorkspaceError("gallery-too-many-videos", "videos");
-  const cover = input.cover.trim().toLowerCase() || null;
 
   const uploads = rows.filter((v) => v.source === "upload");
-  const wanted = [...uploads.flatMap((v) => (v.captions ? [v.ref, v.captions] : [v.ref])), ...(cover ? [cover] : [])];
+  const wanted = uploads.flatMap((v) => (v.captions ? [v.ref, v.captions] : [v.ref]));
   const found = await loadArtistMedia(db, artistId, wanted);
   const isKind = (id: string, kind: "image" | "video") => isUuid(id) && found.get(id)?.kind === kind;
   const videos: GalleryVideo[] = [];
@@ -192,9 +201,7 @@ export async function videoGalleryFieldsFromInput(db: Pick<Db, "select">, artist
     }
     videos.push(video);
   }
-  if (cover && !isKind(cover, "image")) throw new WorkspaceError("media-not-found", "cover");
-
-  return { slug: slugFromInput(input.slug, title), title, date, description, cover, videos };
+  return videos;
 }
 
 function liveDraft(row: VideoGalleryRow): VideoGalleryDraft {

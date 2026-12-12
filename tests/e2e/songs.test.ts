@@ -55,6 +55,6 @@ describe("songs", () => {
 
   it("refuses a Song with no title, pointing at the title box", async () => {
     const refused = await post(`${artistPath}/songs/create`, { title: " " });
-    expect(refused.headers.location).toBe(`${artistPath}/songs/new?error=name-missing&field=title`);
+    expect(refused.headers.location).toBe(`${artistPath}/songs/new?error=title-missing&field=title`);
   });
 });

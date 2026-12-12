@@ -573,14 +573,10 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["custom CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`, () => "theme-customCss"],
     ["an upload", () => `/midnight-mango/artists/${undertonesId}/media?error=media-unsupported&field=file`, () => "media-file"],
     ["alt text", () => `/midnight-mango${mediaItemPath}?error=alt-text-in-use&field=altText`, () => "media-altText"],
-    ["a Release field", () => `/midnight-mango${releasePath}?error=release-link-invalid&field=smartLink`, () => "release-smartLink"],
-    ["a Photo gallery field", () => `/midnight-mango${galleryPath}?error=gallery-date-invalid&field=date`, () => "gallery-date"],
-    ["a Video gallery description", () => `/midnight-mango${videoGalleryPath}?error=description-too-long&field=description`, () => "video-gallery-description"],
     ["a profile field", () => `/midnight-mango/artists/${undertonesId}/profile?error=booking-invalid&field=bookingEmail`, () => "profile-bookingEmail"],
     ["hero images", () => `/midnight-mango/artists/${undertonesId}/profile?error=image-needs-alt&field=heroImages`, () => "profile-heroImages"],
     ["a Line-up member field", () => `/midnight-mango${memberPath}?error=name-missing&field=name`, () => "member-name"],
     ["a press quote field", () => `/midnight-mango${pressQuotePath}?error=press-link-invalid&field=link`, () => "press-link"],
-    ["video links", () => `/midnight-mango${videoGalleryPath}?error=video-link-invalid&field=addLinks`, () => "video-gallery-addLinks"],
     ["a mailing list API key", () => `/midnight-mango/artists/${undertonesId}/mailing-list?error=mailing-key-invalid&field=apiKey`, () => "mailing-apiKey"],
     ["a Saved theme name", () => `/midnight-mango${sitePath}/theme?error=saved-theme-name-taken&field=name`, () => "saved-theme-name"],
     ["a Bandsintown API key", () => `/midnight-mango/artists/${undertonesId}/bandsintown?error=bandsintown-key-invalid&field=apiKey`, () => "bandsintown-apiKey"],
@@ -606,6 +602,10 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["a News post", () => `/midnight-mango${newsPostPath}?error=slug-taken&field=slug&problems=slug:slug-taken,goLiveAt:go-live-invalid`, ["news-slug", "news-goLiveAt"]],
     ["a Gig", () => `/midnight-mango${gigPath}?error=gig-venue-missing&field=venue&problems=venue:gig-venue-missing,ticketUrl:link-invalid`, ["gig-venue", "gig-ticketUrl"]],
     ["a new Gig", () => `/midnight-mango/artists/${undertonesId}/gigs/new?error=gig-date-invalid&field=date&problems=date:gig-date-invalid,venue:gig-venue-missing`, ["gig-date", "gig-venue"]],
+    ["a Release", () => `/midnight-mango${releasePath}?error=title-missing&field=title&problems=title:title-missing,smartLink:release-link-invalid,tracks:release-track-invalid`, ["release-title", "release-smartLink"]],
+    ["a Photo gallery", () => `/midnight-mango${galleryPath}?error=gallery-date-invalid&field=date&problems=date:gallery-date-invalid,slug:slug-invalid`, ["gallery-date", "gallery-slug"]],
+    ["a Video gallery", () => `/midnight-mango${videoGalleryPath}?error=description-too-long&field=description&problems=description:description-too-long,addLinks:video-link-invalid`, ["video-gallery-description", "video-gallery-addLinks"]],
+    ["a Song", () => `/midnight-mango/artists/${undertonesId}/songs/new?error=title-missing&field=title&problems=title:title-missing,slug:slug-invalid`, ["song-title", "song-slug"]],
   ] as const)("summarises a refused %s, marks each field, puts focus on the summary and passes axe", async (_, path, fieldIds) => {
     const page = await signedIn.newPage();
     expect(await violations(page, admin(path()))).toEqual([]);
@@ -804,30 +804,34 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await page.close();
   });
 
-  it("marks an uploaded video refused for captions, reads out which and why, and puts focus on its captions", async () => {
+  it("marks an uploaded video refused for captions, reads out which and why, and puts focus on the error summary", async () => {
     const page = await signedIn.newPage();
     await page.goto(admin(`/midnight-mango${videoGalleryPath}?error=video-needs-captions&field=videos&detail=1`));
-    await page.waitForFunction(() => document.activeElement?.id === "video-gallery-video-0-captions", null, { timeout: 5000 }).catch(() => {});
-    const focused = await page.evaluate(() => {
-      const el = document.activeElement;
-      return el && { id: el.id, invalid: el.getAttribute("aria-invalid"), describedBy: el.getAttribute("aria-describedby") };
+    await page.waitForFunction(() => document.activeElement?.hasAttribute("data-error-summary"), null, { timeout: 5000 }).catch(() => {});
+    expect(await page.evaluate(() => document.activeElement?.hasAttribute("data-error-summary"))).toBe(true);
+    const captions = await page.evaluate(() => {
+      const el = document.getElementById("video-gallery-video-0-captions");
+      return el && { invalid: el.getAttribute("aria-invalid"), describedBy: el.getAttribute("aria-describedby") };
     });
-    expect(focused).toEqual({ id: "video-gallery-video-0-captions", invalid: "true", describedBy: "video-gallery-videos-error" });
+    expect(captions).toEqual({ invalid: "true", describedBy: "video-gallery-videos-error" });
     expect(await page.textContent("#video-gallery-videos-error")).toContain("Video 1: Uploaded videos need captions");
+    expect(await page.locator('[data-error-summary] a[href="#video-gallery-videos"]').count()).toBe(1);
     expect((await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()).violations.map((v) => v.id)).toEqual([]);
     await page.close();
   });
 
-  it("marks a refused tracklist, reads out why, and puts focus on its first title", async () => {
+  it("marks a refused tracklist, reads out why, and links to it from the error summary", async () => {
     const page = await signedIn.newPage();
     await page.goto(admin(`/midnight-mango${releasePath}?error=release-track-invalid&field=tracks`));
-    await page.waitForFunction(() => document.activeElement?.getAttribute("name") === "trackTitle", null, { timeout: 5000 }).catch(() => {});
-    const focused = await page.evaluate(() => {
-      const el = document.activeElement;
-      return el && { name: el.getAttribute("name"), invalid: el.getAttribute("aria-invalid"), describedBy: el.getAttribute("aria-describedby") };
+    await page.waitForFunction(() => document.activeElement?.hasAttribute("data-error-summary"), null, { timeout: 5000 }).catch(() => {});
+    const first = await page.evaluate(() => {
+      const el = document.querySelector('[name="trackTitle"]');
+      return el && { invalid: el.getAttribute("aria-invalid"), describedBy: el.getAttribute("aria-describedby") };
     });
-    expect(focused).toEqual({ name: "trackTitle", invalid: "true", describedBy: "release-tracks-error" });
+    expect(first).toEqual({ invalid: "true", describedBy: "release-tracks-error" });
     expect(await page.textContent("#release-tracks-error")).toContain("Give every track a title");
+    await page.locator('[data-error-summary] a[href="#release-tracks"]').click();
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("release-tracks");
     await page.close();
   });
 

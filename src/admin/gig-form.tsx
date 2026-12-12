@@ -1,11 +1,8 @@
-import type { ProblemMessages } from "@/admin/forms/problems";
+import { GIG_MESSAGES } from "@/admin/forms/messages";
 import type { SettingsField } from "@/components/definition";
 import { GIG_STATUS_LABELS } from "@/content/gig-names";
 import type { GigDraft } from "@/db/schema";
 import { gigStatus } from "@/db/schema";
-
-/** The Gig form's own wording for the shared rules' problems: used by the server's checks too (src/content/gigs.ts). */
-export const GIG_MESSAGES = { "date-invalid": "gig-date-invalid", "name-missing": "gig-venue-missing" } as const satisfies ProblemMessages;
 
 /** The Gig form, built from the same fields as Component settings, so it gets the same labels, hints and error handling. */
 export const GIG_FIELDS: SettingsField[] = [

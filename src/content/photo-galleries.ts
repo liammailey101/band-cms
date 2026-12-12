@@ -1,4 +1,7 @@
 import { desc, eq, sql } from "drizzle-orm";
+import { GALLERY_MESSAGES } from "@/admin/forms/messages";
+import { checkFieldsAsync, need } from "@/admin/forms/problems";
+import { CHECKS } from "@/admin/forms/rules";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
@@ -8,8 +11,9 @@ import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { loadArtistMedia, needsAltText } from "../media/media";
 import { draftEngine, editStatusOf, type EditStatus } from "./draft-engine";
-import { isRealDate, MAX_DESCRIPTION } from "./fields";
-import { slugFromInput } from "./slugs";
+import { artistImage } from "./artist-image";
+import { descriptionFromInput } from "./fields";
+import { withSlug } from "./slugs";
 
 /**
  * Photo galleries (CONTEXT.md: Photo gallery): photos from an Artist's media
@@ -119,14 +123,20 @@ export const galleriesArtist = contentArtist;
 
 /** The form's values, checked. Photos must be the Artist's own images; a photo added twice is kept once. */
 export async function galleryFieldsFromInput(db: Pick<Db, "select">, artistId: string, input: PhotoGalleryDraftInput): Promise<PhotoGalleryDraft> {
-  const title = input.title.trim();
-  if (!title) throw new WorkspaceError("name-missing", "title");
-  if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
-  const date = input.date.trim();
-  if (!isRealDate(date)) throw new WorkspaceError("gallery-date-invalid", "date");
-  const description = input.description.trim();
-  if (description.length > MAX_DESCRIPTION) throw new WorkspaceError("description-too-long", "description");
+  // Every field is checked, so a refused form lists all its problems at once.
+  const fields = await checkFieldsAsync({
+    title: () => need(CHECKS.title(input.title), "title"),
+    date: () => need(CHECKS.requiredDate(input.date), "date", GALLERY_MESSAGES),
+    description: () => descriptionFromInput(input.description),
+    photos: () => galleryPhotosFromInput(db, artistId, input),
+    cover: () => artistImage(db, artistId, input.cover, "cover"),
+    slug: () => need(CHECKS.slug(input.slug), "slug"),
+  });
+  return withSlug(fields);
+}
 
+/** The gallery's photos in order, then those ticked to add; a photo added twice is kept once. */
+async function galleryPhotosFromInput(db: Pick<Db, "select">, artistId: string, input: PhotoGalleryDraftInput) {
   const rows: GalleryPhoto[] = [];
   const seen = new Set<string>();
   for (const photo of [...input.photos, ...input.add.map((media) => ({ media, caption: "", credit: "" }))]) {
@@ -139,16 +149,10 @@ export async function galleryFieldsFromInput(db: Pick<Db, "select">, artistId: s
     rows.push({ media, caption, credit });
   }
   if (rows.length > MAX_PHOTOS) throw new WorkspaceError("gallery-too-many-photos", "photos");
-  const cover = input.cover.trim().toLowerCase() || null;
-
-  const wanted = [...rows.map((r) => r.media), ...(cover ? [cover] : [])];
-  const found = await loadArtistMedia(db, artistId, wanted);
-  const isImage = (id: string) => isUuid(id) && found.get(id)?.kind === "image";
+  const found = await loadArtistMedia(db, artistId, rows.map((r) => r.media));
   // Only the Artist's own images: anything else would never show on its Sites.
-  if (!rows.every((r) => isImage(r.media))) throw new WorkspaceError("media-not-found", "photos");
-  if (cover && !isImage(cover)) throw new WorkspaceError("media-not-found", "cover");
-
-  return { slug: slugFromInput(input.slug, title), title, date, description, cover, photos: rows };
+  if (!rows.every((r) => isUuid(r.media) && found.get(r.media)?.kind === "image")) throw new WorkspaceError("media-not-found", "photos");
+  return rows;
 }
 
 function liveDraft(row: PhotoGalleryRow): PhotoGalleryDraft {

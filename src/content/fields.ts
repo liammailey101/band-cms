@@ -35,3 +35,10 @@ export function optionalLink(text: string, error: WorkspaceErrorCode, field: str
   if (!isLink(link, options)) throw new WorkspaceError(error, field);
   return link;
 }
+
+/** A description of up to MAX_DESCRIPTION characters, trimmed. */
+export function descriptionFromInput(raw: string) {
+  const description = raw.trim();
+  if (description.length > MAX_DESCRIPTION) throw new WorkspaceError("description-too-long", "description");
+  return description;
+}

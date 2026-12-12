@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { WorkspaceError } from "../workspace-error";
-import { checkFields, FormProblems, need, problemsFromQuery, problemsQuery } from "./problems";
+import { checkFields, checkFieldsAsync, FormProblems, need, problemsFromQuery, problemsQuery } from "./problems";
 import { CHECKS } from "./rules";
 
 describe("checking a whole form", () => {
@@ -35,6 +35,22 @@ describe("checking a whole form", () => {
   it("lets anything that is not a refusal through untouched", () => {
     expect(() => checkFields({ boom: () => { throw new TypeError("bug"); } })).toThrow(TypeError);
   });
+
+  it("checks that look things up too, keeping each problem's detail", async () => {
+    await expect(checkFieldsAsync({ title: async () => "Kicks", count: () => 3 })).resolves.toEqual({ title: "Kicks", count: 3 });
+    const refused = checkFieldsAsync({
+      title: () => need(CHECKS.title(""), "title"),
+      videos: async () => {
+        throw new WorkspaceError("video-invalid", "videos", "2");
+      },
+    });
+    await expect(refused).rejects.toMatchObject({
+      problems: [
+        { field: "title", code: "title-missing" },
+        { field: "videos", code: "video-invalid", detail: "2" },
+      ],
+    });
+  });
 });
 
 describe("problems in the address", () => {
@@ -47,6 +63,11 @@ describe("problems in the address", () => {
       { field: "title", code: "title-missing", message: "Enter a title." },
       { field: "ticketUrl", code: "link-invalid", message: "Enter a full web address starting https://, such as https://tickets.example.com/gig." },
     ]);
+  });
+
+  it("carry a problem's detail, such as which video is at fault", () => {
+    const query = new URLSearchParams(problemsQuery([{ field: "title", code: "title-missing" }, { field: "videos", code: "video-invalid", detail: "2" }]));
+    expect(query.get("detail")).toBe("2");
   });
 
   it("read the older one-problem form too, and skip codes that are not ours", () => {

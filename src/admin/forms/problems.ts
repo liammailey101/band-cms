@@ -2,12 +2,12 @@ import { WORKSPACE_ERROR_MESSAGES, WorkspaceError, type WorkspaceErrorCode } fro
 import type { CheckResult, ProblemCode } from "./rules";
 
 /** One thing wrong with a posted form: the field at fault ("" for the form as a whole) and why. */
-export type FormProblem = { field: string; code: WorkspaceErrorCode };
+export type FormProblem = { field: string; code: WorkspaceErrorCode; detail?: string };
 
 /** A form refused for every problem found in it, not just the first. Still a WorkspaceError naming the first. */
 export class FormProblems extends WorkspaceError {
   constructor(readonly problems: FormProblem[]) {
-    super(problems[0].code, problems[0].field || undefined);
+    super(problems[0].code, problems[0].field || undefined, problems[0].detail);
   }
 }
 
@@ -23,32 +23,68 @@ export function need<T>(result: CheckResult<T>, field: string, messages: Problem
 /** A form's own wording for a rule's problems, such as "Enter the venue." for a missing name. */
 export type ProblemMessages = Partial<Record<ProblemCode, WorkspaceErrorCode>>;
 
+type Checks = Record<string, () => unknown>;
+type Checked<T extends Checks> = { [K in keyof T]: Awaited<ReturnType<T[K]>> };
+
+/** The problems a refusal names; anything that is not a refusal is thrown on. */
+function problemsOf(error: unknown, name: string): FormProblem[] {
+  if (!(error instanceof WorkspaceError)) throw error;
+  if (error instanceof FormProblems) return error.problems;
+  return [{ field: error.field ?? name, code: error.code, ...(error.detail ? { detail: error.detail } : {}) }];
+}
+
+/** Collects each check's value or problems; `done` throws FormProblems if any check refused. */
+function collector() {
+  const values: Record<string, unknown> = {};
+  const problems: FormProblem[] = [];
+  return {
+    pass: (name: string, value: unknown) => void (values[name] = value),
+    refuse: (name: string, error: unknown) => void problems.push(...problemsOf(error, name)),
+    done<T>() {
+      if (problems.length > 0) throw new FormProblems(problems);
+      return values as T;
+    },
+  };
+}
+
 /**
  * Check every field of a form: each check returns the field's value or throws a WorkspaceError.
  * All the values, when every check passes; otherwise FormProblems with every refusal, in field order.
  */
-export function checkFields<T extends Record<string, () => unknown>>(checks: T): { [K in keyof T]: ReturnType<T[K]> } {
-  const values: Record<string, unknown> = {};
-  const problems: FormProblem[] = [];
+export function checkFields<T extends Checks>(checks: T): Checked<T> {
+  const found = collector();
   for (const [name, check] of Object.entries(checks)) {
     try {
-      values[name] = check();
+      found.pass(name, check());
     } catch (error) {
-      if (!(error instanceof WorkspaceError)) throw error;
-      if (error instanceof FormProblems) problems.push(...error.problems);
-      else problems.push({ field: error.field ?? name, code: error.code });
+      found.refuse(name, error);
     }
   }
-  if (problems.length > 0) throw new FormProblems(problems);
-  return values as { [K in keyof T]: ReturnType<T[K]> };
+  return found.done<Checked<T>>();
+}
+
+/** checkFields for forms whose checks look things up, such as whether a chosen photo is the Artist's own. Checks run one at a time, in order. */
+export async function checkFieldsAsync<T extends Checks>(checks: T): Promise<Checked<T>> {
+  const found = collector();
+  for (const [name, check] of Object.entries(checks)) {
+    try {
+      found.pass(name, await check());
+    } catch (error) {
+      found.refuse(name, error);
+    }
+  }
+  return found.done<Checked<T>>();
 }
 
 /** The address settings that carry a refused form's problems back to it: the first as `error`/`field`, all as `problems`. */
 export function problemsQuery(problems: FormProblem[]) {
+  // Such as which video in a list is at fault. Only one field says so (a list's), so the first that does is kept.
+  const detail = problems.find((p) => p.detail)?.detail;
   return new URLSearchParams({
     error: problems[0].code,
     ...(problems[0].field ? { field: problems[0].field } : {}),
     ...(problems.length > 1 ? { problems: problems.map((p) => `${p.field}:${p.code}`).join(",") } : {}),
+    ...(detail ? { detail } : {}),
   }).toString();
 }
 

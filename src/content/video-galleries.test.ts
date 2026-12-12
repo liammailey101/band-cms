@@ -169,7 +169,7 @@ describe("Video galleries", () => {
   });
 
   it.each([
-    [{ title: "" }, "name-missing", "title"],
+    [{ title: "" }, "title-missing", "title"],
     [{ date: "1979-02-30" }, "gallery-date-invalid", "date"],
     [{ description: "x".repeat(2001) }, "description-too-long", "description"],
     [{ addLinks: "https://youtu.be/dQw4w9WgXcQ\nhttps://example.com/video" }, "video-link-invalid", "addLinks"],
@@ -182,6 +182,20 @@ describe("Video galleries", () => {
     const { editor, artist } = await givenTeam();
     const gallery = await createVideoGallery(db, editor, artist.id, { title: "Videos", date: "1979-12-10" });
     await expect(saveVideoGalleryDraft(db, editor, artist.id, gallery.id, form(change))).rejects.toMatchObject({ code, field });
+  });
+
+  it("refuse every problem in a form at once, saying which video is at fault", async () => {
+    const { editor, artist } = await givenTeam();
+    const gallery = await createVideoGallery(db, editor, artist.id, { title: "Videos", date: "1979-12-10" });
+    await expect(
+      saveVideoGalleryDraft(db, editor, artist.id, gallery.id, form({ title: "", date: "1979-02-30", videos: [video("youtube", "dQw4w9WgXcQ"), video("youtube", "<script>")] })),
+    ).rejects.toMatchObject({
+      problems: [
+        { field: "title", code: "title-missing" },
+        { field: "date", code: "gallery-date-invalid" },
+        { field: "videos", code: "video-invalid", detail: "2" },
+      ],
+    });
   });
 
   it("give each video an optional date, refusing one that is not a real day and naming the video", async () => {

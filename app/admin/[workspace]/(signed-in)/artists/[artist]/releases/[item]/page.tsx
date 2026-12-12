@@ -4,7 +4,7 @@ import { ApprovalNotice, itemNotice, PublishButton } from "@/admin/components/ap
 import { roleAllows } from "@/admin/permissions";
 import { approvalOf } from "@/content/approvals";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
-import { FormError } from "@/admin/components/form-error";
+import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { ReleaseFormFields } from "@/admin/components/release-form-fields";
@@ -12,7 +12,8 @@ import { SectionCard } from "@/admin/components/section-card";
 import { mediaPickerOptions } from "@/admin/media-options";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
-import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
+import { notFoundOnRefusal } from "@/admin/workspace-error";
+import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { formatSiteDay } from "@/content/dates";
 import { RELEASE_TYPE_LABELS } from "@/content/release-names";
 import { editableRelease, releasesArtist } from "@/content/releases";
@@ -20,10 +21,12 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string; item: string }>;
-  searchParams: Promise<{ error?: string; field?: string; saved?: string; published?: string; submitted?: string; unpublished?: string; discarded?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; problems?: string; saved?: string; published?: string; submitted?: string; unpublished?: string; discarded?: string }>;
 };
 
-export const metadata: Metadata = { title: "Edit Release" };
+export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
+  return { title: titleWithProblems("Edit Release", await searchParams) };
+}
 
 /** Edit and publish one Release. Editors of the Artist and owners only. */
 export default async function ReleaseScreen({ params, searchParams }: Props) {
@@ -37,7 +40,7 @@ export default async function ReleaseScreen({ params, searchParams }: Props) {
   const media = await mediaPickerOptions(db, staff, slug, artist.id, release.draft.artwork ? [release.draft.artwork] : []);
   const list = adminPath(slug, `/artists/${artist.id}/releases`);
   const base = `${list}/${release.id}`;
-  const error = workspaceErrorMessage(query.error);
+  const problems = problemsFromQuery(query);
   const notice = itemNotice(query);
   const canPublish = roleAllows(artist.access, "publish-content");
   const published = release.status !== "draft";
@@ -50,17 +53,18 @@ export default async function ReleaseScreen({ params, searchParams }: Props) {
       </PageHeader>
       {notice ? <Notice className="mb-6">{notice}</Notice> : null}
       <ApprovalNotice approval={approval} className="mb-6" />
-      <FormError message={error} className="mb-6" />
 
-      <form method="post" action={`${base}/save`} className="grid max-w-3xl gap-6">
-        <ReleaseFormFields draft={release.draft} invalid={error && query.field ? { field: query.field, message: error } : null} media={media} />
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" variant="secondary">
-            Save draft
-          </Button>
-          <PublishButton base={base} access={artist.access} />
-        </div>
-      </form>
+      <FormChecks idPrefix="release" problems={problems}>
+        <form method="post" action={`${base}/save`} noValidate className="grid max-w-3xl gap-6">
+          <ReleaseFormFields draft={release.draft} problems={problems} media={media} />
+          <div className="flex flex-wrap gap-3">
+            <Button type="submit" variant="secondary">
+              Save draft
+            </Button>
+            <PublishButton base={base} access={artist.access} />
+          </div>
+        </form>
+      </FormChecks>
 
       <SectionCard title="More" className="mt-10 max-w-xl">
         <div className="flex flex-wrap gap-3">

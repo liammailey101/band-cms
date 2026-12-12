@@ -1,4 +1,6 @@
 import { asc, eq, sql } from "drizzle-orm";
+import { checkFields, need } from "@/admin/forms/problems";
+import { CHECKS } from "@/admin/forms/rules";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
@@ -7,7 +9,7 @@ import { requireOnArtist, type Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import { draftEngine, editStatusOf, type EditStatus } from "./draft-engine";
 import { richTextFromInput } from "./rich-text-input";
-import { slugFromInput } from "./slugs";
+import { withSlug } from "./slugs";
 
 /**
  * Songs (CONTEXT.md: Song): an Artist's songs, each with its writers, notes
@@ -88,15 +90,19 @@ export const songsArtist = contentArtist;
 
 /** The form's values, checked. The URL name is made from the title when left empty. */
 export function songFieldsFromInput(input: SongDraftInput): SongDraft {
-  const title = input.title.trim();
-  if (!title) throw new WorkspaceError("name-missing", "title");
-  if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
-  const writers = input.writers.trim();
-  if (writers.length > 200) throw new WorkspaceError("name-too-long", "writers");
-  const notes = richTextFromInput(input.notes, "notes");
-  const lyrics = input.lyrics.replace(/\r\n?/g, "\n").trim();
-  if (lyrics.length > MAX_LYRICS) throw new WorkspaceError("lyrics-too-long", "lyrics");
-  return { slug: slugFromInput(input.slug, title), title, writers, notes, lyrics };
+  // Every field is checked, so a refused form lists all its problems at once.
+  const fields = checkFields({
+    title: () => need(CHECKS.title(input.title), "title"),
+    writers: () => need(CHECKS.optionalName(input.writers), "writers"),
+    notes: () => richTextFromInput(input.notes, "notes"),
+    lyrics: () => {
+      const lyrics = input.lyrics.replace(/\r\n?/g, "\n").trim();
+      if (lyrics.length > MAX_LYRICS) throw new WorkspaceError("lyrics-too-long", "lyrics");
+      return lyrics;
+    },
+    slug: () => need(CHECKS.slug(input.slug), "slug"),
+  });
+  return withSlug(fields);
 }
 
 function liveDraft(row: SongRow): SongDraft {
