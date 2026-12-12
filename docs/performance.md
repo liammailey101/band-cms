@@ -32,3 +32,27 @@ Median of 10 requests each, after one warm-up. JS and CSS are gzipped, from the 
 | Admin: Media, not used | 200 | 1873 | 14 | 106.3 | 15.5 | 342 | 10 |
 | Admin: Site Pages | 200 | 27 | 20 | 157.5 | 18.6 | 202 | 10 |
 | Admin: Page builder (home) | 200 | 26 | 21 | 187.6 | 24.8 | 344 | 10 |
+
+## 2026-12-12: after #149
+
+Median of 10 requests each, after one warm-up. JS and CSS are gzipped, from the app only.
+
+| Page | Status | ms | SQL queries | HTML KB | HTML gz KB | JS gz KB | CSS gz KB |
+| --- | --- | --: | --: | --: | --: | --: | --: |
+| Site: home | 200 | 37 | 44 | 77.8 | 10.1 | 177 | 16 |
+| Site: News | 200 | 24 | 46 | 47 | 6.4 | 177 | 16 |
+| Site: a News post | 200 | 20 | 46 | 31.2 | 4.9 | 177 | 16 |
+| Site: Tour dates | 200 | 29 | 52 | 91.8 | 10.7 | 177 | 16 |
+| Site: Music | 200 | 26 | 44 | 94.3 | 12.7 | 177 | 16 |
+| Site: Songs | 200 | 23 | 48 | 195.4 | 15.5 | 177 | 16 |
+| Site: Photos | 200 | 27 | 46 | 163.6 | 17.7 | 177 | 16 |
+| Site: a gallery | 200 | 19 | 46 | 70.3 | 8.4 | 177 | 16 |
+| Site: search | 200 | 306 | 42 | 123.9 | 10.1 | 177 | 16 |
+| Admin: News list | 200 | 19 | 12 | 181.4 | 20.3 | 200 | 10 |
+| Admin: News, Needs attention | 200 | 20 | 12 | 91.5 | 14.2 | 200 | 10 |
+| Admin: Gigs list | 200 | 19 | 11 | 181.2 | 19.4 | 192 | 10 |
+| Admin: Songs list | 200 | 18 | 11 | 174.2 | 18.9 | 192 | 10 |
+| Admin: Media library | 200 | 25 | 15 | 298.9 | 24.6 | 342 | 10 |
+| Admin: Media, not used | 200 | 1835 | 14 | 106.3 | 15.5 | 342 | 10 |
+| Admin: Site Pages | 200 | 18 | 20 | 157.5 | 18.6 | 202 | 10 |
+| Admin: Page builder (home) | 200 | 17 | 21 | 187.6 | 24.8 | 344 | 10 |
