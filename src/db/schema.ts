@@ -47,9 +47,15 @@ export const staff = pgTable(
     /** Workspace owners control Artists, Sites and invitations for the whole Workspace. */
     isOwner: boolean("is_owner").notNull().default(false),
     /** Rows per page this Staff member chose on each admin list, by list name. A list not here uses its default. */
-    listPageSizes: jsonb("list_page_sizes").$type<Record<string, number>>().notNull().default({}),
+    listPageSizes: jsonb("list_page_sizes")
+      .$type<Record<string, number>>()
+      .notNull()
+      .default({}),
     /** How each admin list that can be seen two ways is shown to this Staff member, by list name: "grid" or "list". */
-    listViews: jsonb("list_views").$type<Record<string, "grid" | "list">>().notNull().default({}),
+    listViews: jsonb("list_views")
+      .$type<Record<string, "grid" | "list">>()
+      .notNull()
+      .default({}),
     createdAt: createdAt(),
   },
   (t) => [
@@ -59,65 +65,89 @@ export const staff = pgTable(
 );
 
 /** An emailed sign-in link. Only a hash of its token is kept. */
-export const signInLinks = pgTable("sign_in_links", {
-  id: id(),
-  staffId: uuid("staff_id")
-    .notNull()
-    .references(() => staff.id, { onDelete: "cascade" }),
-  tokenHash: text("token_hash").notNull().unique(),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  /** Set when the link is used; a used link never works again. */
-  usedAt: timestamp("used_at", { withTimezone: true }),
-  createdAt: createdAt(),
-});
+export const signInLinks = pgTable(
+  "sign_in_links",
+  {
+    id: id(),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    /** Set when the link is used; a used link never works again. */
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("sign_in_links_staff").on(t.staffId)],
+);
 
 /** A signed-in admin session. Only a hash of its token is kept. */
-export const staffSessions = pgTable("staff_sessions", {
-  id: id(),
-  staffId: uuid("staff_id")
-    .notNull()
-    .references(() => staff.id, { onDelete: "cascade" }),
-  tokenHash: text("token_hash").notNull().unique(),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  createdAt: createdAt(),
-});
+export const staffSessions = pgTable(
+  "staff_sessions",
+  {
+    id: id(),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("staff_sessions_staff").on(t.staffId)],
+);
 
 /** A solo act or band managed within a Workspace (CONTEXT.md: Artist). */
-export const artists = pgTable("artists", {
-  id: id(),
-  workspaceId: uuid("workspace_id")
-    .notNull()
-    .references(() => workspaces.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  /** Whether Artist contributors (CONTEXT.md) may be given logins for this Artist. Off unless an owner turns it on. */
-  contributorsEnabled: boolean("contributors_enabled").notNull().default(false),
-  /** Whether a contributor's Drafts need a Staff Approval to go live (the default), or they publish directly. */
-  contributorApproval: boolean("contributor_approval").notNull().default(true),
-  /** The member number given to this Artist's newest Fan; the next Fan gets one more. */
-  lastMemberNumber: integer("last_member_number").notNull().default(0),
-  createdAt: createdAt(),
-});
+export const artists = pgTable(
+  "artists",
+  {
+    id: id(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Whether Artist contributors (CONTEXT.md) may be given logins for this Artist. Off unless an owner turns it on. */
+    contributorsEnabled: boolean("contributors_enabled")
+      .notNull()
+      .default(false),
+    /** Whether a contributor's Drafts need a Staff Approval to go live (the default), or they publish directly. */
+    contributorApproval: boolean("contributor_approval")
+      .notNull()
+      .default(true),
+    /** The member number given to this Artist's newest Fan; the next Fan gets one more. */
+    lastMemberNumber: integer("last_member_number").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("artists_workspace").on(t.workspaceId)],
+);
 
 /** One website with its own address, belonging to an Artist (CONTEXT.md: Site). */
-export const sites = pgTable("sites", {
-  id: id(),
-  artistId: uuid("artist_id")
-    .notNull()
-    .references(() => artists.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  /** Label of the free platform address: `<subdomain>.<PLATFORM_DOMAIN>`. */
-  subdomain: text("subdomain").notNull().unique(),
-  /** The Theme version visitors see (`theme_versions.number`); null shows the default Theme. */
-  publishedThemeVersion: integer("published_theme_version"),
-  /** Not billed until this time (such as the pilot's free first year); null when billed as usual. Set by us, not by the Workspace. */
-  freeUntil: timestamp("free_until", { withTimezone: true }),
-  /** The Site's redirects, one a line as "old address | where it goes" (src/sites/redirects.ts); checked when saved. */
-  redirects: text("redirects").notNull().default(""),
-  createdAt: createdAt(),
-});
+export const sites = pgTable(
+  "sites",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Label of the free platform address: `<subdomain>.<PLATFORM_DOMAIN>`. */
+    subdomain: text("subdomain").notNull().unique(),
+    /** The Theme version visitors see (`theme_versions.number`); null shows the default Theme. */
+    publishedThemeVersion: integer("published_theme_version"),
+    /** Not billed until this time (such as the pilot's free first year); null when billed as usual. Set by us, not by the Workspace. */
+    freeUntil: timestamp("free_until", { withTimezone: true }),
+    /** The Site's redirects, one a line as "old address | where it goes" (src/sites/redirects.ts); checked when saved. */
+    redirects: text("redirects").notNull().default(""),
+    createdAt: createdAt(),
+  },
+  (t) => [index("sites_artist").on(t.artistId)],
+);
 
 /** What a Staff member may do for one Artist (CONTEXT.md: Designer, Editor). */
-export const artistRole = pgEnum("artist_role", ["designer", "editor", "contributor"]);
+export const artistRole = pgEnum("artist_role", [
+  "designer",
+  "editor",
+  "contributor",
+]);
 export type ArtistRole = (typeof artistRole.enumValues)[number];
 
 /** A Staff member's role on one Artist. Workspace owners need none: they can do everything. */
@@ -133,14 +163,24 @@ export const artistRoles = pgTable(
     role: artistRole("role").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.staffId, t.artistId] })],
+  (t) => [
+    primaryKey({ columns: [t.staffId, t.artistId] }),
+    index("artist_roles_artist").on(t.artistId),
+  ],
 );
 
 /**
  * The Content types a Site can give a Detail layout (CONTEXT.md: Detail
  * layout). Each later Content type (releases, gigs...) joins this list.
  */
-export const contentType = pgEnum("content_type", ["news", "gig", "release", "photo-gallery", "video-gallery", "song"]);
+export const contentType = pgEnum("content_type", [
+  "news",
+  "gig",
+  "release",
+  "photo-gallery",
+  "video-gallery",
+  "song",
+]);
 export type ContentType = (typeof contentType.enumValues)[number];
 
 /** A Page as a Designer is editing it; the shape of `pages.draft`. */
@@ -156,7 +196,13 @@ export type PageDraft = {
    * (CONTEXT.md: Layout Component) names it as `parent`, and which of its
    * slots (a column; 0 for a section) it sits in; the rest sit on the Page.
    */
-  components: { id: string; type: string; props: Record<string, unknown>; parent?: string; slot?: number }[];
+  components: {
+    id: string;
+    type: string;
+    props: Record<string, unknown>;
+    parent?: string;
+    slot?: number;
+  }[];
 };
 
 /** A single addressable page of a Site (CONTEXT.md: Page). */
@@ -204,7 +250,9 @@ export const pages = pgTable(
   },
   (t) => [
     uniqueIndex("pages_site_path_unique").on(t.siteId, t.path),
-    uniqueIndex("pages_site_frame_unique").on(t.siteId).where(sql`${t.isFrame}`),
+    uniqueIndex("pages_site_frame_unique")
+      .on(t.siteId)
+      .where(sql`${t.isFrame}`),
     // One Detail layout per Content type (and tag) per Site.
     uniqueIndex("pages_site_detail_unique")
       .on(t.siteId, t.detailOf, sql`coalesce(${t.detailTag}, '')`)
@@ -213,38 +261,48 @@ export const pages = pgTable(
 );
 
 /** A Component placed on a Page, in order (CONTEXT.md: Component). */
-export const componentInstances = pgTable("component_instances", {
-  id: id(),
-  pageId: uuid("page_id")
-    .notNull()
-    .references(() => pages.id, { onDelete: "cascade" }),
-  position: integer("position").notNull(),
-  /** Which Component this is, e.g. "rich-text". */
-  type: text("type").notNull(),
-  /** The Component's settings and content; shape depends on `type`. */
-  props: jsonb("props").notNull(),
-  /** Inside a layout Component: that Component's `position` on the Page; null on the Page itself. */
-  parentPosition: integer("parent_position"),
-  /** Which of the parent's slots (a column; 0 for a section) it sits in. */
-  slot: integer("slot").notNull().default(0),
-  createdAt: createdAt(),
-});
+export const componentInstances = pgTable(
+  "component_instances",
+  {
+    id: id(),
+    pageId: uuid("page_id")
+      .notNull()
+      .references(() => pages.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    /** Which Component this is, e.g. "rich-text". */
+    type: text("type").notNull(),
+    /** The Component's settings and content; shape depends on `type`. */
+    props: jsonb("props").notNull(),
+    /** Inside a layout Component: that Component's `position` on the Page; null on the Page itself. */
+    parentPosition: integer("parent_position"),
+    /** Which of the parent's slots (a column; 0 for a section) it sits in. */
+    slot: integer("slot").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("component_instances_page_position").on(t.pageId, t.position)],
+);
 
 /**
  * A private link that shows a Page's Draft on its Site, for Staff and anyone
  * they send it to. Only a hash of its token is kept; it stops working when it
  * expires or the Page is deleted.
  */
-export const previewLinks = pgTable("preview_links", {
-  id: id(),
-  pageId: uuid("page_id")
-    .notNull()
-    .references(() => pages.id, { onDelete: "cascade" }),
-  tokenHash: text("token_hash").notNull().unique(),
-  createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  createdAt: createdAt(),
-});
+export const previewLinks = pgTable(
+  "preview_links",
+  {
+    id: id(),
+    pageId: uuid("page_id")
+      .notNull()
+      .references(() => pages.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    createdBy: uuid("created_by").references(() => staff.id, {
+      onDelete: "set null",
+    }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("preview_links_page").on(t.pageId)],
+);
 
 /**
  * One saved state of a Site's Theme design tokens (CONTEXT.md: Theme). Every
@@ -264,10 +322,14 @@ export const themeVersions = pgTable(
     tokens: jsonb("tokens").notNull(),
     /** Custom CSS, already checked by src/themes/custom-css.ts; served in the top cascade layer. */
     customCss: text("custom_css").notNull().default(""),
-    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => staff.id, {
+      onDelete: "set null",
+    }),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("theme_versions_site_number_unique").on(t.siteId, t.number)],
+  (t) => [
+    uniqueIndex("theme_versions_site_number_unique").on(t.siteId, t.number),
+  ],
 );
 
 /**
@@ -287,12 +349,23 @@ export const savedThemes = pgTable(
     tokens: jsonb("tokens").notNull(),
     customCss: text("custom_css").notNull().default(""),
     /** The Site it was last saved from, for its list; kept if that Site goes. */
-    savedFromSiteId: uuid("saved_from_site_id").references(() => sites.id, { onDelete: "set null" }),
-    savedBy: uuid("saved_by").references(() => staff.id, { onDelete: "set null" }),
+    savedFromSiteId: uuid("saved_from_site_id").references(() => sites.id, {
+      onDelete: "set null",
+    }),
+    savedBy: uuid("saved_by").references(() => staff.id, {
+      onDelete: "set null",
+    }),
     createdAt: createdAt(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
-  (t) => [uniqueIndex("saved_themes_workspace_name_unique").on(t.workspaceId, sql`lower(${t.name})`)],
+  (t) => [
+    uniqueIndex("saved_themes_workspace_name_unique").on(
+      t.workspaceId,
+      sql`lower(${t.name})`,
+    ),
+  ],
 );
 
 /**
@@ -312,11 +385,19 @@ export const customCssAttempts = pgTable(
     css: text("css").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.siteId, t.staffId] })],
+  (t) => [
+    primaryKey({ columns: [t.siteId, t.staffId] }),
+    index("custom_css_attempts_staff").on(t.staffId),
+  ],
 );
 
 /** What kind of thing a media item is; decides how it is checked, stored and shown. */
-export const mediaKind = pgEnum("media_kind", ["image", "video", "audio", "file"]);
+export const mediaKind = pgEnum("media_kind", [
+  "image",
+  "video",
+  "audio",
+  "file",
+]);
 export type MediaKind = (typeof mediaKind.enumValues)[number];
 
 /**
@@ -359,10 +440,15 @@ export const media = pgTable(
     /** Images only: the important part, as percentages across and down, kept in view where a Site crops the image. Null: the middle. */
     focalX: smallint("focal_x"),
     focalY: smallint("focal_y"),
-    uploadedBy: uuid("uploaded_by").references(() => staff.id, { onDelete: "set null" }),
+    uploadedBy: uuid("uploaded_by").references(() => staff.id, {
+      onDelete: "set null",
+    }),
     createdAt: createdAt(),
   },
-  (t) => [index("media_artist_created").on(t.artistId, t.createdAt), index("media_artist_hash").on(t.artistId, t.contentHash)],
+  (t) => [
+    index("media_artist_created").on(t.artistId, t.createdAt),
+    index("media_artist_hash").on(t.artistId, t.contentHash),
+  ],
 );
 
 /** A word an Artist's media is found by ("live", "1979 tour"): one Artist's own, stored lower case. */
@@ -390,29 +476,39 @@ export const mediaItemTags = pgTable(
       .notNull()
       .references(() => mediaTags.id, { onDelete: "cascade" }),
   },
-  (t) => [primaryKey({ columns: [t.mediaId, t.tagId] }), index("media_item_tags_tag").on(t.tagId)],
+  (t) => [
+    primaryKey({ columns: [t.mediaId, t.tagId] }),
+    index("media_item_tags_tag").on(t.tagId),
+  ],
 );
 
 /**
  * Tags (and alt text) suggested for an untagged media item by the one-off tagging job, waiting for
  * someone to look them over and apply them. One per item; `appliedAt` is set once applied.
  */
-export const mediaTagSuggestions = pgTable("media_tag_suggestions", {
-  mediaId: uuid("media_id")
-    .primaryKey()
-    .references(() => media.id, { onDelete: "cascade" }),
-  artistId: uuid("artist_id")
-    .notNull()
-    .references(() => artists.id, { onDelete: "cascade" }),
-  /** Tags from where the item is used ("live", "1979", "news"), lower case. */
-  usageTags: text("usage_tags").array().notNull().default(sql`'{}'::text[]`),
-  /** Tags Claude suggested from looking at the photo; null until it has looked. */
-  visionTags: text("vision_tags").array(),
-  /** Alt text Claude suggested, for an image that has none; null when none was asked for or given. */
-  altText: text("alt_text"),
-  appliedAt: timestamp("applied_at", { withTimezone: true }),
-  createdAt: createdAt(),
-});
+export const mediaTagSuggestions = pgTable(
+  "media_tag_suggestions",
+  {
+    mediaId: uuid("media_id")
+      .primaryKey()
+      .references(() => media.id, { onDelete: "cascade" }),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    /** Tags from where the item is used ("live", "1979", "news"), lower case. */
+    usageTags: text("usage_tags")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** Tags Claude suggested from looking at the photo; null until it has looked. */
+    visionTags: text("vision_tags").array(),
+    /** Alt text Claude suggested, for an image that has none; null when none was asked for or given. */
+    altText: text("alt_text"),
+    appliedAt: timestamp("applied_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("media_tag_suggestions_artist").on(t.artistId)],
+);
 
 /** A News post as an Editor is changing it; the shape of `news_posts.draft`. */
 export type NewsPostDraft = {
@@ -447,16 +543,23 @@ export const newsPosts = pgTable(
     title: text("title").notNull(),
     summary: text("summary").notNull().default(""),
     body: jsonb("body").$type<NewsPostDraft["body"]>().notNull().default([]),
-    coverImage: uuid("cover_image").references(() => media.id, { onDelete: "set null" }),
+    coverImage: uuid("cover_image").references(() => media.id, {
+      onDelete: "set null",
+    }),
     /** Lower case, so filters match however they were typed. */
-    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    tags: text("tags")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     /** Who wrote it; "" when not given. */
     author: text("author").notNull().default(""),
     /** When it goes or went live, shown as its date; null while never published. */
     publishedAt: timestamp("published_at", { withTimezone: true }),
     /** Unpublished changes (CONTEXT.md: Draft), or null when there are none. */
     draft: jsonb("draft").$type<NewsPostDraft>(),
-    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => staff.id, {
+      onDelete: "set null",
+    }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -466,11 +569,28 @@ export const newsPosts = pgTable(
 );
 
 /** Where a Gig's tickets stand, shown beside it on Sites. */
-export const gigStatus = pgEnum("gig_status", ["tickets-soon", "on-sale", "sold-out", "free", "postponed", "cancelled"]);
+export const gigStatus = pgEnum("gig_status", [
+  "tickets-soon",
+  "on-sale",
+  "sold-out",
+  "free",
+  "postponed",
+  "cancelled",
+]);
 export type GigStatus = (typeof gigStatus.enumValues)[number];
 
 /** The fields of a Gig that Bandsintown sync fills in. */
-export type BandsintownGigFields = Pick<GigDraft, "date" | "time" | "venue" | "city" | "country" | "ticketUrl" | "status" | "supportActs">;
+export type BandsintownGigFields = Pick<
+  GigDraft,
+  | "date"
+  | "time"
+  | "venue"
+  | "city"
+  | "country"
+  | "ticketUrl"
+  | "status"
+  | "supportActs"
+>;
 
 /** A Gig as an Editor is changing it; the shape of `gigs.draft`. */
 export type GigDraft = {
@@ -512,33 +632,63 @@ export const gigs = pgTable(
     country: text("country").notNull().default(""),
     ticketUrl: text("ticket_url"),
     status: gigStatus("status").notNull().default("on-sale"),
-    supportActs: text("support_acts").array().notNull().default(sql`'{}'::text[]`),
-    setList: text("set_list").array().notNull().default(sql`'{}'::text[]`),
+    supportActs: text("support_acts")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    setList: text("set_list")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     galleryUrl: text("gallery_url"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     draft: jsonb("draft").$type<GigDraft>(),
     /** The Bandsintown event this Gig is synced from (src/content/bandsintown.ts), or null for one added by hand. */
     bandsintownId: text("bandsintown_id"),
     /** The Gig's fields as Bandsintown last gave them: a Gig no longer matching them was edited by hand. */
-    bandsintownFields: jsonb("bandsintown_fields").$type<BandsintownGigFields>(),
+    bandsintownFields:
+      jsonb("bandsintown_fields").$type<BandsintownGigFields>(),
     /** Newer fields from Bandsintown not applied because the Gig was edited by hand, until Staff take or ignore them. */
-    bandsintownPending: jsonb("bandsintown_pending").$type<BandsintownGigFields>(),
-    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    bandsintownPending: jsonb(
+      "bandsintown_pending",
+    ).$type<BandsintownGigFields>(),
+    createdBy: uuid("created_by").references(() => staff.id, {
+      onDelete: "set null",
+    }),
     createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex("gigs_artist_slug_unique").on(t.artistId, t.slug),
-    uniqueIndex("gigs_artist_bandsintown_unique").on(t.artistId, t.bandsintownId),
+    uniqueIndex("gigs_artist_bandsintown_unique").on(
+      t.artistId,
+      t.bandsintownId,
+    ),
     index("gigs_artist_date").on(t.artistId, t.date),
   ],
 );
 
 /** What kind of record a Release is; discographies group and filter by it. */
-export const releaseType = pgEnum("release_type", ["album", "ep", "single", "live", "compilation", "other"]);
+export const releaseType = pgEnum("release_type", [
+  "album",
+  "ep",
+  "single",
+  "live",
+  "compilation",
+  "other",
+]);
 export type ReleaseType = (typeof releaseType.enumValues)[number];
 
 /** The streaming services a Release can link to, in the order Sites list them. */
-export const STREAMING_SERVICES = ["spotify", "apple-music", "youtube-music", "amazon-music", "tidal", "deezer", "bandcamp", "soundcloud"] as const;
+export const STREAMING_SERVICES = [
+  "spotify",
+  "apple-music",
+  "youtube-music",
+  "amazon-music",
+  "tidal",
+  "deezer",
+  "bandcamp",
+  "soundcloud",
+] as const;
 export type StreamingService = (typeof STREAMING_SERVICES)[number];
 
 export type ReleaseTrack = {
@@ -599,18 +749,28 @@ export const releases = pgTable(
     type: releaseType("type").notNull().default("album"),
     releaseDate: date("release_date", { mode: "string" }).notNull(),
     label: text("label").notNull().default(""),
-    artwork: uuid("artwork").references(() => media.id, { onDelete: "set null" }),
+    artwork: uuid("artwork").references(() => media.id, {
+      onDelete: "set null",
+    }),
     tracks: jsonb("tracks").$type<ReleaseTrack[]>().notNull().default([]),
-    streamingLinks: jsonb("streaming_links").$type<Partial<Record<StreamingService, string>>>().notNull().default({}),
+    streamingLinks: jsonb("streaming_links")
+      .$type<Partial<Record<StreamingService, string>>>()
+      .notNull()
+      .default({}),
     buyLinks: jsonb("buy_links").$type<ReleaseLink[]>().notNull().default([]),
     smartLink: text("smart_link"),
     preSaveLink: text("pre_save_link"),
     story: jsonb("story").$type<unknown[]>().notNull().default([]),
     credits: text("credits").notNull().default(""),
-    personnel: jsonb("personnel").$type<ReleasePerson[]>().notNull().default([]),
+    personnel: jsonb("personnel")
+      .$type<ReleasePerson[]>()
+      .notNull()
+      .default([]),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     draft: jsonb("draft").$type<ReleaseDraft>(),
-    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => staff.id, {
+      onDelete: "set null",
+    }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -665,7 +825,9 @@ export const photoGalleries = pgTable(
     listPosition: integer("list_position"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     draft: jsonb("draft").$type<PhotoGalleryDraft>(),
-    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => staff.id, {
+      onDelete: "set null",
+    }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -730,7 +892,9 @@ export const videoGalleries = pgTable(
     listPosition: integer("list_position"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     draft: jsonb("draft").$type<VideoGalleryDraft>(),
-    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => staff.id, {
+      onDelete: "set null",
+    }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -771,7 +935,9 @@ export const songs = pgTable(
     lyrics: text("lyrics").notNull().default(""),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     draft: jsonb("draft").$type<SongDraft>(),
-    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => staff.id, {
+      onDelete: "set null",
+    }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -798,7 +964,13 @@ export const contentOldSlugs = pgTable(
     itemId: uuid("item_id").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("content_old_slugs_unique").on(t.artistId, t.contentType, t.slug)],
+  (t) => [
+    uniqueIndex("content_old_slugs_unique").on(
+      t.artistId,
+      t.contentType,
+      t.slug,
+    ),
+  ],
 );
 
 /** A link the Artist wants fans to follow or use, such as its Instagram or a Ko-fi page. */
@@ -826,15 +998,28 @@ export const artistProfiles = pgTable("artist_profiles", {
   logo: uuid("logo").references(() => media.id, { onDelete: "set null" }),
   /** Media ids of images, in order. */
   heroImages: jsonb("hero_images").$type<string[]>().notNull().default([]),
-  socialLinks: jsonb("social_links").$type<ArtistLink[]>().notNull().default([]),
+  socialLinks: jsonb("social_links")
+    .$type<ArtistLink[]>()
+    .notNull()
+    .default([]),
   /** Ways fans can support the Artist, such as Patreon or a merch store. */
-  supporterLinks: jsonb("supporter_links").$type<ArtistLink[]>().notNull().default([]),
+  supporterLinks: jsonb("supporter_links")
+    .$type<ArtistLink[]>()
+    .notNull()
+    .default([]),
   /** Media ids of images for the press to download, in order. */
   pressPhotos: jsonb("press_photos").$type<string[]>().notNull().default([]),
   /** A media id (a file such as a PDF); null for none. */
-  techRider: uuid("tech_rider").references(() => media.id, { onDelete: "set null" }),
-  booking: jsonb("booking").$type<BookingContact>().notNull().default({ name: "", email: "", phone: "" }),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  techRider: uuid("tech_rider").references(() => media.id, {
+    onDelete: "set null",
+  }),
+  booking: jsonb("booking")
+    .$type<BookingContact>()
+    .notNull()
+    .default({ name: "", email: "", phone: "" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 });
 
 /** A person in an Artist's line-up (CONTEXT.md: Line-up member). Content, not a login. */
@@ -881,7 +1066,10 @@ export const pressQuotes = pgTable(
 );
 
 /** Where an Approval stands: waiting for Staff, or sent back to the contributor with a note. */
-export const approvalStatus = pgEnum("approval_status", ["pending", "sent-back"]);
+export const approvalStatus = pgEnum("approval_status", [
+  "pending",
+  "sent-back",
+]);
 export type ApprovalStatus = (typeof approvalStatus.enumValues)[number];
 
 /**
@@ -899,14 +1087,23 @@ export const approvals = pgTable(
     contentType: contentType("content_type").notNull(),
     itemId: uuid("item_id").notNull(),
     status: approvalStatus("status").notNull().default("pending"),
-    submittedBy: uuid("submitted_by").references(() => staff.id, { onDelete: "set null" }),
-    submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+    submittedBy: uuid("submitted_by").references(() => staff.id, {
+      onDelete: "set null",
+    }),
+    submittedAt: timestamp("submitted_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
     /** Why it was sent back; "" while pending. */
     note: text("note").notNull().default(""),
-    decidedBy: uuid("decided_by").references(() => staff.id, { onDelete: "set null" }),
+    decidedBy: uuid("decided_by").references(() => staff.id, {
+      onDelete: "set null",
+    }),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
   },
-  (t) => [uniqueIndex("approvals_item_unique").on(t.contentType, t.itemId), index("approvals_artist_status").on(t.artistId, t.status)],
+  (t) => [
+    uniqueIndex("approvals_item_unique").on(t.contentType, t.itemId),
+    index("approvals_artist_status").on(t.artistId, t.status),
+  ],
 );
 
 /**
@@ -925,50 +1122,69 @@ export const fans = pgTable(
     email: text("email").notNull(),
     /** Whether they agreed to the Artist's emails, and when (UK GDPR consent record). */
     newsletterOptIn: boolean("newsletter_opt_in").notNull().default(false),
-    newsletterConsentAt: timestamp("newsletter_consent_at", { withTimezone: true }),
+    newsletterConsentAt: timestamp("newsletter_consent_at", {
+      withTimezone: true,
+    }),
     lastSignedInAt: timestamp("last_signed_in_at", { withTimezone: true }),
     /** Their number in the Artist's Fan club, from 1, shown on the membership card. */
     memberNumber: integer("member_number").notNull(),
     /** The Fan whose invitation they joined from, if any. */
-    invitedByFanId: uuid("invited_by_fan_id").references((): AnyPgColumn => fans.id, { onDelete: "set null" }),
+    invitedByFanId: uuid("invited_by_fan_id").references(
+      (): AnyPgColumn => fans.id,
+      { onDelete: "set null" },
+    ),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("fans_artist_email").on(t.artistId, t.email), uniqueIndex("fans_artist_member_number").on(t.artistId, t.memberNumber)],
+  (t) => [
+    uniqueIndex("fans_artist_email").on(t.artistId, t.email),
+    uniqueIndex("fans_artist_member_number").on(t.artistId, t.memberNumber),
+  ],
 );
 
 /**
  * An emailed Fan sign-in (or sign-up) link. Holds what the form asked for, so
  * a new Fan is only created once they confirm the link from their inbox.
  */
-export const fanSignInLinks = pgTable("fan_sign_in_links", {
-  id: id(),
-  artistId: uuid("artist_id")
-    .notNull()
-    .references(() => artists.id, { onDelete: "cascade" }),
-  siteId: uuid("site_id")
-    .notNull()
-    .references(() => sites.id, { onDelete: "cascade" }),
-  email: text("email").notNull(),
-  /** Whether the form's email opt-in was ticked. */
-  optIn: boolean("opt_in").notNull().default(false),
-  /** The Site path to go back to once signed in, such as "/fan-club". */
-  returnPath: text("return_path").notNull().default("/"),
-  tokenHash: text("token_hash").notNull().unique(),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  usedAt: timestamp("used_at", { withTimezone: true }),
-  createdAt: createdAt(),
-});
+export const fanSignInLinks = pgTable(
+  "fan_sign_in_links",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    /** Whether the form's email opt-in was ticked. */
+    optIn: boolean("opt_in").notNull().default(false),
+    /** The Site path to go back to once signed in, such as "/fan-club". */
+    returnPath: text("return_path").notNull().default("/"),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("fan_sign_in_links_artist").on(t.artistId),
+    index("fan_sign_in_links_site").on(t.siteId),
+  ],
+);
 
 /** A signed-in Fan's session. Good on every Site of the Fan's Artist; its cookie belongs to one Site's address. */
-export const fanSessions = pgTable("fan_sessions", {
-  id: id(),
-  fanId: uuid("fan_id")
-    .notNull()
-    .references(() => fans.id, { onDelete: "cascade" }),
-  tokenHash: text("token_hash").notNull().unique(),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  createdAt: createdAt(),
-});
+export const fanSessions = pgTable(
+  "fan_sessions",
+  {
+    id: id(),
+    fanId: uuid("fan_id")
+      .notNull()
+      .references(() => fans.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("fan_sessions_fan").on(t.fanId)],
+);
 
 /** A presale code for an Artist's Fans: shown only to signed-in Fans, on every Site of the Artist, as soon as saved. */
 export const presaleCodes = pgTable(
@@ -1006,11 +1222,18 @@ export const fanInvites = pgTable(
     email: text("email").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("fan_invites_artist_email").on(t.artistId, t.email), index("fan_invites_fan_created").on(t.fanId, t.createdAt)],
+  (t) => [
+    index("fan_invites_artist_email").on(t.artistId, t.email),
+    index("fan_invites_fan_created").on(t.fanId, t.createdAt),
+  ],
 );
 
 /** Where a Fan story stands: waiting for Staff, showing on Sites, or turned down. */
-export const fanStoryStatus = pgEnum("fan_story_status", ["pending", "approved", "declined"]);
+export const fanStoryStatus = pgEnum("fan_story_status", [
+  "pending",
+  "approved",
+  "declined",
+]);
 export type FanStoryStatus = (typeof fanStoryStatus.enumValues)[number];
 
 /** A Fan's story, with photos, optionally about one of the Artist's Gigs (CONTEXT.md: Fan story). Shows on Sites only once Staff approve it. */
@@ -1026,18 +1249,25 @@ export const fanStories = pgTable(
       .notNull()
       .references(() => fans.id, { onDelete: "cascade" }),
     /** The Site it was sent from. */
-    siteId: uuid("site_id").references(() => sites.id, { onDelete: "set null" }),
+    siteId: uuid("site_id").references(() => sites.id, {
+      onDelete: "set null",
+    }),
     /** The name the Fan wants shown with it. */
     authorName: text("author_name").notNull(),
     title: text("title").notNull(),
     body: text("body").notNull(),
     gigId: uuid("gig_id").references(() => gigs.id, { onDelete: "set null" }),
     status: fanStoryStatus("status").notNull().default("pending"),
-    decidedBy: uuid("decided_by").references(() => staff.id, { onDelete: "set null" }),
+    decidedBy: uuid("decided_by").references(() => staff.id, {
+      onDelete: "set null",
+    }),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index("fan_stories_artist_status").on(t.artistId, t.status, t.decidedAt), index("fan_stories_fan_created").on(t.fanId, t.createdAt)],
+  (t) => [
+    index("fan_stories_artist_status").on(t.artistId, t.status, t.decidedAt),
+    index("fan_stories_fan_created").on(t.fanId, t.createdAt),
+  ],
 );
 
 /** A photo on a Fan story: resized WebP copies only (the upload itself isn't kept), with the Fan's description of it. */
@@ -1059,11 +1289,18 @@ export const fanStoryPhotos = pgTable(
     altText: text("alt_text").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("fan_story_photos_story").on(t.storyId, t.position)],
+  (t) => [
+    index("fan_story_photos_story").on(t.storyId, t.position),
+    index("fan_story_photos_artist").on(t.artistId),
+  ],
 );
 
 /** What a Fan data request was (UK GDPR): the Artist's whole Fan list exported, one Fan's data exported, or one Fan deleted. */
-export const fanDataRequestKind = pgEnum("fan_data_request_kind", ["list-export", "fan-export", "fan-deletion"]);
+export const fanDataRequestKind = pgEnum("fan_data_request_kind", [
+  "list-export",
+  "fan-export",
+  "fan-deletion",
+]);
 export type FanDataRequestKind = (typeof fanDataRequestKind.enumValues)[number];
 
 /**
@@ -1083,10 +1320,14 @@ export const fanDataRequests = pgTable(
     memberNumber: integer("member_number"),
     /** How many Fans a list export held. */
     fanCount: integer("fan_count"),
-    staffId: uuid("staff_id").references(() => staff.id, { onDelete: "set null" }),
+    staffId: uuid("staff_id").references(() => staff.id, {
+      onDelete: "set null",
+    }),
     createdAt: createdAt(),
   },
-  (t) => [index("fan_data_requests_artist_created").on(t.artistId, t.createdAt)],
+  (t) => [
+    index("fan_data_requests_artist_created").on(t.artistId, t.createdAt),
+  ],
 );
 
 /**
@@ -1104,11 +1345,17 @@ export const siteLegal = pgTable("site_legal", {
   postalAddress: text("postal_address").notNull().default(""),
   /** Services the platform can't see, one per line, such as "Mailchimp: sends the newsletter". */
   otherServices: text("other_services").notNull().default(""),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 });
 
-export const mailingListProvider = pgEnum("mailing_list_provider", ["mailchimp", "kit"]);
-export type MailingListProvider = (typeof mailingListProvider.enumValues)[number];
+export const mailingListProvider = pgEnum("mailing_list_provider", [
+  "mailchimp",
+  "kit",
+]);
+export type MailingListProvider =
+  (typeof mailingListProvider.enumValues)[number];
 
 /**
  * An Artist's connected mailing list (src/mailing/mailing-lists.ts): the
@@ -1124,8 +1371,12 @@ export const mailingLists = pgTable("mailing_lists", {
   /** The Mailchimp audience id or Kit form id; null until Staff pick one. */
   listId: text("list_id"),
   listName: text("list_name"),
-  connectedBy: uuid("connected_by").references(() => staff.id, { onDelete: "set null" }),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  connectedBy: uuid("connected_by").references(() => staff.id, {
+    onDelete: "set null",
+  }),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 });
 
 /** Recent mailing list sign-ups, by a hash of the address only, to cap how often one address is emailed (src/mailing/mailing-lists.ts). Kept a day. */
@@ -1139,11 +1390,21 @@ export const mailingSignUpAttempts = pgTable(
     emailHash: text("email_hash").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("mailing_sign_up_attempts_lookup").on(t.artistId, t.emailHash, t.createdAt)],
+  (t) => [
+    index("mailing_sign_up_attempts_lookup").on(
+      t.artistId,
+      t.emailHash,
+      t.createdAt,
+    ),
+  ],
 );
 
 /** "not emailed": the form had no address, so the enquiry is kept in the admin only. */
-export const enquiryEmailStatus = pgEnum("enquiry_email_status", ["sent", "failed", "not emailed"]);
+export const enquiryEmailStatus = pgEnum("enquiry_email_status", [
+  "sent",
+  "failed",
+  "not emailed",
+]);
 export type EnquiryEmailStatus = (typeof enquiryEmailStatus.enumValues)[number];
 
 /** One answer of an Enquiry, under the question it answers as the form asked it then. */
@@ -1175,7 +1436,10 @@ export const enquiries = pgTable(
     emailStatus: enquiryEmailStatus("email_status").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("enquiries_artist_created").on(t.artistId, t.createdAt)],
+  (t) => [
+    index("enquiries_artist_created").on(t.artistId, t.createdAt),
+    index("enquiries_site").on(t.siteId),
+  ],
 );
 
 /** Recent enquiries per Site, by a keyed hash of the sender's IP address only, to cap how many one sender can make (src/forms/enquiries.ts). Kept a day. */
@@ -1189,16 +1453,28 @@ export const enquiryAttempts = pgTable(
     senderHash: text("sender_hash").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("enquiry_attempts_lookup").on(t.siteId, t.senderHash, t.createdAt)],
+  (t) => [
+    index("enquiry_attempts_lookup").on(t.siteId, t.senderHash, t.createdAt),
+  ],
 );
 
-export const contentImportStatus = pgEnum("content_import_status", ["ready", "running", "done"]);
+export const contentImportStatus = pgEnum("content_import_status", [
+  "ready",
+  "running",
+  "done",
+]);
 
 /** A problem with one row of an imported spreadsheet, by its row number in the spreadsheet. */
 export type ImportRowProblem = { row: number; problem: string };
 
 /** How one import run went: rows left out (`failed`), and rows added but kept as Drafts because publishing was refused. */
-export type ContentImportResult = { rows: number; created: number; published: number; keptAsDraft: ImportRowProblem[]; failed: ImportRowProblem[] };
+export type ContentImportResult = {
+  rows: number;
+  created: number;
+  published: number;
+  keptAsDraft: ImportRowProblem[];
+  failed: ImportRowProblem[];
+};
 
 /**
  * A spreadsheet a Staff member uploaded to import Content (CONTEXT.md:
@@ -1225,7 +1501,9 @@ export const contentImports = pgTable(
     publish: boolean("publish").notNull().default(false),
     status: contentImportStatus("status").notNull().default("ready"),
     result: jsonb("result").$type<ContentImportResult>(),
-    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => staff.id, {
+      onDelete: "set null",
+    }),
     createdAt: createdAt(),
   },
   (t) => [index("content_imports_artist_created").on(t.artistId, t.createdAt)],
@@ -1251,8 +1529,14 @@ export const bandsintownConnections = pgTable("bandsintown_connections", {
   lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
   /** The last sync's refusal, as a WorkspaceError code, or null when it worked. */
   lastSyncError: text("last_sync_error"),
-  lastSyncCounts: jsonb("last_sync_counts").$type<{ added: number; updated: number; held: number }>(),
-  connectedBy: uuid("connected_by").references(() => staff.id, { onDelete: "set null" }),
+  lastSyncCounts: jsonb("last_sync_counts").$type<{
+    added: number;
+    updated: number;
+    held: number;
+  }>(),
+  connectedBy: uuid("connected_by").references(() => staff.id, {
+    onDelete: "set null",
+  }),
   createdAt: createdAt(),
 });
 
@@ -1274,5 +1558,7 @@ export const billingAccounts = pgTable("billing_accounts", {
   status: text("status"),
   /** The billed Sites last sent to Stripe. */
   quantity: integer("quantity"),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 });
