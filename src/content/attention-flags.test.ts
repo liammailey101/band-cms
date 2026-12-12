@@ -15,7 +15,7 @@ import { componentRegistry, mediaIdsOf } from "../components/registry";
 import { GIG_RULES, NEWS_RULES, PHOTO_GALLERY_RULES, RELEASE_RULES, SONG_RULES, VIDEO_GALLERY_RULES } from "./publish-rules";
 
 /** The rules each ATTENTION_RULES_VERSION was worked out under. */
-const RULES_FINGERPRINTS: Record<number, string> = { 1: "fe1a36a156d5096a" };
+const RULES_FINGERPRINTS: Record<number, string> = { 1: "8e75ec39535b5d13" };
 
 function rulesFingerprint() {
   const rules = [GIG_RULES, NEWS_RULES, PHOTO_GALLERY_RULES, RELEASE_RULES, SONG_RULES, VIDEO_GALLERY_RULES, pageRules(componentRegistry)];
@@ -26,7 +26,9 @@ function rulesFingerprint() {
     mediaIdsOf.toString(),
     JSON.stringify(componentRegistry.all().map((d) => [d.type, d.fields.map((f) => [f.name, f.kind, "accept" in f ? f.accept : null])])),
   ];
-  return createHash("sha256").update(parts.join("\n")).digest("hex").slice(0, 16);
+  // The test runner renames imports by their order in each file: the rules don't change when an import is added.
+  const source = parts.join("\n").replace(/__vite_ssr_\w+?_\d+__/g, "__import__");
+  return createHash("sha256").update(source).digest("hex").slice(0, 16);
 }
 
 const db = useTestDb({ beforeEach, afterAll });
