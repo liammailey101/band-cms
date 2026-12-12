@@ -34,6 +34,11 @@ export function mediaUrl(id: string, file: string, version = 1) {
   return `/_media/${id}/${file}${version > 1 ? `?v=${version}` : ""}`;
 }
 
+/** Whether a media address's `?v=` (`v`, none for the first) names the file's current version (see mediaUrl). */
+export function isCurrentMediaVersion(v: string | null, fileVersion: number) {
+  return (v ?? "1") === String(fileVersion);
+}
+
 /** The style that keeps an image's focal point in view where Site CSS crops it (the reset sets `object-position` from it). */
 export function focusStyle(media: { focus?: string | null } | null | undefined) {
   return media?.focus ? ({ "--bc-focus": media.focus } as CSSProperties) : undefined;

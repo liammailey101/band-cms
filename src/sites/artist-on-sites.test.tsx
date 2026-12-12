@@ -110,6 +110,8 @@ describe("the Artist on Sites", () => {
     const html = await visit(site, "/epk");
     expect(html).toContain("<h1>The Undertones</h1>");
     expect(html).toContain('alt="The band live"');
+    // The hero heads the Page, so it is fetched first (#151).
+    expect(/<img class="c-artist-hero__image"[^>]*>/.exec(html)![0]).toMatch(/fetchpriority="high"/i);
     expect(html).toContain('<p class="c-artist-bio__short">Derry punk legends.</p>');
     // The long bio's heading sits below the Component's own.
     expect(html).toContain("<h3>Story</h3>");

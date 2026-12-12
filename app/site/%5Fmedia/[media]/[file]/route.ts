@@ -17,5 +17,5 @@ export async function GET(request: Request, { params }: Context) {
     log.info("site.media.not_found", { siteId: site?.id ?? null, mediaId: media });
     return new Response("Not found", { status: 404, headers: { "content-type": "text/plain" } });
   }
-  return mediaResponse(request, found, { cache: asksForCurrentVersion(request, found.item) ? "immutable" : "public" });
+  return mediaResponse(request, found, { cache: asksForCurrentVersion(request, found.item) ? "immutable" : "olderVersion" });
 }

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 /** Every `<img ...>` tag written in the Site Components' source, with where it is. */
 function imageTags() {
-  const dir = join(__dirname);
+  const dir = __dirname;
   return readdirSync(dir)
     .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
     .flatMap((file) => [...readFileSync(join(dir, file), "utf8").matchAll(/<img\b[\s\S]*?\/>/g)].map((match) => ({ file, tag: match[0] })));

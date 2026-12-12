@@ -27,6 +27,7 @@ async function imagesOf(context: ComponentContext, ids: string[]) {
   });
 }
 
+/** `eager`: the picture heads the Page, so it is fetched first rather than when scrolled near (#151). */
 function Img({ image, sizes, className, eager = false }: { image: ResolvedMedia; sizes: string; className?: string; eager?: boolean }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -40,6 +41,7 @@ function Img({ image, sizes, className, eager = false }: { image: ResolvedMedia;
       width={image.width ?? undefined}
       height={image.height ?? undefined}
       loading={eager ? undefined : "lazy"}
+      fetchPriority={eager ? "high" : undefined}
       decoding="async"
     />
   );
