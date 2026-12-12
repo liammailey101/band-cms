@@ -1,3 +1,4 @@
+import { checkFields } from "@/admin/forms/problems";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import type { Db } from "../db/client";
@@ -147,10 +148,16 @@ export async function createSite(
   input: { name: string; subdomain: string; template?: string },
   options: { createdBy?: string | null } = {},
 ) {
-  const name = requireName(input.name);
-  const subdomain = requireSubdomain(input.subdomain);
-  const template = templateChoice(input.template);
-  if (template === "unknown") throw new WorkspaceError("template-unknown", "template");
+  // Every field is checked, so a refused form lists all its problems at once.
+  const { name, subdomain, template } = checkFields({
+    name: () => requireName(input.name),
+    subdomain: () => requireSubdomain(input.subdomain),
+    template: () => {
+      const template = templateChoice(input.template);
+      if (template === "unknown") throw new WorkspaceError("template-unknown", "template");
+      return template;
+    },
+  });
 
   const site = await db.transaction(async (tx) => {
     const [artist] = await tx
@@ -164,7 +171,7 @@ export async function createSite(
       .values({ artistId: artist.id, name, subdomain })
       .onConflictDoNothing({ target: sites.subdomain })
       .returning({ id: sites.id, name: sites.name, subdomain: sites.subdomain });
-    if (!site) throw new WorkspaceError("address-taken");
+    if (!site) throw new WorkspaceError("address-taken", "subdomain");
 
     if (template) await applyBaseTemplate(tx, site, template, { createdBy: options.createdBy });
     else await tx.insert(pages).values({ siteId: site.id, path: "/", title: name, publishedAt: new Date() });
@@ -186,14 +193,14 @@ function notFound() {
 
 function requireName(raw: string) {
   const name = raw.trim();
-  if (!name) throw new WorkspaceError("name-missing");
-  if (name.length > 200) throw new WorkspaceError("name-too-long");
+  if (!name) throw new WorkspaceError("name-missing", "name");
+  if (name.length > 200) throw new WorkspaceError("name-too-long", "name");
   return name;
 }
 
 function requireSubdomain(raw: string) {
   const subdomain = raw.trim().toLowerCase();
-  if (!SUBDOMAIN_PATTERN.test(subdomain)) throw new WorkspaceError("address-invalid");
-  if (RESERVED_SUBDOMAINS.has(subdomain)) throw new WorkspaceError("address-reserved");
+  if (!SUBDOMAIN_PATTERN.test(subdomain)) throw new WorkspaceError("address-invalid", "subdomain");
+  if (RESERVED_SUBDOMAINS.has(subdomain)) throw new WorkspaceError("address-reserved", "subdomain");
   return subdomain;
 }

@@ -604,6 +604,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["a Bandsintown API key", () => `/midnight-mango/artists/${undertonesId}/bandsintown?error=bandsintown-key-invalid&field=apiKey`, ["bandsintown-apiKey"]],
     ["a contact email", () => `/midnight-mango${sitePath}/legal?error=email-invalid&field=contactEmail`, ["legal-contactEmail"]],
     ["a redirect", () => `/midnight-mango${sitePath}/redirects?error=redirect-invalid&field=redirects&detail=2`, ["redirects"]],
+    ["a new Site", () => `/midnight-mango/artists/${undertonesId}?form=site&error=name-missing&field=name&problems=name:name-missing,subdomain:address-invalid`, ["site-name", "site-subdomain"]],
+    ["a new Page", () => `/midnight-mango${sitePath}?error=title-missing&field=title&problems=title:title-missing,slug:path-invalid`, ["page-title", "page-slug"]],
     ["a new presale code", () => `/midnight-mango/artists/${undertonesId}/presale-codes/new?error=presale-title-missing&field=title&problems=title:presale-title-missing,showUntil:presale-date-invalid`, ["presale-title", "presale-showUntil"]],
   ] as const)("summarises a refused %s, marks each field, puts focus on the summary and passes axe", async (_, path, fieldIds) => {
     const page = await signedIn.newPage();

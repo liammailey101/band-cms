@@ -140,6 +140,8 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
                       id={`layout-tag-${type}`}
                       label={`A layout for ${CONTENT_TYPES[type].items} with one tag`}
                       name="tag"
+                      required
+                      maxLength={40}
                       summarised
                       hint="Posts with that tag get their own address and design, such as live reviews under Tour dates. They show there instead of the main layout."
                       error={errorOn("tag")}

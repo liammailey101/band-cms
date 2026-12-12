@@ -111,7 +111,7 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
           <p className="text-sm text-muted-foreground">Save first: previews show the newest saved version, with any unpublished Page changes.</p>
         </div>
 
-        <form method="post" action={`${base}/save`} className="grid gap-6">
+        <form method="post" action={`${base}/save`} noValidate className="grid gap-6">
           <SectionCard title="Colours">
             <div className="grid gap-4 sm:grid-cols-2">
               {COLOURS.map((colour) => (
@@ -205,7 +205,7 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
             Your own CSS for this Site only. It wins over the Theme above and the Components&apos; own styles. Saving makes a new version;
             preview it, then publish the Theme.
           </p>
-          <form method="post" action={`${base}/css`} className="grid gap-4">
+          <form method="post" action={`${base}/css`} noValidate className="grid gap-4">
             <div className="grid gap-2">
               <Label htmlFor="theme-customCss">CSS</Label>
               {theme.failedCssAttempt !== null ? (
@@ -341,7 +341,7 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
           ) : (
             <p className="text-sm text-muted-foreground">The Workspace has no Saved themes yet.</p>
           )}
-          <form method="post" action={`${base}/saved`} className="grid max-w-xl gap-4">
+          <form method="post" action={`${base}/saved`} noValidate className="grid max-w-xl gap-4">
             <Field
               id="saved-theme-name"
               label="Save this Theme as"

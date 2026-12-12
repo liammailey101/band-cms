@@ -14,9 +14,10 @@ export function settingsFromForm(definition: ComponentDefinition, form: FormData
   for (const field of definition.fields) raw[field.name] = readField(field, form.get(field.name));
   const parsed = definition.schema.safeParse(raw);
   if (parsed.success) return { ok: true, props: parsed.data };
-  // Every field at fault, in the form's order; a problem not tied to one field is put on the first.
-  const named = new Set(parsed.error.issues.map((issue) => (typeof issue.path[0] === "string" ? issue.path[0] : (definition.fields[0]?.name ?? ""))));
-  return { ok: false, fields: [...definition.fields.map((f) => f.name).filter((name) => named.has(name)), ...[...named].filter((name) => !definition.fields.some((f) => f.name === name))] };
+  // Every field at fault, in the form's order; a problem not tied to one of its fields is put on the first.
+  const names = definition.fields.map((f) => f.name);
+  const atFault = new Set(parsed.error.issues.map((issue) => issue.path[0]).map((name) => (typeof name === "string" && names.includes(name) ? name : names[0])));
+  return { ok: false, fields: names.filter((name) => atFault.has(name)) };
 }
 
 /**

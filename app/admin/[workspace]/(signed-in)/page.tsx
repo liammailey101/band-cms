@@ -137,8 +137,8 @@ export default async function AdminHome({ params, searchParams }: Props) {
             <h2 id="add-artist" className="mb-4 text-lg font-semibold">
               Add an Artist
             </h2>
-            <form method="post" action={adminPath(slug, "/artists")} className="grid gap-4">
-              <Field id="artist-name" label="Name" name="name" required maxLength={200} />
+            <form method="post" action={adminPath(slug, "/artists")} noValidate className="grid gap-4">
+              <Field id="artist-name" label="Name" name="name" error={problems.find((p) => p.field === "name")?.message} summarised />
               <Button type="submit" className="justify-self-start">
                 Add Artist
               </Button>

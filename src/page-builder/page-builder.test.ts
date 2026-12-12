@@ -327,6 +327,16 @@ describe("Drafts, preview and publishing", () => {
     expect(await loadPreviewPage(db, designer, page.id)).toMatchObject({ hideFromSearch: true });
   });
 
+  it("refuses every problem with a new Page at once", async () => {
+    const { designer, site } = await givenSiteWithTeam();
+    await expect(createPage(db, designer, site.id, { title: " ", slug: "Not OK!" })).rejects.toMatchObject({
+      problems: [
+        { field: "title", code: "title-missing" },
+        { field: "slug", code: "path-invalid" },
+      ],
+    });
+  });
+
   it("refuses every problem in Page settings at once", async () => {
     const { designer, page } = await givenDraftPage();
     await expect(

@@ -19,7 +19,7 @@ import { BASE_TEMPLATES, BLANK_CHOICE } from "@/templates/base-templates";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ error?: string; field?: string; problems?: string; contributors?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; problems?: string; form?: string; contributors?: string }>;
 };
 
 export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
@@ -30,7 +30,12 @@ export async function generateMetadata({ searchParams }: Pick<Props, "searchPara
 export default async function ArtistPage({ params, searchParams }: Props) {
   const { workspace: slug, artist: artistId } = await params;
   const query = await searchParams;
-  const problems = problemsFromQuery(query);
+  // The Add a Site form's controls are site-…, the Rename form's artist-name.
+  const prefix = query.form === "site" ? "site" : "artist";
+  const problems = problemsFromQuery(query).map((p) =>
+    p.field === "template" ? { ...p, id: `site-template-${BLANK_CHOICE.id}` } : p.field ? { ...p, id: `${prefix}-${p.field}` } : p,
+  );
+  const siteProblem = (field: string) => (query.form === "site" ? problems.find((p) => p.field === field)?.message : undefined);
   const { workspace } = await requireOwner(slug);
   const artist = await findArtist(getDb(), workspace.id, artistId);
   if (!artist) notFound();
@@ -50,16 +55,15 @@ export default async function ArtistPage({ params, searchParams }: Props) {
               ) : (
                 <p className="text-sm text-muted-foreground">No Sites yet.</p>
               )}
-              <form method="post" action={`${base}/sites`} className="grid max-w-md gap-4">
+              <form method="post" action={`${base}/sites`} noValidate className="grid max-w-md gap-4">
                 <h3 className="font-medium">Add a Site</h3>
-                <Field id="site-name" label="Name" name="name" required maxLength={200} placeholder="Main site" />
+                <Field id="site-name" label="Name" name="name" placeholder="Main site" error={siteProblem("name")} summarised />
                 <Field
                   id="site-subdomain"
                   label="Address"
                   name="subdomain"
-                  required
-                  maxLength={63}
-                  pattern="[A-Za-z0-9\-]+"
+                  error={siteProblem("subdomain")}
+                  summarised
                   suffix={`.${platformDomain()}`}
                   hint="Letters, numbers and hyphens."
                 />
@@ -117,8 +121,8 @@ export default async function ArtistPage({ params, searchParams }: Props) {
             </SectionCard>
 
           <SectionCard title="Rename">
-              <form method="post" action={`${base}/rename`} className="grid max-w-md gap-4">
-                <Field id="artist-name" label="Name" name="name" required maxLength={200} defaultValue={artist.name} />
+              <form method="post" action={`${base}/rename`} noValidate className="grid max-w-md gap-4">
+                <Field id="artist-name" label="Name" name="name" defaultValue={artist.name} error={query.form === "site" ? undefined : problems.find((p) => p.field === "name")?.message} summarised />
                 <Button type="submit" variant="secondary" className="justify-self-start">
                   Rename
                 </Button>

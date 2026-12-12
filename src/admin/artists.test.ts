@@ -99,6 +99,18 @@ describe("Sites", () => {
     ).rejects.toMatchObject({ code: "address-taken" });
   });
 
+  it("refuses every problem with a new Site at once, naming each field", async () => {
+    const { mine } = await twoWorkspaces();
+    const artist = await createArtist(db, mine.id, { name: "The Undertones" });
+    await expect(createSite(db, mine.id, artist.id, { name: " ", subdomain: "under_tones", template: "no-such-template" })).rejects.toMatchObject({
+      problems: [
+        { field: "name", code: "name-missing" },
+        { field: "subdomain", code: "address-invalid" },
+        { field: "template", code: "template-unknown" },
+      ],
+    });
+  });
+
   it("refuses the platform's own labels as reserved", async () => {
     const { mine } = await twoWorkspaces();
     const artist = await createArtist(db, mine.id, { name: "The Undertones" });
