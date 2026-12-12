@@ -1,3 +1,4 @@
+import { SaveBar } from "@/admin/components/save-bar";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EPK_FIELDS, PROFILE_FIELDS, profileFormValues } from "@/admin/artist-forms";
@@ -83,9 +84,9 @@ export default async function ArtistProfileScreen({ params, searchParams }: Prop
               <SettingsFields idPrefix="profile" fields={EPK_FIELDS} values={values} problems={problems} media={media} />
             </div>
           </SectionCard>
-          <Button type="submit" className="justify-self-start">
-            Save profile
-          </Button>
+          <SaveBar>
+            <Button type="submit">Save profile</Button>
+          </SaveBar>
         </form>
       </FormChecks>
     </>

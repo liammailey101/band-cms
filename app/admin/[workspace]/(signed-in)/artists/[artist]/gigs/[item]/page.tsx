@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ApprovalNotice, itemNotice, PublishButton } from "@/admin/components/approval-controls";
+import { ApprovalNotice, itemNotice } from "@/admin/components/approval-controls";
+import { ContentSaveBar } from "@/admin/components/content-save-bar";
 import { roleAllows } from "@/admin/permissions";
 import { approvalOf } from "@/content/approvals";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
@@ -117,12 +118,7 @@ export default async function GigScreen({ params, searchParams }: Props) {
 
         <form method="post" action={`${base}/save`} noValidate className="grid max-w-3xl gap-4">
           <SettingsFields idPrefix="gig" fields={GIG_FIELDS} values={gigFormValues(gig.draft)} problems={problems} />
-          <div className="flex flex-wrap gap-3">
-            <Button type="submit" variant="secondary">
-              Save draft
-            </Button>
-            <PublishButton base={base} access={artist.access} />
-          </div>
+          <ContentSaveBar base={base} access={artist.access} approval={approval} />
         </form>
       </FormChecks>
 

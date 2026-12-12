@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ApprovalNotice, itemNotice, PublishButton } from "@/admin/components/approval-controls";
+import { ApprovalNotice, itemNotice } from "@/admin/components/approval-controls";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
@@ -8,6 +8,7 @@ import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { SettingsFields } from "@/admin/components/settings-fields";
 import { mediaPickerOptions } from "@/admin/media-options";
+import { ContentSaveBar } from "@/admin/components/content-save-bar";
 import { roleAllows } from "@/admin/permissions";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { SONG_FIELDS, songFormValues } from "@/admin/song-form";
@@ -56,12 +57,7 @@ export default async function SongScreen({ params, searchParams }: Props) {
       <FormChecks idPrefix="song" problems={problems}>
         <form method="post" action={`${base}/save`} noValidate className="grid max-w-3xl gap-4">
           <SettingsFields idPrefix="song" fields={SONG_FIELDS} values={songFormValues(song.draft)} problems={problems} media={media} />
-          <div className="flex flex-wrap gap-3">
-            <Button type="submit" variant="secondary">
-              Save draft
-            </Button>
-            <PublishButton base={base} access={artist.access} />
-          </div>
+          <ContentSaveBar base={base} access={artist.access} approval={approval} />
         </form>
       </FormChecks>
 

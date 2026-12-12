@@ -62,6 +62,22 @@ Admin forms report every problem at once, in the GOV.UK pattern.
 - **Browser**: `FormChecks` checks a field with a `check` (`data-check`) as you leave it, and the whole form when it is sent. It holds a form with problems back and shows the summary. A field with a `count` gets a counter that turns amber near its limit and red past it; screen readers hear the count when typing pauses. A field with a `warn` shows its question when you leave it. The server checks everything again.
 - Forms on this so far: Gigs, News posts, Songs, Releases, Photo and Video galleries, the Artist profile, Line-up members, press quotes and presale codes, Page and Component settings, a Site's Pages, privacy details, redirects and Theme (every unreadable or invalid token at once), Staff and Staff invitations, Artists, the mailing list, Bandsintown, spreadsheet import (upload and column matching), an Approval's send-back note, and Billing. A screen with many small forms (Approvals) has one `FormChecks` around them all: only the form being sent is checked. A problem whose control isn't `<idPrefix>-<field>` (a Component's settings, the Saved theme name, an Approval's note, the billing period) carries its own `id` for the summary to link to. The media item form (and side panel) still reports one problem at a time; it moves to this with #121. List-like fields (a media pick list, the tracklist, photos, videos) give their first control or their fieldset the field's id, so the summary can link to it.
 
+## Save bar and autosave
+
+- Content item forms (News, Gigs, Releases, Photo and Video galleries, Songs) end with `ContentSaveBar` (`src/admin/components/content-save-bar.tsx`), built on the client `SaveBar` (`save-bar.tsx`). It sticks to the bottom of the screen and holds Save draft, publish or submit, and how the changes stand. Its height is kept as the page's `scroll-padding-bottom`, so a focused field is never hidden behind it (WCAG 2.4.11).
+- **Autosave** sends the form to its `save` route about 2 seconds after changes stop, with the `x-bc-autosave: 1` header (`src/admin/autosave.ts`). The route (`contentDraftSave`) then answers `{ saved: true }`, or the first problem as JSON, instead of redirecting. It only ever saves the Draft, so what is live never changes.
+- The form is compared every half second rather than listened to, because each widget (the editor, media picker, tags) changes it its own way. Changes before Staff first touch the form are widgets starting up, not edits.
+- Autosave skips:
+  - while a field breaks a rule (the status says which);
+  - while a file is chosen;
+  - on values it was already refused for.
+- Autosave is off while the item waits for Approval, because a Draft save withdraws it. The bar says so.
+- The status line (`role="status"`) is read out only for results: "Saved to Draft at 14:32:05", or why not. "Saving to Draft…" is shown but not read out. The time includes seconds, so each save is announced.
+- Sending the form while an autosave is on its way waits for it, so the older autosave can't land over what is sent.
+- Forms whose saves go live (profile, Line-up member, press quote, presale code) use `SaveBar` without autosave, which still gives the bar and the leave question.
+- Date and time boxes (`WhenInput`, `src/admin/components/when-input.tsx`) are the browser's own pickers. Under each box, the value is written out day first, such as "Saturday 9 January 2027" or "19:30 (7:30pm)", because a browser may show the box month first. The box's description includes it (`whenInWords` in `src/admin/forms/when-words.ts`).
+- Leaving with unsaved changes asks first: closing or reloading the tab, another form on the page, and links (in the capture phase, with `confirm`). The browser's Back button inside the admin is not caught yet.
+
 ## Rich text editor
 
 - Every `rich-text` settings field is a toolbar editor (`src/admin/components/rich-text-editor.tsx`, built on Tiptap). It has bold, italic, headings, lists, quotes and links. It sends a hidden input holding the same text a plain box would send: `[words](address)` links, `#` headings, `- ` and `1. ` lists, `> ` quotes, `**bold**` and `_italic_`, with blank lines between blocks. Stored blocks are `heading`, `paragraph`, `list`, `quote` and `image` (src/components/rich-text-format.ts). So the server checks and stores it as before (`richTextFromInput`). Until the page's script runs, a plain box takes the text.

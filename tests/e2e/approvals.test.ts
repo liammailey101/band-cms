@@ -65,7 +65,10 @@ describe("Artist contributors and Approval", () => {
     expect((await send(adminHost, `${item}/publish`, { form: gig(), cookie: bandCookie })).headers.location).toBe(`${item}?error=not-permitted`);
 
     expect((await send(adminHost, `${item}/submit`, { form: gig(), cookie: bandCookie })).headers.location).toBe(`${item}?submitted=1`);
-    expect((await send(adminHost, item, { cookie: bandCookie })).body).toContain("Waiting for Approval");
+    const waiting = await send(adminHost, item, { cookie: bandCookie });
+    expect(waiting.body).toContain("Waiting for Approval");
+    // Autosave would withdraw it, so the save bar (#127) leaves saving to Save draft while it waits.
+    expect(waiting.body).toContain("Changes aren&#x27;t saved by themselves while this waits for Approval");
 
     // The owner sends it back with a note, then approves the resubmitted Draft.
     const queue = await send(adminHost, "/midnight-mango/approvals", { cookie: ownerCookie });

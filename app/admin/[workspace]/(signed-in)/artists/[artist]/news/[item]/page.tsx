@@ -1,7 +1,8 @@
 import { FIELD_GROUP } from "@/admin/components/field";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ApprovalNotice, itemNotice, PublishButton } from "@/admin/components/approval-controls";
+import { ApprovalNotice, itemNotice } from "@/admin/components/approval-controls";
+import { ContentSaveBar } from "@/admin/components/content-save-bar";
 import { roleAllows } from "@/admin/permissions";
 import { approvalOf } from "@/content/approvals";
 import { FormChecks } from "@/admin/components/form-checks";
@@ -15,7 +16,7 @@ import { mediaPickerOptions } from "@/admin/media-options";
 import { RICH_TEXT_HINT } from "@/components/rich-text-links";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
-import { Input } from "@/admin/ui/input";
+import { WhenInput } from "@/admin/components/when-input";
 import { Label } from "@/admin/ui/label";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import type { SettingsField } from "@/components/definition";
@@ -110,23 +111,17 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
                   {goLiveError}
                 </p>
               ) : null}
-              <Input
+              <WhenInput
                 id="news-goLiveAt"
                 name="goLiveAt"
                 type="datetime-local"
-                className="max-w-xs"
                 defaultValue={post.publishedAt ? siteDateTimeValue(post.publishedAt) : ""}
                 aria-describedby={goLiveError ? "news-goLiveAt-error news-goLiveAt-hint" : "news-goLiveAt-hint"}
                 aria-invalid={goLiveError ? true : undefined}
               />
             </div>
           ) : null}
-          <div className="flex flex-wrap gap-3">
-            <Button type="submit" variant="secondary">
-              Save draft
-            </Button>
-            <PublishButton base={base} access={artist.access} />
-          </div>
+          <ContentSaveBar base={base} access={artist.access} approval={approval} />
         </form>
       </FormChecks>
 

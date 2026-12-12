@@ -1,3 +1,4 @@
+import { SaveBar } from "@/admin/components/save-bar";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PRESALE_FIELDS, presaleFormValues } from "@/admin/artist-forms";
@@ -40,12 +41,12 @@ export default async function PresaleCodeScreen({ params, searchParams }: Props)
       <FormChecks idPrefix="presale" problems={problems}>
         <form method="post" action={`${base}/save`} noValidate className="grid max-w-3xl gap-4">
           <SettingsFields idPrefix="presale" fields={PRESALE_FIELDS} values={presaleFormValues(presale)} problems={problems} />
-          <div className="flex flex-wrap gap-3">
+          <SaveBar>
             <Button type="submit">Save</Button>
             <Button asChild variant="destructive-outline">
               <Link href={`${base}/delete`}>Delete…</Link>
             </Button>
-          </div>
+          </SaveBar>
         </form>
       </FormChecks>
     </>

@@ -1,5 +1,6 @@
 import { counterOf } from "@/admin/forms/rules";
 import { CharacterCount, FIELD_GROUP } from "./field";
+import { WhenInput } from "./when-input";
 import type { SettingsField } from "@/components/definition";
 import type { ContentType } from "@/db/schema";
 import type { MediaPickerOptions } from "../media-summary";
@@ -27,7 +28,7 @@ type Props = {
 
 export type ContentOptions = Partial<Record<ContentType, { id: string; title: string }[]>>;
 
-const INPUT_TYPES: Partial<Record<SettingsField["kind"], string>> = { number: "number", url: "url", date: "date", time: "time" };
+const INPUT_TYPES: Partial<Record<SettingsField["kind"], string>> = { number: "number", url: "url" };
 
 /**
  * The settings form of any Component, built from its field list: the Page
@@ -149,6 +150,8 @@ export function SettingsFields({ idPrefix, fields, values, problems, invalid, me
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
+            ) : field.kind === "date" || field.kind === "time" ? (
+              <WhenInput type={field.kind} defaultValue={value} {...common} />
             ) : (
               <Input type={INPUT_TYPES[field.kind] ?? "text"} defaultValue={value} {...common} />
             )}
