@@ -28,12 +28,18 @@ function post(path: string, form: Record<string, string> = {}) {
   return send(adminHost, path, { method: "POST", form, cookie });
 }
 
-/** The Site's stylesheet, from the address the page links to. */
-async function siteCss(host: string, path = "/") {
+/** The address of the Site stylesheet a page links to. */
+async function siteCssHref(host: string, path = "/") {
   const page = await get(host, path);
+  expect(page.body).not.toContain("@layer reset");
   const href = /<link rel="stylesheet" href="(\/_site\.css\?h=[0-9a-f]+)"/.exec(page.body)?.[1];
   if (!href) throw new Error("The page links to no Site stylesheet");
-  return (await get(host, href)).body;
+  return href;
+}
+
+/** The Site's stylesheet, from the address the page links to. */
+async function siteCss(host: string, path = "/") {
+  return (await get(host, await siteCssHref(host, path))).body;
 }
 
 describe("theming a Site", () => {
@@ -44,10 +50,7 @@ describe("theming a Site", () => {
   });
 
   it("serves the Site's CSS as a stylesheet browsers keep, in four cascade layers in their fixed order", async () => {
-    const page = await get(siteHost, "/");
-    expect(page.body).not.toContain("@layer reset");
-    const href = /<link rel="stylesheet" href="(\/_site\.css\?h=[0-9a-f]+)"/.exec(page.body)![1];
-    const sheet = await get(siteHost, href);
+    const sheet = await get(siteHost, await siteCssHref(siteHost));
     expect(sheet.headers["content-type"]).toBe("text/css; charset=utf-8");
     // The address changes whenever the CSS does, so browsers may keep it.
     expect(sheet.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
@@ -79,7 +82,10 @@ describe("theming a Site", () => {
 
     const screenBefore = await send(adminHost, themePath, { cookie });
     const version = /name="version" value="(\d+)"/.exec(screenBefore.body)![1];
+    const hrefBefore = await siteCssHref(siteHost);
     expect((await post(`${themePath}/publish`, { version })).headers.location).toBe(`${themePath}?published=1`);
+    // Publishing gives the stylesheet a new address, so visitors get the new look at once.
+    expect(await siteCssHref(siteHost)).not.toBe(hrefBefore);
     const live = await siteCss(siteHost);
     expect(live).toContain(`--bc-color-primary: ${primary};`);
     expect(live).toContain(`--bc-font-heading: "Playfair Display", serif;`);

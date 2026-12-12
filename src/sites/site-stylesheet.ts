@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Db } from "../db/client";
 import { siteStylesheet } from "../themes/stylesheet";
-import { loadSiteTheme } from "../themes/themes";
+import { loadSiteTheme, type SiteTheme } from "../themes/themes";
 
 /** Where a Site's live stylesheet is served (#149): on the Site's own host. */
 export const SITE_STYLESHEET_PATH = "/_site.css";
@@ -16,7 +16,7 @@ export async function liveSiteStylesheet(db: Db, siteId: string) {
 }
 
 /** The stylesheet of a Theme already loaded, with its hash. */
-export function hashedStylesheet(theme: Parameters<typeof siteStylesheet>[0]) {
+export function hashedStylesheet(theme: SiteTheme) {
   const css = siteStylesheet(theme);
   return { css, hash: createHash("sha256").update(css).digest("hex").slice(0, 16) };
 }

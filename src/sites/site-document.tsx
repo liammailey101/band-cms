@@ -24,7 +24,7 @@ export async function SiteDocument({ requested, here }: { requested: RequestedPa
   const theme = await loadSiteTheme(getDb(), requested.siteId, { preview: requested.isPreview });
   const fonts = fontStylesheetUrl(theme.tokens, fontCssOrigin());
   // Visitors get the stylesheet by its own cached address (#149); previews show unpublished Theme changes inline.
-  const live = requested.isPreview ? null : hashedStylesheet(theme);
+  const cachedSheet = requested.isPreview ? null : hashedStylesheet(theme);
   // Media the Components' settings name, and photos in the rich text of what they loaded (a News post's body, a Song's notes...).
   const found = await loadArtistMedia(getDb(), requested.artistId, [...mediaIdsOf(requested.page), ...imageIdsIn(requested.data)]);
   const media: MediaLookup = (id) => {
@@ -34,8 +34,8 @@ export async function SiteDocument({ requested, here }: { requested: RequestedPa
   return (
     <>
       {fonts ? <link rel="stylesheet" href={fonts} precedence="default" /> : null}
-      {live ? (
-        <link rel="stylesheet" href={siteStylesheetHref(live.hash)} precedence="default" />
+      {cachedSheet ? (
+        <link rel="stylesheet" href={siteStylesheetHref(cachedSheet.hash)} precedence="default" />
       ) : (
         <style href={`site-${requested.siteId}`} precedence="default">
           {siteStylesheet(theme)}

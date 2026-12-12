@@ -1,4 +1,6 @@
 import { getDb } from "@/db/client";
+import { runWithLogContext } from "@/observability/log";
+import { currentRequestId } from "@/observability/request-log";
 import { platformDomain } from "@/routing/platform-domain";
 import { resolveSiteByHost } from "@/sites/resolve-site";
 import { liveSiteStylesheet } from "@/sites/site-stylesheet";
@@ -12,7 +14,9 @@ export async function GET(request: Request) {
   const db = getDb();
   const site = await resolveSiteByHost(db, request.headers.get("host") ?? "", platformDomain());
   if (!site) return new Response("Not found", { status: 404, headers: { "content-type": "text/plain" } });
-  const { css, hash } = await liveSiteStylesheet(db, site.id);
+  // Building the CSS can log (theme.custom_css_skipped), so it runs with the Site's tags.
+  const context = { requestId: await currentRequestId(), workspaceId: site.workspaceId, artistId: site.artistId, siteId: site.id };
+  const { css, hash } = await runWithLogContext(context, () => liveSiteStylesheet(db, site.id));
   const current = new URL(request.url).searchParams.get("h") === hash;
   return new Response(css, {
     headers: {

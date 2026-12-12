@@ -4,8 +4,8 @@ import { notFound } from "next/navigation";
 import { getDb } from "@/db/client";
 import { platformDomain } from "@/routing/platform-domain";
 import { resolveSiteByHost } from "@/sites/resolve-site";
+import { hashedStylesheet, siteStylesheetHref } from "@/sites/site-stylesheet";
 import { fontCssOrigin } from "@/themes/fonts";
-import { siteStylesheet } from "@/themes/stylesheet";
 import { loadSiteTheme } from "@/themes/themes";
 import { fontStylesheetUrl } from "@/themes/tokens";
 
@@ -28,14 +28,12 @@ export default async function FanVerifyPage({ searchParams }: Props) {
   const db = getDb();
   const site = await resolveSiteByHost(db, (await headers()).get("host") ?? "", platformDomain());
   if (!site) notFound();
-  const { tokens, customCss } = await loadSiteTheme(db, site.id);
-  const fonts = fontStylesheetUrl(tokens, fontCssOrigin());
+  const theme = await loadSiteTheme(db, site.id);
+  const fonts = fontStylesheetUrl(theme.tokens, fontCssOrigin());
   return (
     <>
       {fonts ? <link rel="stylesheet" href={fonts} precedence="default" /> : null}
-      <style href={`site-${site.id}`} precedence="default">
-        {siteStylesheet({ tokens, customCss })}
-      </style>
+      <link rel="stylesheet" href={siteStylesheetHref(hashedStylesheet(theme).hash)} precedence="default" />
       <main id="main" className="c-fan-club">
         <h1 className="c-fan-club__heading">{site.artistName} fan club</h1>
         {failed ? (
