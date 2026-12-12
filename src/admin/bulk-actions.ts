@@ -98,8 +98,10 @@ export async function bulkContentAction(db: Db, actor: Actor, artistId: string, 
   return result;
 }
 
+/** What can be done to ticked media. */
 export const MEDIA_BULK_ACTIONS = ["add-tags", "remove-tags", "delete-unused"] as const;
-export type MediaTagAction = "add-tags" | "remove-tags";
+/** The media bulk actions that change tags. */
+export type MediaTagAction = Exclude<(typeof MEDIA_BULK_ACTIONS)[number], "delete-unused">;
 
 /** Delete the chosen media items that nothing uses; each one still in use is refused by name. */
 export async function bulkDeleteUnusedMedia(db: Db, actor: Actor, artistId: string, itemIds: readonly string[], options: { storage?: MediaStorage } = {}) {

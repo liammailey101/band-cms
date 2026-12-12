@@ -105,7 +105,9 @@ export async function duplicatesOf(db: Db, artistId: string, mediaIds: readonly 
     .where(and(eq(media.artistId, artistId), inArray(media.contentHash, added.map((item) => item.contentHash!))))
     .orderBy(asc(media.createdAt), asc(media.id));
   return added.flatMap((item) => {
-    const earlier = sameFile.find((other) => other.hash === item.contentHash && other.id !== item.id && other.createdAt <= item.createdAt);
+    // Copies added at the same moment (one batch) count the one with the lower id as the earlier.
+    const before = (other: (typeof sameFile)[number]) => other.createdAt < item.createdAt || (other.createdAt.getTime() === item.createdAt.getTime() && other.id < item.id);
+    const earlier = sameFile.find((other) => other.hash === item.contentHash && before(other));
     return earlier ? [{ id: item.id, filename: item.filename, earlier: { id: earlier.id, filename: earlier.filename } }] : [];
   });
 }
@@ -145,10 +147,14 @@ export async function replaceMediaFile(db: Db, actor: Actor, artistId: string, m
 export async function retagMedia(db: Db, actor: Actor, artistId: string, mediaId: string, change: { add?: readonly string[]; remove?: readonly string[]; createSimilar?: boolean }) {
   const item = await findMedia(db, actor, artistId, mediaId);
   await requireMayChangeMedia(db, actor, item);
-  const now = (await tagsOfMedia(db, [item.id])).get(item.id) ?? [];
   const removed = new Set((change.remove ?? []).map(normaliseTag));
-  const names = [...now.filter((name) => !removed.has(name)), ...(change.add ?? [])];
-  await db.transaction((tx) => setMediaTags(tx, item.artistId, item, { names, createSimilar: change.createSimilar ?? false }));
+  await db.transaction(async (tx) => {
+    // Read and written in one transaction, locking the item, so tags changed meanwhile aren't lost.
+    await tx.select({ id: media.id }).from(media).where(eq(media.id, item.id)).for("update");
+    const now = (await tagsOfMedia(tx, [item.id])).get(item.id) ?? [];
+    const names = [...now.filter((name) => !removed.has(name)), ...(change.add ?? [])];
+    await setMediaTags(tx, item.artistId, item, { names, createSimilar: change.createSimilar ?? false });
+  });
   log.info("media.updated", { artistId: item.artistId, mediaId: item.id });
 }
 

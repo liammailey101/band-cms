@@ -35,7 +35,7 @@ export function mediaUrl(id: string, file: string, version = 1) {
 }
 
 /** The style that keeps an image's focal point in view where Site CSS crops it (the reset sets `object-position` from it). */
-export function focusStyle(media: Pick<ResolvedMedia, "focus"> | null | undefined) {
+export function focusStyle(media: { focus?: string | null } | null | undefined) {
   return media?.focus ? ({ "--bc-focus": media.focus } as CSSProperties) : undefined;
 }
 

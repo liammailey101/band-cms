@@ -21,8 +21,12 @@ type Props = {
  * without JavaScript.
  */
 export function FocalPointPicker({ action, src, x, y, error }: Props) {
-  const [point, setPoint] = useState({ x: x ?? 50, y: y ?? 50 });
+  // Kept as typed, so a box can be cleared while typing; the marker shows the last whole number.
+  const [typed, setTyped] = useState({ x: String(x ?? 50), y: String(y ?? 50) });
   const clamp = (n: number) => Math.min(100, Math.max(0, Math.round(n)));
+  const shown = (value: string) => (value.trim() === "" || Number.isNaN(Number(value)) ? 50 : clamp(Number(value)));
+  const point = { x: shown(typed.x), y: shown(typed.y) };
+  const describedBy = ["focal-hint", error ? "focal-error" : ""].filter(Boolean).join(" ");
   return (
     <form method="post" action={action} className="grid gap-3">
       <p id="focal-hint" className="text-sm text-muted-foreground">
@@ -36,7 +40,7 @@ export function FocalPointPicker({ action, src, x, y, error }: Props) {
           className="block w-full"
           onClick={(event) => {
             const box = event.currentTarget.getBoundingClientRect();
-            setPoint({ x: clamp(((event.clientX - box.left) / box.width) * 100), y: clamp(((event.clientY - box.top) / box.height) * 100) });
+            setTyped({ x: String(clamp(((event.clientX - box.left) / box.width) * 100)), y: String(clamp(((event.clientY - box.top) / box.height) * 100)) });
           }}
         />
         <span
@@ -55,9 +59,9 @@ export function FocalPointPicker({ action, src, x, y, error }: Props) {
             min={0}
             max={100}
             className="w-24"
-            value={point.x}
-            onChange={(event) => setPoint({ ...point, x: clamp(Number(event.target.value)) })}
-            aria-describedby="focal-hint"
+            value={typed.x}
+            onChange={(event) => setTyped({ ...typed, x: event.target.value })}
+            aria-describedby={describedBy}
             aria-invalid={error ? true : undefined}
           />
         </div>
@@ -70,8 +74,9 @@ export function FocalPointPicker({ action, src, x, y, error }: Props) {
             min={0}
             max={100}
             className="w-24"
-            value={point.y}
-            onChange={(event) => setPoint({ ...point, y: clamp(Number(event.target.value)) })}
+            value={typed.y}
+            onChange={(event) => setTyped({ ...typed, y: event.target.value })}
+            aria-describedby={describedBy}
             aria-invalid={error ? true : undefined}
           />
         </div>
@@ -84,7 +89,11 @@ export function FocalPointPicker({ action, src, x, y, error }: Props) {
           </Button>
         ) : null}
       </div>
-      {error ? <p className="text-sm font-medium text-destructive">{error}</p> : null}
+      {error ? (
+        <p id="focal-error" className="text-sm font-medium text-destructive">
+          {error}
+        </p>
+      ) : null}
     </form>
   );
 }

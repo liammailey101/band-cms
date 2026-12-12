@@ -64,6 +64,7 @@ export async function saveListPageSize(db: Db, staffId: string, list: AdminList,
 
 /** Lists that can be seen as a grid of pictures or a list with details; the first is how they start. */
 export const LIST_VIEWS = { media: ["grid", "list"] } as const satisfies Partial<Record<AdminList, readonly ["grid", "list"]>>;
+/** How a list with views is shown. */
 export type ListView = "grid" | "list";
 
 /** Whether `name` is a list with views (it comes from a form, so it is checked). */

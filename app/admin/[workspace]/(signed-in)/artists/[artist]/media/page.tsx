@@ -149,8 +149,8 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
             Tags
           </Label>
           <Input id="media-bulk-tags" name="tags" className="h-9 w-44" aria-describedby="media-bulk-tags-hint" />
-          <span id="media-bulk-tags-hint" className="sr-only">
-            Separate tags with commas.
+          <span id="media-bulk-tags-hint" className="text-xs text-muted-foreground">
+            Separate with commas
           </span>
           <Button type="submit" name="action" value="add-tags" variant="secondary" size="sm">
             Add tags
@@ -190,7 +190,7 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
             <TableCaption className="sr-only">Media, with details</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-10">
+                <TableHead scope="col" className="w-10">
                   {/* "Select all on this page" is in the bar above. */}
                   <span className="sr-only">Select</span>
                 </TableHead>
