@@ -15,8 +15,14 @@ type Props = {
 
 /** How long typing must pause before the form is saved to its Draft. */
 const AUTOSAVE_AFTER_MS = 2000;
-/** How often the form is looked at for changes: every widget (editor, media picker, tags) changes it its own way, so it is compared, not listened to. */
+/** How often the bar checks whether the form may have changed (cheap: a flag). */
 const LOOK_EVERY_MS = 500;
+/**
+ * Every widget (editor, media picker, tags) changes the form its own way, so its values are compared, not
+ * listened to: when an event or a change to the form's elements says they may differ (#157), and at least
+ * this often in case a widget set a value without either.
+ */
+const COMPARE_AT_LEAST_EVERY_MS = 5000;
 /** After sending the form, how long before the bar takes it that the page stayed (the send was stopped). */
 const SEND_GIVES_UP_MS = 10_000;
 
@@ -112,7 +118,20 @@ export function SaveBar({ children, autosave, note }: Props) {
       })();
     }
 
+    // Reading every value is the costly part on long forms, so only when something may have changed.
+    let mayHaveChanged = false;
+    let comparedAt = Date.now();
+    const mayHave = () => {
+      mayHaveChanged = true;
+    };
+    const changes = new MutationObserver(mayHave);
+    changes.observe(form, { subtree: true, childList: true, attributes: true, characterData: true });
     const look = setInterval(() => {
+      if (!mayHaveChanged && Date.now() - comparedAt < COMPARE_AT_LEAST_EVERY_MS && touched) {
+        if (shown === saved || !autosave || saving || sending() || shown === refusedFor || Date.now() - changedAt < AUTOSAVE_AFTER_MS) return;
+      }
+      mayHaveChanged = false;
+      comparedAt = Date.now();
       const values = valuesOf(form);
       if (!touched) {
         saved = shown = values;
@@ -161,13 +180,16 @@ export function SaveBar({ children, autosave, note }: Props) {
     };
     const touchEvents = ["input", "change", "keydown", "pointerdown"] as const;
     for (const name of touchEvents) form.addEventListener(name, touch);
+    for (const name of ["input", "change"] as const) form.addEventListener(name, mayHave);
     // On the document, after React's own submit handling (FormChecks may stop the send).
     document.addEventListener("submit", sent);
     window.addEventListener("beforeunload", beforeUnload);
     document.addEventListener("click", click, true);
     return () => {
       clearInterval(look);
+      changes.disconnect();
       for (const name of touchEvents) form.removeEventListener(name, touch);
+      for (const name of ["input", "change"] as const) form.removeEventListener(name, mayHave);
       document.removeEventListener("submit", sent);
       window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("click", click, true);

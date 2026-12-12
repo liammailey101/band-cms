@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { cache } from "react";
 import { searchWhere } from "../db/like";
 import type { ListFilter } from "../admin/lists/list-filter";
 import { checkFields, checkFieldsAsync, FormProblems, need, type FormProblem } from "@/admin/forms/problems";
@@ -147,15 +148,21 @@ export async function listSitePages(
 /** The Site, if the caller may design its Pages. */
 export async function siteForDesign(db: Db, actor: Actor, siteId: string) {
   if (!isUuid(siteId)) throw new WorkspaceError("site-not-found");
-  const [site] = await db
-    .select({ id: sites.id, name: sites.name, subdomain: sites.subdomain, artistId: sites.artistId, artistName: artists.name })
-    .from(sites)
-    .innerJoin(artists, eq(sites.artistId, artists.id))
-    .where(and(eq(sites.id, siteId), eq(artists.workspaceId, actor.workspaceId)));
+  const site = await workspaceSite(db, actor.workspaceId, siteId);
   if (!site) throw new WorkspaceError("site-not-found");
   await requireOnArtist(db, actor, site.artistId, "edit-design");
   return site;
 }
+
+// Looked up once per admin page render (#157): the screen and each of its loaders ask for the Site.
+const workspaceSite = cache(async (db: Db, workspaceId: string, siteId: string) => {
+  const [site] = await db
+    .select({ id: sites.id, name: sites.name, subdomain: sites.subdomain, artistId: sites.artistId, artistName: artists.name })
+    .from(sites)
+    .innerJoin(artists, eq(sites.artistId, artists.id))
+    .where(and(eq(sites.id, siteId), eq(artists.workspaceId, workspaceId)));
+  return site;
+});
 
 /** Create a Page on a Site. It starts as a Draft only: unpublished, with no Components. */
 export async function createPage(db: Db, actor: Actor, siteId: string, input: { title: string; slug: string }) {
