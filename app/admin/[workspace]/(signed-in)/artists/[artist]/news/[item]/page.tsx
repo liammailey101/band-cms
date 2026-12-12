@@ -1,3 +1,4 @@
+import { FIELD_GROUP } from "@/admin/components/field";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ApprovalNotice, itemNotice, PublishButton } from "@/admin/components/approval-controls";
@@ -38,7 +39,7 @@ const POST_FIELDS: SettingsField[] = [
   { name: "title", label: "Title", kind: "text", check: "title", count: "title" },
   { name: "slug", label: "URL name", kind: "text", check: "slug", hint: "Lower-case letters, numbers and hyphens. Leave empty to make one from the title." },
   { name: "summary", label: "Summary", kind: "textarea", check: "summary", count: "summary", hint: "One or two sentences for lists and search results." },
-  { name: "author", label: "Author", kind: "text", hint: "Optional: who wrote it, such as Jane Doe. Sites can show it as By Jane Doe." },
+  { name: "author", label: "Author", kind: "text", check: "optionalName", messages: { "name-too-long": "author-too-long" }, count: "name", hint: "Optional: who wrote it, such as Jane Doe. Sites can show it as By Jane Doe." },
   {
     name: "body",
     label: "Text",
@@ -99,7 +100,7 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
             media={media}
           />
           {canPublish ? (
-            <div className="grid gap-2">
+            <div data-invalid={goLiveError ? "" : undefined} className={FIELD_GROUP}>
               <Label htmlFor="news-goLiveAt">Date and time it goes live (UK time)</Label>
               <p id="news-goLiveAt-hint" className="text-sm text-muted-foreground">
                 Used by Save and publish only. Leave empty to publish now. A time to come schedules the post; a past one back-dates it.

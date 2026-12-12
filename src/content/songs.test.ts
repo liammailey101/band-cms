@@ -66,7 +66,7 @@ describe("Songs", () => {
 
   it("refuse a missing title, a taken URL name and overlong lyrics, and Staff without Content rights", async () => {
     const { editor, designer, artist } = await givenTeam();
-    await expect(createSong(db, editor, artist.id, form({ title: " " }))).rejects.toMatchObject({ code: "title-missing", field: "title" });
+    await expect(createSong(db, editor, artist.id, form({ title: " " }))).rejects.toMatchObject({ code: "name-missing", field: "title" });
     await expect(createSong(db, editor, artist.id, form({ lyrics: "x".repeat(20_001) }))).rejects.toMatchObject({ code: "lyrics-too-long", field: "lyrics" });
     await expect(createSong(db, editor, artist.id, form({ notes: "[Bad](javascript:void)" }))).rejects.toMatchObject({ code: "rich-text-link-invalid", field: "notes" });
     await createSong(db, editor, artist.id, form());

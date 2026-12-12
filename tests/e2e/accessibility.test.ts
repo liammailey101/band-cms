@@ -61,9 +61,18 @@ const templateSites = { "photo-hero": templateSubdomain("photo-hero"), "release-
 async function violations(page: Page, url: string) {
   const res = await page.goto(url);
   expect(res?.status(), url).toBeLessThan(400);
-  // Check the page as it opens, from the top: a field focused on load scrolls the page, which can leave
-  // controls part-hidden under the sticky top bar, and axe counts those as too small to tap.
+  // Wait for hydration, which may focus a field or error summary and scroll to it. The focused element
+  // must not be hidden under the sticky top bar (WCAG 2.4.11).
   await page.waitForLoadState("networkidle");
+  const obscured = await page.evaluate(() => {
+    const focused = document.activeElement;
+    const bar = document.querySelector("header.sticky");
+    if (!focused || focused === document.body || !bar) return false;
+    return focused.getBoundingClientRect().top < bar.getBoundingClientRect().bottom;
+  });
+  expect(obscured, `${url}: focused element under the top bar`).toBe(false);
+  // Then check the page from the top: anything scrolled under the sticky bar counts as too small to tap
+  // for axe, though scrolling back reveals it.
   await page.evaluate(() => window.scrollTo(0, 0));
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   return results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`);

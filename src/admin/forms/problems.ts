@@ -57,9 +57,9 @@ export type ShownProblem = FormProblem & { message: string };
 /** A refused form's problems from its address, each with its message; codes that are not ours are left out. */
 export function problemsFromQuery(query: { error?: string; field?: string; problems?: string }): ShownProblem[] {
   const listed = query.problems
-    ? query.problems.split(",").map((pair) => {
+    ? query.problems.split(",").flatMap((pair) => {
         const at = pair.lastIndexOf(":");
-        return { field: pair.slice(0, at), code: pair.slice(at + 1) };
+        return at < 0 ? [] : [{ field: pair.slice(0, at), code: pair.slice(at + 1) }];
       })
     : query.error
       ? [{ field: query.field ?? "", code: query.error }]

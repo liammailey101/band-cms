@@ -1,5 +1,5 @@
 import { counterOf } from "@/admin/forms/rules";
-import { CharacterCount } from "./field";
+import { CharacterCount, FIELD_GROUP } from "./field";
 import type { SettingsField } from "@/components/definition";
 import type { ContentType, MediaKind } from "@/db/schema";
 import { Input } from "../ui/input";
@@ -81,7 +81,7 @@ export function SettingsFields({ idPrefix, fields, values, problems, invalid, me
           );
         }
         return (
-          <div key={field.name} data-invalid={message ? "" : undefined} className="grid gap-2 data-[invalid]:border-l-4 data-[invalid]:border-destructive data-[invalid]:pl-3">
+          <div key={field.name} data-invalid={message ? "" : undefined} className={FIELD_GROUP}>
             <Label htmlFor={id}>{field.label}</Label>
             <FieldNotes id={id} hint={field.hint} />
             {error}

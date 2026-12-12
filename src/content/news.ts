@@ -1,6 +1,6 @@
 import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { checkFields, need } from "@/admin/forms/problems";
-import { CHECKS, LIMITS } from "@/admin/forms/rules";
+import { CHECKS } from "@/admin/forms/rules";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { rememberOldSlug } from "./old-slugs";
 import { normaliseTag } from "./tags";
@@ -278,11 +278,7 @@ export async function newsFieldsFromInput(db: Pick<Db, "select">, artistId: stri
       return coverImage;
     },
     tags: () => tagsFromText(input.tags),
-    author: () => {
-      const author = input.author.trim();
-      if (author.length > 200) throw new WorkspaceError("author-too-long", "author");
-      return author;
-    },
+    author: () => need(CHECKS.optionalName(input.author), "author", { "name-too-long": "author-too-long" }),
   });
   return { ...fields, slug: fields.slug || slugFromTitle(fields.title) };
 }

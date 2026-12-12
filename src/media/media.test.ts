@@ -109,7 +109,7 @@ describe("the media library", () => {
     expect((await listMedia(db, editor, artist.id)).items[0]).toMatchObject({ title: "Crowd", altText: "A packed crowd singing along" });
 
     await expect(updateMedia(db, editor, artist.id, item.id, { title: "", altText: "", decorative: false })).rejects.toMatchObject({
-      code: "title-missing",
+      code: "name-missing",
     });
   });
 

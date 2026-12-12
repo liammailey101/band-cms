@@ -129,7 +129,7 @@ describe("Releases", () => {
   });
 
   it.each([
-    [{ title: " " }, "title-missing", "title"],
+    [{ title: " " }, "name-missing", "title"],
     [{ type: "bootleg" }, "release-type-invalid", "type"],
     [{ releaseDate: "1979-02-30" }, "release-date-invalid", "releaseDate"],
     [{ tracks: [{ title: "", length: "3:00", lyrics: "" }] }, "release-track-invalid", "tracks"],

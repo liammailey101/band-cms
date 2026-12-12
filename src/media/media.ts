@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { need } from "@/admin/forms/problems";
-import { CHECKS, LIMITS } from "@/admin/forms/rules";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { and, desc, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
@@ -112,13 +110,16 @@ export async function updateMedia(
 ) {
   const item = await findMedia(db, actor, artistId, mediaId);
   await requireMayChangeMedia(db, actor, item);
-  const title = need(CHECKS.title(input.title), "title");
-  const altText = input.altText.trim() ? need(CHECKS.altText(input.altText), "altText") : "";
+  const title = input.title.trim();
+  if (!title) throw new WorkspaceError("name-missing", "title");
+  if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
+  const altText = input.altText.trim();
+  if (altText.length > 500) throw new WorkspaceError("alt-text-too-long", "altText");
   const image = item.kind === "image";
   const caption = input.caption?.trim();
-  if (caption && caption.length > LIMITS.caption) throw new WorkspaceError("caption-too-long", "caption");
+  if (caption && caption.length > 300) throw new WorkspaceError("caption-too-long", "caption");
   const credit = input.credit?.trim();
-  if (credit && credit.length > LIMITS.credit) throw new WorkspaceError("credit-too-long", "credit");
+  if (credit && credit.length > 200) throw new WorkspaceError("credit-too-long", "credit");
   // Pages, News posts and Releases are only published once their images are described, so the description can't be taken away while in use.
   if (image && !altText && !input.decorative && (item.altText || item.decorative)) {
     const [usage, content] = await Promise.all([pagesUsing(db, item), contentUsing(db, item)]);

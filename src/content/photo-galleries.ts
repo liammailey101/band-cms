@@ -1,6 +1,4 @@
 import { desc, eq, sql } from "drizzle-orm";
-import { need } from "@/admin/forms/problems";
-import { CHECKS, LIMITS } from "@/admin/forms/rules";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
@@ -121,7 +119,9 @@ export const galleriesArtist = contentArtist;
 
 /** The form's values, checked. Photos must be the Artist's own images; a photo added twice is kept once. */
 export async function galleryFieldsFromInput(db: Pick<Db, "select">, artistId: string, input: PhotoGalleryDraftInput): Promise<PhotoGalleryDraft> {
-  const title = need(CHECKS.title(input.title), "title");
+  const title = input.title.trim();
+  if (!title) throw new WorkspaceError("name-missing", "title");
+  if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
   const date = input.date.trim();
   if (!isRealDate(date)) throw new WorkspaceError("gallery-date-invalid", "date");
   const description = input.description.trim();
@@ -135,7 +135,7 @@ export async function galleryFieldsFromInput(db: Pick<Db, "select">, artistId: s
     seen.add(media);
     const caption = photo.caption.trim();
     const credit = photo.credit.trim();
-    if (caption.length > LIMITS.caption || credit.length > LIMITS.credit) throw new WorkspaceError("gallery-photo-invalid", "photos");
+    if (caption.length > 300 || credit.length > 200) throw new WorkspaceError("gallery-photo-invalid", "photos");
     rows.push({ media, caption, credit });
   }
   if (rows.length > MAX_PHOTOS) throw new WorkspaceError("gallery-too-many-photos", "photos");

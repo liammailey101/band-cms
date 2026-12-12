@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { MAX_SLUG, SLUG } from "../admin/forms/rules";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
 import { artists } from "../db/schema";
@@ -11,8 +12,7 @@ import { artists } from "../db/schema";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-export const MAX_SLUG = 80;
+export { MAX_SLUG, SLUG };
 
 /** "New album: 'Dig Yourself Deep'!" → "new-album-dig-yourself-deep"; `fallback` if nothing is left. */
 export function slugify(text: string, fallback = "item") {

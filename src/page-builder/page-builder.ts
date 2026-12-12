@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { need } from "@/admin/forms/problems";
-import { CHECKS } from "@/admin/forms/rules";
 import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import { and, asc, eq, isNull, ne, not } from "drizzle-orm";
 import { isUniqueViolation } from "../db/errors";
@@ -711,7 +709,10 @@ function homePath(slug: string) {
 }
 
 function requireTitle(raw: string) {
-  return need(CHECKS.title(raw), "title");
+  const title = raw.trim();
+  if (!title) throw new WorkspaceError("name-missing", "title");
+  if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
+  return title;
 }
 
 function optionalText(raw: string, max: number, field: string) {

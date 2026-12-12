@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CHECKS, counterOf, farFutureWarning, LIMITS, longBodyWarning, type CheckName } from "@/admin/forms/rules";
 import type { ProblemMessages } from "@/admin/forms/problems";
 import { WORKSPACE_ERROR_MESSAGES } from "@/admin/workspace-error";
@@ -44,6 +44,8 @@ function markField(element: Checked, message: string | null) {
   else element.removeAttribute("aria-describedby");
   if (message) element.setAttribute("aria-invalid", "true");
   else element.removeAttribute("aria-invalid");
+  // The field's group gets the red left border, as when the server marks it.
+  slot.parentElement?.toggleAttribute("data-invalid", Boolean(message));
 }
 
 function showWarning(element: Checked) {
@@ -81,6 +83,7 @@ export function FormChecks({ idPrefix, problems: fromServer, children }: Props) 
   const announceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const area = useRef<HTMLDivElement>(null);
   const fieldId = useCallback((field: string) => `${idPrefix}-${field}`, [idPrefix]);
+  useEffect(() => () => clearTimeout(announceTimer.current), []);
 
   return (
     <>

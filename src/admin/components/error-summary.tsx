@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 
 export type SummaryProblem = { field: string; message: string };
 
@@ -22,6 +22,7 @@ export function ErrorSummary({
   attempt?: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   const shown = problems.length > 0;
   // A new list of problems, or a new refused attempt, takes focus again; the same list re-rendered does not.
   const key = `${attempt}|${problems.map((p) => `${p.field}:${p.message}`).join("|")}`;
@@ -40,11 +41,11 @@ export function ErrorSummary({
     <div
       ref={box}
       tabIndex={-1}
-      aria-labelledby="error-summary-title"
+      aria-labelledby={titleId}
       data-error-summary=""
       className="mb-6 grid gap-3 rounded-lg border-2 border-destructive bg-card p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-destructive/40"
     >
-      <h2 id="error-summary-title" className="text-lg font-semibold">
+      <h2 id={titleId} className="text-lg font-semibold">
         There is a problem
       </h2>
       <ul className="grid gap-1.5">

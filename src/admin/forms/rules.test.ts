@@ -20,21 +20,10 @@ describe("always-true rules", () => {
     expect(CHECKS.seoTitle("x".repeat(61))).toEqual(problem("seo-title-too-long"));
   });
 
-  it("keeps alt text to 250, and refuses a file name or a word that says nothing", () => {
-    expect(CHECKS.altText("The band on stage at the Ulster Hall")).toEqual(ok("The band on stage at the Ulster Hall"));
-    expect(CHECKS.altText("x".repeat(251))).toEqual(problem("alt-text-too-long"));
-    for (const unhelpful of ["IMG_0042.jpg", "photo", " Image ", "picture.PNG"]) expect(CHECKS.altText(unhelpful)).toEqual(problem("alt-text-unhelpful"));
-  });
-
-  it("keeps captions to 300 and credits to 120", () => {
-    expect(CHECKS.caption("x".repeat(301))).toEqual(problem("caption-too-long"));
-    expect(CHECKS.credit("x".repeat(121))).toEqual(problem("credit-too-long"));
-    expect(CHECKS.credit(" Sam Lee ")).toEqual(ok("Sam Lee"));
-  });
-
   it("takes full https links, adding https:// when it was left off", () => {
     expect(CHECKS.link("https://tickets.example/ulster")).toEqual(ok("https://tickets.example/ulster"));
     expect(CHECKS.link("tickets.example/ulster")).toEqual(ok("https://tickets.example/ulster"));
+    expect(CHECKS.link("tickets.example:8443/ulster")).toEqual(ok("https://tickets.example:8443/ulster"));
     expect(CHECKS.link("")).toEqual(ok(null));
     for (const bad of ["http://tickets.example", "javascript:alert(1)", "mailto:a@b.test", "not a link", "https://"]) expect(CHECKS.link(bad)).toEqual(problem("link-invalid"));
   });

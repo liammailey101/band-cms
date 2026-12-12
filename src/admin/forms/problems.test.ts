@@ -53,6 +53,7 @@ describe("problems in the address", () => {
     expect(problemsFromQuery({ error: "gig-venue-missing", field: "venue" })).toEqual([{ field: "venue", code: "gig-venue-missing", message: "Enter the venue." }]);
     expect(problemsFromQuery({ error: "made-up" })).toEqual([]);
     expect(problemsFromQuery({ problems: "title:made-up,venue:gig-venue-missing" })).toEqual([{ field: "venue", code: "gig-venue-missing", message: "Enter the venue." }]);
+    expect(problemsFromQuery({ problems: "gig-venue-missing,venue:gig-venue-missing" })).toEqual([{ field: "venue", code: "gig-venue-missing", message: "Enter the venue." }]);
     expect(problemsFromQuery({})).toEqual([]);
   });
 });

@@ -70,10 +70,10 @@ describe("admin form checks in the browser", () => {
     const page = await signedIn.newPage();
     await page.goto(admin(`${artistPath}/gigs/new`));
     const venue = page.getByLabel("Venue");
-    await venue.fill("x".repeat(121));
+    await venue.fill("x".repeat(201));
     expect(await page.locator("#gig-venue-count").textContent()).toBe("You have 1 character too many");
     await venue.blur();
-    expect(await page.locator("#gig-venue-error").textContent()).toBe("Names must be 120 characters or fewer.");
+    expect(await page.locator("#gig-venue-error").textContent()).toBe("Names must be 200 characters or fewer.");
     expect(await page.locator("[data-error-summary]").count()).toBe(0);
 
     await page.getByLabel("Date").fill("2099-05-01");
