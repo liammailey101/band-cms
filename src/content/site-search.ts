@@ -32,11 +32,6 @@ export const MAX_SEARCH_LENGTH = 200;
 const START = "\u0001";
 const STOP = "\u0002";
 
-/** Rich text from a JSON column as words, for the Artist's profile (the same reading as stored search documents: drizzle/0045 bc_rich_text). */
-function richText(column: SQL) {
-  return sql`bc_rich_text(${column})`;
-}
-
 /** For each Content type: its table, live rows' title and date, the text excerpts come from, and its stored search document (#153). */
 function sources(artistId: string, now: Date): Record<ContentType, SQL> {
   const row = (type: ContentType, table: SearchTable, date: SQL, live: SQL, tags: SQL = sql`'{}'::text[]`) => sql`
@@ -135,7 +130,7 @@ export async function searchArtistProfile(db: Pick<Db, "execute">, artistId: str
     with q as (select websearch_to_tsquery('english', ${text}) as query),
     artist as (
       select a.name,
-        coalesce(p.short_bio, '') || ' ' || coalesce(p.genre, '') || ' ' || ${richText(sql`coalesce(p.long_bio, '[]'::jsonb)`)} || ' ' ||
+        coalesce(p.short_bio, '') || ' ' || coalesce(p.genre, '') || ' ' || public.bc_rich_text(coalesce(p.long_bio, '[]'::jsonb)) || ' ' ||
           coalesce((select string_agg(m.name || ' ' || m.role, ' ') from lineup_members m where m.artist_id = a.id), '') as body
       from artists a left join artist_profiles p on p.artist_id = a.id
       where a.id = ${artistId}
