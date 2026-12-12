@@ -1,13 +1,14 @@
 import { RELEASE_FIELDS, releaseFormValues } from "@/admin/release-form";
 import type { ReleaseDraft } from "@/db/schema";
-import { SettingsFields, type MediaOption } from "./settings-fields";
+import type { MediaPickerOptions } from "../media-options";
+import { SettingsFields } from "./settings-fields";
 import { TrackListEditor } from "./track-list-editor";
 
 type Props = {
   draft: ReleaseDraft | null;
   /** What was wrong with the last attempt, from the address. */
   problems: { field: string; message: string }[];
-  media: { options: MediaOption[]; thumbnail: (id: string) => string | null };
+  media: MediaPickerOptions;
 };
 
 /** Every field of the Release form, for adding and editing alike, in titled groups. */
