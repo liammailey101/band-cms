@@ -323,6 +323,20 @@
       "when": 1797110503870,
       "tag": "0045_site_search_docs",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1797111342951,
+      "tag": "0046_media_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797111343591,
+      "tag": "0047_media_usage_triggers",
+      "breakpoints": true
     }
   ]
 }
