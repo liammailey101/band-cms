@@ -15,7 +15,10 @@ Live Site pages are kept in memory between changes (#152, `src/sites/page-cache.
 
 - A new table that Site pages read needs a `bump_artist_cache_version` trigger; `src/sites/page-cache.test.ts` fails until each table with an Artist, Site or Page column has one or is listed as not shown on Sites.
 - A Component whose data differs per visitor or per view sets `perVisitor` (src/components/definition.ts); reading the signed-in Fan marks it by itself. Those are loaded on every view.
+- Pages are kept by the query parameters their Components read (`src/sites/page-cache.ts` `WatchedQuery`), so `?utm_source=...` shares an entry; a Component that reads the whole query string (a form's return address) keys its page by all of it. Read the parameters you use every time, not only when another is set.
+- Workspace and Artist name changes are counted too (drizzle/0044), for the legal pages and headers that show them.
 - Previews are never cached.
+- Each server keeps its own entries, so on Vercel a cold instance starts empty; the change count is read on every view, so no instance shows a page from before a change.
 
 ## 2026-12-12: baseline before #149-#157 (synthetic Undertones-sized data)
 

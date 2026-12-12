@@ -9,9 +9,9 @@ import { createNewsPost, publishNewsPost, saveNewsDraft } from "../content/news"
 import { fans } from "../db/schema";
 import { addComponent, createPage, publishPage } from "../page-builder/page-builder";
 import { z } from "zod";
-import { artistCacheVersion, cacheEntryLife, nextScheduledChange, PageCache } from "./page-cache";
+import { artistCacheVersion, cacheEntryLife, nextScheduledChange, PageCache, queryKey, WatchedQuery } from "./page-cache";
 import { eq, sql } from "drizzle-orm";
-import { artists } from "../db/schema";
+import { artists, workspaces } from "../db/schema";
 
 const db = useTestDb({ beforeEach, afterAll });
 const now = new Date("2026-12-10T12:00:00Z");
@@ -49,6 +49,15 @@ describe("the Artist's cache version (#152)", () => {
     expect(afterRename).toBeGreaterThan(afterPublish);
     expect(otherNow).toBe(otherStart);
     void post;
+  });
+
+  it("goes up for every Artist of a Workspace that is renamed, whose name the legal pages may show", async () => {
+    const { artist, other } = await givenSite();
+    const [before, otherBefore] = [await artistCacheVersion(db, artist.id), await artistCacheVersion(db, other.id)];
+    const [row] = await db.select({ workspaceId: artists.workspaceId }).from(artists).where(eq(artists.id, artist.id));
+    await db.update(workspaces).set({ name: "Midnight Mango Ltd" }).where(eq(workspaces.id, row.workspaceId));
+    expect(await artistCacheVersion(db, artist.id)).toBeGreaterThan(before);
+    expect(await artistCacheVersion(db, other.id)).toBeGreaterThan(otherBefore);
   });
 
   it("stays put when a Fan joins, which no cached page shows", async () => {
@@ -135,5 +144,24 @@ describe("loading a page's data for the cache (#152)", () => {
   it("loads only the Components asked for, leaving the rest as they were", async () => {
     const fan = { id: "f", email: "fan@x.test", memberNumber: 1, joinedAt: now };
     expect(await loadPageData(page, { ...context, fan }, registry, { only: new Set([1]) })).toEqual([undefined, "member", undefined]);
+  });
+});
+
+describe("keying a cached page by its query string (#152)", () => {
+  it("uses only the parameters its Components read, so tracking parameters share one entry", () => {
+    const query = new WatchedQuery("year=1979&utm_source=mail");
+    query.get("year");
+    query.get("venue");
+    expect(query.read).toEqual(new Set(["year", "venue"]));
+    const read = [...(query.read as Set<string>)].sort();
+    expect(queryKey("year=1979&utm_source=mail", read)).toBe(queryKey("utm_source=other&year=1979", read));
+    expect(queryKey("year=1980", read)).not.toBe(queryKey("year=1979", read));
+  });
+
+  it("uses the whole query string once a Component reads all of it, such as a form keeping it for its return address", () => {
+    const query = new WatchedQuery("mailing=done&utm_source=mail");
+    expect(new URLSearchParams(query).get("utm_source")).toBe("mail");
+    expect(query.read).toBe("all");
+    expect(queryKey("a=1", "all")).not.toBe(queryKey("a=2", "all"));
   });
 });

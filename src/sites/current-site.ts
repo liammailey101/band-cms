@@ -1,6 +1,6 @@
 import { cookies, headers } from "next/headers";
 import { cache } from "react";
-import { loadPageData } from "../components/page-data";
+import { LOAD_FAILED, loadPageData } from "../components/page-data";
 import { pageNumberOutOfRange } from "../components/paging";
 import { getDb } from "../db/client";
 import { log, loggablePath, runWithLogContext } from "../observability/log";
@@ -9,9 +9,8 @@ import { platformDomain } from "../routing/platform-domain";
 import { findSignedInFan, FAN_COOKIE } from "../fans/fan-sign-in";
 import { CONSENT_COOKIE, parseConsent, type ConsentChoice } from "./consent";
 import { resolveSiteByHost } from "./resolve-site";
-import { siteDateParts } from "../content/dates";
-import { LOAD_FAILED } from "../components/page-data";
-import { artistCacheVersion, cacheEntryLife, nextScheduledChange, PageCache } from "./page-cache";
+import { isoSiteDate } from "../content/dates";
+import { artistCacheVersion, cacheEntryLife, nextScheduledChange, PageCache, queryKey, WatchedQuery } from "./page-cache";
 import { NOT_FOUND_PATH, resolveSitePath, type PathRedirect, type ResolvedPath } from "./resolve-path";
 
 export { PREVIEW_PREFIX } from "./resolve-path";
@@ -26,8 +25,10 @@ export type RequestedPage = ResolvedPath & { siteId: string; artistId: string; d
 /** A live page as every visitor sees it: its address resolved, and the data of each Component that doesn't depend on the visitor. */
 type CachedPage = { resolved: ResolvedPath; data: unknown[]; visitorSlots: ReadonlySet<number> };
 
-/** Live pages of every Site this server shows, by Artist change count and address (#152). */
+/** Live pages of every Site this server shows, by Artist change count, address and the query parameters they read (#152). */
 const pageCache = new PageCache<CachedPage>(500);
+/** Which query parameters each address's Components read, so its pages are keyed by those alone. */
+const queryReads = new PageCache<readonly string[] | "all">(500);
 
 /**
  * What this request asks for, on the Site its host name points at: a
@@ -56,9 +57,9 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined,
       const version = await artistCacheVersion(db, site.artistId);
       const consentCookie = parseConsent((await cookies()).get(CONSENT_COOKIE)?.value);
       // What a live page shows depends on these, beyond the visitor's own Fan sign-in; "today" moves Gigs and On this day.
-      const day = Object.values(siteDateParts(now)).join("-");
-      const cacheKey = JSON.stringify([site.id, version, segments, search, consentCookie, day]);
-      const cached = pageCache.get(cacheKey, now);
+      const addressKey = JSON.stringify([site.id, version, segments, consentCookie, isoSiteDate(now)]);
+      const reads = queryReads.get(addressKey, now);
+      const cached = reads === undefined ? undefined : pageCache.get(JSON.stringify([addressKey, queryKey(search, reads)]), now);
       const resolved = cached?.resolved ?? (await resolveSitePath(db, site, segments, now));
       if ("refused" in resolved) {
         if (resolved.refused === "preview") log.info("site.preview.refused", { reason: resolved.reason, durationMs: durationMs() });
@@ -88,7 +89,7 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined,
         detailPatterns: resolved.detailPatterns,
         taggedDetailPatterns: resolved.taggedDetailPatterns,
         shown: { address: resolved.hooks.page, title: resolved.page.title },
-        query: new URLSearchParams(search),
+        query: new WatchedQuery(search),
       };
       let data: unknown[];
       if (cached) {
@@ -100,7 +101,10 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined,
         data = await loadPageData(resolved.page, context, undefined, { visitorSlots });
         if (!resolved.isPreview && !data.includes(LOAD_FAILED)) {
           const shared = data.map((slot, position) => (visitorSlots.has(position) ? undefined : slot));
-          pageCache.set(cacheKey, { resolved, data: shared, visitorSlots }, cacheEntryLife(now, await nextScheduledChange(db, site.artistId, now)));
+          const read = context.query.read === "all" ? "all" : [...context.query.read].sort();
+          const expiresAt = cacheEntryLife(now, await nextScheduledChange(db, site.artistId, now));
+          queryReads.set(addressKey, read, expiresAt);
+          pageCache.set(JSON.stringify([addressKey, queryKey(search, read)]), { resolved, data: shared, visitorSlots }, expiresAt);
         }
       }
       if (pageNumberOutOfRange(resolved.pageNumber, data)) {

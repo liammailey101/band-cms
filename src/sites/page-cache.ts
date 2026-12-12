@@ -20,6 +20,7 @@ export async function artistCacheVersion(db: Pick<Db, "select">, artistId: strin
 
 /** When the next scheduled item goes live (a News post, Release...), which changes pages without a write; null if none is due. */
 export async function nextScheduledChange(db: Pick<Db, "execute">, artistId: string, now: Date) {
+  // The Content types that can be scheduled to go live (Pages and the rest go live when published).
   const tables = ["news_posts", "gigs", "releases", "photo_galleries", "video_galleries", "songs"];
   const union = sql.join(
     tables.map((table) => sql`select min(published_at) as at from ${sql.identifier(table)} where artist_id = ${artistId} and published_at > ${now.toISOString()}`),
@@ -65,4 +66,73 @@ export async function keptFor<T>(cache: PageCache<T>, key: string, now: Date, lo
   const value = await load();
   cache.set(key, value, cacheEntryLife(now, null));
   return value;
+}
+
+/**
+ * A page's query string that notes which of its parameters Components read (`read`), or `"all"` once
+ * one reads the whole of it (a form's return address), so a cached page is keyed by those alone and
+ * tracking parameters (`?utm_source=...`) don't each make an entry.
+ */
+export class WatchedQuery extends URLSearchParams {
+  read: Set<string> | "all" = new Set();
+
+  private note(name: string) {
+    if (this.read !== "all") this.read.add(name);
+  }
+
+  private all() {
+    this.read = "all";
+  }
+
+  override get(name: string) {
+    this.note(name);
+    return super.get(name);
+  }
+
+  override getAll(name: string) {
+    this.note(name);
+    return super.getAll(name);
+  }
+
+  override has(name: string, value?: string) {
+    this.note(name);
+    return value === undefined ? super.has(name) : super.has(name, value);
+  }
+
+  override toString() {
+    this.all();
+    return super.toString();
+  }
+
+  override entries() {
+    this.all();
+    return super.entries();
+  }
+
+  override keys() {
+    this.all();
+    return super.keys();
+  }
+
+  override values() {
+    this.all();
+    return super.values();
+  }
+
+  override forEach(callback: (value: string, key: string, parent: URLSearchParams) => void, thisArg?: unknown) {
+    this.all();
+    super.forEach(callback, thisArg);
+  }
+
+  override [Symbol.iterator]() {
+    this.all();
+    return super[Symbol.iterator]();
+  }
+}
+
+/** The part of a query string that the parameters `read` pick out, in a stable order. */
+export function queryKey(search: string, read: readonly string[] | "all") {
+  if (read === "all") return search;
+  const query = new URLSearchParams(search);
+  return JSON.stringify(read.map((name) => [name, query.getAll(name)]));
 }

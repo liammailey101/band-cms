@@ -69,6 +69,8 @@ export type ComponentContext = {
   /**
    * The address's query string, for filters visitors choose (such as the gig
    * archive's year). Paging stays in the path; filters ride along as `?...`.
+   * Read the parameters a Component uses every time, not only when another one is set: cached pages
+   * are kept by the parameters their Components read (src/sites/page-cache.ts).
    */
   query: URLSearchParams;
   /** Now, for whether a scheduled item is live yet, or a Gig upcoming. */
