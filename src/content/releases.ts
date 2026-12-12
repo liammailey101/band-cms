@@ -238,5 +238,5 @@ function liveDraft(row: ReleaseRow): ReleaseDraft {
 /** Live releases that break the publish rules: shown as Needs attention (#121). */
 const attention = needsAttention("release", releases, RELEASE_RULES, liveDraft);
 
-/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `ids`. */
+/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `refresh` (before the status filter). */
 export const releasesNeedingAttention = attention;

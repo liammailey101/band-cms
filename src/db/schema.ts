@@ -1308,7 +1308,8 @@ export const mediaUsage = pgTable(
 );
 
 /**
- * Needs attention (#121, #155): the live Content items and Pages of an Artist that break the publish rules, kept
+ * Needs attention (#121, #155): the published Content items (scheduled ones too) and Pages of an Artist that break
+ * the publish rules, kept
  * so the list filter is one indexed query. No foreign keys: rows are written from triggers while an Artist's
  * Content is being deleted, and the artists trigger clears them afterwards.
  */

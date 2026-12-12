@@ -216,5 +216,5 @@ function liveDraft(row: VideoGalleryRow): VideoGalleryDraft {
 /** Live video galleries that break the publish rules: shown as Needs attention (#121). */
 const attention = needsAttention("video-gallery", videoGalleries, VIDEO_GALLERY_RULES, liveDraft);
 
-/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `ids`. */
+/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `refresh` (before the status filter). */
 export const videoGalleriesNeedingAttention = attention;

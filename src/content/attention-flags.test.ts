@@ -8,7 +8,26 @@ import { createNewsPost, listNewsPosts, publishNewsPost } from "./news";
 import { retagMedia, updateMedia } from "../media/media";
 import { ATTENTION_RULES_VERSION } from "./attention-flags";
 import { createSite } from "../admin/artists";
-import { listSitePages } from "../page-builder/page-builder";
+import { listSitePages, pageRules } from "../page-builder/page-builder";
+import { createHash } from "node:crypto";
+import { CHECKS, LIMITS } from "../admin/forms/rules";
+import { componentRegistry, mediaIdsOf } from "../components/registry";
+import { GIG_RULES, NEWS_RULES, PHOTO_GALLERY_RULES, RELEASE_RULES, SONG_RULES, VIDEO_GALLERY_RULES } from "./publish-rules";
+
+/** The rules each ATTENTION_RULES_VERSION was worked out under. */
+const RULES_FINGERPRINTS: Record<number, string> = { 1: "fe1a36a156d5096a" };
+
+function rulesFingerprint() {
+  const rules = [GIG_RULES, NEWS_RULES, PHOTO_GALLERY_RULES, RELEASE_RULES, SONG_RULES, VIDEO_GALLERY_RULES, pageRules(componentRegistry)];
+  const parts = [
+    ...rules.map((r) => `${r.check.toString()}${r.media.toString()}`),
+    ...Object.entries(CHECKS).map(([name, check]) => `${name}${check.toString()}`),
+    JSON.stringify(LIMITS),
+    mediaIdsOf.toString(),
+    JSON.stringify(componentRegistry.all().map((d) => [d.type, d.fields.map((f) => [f.name, f.kind, "accept" in f ? f.accept : null])])),
+  ];
+  return createHash("sha256").update(parts.join("\n")).digest("hex").slice(0, 16);
+}
 
 const db = useTestDb({ beforeEach, afterAll });
 
@@ -22,6 +41,10 @@ async function givenOwner() {
 const gigInput = { slug: "", date: "2027-01-09", time: "", venue: "Ulster Hall", city: "Belfast", country: "UK", ticketUrl: "https://tickets.example", status: "on-sale", supportActs: "", setList: "", galleryUrl: "" };
 
 describe("stored Needs attention (#155)", () => {
+  it("names the rules it was worked out under: when this fails, bump ATTENTION_RULES_VERSION and add its fingerprint", () => {
+    expect(rulesFingerprint()).toBe(RULES_FINGERPRINTS[ATTENTION_RULES_VERSION]);
+  });
+
   it("keeps up with live items as they change, without working out the others again", async () => {
     const { artist, owner } = await givenOwner();
     const harp = await createGig(db, owner, artist.id, { ...gigInput, venue: "Harp Bar" });

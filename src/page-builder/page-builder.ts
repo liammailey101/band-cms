@@ -725,7 +725,7 @@ async function requirePathFree(tx: Tx, siteId: string, path: string, exceptPageI
  * and every image it shows described (or decorative) and tagged. An empty search description is a
  * warning on the Page settings, not a refusal.
  */
-function pageRules(registry: ComponentRegistry): PublishRules<PageDraft> {
+export function pageRules(registry: ComponentRegistry): PublishRules<PageDraft> {
   return {
     check: (draft) => [
       ...problemOf("title", CHECKS.title(draft.title)),

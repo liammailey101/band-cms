@@ -171,5 +171,5 @@ function liveDraft(row: PhotoGalleryRow): PhotoGalleryDraft {
 /** Live photo galleries that break the publish rules: shown as Needs attention (#121). */
 const attention = needsAttention("photo-gallery", photoGalleries, PHOTO_GALLERY_RULES, liveDraft);
 
-/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `ids`. */
+/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `refresh` (before the status filter). */
 export const photoGalleriesNeedingAttention = attention;
