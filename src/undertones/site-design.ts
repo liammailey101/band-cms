@@ -440,7 +440,7 @@ const PRESS_KIT = "/press-kit";
 /**
  * Press kit (#92): the old page's downloads (logo pack, one-sheet), press
  * photos that download when clicked, with captions and credits, and press
- * enquiries. Kept out of search engines, as before. The files are added in
+ * enquiries by email (the address LL gave, Dec 12). Kept out of search engines, as before. The files are added in
  * the admin (Downloads box, Artist profile press photos): until then it says
  * press material is coming.
  */
@@ -469,7 +469,7 @@ function pressKit(images: { banner: string }): PageSpec {
         props: {
           blocks: [
             { type: "heading", level: 2, text: "Press enquiries" },
-            { type: "paragraph", text: "For interviews and press requests, [send us a message](/contact) and choose Press & interviews." },
+            { type: "paragraph", text: "For interviews and press requests, email [news@theundertones.com](mailto:news@theundertones.com)." },
           ],
           width: "content",
         },

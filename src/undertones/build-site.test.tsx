@@ -422,6 +422,7 @@ describe("building the Undertones Site's design", () => {
     expect(press).not.toContain("c-downloads");
     expect(press).toContain('<p class="c-press-photos__empty">Press material coming soon.</p>');
     expect(press).toContain("<h2>Press enquiries</h2>");
+    expect(press).toContain('<a href="mailto:news@theundertones.com">news@theundertones.com</a>');
     expect(await loadPublishedPage(db, site.id, "/press-kit")).toMatchObject({ hideFromSearch: true });
     expect(await loadPublishedPage(db, site.id, "/contact")).toMatchObject({ hideFromSearch: false });
   });
