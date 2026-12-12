@@ -128,7 +128,7 @@ describe("Fan club", () => {
 
   it("shows the member area only to signed-in Fans: membership card, presale codes and inviting a friend", async () => {
     const code = `PRE${run}`.toUpperCase();
-    const added = await post(`${artistPath}/presale-codes/create`, { title: "Belfast presale", code, details: "Opens Friday", link: "https://tickets.example/belfast", showUntil: "" });
+    const added = await post(`${artistPath}/presale-codes/create`, { title: "Belfast presale", code, details: "Opens Friday", link: "https://tickets.example/belfast", showUntil: "2099-12-31" });
     expect(added.headers.location).toMatch(/\/presale-codes\/[0-9a-f-]{36}\?added=1$/);
 
     // Signed out: sign-in links, and no member content anywhere in the page.

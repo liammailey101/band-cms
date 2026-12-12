@@ -55,8 +55,8 @@ describe("Artist profile, Line-up and EPK", () => {
     const refusedEmail = await post(`${artistPath}/profile/save`, { bookingEmail: "nope" });
     expect(refusedEmail.headers.location).toBe(`${artistPath}/profile?error=booking-invalid&field=bookingEmail`);
 
-    const first = (await post(`${artistPath}/lineup/create`, { name: "First Member", role: "Vocals", photo: "", bio: "", current: "on" })).headers.location as string;
-    const second = (await post(`${artistPath}/lineup/create`, { name: "Second Member", role: "Bass", photo: "", bio: "", current: "on" })).headers.location as string;
+    const first = (await post(`${artistPath}/lineup/create`, { name: "First Member", role: "Vocals", photo, bio: "", current: "on" })).headers.location as string;
+    const second = (await post(`${artistPath}/lineup/create`, { name: "Second Member", role: "Bass", photo, bio: "", current: "on" })).headers.location as string;
     const firstId = /lineup\/([0-9a-f-]{36})/.exec(first)![1];
     const secondId = /lineup\/([0-9a-f-]{36})/.exec(second)![1];
     expect((await post(`${artistPath}/lineup/reorder`, { memberOrder: [secondId, firstId] })).headers.location).toBe(`${artistPath}/lineup?reordered=1`);

@@ -13,7 +13,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { formatSiteDay } from "@/content/dates";
 import { getDb } from "@/db/client";
-import { listPresaleCodes, presaleCodesArtist } from "@/fans/presale-codes";
+import { listPresaleCodes, presaleCodeProblems, presaleCodesArtist } from "@/fans/presale-codes";
+import { NeedsAttentionBadge } from "@/admin/components/needs-attention";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
@@ -62,6 +63,12 @@ export default async function PresaleCodesScreen({ params, searchParams }: Props
                     <Link href={`${base}/${code.id}`} className="underline underline-offset-4">
                       {code.title}
                     </Link>
+                    {presaleCodeProblems(code).length > 0 ? (
+                      <>
+                        {" "}
+                        <NeedsAttentionBadge />
+                      </>
+                    ) : null}
                   </TableCell>
                   <TableCell className="font-mono">{code.code}</TableCell>
                   <TableCell className="whitespace-nowrap">{code.showUntil ? formatSiteDay(code.showUntil, "short") : "Until deleted"}</TableCell>

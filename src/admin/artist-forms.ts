@@ -1,4 +1,4 @@
-import { PRESALE_MESSAGES, PRESS_MESSAGES } from "@/admin/forms/messages";
+import { LINEUP_MESSAGES, PRESALE_MESSAGES, PRESS_MESSAGES } from "@/admin/forms/messages";
 import type { SettingsField } from "@/components/definition";
 import type { ArtistProfile, ArtistProfileInput } from "@/content/artist-profile";
 import type { LineupMember, LineupMemberInput } from "@/content/lineup";
@@ -66,8 +66,8 @@ export function profileInput(form: FormData): ArtistProfileInput {
 
 export const MEMBER_FIELDS: SettingsField[] = [
   { name: "name", label: "Name", kind: "text", check: "name", count: "name" },
-  { name: "role", label: "Role", kind: "text", check: "optionalName", count: "name", hint: "Optional, such as Vocals or Bass, backing vocals." },
-  { name: "photo", label: "Photo", kind: "media", accept: "image", hint: "Optional. It needs alt text." },
+  { name: "role", label: "Role", kind: "text", check: "name", messages: LINEUP_MESSAGES, count: "name", hint: "Such as Vocals or Bass, backing vocals." },
+  { name: "photo", label: "Photo", kind: "media", accept: "image", hint: "It needs alt text and a tag." },
   { name: "bio", label: "Bio", kind: "textarea", hint: "Optional, up to 5,000 characters." },
   { name: "current", label: "In the current line-up (untick for a past member)", kind: "checkbox" },
 ];
@@ -102,7 +102,7 @@ export const PRESALE_FIELDS: SettingsField[] = [
   { name: "code", label: "Code", kind: "text", hint: "What Fans type in at the ticket shop." },
   { name: "details", label: "Details", kind: "textarea", hint: "Optional: when the presale opens, ticket limits and so on." },
   { name: "link", label: "Ticket link", kind: "url", check: "link", messages: PRESALE_MESSAGES, hint: "Optional: the web address where Fans use the code." },
-  { name: "showUntil", label: "Last day shown", kind: "date", check: "date", messages: PRESALE_MESSAGES, hint: "Optional: Fans stop seeing it after this day." },
+  { name: "showUntil", label: "Last day shown", kind: "date", check: "requiredDate", messages: PRESALE_MESSAGES, hint: "Fans stop seeing it after this day." },
 ];
 
 export function presaleFormValues(code: PresaleCode | null): Record<string, string> {

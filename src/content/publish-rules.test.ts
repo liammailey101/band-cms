@@ -96,6 +96,8 @@ describe("what each Content type needs to be published (#121)", () => {
     const song = (notes: unknown[]): SongDraft => ({ slug: "a", title: "A", writers: "", notes, lyrics: "" });
     expect(await problemsOf(artistId, SONG_RULES, song([]))).toEqual([]);
     expect(await problemsOf(artistId, SONG_RULES, song([{ type: "image", media: undescribed.id }]))).toEqual([["notes", "image-needs-alt"]]);
+    // A title over the limit, moved across from an old site, before the limits.
+    expect(await problemsOf(artistId, SONG_RULES, { ...song([]), title: "x".repeat(121) })).toEqual([["title", "title-too-long"]]);
   });
 });
 

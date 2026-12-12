@@ -24,7 +24,8 @@ import { CONTENT_TYPES } from "@/admin/content-types";
 import { contentPickerOptions } from "@/admin/content-options";
 import { mediaPickerOptions } from "@/admin/media-options";
 import { mediaIdsOf } from "@/components/registry";
-import { editablePage, placedComponents } from "@/page-builder/page-builder";
+import { editablePage, pagesNeedingAttention, placedComponents } from "@/page-builder/page-builder";
+import { NeedsAttentionNotice } from "@/admin/components/needs-attention";
 import { contentsBySlot, pageTree } from "@/components/page-tree";
 import type { ComponentDefinition } from "@/components/definition";
 
@@ -129,9 +130,10 @@ export default async function PageBuilder({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const page = await editablePage(getDb(), staff, pageId).catch(notFoundOnRefusal);
   const { draft } = page;
-  const [media, content] = await Promise.all([
+  const [media, content, attention] = await Promise.all([
     mediaPickerOptions(getDb(), staff, slug, page.site.artistId, mediaIdsOf(draft)),
     contentPickerOptions(getDb(), staff, page.site.artistId),
+    pagesNeedingAttention(getDb(), staff, page.site.id, [page.id]),
   ]);
   const problems = problemsFromQuery(query);
   const errorOnComponent = query.component && draft.components.some((c) => c.id === query.component) ? query.component : null;
@@ -340,6 +342,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
       </PageHeader>
 
       {notice ? <Notice className="mb-6">{NOTICES[notice]}</Notice> : null}
+      <NeedsAttentionNotice problems={attention.get(page.id)} className="mb-6" />
 
       <FormChecks idPrefix="page" problems={summarised}>
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -455,7 +458,16 @@ export default async function PageBuilder({ params, searchParams }: Props) {
                   summarised
                   defaultValue={draft.seoDescription ?? ""}
                   error={errorOn("seoDescription")}
-                  hint="One or two sentences for search results."
+                  hint={
+                    draft.seoDescription ? (
+                      "One or two sentences for search results."
+                    ) : (
+                      <>
+                        One or two sentences for search results.{" "}
+                        <span className="font-medium text-warning">There is none yet: search engines will pick some text from the Page instead.</span>
+                      </>
+                    )
+                  }
                 />
                 {page.detailOf ? null : (
                   <div className="grid gap-1">

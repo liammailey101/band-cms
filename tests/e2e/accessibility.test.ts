@@ -601,7 +601,6 @@ describe("accessibility (WCAG 2.2 AA)", () => {
 
   it.each([
     ["an upload", () => `/midnight-mango/artists/${undertonesId}/media?error=media-unsupported&field=file`, () => "media-file"],
-    ["alt text", () => `/midnight-mango${mediaItemPath}?error=alt-text-in-use&field=altText`, () => "media-altText"],
   ])("marks a refused %s as invalid, reads out why, and puts focus on it", async (_, path, fieldIdOf) => {
     const fieldId = fieldIdOf();
     const page = await signedIn.newPage();
@@ -628,6 +627,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["a Song", () => `/midnight-mango/artists/${undertonesId}/songs/new?error=title-missing&field=title&problems=title:title-missing,slug:slug-invalid`, ["song-title", "song-slug"]],
     ["an Artist profile", () => `/midnight-mango/artists/${undertonesId}/profile?error=image-needs-alt&field=heroImages&problems=heroImages:image-needs-alt,bookingEmail:booking-invalid`, ["profile-heroImages", "profile-bookingEmail"]],
     ["a Line-up member", () => `/midnight-mango${memberPath}?error=name-missing&field=name&problems=name:name-missing,role:name-too-long`, ["member-name", "member-role"]],
+    ["a media item", () => `/midnight-mango${mediaItemPath}?error=alt-text-in-use&field=altText&problems=altText:alt-text-in-use,credit:credit-too-long`, ["media-altText", "media-credit"]],
     ["a press quote", () => `/midnight-mango${pressQuotePath}?error=link-invalid&field=link&problems=link:link-invalid,date:date-invalid`, ["press-link", "press-date"]],
     ["Page settings", () => `/midnight-mango${builderPath}?error=path-taken&field=slug&problems=slug:path-taken,seoTitle:seo-title-too-long`, ["page-slug", "page-seoTitle"]],
     ["a Theme colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`, ["theme-text"]],

@@ -124,8 +124,27 @@ describe("the media library", () => {
     await updateMedia(db, editor, artist.id, item.id, { title: "Band", altText: "The band on a wall", decorative: false });
     expect((await listMedia(db, editor, artist.id)).items[0]).toMatchObject({ caption: "The Undertones, 2024", credit: "Photo: Sam Lee" });
     await expect(
-      updateMedia(db, editor, artist.id, item.id, { title: "Band", altText: "x", decorative: false, credit: "x".repeat(201) }),
+      updateMedia(db, editor, artist.id, item.id, { title: "Band", altText: "x", decorative: false, credit: "x".repeat(121) }),
     ).rejects.toMatchObject({ code: "credit-too-long", field: "credit" });
+  });
+
+  it("refuses details with every problem at once: long or unhelpful alt text, long captions and credits", async () => {
+    const { editor, artist } = await givenTeam();
+    const item = await uploadMedia(db, editor, artist.id, await photo("derry-gig.jpg", 100, 100), { storage });
+    const refusal = await updateMedia(db, editor, artist.id, item.id, { title: "", altText: "x".repeat(251), decorative: false, caption: "x".repeat(301), credit: "x".repeat(121), tags: { names: [], createSimilar: false } }).catch((e) => e);
+    expect(refusal.problems).toEqual([
+      { field: "title", code: "name-missing" },
+      { field: "tags", code: "tags-missing" },
+      { field: "altText", code: "alt-text-too-long" },
+      { field: "caption", code: "caption-too-long" },
+      { field: "credit", code: "credit-too-long" },
+    ]);
+    // The file's own name says nothing to someone who can't see it.
+    await expect(updateMedia(db, editor, artist.id, item.id, { title: "Derry", altText: "derry-gig", decorative: false })).rejects.toMatchObject({
+      code: "alt-text-unhelpful",
+      field: "altText",
+    });
+    await expect(updateMedia(db, editor, artist.id, item.id, { title: "Derry", altText: "Photo", decorative: false })).rejects.toMatchObject({ code: "alt-text-unhelpful" });
   });
 
   it("deletes media and its files, saying first which Pages use it", async () => {
@@ -199,7 +218,7 @@ describe("images on Pages", () => {
     await updateComponent(db, designer, page.id, placed.id, settings);
 
     await expect(publishPage(db, designer, page.id)).rejects.toMatchObject({ code: "image-needs-alt" });
-    await updateMedia(db, designer, artist.id, item.id, { title: "Stage", altText: "", decorative: true });
+    await updateMedia(db, designer, artist.id, item.id, { title: "Stage", altText: "", decorative: true, tags: { names: ["live"], createSimilar: true } });
     await publishPage(db, designer, page.id);
 
     expect((await mediaWithUsage(db, designer, artist.id, item.id)).usage).toEqual([

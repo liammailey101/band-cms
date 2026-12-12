@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PRESALE_FIELDS, presaleFormValues } from "@/admin/artist-forms";
 import { FormChecks } from "@/admin/components/form-checks";
+import { NeedsAttentionNotice } from "@/admin/components/needs-attention";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { SettingsFields } from "@/admin/components/settings-fields";
@@ -10,7 +11,7 @@ import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
-import { findPresaleCode, presaleCodesArtist } from "@/fans/presale-codes";
+import { findPresaleCode, presaleCodeProblems, presaleCodesArtist } from "@/fans/presale-codes";
 import { getDb } from "@/db/client";
 
 type Props = {
@@ -38,6 +39,7 @@ export default async function PresaleCodeScreen({ params, searchParams }: Props)
     <>
       <PageHeader title={presale.title} back={{ href: list, label: `${artist.name}: Presale codes` }} />
       {query.saved || query.added ? <Notice className="mb-6">{query.added ? "Added. Signed-in Fans see it on every Site." : "Saved. Signed-in Fans see it on every Site."}</Notice> : null}
+      <NeedsAttentionNotice problems={presaleCodeProblems(presale)} until="saved" className="mb-6" />
       <FormChecks idPrefix="presale" problems={problems}>
         <form method="post" action={`${base}/save`} noValidate className="grid max-w-3xl gap-4">
           <SettingsFields idPrefix="presale" fields={PRESALE_FIELDS} values={presaleFormValues(presale)} problems={problems} />

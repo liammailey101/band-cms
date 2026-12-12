@@ -62,6 +62,14 @@ describe("the media library", () => {
     expect((await send(adminHost, `${builder}?component=${componentId}`, { cookie })).body).toContain("Needs alt text before it can be published");
     expect((await post(`${builder}/publish`)).headers.location).toBe(`${builder}?error=image-needs-alt`);
 
+    // Alt text that says nothing, and a long credit: every problem comes back for the error summary.
+    const refused = (await post(`${itemPath}/save`, { title: `Stage ${run}`, altText: "photo", credit: "x".repeat(121), tags: "live" })).headers.location as string;
+    expect(refused).toBe(`${itemPath}?error=alt-text-unhelpful&field=altText&problems=altText%3Aalt-text-unhelpful%2Ccredit%3Acredit-too-long`);
+    const summary = await send(adminHost, refused, { cookie });
+    expect(summary.body).toContain("There is a problem");
+    expect(summary.body).toContain('href="#media-credit"');
+    expect(summary.body).toContain("<title>Error: Media");
+
     await post(`${itemPath}/save`, { title: `Stage ${run}`, altText: "The band on stage under blue lights", tags: "live" });
     expect((await post(`${builder}/publish`)).headers.location).toBe(`${builder}?published=1`);
 

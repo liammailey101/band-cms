@@ -1,7 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { useTestDb } from "../../tests/db";
-import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { givenArtist, givenPhoto, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { eq } from "drizzle-orm";
+import { pages } from "../db/schema";
 import { createSite } from "../admin/artists";
 import { setStaffRoles } from "../admin/staff";
 import { defineComponent } from "../components/definition";
@@ -17,6 +19,7 @@ import {
   loadPreviewByToken,
   loadPreviewPage,
   moveComponent,
+  pagesNeedingAttention,
   PREVIEW_LINK_LIFETIME_MS,
   publishPage,
   removeComponent,
@@ -45,7 +48,7 @@ async function givenSiteWithTeam() {
   const other = await givenWorkspace(db, { slug: "other-mgmt" });
   const otherOwner = await givenStaff(db, { workspaceId: other.id, email: "o@y.test", isOwner: true });
 
-  return { owner, designer, editor, site, otherOwner };
+  return { owner, designer, editor, site, artist, otherOwner };
 }
 
 async function givenDraftPage() {
@@ -419,6 +422,49 @@ describe("Drafts, preview and publishing", () => {
     await expect(createPage(db, designer, site.id, { title: "Gigs", slug: "gigs" })).rejects.toMatchObject({
       code: "path-taken",
     });
+  });
+});
+
+describe("publish rules (#121)", () => {
+  it("publish only once every image on the Page is described and tagged, saying everything at once", async () => {
+    const { designer, page, artist } = await givenDraftPage();
+    await addComponent(db, designer, page.id, "image");
+    await addComponent(db, designer, page.id, "image");
+    const [first, second] = (await editablePage(db, designer, page.id)).draft.components;
+    const undescribed = await givenPhoto(db, artist.id, { altText: null });
+    const untagged = await givenPhoto(db, artist.id, { tagged: false });
+    await updateComponent(db, designer, page.id, first.id, form({ image: undescribed.id, caption: "", width: "wide" }));
+    await updateComponent(db, designer, page.id, second.id, form({ image: untagged.id, caption: "", width: "wide" }));
+
+    await expect(publishPage(db, designer, page.id)).rejects.toMatchObject({
+      problems: [
+        { field: "", code: "image-needs-alt" },
+        { field: "", code: "media-needs-tag" },
+      ],
+    });
+    await updateComponent(db, designer, page.id, first.id, form({ image: (await givenPhoto(db, artist.id)).id, caption: "", width: "wide" }));
+    await updateComponent(db, designer, page.id, second.id, form({ image: (await givenPhoto(db, artist.id)).id, caption: "", width: "wide" }));
+    await publishPage(db, designer, page.id);
+  });
+
+  it("show live Pages that break the rules as Needs attention, leaving them live", async () => {
+    const { designer, page, site } = await givenDraftPage();
+    const other = await createPage(db, designer, site.id, { title: "News", slug: "news" });
+    await publishPage(db, designer, page.id);
+    await publishPage(db, designer, other.id);
+    // Moved across from an old site, before the limits.
+    await db.update(pages).set({ title: "x".repeat(121), seoTitle: "x".repeat(61), seoDescription: "x".repeat(161) }).where(eq(pages.id, page.id));
+
+    const attention = await pagesNeedingAttention(db, designer, site.id, [page.id, other.id]);
+    expect(attention.get(page.id)).toEqual([
+      { field: "title", code: "title-too-long" },
+      { field: "seoTitle", code: "seo-title-too-long" },
+      { field: "seoDescription", code: "seo-description-too-long" },
+    ]);
+    expect(attention.has(other.id)).toBe(false);
+    // The Pages list's status filter finds them.
+    expect((await listSitePages(db, designer, site.id, { only: "pages", filter: { status: "attention" } })).items.map((p) => p.id)).toEqual([page.id]);
+    expect((await loadPublishedPage(db, site.id, "/tour"))?.title).toBe("x".repeat(121));
   });
 });
 

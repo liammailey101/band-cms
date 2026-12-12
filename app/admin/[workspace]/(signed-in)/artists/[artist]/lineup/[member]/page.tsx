@@ -12,7 +12,8 @@ import { Button } from "@/admin/ui/button";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { editableArtistProfile } from "@/content/artist-profile";
-import { findLineupMember } from "@/content/lineup";
+import { findLineupMember, lineupNeedingAttention } from "@/content/lineup";
+import { NeedsAttentionNotice } from "@/admin/components/needs-attention";
 import { getDb } from "@/db/client";
 
 type Props = {
@@ -36,11 +37,13 @@ export default async function LineupMemberScreen({ params, searchParams }: Props
   const list = adminPath(slug, `/artists/${artist.id}/lineup`);
   const base = `${list}/${member.id}`;
   const problems = problemsFromQuery(query);
+  const attention = (await lineupNeedingAttention(db, artist.id, [member])).get(member.id);
 
   return (
     <>
       <PageHeader title={member.name} back={{ href: list, label: `${artist.name}: Line-up` }} />
       {query.saved || query.added ? <Notice className="mb-6">{query.added ? "Added. It is live on every Site." : "Saved. It is live on every Site."}</Notice> : null}
+      <NeedsAttentionNotice problems={attention} until="saved" className="mb-6" />
       <FormChecks idPrefix="member" problems={problems}>
         <form method="post" action={`${base}/save`} noValidate className="grid max-w-3xl gap-4">
           <SettingsFields idPrefix="member" fields={MEMBER_FIELDS} values={memberFormValues(member)} problems={problems} media={media} />

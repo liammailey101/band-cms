@@ -56,7 +56,8 @@ async function visit(site: { id: string; artistId: string }, address: string) {
   return renderToStaticMarkup(<PageView page={resolved.page} media={media} data={await loadPageData(resolved.page, context)} />);
 }
 
-describe("building the Undertones Site's design", () => {
+// Each test builds the whole Site (about 2s on CI, more on a busy runner), past the 5s default when the runner is slow.
+describe("building the Undertones Site's design", { timeout: 20_000 }, () => {
   it("uses a Theme that passes the Theme's own checks and customer CSS that passes the CSS check", () => {
     expect(parseTokens(UNDERTONES_TOKENS)).toEqual({ ok: true, tokens: UNDERTONES_TOKENS });
     expect(checkCustomCss(UNDERTONES_CSS)).toMatchObject({ ok: true });

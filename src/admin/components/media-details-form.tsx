@@ -1,9 +1,10 @@
+import type { SettingsField } from "@/components/definition";
 import { Button } from "@/admin/ui/button";
-import { Label } from "@/admin/ui/label";
-import { Textarea } from "@/admin/ui/textarea";
 import { needsAltText, type MediaItem } from "@/media/media";
 import { needsTags } from "@/media/tag-names";
-import { Field } from "./field";
+import type { ShownProblem } from "../forms/problems";
+import { FormChecks } from "./form-checks";
+import { SettingsFields } from "./settings-fields";
 import { TagField, type KnownTag } from "./tag-field";
 
 type Props = {
@@ -12,79 +13,59 @@ type Props = {
   /** The item's tags now. */
   tags: readonly string[];
   known: readonly KnownTag[];
-  /** The refusal's message for a field, if the last save was refused because of it. */
-  errorOn: (field: string) => string | null;
+  /** Why the last save was refused, field by field (problemsFromQuery). */
+  problems: ShownProblem[];
   similar: { name: string; tag: string } | null;
   /** Where to come back to after saving, as list settings (`?q=…&item=…`); the item's own page when left out. */
   back?: string;
 };
 
+const MEDIA_DETAILS_FIELDS: readonly string[] = ["title", "tags", "altText", "decorative", "caption", "credit"];
+
+/** Whether a refusal is this form's, so a screen can tell its problems from those of its other forms (focal point, replace file). */
+export const isMediaDetailsProblem = (problem: { field: string }) => MEDIA_DETAILS_FIELDS.includes(problem.field);
+
+const TITLE_FIELD: SettingsField[] = [{ name: "title", label: "Title", kind: "text", check: "name", count: "name" }];
+
+function imageFields(item: MediaItem): SettingsField[] {
+  return [
+    {
+      name: "altText",
+      label: "Alt text",
+      kind: "textarea",
+      check: "altText",
+      count: "altText",
+      hint: `Say what the image shows, for people who can't see it, such as "The band on stage at the Ulster Hall". Not "photo" or its file name.${needsAltText(item) ? " This image has none yet." : ""}`,
+    },
+    { name: "decorative", label: "Decorative only: screen readers skip it", kind: "checkbox" },
+    { name: "caption", label: "Caption", kind: "textarea", check: "caption", count: "caption", hint: "Optional. Shown under the image where a Component shows captions, such as Press photos." },
+    { name: "credit", label: "Credit", kind: "text", check: "credit", count: "credit", hint: "Optional. Who took it, such as Sam Lee. Shown as Photo: Sam Lee where a Component shows credits." },
+  ];
+}
+
 /** A media item's details: title, tags, and for images alt text, decorative, caption and credit. On the item's page and in the library's side panel. */
-export function MediaDetailsForm({ action, item, tags, known, errorOn, similar, back }: Props) {
+export function MediaDetailsForm({ action, item, tags, known, problems, similar, back }: Props) {
+  const values = { title: item.title, altText: item.altText ?? "", decorative: item.decorative ? "on" : "", caption: item.caption, credit: item.credit };
+  const detailsProblems = problems.filter(isMediaDetailsProblem);
   return (
-    <form method="post" action={action} className="grid gap-4">
-      {back !== undefined ? <input type="hidden" name="back" value={back} /> : null}
-      <Field id="media-title" label="Title" name="title" required maxLength={200} defaultValue={item.title} error={errorOn("title")} />
-      <TagField
-        id="media-tags"
-        label={needsTags(item.kind) ? "Tags" : "Tags (optional)"}
-        hint="Words to find it by, such as live, 1979 or press. Photos and videos need at least one."
-        initial={tags}
-        known={known}
-        error={errorOn("tags")}
-        similar={similar}
-      />
-      {item.kind === "image" ? (
-        <>
-          <div className="grid gap-2">
-            <Label htmlFor="media-altText">Alt text</Label>
-            <Textarea
-              id="media-altText"
-              name="altText"
-              rows={3}
-              maxLength={500}
-              defaultValue={item.altText ?? ""}
-              aria-describedby={["media-altText-hint", errorOn("altText") ? "media-altText-error" : ""].filter(Boolean).join(" ")}
-              aria-invalid={errorOn("altText") ? true : undefined}
-              autoFocus={!!errorOn("altText")}
-            />
-            <p id="media-altText-hint" className="text-sm text-muted-foreground">
-              Say what the image shows, for people who can&apos;t see it, such as &quot;The band on stage at the Ulster Hall&quot;.
-              {needsAltText(item) ? " This image has none yet." : ""}
-            </p>
-            {errorOn("altText") ? (
-              <p id="media-altText-error" className="text-sm font-medium text-destructive">
-                {errorOn("altText")}
-              </p>
-            ) : null}
-          </div>
-          <div className="flex items-center gap-2">
-            <input id="media-decorative" name="decorative" type="checkbox" defaultChecked={item.decorative} className="size-4 accent-primary" />
-            <Label htmlFor="media-decorative">Decorative only: screen readers skip it</Label>
-          </div>
-          <Field
-            id="media-caption"
-            label="Caption"
-            name="caption"
-            maxLength={300}
-            defaultValue={item.caption}
-            error={errorOn("caption")}
-            hint="Optional. Shown under the image where a Component shows captions, such as Press photos."
-          />
-          <Field
-            id="media-credit"
-            label="Credit"
-            name="credit"
-            maxLength={200}
-            defaultValue={item.credit}
-            error={errorOn("credit")}
-            hint="Optional. Who took it, such as Sam Lee. Shown as Photo: Sam Lee where a Component shows credits."
-          />
-        </>
-      ) : null}
-      <Button type="submit" variant="secondary" className="justify-self-start">
-        Save details
-      </Button>
-    </form>
+    <FormChecks idPrefix="media" problems={detailsProblems}>
+      <form method="post" action={action} noValidate className="grid gap-4">
+        {back !== undefined ? <input type="hidden" name="back" value={back} /> : null}
+        <SettingsFields idPrefix="media" fields={TITLE_FIELD} values={values} problems={detailsProblems} />
+        <TagField
+          id="media-tags"
+          label={needsTags(item.kind) ? "Tags" : "Tags (optional)"}
+          hint="Words to find it by, such as live, 1979 or press. Photos and videos need at least one."
+          initial={tags}
+          known={known}
+          error={detailsProblems.find((p) => p.field === "tags")?.message ?? null}
+          similar={similar}
+        />
+        {item.kind === "image" ? <SettingsFields idPrefix="media" fields={imageFields(item)} values={values} problems={detailsProblems} /> : null}
+        <Button type="submit" variant="secondary" className="justify-self-start">
+          Save details
+        </Button>
+      </form>
+    </FormChecks>
   );
 }

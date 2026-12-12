@@ -9,7 +9,7 @@ import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { PRESALE_MESSAGES } from "@/admin/forms/messages";
-import { checkFields, need } from "@/admin/forms/problems";
+import { checkFields, need, type FormProblem } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
 import { log } from "../observability/log";
 
@@ -98,6 +98,11 @@ async function codeOf(db: Pick<Db, "select">, artistId: string, codeId: string) 
   return row;
 }
 
+/** What a presale code saved before every code needed a last day lacks (#121): it stays shown until it gets one. */
+export function presaleCodeProblems(code: Pick<PresaleCode, "showUntil">): FormProblem[] {
+  return code.showUntil ? [] : [{ field: "showUntil", code: "presale-date-missing" }];
+}
+
 function codeFields(input: PresaleCodeInput) {
   // Every field is checked, so a refused form lists all its problems at once.
   return checkFields({
@@ -113,6 +118,6 @@ function codeFields(input: PresaleCodeInput) {
       return details;
     },
     link: () => need(CHECKS.link(input.link), "link", PRESALE_MESSAGES),
-    showUntil: () => need(CHECKS.date(input.showUntil), "showUntil", PRESALE_MESSAGES),
+    showUntil: () => need(CHECKS.requiredDate(input.showUntil), "showUntil", PRESALE_MESSAGES),
   });
 }

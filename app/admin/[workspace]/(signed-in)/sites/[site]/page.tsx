@@ -20,7 +20,8 @@ import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { CONTENT_TYPES } from "@/admin/content-types";
 import { getDb } from "@/db/client";
 import { contentType } from "@/db/schema";
-import { listSitePages, TAGGED_DETAIL_TYPES, siteForDesign } from "@/page-builder/page-builder";
+import { listSitePages, pagesNeedingAttention, TAGGED_DETAIL_TYPES, siteForDesign } from "@/page-builder/page-builder";
+import { NeedsAttentionBadge } from "@/admin/components/needs-attention";
 import { platformDomain } from "@/routing/platform-domain";
 
 type Props = {
@@ -47,6 +48,8 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
   const pages = await listSitePages(db, staff, siteId, { only: "pages", filter, page: await pageRequestFor(db, staff.id, "pages", query) });
   const { items: all } = await listSitePages(db, staff, siteId, { only: "frame-and-layouts" });
   const frame = all.find((page) => page.isFrame);
+  const attention = await pagesNeedingAttention(db, staff, siteId, [...pages.items, ...all].map((page) => page.id));
+  const attentionBadge = (id: string) => (attention.has(id) ? <NeedsAttentionBadge /> : null);
   const layouts = contentType.enumValues.map((type) => ({
     type,
     page: all.find((page) => page.detailOf === type && !page.detailTag),
@@ -86,7 +89,10 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
                 </TableCell>
                 <TableCell>{page.path}</TableCell>
                 <TableCell>
-                  <PageStatusBadge status={page.status} />
+                  <span className="flex flex-wrap gap-2">
+                    <PageStatusBadge status={page.status} />
+                    {attentionBadge(page.id)}
+                  </span>
                 </TableCell>
               </TableRow>
             ))}
@@ -104,6 +110,7 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
               {frame ? "Edit the Site frame" : "Create the Site frame"}
             </Button>
             {frame ? <PageStatusBadge status={frame.status} /> : null}
+            {frame ? attentionBadge(frame.id) : null}
           </form>
         </SectionCard>
 
@@ -121,6 +128,7 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
                     </Link>
                     <span className="text-sm">{page.path}</span>
                     <PageStatusBadge status={page.status} />
+                    {attentionBadge(page.id)}
                   </p>
                 ) : (
                   <form method="post" action={adminPath(slug, `/sites/${site.id}/detail-layouts`)}>
@@ -137,6 +145,7 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
                     </Link>
                     <span className="text-sm">{layout.path}</span>
                     <PageStatusBadge status={layout.status} />
+                    {attentionBadge(layout.id)}
                   </p>
                 ))}
                 {TAGGED_DETAIL_TYPES.includes(type) ? (

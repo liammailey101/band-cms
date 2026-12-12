@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { checkFields } from "@/admin/forms/problems";
+import { checkFields, FormProblems } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
 import type { RichTextBlock } from "../components/rich-text";
 import type { Db } from "../db/client";
@@ -7,7 +7,8 @@ import { artistProfiles, artists, type ArtistLink, type BookingContact } from ".
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { richTextFromInput } from "./rich-text-input";
 import { WorkspaceError } from "../admin/workspace-error";
-import { loadArtistMedia, needsAltText } from "../media/media";
+import { loadArtistMedia } from "../media/media";
+import { mediaProblemsOf } from "./publish-rules";
 import { log } from "../observability/log";
 import { linesOf } from "./fields";
 
@@ -134,14 +135,17 @@ export async function saveArtistProfile(db: Db, actor: Actor, artistId: string, 
   const riderId = input.techRider.trim().toLowerCase() || null;
   // Ids that are not UUIDs are left out by the lookup, and so refused below.
   const found = await loadArtistMedia(db, artistId, [...heroIds, ...pressIds, ...(logoId ? [logoId] : []), ...(riderId ? [riderId] : [])]);
+  // WCAG 1.1.1: the profile is live at once, so its images must already be described (and tagged, #121).
+  const notReady = await mediaProblemsOf(db, artistId, [
+    { field: "logo", ids: logoId ? [logoId] : [] },
+    { field: "heroImages", ids: heroIds },
+    { field: "pressPhotos", ids: pressIds },
+  ]);
   const images = (list: string[], field: string) => {
     if (list.length > MAX_IMAGES) throw new WorkspaceError("profile-too-many-images", field);
-    for (const id of list) {
-      const item = found.get(id);
-      if (item?.kind !== "image") throw new WorkspaceError("media-not-found", field);
-      // WCAG 1.1.1: the profile is live at once, so its images must already be described.
-      if (needsAltText(item)) throw new WorkspaceError("image-needs-alt", field);
-    }
+    if (list.some((id) => found.get(id)?.kind !== "image")) throw new WorkspaceError("media-not-found", field);
+    const problems = notReady.filter((p) => p.field === field);
+    if (problems.length > 0) throw new FormProblems(problems);
     return list;
   };
   const link = (url: string) => {

@@ -82,6 +82,8 @@ export function SaveBar({ children, autosave, note }: Props) {
     const touch = () => {
       touched = true;
     };
+    // Watching from now on: tests wait for this before typing.
+    bar.current?.setAttribute("data-watching", "");
     const sending = () => Date.now() - sentAt < SEND_GIVES_UP_MS;
     const unsaved = () => !sending() && valuesOf(form) !== saved;
 

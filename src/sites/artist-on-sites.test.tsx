@@ -12,6 +12,7 @@ import { loadPageData } from "../components/page-data";
 import { PageView } from "../components/page-view";
 import { saveArtistProfile, type ArtistProfileInput } from "../content/artist-profile";
 import { addLineupMember } from "../content/lineup";
+import { lineupMembers } from "../db/schema";
 import { addPressQuote } from "../content/press";
 import { updateMedia, uploadMedia } from "../media/media";
 import { diskStorage } from "../media/storage";
@@ -30,7 +31,7 @@ async function givenArtistSite() {
   const png = await sharp({ create: { width: 40, height: 30, channels: 3, background: "#335577" } }).png().toBuffer();
   const image = async (altText: string) => {
     const item = await uploadMedia(db, owner, artist.id, new File([new Uint8Array(png)], "p.png", { type: "image/png" }), { storage });
-    await updateMedia(db, owner, artist.id, item.id, { title: altText, altText, decorative: false });
+    await updateMedia(db, owner, artist.id, item.id, { title: altText, altText, decorative: false, tags: { names: ["band"], createSimilar: true } });
     return item;
   };
   const rider = await uploadMedia(db, owner, artist.id, new File([new TextEncoder().encode("%PDF-1.7 rider")], "rider.pdf", { type: "application/pdf" }), { storage });
@@ -92,7 +93,8 @@ describe("the Artist on Sites", () => {
       bookingPhone: "+44 (0)28 7126 0000",
     });
     await addLineupMember(db, owner, artist.id, { name: "Feargal Sharkey", role: "Vocals", photo: feargalPhoto.id, bio: "Sang.", current: false });
-    await addLineupMember(db, owner, artist.id, { name: "Paul McLoone", role: "Vocals", photo: "", bio: "", current: true });
+    // Moved across from an old site without a photo: Sites still show it.
+    await db.insert(lineupMembers).values({ artistId: artist.id, name: "Paul McLoone", role: "Vocals", photo: null, bio: "", current: true, position: 1 });
     await addPressQuote(db, owner, artist.id, { outlet: "NME", quote: "Perfect pop.", link: "https://nme.example/a", date: "1979-05-01" });
 
     await givenPage(owner, site.id, "epk", [
@@ -160,8 +162,10 @@ describe("the Artist on Sites", () => {
 
   it("shows current or past members only when asked, and nothing for an empty profile", async () => {
     const { owner, artist, site } = await givenArtistSite();
-    await addLineupMember(db, owner, artist.id, { name: "Feargal Sharkey", role: "", photo: "", bio: "", current: false });
-    await addLineupMember(db, owner, artist.id, { name: "Paul McLoone", role: "", photo: "", bio: "", current: true });
+    await db.insert(lineupMembers).values([
+      { artistId: artist.id, name: "Feargal Sharkey", role: "", photo: null, bio: "", current: false, position: 0 },
+      { artistId: artist.id, name: "Paul McLoone", role: "", photo: null, bio: "", current: true, position: 1 },
+    ]);
     await givenPage(owner, site.id, "band", [
       ["lineup-grid", { heading: "Now", which: "current", showPhotos: "on", showBios: "" }],
       ["lineup-grid", { heading: "Then", which: "past", showPhotos: "", showBios: "" }],

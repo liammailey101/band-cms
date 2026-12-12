@@ -72,6 +72,8 @@ export function FocusOnShow({ labelledBy, className, children }: { labelledBy: s
   useEffect(() => {
     const box = area.current;
     if (!box) return;
+    // Something inside took focus first, such as a refused form's error summary: leave it there.
+    if (box.contains(document.activeElement)) return;
     box.focus({ preventScroll: true });
     box.scrollIntoView({ block: "start" });
   }, []);

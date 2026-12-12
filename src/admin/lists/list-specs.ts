@@ -102,6 +102,7 @@ export const LIST_FILTERS = {
       { value: "live", label: "Live" },
       { value: "draft", label: "Never published" },
       { value: "changed", label: "Unpublished changes" },
+      { value: "attention", label: "Needs attention" },
     ],
     sorts: [
       { value: "path", label: "Address A to Z" },

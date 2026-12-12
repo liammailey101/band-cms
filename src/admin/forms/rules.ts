@@ -14,8 +14,9 @@ export const LIMITS = {
   seoTitle: 60,
   seoDescription: 160,
   note: 2000,
-  /** Alt text for an image (250 once the media form moves to the shared rules, with #121). */
-  altText: 500,
+  altText: 250,
+  caption: 300,
+  credit: 120,
 } as const;
 
 /** Where a counter turns amber; otherwise at 90% of the limit. */
@@ -37,7 +38,12 @@ export type ProblemCode =
   | "date-invalid"
   | "slug-invalid"
   | "note-missing"
-  | "note-too-long";
+  | "note-too-long"
+  | "date-missing"
+  | "alt-text-too-long"
+  | "alt-text-unhelpful"
+  | "caption-too-long"
+  | "credit-too-long";
 
 const ok = <T>(value: T): CheckResult<T> => ({ ok: true, value });
 const problem = (code: ProblemCode): CheckResult<never> => ({ ok: false, code });
@@ -68,6 +74,19 @@ function link(raw: string): CheckResult<string | null> {
   return full.length <= MAX_LINK && HTTPS.test(full) ? ok(full) : problem("link-invalid");
 }
 
+/** Alt text that only says it is an image. */
+const NOT_A_DESCRIPTION = new Set(["image", "photo", "photograph", "picture", "pic", "img", "graphic", "untitled"]);
+/** Alt text that is a file name, or a camera's or phone's name for a file. */
+const FILE_NAME = [/^\S+\.(jpe?g|png|gif|webp|avif|heic|heif|tiff?|bmp|svg)$/i, /^(img|dsc|dscn|dscf|pxl|mvimg|vid)[_-]?\d+/i, /^screenshot[\s_-]*\d/i];
+
+/** Alt text for an image: 250 characters or fewer, saying what it shows (not "photo", nor a file name). Empty is allowed: whether it is needed depends on where the image is used. */
+function altText(raw: string): CheckResult<string> {
+  const text = raw.trim();
+  if (text.length > LIMITS.altText) return problem("alt-text-too-long");
+  const words = text.toLowerCase().replace(/^(an?|the)\s+/, "");
+  if (text && (NOT_A_DESCRIPTION.has(words) || FILE_NAME.some((name) => name.test(text)))) return problem("alt-text-unhelpful");
+  return ok(text);
+}
 
 /**
  * The always-true rules, by name. A form field names its rule (SettingsField `check`), and the
@@ -83,6 +102,9 @@ export const CHECKS = {
   seoDescription: limited(LIMITS.seoDescription, "seo-description-too-long"),
   /** A note sent back with a Draft, saying what needs changing. */
   note: limited(LIMITS.note, "note-too-long", "note-missing"),
+  altText,
+  caption: limited(LIMITS.caption, "caption-too-long"),
+  credit: limited(LIMITS.credit, "credit-too-long"),
   link,
   /** Where an email fits as well as a link: an email address becomes a mailto link. */
   linkOrEmail: (raw: string): CheckResult<string | null> => {
@@ -98,6 +120,7 @@ export const CHECKS = {
   /** A real day as yyyy-mm-dd, which must be given. */
   requiredDate: (raw: string): CheckResult<string> => {
     const text = raw.trim();
+    if (!text) return problem("date-missing");
     return isRealDate(text) ? ok(text) : problem("date-invalid");
   },
   /** A real day as yyyy-mm-dd (what a date picker sends); empty is null. */

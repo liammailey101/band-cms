@@ -31,7 +31,7 @@ async function givenTeam() {
   await setStaffRoles(db, workspace.id, designer.id, { [artist.id]: "designer" });
   const storage = diskStorage(await mkdtemp(path.join(tmpdir(), "bandcms-galleries-")));
   const bytes = await sharp({ create: { width: 40, height: 30, channels: 3, background: "#448822" } }).png().toBuffer();
-  const upload = async (artistId: string, name: string, altText = "A photo") => {
+  const upload = async (artistId: string, name: string, altText = "The band on stage") => {
     const item = await uploadMedia(db, editor, artistId, new File([new Uint8Array(bytes)], `${name}.png`, { type: "image/png" }), { storage, tags: { names: ["live"], createSimilar: true } });
     if (altText) await updateMedia(db, editor, artistId, item.id, { title: name, altText, decorative: false });
     return item;

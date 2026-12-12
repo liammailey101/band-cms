@@ -1,12 +1,14 @@
 import { and, asc, eq, sql } from "drizzle-orm";
-import { checkFieldsAsync, need } from "@/admin/forms/problems";
+import { checkFieldsAsync, FormProblems, need } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
+import { LINEUP_MESSAGES } from "@/admin/forms/messages";
 import type { Db } from "../db/client";
 import { lineupMembers } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
-import { loadArtistMedia, needsAltText } from "../media/media";
+import { loadArtistMedia } from "../media/media";
+import { LINEUP_RULES, mediaProblemsOf, publishProblemsOf } from "./publish-rules";
 import { log } from "../observability/log";
 
 /**
@@ -94,6 +96,11 @@ export async function reorderLineup(db: Db, actor: Actor, artistId: string, orde
   log.info("lineup.reordered", { artistId });
 }
 
+/** What each of these members lacks (saved before the rules, or moved across from an old site), by id; members lacking nothing are left out. */
+export function lineupNeedingAttention(db: Pick<Db, "select">, artistId: string, members: LineupMember[]) {
+  return publishProblemsOf(db, artistId, LINEUP_RULES, members.map((member) => ({ id: member.id, draft: member })));
+}
+
 async function memberOf(db: Pick<Db, "select">, artistId: string, memberId: string) {
   if (!isUuid(memberId)) throw new WorkspaceError("member-not-found");
   const [row] = await db.select().from(lineupMembers).where(and(eq(lineupMembers.id, memberId), eq(lineupMembers.artistId, artistId)));
@@ -105,15 +112,15 @@ async function memberFields(db: Pick<Db, "select">, artistId: string, input: Lin
   // Every field is checked, so a refused form lists all its problems at once.
   const fields = await checkFieldsAsync({
     name: () => need(CHECKS.name(input.name), "name"),
-    role: () => need(CHECKS.optionalName(input.role), "role"),
+    role: () => need(CHECKS.name(input.role), "role", LINEUP_MESSAGES),
     photo: async () => {
       const photo = input.photo.trim().toLowerCase() || null;
-      if (photo) {
-        const item = (await loadArtistMedia(db, artistId, [photo])).get(photo);
-        if (item?.kind !== "image") throw new WorkspaceError("media-not-found", "photo");
-        // WCAG 1.1.1: members show on Sites as soon as saved, so the photo must already be described.
-        if (needsAltText(item)) throw new WorkspaceError("image-needs-alt", "photo");
-      }
+      if (!photo) throw new WorkspaceError("member-photo-missing", "photo");
+      const item = (await loadArtistMedia(db, artistId, [photo])).get(photo);
+      if (item?.kind !== "image") throw new WorkspaceError("media-not-found", "photo");
+      // WCAG 1.1.1: members show on Sites as soon as saved, so the photo must already be described (and tagged, #121).
+      const problems = await mediaProblemsOf(db, artistId, [{ field: "photo", ids: [photo] }]);
+      if (problems.length > 0) throw new FormProblems(problems);
       return photo;
     },
     bio: () => {
