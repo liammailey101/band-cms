@@ -16,6 +16,7 @@ import {
   discardNewsDraft,
   editableNewsPost,
   listNewsPosts,
+  newsNeedingAttention,
   publishNewsPost,
   saveNewsDraft,
   slugFromTitle,
@@ -98,6 +99,9 @@ describe("News posts", () => {
     expect(await titles({ q: "TOUR" })).toEqual(["Tour announced"]);
     expect(await titles({ tag: "releases" })).toEqual(["Album out"]);
     expect(await titles({ status: "scheduled" })).toEqual(["Album out"]);
+    // A scheduled post isn't live yet, so it never "needs attention" (#121), even lacking a cover.
+    await db.update(newsPosts).set({ coverImage: null }).where(eq(newsPosts.id, later.id));
+    expect((await newsNeedingAttention.among(db, artist.id)).has(later.id)).toBe(false);
     expect(await titles({ status: "live" })).toEqual(["Tour announced"]);
     // A scheduled post with changes is still Scheduled, not Unpublished changes.
     expect(await titles({ status: "changed" })).toEqual([]);

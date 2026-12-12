@@ -42,6 +42,8 @@ describe("what each Content type needs to be published (#121)", () => {
       ["coverImage", "image-needs-alt"],
       ["body", "media-needs-tag"],
     ]);
+    // A cover chosen once but gone from the library since.
+    expect(await problemsOf(artistId, NEWS_RULES, news({ body: [paragraph("Out now.")], coverImage: "0b9c3a3e-6a35-4d5e-9b1f-2f2a1c3d4e5f" }))).toEqual([["coverImage", "media-not-found"]]);
   });
 
   it("Gigs: date, venue, town and country, and a ticket link while On sale", async () => {

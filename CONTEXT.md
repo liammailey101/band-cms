@@ -192,7 +192,7 @@ Single YouTube or Vimeo videos an Editor picks, by link, from any of an Artist's
 _Avoid_: Featured videos, playlist
 
 **Bandsintown sync**:
-An Artist's upcoming Gigs brought in from its Bandsintown for Artists account, connected by Staff with the API key Bandsintown gives that Artist. Runs every few hours and on "Sync now". New events become Gigs (live or Drafts, per Artist); untouched synced Gigs follow Bandsintown's changes; a synced Gig edited by hand keeps the edit, and Bandsintown's changes wait for Staff to take or keep them. A synced Gig that Staff delete is not brought back.
+An Artist's upcoming Gigs brought in from its Bandsintown for Artists account, connected by Staff with the API key Bandsintown gives that Artist. Runs every few hours and on "Sync now". New events become Gigs (live or Drafts, per Artist; a Gig lacking what it needs to be published is always a Draft); untouched synced Gigs follow Bandsintown's changes, unless they would leave a live Gig lacking something, when they wait for Staff; a synced Gig edited by hand keeps the edit, and Bandsintown's changes wait for Staff to take or keep them. A synced Gig that Staff delete is not brought back.
 _Avoid_: Import (that is the one-off spreadsheet import), feed
 
 **Old address**:

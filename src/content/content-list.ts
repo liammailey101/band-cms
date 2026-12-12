@@ -15,7 +15,12 @@ type ContentColumns = { id: PgColumn; publishedAt: PgColumn; draft: PgColumn };
  * unpublished changes), waiting (for Approval), needing attention (`attention`: the ids of live items breaking
  * the publish rules) or, for News with `now`, scheduled (to go live later).
  */
-export function contentStatusWhere(table: ContentColumns, contentType: ContentType, status: string | undefined, now?: Date, attention?: string[]): SQL | undefined {
+export function contentStatusWhere(
+  table: ContentColumns,
+  contentType: ContentType,
+  status: string | undefined,
+  { now, attention }: { now?: Date; attention?: string[] } = {},
+): SQL | undefined {
   const isLive = now ? sql`${table.publishedAt} <= ${now}` : isNotNull(table.publishedAt);
   switch (status) {
     case "live":

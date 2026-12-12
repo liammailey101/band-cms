@@ -13,7 +13,7 @@ export function NeedsAttentionNotice({ problems, className }: { problems: FormPr
   if (!problems || problems.length === 0) return null;
   const messages = [...new Set(problems.map((problem) => workspaceErrorMessage(problem.code)))];
   return (
-    <Alert className={className}>
+    <Alert role="status" className={className}>
       <AlertTitle>Needs attention</AlertTitle>
       <AlertDescription>
         <p>It stays live, but it needs these before it can be published again:</p>

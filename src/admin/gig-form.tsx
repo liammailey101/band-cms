@@ -26,7 +26,7 @@ export const GIG_FIELDS: SettingsField[] = [
 
 /** A Gig's saved values as the form shows them. */
 export function gigFormValues(draft: GigDraft | null): Record<string, string> {
-  if (!draft) return { status: "on-sale" };
+  if (!draft) return { status: "on-sale", country: "UK" };
   return {
     date: draft.date,
     time: draft.time ?? "",

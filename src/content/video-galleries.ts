@@ -71,7 +71,7 @@ export async function listVideoGalleries(db: Db, actor: Actor, artistId: string,
   const where = and(
     eq(videoGalleries.artistId, artistId),
     searchWhere(filter.q, shownTitle),
-    contentStatusWhere(videoGalleries, "video-gallery", filter.status, undefined, filter.status === "attention" ? await attention.ids(db, artistId) : undefined),
+    contentStatusWhere(videoGalleries, "video-gallery", filter.status, { attention: filter.status === "attention" ? await attention.ids(db, artistId) : undefined }),
     yearWhere(filter.year, shownDate),
   );
   const order = contentOrder(filter.sort, { date: shownDate, title: shownTitle, id: videoGalleries.id });
@@ -215,5 +215,5 @@ function liveDraft(row: VideoGalleryRow): VideoGalleryDraft {
 /** Live video galleries that break the publish rules: shown as Needs attention (#121). */
 const attention = needsAttention(videoGalleries, VIDEO_GALLERY_RULES, liveDraft);
 
-/** The ids, among these, of live items that need attention, with what each lacks. */
+/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `ids`. */
 export const videoGalleriesNeedingAttention = attention;

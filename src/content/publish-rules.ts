@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, lte, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client";
 import { media, mediaItemTags, type GigDraft, type NewsPostDraft, type PhotoGalleryDraft, type ReleaseDraft, type SongDraft, type VideoGalleryDraft } from "../db/schema";
@@ -18,7 +18,7 @@ export type PublishRules<Draft> = {
   media: (draft: Draft) => { field: string; ids: string[] }[];
 };
 
-type MediaFacts = { kind: string; needsAlt: boolean; untagged: boolean };
+type MediaFacts = { needsAlt: boolean; untagged: boolean };
 
 const missing = (field: string, code: FormProblem["code"]): FormProblem => ({ field, code });
 const blocksIn = (value: unknown) => (Array.isArray(value) ? value.length : 0);
@@ -95,15 +95,20 @@ async function mediaFacts(db: Pick<Db, "select">, artistId: string, ids: string[
   return new Map(
     rows.map((row) => [
       row.id,
-      { kind: row.kind, needsAlt: row.kind === "image" && !row.altText && !row.decorative, untagged: (row.kind === "image" || row.kind === "video") && !row.tagged },
+      { needsAlt: row.kind === "image" && !row.altText && !row.decorative, untagged: (row.kind === "image" || row.kind === "video") && !row.tagged },
     ]),
   );
 }
 
 function mediaProblems(fields: { field: string; ids: string[] }[], facts: Map<string, MediaFacts>): FormProblem[] {
   return fields.flatMap(({ field, ids }) => {
-    const found = ids.map((id) => facts.get(id)).filter((f): f is MediaFacts => !!f);
-    return [...(found.some((f) => f.needsAlt) ? [missing(field, "image-needs-alt")] : []), ...(found.some((f) => f.untagged) ? [missing(field, "media-needs-tag")] : [])];
+    const found = ids.map((id) => facts.get(id));
+    return [
+      // Chosen once, but deleted from the library (or never the Artist's) since.
+      ...(found.some((f) => !f) ? [missing(field, "media-not-found")] : []),
+      ...(found.some((f) => f?.needsAlt) ? [missing(field, "image-needs-alt")] : []),
+      ...(found.some((f) => f?.untagged) ? [missing(field, "media-needs-tag")] : []),
+    ];
   });
 }
 
@@ -132,26 +137,27 @@ type LiveTable = PgTable & { id: PgColumn; artistId: PgColumn; publishedAt: PgCo
  */
 export function needsAttention<Row extends { id: string; publishedAt: Date | null }, Draft>(table: LiveTable, rules: PublishRules<Draft>, liveDraft: (row: Row) => Draft) {
   /** What each of these rows that is live lacks, by id. */
-  const of = (db: Pick<Db, "select">, artistId: string, rows: Row[]) =>
+  // Live means shown now: a News post scheduled for later isn't yet.
+  const of = (db: Pick<Db, "select">, artistId: string, rows: Row[], now = new Date()) =>
     publishProblemsOf(
       db,
       artistId,
       rules,
-      rows.filter((row) => row.publishedAt).map((row) => ({ id: row.id, draft: liveDraft(row) })),
+      rows.filter((row) => row.publishedAt && row.publishedAt <= now).map((row) => ({ id: row.id, draft: liveDraft(row) })),
     );
+  /** What each live item of the Artist (of `ids` when given, such as one page of a list) lacks, by id; items lacking nothing are left out. */
+  async function among(db: Pick<Db, "select">, artistId: string, ids?: string[]) {
+    if (ids && ids.length === 0) return new Map<string, FormProblem[]>();
+    const now = new Date();
+    const rows = (await db
+      .select()
+      .from(table)
+      .where(and(eq(table.artistId, artistId), lte(table.publishedAt, now), ids ? inArray(table.id, ids) : undefined))) as unknown as Row[];
+    return of(db, artistId, rows, now);
+  }
   return {
-    /** What each live item of the Artist (of `among` when given, such as one page of a list) lacks, by id; items lacking nothing are left out. */
-    async among(db: Pick<Db, "select">, artistId: string, among?: string[]) {
-      if (among && among.length === 0) return new Map<string, FormProblem[]>();
-      const rows = (await db
-        .select()
-        .from(table)
-        .where(and(eq(table.artistId, artistId), isNotNull(table.publishedAt), among ? inArray(table.id, among) : undefined))) as unknown as Row[];
-      return of(db, artistId, rows);
-    },
+    among,
     /** The ids of every live item of the Artist that needs attention, for the list's status filter. */
-    async ids(db: Pick<Db, "select">, artistId: string) {
-      return [...(await this.among(db, artistId)).keys()];
-    },
+    ids: async (db: Pick<Db, "select">, artistId: string) => [...(await among(db, artistId)).keys()],
   };
 }

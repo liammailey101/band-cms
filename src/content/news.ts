@@ -64,7 +64,7 @@ export async function listNewsPosts(db: Db, actor: Actor, artistId: string, opti
   const where = and(
     eq(newsPosts.artistId, artistId),
     searchWhere(filter.q, shownTitle),
-    contentStatusWhere(newsPosts, "news", filter.status, now, filter.status === "attention" ? await attention.ids(db, artistId) : undefined),
+    contentStatusWhere(newsPosts, "news", filter.status, { now, attention: filter.status === "attention" ? await attention.ids(db, artistId) : undefined }),
     filter.tag ? sql`${filter.tag.toLowerCase()} = any(${shownTags})` : undefined,
   );
   const order = contentOrder(filter.sort, { date: sql`coalesce(${newsPosts.publishedAt}, ${newsPosts.createdAt})`, title: shownTitle, id: newsPosts.id });
@@ -355,5 +355,5 @@ export const newsArtist = contentArtist;
 /** Live news that break the publish rules: shown as Needs attention (#121). */
 const attention = needsAttention(newsPosts, NEWS_RULES, liveDraft);
 
-/** The ids, among these, of live items that need attention, with what each lacks. */
+/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `ids`. */
 export const newsNeedingAttention = attention;

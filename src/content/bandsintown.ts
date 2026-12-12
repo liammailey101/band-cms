@@ -288,6 +288,14 @@ export async function syncArtist(db: Db, artistId: string, options: Options = {}
         }
         continue;
       }
+      // Live, and Bandsintown's fields would leave it lacking what a Gig needs to be published (#121): held for Staff, as hand edits are.
+      if (gig.publishedAt && GIG_RULES.check({ ...shown, ...fields }).length > 0) {
+        if (!gig.bandsintownPending || !same(gig.bandsintownPending, fields)) {
+          await tx.update(gigs).set({ bandsintownPending: fields }).where(eq(gigs.id, gig.id));
+          counts.held++;
+        }
+        continue;
+      }
       // Untouched since the last sync: take Bandsintown's fields, live and in any Draft, changing nothing else.
       const draft = gig.publishedAt ? gig.draft && { ...gig.draft, ...fields } : { ...shown, ...fields };
       await tx.update(gigs).set({ ...fields, draft, bandsintownFields: fields, bandsintownPending: null }).where(eq(gigs.id, gig.id));

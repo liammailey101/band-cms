@@ -111,6 +111,7 @@ export async function givenArtist(db: Db, input: { workspaceId: string; name: st
  * A described, tagged photo in the Artist's media library (no file stored): what Content needs to be
  * published (#121). Pass `{ altText: null }` or `{ tagged: false }` for one that isn't ready.
  */
+/** `kind: "video"` gives a tagged video instead. */
 export async function givenPhoto(db: Db, artistId: string, input: { altText?: string | null; tagged?: boolean; kind?: "image" | "video" } = {}) {
   const kind = input.kind ?? "image";
   const [item] = await db
@@ -156,7 +157,7 @@ export async function givenPublishable(db: Db, kind: "news" | "release" | "photo
         .update(newsPosts)
         .set({
           draft: sql`${newsPosts.draft}
-            || case when jsonb_array_length(${newsPosts.draft}->'body') = 0 then ${JSON.stringify({ body: [{ type: "paragraph", text: "Loud." }] })}::jsonb else '{}'::jsonb end
+            || case when coalesce(jsonb_array_length(${newsPosts.draft}->'body'), 0) = 0 then ${JSON.stringify({ body: [{ type: "paragraph", text: "Loud." }] })}::jsonb else '{}'::jsonb end
             || case when ${newsPosts.draft}->>'coverImage' is null then ${JSON.stringify({ coverImage: photo.id })}::jsonb else '{}'::jsonb end`,
         })
         .where(eq(newsPosts.id, itemId));

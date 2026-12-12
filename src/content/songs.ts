@@ -56,7 +56,7 @@ export async function listSongs(db: Db, actor: Actor, artistId: string, options:
   const where = and(
     eq(songs.artistId, artistId),
     searchWhere(filter.q, shownTitle, shownWriters),
-    contentStatusWhere(songs, "song", filter.status, undefined, filter.status === "attention" ? await attention.ids(db, artistId) : undefined),
+    contentStatusWhere(songs, "song", filter.status, { attention: filter.status === "attention" ? await attention.ids(db, artistId) : undefined }),
     filter.lyrics === "with" ? hasLyrics : filter.lyrics === "without" ? sql`not ${hasLyrics}` : undefined,
   );
   const order = contentOrder(filter.sort, { date: sql`${songs.createdAt}`, title: shownTitle, id: songs.id });
@@ -126,5 +126,5 @@ function liveDraft(row: SongRow): SongDraft {
 /** Live songs that break the publish rules: shown as Needs attention (#121). */
 const attention = needsAttention(songs, SONG_RULES, liveDraft);
 
-/** The ids, among these, of live items that need attention, with what each lacks. */
+/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `ids`. */
 export const songsNeedingAttention = attention;

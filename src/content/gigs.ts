@@ -57,7 +57,7 @@ export async function listGigs(db: Db, actor: Actor, artistId: string, options: 
   const where = and(
     eq(gigs.artistId, artistId),
     searchWhere(filter.q, shownVenue, shownCity),
-    contentStatusWhere(gigs, "gig", filter.status, undefined, filter.status === "attention" ? await attention.ids(db, artistId) : undefined),
+    contentStatusWhere(gigs, "gig", filter.status, { attention: filter.status === "attention" ? await attention.ids(db, artistId) : undefined }),
     yearWhere(filter.year, shownDate),
     searchWhere(filter.venue, shownVenue),
   );
@@ -160,5 +160,5 @@ function liveDraft(row: GigRow): GigDraft {
 /** Live gigs that break the publish rules: shown as Needs attention (#121). */
 const attention = needsAttention(gigs, GIG_RULES, liveDraft);
 
-/** The ids, among these, of live items that need attention, with what each lacks. */
+/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `ids`. */
 export const gigsNeedingAttention = attention;
