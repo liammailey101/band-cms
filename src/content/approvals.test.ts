@@ -151,13 +151,13 @@ describe("Approval", () => {
     expect(await liveGig(db, artist.id, "2027-03-14-ulster-hall")).toBeNull();
     expect(await approvalOf(db, "gig", gig.id)).toMatchObject({ status: "pending", note: "" });
 
-    const [queued] = await approvalQueue(db, editor);
+    const [queued] = (await approvalQueue(db, editor)).items;
     expect(queued).toMatchObject({ artistName: "The Undertones", contentType: "gig", itemId: gig.id, name: "Ulster Hall, Belfast", live: false, submitterEmail: "damian@x.test" });
 
     await approve(db, editor, queued.id);
     expect((await liveGig(db, artist.id, "2027-03-14-ulster-hall"))?.venue).toBe("Ulster Hall");
     expect(await approvalOf(db, "gig", gig.id)).toBeNull();
-    expect(await approvalQueue(db, editor)).toEqual([]);
+    expect((await approvalQueue(db, editor)).items).toEqual([]);
   });
 
   it("approves changes to a live item, naming them from the Draft", async () => {
@@ -167,7 +167,7 @@ describe("Approval", () => {
 
     await saveGigDraft(db, band, artist.id, gig.id, gigForm({ venue: "Limelight", slug: "2027-03-14-ulster-hall" }));
     await submitForApproval(db, band, artist.id, "gig", gig.id);
-    const [queued] = await approvalQueue(db, editor);
+    const [queued] = (await approvalQueue(db, editor)).items;
     expect(queued).toMatchObject({ name: "Limelight, Belfast", live: true });
 
     await approve(db, editor, queued.id);
@@ -178,7 +178,7 @@ describe("Approval", () => {
     const { band, editor, artist } = await givenTeam();
     const gig = await createGig(db, band, artist.id, gigForm());
     await submitForApproval(db, band, artist.id, "gig", gig.id);
-    const [queued] = await approvalQueue(db, editor);
+    const [queued] = (await approvalQueue(db, editor)).items;
 
     await saveGigDraft(db, band, artist.id, gig.id, gigForm({ venue: "Somewhere unseen" }));
     expect(await approvalOf(db, "gig", gig.id)).toBeNull();
@@ -190,7 +190,7 @@ describe("Approval", () => {
     const { band, editor, artist } = await givenTeam();
     const gig = await createGig(db, band, artist.id, gigForm());
     await submitForApproval(db, band, artist.id, "gig", gig.id);
-    await sendBack(db, editor, (await approvalQueue(db, editor))[0].id, "Wrong city.");
+    await sendBack(db, editor, (await approvalQueue(db, editor)).items[0].id, "Wrong city.");
 
     await saveGigDraft(db, band, artist.id, gig.id, gigForm({ city: "Derry" }));
     expect(await approvalOf(db, "gig", gig.id)).toMatchObject({ status: "sent-back", note: "Wrong city." });
@@ -204,7 +204,7 @@ describe("Approval", () => {
     await submitForApproval(db, band, artist.id, "gig", gig.id);
 
     await discardGigDraft(db, band, artist.id, gig.id);
-    expect(await approvalQueue(db, editor)).toEqual([]);
+    expect((await approvalQueue(db, editor)).items).toEqual([]);
   });
 
   it("refuses to submit a live item with no changes", async () => {
@@ -219,18 +219,18 @@ describe("Approval", () => {
     const { band, owner, artist } = await givenTeam();
     const post = await createNewsPost(db, band, artist.id, { title: "New single" });
     await submitForApproval(db, band, artist.id, "news", post.id);
-    const [queued] = await approvalQueue(db, owner);
+    const [queued] = (await approvalQueue(db, owner)).items;
     expect(queued.name).toBe("New single");
 
     await expect(sendBack(db, owner, queued.id, "   ")).rejects.toMatchObject({ code: "note-missing", field: "note" });
     await sendBack(db, owner, queued.id, "Add the release date, please.");
     expect(await approvalOf(db, "news", post.id)).toMatchObject({ status: "sent-back", note: "Add the release date, please." });
-    expect(await approvalQueue(db, owner)).toEqual([]);
+    expect((await approvalQueue(db, owner)).items).toEqual([]);
     await expect(approve(db, owner, queued.id)).rejects.toMatchObject({ code: "approval-not-found" });
 
     await submitForApproval(db, band, artist.id, "news", post.id);
     expect(await approvalOf(db, "news", post.id)).toMatchObject({ status: "pending", note: "" });
-    expect(await approvalQueue(db, owner)).toHaveLength(1);
+    expect((await approvalQueue(db, owner)).items).toHaveLength(1);
   });
 
   it("is over once an Editor publishes or deletes the item themselves", async () => {
@@ -242,17 +242,17 @@ describe("Approval", () => {
 
     await publishNewsPost(db, editor, artist.id, post.id);
     await deleteNewsPost(db, editor, artist.id, other.id);
-    expect(await approvalQueue(db, editor)).toEqual([]);
+    expect((await approvalQueue(db, editor)).items).toEqual([]);
   });
 
   it("is only for Staff who may approve: contributors and Designers see an empty queue and cannot act", async () => {
     const { band, designer, editor, artist } = await givenTeam();
     const gig = await createGig(db, band, artist.id, gigForm());
     await submitForApproval(db, band, artist.id, "gig", gig.id);
-    const [queued] = await approvalQueue(db, editor);
+    const [queued] = (await approvalQueue(db, editor)).items;
 
-    expect(await approvalQueue(db, band)).toEqual([]);
-    expect(await approvalQueue(db, designer)).toEqual([]);
+    expect((await approvalQueue(db, band)).items).toEqual([]);
+    expect((await approvalQueue(db, designer)).items).toEqual([]);
     await expect(approve(db, band, queued.id)).rejects.toMatchObject({ code: "not-permitted" });
     await expect(approve(db, designer, queued.id)).rejects.toMatchObject({ code: "not-permitted" });
     await expect(sendBack(db, band, queued.id, "No")).rejects.toMatchObject({ code: "not-permitted" });
@@ -264,9 +264,9 @@ describe("Approval", () => {
     await submitForApproval(db, band, artist.id, "gig", gig.id);
     const other = await givenWorkspace(db, { slug: "other-mgmt" });
     const otherOwner = await givenStaff(db, { workspaceId: other.id, email: "owner@y.test", isOwner: true });
-    const [queued] = await approvalQueue(db, owner);
+    const [queued] = (await approvalQueue(db, owner)).items;
 
-    expect(await approvalQueue(db, otherOwner)).toEqual([]);
+    expect((await approvalQueue(db, otherOwner)).items).toEqual([]);
     await expect(approve(db, otherOwner, queued.id)).rejects.toMatchObject({ code: "approval-not-found" });
   });
 
@@ -276,6 +276,6 @@ describe("Approval", () => {
 
     await publishGig(db, editor, artist.id, gig.id);
     expect(await liveGig(db, artist.id, "2027-03-14-ulster-hall")).not.toBeNull();
-    expect(await approvalQueue(db, editor)).toEqual([]);
+    expect((await approvalQueue(db, editor)).items).toEqual([]);
   });
 });

@@ -308,8 +308,8 @@ describe("enquiries in the admin", () => {
     ]);
 
     const listed = await listEnquiries(db, editor, artist.id);
-    expect(listed.enquiries).toMatchObject([{ formName: "Booking enquiry", replyTo: "fan@example.com", siteName: "Undertones site", emailStatus: "sent" }]);
-    const id = listed.enquiries[0].id;
+    expect(listed.enquiries.items).toMatchObject([{ formName: "Booking enquiry", replyTo: "fan@example.com", siteName: "Undertones site", emailStatus: "sent" }]);
+    const id = listed.enquiries.items[0].id;
     expect(await findEnquiry(db, owner, artist.id, id)).toMatchObject({ id, siteName: "Undertones site" });
     await expect(listEnquiries(db, designer, artist.id)).rejects.toMatchObject({ code: "not-permitted" });
     await expect(findEnquiry(db, designer, artist.id, id)).rejects.toMatchObject({ code: "not-permitted" });

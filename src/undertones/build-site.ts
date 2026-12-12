@@ -207,7 +207,7 @@ async function ensureRedirects(db: Db, actor: Actor, siteId: string) {
 
 /** An inner Page at its old address, made if missing, with its title and Components. */
 async function ensureInnerPage(db: Db, actor: Actor, siteId: string, spec: PageSpec) {
-  const found = (await listSitePages(db, actor, siteId)).find((p) => p.path === spec.path && !p.isFrame && !p.detailOf);
+  const found = (await listSitePages(db, actor, siteId)).items.find((p) => p.path === spec.path && !p.isFrame && !p.detailOf);
   const page = found ?? (await createPage(db, actor, siteId, { title: spec.title, slug: spec.path.slice(1) }));
   return ensurePage(db, actor, page.id, `Page ${spec.path}`, () => asSaved(spec.components), {
     title: spec.title,
@@ -219,14 +219,14 @@ async function ensureInnerPage(db: Db, actor: Actor, siteId: string, spec: PageS
 /** A Detail layout at its old URL pattern, made if missing, with its title and Components. */
 async function ensureLayout(db: Db, actor: Actor, siteId: string, spec: LayoutSpec) {
   const tag = spec.tag ?? null;
-  const found = (await listSitePages(db, actor, siteId)).find((p) => p.detailOf === spec.contentType && (p.detailTag ?? null) === tag);
+  const found = (await listSitePages(db, actor, siteId)).items.find((p) => p.detailOf === spec.contentType && (p.detailTag ?? null) === tag);
   const layout = found ?? (await createDetailLayout(db, actor, siteId, spec.contentType, { tag: spec.tag }));
   return ensurePage(db, actor, layout.id, `Detail layout ${spec.pattern}`, () => asSaved(spec.components), { title: spec.title, path: spec.pattern });
 }
 
 /** The home Page: its address is always "/". */
 async function ensureHome(db: Db, actor: Actor, siteId: string, images: Record<ImageName, string>) {
-  const home = (await listSitePages(db, actor, siteId)).find((p) => p.path === "/" && !p.isFrame && !p.detailOf);
+  const home = (await listSitePages(db, actor, siteId)).items.find((p) => p.path === "/" && !p.isFrame && !p.detailOf);
   if (!home) throw new Error("The Site has no home Page.");
   return ensurePage(db, actor, home.id, "home Page", () => asSaved(undertonesHome(images)));
 }

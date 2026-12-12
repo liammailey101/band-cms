@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { and, desc, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client";
@@ -76,22 +77,21 @@ export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, f
 }
 
 /** The Artist's media, newest first; `query` matches titles and file names, `kind` narrows to one kind. */
-export async function listMedia(db: Db, actor: Actor, artistId: string, filter: { query?: string; kind?: MediaKind } = {}) {
+/** How many of the newest files a form's picker offers, until the media browser (#125) pages them. */
+export const PICKER_PAGE = { page: 1, size: 500 };
+
+export async function listMedia(db: Db, actor: Actor, artistId: string, filter: { query?: string; kind?: MediaKind } = {}, page?: PageRequest) {
   await requireOnArtist(db, actor, artistId, "use-media");
   const query = filter.query?.trim();
   const pattern = query ? containing(query) : null;
-  return db
-    .select()
-    .from(media)
-    .where(
-      and(
-        eq(media.artistId, artistId),
-        filter.kind ? eq(media.kind, filter.kind) : undefined,
-        pattern ? or(ilike(media.title, pattern), ilike(media.filename, pattern)) : undefined,
-      ),
-    )
-    .orderBy(desc(media.createdAt), desc(media.id))
-    .limit(500);
+  const where = and(
+    eq(media.artistId, artistId),
+    filter.kind ? eq(media.kind, filter.kind) : undefined,
+    pattern ? or(ilike(media.title, pattern), ilike(media.filename, pattern)) : undefined,
+  );
+  return fetchPage(page, () => countRows(db, media, where), (limit, offset) =>
+    limited(db.select().from(media).where(where).orderBy(desc(media.createdAt), desc(media.id)).$dynamic(), limit, offset),
+  );
 }
 
 /** One media item of the Artist, for those who may use its media library. */

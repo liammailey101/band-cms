@@ -107,7 +107,7 @@ describe("Video galleries", () => {
 
     await publishVideoGallery(db, editor, artist.id, gallery.id);
     expect((await liveVideoGallery(db, artist.id, { slug: "live-at-the-ulster-hall" }))?.videos).toHaveLength(3);
-    expect((await listVideoGalleries(db, editor, artist.id))[0]).toMatchObject({ videoCount: 3, editStatus: "published" });
+    expect((await listVideoGalleries(db, editor, artist.id)).items[0]).toMatchObject({ videoCount: 3, editStatus: "published" });
     for (const used of [upload, captions]) {
       expect((await mediaWithUsage(db, editor, artist.id, used.id)).content).toEqual([{ type: "video-gallery", id: gallery.id, title: "Live at the Ulster Hall" }]);
     }

@@ -55,7 +55,7 @@ describe("Saved themes", () => {
       setLogSink(null);
     }
     // Listed from any Site in the Workspace, with who saved it.
-    const listed = await savedThemesFor(db, designer, second.id);
+    const listed = (await savedThemesFor(db, designer, second.id)).items;
     expect(listed).toMatchObject([{ name: "Green stage", savedBy: "Dee Signer", canChange: true }]);
     expect(logs.join("\n")).toContain("saved_theme.saved");
   });
@@ -68,7 +68,7 @@ describe("Saved themes", () => {
     await expect(saveThemeToWorkspace(db, designer, main.id, form({ name: "green STAGE" }))).rejects.toMatchObject({ code: "saved-theme-name-taken", field: "name" });
     await saveTheme(db, designer, main.id, tokensForm(green));
     expect(await saveThemeToWorkspace(db, designer, main.id, form({ name: "Green stage", replace: "on" }))).toMatchObject({ replaced: true });
-    expect(await savedThemesFor(db, designer, main.id)).toHaveLength(1);
+    expect((await savedThemesFor(db, designer, main.id)).items).toHaveLength(1);
   });
 
   it("applies to another Site as a copy: a new unpublished Theme version, untouched by later changes to the Saved theme", async () => {
@@ -108,11 +108,11 @@ describe("Saved themes", () => {
     await saveTheme(db, designer, main.id, tokensForm(green));
     const { id } = await saveThemeToWorkspace(db, designer, main.id, form({ name: "Green stage" }));
     await applySavedTheme(db, designer, second.id, id);
-    expect((await savedThemesFor(db, other, main.id))[0].canChange).toBe(false);
+    expect((await savedThemesFor(db, other, main.id)).items[0].canChange).toBe(false);
     await expect(deleteSavedTheme(db, other, main.id, id)).rejects.toMatchObject({ code: "saved-theme-not-yours" });
     await expect(saveThemeToWorkspace(db, other, main.id, form({ name: "Green stage", replace: "on" }))).rejects.toMatchObject({ code: "saved-theme-not-yours" });
     await deleteSavedTheme(db, designer, main.id, id);
-    expect(await savedThemesFor(db, owner, main.id)).toEqual([]);
+    expect((await savedThemesFor(db, owner, main.id)).items).toEqual([]);
     expect((await loadSiteTheme(db, second.id, { preview: true })).tokens).toEqual(green);
 
     const again = await saveThemeToWorkspace(db, designer, main.id, form({ name: "Again" }));

@@ -199,8 +199,8 @@ describe("listing Fans", () => {
 
     const listed = await listFans(db, owner, artist.id);
     expect(listed.artist.name).toBe("The Undertones");
-    expect(listed.fans.map((f) => f.email)).toEqual(["second@example.com", "first@example.com"]);
-    expect((await listFans(db, editor, artist.id)).fans).toHaveLength(2);
+    expect(listed.fans.items.map((f) => f.email)).toEqual(["second@example.com", "first@example.com"]);
+    expect((await listFans(db, editor, artist.id)).fans.items).toHaveLength(2);
     await expect(listFans(db, designer, artist.id)).rejects.toMatchObject({ code: "not-permitted" });
   });
 });

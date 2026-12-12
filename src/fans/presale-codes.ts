@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
+import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import type { Db } from "../db/client";
 import { artists, presaleCodes } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
@@ -24,9 +25,12 @@ export async function presaleCodesArtist(db: Db, actor: Actor, artistId: string)
 }
 
 /** The Artist's presale codes, newest first, for the admin. */
-export async function listPresaleCodes(db: Db, actor: Actor, artistId: string) {
+export async function listPresaleCodes(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
   await requireOnArtist(db, actor, artistId, "manage-presale-codes");
-  return db.select().from(presaleCodes).where(eq(presaleCodes.artistId, artistId)).orderBy(desc(presaleCodes.createdAt)).limit(500);
+  const where = eq(presaleCodes.artistId, artistId);
+  return fetchPage(page, () => countRows(db, presaleCodes, where), (limit, offset) =>
+    limited(db.select().from(presaleCodes).where(where).orderBy(desc(presaleCodes.createdAt), desc(presaleCodes.id)).$dynamic(), limit, offset),
+  );
 }
 
 /**

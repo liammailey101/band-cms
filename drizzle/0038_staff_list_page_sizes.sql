@@ -1,0 +1,1 @@
+ALTER TABLE "staff" ADD COLUMN "list_page_sizes" jsonb DEFAULT '{}'::jsonb NOT NULL;

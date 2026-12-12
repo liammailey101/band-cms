@@ -1,4 +1,5 @@
 import { asc, eq, sql } from "drizzle-orm";
+import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
 import { songs, type SongDraft } from "../db/schema";
@@ -39,16 +40,23 @@ const engine = draftEngine<SongRow, SongDraft>({
 });
 
 /** The Artist's Songs for the admin list, by title. */
-export async function listSongs(db: Db, actor: Actor, artistId: string) {
+export async function listSongs(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
   await requireOnArtist(db, actor, artistId, "edit-content");
   const shownTitle = sql<string>`coalesce(${songs.draft}->>'title', ${songs.title})`;
-  const rows = await db
-    .select({ id: songs.id, title: shownTitle, writers: sql<string>`coalesce(${songs.draft}->>'writers', ${songs.writers})`, publishedAt: songs.publishedAt, draft: songs.draft })
-    .from(songs)
-    .where(eq(songs.artistId, artistId))
-    .orderBy(asc(sql`lower(${shownTitle})`), asc(songs.id))
-    .limit(2000);
-  return rows.map((row) => ({ id: row.id, title: row.title, writers: row.writers, editStatus: songEditStatus(row) }));
+  const where = eq(songs.artistId, artistId);
+  return fetchPage(page, () => countRows(db, songs, where), async (limit, offset) => {
+    const rows = await limited(
+      db
+        .select({ id: songs.id, title: shownTitle, writers: sql<string>`coalesce(${songs.draft}->>'writers', ${songs.writers})`, publishedAt: songs.publishedAt, draft: songs.draft })
+        .from(songs)
+        .where(where)
+        .orderBy(asc(sql`lower(${shownTitle})`), asc(songs.id))
+        .$dynamic(),
+      limit,
+      offset,
+    );
+    return rows.map((row) => ({ id: row.id, title: row.title, writers: row.writers, editStatus: songEditStatus(row) }));
+  });
 }
 
 export const songEditStatus: (row: Pick<SongRow, "publishedAt" | "draft">) => EditStatus = editStatusOf;

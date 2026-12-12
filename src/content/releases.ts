@@ -1,4 +1,5 @@
 import { desc, eq, sql } from "drizzle-orm";
+import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
 import {
@@ -74,18 +75,25 @@ const engine = draftEngine<ReleaseRow, ReleaseDraft>({
 });
 
 /** The Artist's Releases for the admin list, newest release date first. */
-export async function listReleases(db: Db, actor: Actor, artistId: string) {
+export async function listReleases(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
   await requireOnArtist(db, actor, artistId, "edit-content");
   const shownDate = sql`coalesce((${releases.draft}->>'releaseDate')::date, ${releases.releaseDate})`;
-  const rows = await db
-    .select()
-    .from(releases)
-    .where(eq(releases.artistId, artistId))
-    .orderBy(desc(shownDate), desc(releases.id))
-    .limit(1000);
-  return rows.map((row) => {
-    const shown = row.draft ?? row;
-    return { id: row.id, title: shown.title, type: shown.type, releaseDate: shown.releaseDate, editStatus: releaseEditStatus(row) };
+  const where = eq(releases.artistId, artistId);
+  return fetchPage(page, () => countRows(db, releases, where), async (limit, offset) => {
+    const rows = await limited(
+      db
+        .select()
+        .from(releases)
+        .where(where)
+        .orderBy(desc(shownDate), desc(releases.id))
+        .$dynamic(),
+      limit,
+      offset,
+    );
+    return rows.map((row) => {
+      const shown = row.draft ?? row;
+      return { id: row.id, title: shown.title, type: shown.type, releaseDate: shown.releaseDate, editStatus: releaseEditStatus(row) };
+    });
   });
 }
 

@@ -95,7 +95,7 @@ describe("Releases", () => {
 
     await publishRelease(db, editor, artist.id, release.id);
     expect((await liveRelease(db, artist.id, "the-undertones"))?.tracks.map((t) => t.title)).toEqual(["Family Entertainment", "Teenage Kicks"]);
-    expect((await listReleases(db, editor, artist.id))[0]).toMatchObject({ title: "The Undertones", editStatus: "published" });
+    expect((await listReleases(db, editor, artist.id)).items[0]).toMatchObject({ title: "The Undertones", editStatus: "published" });
   });
 
   it("keep the tracklist in the order posted, so reordering is saved", async () => {

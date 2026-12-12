@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import { and, asc, desc, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { artists, fanStories, fanStoryPhotos, gigs, sites, type FanStoryStatus } from "../db/schema";
@@ -135,27 +136,44 @@ export async function submitFanStory(
 export type QueuedFanStory = { id: string; artistId: string; artistName: string; title: string; authorName: string; submittedAt: Date };
 
 /** Every Fan story waiting for this Staff member's Approval, oldest first, across the Artists they may approve for. */
-export async function fanStoryQueue(db: Db, actor: Actor): Promise<QueuedFanStory[]> {
+export async function fanStoryQueue(db: Db, actor: Actor, page?: PageRequest): Promise<Paged<QueuedFanStory>> {
   const approvable = (await listVisibleArtists(db, actor)).filter((artist) => roleAllows(artist.access, "approve-content"));
-  if (approvable.length === 0) return [];
-  return db
-    .select({ id: fanStories.id, artistId: fanStories.artistId, artistName: artists.name, title: fanStories.title, authorName: fanStories.authorName, submittedAt: fanStories.createdAt })
-    .from(fanStories)
-    .innerJoin(artists, eq(artists.id, fanStories.artistId))
-    .where(and(eq(fanStories.status, "pending"), inArray(fanStories.artistId, approvable.map((artist) => artist.id))))
-    .orderBy(asc(fanStories.createdAt), asc(fanStories.id));
+  const where = and(
+    eq(fanStories.status, "pending"),
+    approvable.length > 0 ? inArray(fanStories.artistId, approvable.map((artist) => artist.id)) : sql`false`,
+  );
+  return fetchPage(page, () => countRows(db, fanStories, where), (limit, offset) =>
+    limited(
+      db
+        .select({ id: fanStories.id, artistId: fanStories.artistId, artistName: artists.name, title: fanStories.title, authorName: fanStories.authorName, submittedAt: fanStories.createdAt })
+        .from(fanStories)
+        .innerJoin(artists, eq(artists.id, fanStories.artistId))
+        .where(where)
+        .orderBy(asc(fanStories.createdAt), asc(fanStories.id))
+        .$dynamic(),
+      limit,
+      offset,
+    ),
+  );
 }
 
 /** The Artist's Fan stories, newest first, every status, for Staff who approve them. */
-export async function listFanStories(db: Db, actor: Actor, artistId: string) {
+export async function listFanStories(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
   await requireOnArtist(db, actor, artistId, "approve-content");
   const [artist] = await db.select({ id: artists.id, name: artists.name }).from(artists).where(eq(artists.id, artistId));
-  const stories = await db
-    .select({ id: fanStories.id, title: fanStories.title, authorName: fanStories.authorName, status: fanStories.status, createdAt: fanStories.createdAt })
-    .from(fanStories)
-    .where(eq(fanStories.artistId, artistId))
-    .orderBy(desc(fanStories.createdAt))
-    .limit(500);
+  const where = eq(fanStories.artistId, artistId);
+  const stories = await fetchPage(page, () => countRows(db, fanStories, where), (limit, offset) =>
+    limited(
+      db
+        .select({ id: fanStories.id, title: fanStories.title, authorName: fanStories.authorName, status: fanStories.status, createdAt: fanStories.createdAt })
+        .from(fanStories)
+        .where(where)
+        .orderBy(desc(fanStories.createdAt), desc(fanStories.id))
+        .$dynamic(),
+      limit,
+      offset,
+    ),
+  );
   return { artist, stories };
 }
 

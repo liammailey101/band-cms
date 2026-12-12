@@ -111,7 +111,7 @@ describe("Gigs", () => {
     const { editor, artist } = await givenTeam();
     await createGig(db, editor, artist.id, form({ date: "1979-05-01", venue: "Harp Bar" }));
     await createGig(db, editor, artist.id, form({ date: "1980-05-01", venue: "Ulster Hall" }));
-    expect((await listGigs(db, editor, artist.id, { year: "1979" })).gigs.map((g) => g.name)).toEqual(["Harp Bar, Belfast"]);
-    expect((await listGigs(db, editor, artist.id, { venue: "ulster" })).gigs.map((g) => g.date)).toEqual(["1980-05-01"]);
+    expect((await listGigs(db, editor, artist.id, { year: "1979" })).items.map((g) => g.name)).toEqual(["Harp Bar, Belfast"]);
+    expect((await listGigs(db, editor, artist.id, { venue: "ulster" })).items.map((g) => g.date)).toEqual(["1980-05-01"]);
   });
 });

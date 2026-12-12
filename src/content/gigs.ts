@@ -1,4 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
+import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
 import { gigs, gigStatus, type GigDraft, type GigStatus } from "../db/schema";
@@ -39,10 +40,9 @@ export type GigDraftInput = {
   galleryUrl: string;
 };
 
-const ADMIN_PAGE_SIZE = 100;
 
 /** The Artist's Gigs for the admin list, newest date first, 100 to a page, optionally one year or a venue. */
-export async function listGigs(db: Db, actor: Actor, artistId: string, filter: { year?: string; venue?: string; page?: number } = {}) {
+export async function listGigs(db: Db, actor: Actor, artistId: string, filter: { year?: string; venue?: string; page?: PageRequest } = {}) {
   await requireOnArtist(db, actor, artistId, "edit-content");
   // Staff see a Gig as its Draft says, so they search and sort it that way too.
   const shownDate = sql`coalesce((${gigs.draft}->>'date')::date, ${gigs.date})`;
@@ -52,25 +52,13 @@ export async function listGigs(db: Db, actor: Actor, artistId: string, filter: {
     filter.year && /^\d{4}$/.test(filter.year) ? sql`extract(year from ${shownDate}) = ${Number(filter.year)}` : undefined,
     filter.venue?.trim() ? sql`${shownVenue} ilike ${containing(filter.venue.trim())}` : undefined,
   );
-  const [{ total }] = await db.select({ total: sql<number>`count(*)::int` }).from(gigs).where(where);
-  const pageCount = Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE));
-  const page = Math.min(Math.max(1, filter.page ?? 1), pageCount);
-  const rows = await db
-    .select()
-    .from(gigs)
-    .where(where)
-    .orderBy(desc(shownDate), desc(gigs.id))
-    .limit(ADMIN_PAGE_SIZE)
-    .offset((page - 1) * ADMIN_PAGE_SIZE);
-  return {
-    gigs: rows.map((row) => {
+  return fetchPage(filter.page, () => countRows(db, gigs, where), async (limit, offset) => {
+    const rows = await limited(db.select().from(gigs).where(where).orderBy(desc(shownDate), desc(gigs.id)).$dynamic(), limit, offset);
+    return rows.map((row) => {
       const shown = row.draft ?? row;
       return { id: row.id, date: shown.date, name: gigName(shown), status: shown.status, editStatus: gigEditStatus(row) };
-    }),
-    total,
-    page,
-    pageCount,
-  };
+    });
+  });
 }
 
 export const gigEditStatus: (row: Pick<GigRow, "publishedAt" | "draft">) => GigEditStatus = editStatusOf;

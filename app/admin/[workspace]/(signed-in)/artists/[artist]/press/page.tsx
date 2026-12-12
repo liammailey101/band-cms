@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Notice } from "@/admin/components/notice";
+import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
+import { pageRequestFor } from "@/admin/list-page-sizes";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
@@ -13,7 +15,7 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ deleted?: string }>;
+  searchParams: Promise<{ deleted?: string; page?: string }>;
 };
 
 export const metadata: Metadata = { title: "Press quotes" };
@@ -25,7 +27,7 @@ export default async function PressQuotesScreen({ params, searchParams }: Props)
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const artist = await editableArtistProfile(db, staff, artistId).catch(notFoundOnRefusal);
-  const quotes = await listPressQuotes(db, staff, artist.id);
+  const quotes = await listPressQuotes(db, staff, artist.id, await pageRequestFor(db, staff.id, "press", query));
   const base = adminPath(slug, `/artists/${artist.id}/press`);
 
   return (
@@ -37,31 +39,34 @@ export default async function PressQuotesScreen({ params, searchParams }: Props)
       <Button asChild className="mb-6">
         <Link href={`${base}/new`}>Add a press quote</Link>
       </Button>
-      {quotes.length === 0 ? (
+      {quotes.total === 0 ? (
         <p className="text-sm text-muted-foreground">No press quotes yet.</p>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">Date</TableHead>
-              <TableHead scope="col">Outlet</TableHead>
-              <TableHead scope="col">Quote</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {quotes.map((quote) => (
-              <TableRow key={quote.id}>
-                <TableCell className="whitespace-nowrap">{quote.date ? formatSiteDay(quote.date, "short") : "No date"}</TableCell>
-                <TableCell className="font-medium">
-                  <Link href={`${base}/${quote.id}`} className="underline underline-offset-4">
-                    {quote.outlet}
-                  </Link>
-                </TableCell>
-                <TableCell className="max-w-md truncate">{quote.quote}</TableCell>
+        <>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Date</TableHead>
+                <TableHead scope="col">Outlet</TableHead>
+                <TableHead scope="col">Quote</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {quotes.items.map((quote) => (
+                <TableRow key={quote.id}>
+                  <TableCell className="whitespace-nowrap">{quote.date ? formatSiteDay(quote.date, "short") : "No date"}</TableCell>
+                  <TableCell className="font-medium">
+                    <Link href={`${base}/${quote.id}`} className="underline underline-offset-4">
+                      {quote.outlet}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="max-w-md truncate">{quote.quote}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <ListPager workspace={slug} path={`/artists/${artist.id}/press`} list="press" paged={quotes} noun={["press quote", "press quotes"]} />
+        </>
       )}
     </>
   );

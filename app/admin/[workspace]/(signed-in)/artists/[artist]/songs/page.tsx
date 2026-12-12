@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { Notice } from "@/admin/components/notice";
+import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
+import { pageRequestFor } from "@/admin/list-page-sizes";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
@@ -12,7 +14,7 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ deleted?: string }>;
+  searchParams: Promise<{ deleted?: string; page?: string }>;
 };
 
 export const metadata: Metadata = { title: "Songs" };
@@ -24,7 +26,7 @@ export default async function SongsScreen({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const artist = await songsArtist(db, staff, artistId).catch(notFoundOnRefusal);
-  const found = await listSongs(db, staff, artist.id);
+  const found = await listSongs(db, staff, artist.id, await pageRequestFor(db, staff.id, "songs", query));
   const base = adminPath(slug, `/artists/${artist.id}/songs`);
 
   return (
@@ -36,33 +38,36 @@ export default async function SongsScreen({ params, searchParams }: Props) {
       <Button asChild className="mb-6">
         <Link href={`${base}/new`}>Add a Song</Link>
       </Button>
-      {found.length === 0 ? (
+      {found.total === 0 ? (
         <p className="text-sm text-muted-foreground">No Songs yet.</p>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">Title</TableHead>
-              <TableHead scope="col">Written by</TableHead>
-              <TableHead scope="col">Publishing</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {found.map((song) => (
-              <TableRow key={song.id}>
-                <TableCell className="font-medium">
-                  <Link href={`${base}/${song.id}`} className="underline underline-offset-4">
-                    {song.title}
-                  </Link>
-                </TableCell>
-                <TableCell>{song.writers}</TableCell>
-                <TableCell>
-                  <ContentStatusBadge status={song.editStatus} />
-                </TableCell>
+        <>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Title</TableHead>
+                <TableHead scope="col">Written by</TableHead>
+                <TableHead scope="col">Publishing</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {found.items.map((song) => (
+                <TableRow key={song.id}>
+                  <TableCell className="font-medium">
+                    <Link href={`${base}/${song.id}`} className="underline underline-offset-4">
+                      {song.title}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{song.writers}</TableCell>
+                  <TableCell>
+                    <ContentStatusBadge status={song.editStatus} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <ListPager workspace={slug} path={`/artists/${artist.id}/songs`} list="songs" paged={found} noun={["Song", "Songs"]} />
+        </>
       )}
     </>
   );

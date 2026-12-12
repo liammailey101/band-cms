@@ -22,7 +22,7 @@ describe("starting a Site from a Base template", () => {
   it("gives a blank Site only its home Page and the default Theme", async () => {
     const { workspace, owner, artist } = await given();
     const site = await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones", template: "blank" });
-    expect((await listSitePages(db, owner, site.id)).map((p) => p.path)).toEqual(["/"]);
+    expect((await listSitePages(db, owner, site.id)).items.map((p) => p.path)).toEqual(["/"]);
     expect(await loadSiteTheme(db, site.id)).toEqual({ tokens: DEFAULT_TOKENS, customCss: "" });
   });
 
@@ -31,7 +31,7 @@ describe("starting a Site from a Base template", () => {
     const template = findBaseTemplate("photo-hero")!;
     const site = await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones", template: "photo-hero" }, { createdBy: owner.id });
 
-    const listed = await listSitePages(db, owner, site.id);
+    const listed = (await listSitePages(db, owner, site.id)).items;
     expect(listed.filter((p) => !p.detailOf && !p.isFrame).map((p) => p.path).sort()).toEqual(template.pages.map((p) => p.path).sort());
     expect(listed.filter((p) => p.detailOf).map((p) => p.detailOf).sort()).toEqual(Object.keys(template.detailLayouts).sort());
     expect(listed.filter((p) => p.isFrame)).toHaveLength(1);
@@ -69,7 +69,7 @@ describe("starting a Site from a Base template", () => {
     const second = await createSite(db, workspace.id, artist.id, { name: "Two", subdomain: "two", template: "photo-hero" });
     const [news] = await db.select({ id: pages.id }).from(pages).where(and(eq(pages.siteId, first.id), eq(pages.path, "/news")));
     await updatePageSettings(db, owner, news.id, { title: "Latest", slug: "latest", seoTitle: "", seoDescription: "" });
-    expect((await listSitePages(db, owner, second.id)).find((p) => p.path === "/news")?.title).toBe("News");
+    expect((await listSitePages(db, owner, second.id)).items.find((p) => p.path === "/news")?.title).toBe("News");
     expect(findBaseTemplate("photo-hero")!.pages.find((p) => p.path === "/news")?.title).toBe("News");
     // Component ids are new for every Site.
     const ids = async (siteId: string) =>

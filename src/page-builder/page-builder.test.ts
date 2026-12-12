@@ -61,7 +61,7 @@ describe("creating Pages", () => {
     const page = await createPage(db, designer, site.id, { title: "Tour dates", slug: "Tour" });
 
     expect(await loadPublishedPage(db, site.id, "/tour")).toBeNull();
-    const pages = await listSitePages(db, designer, site.id);
+    const pages = (await listSitePages(db, designer, site.id)).items;
     expect(pages.map((p) => [p.path, p.title, p.status])).toEqual([
       ["/", "Main", "published"],
       ["/tour", "Tour dates", "unpublished"],
@@ -74,7 +74,7 @@ describe("creating Pages", () => {
 
     await createPage(db, designer, site.id, { title: "Archive", slug: "/news/archive/" });
 
-    expect((await listSitePages(db, designer, site.id)).map((p) => p.path)).toContain("/news/archive");
+    expect((await listSitePages(db, designer, site.id)).items.map((p) => p.path)).toContain("/news/archive");
   });
 
   it.each(["", "a b", "tour!", "-tour", "tour--", "news//archive", "x".repeat(201)])("refuses the slug %j", async (slug) => {
@@ -280,7 +280,7 @@ describe("building a Page from Components", () => {
 describe("Drafts, preview and publishing", () => {
   it("keeps changes to a live Page in a Draft until it is published", async () => {
     const { designer, site } = await givenSiteWithTeam();
-    const [home] = await listSitePages(db, designer, site.id);
+    const [home] = (await listSitePages(db, designer, site.id)).items;
     await addComponent(db, designer, home.id, "rich-text");
     await updatePageSettings(db, designer, home.id, {
       title: "Welcome",
@@ -290,7 +290,7 @@ describe("Drafts, preview and publishing", () => {
     });
 
     expect(await loadPublishedPage(db, site.id, "/")).toMatchObject({ title: "Main", components: [] });
-    expect((await listSitePages(db, designer, site.id))[0].status).toBe("changed");
+    expect((await listSitePages(db, designer, site.id)).items[0].status).toBe("changed");
     expect(await loadPreviewPage(db, designer, home.id)).toMatchObject({
       title: "Welcome",
       seoTitle: "The Undertones: official site",
@@ -307,7 +307,7 @@ describe("Drafts, preview and publishing", () => {
     });
     const after = await editablePage(db, designer, home.id);
     expect(after.hasDraft).toBe(false);
-    expect((await listSitePages(db, designer, site.id))[0].status).toBe("published");
+    expect((await listSitePages(db, designer, site.id)).items[0].status).toBe("published");
   });
 
   it("keeps a Page out of search engines when its Designer asks, from when it is published", async () => {
@@ -329,7 +329,7 @@ describe("Drafts, preview and publishing", () => {
 
   it("keeps the home Page at /", async () => {
     const { designer, site } = await givenSiteWithTeam();
-    const [home] = await listSitePages(db, designer, site.id);
+    const [home] = (await listSitePages(db, designer, site.id)).items;
 
     await expect(
       updatePageSettings(db, designer, home.id, { title: "Home", slug: "home", seoTitle: "", seoDescription: "" }),
@@ -357,7 +357,7 @@ describe("Drafts, preview and publishing", () => {
     await discardDraft(db, designer, page.id);
 
     expect((await editablePage(db, designer, page.id)).draft.components).toEqual([]);
-    expect((await listSitePages(db, designer, site.id)).find((p) => p.id === page.id)?.status).toBe("published");
+    expect((await listSitePages(db, designer, site.id)).items.find((p) => p.id === page.id)?.status).toBe("published");
   });
 
   it("frees the old address when a never-published Page is given a new one", async () => {

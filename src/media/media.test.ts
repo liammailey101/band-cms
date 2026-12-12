@@ -61,7 +61,7 @@ describe("uploading media", () => {
     const meta = await sharp(variant!.bytes).metadata();
     expect(meta).toMatchObject({ width: 640, height: 320, format: "webp" });
     expect(meta.exif).toBeUndefined();
-    const small = (await listMedia(db, designer, artist.id)).find((m) => m.title === "small")!;
+    const small = (await listMedia(db, designer, artist.id)).items.find((m) => m.title === "small")!;
     expect(small.variants).toEqual([300]);
   });
 
@@ -92,9 +92,9 @@ describe("the media library", () => {
     await uploadMedia(db, editor, artist.id, await photo("Derry 1978.jpg", 100, 100), { storage });
     await uploadMedia(db, editor, artist.id, await photo("Teenage Kicks sleeve.jpg", 100, 100), { storage });
 
-    expect((await listMedia(db, editor, artist.id)).map((m) => m.title)).toEqual(["Teenage Kicks sleeve", "Derry 1978"]);
-    expect((await listMedia(db, editor, artist.id, { query: "kicks" })).map((m) => m.title)).toEqual(["Teenage Kicks sleeve"]);
-    expect((await listMedia(db, editor, artist.id, { query: "%" })).length).toBe(0);
+    expect((await listMedia(db, editor, artist.id)).items.map((m) => m.title)).toEqual(["Teenage Kicks sleeve", "Derry 1978"]);
+    expect((await listMedia(db, editor, artist.id, { query: "kicks" })).items.map((m) => m.title)).toEqual(["Teenage Kicks sleeve"]);
+    expect((await listMedia(db, editor, artist.id, { query: "%" })).items.length).toBe(0);
     await expect(listMedia(db, editor, otherArtist.id)).rejects.toMatchObject({ code: "artist-not-found" });
   });
 
@@ -103,7 +103,7 @@ describe("the media library", () => {
     const item = await uploadMedia(db, editor, artist.id, await photo("crowd.jpg", 100, 100), { storage });
 
     await updateMedia(db, editor, artist.id, item.id, { title: "Crowd", altText: "A packed crowd singing along", decorative: false });
-    expect((await listMedia(db, editor, artist.id))[0]).toMatchObject({ title: "Crowd", altText: "A packed crowd singing along" });
+    expect((await listMedia(db, editor, artist.id)).items[0]).toMatchObject({ title: "Crowd", altText: "A packed crowd singing along" });
 
     await expect(updateMedia(db, editor, artist.id, item.id, { title: "", altText: "", decorative: false })).rejects.toMatchObject({
       code: "name-missing",
@@ -114,10 +114,10 @@ describe("the media library", () => {
     const { editor, artist } = await givenTeam();
     const item = await uploadMedia(db, editor, artist.id, await photo("band.jpg", 100, 100), { storage });
     await updateMedia(db, editor, artist.id, item.id, { title: "Band 2024", altText: "The band on a wall", decorative: false, caption: "  The Undertones, 2024 ", credit: "Photo: Sam Lee" });
-    expect((await listMedia(db, editor, artist.id))[0]).toMatchObject({ caption: "The Undertones, 2024", credit: "Photo: Sam Lee" });
+    expect((await listMedia(db, editor, artist.id)).items[0]).toMatchObject({ caption: "The Undertones, 2024", credit: "Photo: Sam Lee" });
     // Left out, they stay as they were.
     await updateMedia(db, editor, artist.id, item.id, { title: "Band", altText: "The band on a wall", decorative: false });
-    expect((await listMedia(db, editor, artist.id))[0]).toMatchObject({ caption: "The Undertones, 2024", credit: "Photo: Sam Lee" });
+    expect((await listMedia(db, editor, artist.id)).items[0]).toMatchObject({ caption: "The Undertones, 2024", credit: "Photo: Sam Lee" });
     await expect(
       updateMedia(db, editor, artist.id, item.id, { title: "Band", altText: "x", decorative: false, credit: "x".repeat(201) }),
     ).rejects.toMatchObject({ code: "credit-too-long", field: "credit" });
@@ -130,7 +130,7 @@ describe("the media library", () => {
     expect((await mediaWithUsage(db, editor, artist.id, item.id)).usage).toEqual([]);
     await deleteMedia(db, editor, artist.id, item.id, { storage });
 
-    expect(await listMedia(db, editor, artist.id)).toEqual([]);
+    expect((await listMedia(db, editor, artist.id)).items).toEqual([]);
     expect(await readMediaFile(db, artist.id, item.id, "w100.webp", { storage })).toBeNull();
   });
 

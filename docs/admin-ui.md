@@ -33,3 +33,9 @@ Two panes (issue #60): the Component list, and a ~340px settings panel (sticky f
 - Each Component is a card: drag handle, 36px icon tile (`component-cards.ts`), its numbered name (a link that chooses it), a one-line summary and a More actions menu (Move up, Move down, Remove). Layout Components list their slots' cards below, indented.
 - The chosen Component (`?component=<id>`) has a 1px `--primary` border and a 3px `--primary` ring at 14%. The panel's tabs are links: Component, and Page settings (`?tab=page`). Saving says "Saved to Draft just now".
 - Dragging a handle posts the card's new place to its move action (`sortable-components.tsx`); Move up and Move down stay in More actions for keyboard users (WCAG 2.1.1, 2.5.7).
+
+## Lists
+
+Every admin list pages in the database (`fetchPage` and `limited` in `src/db/paging.ts`: a count, then only that page's rows) and ends with the shared `ListPager` (`src/admin/components/list-pager.tsx`): "Showing 26–50 of 312 gigs", page links with `aria-current="page"`, and a Rows per page form. A page number past the end shows the last page.
+
+Rows per page is remembered per list, per Staff member, on their account (`staff.list_page_sizes`, `src/admin/list-page-sizes.ts`): tables offer 10/25/50/100 (25 to start), picture grids 24/48/96 (48). A new list adds its name to `ADMIN_LISTS` and reads its page with `pageRequestFor`. Two lists on one screen give the second its own `pageParam`. Ordered lists edited by dragging (the Line-up, gallery order screens) stay on one page.

@@ -142,7 +142,7 @@ describe("the Site frame", () => {
     const editable = await editablePage(db, owner, frame.id);
     expect(editable.isFrame).toBe(true);
     expect(editable.draft.components.map((c) => c.type)).toEqual(["header", "page-content", "footer"]);
-    expect((await listSitePages(db, owner, site.id)).filter((p) => p.isFrame).map((p) => p.id)).toEqual([frame.id]);
+    expect((await listSitePages(db, owner, site.id)).items.filter((p) => p.isFrame).map((p) => p.id)).toEqual([frame.id]);
     expect(await loadPublishedFrame(db, site.id)).toBeNull();
 
     await publishPage(db, owner, frame.id);

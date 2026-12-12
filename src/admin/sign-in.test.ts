@@ -217,7 +217,7 @@ describe("Workspace isolation", () => {
       }))!.sessionToken,
     });
 
-    const seen = await listArtistsWithSites(db, signedInToB!.workspace.id);
+    const seen = (await listArtistsWithSites(db, signedInToB!.workspace.id)).items;
     expect(seen.map((x) => x.name)).toEqual(["Someone Else"]);
   });
 

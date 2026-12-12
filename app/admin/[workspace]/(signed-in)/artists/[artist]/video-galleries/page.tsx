@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { Notice } from "@/admin/components/notice";
+import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { SetGalleryOrderLink } from "@/admin/gallery-order-screen";
+import { pageRequestFor } from "@/admin/list-page-sizes";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
@@ -14,7 +16,7 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ deleted?: string }>;
+  searchParams: Promise<{ deleted?: string; page?: string }>;
 };
 
 export const metadata: Metadata = { title: "Video galleries" };
@@ -26,7 +28,7 @@ export default async function VideoGalleriesScreen({ params, searchParams }: Pro
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const artist = await videoGalleriesArtist(db, staff, artistId).catch(notFoundOnRefusal);
-  const found = await listVideoGalleries(db, staff, artist.id);
+  const found = await listVideoGalleries(db, staff, artist.id, await pageRequestFor(db, staff.id, "video-galleries", query));
   const base = adminPath(slug, `/artists/${artist.id}/video-galleries`);
 
   return (
@@ -39,37 +41,40 @@ export default async function VideoGalleriesScreen({ params, searchParams }: Pro
         <Button asChild>
           <Link href={`${base}/new`}>Add a Video gallery</Link>
         </Button>
-        <SetGalleryOrderLink listPath={base} count={found.length} access={artist.access} />
+        <SetGalleryOrderLink listPath={base} count={found.total} access={artist.access} />
       </div>
-      {found.length === 0 ? (
+      {found.total === 0 ? (
         <p className="text-sm text-muted-foreground">No Video galleries yet.</p>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">Date</TableHead>
-              <TableHead scope="col">Title</TableHead>
-              <TableHead scope="col">Videos</TableHead>
-              <TableHead scope="col">Publishing</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {found.map((gallery) => (
-              <TableRow key={gallery.id}>
-                <TableCell className="whitespace-nowrap">{formatSiteDay(gallery.date, "short")}</TableCell>
-                <TableCell className="font-medium">
-                  <Link href={`${base}/${gallery.id}`} className="underline underline-offset-4">
-                    {gallery.title}
-                  </Link>
-                </TableCell>
-                <TableCell>{gallery.videoCount}</TableCell>
-                <TableCell>
-                  <ContentStatusBadge status={gallery.editStatus} />
-                </TableCell>
+        <>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Date</TableHead>
+                <TableHead scope="col">Title</TableHead>
+                <TableHead scope="col">Videos</TableHead>
+                <TableHead scope="col">Publishing</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {found.items.map((gallery) => (
+                <TableRow key={gallery.id}>
+                  <TableCell className="whitespace-nowrap">{formatSiteDay(gallery.date, "short")}</TableCell>
+                  <TableCell className="font-medium">
+                    <Link href={`${base}/${gallery.id}`} className="underline underline-offset-4">
+                      {gallery.title}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{gallery.videoCount}</TableCell>
+                  <TableCell>
+                    <ContentStatusBadge status={gallery.editStatus} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <ListPager workspace={slug} path={`/artists/${artist.id}/video-galleries`} list="video-galleries" paged={found} noun={["video gallery", "video galleries"]} />
+        </>
       )}
     </>
   );

@@ -1,5 +1,5 @@
 import type { Db } from "../db/client";
-import { loadArtistMedia, listMedia, mediaThumbnail, needsAltText } from "../media/media";
+import { loadArtistMedia, listMedia, mediaThumbnail, PICKER_PAGE, needsAltText } from "../media/media";
 import type { Actor } from "./permissions";
 import { adminPath } from "./paths";
 
@@ -9,7 +9,7 @@ import { adminPath } from "./paths";
  * is older than the list goes back.
  */
 export async function mediaPickerOptions(db: Db, actor: Actor, workspaceSlug: string, artistId: string, chosenIds: string[]) {
-  const newest = await listMedia(db, actor, artistId);
+  const { items: newest } = await listMedia(db, actor, artistId, {}, PICKER_PAGE);
   const chosen = await loadArtistMedia(db, artistId, chosenIds);
   const library = [...newest, ...[...chosen.values()].filter((item) => !newest.some((m) => m.id === item.id))];
   const libraryPath = adminPath(workspaceSlug, `/artists/${artistId}/media`);
@@ -29,7 +29,7 @@ export async function mediaPickerOptions(db: Db, actor: Actor, workspaceSlug: st
  */
 export async function imageChecklistOptions(db: Db, actor: Actor, workspaceSlug: string, artistId: string, chosenIds: string[]) {
   const libraryPath = adminPath(workspaceSlug, `/artists/${artistId}/media`);
-  const newest = await listMedia(db, actor, artistId, { kind: "image" });
+  const { items: newest } = await listMedia(db, actor, artistId, { kind: "image" }, PICKER_PAGE);
   const chosen = [...(await loadArtistMedia(db, artistId, chosenIds)).values()].filter((item) => item.kind === "image" && !newest.some((m) => m.id === item.id));
   return [...newest, ...chosen].map((item) => ({ id: item.id, title: item.title, thumbnail: mediaThumbnail(libraryPath, item), needsAltText: needsAltText(item) }));
 }

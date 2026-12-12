@@ -427,7 +427,7 @@ describe("news on Sites", () => {
     const token = await createPreviewLink(db, owner, club.id, { now: day(1) });
     expect((await visit(main, `/_preview/${token}`)).html).toContain("<h1>Club night</h1>");
     await publishPost(owner, artist.id, "Newest review", now, "live review");
-    const mainLayout = (await listSitePages(db, owner, main.id)).find((p) => p.detailOf === "news" && !p.detailTag)!;
+    const mainLayout = (await listSitePages(db, owner, main.id)).items.find((p) => p.detailOf === "news" && !p.detailTag)!;
     expect((await visit(main, `/_preview/${await createPreviewLink(db, owner, mainLayout.id, { now: day(1) })}`)).html).toContain("<h1>Album out now</h1>");
   });
 

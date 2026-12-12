@@ -25,7 +25,7 @@ export default async function StaffMemberPage({ params, searchParams }: Props) {
   const { workspace } = await requireOwner(slug);
   const [person, artists] = await Promise.all([
     findStaffMember(getDb(), workspace.id, staffId),
-    listArtistsWithSites(getDb(), workspace.id),
+    listArtistsWithSites(getDb(), workspace.id).then((found) => found.items),
   ]);
   if (!person || person.isOwner) notFound();
   const base = adminPath(slug, `/staff/${person.id}`);
