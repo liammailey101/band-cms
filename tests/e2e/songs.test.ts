@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { get, platformDomain, send } from "./http";
+import { uploadReadyPhoto } from "./media";
 import { adminHost, signInAs } from "./outbox";
 
 /** Editors add Songs; the Artist's Sites list them, show each one's page, and link Release tracks to them. */
@@ -33,7 +34,7 @@ describe("songs", () => {
     expect(published.headers.location).toBe(`${editor}?published=1`);
 
     const release = (await post(`${artistPath}/releases/create`, { title: "Teenage Kicks EP", type: "ep", releaseDate: "1978-09-01", trackTitle: ["Teenage Kicks"], trackLength: [""], trackLyrics: [""] })).headers.location as string;
-    await post(`${release.split("?")[0]}/publish`, { title: "Teenage Kicks EP", slug: "", type: "ep", releaseDate: "1978-09-01", label: "", artwork: "", trackTitle: ["Teenage Kicks"], trackLength: [""], trackLyrics: [""] });
+    await post(`${release.split("?")[0]}/publish`, { title: "Teenage Kicks EP", slug: "", type: "ep", releaseDate: "1978-09-01", label: "", artwork: await uploadReadyPhoto(cookie, artistPath), trackTitle: ["Teenage Kicks"], trackLength: [""], trackLyrics: [""] });
 
     const builder = (await post(`${sitePath}/pages`, { title: "Songs", slug: "songs-list" })).headers.location as string;
     await post(`${builder}/components`, { type: "song-list" });

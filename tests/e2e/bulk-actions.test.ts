@@ -25,7 +25,7 @@ const gig = (venue: string) => ({
   city: "Belfast",
   country: "UK",
   status: "on-sale",
-  ticketUrl: "",
+  ticketUrl: "https://tickets.example.com",
   supportActs: "",
   setList: "",
   galleryUrl: "",

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { get, platformDomain, send } from "./http";
+import { uploadReadyPhoto } from "./media";
 import { adminHost, signInAs } from "./outbox";
 
 /** Editors write News posts; every Site of the Artist lists them, pages them, and shows each through its news Detail layout. */
@@ -15,14 +16,17 @@ function post(path: string, form: Record<string, string> = {}) {
   return send(adminHost, path, { method: "POST", form, cookie });
 }
 
+let cover = "";
+
 async function writePost(title: string, extra: Record<string, string> = {}) {
+  cover ||= await uploadReadyPhoto(cookie, artistPath);
   const editor = (await post(`${newsPath}/create`, { title })).headers.location as string;
   const published = await post(`${editor}/publish`, {
     title,
     slug: "",
     summary: `All about ${title}`,
     body: `## ${title}\n\nMore to come.`,
-    coverImage: "",
+    coverImage: cover,
     tags: "tour",
     goLiveAt: "",
     ...extra,

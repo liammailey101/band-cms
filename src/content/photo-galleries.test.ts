@@ -4,7 +4,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
-import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { givenArtist, givenStaff, givenWorkspace, givenPublishable } from "../../tests/fixtures";
 import { setStaffRoles } from "../admin/staff";
 import { mediaWithUsage, updateMedia, uploadMedia } from "../media/media";
 import { diskStorage } from "../media/storage";
@@ -32,7 +32,7 @@ async function givenTeam() {
   const storage = diskStorage(await mkdtemp(path.join(tmpdir(), "bandcms-galleries-")));
   const bytes = await sharp({ create: { width: 40, height: 30, channels: 3, background: "#448822" } }).png().toBuffer();
   const upload = async (artistId: string, name: string, altText = "A photo") => {
-    const item = await uploadMedia(db, editor, artistId, new File([new Uint8Array(bytes)], `${name}.png`, { type: "image/png" }), { storage });
+    const item = await uploadMedia(db, editor, artistId, new File([new Uint8Array(bytes)], `${name}.png`, { type: "image/png" }), { storage, tags: { names: ["live"], createSimilar: true } });
     if (altText) await updateMedia(db, editor, artistId, item.id, { title: name, altText, decorative: false });
     return item;
   };
@@ -79,6 +79,7 @@ describe("Photo galleries", () => {
     ]);
     expect(await liveGallery(db, artist.id, { slug: "belfast-1979" })).toBeNull();
 
+    await givenPublishable(db, "photo-gallery", artist.id, gallery.id);
     await publishPhotoGallery(db, editor, artist.id, gallery.id);
     expect((await liveGallery(db, artist.id, { slug: "belfast-1979" }))?.photos.map((p) => p.media)).toEqual([two.id, one.id, three.id]);
     expect((await listPhotoGalleries(db, editor, artist.id)).items[0]).toMatchObject({ photoCount: 3, editStatus: "published" });
@@ -90,9 +91,11 @@ describe("Photo galleries", () => {
     const [one, two] = [await upload(artist.id, "one"), await upload(artist.id, "two")];
     const older = await createPhotoGallery(db, editor, artist.id, { title: "Older", date: "1978-01-01" });
     await savePhotoGalleryDraft(db, editor, artist.id, older.id, form({ title: "Older", date: "1978-01-01", add: [one.id, two.id] }));
+    await givenPublishable(db, "photo-gallery", artist.id, older.id);
     await publishPhotoGallery(db, editor, artist.id, older.id);
     const newer = await createPhotoGallery(db, editor, artist.id, { title: "Newer", date: "1980-01-01" });
     await savePhotoGalleryDraft(db, editor, artist.id, newer.id, form({ title: "Newer", date: "1980-01-01", cover: two.id, add: [one.id] }));
+    await givenPublishable(db, "photo-gallery", artist.id, newer.id);
     await publishPhotoGallery(db, editor, artist.id, newer.id);
     await createPhotoGallery(db, editor, artist.id, { title: "Unpublished", date: "1990-01-01" });
 
@@ -115,6 +118,7 @@ describe("Photo galleries", () => {
     await savePhotoGalleryDraft(db, editor, artist.id, gallery.id, form({ add: [undescribed.id] }));
     await expect(publishPhotoGallery(db, editor, artist.id, gallery.id)).rejects.toMatchObject({ code: "image-needs-alt" });
     await updateMedia(db, editor, artist.id, undescribed.id, { title: "Now described", altText: "The band on stage", decorative: false });
+    await givenPublishable(db, "photo-gallery", artist.id, gallery.id);
     await publishPhotoGallery(db, editor, artist.id, gallery.id);
     await expect(updateMedia(db, editor, artist.id, undescribed.id, { title: "x", altText: "", decorative: false })).rejects.toMatchObject({ code: "alt-text-in-use" });
   });
@@ -133,6 +137,7 @@ describe("Photo galleries", () => {
     const gallery = await createPhotoGallery(db, editor, artist.id, { title: "Belfast", date: "1979-12-10" });
     await savePhotoGalleryDraft(db, editor, artist.id, gallery.id, form({ description: "  Taken at the Ulster Hall.\nBy a fan.  " }));
     expect((await editablePhotoGallery(db, editor, artist.id, gallery.id)).draft.description).toBe("Taken at the Ulster Hall.\nBy a fan.");
+    await givenPublishable(db, "photo-gallery", artist.id, gallery.id);
     await publishPhotoGallery(db, editor, artist.id, gallery.id);
     expect((await liveGallery(db, artist.id, { id: gallery.id }))?.description).toBe("Taken at the Ulster Hall.\nBy a fan.");
 

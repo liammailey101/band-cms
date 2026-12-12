@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { get, platformDomain, send } from "./http";
+import { uploadReadyPhoto } from "./media";
 import { adminHost, signInAs } from "./outbox";
 
 /** Editors add Releases; the Artist's Sites show a discography, the latest release and each Release through its Detail layout. */
@@ -59,7 +60,7 @@ describe("releases", () => {
     const created = await post(`${artistPath}/releases/create`, release({}));
     const editor = (created.headers.location as string).split("?")[0];
     // Reordered, as dragging or Move up leaves the rows.
-    const reordered = release({ trackTitle: ["Teenage Kicks", "Family Entertainment"], trackLength: ["2:27", "2:31"], trackLyrics: ["Are teenage dreams so hard to beat?", ""] });
+    const reordered = release({ artwork: await uploadReadyPhoto(cookie, artistPath), trackTitle: ["Teenage Kicks", "Family Entertainment"], trackLength: ["2:27", "2:31"], trackLyrics: ["Are teenage dreams so hard to beat?", ""] });
     expect((await post(`${editor}/publish`, reordered)).headers.location).toBe(`${editor}?published=1`);
     const screen = (await send(adminHost, editor, { cookie })).body;
     expect(screen.indexOf('value="Teenage Kicks"')).toBeLessThan(screen.indexOf('value="Family Entertainment"'));

@@ -4,7 +4,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
-import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { givenArtist, givenStaff, givenWorkspace, givenPublishable } from "../../tests/fixtures";
 import { setStaffRoles } from "../admin/staff";
 import { mediaWithUsage, updateMedia, uploadMedia } from "../media/media";
 import { diskStorage } from "../media/storage";
@@ -93,6 +93,7 @@ describe("Releases", () => {
     });
     expect(await liveRelease(db, artist.id, "the-undertones")).toBeNull();
 
+    await givenPublishable(db, "release", artist.id, release.id);
     await publishRelease(db, editor, artist.id, release.id);
     expect((await liveRelease(db, artist.id, "the-undertones"))?.tracks.map((t) => t.title)).toEqual(["Family Entertainment", "Teenage Kicks"]);
     expect((await listReleases(db, editor, artist.id)).items[0]).toMatchObject({ title: "The Undertones", editStatus: "published" });
@@ -114,6 +115,7 @@ describe("Releases", () => {
   it("change live only when published, and can be unpublished, discarded and deleted", async () => {
     const { editor, artist } = await givenTeam();
     const release = await createRelease(db, editor, artist.id, form());
+    await givenPublishable(db, "release", artist.id, release.id);
     await publishRelease(db, editor, artist.id, release.id);
 
     await saveReleaseDraft(db, editor, artist.id, release.id, form({ title: "The Undertones (deluxe)", slug: "the-undertones" }));
@@ -162,14 +164,15 @@ describe("Releases", () => {
     const storage = diskStorage(await mkdtemp(path.join(tmpdir(), "bandcms-releases-")));
     const bytes = await sharp({ create: { width: 50, height: 50, channels: 3, background: "#cc2244" } }).png().toBuffer();
     const image = () => new File([new Uint8Array(bytes)], "sleeve.png", { type: "image/png" });
-    const sleeve = await uploadMedia(db, editor, artist.id, image(), { storage });
-    const foreign = await uploadMedia(db, editor, otherArtist.id, image(), { storage });
+    const sleeve = await uploadMedia(db, editor, artist.id, image(), { storage, tags: { names: ["live"], createSimilar: true } });
+    const foreign = await uploadMedia(db, editor, otherArtist.id, image(), { storage, tags: { names: ["live"], createSimilar: true } });
 
     await expect(createRelease(db, editor, artist.id, form({ artwork: foreign.id }))).rejects.toMatchObject({ code: "media-not-found", field: "artwork" });
     const release = await createRelease(db, editor, artist.id, form({ artwork: sleeve.id }));
     await expect(publishRelease(db, editor, artist.id, release.id)).rejects.toMatchObject({ code: "image-needs-alt" });
 
     await updateMedia(db, editor, artist.id, sleeve.id, { title: "Sleeve", altText: "Five lads sitting on a wall", decorative: false });
+    await givenPublishable(db, "release", artist.id, release.id);
     await publishRelease(db, editor, artist.id, release.id);
     expect((await liveRelease(db, artist.id, "the-undertones"))?.artwork).toBe(sleeve.id);
     expect((await mediaWithUsage(db, editor, artist.id, sleeve.id)).content).toEqual([{ type: "release", id: release.id, title: "The Undertones" }]);
@@ -184,6 +187,7 @@ describe("Releases on Sites", () => {
     const { editor, artist, otherArtist } = await givenTeam();
     const publish = async (artistId: string, input: Partial<ReleaseDraftInput>) => {
       const release = await createRelease(db, editor, artistId, form(input));
+      await givenPublishable(db, "release", artistId, release.id);
       await publishRelease(db, editor, artistId, release.id);
     };
     await publish(artist.id, { title: "Hypnotised", releaseDate: "1980-04-01" });

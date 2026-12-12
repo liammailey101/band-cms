@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
-import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { givenArtist, givenStaff, givenWorkspace, givenPublishable } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
 import type { ComponentContext } from "../components/definition";
 import { loadPageData } from "../components/page-data";
@@ -48,6 +48,7 @@ async function publishReleaseWith(owner: Owner, artistId: string, input: Partial
     personnel: "",
     ...input,
   });
+  await givenPublishable(db, "release", artistId, release.id);
   await publishRelease(db, owner, artistId, release.id);
   return release;
 }

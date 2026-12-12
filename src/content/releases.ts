@@ -1,3 +1,4 @@
+import { requirePublishable, RELEASE_RULES, needsAttention } from "./publish-rules";
 import { and, eq, sql } from "drizzle-orm";
 import type { ListFilter } from "../admin/lists/list-filter";
 import { contentOrder, contentStatusWhere, equalsWhere, yearWhere } from "./content-list";
@@ -22,7 +23,6 @@ import {
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { richTextFromInput } from "./rich-text-input";
 import { WorkspaceError } from "../admin/workspace-error";
-import { loadArtistMedia, needsAltText } from "../media/media";
 import { draftEngine, editStatusOf, type EditStatus } from "./draft-engine";
 import { artistImage } from "./artist-image";
 import { linesOf } from "./fields";
@@ -73,11 +73,7 @@ const engine = draftEngine<ReleaseRow, ReleaseDraft>({
   slugIndex: "releases_artist_slug_unique",
   liveDraft,
   // WCAG 1.1.1: artwork goes live only once described (or marked decorative) in the media library.
-  async beforePublish(tx, artistId, draft) {
-    if (!draft.artwork) return;
-    const artwork = (await loadArtistMedia(tx, artistId, [draft.artwork])).get(draft.artwork);
-    if (artwork && needsAltText(artwork)) throw new WorkspaceError("image-needs-alt");
-  },
+  beforePublish: (tx, artistId, draft) => requirePublishable(tx, artistId, RELEASE_RULES, draft),
 });
 
 /** The Artist's Releases for the admin list, newest release date first unless sorted otherwise, as the filter bar asks. */
@@ -89,7 +85,7 @@ export async function listReleases(db: Db, actor: Actor, artistId: string, optio
   const where = and(
     eq(releases.artistId, artistId),
     searchWhere(filter.q, shownTitle),
-    contentStatusWhere(releases, "release", filter.status),
+    contentStatusWhere(releases, "release", filter.status, { attention: filter.status === "attention" ? await attention.ids(db, artistId) : undefined }),
     equalsWhere(filter.type, sql`coalesce(${releases.draft}->>'type', ${releases.type}::text)`),
     yearWhere(filter.year, shownDate),
   );
@@ -237,3 +233,9 @@ function liveDraft(row: ReleaseRow): ReleaseDraft {
     personnel: row.personnel,
   };
 }
+
+/** Live releases that break the publish rules: shown as Needs attention (#121). */
+const attention = needsAttention(releases, RELEASE_RULES, liveDraft);
+
+/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `ids`. */
+export const releasesNeedingAttention = attention;

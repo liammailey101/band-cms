@@ -1,3 +1,4 @@
+import { requirePublishable, PHOTO_GALLERY_RULES, needsAttention } from "./publish-rules";
 import { and, eq, sql } from "drizzle-orm";
 import type { ListFilter } from "../admin/lists/list-filter";
 import { contentOrder, contentStatusWhere, yearWhere } from "./content-list";
@@ -12,7 +13,7 @@ import { photoGalleries, type GalleryPhoto, type PhotoGalleryDraft } from "../db
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
-import { loadArtistMedia, needsAltText } from "../media/media";
+import { loadArtistMedia } from "../media/media";
 import { draftEngine, editStatusOf, type EditStatus } from "./draft-engine";
 import { artistImage } from "./artist-image";
 import { descriptionFromInput } from "./fields";
@@ -51,11 +52,7 @@ const engine = draftEngine<PhotoGalleryRow, PhotoGalleryDraft>({
   slugIndex: "photo_galleries_artist_slug_unique",
   liveDraft,
   // WCAG 1.1.1: every photo goes live only once described (or marked decorative) in the media library.
-  async beforePublish(tx, artistId, draft) {
-    const ids = [...draft.photos.map((p) => p.media), ...(draft.cover ? [draft.cover] : [])];
-    const found = await loadArtistMedia(tx, artistId, ids);
-    if ([...found.values()].some(needsAltText)) throw new WorkspaceError("image-needs-alt");
-  },
+  beforePublish: (tx, artistId, draft) => requirePublishable(tx, artistId, PHOTO_GALLERY_RULES, draft),
 });
 
 /** The Artist's Photo galleries for the admin list, newest date first, with how many photos each has. */
@@ -68,7 +65,7 @@ export async function listPhotoGalleries(db: Db, actor: Actor, artistId: string,
   const where = and(
     eq(photoGalleries.artistId, artistId),
     searchWhere(filter.q, shownTitle),
-    contentStatusWhere(photoGalleries, "photo-gallery", filter.status),
+    contentStatusWhere(photoGalleries, "photo-gallery", filter.status, { attention: filter.status === "attention" ? await attention.ids(db, artistId) : undefined }),
     yearWhere(filter.year, shownDate),
   );
   const order = contentOrder(filter.sort, { date: shownDate, title: shownTitle, id: photoGalleries.id });
@@ -169,3 +166,9 @@ async function galleryPhotosFromInput(db: Pick<Db, "select">, artistId: string, 
 function liveDraft(row: PhotoGalleryRow): PhotoGalleryDraft {
   return { slug: row.slug, title: row.title, date: row.date, description: row.description, cover: row.cover, photos: row.photos };
 }
+
+/** Live photo galleries that break the publish rules: shown as Needs attention (#121). */
+const attention = needsAttention(photoGalleries, PHOTO_GALLERY_RULES, liveDraft);
+
+/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `ids`. */
+export const photoGalleriesNeedingAttention = attention;

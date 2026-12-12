@@ -1,3 +1,4 @@
+import { requirePublishable, GIG_RULES, needsAttention } from "./publish-rules";
 import { and, eq, sql } from "drizzle-orm";
 import { checkFields, need } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
@@ -56,7 +57,7 @@ export async function listGigs(db: Db, actor: Actor, artistId: string, options: 
   const where = and(
     eq(gigs.artistId, artistId),
     searchWhere(filter.q, shownVenue, shownCity),
-    contentStatusWhere(gigs, "gig", filter.status),
+    contentStatusWhere(gigs, "gig", filter.status, { attention: filter.status === "attention" ? await attention.ids(db, artistId) : undefined }),
     yearWhere(filter.year, shownDate),
     searchWhere(filter.venue, shownVenue),
   );
@@ -79,6 +80,7 @@ const engine = draftEngine<GigRow, GigDraft>({
   notFound: "gig-not-found",
   slugIndex: "gigs_artist_slug_unique",
   liveDraft,
+  beforePublish: (tx, artistId, draft) => requirePublishable(tx, artistId, GIG_RULES, draft),
 });
 
 /** Add a Gig: a Draft only, until published. */
@@ -154,3 +156,9 @@ function liveDraft(row: GigRow): GigDraft {
     galleryUrl: row.galleryUrl,
   };
 }
+
+/** Live gigs that break the publish rules: shown as Needs attention (#121). */
+const attention = needsAttention(gigs, GIG_RULES, liveDraft);
+
+/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `ids`. */
+export const gigsNeedingAttention = attention;

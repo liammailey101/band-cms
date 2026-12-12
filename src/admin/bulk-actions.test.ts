@@ -34,7 +34,7 @@ const gig = (venue: string): GigDraftInput => ({
   venue,
   city: "Belfast",
   country: "UK",
-  ticketUrl: "",
+  ticketUrl: "https://tickets.example.com",
   status: "on-sale",
   supportActs: "",
   setList: "",

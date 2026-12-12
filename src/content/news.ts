@@ -1,3 +1,4 @@
+import { NEWS_RULES, requirePublishable, needsAttention } from "./publish-rules";
 import { and, eq, ne, sql } from "drizzle-orm";
 import type { ListFilter } from "../admin/lists/list-filter";
 import { contentOrder, contentStatusWhere } from "./content-list";
@@ -16,7 +17,7 @@ import { clearApproval, withdrawPendingApproval } from "./approval-records";
 import { isUuid } from "../admin/uuid";
 import { richTextFromInput } from "./rich-text-input";
 import { WorkspaceError } from "../admin/workspace-error";
-import { loadArtistMedia, needsAltText } from "../media/media";
+import { loadArtistMedia } from "../media/media";
 import { log } from "../observability/log";
 import { firstFreeSlug, lockArtistForSlugs, slugify, slugsInUse } from "./slugs";
 
@@ -63,7 +64,7 @@ export async function listNewsPosts(db: Db, actor: Actor, artistId: string, opti
   const where = and(
     eq(newsPosts.artistId, artistId),
     searchWhere(filter.q, shownTitle),
-    contentStatusWhere(newsPosts, "news", filter.status, now),
+    contentStatusWhere(newsPosts, "news", filter.status, { now, attention: filter.status === "attention" ? await attention.ids(db, artistId) : undefined }),
     filter.tag ? sql`${filter.tag.toLowerCase()} = any(${shownTags})` : undefined,
   );
   const order = contentOrder(filter.sort, { date: sql`coalesce(${newsPosts.publishedAt}, ${newsPosts.createdAt})`, title: shownTitle, id: newsPosts.id });
@@ -192,10 +193,7 @@ export async function publishNewsPost(
     const row = await lockPost(tx, artistId, postId);
     const draft = row.draft ?? liveDraft(row);
     if (!row.draft && row.publishedAt && !options.goLiveAt) throw new WorkspaceError("nothing-to-publish");
-    if (draft.coverImage) {
-      const cover = (await loadArtistMedia(tx, artistId, [draft.coverImage])).get(draft.coverImage);
-      if (cover && needsAltText(cover)) throw new WorkspaceError("image-needs-alt");
-    }
+    await requirePublishable(tx, artistId, NEWS_RULES, draft);
     await requireSlugFree(tx, artistId, draft.slug, row.id);
     // The form shows times to the minute: the same minute sent back keeps the exact time, and so the order of posts.
     const unchanged = options.goLiveAt && row.publishedAt && sameMinute(options.goLiveAt, row.publishedAt);
@@ -353,3 +351,9 @@ function requireTitle(raw: string) {
 
 /** The Artist whose news this is, for those who may write it. */
 export const newsArtist = contentArtist;
+
+/** Live news that break the publish rules: shown as Needs attention (#121). */
+const attention = needsAttention(newsPosts, NEWS_RULES, liveDraft);
+
+/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `ids`. */
+export const newsNeedingAttention = attention;

@@ -1,3 +1,4 @@
+import { NeedsAttentionBadge } from "@/admin/components/needs-attention";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
@@ -15,7 +16,7 @@ import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
-import { listSongs, songsArtist } from "@/content/songs";
+import { listSongs, songsArtist, songsNeedingAttention } from "@/content/songs";
 import { getDb } from "@/db/client";
 
 type Props = {
@@ -34,6 +35,7 @@ export default async function SongsScreen({ params, searchParams }: Props) {
   const artist = await songsArtist(db, staff, artistId).catch(notFoundOnRefusal);
   const filter = readListFilter(LIST_FILTERS["songs"], query);
   const found = await listSongs(db, staff, artist.id, { filter, page: await pageRequestFor(db, staff.id, "songs", query) });
+  const attention = await songsNeedingAttention.among(db, artist.id, found.items.map((item) => item.id));
   const base = adminPath(slug, `/artists/${artist.id}/songs`);
 
   return (
@@ -76,6 +78,7 @@ export default async function SongsScreen({ params, searchParams }: Props) {
                   <TableCell>{song.writers}</TableCell>
                   <TableCell>
                     <ContentStatusBadge status={song.editStatus} />
+                    {attention.has(song.id) ? <NeedsAttentionBadge /> : null}
                   </TableCell>
                 </TableRow>
               ))}

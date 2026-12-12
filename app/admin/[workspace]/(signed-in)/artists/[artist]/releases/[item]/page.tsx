@@ -1,3 +1,4 @@
+import { NeedsAttentionNotice } from "@/admin/components/needs-attention";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ApprovalNotice, itemNotice } from "@/admin/components/approval-controls";
@@ -17,7 +18,7 @@ import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { formatSiteDay } from "@/content/dates";
 import { RELEASE_TYPE_LABELS } from "@/content/release-names";
-import { editableRelease, releasesArtist } from "@/content/releases";
+import { editableRelease, releasesArtist, releasesNeedingAttention } from "@/content/releases";
 import { getDb } from "@/db/client";
 
 type Props = {
@@ -37,6 +38,7 @@ export default async function ReleaseScreen({ params, searchParams }: Props) {
   const db = getDb();
   const artist = await releasesArtist(db, staff, artistId).catch(notFoundOnRefusal);
   const release = await editableRelease(db, staff, artist.id, releaseId).catch(notFoundOnRefusal);
+  const attention = (await releasesNeedingAttention.among(db, artist.id, [release.id])).get(release.id);
   const approval = await approvalOf(db, "release", release.id);
   const media = await mediaPickerOptions(db, staff, slug, artist.id, release.draft.artwork ? [release.draft.artwork] : []);
   const list = adminPath(slug, `/artists/${artist.id}/releases`);
@@ -54,6 +56,7 @@ export default async function ReleaseScreen({ params, searchParams }: Props) {
       </PageHeader>
       {notice ? <Notice className="mb-6">{notice}</Notice> : null}
       <ApprovalNotice approval={approval} className="mb-6" />
+      <NeedsAttentionNotice problems={attention} className="mb-6" />
 
       <FormChecks idPrefix="release" problems={problems}>
         <form method="post" action={`${base}/save`} noValidate className="grid max-w-3xl gap-6">

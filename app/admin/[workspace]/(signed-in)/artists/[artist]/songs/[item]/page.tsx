@@ -1,3 +1,4 @@
+import { NeedsAttentionNotice } from "@/admin/components/needs-attention";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ApprovalNotice, itemNotice } from "@/admin/components/approval-controls";
@@ -16,7 +17,7 @@ import { Button } from "@/admin/ui/button";
 import { nothingOnRefusal, notFoundOnRefusal } from "@/admin/workspace-error";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { approvalOf } from "@/content/approvals";
-import { editableSong, songsArtist } from "@/content/songs";
+import { editableSong, songsArtist, songsNeedingAttention } from "@/content/songs";
 import { getDb } from "@/db/client";
 
 type Props = {
@@ -36,6 +37,7 @@ export default async function SongScreen({ params, searchParams }: Props) {
   const db = getDb();
   const artist = await songsArtist(db, staff, artistId).catch(notFoundOnRefusal);
   const song = await editableSong(db, staff, artist.id, songId).catch(notFoundOnRefusal);
+  const attention = (await songsNeedingAttention.among(db, artist.id, [song.id])).get(song.id);
   const approval = await approvalOf(db, "song", song.id);
   const list = adminPath(slug, `/artists/${artist.id}/songs`);
   const base = `${list}/${song.id}`;
@@ -53,6 +55,7 @@ export default async function SongScreen({ params, searchParams }: Props) {
       </PageHeader>
       {notice ? <Notice className="mb-6">{notice}</Notice> : null}
       <ApprovalNotice approval={approval} className="mb-6" />
+      <NeedsAttentionNotice problems={attention} className="mb-6" />
 
       <FormChecks idPrefix="song" problems={problems}>
         <form method="post" action={`${base}/save`} noValidate className="grid max-w-3xl gap-4">

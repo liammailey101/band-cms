@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { useTestDb } from "../../tests/db";
-import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { givenArtist, givenStaff, givenWorkspace, givenPhoto } from "../../tests/fixtures";
 import { setContributorSettings } from "../admin/artists";
 import { listVisibleArtists, mayOnArtist } from "../admin/permissions";
 import { setStaffRoles } from "../admin/staff";
@@ -25,7 +25,7 @@ const gigForm = (input: Partial<GigDraftInput> = {}): GigDraftInput => ({
   venue: "Ulster Hall",
   city: "Belfast",
   country: "UK",
-  ticketUrl: "",
+  ticketUrl: "https://tickets.example.com",
   status: "on-sale",
   supportActs: "",
   setList: "",
@@ -111,7 +111,7 @@ describe("Artist contributors", () => {
     const bytes = await sharp({ create: { width: 40, height: 20, channels: 3, background: "#884422" } }).jpeg().toBuffer();
     const file = (name: string) => new File([new Uint8Array(bytes)], name, { type: "image/jpeg" });
     const details = { title: "Renamed", altText: "The band on stage", decorative: false };
-    const theirs = await uploadMedia(db, band, artist.id, file("theirs.jpg"), { storage });
+    const theirs = await uploadMedia(db, band, artist.id, file("theirs.jpg"), { storage, tags: { names: ["live"], createSimilar: true } });
     const editors = await uploadMedia(db, editor, artist.id, file("editors.jpg"), { storage });
 
     await updateMedia(db, band, artist.id, theirs.id, details);
@@ -120,7 +120,7 @@ describe("Artist contributors", () => {
 
     // Once a live News post shows it, it is no longer theirs to change.
     const post = await createNewsPost(db, editor, artist.id, { title: "Cover" });
-    await saveNewsDraft(db, editor, artist.id, post.id, { title: "Cover", slug: "", summary: "", body: "", coverImage: theirs.id, tags: "", author: "" });
+    await saveNewsDraft(db, editor, artist.id, post.id, { title: "Cover", slug: "", summary: "", body: "Loud.", coverImage: theirs.id, tags: "", author: "" });
     await publishNewsPost(db, editor, artist.id, post.id);
     await expect(updateMedia(db, band, artist.id, theirs.id, details)).rejects.toMatchObject({ code: "media-live-needs-staff" });
     await expect(deleteMedia(db, band, artist.id, theirs.id, { storage })).rejects.toMatchObject({ code: "media-live-needs-staff" });
@@ -249,6 +249,8 @@ describe("Approval", () => {
   it("is over once an Editor publishes or deletes the item themselves", async () => {
     const { band, editor, artist } = await givenTeam();
     const post = await createNewsPost(db, band, artist.id, { title: "One" });
+    const cover = await givenPhoto(db, artist.id);
+    await saveNewsDraft(db, band, artist.id, post.id, { title: "One", slug: "", summary: "", body: "Loud.", coverImage: cover.id, tags: "", author: "" });
     const other = await createNewsPost(db, band, artist.id, { title: "Two" });
     await submitForApproval(db, band, artist.id, "news", post.id);
     await submitForApproval(db, band, artist.id, "news", other.id);

@@ -1,3 +1,4 @@
+import { NeedsAttentionBadge } from "@/admin/components/needs-attention";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
@@ -17,7 +18,7 @@ import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { formatSiteDay } from "@/content/dates";
-import { videoGalleriesArtist, listVideoGalleries } from "@/content/video-galleries";
+import { videoGalleriesArtist, listVideoGalleries, videoGalleriesNeedingAttention } from "@/content/video-galleries";
 import { getDb } from "@/db/client";
 
 type Props = {
@@ -36,6 +37,7 @@ export default async function VideoGalleriesScreen({ params, searchParams }: Pro
   const artist = await videoGalleriesArtist(db, staff, artistId).catch(notFoundOnRefusal);
   const filter = readListFilter(LIST_FILTERS["video-galleries"], query);
   const found = await listVideoGalleries(db, staff, artist.id, { filter, page: await pageRequestFor(db, staff.id, "video-galleries", query) });
+  const attention = await videoGalleriesNeedingAttention.among(db, artist.id, found.items.map((item) => item.id));
   const base = adminPath(slug, `/artists/${artist.id}/video-galleries`);
 
   return (
@@ -83,6 +85,7 @@ export default async function VideoGalleriesScreen({ params, searchParams }: Pro
                   <TableCell>{gallery.videoCount}</TableCell>
                   <TableCell>
                     <ContentStatusBadge status={gallery.editStatus} />
+                    {attention.has(gallery.id) ? <NeedsAttentionBadge /> : null}
                   </TableCell>
                 </TableRow>
               ))}

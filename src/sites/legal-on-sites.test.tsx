@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
-import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { givenArtist, givenStaff, givenWorkspace, givenPublishable } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
 import { artistRoles } from "../db/schema";
 import type { ComponentContext } from "../components/definition";
@@ -98,6 +98,7 @@ describe("privacy, cookie and accessibility pages", () => {
       streamingLinks: { spotify: "https://open.spotify.com/album/4uLU6hMCjMI75M1A2tKUQC", "apple-music": "https://music.apple.com/gb/album/x/1" },
       buyLinks: "", smartLink: "", preSaveLink: "", story: "", credits: "", personnel: "",
     });
+    await givenPublishable(db, "release", artist.id, release.id);
     await publishRelease(db, owner, artist.id, release.id);
     const layout = await createDetailLayout(db, owner, site.id, "release");
     await addComponent(db, owner, layout.id, "release-links");
