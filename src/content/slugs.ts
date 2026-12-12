@@ -28,6 +28,11 @@ export function slugify(text: string, fallback = "item") {
   return slug || fallback;
 }
 
+/** A form's checked fields, with the URL name made from the title when it was left empty. */
+export function withSlug<T extends { slug: string; title: string }>(fields: T): T {
+  return { ...fields, slug: fields.slug || slugify(fields.title) };
+}
+
 /** A typed URL name, or one made from `fallbackText` when empty; refused on the `slug` field if unusable. */
 export function slugFromInput(typed: string, fallbackText: string) {
   const slug = typed.trim() ? typed.trim().toLowerCase() : slugify(fallbackText);

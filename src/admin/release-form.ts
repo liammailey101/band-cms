@@ -24,7 +24,7 @@ export const RELEASE_FIELDS = {
   links: [
     { name: "smartLink", label: "Smart link", kind: "url", check: "link", messages: RELEASE_MESSAGES, hint: "Optional: one https link that sends fans to their own streaming service. Listen buttons use it where set." },
     { name: "preSaveLink", label: "Pre-save link", kind: "url", check: "link", messages: RELEASE_MESSAGES, hint: "Optional: shown as Pre-save until the release date." },
-    ...STREAMING_SERVICES.map((service): SettingsField => ({ name: `stream-${service}`, label: STREAMING_SERVICE_LABELS[service], kind: "url", hint: "Optional." })),
+    ...STREAMING_SERVICES.map((service): SettingsField => ({ name: `stream-${service}`, label: STREAMING_SERVICE_LABELS[service], kind: "url", check: "link", messages: RELEASE_MESSAGES, hint: "Optional." })),
     { name: "buyLinks", label: "Where to buy", kind: "textarea", hint: "One per line, as Name | https://address, such as Vinyl | https://shop.example/lp." },
   ],
   more: [

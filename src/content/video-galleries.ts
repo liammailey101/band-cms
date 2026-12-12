@@ -11,8 +11,9 @@ import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { loadArtistMedia, needsAltText } from "../media/media";
 import { draftEngine, editStatusOf } from "./draft-engine";
-import { isRealDate, MAX_DESCRIPTION } from "./fields";
-import { slugify } from "./slugs";
+import { artistImage } from "./artist-image";
+import { descriptionFromInput, isRealDate, MAX_DESCRIPTION } from "./fields";
+import { withSlug } from "./slugs";
 import { isVideoRef, parseVideoLink } from "./video-links";
 
 /**
@@ -134,25 +135,16 @@ export const videoGalleriesArtist = contentArtist;
  * A video added twice is kept once.
  */
 export async function videoGalleryFieldsFromInput(db: Pick<Db, "select">, artistId: string, input: VideoGalleryDraftInput): Promise<VideoGalleryDraft> {
-  const cover = input.cover.trim().toLowerCase() || null;
   // Every field is checked, so a refused form lists all its problems at once.
   const fields = await checkFieldsAsync({
     title: () => need(CHECKS.title(input.title), "title"),
     date: () => need(CHECKS.requiredDate(input.date), "date", GALLERY_MESSAGES),
-    description: () => {
-      const description = input.description.trim();
-      if (description.length > MAX_DESCRIPTION) throw new WorkspaceError("description-too-long", "description");
-      return description;
-    },
+    description: () => descriptionFromInput(input.description),
     videos: () => galleryVideosFromInput(db, artistId, input),
-    cover: async () => {
-      // Only the Artist's own images: anything else would never show on its Sites.
-      if (cover && !(isUuid(cover) && (await loadArtistMedia(db, artistId, [cover])).get(cover)?.kind === "image")) throw new WorkspaceError("media-not-found", "cover");
-      return cover;
-    },
+    cover: () => artistImage(db, artistId, input.cover, "cover"),
     slug: () => need(CHECKS.slug(input.slug), "slug"),
   });
-  return { ...fields, slug: fields.slug || slugify(fields.title) };
+  return withSlug(fields);
 }
 
 /** The gallery's videos in order, then the links and uploads added; a video added twice is kept once. */

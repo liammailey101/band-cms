@@ -33,47 +33,58 @@ function problemsOf(error: unknown, name: string): FormProblem[] {
   return [{ field: error.field ?? name, code: error.code, ...(error.detail ? { detail: error.detail } : {}) }];
 }
 
+/** Collects each check's value or problems; `done` throws FormProblems if any check refused. */
+function collector() {
+  const values: Record<string, unknown> = {};
+  const problems: FormProblem[] = [];
+  return {
+    pass: (name: string, value: unknown) => void (values[name] = value),
+    refuse: (name: string, error: unknown) => void problems.push(...problemsOf(error, name)),
+    done<T>() {
+      if (problems.length > 0) throw new FormProblems(problems);
+      return values as T;
+    },
+  };
+}
+
 /**
  * Check every field of a form: each check returns the field's value or throws a WorkspaceError.
  * All the values, when every check passes; otherwise FormProblems with every refusal, in field order.
  */
 export function checkFields<T extends Checks>(checks: T): Checked<T> {
-  const values: Record<string, unknown> = {};
-  const problems: FormProblem[] = [];
+  const found = collector();
   for (const [name, check] of Object.entries(checks)) {
     try {
-      values[name] = check();
+      found.pass(name, check());
     } catch (error) {
-      problems.push(...problemsOf(error, name));
+      found.refuse(name, error);
     }
   }
-  if (problems.length > 0) throw new FormProblems(problems);
-  return values as Checked<T>;
+  return found.done<Checked<T>>();
 }
 
 /** checkFields for forms whose checks look things up, such as whether a chosen photo is the Artist's own. Checks run one at a time, in order. */
 export async function checkFieldsAsync<T extends Checks>(checks: T): Promise<Checked<T>> {
-  const values: Record<string, unknown> = {};
-  const problems: FormProblem[] = [];
+  const found = collector();
   for (const [name, check] of Object.entries(checks)) {
     try {
-      values[name] = await check();
+      found.pass(name, await check());
     } catch (error) {
-      problems.push(...problemsOf(error, name));
+      found.refuse(name, error);
     }
   }
-  if (problems.length > 0) throw new FormProblems(problems);
-  return values as Checked<T>;
+  return found.done<Checked<T>>();
 }
 
 /** The address settings that carry a refused form's problems back to it: the first as `error`/`field`, all as `problems`. */
 export function problemsQuery(problems: FormProblem[]) {
+  // Such as which video in a list is at fault. Only one field says so (a list's), so the first that does is kept.
+  const detail = problems.find((p) => p.detail)?.detail;
   return new URLSearchParams({
     error: problems[0].code,
     ...(problems[0].field ? { field: problems[0].field } : {}),
     ...(problems.length > 1 ? { problems: problems.map((p) => `${p.field}:${p.code}`).join(",") } : {}),
-    // Such as which video in a list is at fault: the first problem that says.
-    ...(problems.find((p) => p.detail) ? { detail: problems.find((p) => p.detail)!.detail! } : {}),
+    ...(detail ? { detail } : {}),
   }).toString();
 }
 

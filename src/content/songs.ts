@@ -9,7 +9,7 @@ import { requireOnArtist, type Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import { draftEngine, editStatusOf, type EditStatus } from "./draft-engine";
 import { richTextFromInput } from "./rich-text-input";
-import { slugify } from "./slugs";
+import { withSlug } from "./slugs";
 
 /**
  * Songs (CONTEXT.md: Song): an Artist's songs, each with its writers, notes
@@ -102,7 +102,7 @@ export function songFieldsFromInput(input: SongDraftInput): SongDraft {
     },
     slug: () => need(CHECKS.slug(input.slug), "slug"),
   });
-  return { ...fields, slug: fields.slug || slugify(fields.title) };
+  return withSlug(fields);
 }
 
 function liveDraft(row: SongRow): SongDraft {

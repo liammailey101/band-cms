@@ -1,5 +1,5 @@
 import { desc, eq, sql } from "drizzle-orm";
-import { checkFields, need } from "@/admin/forms/problems";
+import { checkFieldsAsync, need } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
 import { RELEASE_MESSAGES } from "@/admin/forms/messages";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
@@ -17,13 +17,13 @@ import {
   type StreamingService,
 } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
-import { isUuid } from "../admin/uuid";
 import { richTextFromInput } from "./rich-text-input";
 import { WorkspaceError } from "../admin/workspace-error";
 import { loadArtistMedia, needsAltText } from "../media/media";
 import { draftEngine, editStatusOf, type EditStatus } from "./draft-engine";
-import { isLink, linesOf, optionalLink } from "./fields";
-import { slugify } from "./slugs";
+import { artistImage } from "./artist-image";
+import { linesOf } from "./fields";
+import { withSlug } from "./slugs";
 
 /**
  * Releases (CONTEXT.md: Release): an Artist's albums, EPs, singles and
@@ -134,11 +134,8 @@ export const releasesArtist = contentArtist;
 
 /** The form's values, checked. The URL name is made from the title when left empty. */
 export async function releaseFieldsFromInput(db: Pick<Db, "select">, artistId: string, input: ReleaseDraftInput): Promise<ReleaseDraft> {
-  // Only the Artist's own images: anything else would never show on its Sites.
-  const artworkId = input.artwork.trim() || null;
-  const artwork = artworkId && isUuid(artworkId) ? (await loadArtistMedia(db, artistId, [artworkId])).get(artworkId) : undefined;
   // Every field is checked, so a refused form lists all its problems at once.
-  const fields = checkFields({
+  const fields = await checkFieldsAsync({
     title: () => need(CHECKS.title(input.title), "title"),
     type: () => {
       const type = input.type as ReleaseType;
@@ -147,10 +144,7 @@ export async function releaseFieldsFromInput(db: Pick<Db, "select">, artistId: s
     },
     releaseDate: () => need(CHECKS.requiredDate(input.releaseDate), "releaseDate", RELEASE_MESSAGES),
     label: () => need(CHECKS.optionalName(input.label), "label"),
-    artwork: () => {
-      if (artworkId && artwork?.kind !== "image") throw new WorkspaceError("media-not-found", "artwork");
-      return artworkId;
-    },
+    artwork: () => artistImage(db, artistId, input.artwork, "artwork"),
     tracks: () => tracksFromInput(input.tracks),
     streamingLinks: () => streamingLinksFromInput(input.streamingLinks),
     buyLinks: () => buyLinksFromText(input.buyLinks),
@@ -165,7 +159,7 @@ export async function releaseFieldsFromInput(db: Pick<Db, "select">, artistId: s
     personnel: () => personnelFromText(input.personnel),
     slug: () => need(CHECKS.slug(input.slug), "slug"),
   });
-  return { ...fields, slug: fields.slug || slugify(fields.title) };
+  return withSlug(fields);
 }
 
 function tracksFromInput(rows: ReleaseTrackInput[]): ReleaseTrack[] {
@@ -182,7 +176,7 @@ function tracksFromInput(rows: ReleaseTrackInput[]): ReleaseTrack[] {
 function streamingLinksFromInput(input: Partial<Record<StreamingService, string>>) {
   const links: Partial<Record<StreamingService, string>> = {};
   for (const service of STREAMING_SERVICES) {
-    const link = optionalLink(input[service] ?? "", "release-link-invalid", `stream-${service}`);
+    const link = need(CHECKS.link(input[service] ?? ""), `stream-${service}`, RELEASE_MESSAGES);
     if (link) links[service] = link;
   }
   return links;
@@ -200,8 +194,9 @@ function splitPairs(text: string, error: "release-buy-links-invalid" | "release-
 
 function buyLinksFromText(text: string): ReleaseLink[] {
   return splitPairs(text, "release-buy-links-invalid", "buyLinks", 10).map(([label, url]) => {
-    if (!isLink(url)) throw new WorkspaceError("release-buy-links-invalid", "buyLinks");
-    return { label, url };
+    const link = CHECKS.link(url);
+    if (!link.ok || !link.value) throw new WorkspaceError("release-buy-links-invalid", "buyLinks");
+    return { label, url: link.value };
   });
 }
 

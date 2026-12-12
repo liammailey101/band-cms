@@ -49,6 +49,7 @@ export default async function VideoGalleryScreen({ params, searchParams }: Props
   const problems = problemsFromQuery(query);
   const problemWith = (field: string) => problems.find((p) => p.field === field);
   const linksProblem = problemWith("addLinks");
+  const videosProblem = problemWith("videos");
   const notice = itemNotice(query);
   const canPublish = roleAllows(artist.access, "publish-content");
   const published = gallery.status !== "draft";
