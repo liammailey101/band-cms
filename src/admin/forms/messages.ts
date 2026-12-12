@@ -8,5 +8,9 @@ export const GIG_MESSAGES = { "date-invalid": "gig-date-invalid", "name-missing"
 
 export const RELEASE_MESSAGES = { "date-invalid": "release-date-invalid", "link-invalid": "release-link-invalid" } as const satisfies ProblemMessages;
 
+export const PRESS_MESSAGES = { "link-invalid": "press-link-invalid", "date-invalid": "press-date-invalid" } as const satisfies ProblemMessages;
+
+export const PRESALE_MESSAGES = { "name-missing": "presale-title-missing", "link-invalid": "presale-link-invalid", "date-invalid": "presale-date-invalid" } as const satisfies ProblemMessages;
+
 /** Photo and Video galleries. */
 export const GALLERY_MESSAGES = { "date-invalid": "gallery-date-invalid" } as const satisfies ProblemMessages;

@@ -102,7 +102,7 @@ describe("the Artist profile", () => {
   it.each([
     [{ shortBio: "x".repeat(501) }, "short-bio-too-long", "shortBio"],
     [{ genre: "x".repeat(101) }, "genre-too-long", "genre"],
-    [{ socialLinks: "instagram.com/band" }, "profile-social-links-invalid", "socialLinks"],
+    [{ socialLinks: "http://instagram.com/band" }, "profile-social-links-invalid", "socialLinks"],
     [{ supporterLinks: "https://ko-fi.com/band" }, "profile-supporter-links-invalid", "supporterLinks"],
     [{ bookingEmail: "not an email" }, "booking-invalid", "bookingEmail"],
     [{ bookingEmail: "a@b.co?bcc=x@y.z" }, "booking-invalid", "bookingEmail"],
@@ -111,6 +111,21 @@ describe("the Artist profile", () => {
   ])("refuses %j", async (change, code, field) => {
     const { editor, artist } = await givenTeam();
     await expect(saveArtistProfile(db, editor, artist.id, form(change))).rejects.toMatchObject({ code, field });
+  });
+
+  it("refuses every problem at once, and adds https:// to a link typed without it", async () => {
+    const { editor, artist } = await givenTeam();
+    await expect(saveArtistProfile(db, editor, artist.id, form({ genre: "x".repeat(101), bookingPhone: "call us", logo: "not-an-id" }))).rejects.toMatchObject({
+      problems: [
+        { field: "genre", code: "genre-too-long" },
+        { field: "logo", code: "media-not-found" },
+        { field: "bookingPhone", code: "booking-invalid" },
+      ],
+    });
+    await saveArtistProfile(db, editor, artist.id, form({ socialLinks: "www.instagram.com/theundertones", supporterLinks: "Ko-fi | ko-fi.com/band" }));
+    const saved = await editableArtistProfile(db, editor, artist.id);
+    expect(saved.socialLinks.map((l) => l.url)).toEqual(["https://www.instagram.com/theundertones"]);
+    expect(saved.supporterLinks).toEqual([{ label: "Ko-fi", url: "https://ko-fi.com/band" }]);
   });
 
   it("uses only the Artist's own described images and files, and only for Editors and owners", async () => {
@@ -132,6 +147,17 @@ describe("the Artist profile", () => {
 });
 
 describe("Line-up members", () => {
+  it("refuse every problem at once", async () => {
+    const { editor, artist } = await givenTeam();
+    await expect(addLineupMember(db, editor, artist.id, { name: " ", role: "x".repeat(201), photo: "", bio: "x".repeat(5001), current: true })).rejects.toMatchObject({
+      problems: [
+        { field: "name", code: "name-missing" },
+        { field: "role", code: "name-too-long" },
+        { field: "bio", code: "member-invalid" },
+      ],
+    });
+  });
+
   it("are added at the end, edited, reordered and deleted", async () => {
     const { editor, artist, image } = await givenTeam();
     const photo = await image(artist.id, "Feargal on stage");
@@ -168,6 +194,18 @@ describe("Line-up members", () => {
 });
 
 describe("press quotes", () => {
+  it("refuse every problem at once", async () => {
+    const { editor, artist } = await givenTeam();
+    await expect(addPressQuote(db, editor, artist.id, { outlet: "", quote: "", link: "http://nme.example", date: "1979-02-30" })).rejects.toMatchObject({
+      problems: [
+        { field: "outlet", code: "name-missing" },
+        { field: "quote", code: "press-quote-invalid" },
+        { field: "link", code: "press-link-invalid" },
+        { field: "date", code: "press-date-invalid" },
+      ],
+    });
+  });
+
   it("are listed newest first with undated ones last, and can be edited and deleted", async () => {
     const { editor, artist } = await givenTeam();
     const old = await addPressQuote(db, editor, artist.id, { outlet: "NME", quote: "Brilliant.", link: "https://nme.example/1", date: "1979-05-01" });

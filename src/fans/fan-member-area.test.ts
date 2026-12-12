@@ -74,6 +74,13 @@ describe("presale codes", () => {
     await expect(addPresaleCode(db, contributor, site.artistId, input)).rejects.toMatchObject({ code: "not-permitted" });
     await expect(addPresaleCode(db, owner, site.artistId, { ...input, link: "javascript:alert(1)" })).rejects.toMatchObject({ code: "presale-link-invalid" });
     await expect(addPresaleCode(db, owner, site.artistId, { ...input, code: " " })).rejects.toMatchObject({ code: "presale-code-invalid" });
+    await expect(addPresaleCode(db, owner, site.artistId, { ...input, title: " ", code: " ", showUntil: "2026-02-30" })).rejects.toMatchObject({
+      problems: [
+        { field: "title", code: "presale-title-missing" },
+        { field: "code", code: "presale-code-invalid" },
+        { field: "showUntil", code: "presale-date-invalid" },
+      ],
+    });
     // Another Artist's code is not found through this one.
     await expect(deletePresaleCode(db, owner, otherSite.artistId, code.id)).rejects.toMatchObject({ code: "presale-code-not-found" });
     await deletePresaleCode(db, owner, site.artistId, code.id);

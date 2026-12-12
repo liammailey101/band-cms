@@ -15,14 +15,15 @@ type Props = {
 /**
  * Several images ticked from the media library, posted as repeated `name`
  * fields in the order chosen ones were saved, then newly ticked ones. When
- * refused, the first box gets focus and the reason is read out.
+ * refused, the first box (which the error summary links to) carries the reason.
  */
 export function ImageChecklist({ id, name, legend, hint, options, chosen, error }: Props) {
   const order = new Map(chosen.map((value, i) => [value, i]));
   const sorted = [...options].sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity));
   const describedBy = [`${id}-hint`, error ? `${id}-error` : ""].filter(Boolean).join(" ");
   return (
-    <fieldset className="grid gap-2" aria-describedby={describedBy}>
+    // With no images to tick, the fieldset carries the id, so the error summary's link still lands here.
+    <fieldset id={sorted.length === 0 ? id : undefined} tabIndex={sorted.length === 0 ? -1 : undefined} className="grid gap-2 outline-none" aria-describedby={describedBy}>
       <legend className="mb-1 text-sm font-medium">{legend}</legend>
       <FieldNotes id={id} hint={hint} error={error} />
       {sorted.length === 0 ? (
@@ -46,7 +47,6 @@ export function ImageChecklist({ id, name, legend, hint, options, chosen, error 
                     id={i === 0 ? id : undefined}
                     aria-invalid={error && i === 0 ? true : undefined}
                     aria-describedby={error && i === 0 ? `${id}-error` : undefined}
-                    autoFocus={!!error && i === 0}
                   />
                   <span>
                     {option.title}

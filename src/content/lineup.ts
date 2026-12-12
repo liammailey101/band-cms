@@ -1,4 +1,6 @@
 import { and, asc, eq, sql } from "drizzle-orm";
+import { checkFieldsAsync, need } from "@/admin/forms/problems";
+import { CHECKS } from "@/admin/forms/rules";
 import type { Db } from "../db/client";
 import { lineupMembers } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
@@ -100,19 +102,25 @@ async function memberOf(db: Pick<Db, "select">, artistId: string, memberId: stri
 }
 
 async function memberFields(db: Pick<Db, "select">, artistId: string, input: LineupMemberInput) {
-  const name = input.name.trim();
-  if (!name) throw new WorkspaceError("name-missing", "name");
-  if (name.length > 200) throw new WorkspaceError("member-invalid", "name");
-  const role = input.role.trim();
-  if (role.length > 200) throw new WorkspaceError("member-invalid", "role");
-  const bio = input.bio.trim();
-  if (bio.length > 5000) throw new WorkspaceError("member-invalid", "bio");
-  const photo = input.photo.trim().toLowerCase() || null;
-  if (photo) {
-    const item = (await loadArtistMedia(db, artistId, [photo])).get(photo);
-    if (item?.kind !== "image") throw new WorkspaceError("media-not-found", "photo");
-    // WCAG 1.1.1: members show on Sites as soon as saved, so the photo must already be described.
-    if (needsAltText(item)) throw new WorkspaceError("image-needs-alt", "photo");
-  }
-  return { name, role, bio, photo, current: input.current };
+  // Every field is checked, so a refused form lists all its problems at once.
+  const fields = await checkFieldsAsync({
+    name: () => need(CHECKS.name(input.name), "name"),
+    role: () => need(CHECKS.optionalName(input.role), "role"),
+    photo: async () => {
+      const photo = input.photo.trim().toLowerCase() || null;
+      if (photo) {
+        const item = (await loadArtistMedia(db, artistId, [photo])).get(photo);
+        if (item?.kind !== "image") throw new WorkspaceError("media-not-found", "photo");
+        // WCAG 1.1.1: members show on Sites as soon as saved, so the photo must already be described.
+        if (needsAltText(item)) throw new WorkspaceError("image-needs-alt", "photo");
+      }
+      return photo;
+    },
+    bio: () => {
+      const bio = input.bio.trim();
+      if (bio.length > 5000) throw new WorkspaceError("member-invalid", "bio");
+      return bio;
+    },
+  });
+  return { ...fields, current: input.current };
 }
