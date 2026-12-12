@@ -13,6 +13,8 @@ export const BULK_WORDS: Record<string, { button: string; done: string; notDone:
   publish: { button: "Publish", done: "Published", notDone: "Not published" },
   unpublish: { button: "Unpublish", done: "Unpublished", notDone: "Not unpublished", confirm: "They come off every Site and stay as Drafts." },
   delete: { button: "Delete", done: "Deleted", notDone: "Not deleted", confirm: "This can't be undone." },
+  "add-tags": { button: "Add tags", done: "Tagged", notDone: "Not tagged" },
+  "remove-tags": { button: "Remove tags", done: "Changed the tags of", notDone: "Not changed" },
   "delete-unused": {
     button: "Delete",
     done: "Deleted",

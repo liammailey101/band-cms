@@ -76,6 +76,7 @@ describe("the Image Component", () => {
     srcSet: "/_media/8f0e3c1a-5b8f-4b6e-9d3a-2a1b0c9d8e7f/w320.webp 320w, /_media/8f0e3c1a-5b8f-4b6e-9d3a-2a1b0c9d8e7f/w1200.webp 1200w",
     caption: "",
     credit: "",
+    focus: "20% 75%",
   };
   const page = (image: string) => ({
     title: "Gallery",
@@ -88,6 +89,8 @@ describe("the Image Component", () => {
     expect(html).toContain('<figure class="c-image c-image--wide">');
     expect(html).toContain('alt="The band on stage"');
     expect(html).toContain(`srcSet="${photo.srcSet}"`);
+    // The focal point keeps the important part in view where Site CSS crops the image.
+    expect(html).toContain("--bc-focus:20% 75%");
     expect(html).toContain('width="1200" height="800"');
     expect(html).toContain("<figcaption>Encore</figcaption>");
   });

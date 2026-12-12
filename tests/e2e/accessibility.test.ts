@@ -503,6 +503,9 @@ describe("accessibility (WCAG 2.2 AA)", () => {
       "Gigs, after a bulk action with refusals",
       () => `/midnight-mango/artists/${undertonesId}/gigs?bulk=publish&done=1&refusedCount=1&refused=${encodeURIComponent('[["A11y Hall","nothing-to-publish"]]')}&bulkError=bulk-too-many`,
     ],
+    ["Media library, filtered by alt text, use and year", () => `/midnight-mango/artists/${undertonesId}/media?alt=missing&used=no&year=2026`],
+    ["Media item after replacing its file", () => `/midnight-mango${mediaItemPath}?replaced=1`],
+    ["Media item with a focal point error", () => `/midnight-mango${mediaItemPath}?error=focal-point-invalid&field=focal`],
     ["Media tags", () => `/midnight-mango/artists/${undertonesId}/media/tags`],
     ["Media tags, with a refusal", () => `/midnight-mango/artists/${undertonesId}/media/tags?error=tag-exists&field=name&tag=x`],
     ["Media, a close tag refused", () => `/midnight-mango/artists/${undertonesId}/media?error=tag-similar&field=tags&detail=${encodeURIComponent('["a11y check","a11y"]')}`],
@@ -656,6 +659,18 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     expect(await page.evaluate(() => document.activeElement?.hasAttribute("data-error-summary"))).toBe(true);
     expect(await page.title()).toMatch(/^Error: /);
     await page.close();
+  });
+
+  it("media library seen as a list", async () => {
+    await send(adminHost, "/midnight-mango/list-view", { method: "POST", form: { list: "media", view: "list", back: "" }, cookie: ownerCookie });
+    try {
+      const page = await signedIn.newPage();
+      expect(await violations(page, admin(`/midnight-mango/artists/${undertonesId}/media`))).toEqual([]);
+      expect(await page.getByRole("button", { name: "List" }).getAttribute("aria-pressed")).toBe("true");
+      await page.close();
+    } finally {
+      await send(adminHost, "/midnight-mango/list-view", { method: "POST", form: { list: "media", view: "grid", back: "" }, cookie: ownerCookie });
+    }
   });
 
   it("summarises a refused Approval note, linking to that Approval's note box", async () => {

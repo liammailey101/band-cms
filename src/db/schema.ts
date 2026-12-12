@@ -6,6 +6,7 @@ import {
   date,
   index,
   integer,
+  smallint,
   jsonb,
   pgEnum,
   pgTable,
@@ -47,6 +48,8 @@ export const staff = pgTable(
     isOwner: boolean("is_owner").notNull().default(false),
     /** Rows per page this Staff member chose on each admin list, by list name. A list not here uses its default. */
     listPageSizes: jsonb("list_page_sizes").$type<Record<string, number>>().notNull().default({}),
+    /** How each admin list that can be seen two ways is shown to this Staff member, by list name: "grid" or "list". */
+    listViews: jsonb("list_views").$type<Record<string, "grid" | "list">>().notNull().default({}),
     createdAt: createdAt(),
   },
   (t) => [
@@ -349,10 +352,17 @@ export const media = pgTable(
     credit: text("credit").notNull().default(""),
     /** Resized widths stored as WebP (images only), smallest first. */
     variants: jsonb("variants").$type<number[]>().notNull().default([]),
+    /** SHA-256 of the original, to warn about uploading the same file twice. Null for items stored before it was kept. */
+    contentHash: text("content_hash"),
+    /** Bumped when the file is replaced, so Sites' addresses change and no cached copy of the old file is shown. */
+    fileVersion: integer("file_version").notNull().default(1),
+    /** Images only: the important part, as percentages across and down, kept in view where a Site crops the image. Null: the middle. */
+    focalX: smallint("focal_x"),
+    focalY: smallint("focal_y"),
     uploadedBy: uuid("uploaded_by").references(() => staff.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
-  (t) => [index("media_artist_created").on(t.artistId, t.createdAt)],
+  (t) => [index("media_artist_created").on(t.artistId, t.createdAt), index("media_artist_hash").on(t.artistId, t.contentHash)],
 );
 
 /** A word an Artist's media is found by ("live", "1979 tour"): one Artist's own, stored lower case. */

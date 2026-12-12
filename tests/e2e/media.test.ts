@@ -32,7 +32,7 @@ describe("the media library", () => {
   it("uploads an image, puts it on a Page once it has alt text, and serves resized copies on the Site only", async () => {
     const photo = await sharp({ create: { width: 1200, height: 800, channels: 3, background: "#225588" } }).jpeg().toBuffer();
     const uploaded = await upload(`Stage ${run}.jpg`, new Uint8Array(photo), "image/jpeg");
-    expect(uploaded.headers.location).toBe(`${library}?uploaded=1`);
+    expect(uploaded.headers.location).toMatch(new RegExp(`^${library}\\?uploaded=1&added=`));
 
     const listing = await send(adminHost, `${library}?q=${run}`, { cookie });
     const itemPath = new RegExp(`href="(${library}/[0-9a-f-]{36})"[^>]*>Stage ${run}<`).exec(listing.body)![1];

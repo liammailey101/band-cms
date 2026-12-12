@@ -61,3 +61,28 @@ export async function saveListPageSize(db: Db, staffId: string, list: AdminList,
     .set({ listPageSizes: sql`${staff.listPageSizes} || ${JSON.stringify({ [list]: size })}::jsonb` })
     .where(eq(staff.id, staffId));
 }
+
+/** Lists that can be seen as a grid of pictures or a list with details; the first is how they start. */
+export const LIST_VIEWS = { media: ["grid", "list"] } as const satisfies Partial<Record<AdminList, readonly ["grid", "list"]>>;
+export type ListView = "grid" | "list";
+
+/** Whether `name` is a list with views (it comes from a form, so it is checked). */
+export function hasListViews(name: string): name is keyof typeof LIST_VIEWS {
+  return Object.hasOwn(LIST_VIEWS, name);
+}
+
+/** How this Staff member last chose to see `list`. */
+export async function listViewFor(db: Db, staffId: string, list: keyof typeof LIST_VIEWS): Promise<ListView> {
+  const [row] = await db.select({ views: staff.listViews }).from(staff).where(eq(staff.id, staffId));
+  const chosen = row?.views[list];
+  return chosen && (LIST_VIEWS[list] as readonly string[]).includes(chosen) ? chosen : LIST_VIEWS[list][0];
+}
+
+/** Remember how this Staff member chose to see `list`, for every browser they use. */
+export async function saveListView(db: Db, staffId: string, list: keyof typeof LIST_VIEWS, view: string) {
+  if (!(LIST_VIEWS[list] as readonly string[]).includes(view)) throw new WorkspaceError("list-view-invalid", "view");
+  await db
+    .update(staff)
+    .set({ listViews: sql`${staff.listViews} || ${JSON.stringify({ [list]: view })}::jsonb` })
+    .where(eq(staff.id, staffId));
+}

@@ -7,7 +7,8 @@ import { deletePhotoGallery, editablePhotoGallery, publishPhotoGallery, unpublis
 import { deleteRelease, editableRelease, publishRelease, unpublishRelease } from "../content/releases";
 import { deleteSong, editableSong, publishSong, unpublishSong } from "../content/songs";
 import { deleteVideoGallery, editableVideoGallery, publishVideoGallery, unpublishVideoGallery } from "../content/video-galleries";
-import { artistForMedia, deleteUnusedMedia, findMedia } from "../media/media";
+import { artistForMedia, deleteUnusedMedia, findMedia, retagMedia } from "../media/media";
+import type { TagInput } from "../media/media-tags";
 import type { MediaStorage } from "../media/storage";
 import { log } from "../observability/log";
 import { MAX_BULK_ITEMS } from "./bulk-limits";
@@ -97,7 +98,8 @@ export async function bulkContentAction(db: Db, actor: Actor, artistId: string, 
   return result;
 }
 
-export const MEDIA_BULK_ACTIONS = ["delete-unused"] as const;
+export const MEDIA_BULK_ACTIONS = ["add-tags", "remove-tags", "delete-unused"] as const;
+export type MediaTagAction = "add-tags" | "remove-tags";
 
 /** Delete the chosen media items that nothing uses; each one still in use is refused by name. */
 export async function bulkDeleteUnusedMedia(db: Db, actor: Actor, artistId: string, itemIds: readonly string[], options: { storage?: MediaStorage } = {}) {
@@ -109,5 +111,20 @@ export async function bulkDeleteUnusedMedia(db: Db, actor: Actor, artistId: stri
     (id) => deleteUnusedMedia(db, actor, artistId, id, options),
   );
   log.info("media.bulk_deleted", { artistId, done: result.done, refused: result.refused.length });
+  return result;
+}
+
+/** Add the typed tags to every chosen media item, or take them off; a photo or video left with none is refused by name. */
+export async function bulkTagMedia(db: Db, actor: Actor, artistId: string, action: MediaTagAction, itemIds: readonly string[], tags: TagInput) {
+  requireBulkChoice(itemIds);
+  if (tags.names.length === 0) throw new WorkspaceError("bulk-tags-missing", "tags");
+  await artistForMedia(db, actor, artistId);
+  const change = action === "add-tags" ? { add: tags.names, createSimilar: tags.createSimilar } : { remove: tags.names };
+  const result = await runBulk(
+    itemIds,
+    async (id) => (await findMedia(db, actor, artistId, id)).title,
+    (id) => retagMedia(db, actor, artistId, id, change),
+  );
+  log.info("media.bulk_tagged", { artistId, action, done: result.done, refused: result.refused.length });
   return result;
 }

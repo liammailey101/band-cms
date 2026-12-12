@@ -1,6 +1,6 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
-import { and, asc, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { ListFilter } from "../admin/lists/list-filter";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client";
@@ -12,7 +12,7 @@ import { searchWhere } from "../db/like";
 import { log } from "../observability/log";
 import { storeImageVariants } from "./image-variants";
 import { inspectUpload } from "./inspect";
-import { setMediaTags, type TagInput } from "./media-tags";
+import { setMediaTags, tagsOfMedia, type TagInput } from "./media-tags";
 import { normaliseTag } from "./tag-names";
 import { mediaKeys, mediaStorage, type MediaStorage } from "./storage";
 
@@ -41,12 +41,7 @@ export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, f
   // Storage keys are lower case; a UUID in a URL may not be.
   const artistId = artistIdInput.toLowerCase();
   await requireOnArtist(db, actor, artistId, "use-media");
-  if (file.size === 0) throw new WorkspaceError("media-missing", "file");
-  if (file.size > Math.max(...Object.values(MEDIA_SIZE_LIMITS))) throw new WorkspaceError("media-too-large", "file");
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const inspected = await inspectUpload(bytes);
-  if (!inspected.ok) throw new WorkspaceError(inspected.reason === "image-too-large" ? "media-too-large" : "media-unsupported", "file");
-  if (bytes.length > MEDIA_SIZE_LIMITS[inspected.kind]) throw new WorkspaceError("media-too-large", "file");
+  const { bytes, inspected } = await readUpload(file);
 
   const storage = options.storage ?? mediaStorage();
   const id = randomUUID();
@@ -71,6 +66,7 @@ export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, f
           width: inspected.width ?? null,
           height: inspected.height ?? null,
           variants,
+          contentHash: hashOf(bytes),
           uploadedBy: actor.id,
         })
         .returning();
@@ -85,12 +81,105 @@ export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, f
   }
 }
 
+/** A file sent to the library, checked: its bytes and what they turned out to be. */
+async function readUpload(file: File) {
+  if (file.size === 0) throw new WorkspaceError("media-missing", "file");
+  if (file.size > Math.max(...Object.values(MEDIA_SIZE_LIMITS))) throw new WorkspaceError("media-too-large", "file");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const inspected = await inspectUpload(bytes);
+  if (!inspected.ok) throw new WorkspaceError(inspected.reason === "image-too-large" ? "media-too-large" : "media-unsupported", "file");
+  if (bytes.length > MEDIA_SIZE_LIMITS[inspected.kind]) throw new WorkspaceError("media-too-large", "file");
+  return { bytes, inspected: { ...inspected, kind: inspected.kind } };
+}
+
+const hashOf = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+/** Of the items just added, those whose file was already in the Artist's library, each with the earlier item. */
+export async function duplicatesOf(db: Db, artistId: string, mediaIds: readonly string[]) {
+  if (mediaIds.length === 0) return [];
+  const added = await db.select().from(media).where(and(eq(media.artistId, artistId), inArray(media.id, [...mediaIds]), isNotNull(media.contentHash)));
+  if (added.length === 0) return [];
+  const sameFile = await db
+    .select({ id: media.id, filename: media.filename, hash: media.contentHash, createdAt: media.createdAt })
+    .from(media)
+    .where(and(eq(media.artistId, artistId), inArray(media.contentHash, added.map((item) => item.contentHash!))))
+    .orderBy(asc(media.createdAt), asc(media.id));
+  return added.flatMap((item) => {
+    const earlier = sameFile.find((other) => other.hash === item.contentHash && other.id !== item.id && other.createdAt <= item.createdAt);
+    return earlier ? [{ id: item.id, filename: item.filename, earlier: { id: earlier.id, filename: earlier.filename } }] : [];
+  });
+}
+
+/**
+ * Swap a media item's file for another of the same kind, keeping the item, its title, tags and
+ * every place it is used. Its Site addresses change (`fileVersion`), so no old copy is shown.
+ */
+export async function replaceMediaFile(db: Db, actor: Actor, artistId: string, mediaId: string, file: File, options: Options = {}) {
+  const item = await findMedia(db, actor, artistId, mediaId);
+  await requireMayChangeMedia(db, actor, item);
+  const { bytes, inspected } = await readUpload(file);
+  if (inspected.kind !== item.kind) throw new WorkspaceError("media-replace-kind", "file");
+  const storage = options.storage ?? mediaStorage();
+  await storage.put(mediaKeys.original(item.artistId, item.id), bytes);
+  const variants =
+    inspected.kind === "image" ? await storeImageVariants(storage, item.artistId, item.id, bytes, inspected.width!, () => new WorkspaceError("media-unsupported", "file")) : [];
+  const [replaced] = await db
+    .update(media)
+    .set({
+      filename: cleanFilename(file.name),
+      contentType: inspected.contentType,
+      size: bytes.length,
+      width: inspected.width ?? null,
+      height: inspected.height ?? null,
+      variants,
+      contentHash: hashOf(bytes),
+      fileVersion: sql`${media.fileVersion} + 1`,
+    })
+    .where(eq(media.id, item.id))
+    .returning();
+  log.info("media.replaced", { artistId: item.artistId, mediaId: item.id, size: bytes.length });
+  return replaced;
+}
+
+/** Add tags to a media item, or take tags off it, keeping its others. A photo or video must keep one. */
+export async function retagMedia(db: Db, actor: Actor, artistId: string, mediaId: string, change: { add?: readonly string[]; remove?: readonly string[]; createSimilar?: boolean }) {
+  const item = await findMedia(db, actor, artistId, mediaId);
+  await requireMayChangeMedia(db, actor, item);
+  const now = (await tagsOfMedia(db, [item.id])).get(item.id) ?? [];
+  const removed = new Set((change.remove ?? []).map(normaliseTag));
+  const names = [...now.filter((name) => !removed.has(name)), ...(change.add ?? [])];
+  await db.transaction((tx) => setMediaTags(tx, item.artistId, item, { names, createSimilar: change.createSimilar ?? false }));
+  log.info("media.updated", { artistId: item.artistId, mediaId: item.id });
+}
+
+/** Set the important part of a photo, as whole percentages across and down; null puts it back in the middle. */
+export async function setFocalPoint(db: Db, actor: Actor, artistId: string, mediaId: string, point: { x: number; y: number } | null) {
+  const item = await findMedia(db, actor, artistId, mediaId);
+  await requireMayChangeMedia(db, actor, item);
+  const within = (n: number) => Number.isInteger(n) && n >= 0 && n <= 100;
+  if (item.kind !== "image" || (point && !(within(point.x) && within(point.y)))) throw new WorkspaceError("focal-point-invalid", "focal");
+  await db.update(media).set({ focalX: point?.x ?? null, focalY: point?.y ?? null }).where(eq(media.id, item.id));
+  log.info("media.updated", { artistId: item.artistId, mediaId: item.id });
+}
+
+/** Whether anything uses a media item, live or in a Draft: the same places `mediaWithUsage` lists. */
+const usedSql = sql`(
+  exists (select 1 from news_posts n where n.artist_id = ${media.artistId} and (n.cover_image = ${media.id} or n.draft->>'coverImage' = ${media.id}::text))
+  or exists (select 1 from releases r where r.artist_id = ${media.artistId} and (r.artwork = ${media.id} or r.draft->>'artwork' = ${media.id}::text))
+  or exists (select 1 from photo_galleries g where g.artist_id = ${media.artistId} and (g.cover = ${media.id} or g.photos::text like '%' || ${media.id}::text || '%' or g.draft::text like '%' || ${media.id}::text || '%'))
+  or exists (select 1 from video_galleries g where g.artist_id = ${media.artistId} and (g.cover = ${media.id} or g.videos::text like '%' || ${media.id}::text || '%' or g.draft::text like '%' || ${media.id}::text || '%'))
+  or exists (select 1 from artist_profiles p where p.artist_id = ${media.artistId} and (p.logo = ${media.id} or p.tech_rider = ${media.id} or p.hero_images::text like '%' || ${media.id}::text || '%' or p.press_photos::text like '%' || ${media.id}::text || '%'))
+  or exists (select 1 from lineup_members l where l.artist_id = ${media.artistId} and l.photo = ${media.id})
+  or exists (select 1 from pages pg join sites s on s.id = pg.site_id left join component_instances c on c.page_id = pg.id
+    where s.artist_id = ${media.artistId} and (c.props::text like '%' || ${media.id}::text || '%' or pg.draft::text like '%' || ${media.id}::text || '%'))
+)`;
+
 /** How many of the newest files a form's picker offers, until the media browser (#125) pages them. */
 export const PICKER_PAGE = { page: 1, size: 500 };
 
 const isMediaKind = (value: string | undefined): value is MediaKind => (mediaKind.enumValues as readonly (string | undefined)[]).includes(value);
 
-/** The Artist's media, newest first unless sorted otherwise; `q` matches titles and file names, `type` narrows to one kind of media, `tag` to one tag, and `tagged: "none"` to untagged items. */
+/** The Artist's media, newest first unless sorted otherwise; `q` matches titles and file names, `type` narrows to one kind of media, `tag` to one tag, `tagged: "none"` to untagged items, `alt: "missing"` to images needing alt text, `used: "no"` to items nothing uses, and `year` to those added that year. */
 export async function listMedia(db: Db, actor: Actor, artistId: string, options: { filter?: ListFilter; page?: PageRequest } = {}) {
   await requireOnArtist(db, actor, artistId, "use-media");
   const { filter = {}, page } = options;
@@ -100,6 +189,9 @@ export async function listMedia(db: Db, actor: Actor, artistId: string, options:
     searchWhere(filter.q?.trim(), media.title, media.filename),
     filter.tag ? sql`exists (select 1 from media_item_tags it join media_tags t on t.id = it.tag_id where it.media_id = ${media.id} and t.name = ${normaliseTag(filter.tag)})` : undefined,
     filter.tagged === "none" ? sql`not exists (select 1 from media_item_tags it where it.media_id = ${media.id})` : undefined,
+    filter.alt === "missing" ? and(eq(media.kind, "image"), isNull(media.altText), eq(media.decorative, false)) : undefined,
+    filter.used === "no" ? sql`not ${usedSql}` : undefined,
+    /^\d{4}$/.test(filter.year ?? "") ? sql`extract(year from ${media.createdAt} at time zone 'Europe/London') = ${Number(filter.year)}` : undefined,
   );
   const order =
     filter.sort === "oldest" ? [asc(media.createdAt), asc(media.id)] : filter.sort === "title" ? [asc(sql`lower(${media.title})`), asc(media.id)] : [desc(media.createdAt), desc(media.id)];
@@ -368,6 +460,6 @@ export function needsAltText(item: Pick<MediaItem, "kind" | "altText" | "decorat
 }
 
 /** The smallest stored copy of an image, for admin thumbnails; null for anything else. `libraryPath` is the admin media library's path. */
-export function mediaThumbnail(libraryPath: string, item: Pick<MediaItem, "id" | "kind" | "variants">) {
-  return item.kind === "image" && item.variants.length > 0 ? `${libraryPath}/${item.id}/file/w${item.variants[0]}.webp` : null;
+export function mediaThumbnail(libraryPath: string, item: Pick<MediaItem, "id" | "kind" | "variants" | "fileVersion">) {
+  return item.kind === "image" && item.variants.length > 0 ? `${libraryPath}/${item.id}/file/w${item.variants[0]}.webp?v=${item.fileVersion}` : null;
 }

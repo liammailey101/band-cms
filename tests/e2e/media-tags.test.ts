@@ -46,7 +46,7 @@ describe("tagging media", () => {
     expect(refused.headers.location).toContain("error=tags-missing");
     expect((await send(adminHost, refused.headers.location as string, { cookie })).body).toContain("Add at least one tag.");
 
-    expect((await upload("first.png", "Live Shots, 1979")).headers.location).toBe(`${library}?uploaded=1`);
+    expect((await upload("first.png", "Live Shots, 1979")).headers.location).toContain(`${library}?uploaded=1&added=`);
     await upload("second.png", "live-shots");
     const tagged = await send(adminHost, `${library}?tag=live+shots`, { cookie });
     expect(tagged.body).toContain("Showing all 2 items");
@@ -58,7 +58,7 @@ describe("tagging media", () => {
     const asked = await send(adminHost, close.headers.location as string, { cookie });
     expect(asked.body).toContain("There&#x27;s already a tag “live shots”, close to “live shot”.");
 
-    expect((await upload("third.png", "live shot", { createSimilar: "on" })).headers.location).toBe(`${library}?uploaded=1`);
+    expect((await upload("third.png", "live shot", { createSimilar: "on" })).headers.location).toContain(`${library}?uploaded=1&added=`);
   });
 
   it("renames, merges and deletes tags on the Tags screen, moving every item", async () => {

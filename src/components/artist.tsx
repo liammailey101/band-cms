@@ -7,7 +7,7 @@ import { pressQuotesOf, type PressQuote } from "../content/press";
 import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
-import { mediaUrl, resolveMedia, type ResolvedMedia } from "./media";
+import { focusStyle, mediaUrl, resolveMedia, type ResolvedMedia } from "./media";
 import { RichTextBlocks, underHeading } from "./rich-text";
 
 /**
@@ -33,6 +33,7 @@ function Img({ image, sizes, className, eager = false }: { image: ResolvedMedia;
     <img
       className={className}
       src={image.src}
+      style={focusStyle(image)}
       srcSet={image.srcSet}
       sizes={sizes}
       alt={image.alt ?? ""}
@@ -684,7 +685,7 @@ export const downloadsComponent = defineComponent<DownloadsProps, Download[]>({
     const found = await loadArtistMedia(context.db, context.artistId, chosen.map((slot) => slot.id));
     return chosen.flatMap((slot) => {
       const file = found.get(slot.id);
-      return file?.kind === "file" ? [{ href: mediaUrl(file.id, "original"), label: slot.label || `Download ${file.title}` }] : [];
+      return file?.kind === "file" ? [{ href: mediaUrl(file.id, "original", file.fileVersion), label: slot.label || `Download ${file.title}` }] : [];
     });
   },
   classNames: [
@@ -741,7 +742,7 @@ export const techRiderComponent = defineComponent<TechRiderProps, { href: string
     const profile = await liveArtistProfile(context.db, context.artistId);
     if (!profile?.techRider) return null;
     const file = (await loadArtistMedia(context.db, context.artistId, [profile.techRider])).get(profile.techRider);
-    return file?.kind === "file" ? { href: mediaUrl(file.id, "original") } : null;
+    return file?.kind === "file" ? { href: mediaUrl(file.id, "original", file.fileVersion) } : null;
   },
   classNames: [{ selector: ".c-tech-rider", description: "Tech rider: the paragraph holding the download link" }],
   css: `.c-tech-rider {

@@ -9,7 +9,7 @@ import { loadArtistMedia } from "../media/media";
 import { DateAndCount, GALLERY_HEADER_DEFAULTS, GalleryHeader, GalleryPreviews, galleryHeaderFields, galleryHeaderSchema, galleryListClassNames, galleryListCss, galleryListFields, galleryListSettings, moreThanShown, type GalleryHeaderProps, type GalleryPreview } from "./gallery-parts";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
-import { mediaUrl, resolveMedia, videoThumbnailUrl, type ResolvedMedia } from "./media";
+import { focusStyle, mediaUrl, resolveMedia, videoThumbnailUrl, type ResolvedMedia } from "./media";
 import { VideoPopUpPlayer } from "./video-popup-player";
 import { videoPosterClassNames, videoPosterCss } from "./video-posters";
 import { galleryOrderField, galleryOrderSchema } from "./list-filter";
@@ -192,8 +192,9 @@ export const videoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
       const file = media.get(video.ref);
       // A video deleted from the media library (or no longer a video) simply drops out; so do captions.
       if (file?.kind !== "video") return [];
-      const captions = video.captions && media.get(video.captions)?.contentType === CAPTIONS_CONTENT_TYPE ? mediaUrl(video.captions, "original") : null;
-      return [{ ...shown, kind: "upload", src: mediaUrl(file.id, "original"), captions }];
+      const captionFile = video.captions ? media.get(video.captions) : undefined;
+      const captions = captionFile?.contentType === CAPTIONS_CONTENT_TYPE ? mediaUrl(captionFile.id, "original", captionFile.fileVersion) : null;
+      return [{ ...shown, kind: "upload", src: mediaUrl(file.id, "original", file.fileVersion), captions }];
     });
     return { id: found.id, title: found.title, videos, consent: playerConsent(context) };
   },
@@ -340,6 +341,7 @@ export function VideoGalleryList({ heading, showDescriptions, layout, showDates,
                 <img
                   className="c-video-gallery-list__cover"
                   src={gallery.cover.src}
+                  style={focusStyle(gallery.cover)}
                   srcSet={gallery.cover.srcSet}
                   sizes="(min-width: 40rem) 20rem, 100vw"
                   alt=""

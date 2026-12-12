@@ -5,7 +5,7 @@ import { fillUrlPattern } from "../content/url-pattern";
 import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
-import { resolveMedia, type ResolvedMedia } from "./media";
+import { focusStyle, resolveMedia, type ResolvedMedia } from "./media";
 import { leaveOutTagsField, leaveOutTagsSchema, leftOutTags, tagFilterField, tagFilterSchema } from "./list-filter";
 import { detailPatternFor } from "./detail-links";
 import { leadingColumns } from "./leading-columns";
@@ -133,6 +133,7 @@ function ListedPostItem({ post, block, headingLevel, showSummary, showCover, sho
     <img
       className={className}
       src={cover.src}
+      style={focusStyle(cover)}
       srcSet={cover.srcSet}
       sizes={sizes}
       alt=""
@@ -777,6 +778,7 @@ export function NewsPostCover({ width, data }: NewsPostCoverProps & { data: Reso
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={data.src}
+        style={focusStyle(data)}
         srcSet={data.srcSet}
         sizes={COVER_SIZES[width]}
         alt={data.alt ?? ""}

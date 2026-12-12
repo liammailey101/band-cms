@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
+import { FocalPointPicker } from "@/admin/components/focal-point-picker";
 import { MediaUsageList } from "@/admin/components/media-usage-list";
 import { TagField } from "@/admin/components/tag-field";
 import { similarTagOf } from "@/admin/media-tag-form";
@@ -20,10 +21,12 @@ import { needsTags } from "@/media/tag-names";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string; media: string }>;
-  searchParams: Promise<{ error?: string; field?: string; detail?: string; saved?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; detail?: string; saved?: string; replaced?: string }>;
 };
 
 export const metadata: Metadata = { title: "Media" };
+
+const KIND_WORDS = { image: "photo", video: "video", audio: "audio file", file: "file" } as const;
 
 /** One media item: see it, rename and tag it, give an image alt text, or delete it after seeing where it is used. */
 export default async function MediaItemScreen({ params, searchParams }: Props) {
@@ -36,6 +39,9 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
   const [known, tagged] = await Promise.all([listTags(db, staff, artistId), tagsOfMedia(db, [item.id])]);
   const library = adminPath(slug, `/artists/${artistId}/media`);
   const files = `${library}/${item.id}/file`;
+  // The file's version keeps a replaced file from showing as its cached old copy.
+  const version = `?v=${item.fileVersion}`;
+  const preview = item.kind === "image" ? `${files}/w${item.variants.filter((w) => w <= 1024).pop() ?? item.variants[0]}.webp${version}` : null;
   const error = workspaceErrorMessage(query.error);
   const errorOn = (name: string) => (error && query.field === name ? error : null);
 
@@ -45,23 +51,24 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
         {`${item.filename} · ${formatSize(item.size)}${item.width ? ` · ${item.width} × ${item.height} pixels` : ""}`}
       </PageHeader>
 
-      {query.saved ? <Notice className="mb-6">Saved.</Notice> : null}
+      {query.saved ? <Notice className="mb-6">{query.saved === "focal" ? "Focal point saved." : "Saved."}</Notice> : null}
+      {query.replaced ? <Notice className="mb-6">File replaced. Everywhere it is used now shows the new one.</Notice> : null}
       <FormError message={error} className="mb-6" />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="overflow-hidden rounded-lg border bg-muted">
           {item.kind === "image" ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={`${files}/w${item.variants.filter((w) => w <= 1024).pop() ?? item.variants[0]}.webp`} alt={item.altText ?? ""} className="w-full" />
+            <img src={preview!} alt={item.altText ?? ""} className="w-full" />
           ) : item.kind === "video" ? (
-            <video controls preload="metadata" src={`${files}/original`} className="w-full">
-              <a href={`${files}/original`}>Download the video</a>
+            <video controls preload="metadata" src={`${files}/original${version}`} className="w-full">
+              <a href={`${files}/original${version}`}>Download the video</a>
             </video>
           ) : item.kind === "audio" ? (
-            <audio controls preload="metadata" src={`${files}/original`} className="w-full p-4" />
+            <audio controls preload="metadata" src={`${files}/original${version}`} className="w-full p-4" />
           ) : (
             <p className="p-6">
-              <a href={`${files}/original`} className="underline underline-offset-4">
+              <a href={`${files}/original${version}`} className="underline underline-offset-4">
                 {`Download ${item.filename}`}
               </a>
             </p>
@@ -134,6 +141,29 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
           </form>
         </SectionCard>
       </div>
+
+      {item.kind === "image" ? (
+        <SectionCard title="Focal point" className="mt-10 max-w-xl">
+          <FocalPointPicker action={`${library}/${item.id}/focal`} src={preview!} x={item.focalX} y={item.focalY} error={errorOn("focal")} />
+        </SectionCard>
+      ) : null}
+
+      <SectionCard title="Replace file" className="mt-10 max-w-xl">
+        <form method="post" action={`${library}/${item.id}/replace`} encType="multipart/form-data" className="grid gap-3">
+          <Field
+            id="media-replace"
+            label={`New ${KIND_WORDS[item.kind]}`}
+            name="file"
+            type="file"
+            required
+            error={errorOn("file")}
+            hint="Everywhere this is used shows the new file instead. Its title, tags and alt text stay; check the alt text still fits."
+          />
+          <Button type="submit" variant="secondary" className="justify-self-start">
+            Replace file
+          </Button>
+        </form>
+      </SectionCard>
 
       <SectionCard title="Delete" className="mt-10 max-w-xl">
         <div className="grid gap-2">

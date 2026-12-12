@@ -1,8 +1,8 @@
 import type { MediaItem } from "./media";
 
 /**
- * The HTTP response for one stored media file. Files never change once
- * stored (a new upload gets a new id), but may be deleted, so public copies
+ * The HTTP response for one stored media file. A file at one address never
+ * changes (a replaced file's addresses carry its new `?v=`), but may be deleted, so public copies
  * are cached for a day rather than for good. Byte
  * ranges are honoured so video and audio can seek. Nothing served can run
  * script: types are fixed by our own inspection, browsers are told not to

@@ -9,7 +9,7 @@ import { defineComponent } from "./definition";
 import { DateAndCount, GALLERY_HEADER_DEFAULTS, GalleryHeader, GalleryPreviews, galleryHeaderFields, galleryHeaderSchema, galleryListClassNames, galleryListCss, galleryListFields, galleryListSettings, moreThanShown, type GalleryHeaderProps } from "./gallery-parts";
 import { GalleryLightbox } from "./gallery-lightbox";
 import { galleryOrderField, galleryOrderSchema } from "./list-filter";
-import { resolveMedia, type ResolvedMedia } from "./media";
+import { focusStyle, resolveMedia, type ResolvedMedia } from "./media";
 import { Pager, pageWindow, type PagedData } from "./paging";
 
 /**
@@ -90,6 +90,7 @@ export function PhotoGallery({ heading, layout, lightbox, showCaptions, captions
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={photo.image.src}
+            style={focusStyle(photo.image)}
             srcSet={photo.image.srcSet}
             sizes={THUMB_SIZES[layout]}
             alt={photo.image.alt ?? ""}
@@ -452,6 +453,7 @@ export function PhotoGalleryList({ heading, layout, showDates, emptyText, data }
                 <img
                   className="c-photo-gallery-list__cover"
                   src={gallery.cover.src}
+                  style={focusStyle(gallery.cover)}
                   srcSet={gallery.cover.srcSet}
                   sizes="(min-width: 40rem) 20rem, 100vw"
                   alt=""

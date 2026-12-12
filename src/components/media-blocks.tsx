@@ -4,7 +4,7 @@ import type { ArtistLink } from "../db/schema";
 import { PlayerConsent, playerConsent, playerConsentClassNames, playerConsentCss, type PlayerConsentData } from "./player-consent";
 import { defineComponent } from "./definition";
 import { parseEmbed } from "./embeds";
-import type { MediaLookup } from "./media";
+import { focusStyle, type MediaLookup } from "./media";
 import { linkTarget } from "./site-links";
 import { artistLinks, SocialIconList } from "./site-chrome";
 import { featuredNewsPost, type ListedPost } from "./news";
@@ -149,6 +149,7 @@ export function HeroBanner({ image, heading, headingLevel, hideHeading, text, bu
         <img
           className="c-hero-banner__image"
           src={picture.src}
+          style={focusStyle(picture)}
           srcSet={picture.srcSet}
           sizes="100vw"
           alt={picture.alt ?? ""}

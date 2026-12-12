@@ -1,4 +1,5 @@
 import type { MediaKind } from "../db/schema";
+import type { CSSProperties } from "react";
 
 /**
  * Media as a Component sees it when rendering: already checked to belong to
@@ -19,6 +20,8 @@ export type ResolvedMedia = {
   /** Images: words to show under it, and who to credit, where a Component shows them ("" when none). */
   caption: string;
   credit: string;
+  /** Images: the part to keep in view where a Component crops it, as a CSS position ("20% 75%"); null for the middle. */
+  focus: string | null;
 };
 
 /** Finds media by id for a Component; null if it is gone or belongs to another Artist. */
@@ -26,9 +29,14 @@ export type MediaLookup = (id: unknown) => ResolvedMedia | null;
 
 export const noMedia: MediaLookup = () => null;
 
-/** Where a Site serves its media: the same host, so previews and custom domains just work. */
-export function mediaUrl(id: string, file: string) {
-  return `/_media/${id}/${file}`;
+/** Where a Site serves its media: the same host, so previews and custom domains just work. A replaced file's `version` makes a new address. */
+export function mediaUrl(id: string, file: string, version = 1) {
+  return `/_media/${id}/${file}${version > 1 ? `?v=${version}` : ""}`;
+}
+
+/** The style that keeps an image's focal point in view where Site CSS crops it (the reset sets `object-position` from it). */
+export function focusStyle(media: Pick<ResolvedMedia, "focus"> | null | undefined) {
+  return media?.focus ? ({ "--bc-focus": media.focus } as CSSProperties) : undefined;
 }
 
 /** Where a Site serves the poster still of a YouTube video it shows (src/sites/video-thumbnail-route.ts). */
@@ -47,6 +55,9 @@ export function resolveMedia(item: {
   variants: number[];
   caption?: string;
   credit?: string;
+  fileVersion?: number;
+  focalX?: number | null;
+  focalY?: number | null;
 }): ResolvedMedia {
   const image = item.kind === "image";
   const largest = item.variants[item.variants.length - 1];
@@ -57,9 +68,10 @@ export function resolveMedia(item: {
     alt: image ? (item.decorative ? "" : item.altText) : item.title,
     width: item.width,
     height: item.height,
-    src: image ? mediaUrl(item.id, `w${largest}.webp`) : mediaUrl(item.id, "original"),
-    srcSet: image ? item.variants.map((w) => `${mediaUrl(item.id, `w${w}.webp`)} ${w}w`).join(", ") : "",
+    src: image ? mediaUrl(item.id, `w${largest}.webp`, item.fileVersion) : mediaUrl(item.id, "original", item.fileVersion),
+    srcSet: image ? item.variants.map((w) => `${mediaUrl(item.id, `w${w}.webp`, item.fileVersion)} ${w}w`).join(", ") : "",
     caption: image ? (item.caption ?? "") : "",
     credit: image ? (item.credit ?? "") : "",
+    focus: image && item.focalX != null && item.focalY != null ? `${item.focalX}% ${item.focalY}%` : null,
   };
 }
