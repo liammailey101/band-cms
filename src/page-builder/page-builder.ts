@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { searchWhere } from "../db/like";
 import type { ListFilter } from "../admin/lists/list-filter";
 import { checkFields, checkFieldsAsync, FormProblems, need, type FormProblem } from "@/admin/forms/problems";
-import { CHECKS, type CheckResult } from "@/admin/forms/rules";
+import { CHECKS } from "@/admin/forms/rules";
 import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import { and, asc, eq, inArray, isNotNull, isNull, ne, not, sql } from "drizzle-orm";
 import { isUniqueViolation } from "../db/errors";
@@ -22,7 +22,7 @@ import { refusedHrefs } from "../components/rich-text-links";
 import { slugify } from "../content/slugs";
 import { normaliseTag } from "../content/tags";
 import { parseUrlPattern } from "../content/url-pattern";
-import { publishProblemsOf, requirePublishable, type PublishRules } from "../content/publish-rules";
+import { problemOf, publishProblemsOf, requirePublishable, type PublishRules } from "../content/publish-rules";
 import { log } from "../observability/log";
 import { trimSlashes } from "../routing/paths";
 import { hashToken, newToken } from "../security/tokens";
@@ -103,6 +103,11 @@ export async function listSitePages(
   const plainPage = and(isNull(pages.detailOf), eq(pages.isFrame, false));
   const shownTitle = sql`coalesce(${pages.draft}->>'title', ${pages.title})`;
   const shownPath = sql`coalesce(${pages.draft}->>'path', ${pages.path})`;
+  // Needs attention looks at each live Page's Components and media, so the matching ids are found first.
+  const attention =
+    filter.status === "attention"
+      ? [...(await pagesNeedingAttention(db, actor, siteId, (await db.select({ id: pages.id }).from(pages).where(and(eq(pages.siteId, siteId), isNotNull(pages.publishedAt)))).map((p) => p.id))).keys()]
+      : [];
   const where = and(
     eq(pages.siteId, siteId),
     options.only === "pages" ? plainPage : options.only === "frame-and-layouts" ? not(plainPage!) : undefined,
@@ -110,6 +115,7 @@ export async function listSitePages(
     filter.status === "live" ? and(isNotNull(pages.publishedAt), isNull(pages.draft)) : undefined,
     filter.status === "draft" ? isNull(pages.publishedAt) : undefined,
     filter.status === "changed" ? and(isNotNull(pages.publishedAt), isNotNull(pages.draft)) : undefined,
+    filter.status === "attention" ? (attention.length > 0 ? inArray(pages.id, attention) : sql`false`) : undefined,
   );
   const order = filter.sort === "title" ? [asc(sql`lower(${shownTitle})`), asc(pages.id)] : [asc(shownPath), asc(pages.id)];
   return fetchPage(options.page, () => countRows(db, pages, where), async (limit, offset) => {
@@ -665,7 +671,7 @@ async function liveSnapshot(db: Db | Tx, row: PageRow): Promise<PageDraft> {
   return snapshotOf(row, live);
 }
 
-type LiveComponent = { id: string; pageId: string; type: string; props: unknown; parent: number | null; slot: number | null };
+type LiveComponent = { id: string; pageId: string; type: string; props: unknown; parent: number | null; slot: number };
 
 /** The live Components of these Pages, each Page's in order. */
 function liveComponentsOf(db: Pick<Db, "select">, pageIds: string[]): Promise<LiveComponent[]> {
@@ -697,7 +703,7 @@ function snapshotOf(row: PageRow, components: LiveComponent[]): PageDraft {
       id: ids[i],
       type: c.type,
       props: c.props as Record<string, unknown>,
-      ...(c.parent !== null && ids[c.parent] ? { parent: ids[c.parent], slot: c.slot ?? undefined } : {}),
+      ...(c.parent !== null && ids[c.parent] ? { parent: ids[c.parent], slot: c.slot } : {}),
     })),
   };
 }
@@ -715,8 +721,6 @@ async function requirePathFree(tx: Tx, siteId: string, path: string, exceptPageI
     .where(exceptPageId ? and(eq(pages.siteId, siteId), ne(pages.id, exceptPageId)) : eq(pages.siteId, siteId));
   if (others.some((p) => p.path === path || p.draft?.path === path)) throw new WorkspaceError("path-taken", "slug");
 }
-
-const problemOf = (field: string, result: CheckResult<unknown>): FormProblem[] => (result.ok ? [] : [{ field, code: result.code }]);
 
 /**
  * What a Page needs before it can be published (#121): its title and search texts within their limits,

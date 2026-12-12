@@ -4,7 +4,7 @@ import type { Db } from "../db/client";
 import { media, mediaItemTags, type GigDraft, type NewsPostDraft, type PhotoGalleryDraft, type ReleaseDraft, type SongDraft, type VideoGalleryDraft } from "../db/schema";
 import { FormProblems, type FormProblem } from "../admin/forms/problems";
 import { isUuid } from "../admin/uuid";
-import { CHECKS } from "../admin/forms/rules";
+import { CHECKS, type CheckResult } from "../admin/forms/rules";
 import { imageIdsIn } from "../components/rich-text";
 
 /**
@@ -22,11 +22,11 @@ export type PublishRules<Draft> = {
 type MediaFacts = { needsAlt: boolean; untagged: boolean };
 
 const missing = (field: string, code: FormProblem["code"]): FormProblem => ({ field, code });
+/** A rule's problem with `field`, if it has one. */
+export const problemOf = (field: string, result: CheckResult<unknown>): FormProblem[] => (result.ok ? [] : [{ field, code: result.code }]);
+
 /** A title within its limit: forms check it on every save, but items moved across from an old site may break it. */
-const titled = (d: { title: string }): FormProblem[] => {
-  const result = CHECKS.title(d.title);
-  return result.ok ? [] : [{ field: "title", code: result.code }];
-};
+const titled = (d: { title: string }) => problemOf("title", CHECKS.title(d.title));
 const blocksIn = (value: unknown) => (Array.isArray(value) ? value.length : 0);
 
 export const NEWS_RULES: PublishRules<NewsPostDraft> = {

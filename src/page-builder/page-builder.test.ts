@@ -462,6 +462,8 @@ describe("publish rules (#121)", () => {
       { field: "seoDescription", code: "seo-description-too-long" },
     ]);
     expect(attention.has(other.id)).toBe(false);
+    // The Pages list's status filter finds them.
+    expect((await listSitePages(db, designer, site.id, { only: "pages", filter: { status: "attention" } })).items.map((p) => p.id)).toEqual([page.id]);
     expect((await loadPublishedPage(db, site.id, "/tour"))?.title).toBe("x".repeat(121));
   });
 });

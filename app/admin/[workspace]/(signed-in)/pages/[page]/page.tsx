@@ -464,7 +464,7 @@ export default async function PageBuilder({ params, searchParams }: Props) {
                     ) : (
                       <>
                         One or two sentences for search results.{" "}
-                        <span className="font-medium text-amber-700 dark:text-amber-400">There is none yet: search engines will pick some text from the Page instead.</span>
+                        <span className="font-medium text-warning">There is none yet: search engines will pick some text from the Page instead.</span>
                       </>
                     )
                   }
