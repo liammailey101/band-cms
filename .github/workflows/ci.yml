@@ -1,8 +1,15 @@
 name: CI
 
 on:
+  # Pull requests are tested once, as a pull request; pushes are tested only on main.
   push:
+    branches: [main]
   pull_request:
+
+# A newer push to the same pull request stops the older run.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
