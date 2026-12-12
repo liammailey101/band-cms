@@ -6,11 +6,13 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { eq } from "drizzle-orm";
+import sharp from "sharp";
 import { createNewsPost } from "../content/news";
 import { newsPosts } from "../db/schema";
 import { listMedia, uploadMedia } from "../media/media";
 import { diskStorage } from "../media/storage";
-import { bulkContentAction, bulkDeleteUnusedMedia } from "./bulk-actions";
+import { tagsOfMedia } from "../media/media-tags";
+import { bulkContentAction, bulkDeleteUnusedMedia, bulkTagMedia } from "./bulk-actions";
 import { setStaffRoles } from "./staff";
 
 const db = useTestDb({ beforeEach, afterAll });
@@ -102,5 +104,24 @@ describe("deleting unused media in bulk", () => {
     });
     expect((await listMedia(db, editor, artist.id)).items.map((item) => item.id)).toEqual([cover.id]);
     await expect(bulkDeleteUnusedMedia(db, designer, artist.id, [], { storage })).rejects.toMatchObject({ code: "bulk-nothing-chosen" });
+  });
+});
+
+describe("tagging media in bulk", () => {
+  it("adds and removes tags on every ticked item, refusing to leave a photo with none", async () => {
+    const { editor, artist } = await givenTeam();
+    const storage = diskStorage(await mkdtemp(path.join(tmpdir(), "bandcms-bulk-tags-")));
+    const bytes = await sharp({ create: { width: 40, height: 30, channels: 3, background: "#123456" } }).png().toBuffer();
+    const photo = await uploadMedia(db, editor, artist.id, new File([new Uint8Array(bytes)], "gig.png", { type: "image/png" }), { storage, tags: { names: ["live"], createSimilar: false } });
+    const rider = await uploadMedia(db, editor, artist.id, new File(["%PDF-1.4 r"], "rider.pdf", { type: "application/pdf" }), { storage });
+    const tagsOf = async (id: string) => (await tagsOfMedia(db, [id])).get(id) ?? [];
+
+    expect(await bulkTagMedia(db, editor, artist.id, "add-tags", [photo.id, rider.id], { names: ["1979", "Press"], createSimilar: false })).toEqual({ done: 2, refused: [] });
+    expect(await tagsOf(photo.id)).toEqual(["1979", "live", "press"]);
+
+    const removed = await bulkTagMedia(db, editor, artist.id, "remove-tags", [photo.id, rider.id], { names: ["live", "1979", "press"], createSimilar: false });
+    expect(removed).toEqual({ done: 1, refused: [{ name: "gig", code: "tags-missing" }] });
+    expect(await tagsOf(rider.id)).toEqual([]);
+    await expect(bulkTagMedia(db, editor, artist.id, "add-tags", [photo.id], { names: [], createSimilar: false })).rejects.toMatchObject({ code: "bulk-tags-missing" });
   });
 });

@@ -4,7 +4,7 @@ import type { ArtistLink } from "../db/schema";
 import { PlayerConsent, playerConsent, playerConsentClassNames, playerConsentCss, type PlayerConsentData } from "./player-consent";
 import { defineComponent } from "./definition";
 import { parseEmbed } from "./embeds";
-import type { MediaLookup } from "./media";
+import { focusStyle, type MediaLookup } from "./media";
 import { linkTarget } from "./site-links";
 import { artistLinks, SocialIconList } from "./site-chrome";
 import { featuredNewsPost, type ListedPost } from "./news";
@@ -103,7 +103,7 @@ const TEARS = 6;
  * colour fringe is an SVG filter the picture itself uses. Everything that
  * moves stops within 5 seconds (WCAG 2.2.2), leaving the fringe and scanlines.
  */
-function VhsLayers({ id, src }: { id: string; src: { src: string; srcSet?: string } }) {
+function VhsLayers({ id, src }: { id: string; src: { src: string; srcSet?: string; focus?: string | null } }) {
   return (
     <div className="c-hero-banner__vhs" aria-hidden="true">
       <svg className="c-hero-banner__vhs-filters" width="0" height="0" focusable="false">
@@ -112,7 +112,7 @@ function VhsLayers({ id, src }: { id: string; src: { src: string; srcSet?: strin
       </svg>
       {Array.from({ length: TEARS }, (_, i) => (
         // eslint-disable-next-line @next/next/no-img-element
-        <img key={i} className={`c-hero-banner__tear c-hero-banner__tear--${i + 1}`} src={src.src} srcSet={src.srcSet} sizes="100vw" alt="" />
+        <img key={i} className={`c-hero-banner__tear c-hero-banner__tear--${i + 1}`} src={src.src} srcSet={src.srcSet} style={focusStyle(src)} sizes="100vw" alt="" />
       ))}
       <div className="c-hero-banner__scanlines" />
       <NoiseLayer id={`${id}-noise`} className="c-hero-banner__noise" frequency={0.85} />
@@ -149,6 +149,7 @@ export function HeroBanner({ image, heading, headingLevel, hideHeading, text, bu
         <img
           className="c-hero-banner__image"
           src={picture.src}
+          style={focusStyle(picture)}
           srcSet={picture.srcSet}
           sizes="100vw"
           alt={picture.alt ?? ""}

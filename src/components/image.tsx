@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { defineComponent } from "./definition";
-import type { MediaLookup } from "./media";
+import { focusStyle, type MediaLookup } from "./media";
 
 const imageSchema = z.object({
   image: z.union([z.uuid(), z.literal("")]),
@@ -22,6 +22,7 @@ export function Image({ image, caption, width, media }: ImageProps & { media: Me
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={found.src}
+        style={focusStyle(found)}
         srcSet={found.srcSet}
         sizes={SIZES[width]}
         alt={found.alt ?? found.title}

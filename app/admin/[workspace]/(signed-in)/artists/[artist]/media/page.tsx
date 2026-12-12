@@ -13,7 +13,11 @@ import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
-import { pageRequestFor } from "@/admin/list-page-sizes";
+import { listViewFor, pageRequestFor } from "@/admin/list-page-sizes";
+import { isUuid } from "@/admin/uuid";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
+import { formatSiteDay, isoSiteDate } from "@/content/dates";
+import { LayoutGrid, List } from "lucide-react";
 import { accessToArtist, roleAllows } from "@/admin/permissions";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Badge } from "@/admin/ui/badge";
@@ -22,7 +26,7 @@ import { Input } from "@/admin/ui/input";
 import { Label } from "@/admin/ui/label";
 import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
-import { artistForMedia, formatSize, listMedia, needsAltText, mediaThumbnail } from "@/media/media";
+import { artistForMedia, duplicatesOf, formatSize, listMedia, needsAltText, mediaThumbnail } from "@/media/media";
 import { listTags, tagsOfMedia } from "@/media/media-tags";
 import { needsTags } from "@/media/tag-names";
 
@@ -43,9 +47,11 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
   const db = getDb();
   const artist = await artistForMedia(db, staff, artistId).catch(notFoundOnRefusal);
   const filter = readListFilter(LIST_FILTERS.media, query);
-  const items = await listMedia(db, staff, artistId, { filter, page: await pageRequestFor(db, staff.id, "media", query) });
+  const [items, view] = await Promise.all([listMedia(db, staff, artistId, { filter, page: await pageRequestFor(db, staff.id, "media", query) }), listViewFor(db, staff.id, "media")]);
+  const duplicates = await duplicatesOf(db, artistId, (query.added ?? "").split(",").filter(isUuid));
   const [known, tagged] = await Promise.all([listTags(db, staff, artistId), tagsOfMedia(db, items.items.map((item) => item.id))]);
   const base = adminPath(slug, `/artists/${artistId}/media`);
+  const shownQuery = new URLSearchParams({ ...filter, ...(query.page ? { page: query.page } : {}) }).toString();
   const canManageTags = roleAllows(await accessToArtist(db, staff, artistId), "manage-tags");
   const uploaded = Number(query.uploaded) || 0;
   const error = workspaceErrorMessage(query.error);
@@ -69,6 +75,25 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
       </PageHeader>
 
       {uploaded ? <Notice className="mb-6">{addedCount(uploaded)}</Notice> : null}
+      {duplicates.length > 0 ? (
+        <Notice className="mb-6">
+          <span className="grid gap-1">
+            {duplicates.map((copy) => (
+              <span key={copy.id}>
+                {`This looks like ${copy.earlier.filename}, already in the library: `}
+                <Link href={`${base}/${copy.earlier.id}`} className="underline underline-offset-4">
+                  {`open ${copy.earlier.filename}`}
+                </Link>
+                {" or "}
+                <Link href={`${base}/${copy.id}/delete`} className="underline underline-offset-4">
+                  {`delete the new copy (${copy.filename})`}
+                </Link>
+                .
+              </span>
+            ))}
+          </span>
+        </Notice>
+      ) : null}
       {query.deleted ? <Notice className="mb-6">Media deleted.</Notice> : null}
 
       <SectionCard title="Add media" className="mb-8">
@@ -119,13 +144,95 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
           <SelectAllRows formId="media-bulk" />
           <span aria-hidden="true">All on this page</span>
         </label>
+        <span className="flex flex-wrap items-center gap-2">
+          <Label htmlFor="media-bulk-tags" className="text-sm">
+            Tags
+          </Label>
+          <Input id="media-bulk-tags" name="tags" className="h-9 w-44" aria-describedby="media-bulk-tags-hint" />
+          <span id="media-bulk-tags-hint" className="text-xs text-muted-foreground">
+            Separate with commas
+          </span>
+          <Button type="submit" name="action" value="add-tags" variant="secondary" size="sm">
+            Add tags
+          </Button>
+          <Button type="submit" name="action" value="remove-tags" variant="secondary" size="sm">
+            Remove tags
+          </Button>
+        </span>
         <Button type="submit" name="action" value="delete-unused" variant="destructive-outline" size="sm">
           Delete unused
         </Button>
       </BulkArea>
 
+      {items.total > 0 ? (
+        <form method="post" action={adminPath(slug, "/list-view")} className="mb-3 flex items-center gap-2" role="group" aria-label="Show media as">
+          <input type="hidden" name="list" value="media" />
+          <input type="hidden" name="back" value={`/artists/${artistId}/media${shownQuery ? `?${shownQuery}` : ""}`} />
+          <span className="text-sm text-muted-foreground" aria-hidden="true">
+            Show as
+          </span>
+          <Button type="submit" name="view" value="grid" variant={view === "grid" ? "secondary" : "ghost"} size="sm" aria-pressed={view === "grid"}>
+            <LayoutGrid aria-hidden="true" />
+            Grid
+          </Button>
+          <Button type="submit" name="view" value="list" variant={view === "list" ? "secondary" : "ghost"} size="sm" aria-pressed={view === "list"}>
+            <List aria-hidden="true" />
+            List
+          </Button>
+        </form>
+      ) : null}
+
       {items.total === 0 ? (
         <p className="text-muted-foreground">{isFiltered(filter) ? "No media matches these filters." : "No media yet."}</p>
+      ) : view === "list" ? (
+        <>
+          <Table>
+            <TableCaption className="sr-only">Media, with details</TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col" className="w-10">
+                  {/* "Select all on this page" is in the bar above. */}
+                  <span className="sr-only">Select</span>
+                </TableHead>
+                <TableHead scope="col" className="w-16">
+                  <span className="sr-only">Preview</span>
+                </TableHead>
+                <TableHead scope="col">Title</TableHead>
+                <TableHead scope="col">Type</TableHead>
+                <TableHead scope="col">Size</TableHead>
+                <TableHead scope="col">Tags</TableHead>
+                <TableHead scope="col">Added</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {items.items.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>
+                    <RowTick formId="media-bulk" id={item.id} name={item.title} />
+                  </TableCell>
+                  <TableCell>
+                    {item.kind === "image" ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={mediaThumbnail(base, item)!} alt="" className="size-12 rounded object-cover" loading="lazy" />
+                    ) : null}
+                  </TableCell>
+                  <TableCell className="font-medium">
+                    <Link href={`${base}/${item.id}`} className="underline underline-offset-4">
+                      {item.title}
+                    </Link>
+                    <span className="block text-xs font-normal text-muted-foreground">{item.filename}</span>
+                    {needsAltText(item) ? <Badge variant="destructive">Needs alt text</Badge> : null}
+                  </TableCell>
+                  <TableCell>{KIND_NAMES[item.kind]}</TableCell>
+                  <TableCell className="whitespace-nowrap">{formatSize(item.size)}</TableCell>
+                  <TableCell>{tagged.get(item.id)?.join(", ") || (needsTags(item.kind) ? <Badge variant="outline">Untagged</Badge> : "None")}</TableCell>
+                  <TableCell className="whitespace-nowrap">{formatSiteDay(isoSiteDate(item.createdAt), "short")}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <ListPager workspace={slug} path={`/artists/${artistId}/media`} query={filter} list="media" paged={items} noun={["item", "items"]} />
+        </>
       ) : (
         <>
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4" aria-label="Media">

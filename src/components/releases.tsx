@@ -9,7 +9,7 @@ import { releaseType, STREAMING_SERVICES, type ReleaseTrack, type ReleaseType } 
 import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
-import { resolveMedia, type ResolvedMedia } from "./media";
+import { focusStyle, resolveMedia, type ResolvedMedia } from "./media";
 import { RichTextBlocks, underHeading } from "./rich-text";
 import { moreLinkSchema } from "./site-links";
 import { brandIconPath } from "./brand-icons";
@@ -97,6 +97,7 @@ function Artwork({ cover, className, sizes }: { cover: ResolvedMedia | null; cla
     <img
       className={className}
       src={cover.src}
+      style={focusStyle(cover)}
       srcSet={cover.srcSet}
       sizes={sizes}
       alt=""
@@ -750,6 +751,7 @@ export function ReleaseArtwork({ width, data }: ArtworkProps & { data: ResolvedM
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={data.src}
+        style={focusStyle(data)}
         srcSet={data.srcSet}
         sizes={ARTWORK_SIZES[width]}
         alt={data.alt ?? ""}

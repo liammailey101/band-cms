@@ -1,8 +1,9 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type TouchEvent } from "react";
+import { focusStyle } from "./media";
 
-export type LightboxPhoto = { src: string; srcSet: string; alt: string; width: number | null; height: number | null; caption: string; credit: string };
+export type LightboxPhoto = { src: string; srcSet: string; alt: string; width: number | null; height: number | null; caption: string; credit: string; focus: string | null };
 
 type Props = {
   /** The gallery's title, shown above the photo. */
@@ -99,7 +100,7 @@ export function GalleryLightbox({ title, photos, showCaptions, showThumbnails, c
                 {photos.map((p, i) => (
                   <button key={i} type="button" className="c-photo-gallery__lightbox-thumbnail" aria-current={i === index} onClick={() => setIndex(i)}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.src} srcSet={p.srcSet} sizes="3.5rem" alt="" loading="lazy" decoding="async" />
+                    <img src={p.src} srcSet={p.srcSet} style={focusStyle(p)} sizes="3.5rem" alt="" loading="lazy" decoding="async" />
                     <span className="bc-visually-hidden">{`Photo ${i + 1}`}</span>
                   </button>
                 ))}

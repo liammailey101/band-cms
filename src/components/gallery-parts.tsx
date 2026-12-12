@@ -2,6 +2,7 @@ import { z } from "zod";
 import { formatSiteDay } from "../content/dates";
 import { MAX_GALLERY_PREVIEWS as MAX_PREVIEWS } from "../content/gallery-previews";
 import type { SettingsField } from "./definition";
+import { focusStyle } from "./media";
 
 /**
  * What Photo galleries and Video galleries share. Their Detail layouts'
@@ -41,7 +42,7 @@ export function galleryListFields(items: string): SettingsField[] {
   ];
 }
 
-export type GalleryPreview = { src: string; srcSet?: string };
+export type GalleryPreview = { src: string; srcSet?: string; focus?: string | null };
 
 /** The small previews under a gallery's cover, then "+N" for the rest. Decorative: the card's text says how many items there are. */
 export function GalleryPreviews({ block, previews, more }: { block: string; previews: GalleryPreview[]; more: number }) {
@@ -50,7 +51,7 @@ export function GalleryPreviews({ block, previews, more }: { block: string; prev
     <div className={`${block}__previews`} aria-hidden="true">
       {previews.map((preview, i) => (
         // eslint-disable-next-line @next/next/no-img-element
-        <img key={i} className={`${block}__preview`} src={preview.src} srcSet={preview.srcSet} sizes="3rem" alt="" width={48} height={48} loading="lazy" decoding="async" />
+        <img key={i} className={`${block}__preview`} style={focusStyle(preview)} src={preview.src} srcSet={preview.srcSet} sizes="3rem" alt="" width={48} height={48} loading="lazy" decoding="async" />
       ))}
       {more > 0 ? <span className={`${block}__more`}>{`+${more}`}</span> : null}
     </div>
