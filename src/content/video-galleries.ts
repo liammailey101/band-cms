@@ -1,4 +1,6 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import type { ListFilter } from "../admin/lists/list-filter";
+import { contentOrder, contentStatusWhere, searchWhere, yearWhere } from "./content-list";
 import { GALLERY_MESSAGES } from "@/admin/forms/messages";
 import { checkFieldsAsync, need } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
@@ -66,11 +68,19 @@ const engine = draftEngine<VideoGalleryRow, VideoGalleryDraft>({
 });
 
 /** The Artist's Video galleries for the admin list, newest date first, with how many videos each has. */
-export async function listVideoGalleries(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
+export async function listVideoGalleries(db: Db, actor: Actor, artistId: string, options: { page?: PageRequest; filter?: ListFilter } = {}) {
   await requireOnArtist(db, actor, artistId, "edit-content");
+  const { page, filter = {} } = options;
   const shownDate = sql`coalesce((${videoGalleries.draft}->>'date')::date, ${videoGalleries.date})`;
   // Counted in the database, so the list never reads every gallery's videos.
-  const where = eq(videoGalleries.artistId, artistId);
+  const shownTitle = sql`coalesce(${videoGalleries.draft}->>'title', ${videoGalleries.title})`;
+  const where = and(
+    eq(videoGalleries.artistId, artistId),
+    searchWhere(filter.q, shownTitle),
+    contentStatusWhere(videoGalleries, "video-gallery", filter.status),
+    yearWhere(filter.year, shownDate),
+  );
+  const order = contentOrder(filter.sort, { date: shownDate, title: shownTitle, id: videoGalleries.id });
   return fetchPage(page, () => countRows(db, videoGalleries, where), async (limit, offset) => {
     const rows = await limited(
       db
@@ -84,7 +94,7 @@ export async function listVideoGalleries(db: Db, actor: Actor, artistId: string,
         })
         .from(videoGalleries)
         .where(where)
-        .orderBy(desc(shownDate), desc(videoGalleries.id))
+        .orderBy(...order)
         .$dynamic(),
       limit,
       offset,

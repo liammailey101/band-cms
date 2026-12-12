@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { Notice } from "@/admin/components/notice";
+import { FilterBar } from "@/admin/components/filter-bar";
 import { ListPager } from "@/admin/components/list-pager";
+import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
+import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { PageHeader } from "@/admin/components/page-header";
 import { SetGalleryOrderLink } from "@/admin/gallery-order-screen";
 import { pageRequestFor } from "@/admin/list-page-sizes";
@@ -16,7 +19,7 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ deleted?: string; page?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 };
 
 export const metadata: Metadata = { title: "Video galleries" };
@@ -28,7 +31,8 @@ export default async function VideoGalleriesScreen({ params, searchParams }: Pro
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const artist = await videoGalleriesArtist(db, staff, artistId).catch(notFoundOnRefusal);
-  const found = await listVideoGalleries(db, staff, artist.id, await pageRequestFor(db, staff.id, "video-galleries", query));
+  const filter = readListFilter(LIST_FILTERS["video-galleries"], query);
+  const found = await listVideoGalleries(db, staff, artist.id, { filter, page: await pageRequestFor(db, staff.id, "video-galleries", query) });
   const base = adminPath(slug, `/artists/${artist.id}/video-galleries`);
 
   return (
@@ -43,8 +47,9 @@ export default async function VideoGalleriesScreen({ params, searchParams }: Pro
         </Button>
         <SetGalleryOrderLink listPath={base} count={found.total} access={artist.access} />
       </div>
+      <FilterBar workspace={slug} path={`/artists/${artist.id}/video-galleries`} id="video-galleries" spec={LIST_FILTERS["video-galleries"]} filter={filter} total={found.total} noun={["video gallery", "video galleries"]} />
       {found.total === 0 ? (
-        <p className="text-sm text-muted-foreground">No Video galleries yet.</p>
+        <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "No Video galleries match these filters." : "No Video galleries yet."}</p>
       ) : (
         <>
           <Table>
@@ -73,7 +78,7 @@ export default async function VideoGalleriesScreen({ params, searchParams }: Pro
               ))}
             </TableBody>
           </Table>
-          <ListPager workspace={slug} path={`/artists/${artist.id}/video-galleries`} list="video-galleries" paged={found} noun={["video gallery", "video galleries"]} />
+          <ListPager workspace={slug} path={`/artists/${artist.id}/video-galleries`} query={filter} list="video-galleries" paged={found} noun={["video gallery", "video galleries"]} />
         </>
       )}
     </>

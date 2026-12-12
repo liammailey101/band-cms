@@ -128,7 +128,26 @@ describe("Gigs", () => {
     const { editor, artist } = await givenTeam();
     await createGig(db, editor, artist.id, form({ date: "1979-05-01", venue: "Harp Bar" }));
     await createGig(db, editor, artist.id, form({ date: "1980-05-01", venue: "Ulster Hall" }));
-    expect((await listGigs(db, editor, artist.id, { year: "1979" })).items.map((g) => g.name)).toEqual(["Harp Bar, Belfast"]);
-    expect((await listGigs(db, editor, artist.id, { venue: "ulster" })).items.map((g) => g.date)).toEqual(["1980-05-01"]);
+    expect((await listGigs(db, editor, artist.id, { filter: { year: "1979" } })).items.map((g) => g.name)).toEqual(["Harp Bar, Belfast"]);
+    expect((await listGigs(db, editor, artist.id, { filter: { venue: "ulster" } })).items.map((g) => g.date)).toEqual(["1980-05-01"]);
+  });
+
+  it("list by search, status and either date order", async () => {
+    const { editor, artist } = await givenTeam();
+    const harp = await createGig(db, editor, artist.id, form({ date: "1979-05-01", venue: "Harp Bar" }));
+    const ulster = await createGig(db, editor, artist.id, form({ date: "1980-05-01", venue: "Ulster Hall" }));
+    await createGig(db, editor, artist.id, form({ date: "1981-05-01", venue: "Barrowland", city: "Glasgow" }));
+    await publishGig(db, editor, artist.id, harp.id);
+    await publishGig(db, editor, artist.id, ulster.id);
+    await saveGigDraft(db, editor, artist.id, ulster.id, form({ date: "1980-05-01", venue: "Ulster Hall", time: "20:00" }));
+    const dates = async (filter: Record<string, string>) => (await listGigs(db, editor, artist.id, { filter })).items.map((g) => g.date);
+
+    expect(await dates({ q: "glasgow" })).toEqual(["1981-05-01"]);
+    expect(await dates({ status: "live" })).toEqual(["1979-05-01"]);
+    expect(await dates({ status: "changed" })).toEqual(["1980-05-01"]);
+    expect(await dates({ status: "draft" })).toEqual(["1981-05-01"]);
+    expect(await dates({ status: "waiting" })).toEqual([]);
+    expect(await dates({ sort: "oldest" })).toEqual(["1979-05-01", "1980-05-01", "1981-05-01"]);
+    expect(await dates({})).toEqual(["1981-05-01", "1980-05-01", "1979-05-01"]);
   });
 });

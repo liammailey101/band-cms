@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { Notice } from "@/admin/components/notice";
+import { FilterBar } from "@/admin/components/filter-bar";
 import { ListPager } from "@/admin/components/list-pager";
+import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
+import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { PageHeader } from "@/admin/components/page-header";
 import { pageRequestFor } from "@/admin/list-page-sizes";
 import { adminPath, requireStaff } from "@/admin/request-context";
@@ -16,7 +19,7 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ deleted?: string; page?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 };
 
 export const metadata: Metadata = { title: "Releases" };
@@ -28,7 +31,8 @@ export default async function ReleasesScreen({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const artist = await releasesArtist(db, staff, artistId).catch(notFoundOnRefusal);
-  const found = await listReleases(db, staff, artist.id, await pageRequestFor(db, staff.id, "releases", query));
+  const filter = readListFilter(LIST_FILTERS["releases"], query);
+  const found = await listReleases(db, staff, artist.id, { filter, page: await pageRequestFor(db, staff.id, "releases", query) });
   const base = adminPath(slug, `/artists/${artist.id}/releases`);
 
   return (
@@ -40,8 +44,9 @@ export default async function ReleasesScreen({ params, searchParams }: Props) {
       <Button asChild className="mb-6">
         <Link href={`${base}/new`}>Add a Release</Link>
       </Button>
+      <FilterBar workspace={slug} path={`/artists/${artist.id}/releases`} id="releases" spec={LIST_FILTERS["releases"]} filter={filter} total={found.total} noun={["Release", "Releases"]} />
       {found.total === 0 ? (
-        <p className="text-sm text-muted-foreground">No Releases yet.</p>
+        <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "No Releases match these filters." : "No Releases yet."}</p>
       ) : (
         <>
           <Table>
@@ -70,7 +75,7 @@ export default async function ReleasesScreen({ params, searchParams }: Props) {
               ))}
             </TableBody>
           </Table>
-          <ListPager workspace={slug} path={`/artists/${artist.id}/releases`} list="releases" paged={found} noun={["Release", "Releases"]} />
+          <ListPager workspace={slug} path={`/artists/${artist.id}/releases`} query={filter} list="releases" paged={found} noun={["Release", "Releases"]} />
         </>
       )}
     </>
