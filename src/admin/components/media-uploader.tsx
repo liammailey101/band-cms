@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/admin/ui/button";
 import { Input } from "@/admin/ui/input";
 import { Label } from "@/admin/ui/label";
@@ -64,6 +64,10 @@ export function MediaUploader({ action, library, known, kinds = ANY_UPLOAD, chil
   const [said, setSaid] = useState("");
   // A refusal of the batch's tags shows on the tag field, and the batch stops until they're changed.
   const [tagRefusal, setTagRefusal] = useState<Answer | null>(null);
+  // The tag field takes focus as its refusal shows (in the same commit, so nothing reads the message before focus moves).
+  useLayoutEffect(() => {
+    if (tagRefusal) document.getElementById("upload-tags")?.focus();
+  }, [tagRefusal]);
   // Every item in so far, across tries, for the library to show (and check for copies) at the end.
   const added = useRef<string[]>([]);
   const chooser = useRef<HTMLButtonElement>(null);
@@ -103,7 +107,6 @@ export function MediaUploader({ action, library, known, kinds = ANY_UPLOAD, chil
         setTagRefusal(answer);
         setSending(false);
         setSaid(`${answer.message ?? "Those tags were refused."} Nothing more was uploaded.`);
-        requestAnimationFrame(() => document.getElementById("upload-tags")?.focus());
         return;
       } else {
         refused += 1;
