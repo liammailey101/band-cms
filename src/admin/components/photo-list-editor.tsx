@@ -45,7 +45,7 @@ export function PhotoListEditor({ idPrefix, photos, error }: Props) {
   }
 
   return (
-    <fieldset className="grid gap-3" aria-describedby={error ? `${hintId} ${errorId}` : hintId}>
+    <fieldset id={`${idPrefix}-photos`} tabIndex={-1} className="grid gap-3 outline-none" aria-describedby={error ? `${hintId} ${errorId}` : hintId}>
       <legend className="mb-1 text-base font-semibold">{`Photos (${rows.length})`}</legend>
       <p id={hintId} className="text-sm text-muted-foreground">
         In the order shown. Drag a photo by its handle, or use Move up and Move down. Tick Remove to take a photo out when you save; it stays in the media library.
@@ -93,7 +93,6 @@ export function PhotoListEditor({ idPrefix, photos, error }: Props) {
                     onChange={(event) => update(index, { caption: event.target.value })}
                     aria-invalid={error && index === 0 ? true : undefined}
                     aria-describedby={error && index === 0 ? errorId : undefined}
-                    autoFocus={!!error && index === 0}
                   />
                 </div>
                 <div className="grid gap-1">

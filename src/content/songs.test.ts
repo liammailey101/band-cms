@@ -66,7 +66,7 @@ describe("Songs", () => {
 
   it("refuse a missing title, a taken URL name and overlong lyrics, and Staff without Content rights", async () => {
     const { editor, designer, artist } = await givenTeam();
-    await expect(createSong(db, editor, artist.id, form({ title: " " }))).rejects.toMatchObject({ code: "name-missing", field: "title" });
+    await expect(createSong(db, editor, artist.id, form({ title: " " }))).rejects.toMatchObject({ code: "title-missing", field: "title" });
     await expect(createSong(db, editor, artist.id, form({ lyrics: "x".repeat(20_001) }))).rejects.toMatchObject({ code: "lyrics-too-long", field: "lyrics" });
     await expect(createSong(db, editor, artist.id, form({ notes: "[Bad](javascript:void)" }))).rejects.toMatchObject({ code: "rich-text-link-invalid", field: "notes" });
     await createSong(db, editor, artist.id, form());
@@ -75,6 +75,17 @@ describe("Songs", () => {
     const second = await createSong(db, editor, artist.id, form());
     expect((await editableSong(db, editor, artist.id, second.id)).draft.slug).toBe("teenage-kicks-2");
     await expect(createSong(db, designer, artist.id, form())).rejects.toMatchObject({ code: "not-permitted" });
+  });
+
+  it("refuse every problem in a form at once", async () => {
+    const { editor, artist } = await givenTeam();
+    await expect(createSong(db, editor, artist.id, form({ title: "x".repeat(121), slug: "Not a slug!", lyrics: "x".repeat(20_001) }))).rejects.toMatchObject({
+      problems: [
+        { field: "title", code: "title-too-long" },
+        { field: "lyrics", code: "lyrics-too-long" },
+        { field: "slug", code: "slug-invalid" },
+      ],
+    });
   });
 
   it("list A to Z on Sites, published ones of the Site's own Artist only", async () => {

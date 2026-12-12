@@ -4,7 +4,7 @@ import { ApprovalNotice, itemNotice, PublishButton } from "@/admin/components/ap
 import { roleAllows } from "@/admin/permissions";
 import { approvalOf } from "@/content/approvals";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
-import { FormError } from "@/admin/components/form-error";
+import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { PhotoListEditor } from "@/admin/components/photo-list-editor";
@@ -16,17 +16,20 @@ import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Input } from "@/admin/ui/input";
 import { Label } from "@/admin/ui/label";
-import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
+import { notFoundOnRefusal } from "@/admin/workspace-error";
+import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { formatSiteDay } from "@/content/dates";
 import { editablePhotoGallery, galleriesArtist } from "@/content/photo-galleries";
 import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string; item: string }>;
-  searchParams: Promise<{ error?: string; field?: string; q?: string; saved?: string; published?: string; submitted?: string; unpublished?: string; discarded?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; problems?: string; q?: string; saved?: string; published?: string; submitted?: string; unpublished?: string; discarded?: string }>;
 };
 
-export const metadata: Metadata = { title: "Edit Photo gallery" };
+export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
+  return { title: titleWithProblems("Edit Photo gallery", await searchParams) };
+}
 
 /** Edit a Photo gallery: its details, its photos in order, and photos to add from the media library. Editors of the Artist and owners only. */
 export default async function PhotoGalleryScreen({ params, searchParams }: Props) {
@@ -44,8 +47,8 @@ export default async function PhotoGalleryScreen({ params, searchParams }: Props
   ]);
   const list = adminPath(slug, `/artists/${artist.id}/photo-galleries`);
   const base = `${list}/${gallery.id}`;
-  const error = workspaceErrorMessage(query.error);
-  const invalid = error && query.field ? { field: query.field, message: error } : null;
+  const problems = problemsFromQuery(query);
+  const problemWith = (field: string) => problems.find((p) => p.field === field);
   const notice = itemNotice(query);
   const canPublish = roleAllows(artist.access, "publish-content");
   const published = gallery.status !== "draft";
@@ -58,65 +61,66 @@ export default async function PhotoGalleryScreen({ params, searchParams }: Props
       </PageHeader>
       {notice ? <Notice className="mb-6">{notice}</Notice> : null}
       <ApprovalNotice approval={approval} className="mb-6" />
-      <FormError message={error} className="mb-6" />
 
       {/* The library search is its own form; its fields sit by the photos to add, inside the gallery form, through form="". */}
       <form id="gallery-library-search" method="get" action={base} role="search" aria-label="Search the media library" />
 
-      <form method="post" action={`${base}/save`} className="grid max-w-4xl gap-6">
-        <SettingsFields idPrefix="gallery" fields={GALLERY_FIELDS} values={galleryFormValues(gallery.draft)} invalid={invalid} media={media} />
-        <PhotoListEditor idPrefix="gallery" photos={editor.photos} error={invalid?.field === "photos" ? invalid.message : undefined} />
+      <FormChecks idPrefix="gallery" problems={problems}>
+        <form method="post" action={`${base}/save`} noValidate className="grid max-w-4xl gap-6">
+          <SettingsFields idPrefix="gallery" fields={GALLERY_FIELDS} values={galleryFormValues(gallery.draft)} problems={problems} media={media} />
+          <PhotoListEditor idPrefix="gallery" photos={editor.photos} error={problemWith("photos")?.message} />
 
-        <fieldset className="grid gap-3">
-          <legend className="mb-1 text-base font-semibold">Add photos from the media library</legend>
-          <p className="text-sm text-muted-foreground">
-            Tick photos to add them at the end when you save. To add new photos,{" "}
-            <Link href={editor.libraryPath} className="underline underline-offset-4">
-              upload them to the media library
-            </Link>{" "}
-            first.
-          </p>
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="grid gap-2">
-              <Label htmlFor="gallery-library-q">Search the library</Label>
-              <Input id="gallery-library-q" name="q" type="search" form="gallery-library-search" defaultValue={search} className="w-64" />
+          <fieldset className="grid gap-3">
+            <legend className="mb-1 text-base font-semibold">Add photos from the media library</legend>
+            <p className="text-sm text-muted-foreground">
+              Tick photos to add them at the end when you save. To add new photos,{" "}
+              <Link href={editor.libraryPath} className="underline underline-offset-4">
+                upload them to the media library
+              </Link>{" "}
+              first.
+            </p>
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="grid gap-2">
+                <Label htmlFor="gallery-library-q">Search the library</Label>
+                <Input id="gallery-library-q" name="q" type="search" form="gallery-library-search" defaultValue={search} className="w-64" />
+              </div>
+              <Button type="submit" variant="secondary" form="gallery-library-search">
+                Search
+              </Button>
             </div>
-            <Button type="submit" variant="secondary" form="gallery-library-search">
-              Search
-            </Button>
-          </div>
-          {editor.addable.length === 0 ? (
-            <p className="text-sm">{search ? "No other images match." : "Every image in the library is in this gallery."}</p>
-          ) : (
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
-              {editor.addable.map((item) => (
-                <li key={item.id}>
-                  <label className="grid cursor-pointer gap-1 rounded-md border p-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-accent">
-                    {item.thumbnail ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={item.thumbnail} alt="" className="aspect-square w-full rounded object-cover" loading="lazy" />
-                    ) : null}
-                    <span className="flex items-start gap-2">
-                      <input type="checkbox" name="addPhoto" value={item.id} className="mt-0.5 size-4 accent-primary" />
-                      <span>
-                        {item.title}
-                        {item.needsAltText ? <span className="block text-destructive">Needs alt text</span> : null}
+            {editor.addable.length === 0 ? (
+              <p className="text-sm">{search ? "No other images match." : "Every image in the library is in this gallery."}</p>
+            ) : (
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
+                {editor.addable.map((item) => (
+                  <li key={item.id}>
+                    <label className="grid cursor-pointer gap-1 rounded-md border p-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-accent">
+                      {item.thumbnail ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={item.thumbnail} alt="" className="aspect-square w-full rounded object-cover" loading="lazy" />
+                      ) : null}
+                      <span className="flex items-start gap-2">
+                        <input type="checkbox" name="addPhoto" value={item.id} className="mt-0.5 size-4 accent-primary" />
+                        <span>
+                          {item.title}
+                          {item.needsAltText ? <span className="block text-destructive">Needs alt text</span> : null}
+                        </span>
                       </span>
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          )}
-        </fieldset>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </fieldset>
 
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" variant="secondary">
-            Save draft
-          </Button>
-          <PublishButton base={base} access={artist.access} />
-        </div>
-      </form>
+          <div className="flex flex-wrap gap-3">
+            <Button type="submit" variant="secondary">
+              Save draft
+            </Button>
+            <PublishButton base={base} access={artist.access} />
+          </div>
+        </form>
+      </FormChecks>
 
       <SectionCard title="More" className="mt-10 max-w-xl">
         <div className="flex flex-wrap gap-3">

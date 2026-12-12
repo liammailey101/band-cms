@@ -58,7 +58,7 @@ export function VideoListEditor({ idPrefix, videos, captionFiles, error }: Props
   const errorIndex = error && error.video >= 1 && error.video <= videos.length ? error.video - 1 : 0;
   const errorProps = (index: number, field: VideoField) =>
     error && index === errorIndex && error.field === field
-      ? { "aria-invalid": true as const, "aria-describedby": errorId, autoFocus: true }
+      ? { "aria-invalid": true as const, "aria-describedby": errorId }
       : {};
   const hintId = `${idPrefix}-videos-hint`;
 
@@ -67,7 +67,7 @@ export function VideoListEditor({ idPrefix, videos, captionFiles, error }: Props
   }
 
   return (
-    <fieldset className="grid gap-3" aria-describedby={error ? `${hintId} ${errorId}` : hintId}>
+    <fieldset id={`${idPrefix}-videos`} tabIndex={-1} className="grid gap-3 outline-none" aria-describedby={error ? `${hintId} ${errorId}` : hintId}>
       <legend className="mb-1 text-base font-semibold">{`Videos (${rows.length})`}</legend>
       <p id={hintId} className="text-sm text-muted-foreground">
         In the order shown. Drag a video by its handle, or use Move up and Move down. Give each a title: screen readers use it to name the player. Uploaded videos need captions for visitors who can&apos;t hear them: upload a WebVTT (.vtt) file to the media library, then choose it. Tick Remove to take a video out when you save.

@@ -1,3 +1,4 @@
+import { GALLERY_MESSAGES } from "@/admin/forms/messages";
 import type { SettingsField } from "@/components/definition";
 import { CAPTIONS_CONTENT_TYPE, type VideoGalleryDraftInput } from "@/content/video-galleries";
 import { EMBED_SOURCE_NAMES, watchUrl } from "@/content/video-links";
@@ -11,11 +12,11 @@ import { field } from "./request-context";
 
 /** The Video gallery form's own fields; its videos have their own editor. */
 export const VIDEO_GALLERY_FIELDS: SettingsField[] = [
-  { name: "title", label: "Title", kind: "text" },
-  { name: "date", label: "Date", kind: "date", hint: "When the videos were made, such as the gig's date." },
+  { name: "title", label: "Title", kind: "text", check: "title", count: "title" },
+  { name: "date", label: "Date", kind: "date", check: "requiredDate", messages: GALLERY_MESSAGES, hint: "When the videos were made, such as the gig's date." },
   { name: "description", label: "Description", kind: "textarea", hint: "Optional, up to 2,000 characters. Gallery lists show it under the title." },
   { name: "cover", label: "Cover", kind: "media", accept: "image", hint: "Optional: the picture gallery lists show for it." },
-  { name: "slug", label: "URL name", kind: "text", hint: "Lower-case letters, numbers and hyphens. Leave empty to make one from the title." },
+  { name: "slug", label: "URL name", kind: "text", check: "slug", hint: "Lower-case letters, numbers and hyphens. Leave empty to make one from the title." },
 ];
 
 export const NEW_VIDEO_GALLERY_FIELDS = VIDEO_GALLERY_FIELDS.filter((f) => f.name === "title" || f.name === "date");

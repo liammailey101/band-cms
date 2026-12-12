@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ApprovalNotice, itemNotice, PublishButton } from "@/admin/components/approval-controls";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
-import { FormError } from "@/admin/components/form-error";
+import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
@@ -11,17 +11,20 @@ import { roleAllows } from "@/admin/permissions";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { SONG_FIELDS, songFormValues } from "@/admin/song-form";
 import { Button } from "@/admin/ui/button";
-import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
+import { notFoundOnRefusal } from "@/admin/workspace-error";
+import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { approvalOf } from "@/content/approvals";
 import { editableSong, songsArtist } from "@/content/songs";
 import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string; item: string }>;
-  searchParams: Promise<{ error?: string; field?: string; saved?: string; published?: string; submitted?: string; unpublished?: string; discarded?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; problems?: string; saved?: string; published?: string; submitted?: string; unpublished?: string; discarded?: string }>;
 };
 
-export const metadata: Metadata = { title: "Edit Song" };
+export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
+  return { title: titleWithProblems("Edit Song", await searchParams) };
+}
 
 /** Edit and publish one Song. Editors of the Artist and owners only. */
 export default async function SongScreen({ params, searchParams }: Props) {
@@ -34,7 +37,7 @@ export default async function SongScreen({ params, searchParams }: Props) {
   const approval = await approvalOf(db, "song", song.id);
   const list = adminPath(slug, `/artists/${artist.id}/songs`);
   const base = `${list}/${song.id}`;
-  const error = workspaceErrorMessage(query.error);
+  const problems = problemsFromQuery(query);
   const notice = itemNotice(query);
   const canPublish = roleAllows(artist.access, "publish-content");
   const published = song.status !== "draft";
@@ -46,17 +49,18 @@ export default async function SongScreen({ params, searchParams }: Props) {
       </PageHeader>
       {notice ? <Notice className="mb-6">{notice}</Notice> : null}
       <ApprovalNotice approval={approval} className="mb-6" />
-      <FormError message={error} className="mb-6" />
 
-      <form method="post" action={`${base}/save`} className="grid max-w-3xl gap-4">
-        <SettingsFields idPrefix="song" fields={SONG_FIELDS} values={songFormValues(song.draft)} invalid={error && query.field ? { field: query.field, message: error } : null} />
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" variant="secondary">
-            Save draft
-          </Button>
-          <PublishButton base={base} access={artist.access} />
-        </div>
-      </form>
+      <FormChecks idPrefix="song" problems={problems}>
+        <form method="post" action={`${base}/save`} noValidate className="grid max-w-3xl gap-4">
+          <SettingsFields idPrefix="song" fields={SONG_FIELDS} values={songFormValues(song.draft)} problems={problems} />
+          <div className="flex flex-wrap gap-3">
+            <Button type="submit" variant="secondary">
+              Save draft
+            </Button>
+            <PublishButton base={base} access={artist.access} />
+          </div>
+        </form>
+      </FormChecks>
 
       <SectionCard title="More" className="mt-10 max-w-xl">
         <div className="flex flex-wrap gap-3">

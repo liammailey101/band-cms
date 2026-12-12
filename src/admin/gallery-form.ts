@@ -1,3 +1,4 @@
+import { GALLERY_MESSAGES } from "@/admin/forms/messages";
 import type { SettingsField } from "@/components/definition";
 import type { PhotoGalleryDraftInput } from "@/content/photo-galleries";
 import type { Db } from "@/db/client";
@@ -10,11 +11,11 @@ import { field } from "./request-context";
 
 /** The Photo gallery form's own fields; its photos have their own editor. */
 export const GALLERY_FIELDS: SettingsField[] = [
-  { name: "title", label: "Title", kind: "text" },
-  { name: "date", label: "Date", kind: "date", hint: "When the photos were taken, such as the gig's date." },
+  { name: "title", label: "Title", kind: "text", check: "title", count: "title" },
+  { name: "date", label: "Date", kind: "date", check: "requiredDate", messages: GALLERY_MESSAGES, hint: "When the photos were taken, such as the gig's date." },
   { name: "description", label: "Description", kind: "textarea", hint: "Optional, up to 2,000 characters. The gallery's page can show it under the title." },
   { name: "cover", label: "Cover", kind: "media", accept: "image", hint: "Optional: lists show the first photo when none is chosen." },
-  { name: "slug", label: "URL name", kind: "text", hint: "Lower-case letters, numbers and hyphens. Leave empty to make one from the title." },
+  { name: "slug", label: "URL name", kind: "text", check: "slug", hint: "Lower-case letters, numbers and hyphens. Leave empty to make one from the title." },
 ];
 
 export const NEW_GALLERY_FIELDS = GALLERY_FIELDS.filter((f) => f.name === "title" || f.name === "date");
