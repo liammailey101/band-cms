@@ -4,7 +4,7 @@ import { lineupMembers, media, mediaItemTags, mediaTags, mediaTagSuggestions, ne
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import { log } from "../observability/log";
-import { checkedAltText, readMediaFile, type MediaItem } from "./media";
+import { checkedAltText, needsAltText, readMediaFile, type MediaItem } from "./media";
 import { setMediaTags } from "./media-tags";
 import type { MediaStorage } from "./storage";
 import { hasLetterOrNumber, matchTag, MAX_TAG_LENGTH, normaliseTag } from "./tag-names";
@@ -27,7 +27,13 @@ export const FALLBACK_TAG = "archive";
 /** The most tags kept from looking at one photo. */
 const MAX_SEEN_TAGS = 3;
 
-/** Looks at one photo and suggests tags (best from `knownTags`) and alt text; null when it can't. */
+/** The longest suggested alt text kept (the limit alt text is moving to, #120). */
+export const MAX_SUGGESTED_ALT = 250;
+
+/**
+ * Looks at one photo and suggests tags from `knownTags` and alt text. No tags and no alt text when it
+ * declines to; null when it couldn't look (a failed request), so a later run tries again.
+ */
 export type PhotoDescriber = {
   describe(input: { mediaId: string; bytes: Uint8Array; contentType: string; knownTags: readonly string[]; context: readonly string[] }): Promise<{
     tags: string[];
@@ -62,17 +68,21 @@ async function usageTags(db: Db, artistId: string) {
   return found;
 }
 
-/** Tags as suggested: lower case, usable, and each the Artist's own tag where one is the same. */
-function cleanTags(tags: readonly string[], known: readonly string[]) {
-  const cleaned = tags
-    .map(normaliseTag)
-    .filter((tag) => tag && hasLetterOrNumber(tag) && tag.length <= MAX_TAG_LENGTH)
-    .map((tag) => {
-      const match = matchTag(tag, known);
-      return match?.kind === "same" ? match.tag : tag;
-    });
-  return [...new Set(cleaned)];
+/**
+ * Tags seen in a photo, kept only where they are (or are close to) a known tag, as that tag: a new
+ * word, which could name or describe a person, is never suggested.
+ */
+function knownTagsOnly(tags: readonly string[], known: readonly string[]) {
+  const kept = tags.map(normaliseTag).flatMap((tag) => {
+    if (!tag || !hasLetterOrNumber(tag) || tag.length > MAX_TAG_LENGTH) return [];
+    const match = matchTag(tag, known);
+    return match ? [match.tag] : [];
+  });
+  return [...new Set(kept)];
 }
+
+/** Untagged media: the condition, on `media`, that it has no tags. */
+const untaggedSql = sql`not exists (select 1 from ${mediaItemTags} it where it.media_id = ${media.id})`;
 
 /** The copy of a photo to look at: the largest stored size up to 1024 pixels wide. */
 function lookingWidth(item: MediaItem) {
@@ -91,7 +101,7 @@ export async function suggestMediaTags(db: Db, artistId: string, options: { desc
       and(
         eq(media.artistId, artistId),
         inArray(media.kind, ["image", "video"]),
-        sql`not exists (select 1 from ${mediaItemTags} it where it.media_id = ${media.id})`,
+        untaggedSql,
         sql`not exists (select 1 from ${mediaTagSuggestions} s where s.media_id = ${media.id} and s.applied_at is not null)`,
       ),
     )
@@ -115,8 +125,8 @@ export async function suggestMediaTags(db: Db, artistId: string, options: { desc
       const seen = file ? await options.describer.describe({ mediaId: item.id, bytes: file.bytes, contentType: file.contentType, knownTags: known, context: fromUsage }) : null;
       if (seen) {
         looked += 1;
-        visionTags = cleanTags(seen.tags, known).slice(0, MAX_SEEN_TAGS);
-        altText = seen.altText?.trim().slice(0, 250) || null;
+        visionTags = knownTagsOnly(seen.tags, known).slice(0, MAX_SEEN_TAGS);
+        altText = seen.altText?.trim().slice(0, MAX_SUGGESTED_ALT) || null;
       }
     }
     const row = { usageTags: fromUsage, visionTags, altText };
@@ -140,46 +150,53 @@ export async function listTagSuggestions(db: Db, actor: Actor, artistId: string)
       and(
         eq(mediaTagSuggestions.artistId, artistId),
         isNull(mediaTagSuggestions.appliedAt),
-        sql`not exists (select 1 from ${mediaItemTags} it where it.media_id = ${media.id})`,
+        untaggedSql,
       ),
     )
     .orderBy(asc(media.createdAt), asc(media.id));
   return rows.map(({ item, suggestion }) => {
     const tags = [...new Set([...suggestion.usageTags, ...(suggestion.visionTags ?? [])])];
-    const needsAlt = item.kind === "image" && !item.altText && !item.decorative;
-    return { item, tags: tags.length > 0 ? tags : [FALLBACK_TAG], altText: needsAlt ? suggestion.altText : null };
+    return { item, tags: tags.length > 0 ? tags : [FALLBACK_TAG], altText: needsAltText(item) ? suggestion.altText : null };
   });
 }
 
 /** One item's tags (and alt text, used only where the item has none) as chosen on the review screen. */
 export type TagChoice = { mediaId: string; tags: readonly string[]; altText: string | null };
 
-/** Apply the chosen suggestions, all or none: each item gets its tags and, if it has none, the alt text. */
+/**
+ * Apply the chosen suggestions, all or none: each item gets its tags and, if it has none, the alt
+ * text. Only items still waiting (untagged, suggestion not yet applied) are changed, so sending the
+ * same choices again changes nothing. Returns how many were applied.
+ */
 export async function applyTagSuggestions(db: Db, actor: Actor, artistId: string, choices: readonly TagChoice[]) {
   await requireOnArtist(db, actor, artistId, "manage-tags");
+  let applied = 0;
   await db.transaction(async (tx) => {
     for (const choice of choices) {
-      const [item] = await tx
-        .select()
-        .from(media)
-        .where(and(eq(media.id, choice.mediaId), eq(media.artistId, artistId)))
+      const [waiting] = await tx
+        .select({ item: media })
+        .from(mediaTagSuggestions)
+        .innerJoin(media, eq(media.id, mediaTagSuggestions.mediaId))
+        .where(and(eq(mediaTagSuggestions.mediaId, choice.mediaId), eq(mediaTagSuggestions.artistId, artistId), isNull(mediaTagSuggestions.appliedAt), untaggedSql))
         .for("update");
-      if (!item) throw new WorkspaceError("media-not-found");
+      if (!waiting) continue;
+      const { item } = waiting;
       try {
         // Shown on the review screen first, so a tag close to another is meant.
         await setMediaTags(tx, artistId, item, { names: [...choice.tags], createSimilar: true });
+        const altText = checkedAltText(choice.altText ?? undefined);
+        if (altText && needsAltText(item)) await tx.update(media).set({ altText }).where(eq(media.id, item.id));
       } catch (error) {
         // Say which item, so the screen can point to it.
         if (error instanceof WorkspaceError) throw new WorkspaceError(error.code, error.field, item.id);
         throw error;
       }
-      const altText = checkedAltText(choice.altText ?? undefined);
-      if (altText && item.kind === "image" && !item.altText && !item.decorative) await tx.update(media).set({ altText }).where(eq(media.id, item.id));
       await tx.update(mediaTagSuggestions).set({ appliedAt: new Date() }).where(eq(mediaTagSuggestions.mediaId, item.id));
+      applied += 1;
     }
   });
-  log.info("media.tag_suggestions_applied", { artistId, count: choices.length });
-  return choices.length;
+  log.info("media.tag_suggestions_applied", { artistId, count: applied });
+  return applied;
 }
 
 /** Suggestions in groups by their first tag (most items first), for looking over a group at a time. */

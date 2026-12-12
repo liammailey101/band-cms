@@ -5,11 +5,12 @@ import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { MAX_BULK_ITEMS } from "@/admin/bulk-limits";
 import { adminPath, requireStaff } from "@/admin/request-context";
+import { SUGGESTION_FIELDS as F } from "@/admin/tag-suggestion-form";
 import { Button } from "@/admin/ui/button";
 import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
 import { artistForMedia, mediaThumbnail } from "@/media/media";
-import { groupByFirstTag, listTagSuggestions } from "@/media/tag-suggestions";
+import { groupByFirstTag, listTagSuggestions, MAX_SUGGESTED_ALT } from "@/media/tag-suggestions";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
@@ -48,7 +49,7 @@ export default async function TagSuggestionsScreen({ params, searchParams }: Pro
         <p className="text-muted-foreground">No suggestions waiting. Every photo and video with a suggestion has been tagged.</p>
       ) : (
         <form method="post" action={`${library}/tags/suggestions/apply`} className="grid gap-8">
-          <p role="status" className="text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {all.length > shown.length ? `Showing ${shown.length} of ${all.length} waiting. Apply these to see the next lot.` : `${shown.length} waiting.`}
           </p>
           {groups.map(([group, items], index) => (
@@ -56,20 +57,33 @@ export default async function TagSuggestionsScreen({ params, searchParams }: Pro
               <h2 id={`group-${index}`} className="text-lg font-semibold">
                 {`${group} (${items.length})`}
               </h2>
-              <Field
-                id={`group-${index}-add`}
-                name={`add:${group}`}
-                label={`Tags to add to every ticked item in “${group}”`}
-                hint="Comma separated, such as live, 1979. Leave empty to add none."
-                autoComplete="off"
-              />
+              <label className="flex items-center gap-2">
+                <input type="checkbox" name={F.skip(group)} className="size-5 accent-primary" />
+                {`Leave out the whole “${group}” group this time`}
+              </label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field
+                  id={`group-${index}-add`}
+                  name={F.add(group)}
+                  label={`Tags to add to every ticked item in “${group}”`}
+                  hint="Comma separated, such as live, 1979."
+                  autoComplete="off"
+                />
+                <Field
+                  id={`group-${index}-remove`}
+                  name={F.remove(group)}
+                  label={`Tags to take off every ticked item in “${group}”`}
+                  hint="Comma separated."
+                  autoComplete="off"
+                />
+              </div>
               <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {items.map(({ item, tags, altText }) => {
                   const thumb = mediaThumbnail(library, item);
                   const refused = refusedItem === item.id ? error : null;
                   return (
                     <li key={item.id} id={`suggestion-${item.id}`} className="grid content-start gap-3 rounded-lg border bg-card p-3">
-                      <input type="hidden" name={`group:${item.id}`} value={group} />
+                      <input type="hidden" name={F.group(item.id)} value={group} />
                       <div className="aspect-[4/3] overflow-hidden rounded-md border bg-muted">
                         {thumb ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -79,12 +93,12 @@ export default async function TagSuggestionsScreen({ params, searchParams }: Pro
                         )}
                       </div>
                       <label className="flex items-center gap-2 font-medium break-all">
-                        <input type="checkbox" name="ids" value={item.id} defaultChecked className="size-5 accent-primary" />
+                        <input type="checkbox" name={F.ids} value={item.id} defaultChecked className="size-5 accent-primary" />
                         {`Apply to ${item.title}`}
                       </label>
                       <Field
                         id={`tags-${item.id}`}
-                        name={`tags:${item.id}`}
+                        name={F.tags(item.id)}
                         label={`Tags for ${item.title}`}
                         defaultValue={tags.join(", ")}
                         error={refused}
@@ -94,11 +108,11 @@ export default async function TagSuggestionsScreen({ params, searchParams }: Pro
                       {altText ? (
                         <Field
                           id={`alt-${item.id}`}
-                          name={`alt:${item.id}`}
+                          name={F.alt(item.id)}
                           label={`Alt text for ${item.title}`}
                           hint="Suggested; change it if it's wrong, or clear it to write your own later."
                           defaultValue={altText}
-                          maxLength={250}
+                          maxLength={MAX_SUGGESTED_ALT}
                         />
                       ) : null}
                     </li>
@@ -107,8 +121,8 @@ export default async function TagSuggestionsScreen({ params, searchParams }: Pro
               </ul>
             </section>
           ))}
-          <div className="sticky bottom-0 border-t bg-background py-4">
-            <Button type="submit">{`Apply tags to the ticked items`}</Button>
+          <div className="border-t pt-4">
+            <Button type="submit">Apply tags to the ticked items</Button>
           </div>
         </form>
       )}

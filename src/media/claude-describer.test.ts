@@ -22,8 +22,8 @@ describe("looking at a photo with Claude", () => {
     expect(request).toContain("Already known from where it is used: 1979.");
   });
 
-  it("gives no suggestion when Claude declines or the request fails, but stops on bad credentials", async () => {
-    expect(await claudeDescriber(clientAnswering(() => ({ stop_reason: "refusal", parsed_output: null })).client).describe(photo)).toBeNull();
+  it("gives no tags when Claude declines, null when the request fails, and stops on bad credentials", async () => {
+    expect(await claudeDescriber(clientAnswering(() => ({ stop_reason: "refusal", parsed_output: null })).client).describe(photo)).toEqual({ tags: [], altText: null });
     const failing = clientAnswering(() => {
       throw new Anthropic.InternalServerError(500, undefined, "boom", new Headers());
     });

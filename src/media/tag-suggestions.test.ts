@@ -140,4 +140,33 @@ describe("suggesting tags for untagged media", () => {
     const groups = groupByFirstTag([{ tags: ["news"] }, { tags: ["live", "1979"] }, { tags: ["live"] }]);
     expect(groups.map(([tag, items]) => [tag, items.length])).toEqual([["live", 2], ["news", 1]]);
   });
+
+  it("keeps only known tags from looking, and doesn't send a declined photo again", async () => {
+    const { editor, artist, loose } = await givenLibrary();
+    const seen: string[] = [];
+    const describer: PhotoDescriber = {
+      async describe({ mediaId }) {
+        seen.push(mediaId);
+        if (mediaId === loose.id) return { tags: [], altText: null };
+        return { tags: ["Feargal Sharkey", "crowds", "promo"], altText: null };
+      },
+    };
+    await suggestMediaTags(db, artist.id, { describer, storage });
+    const cover = (await listTagSuggestions(db, editor, artist.id)).find((one) => one.tags[0] === "news");
+    expect(cover?.tags).toEqual(["news", "crowd", "promo"]);
+    seen.length = 0;
+    await suggestMediaTags(db, artist.id, { describer, storage });
+    expect(seen).toEqual([]);
+  });
+
+  it("changes nothing when the same choices are sent again, or for an item already tagged", async () => {
+    const { editor, artist, stage, done } = await givenLibrary();
+    await suggestMediaTags(db, artist.id, { storage });
+    expect(await applyTagSuggestions(db, editor, artist.id, [{ mediaId: stage.id, tags: ["live"], altText: null }])).toBe(1);
+    const { retagMedia } = await import("./media");
+    await retagMedia(db, editor, artist.id, stage.id, { add: ["promo"] });
+    expect(await applyTagSuggestions(db, editor, artist.id, [{ mediaId: stage.id, tags: ["live"], altText: null }, { mediaId: done.id, tags: ["x"], altText: null }])).toBe(0);
+    expect((await tagsOfMedia(db, [stage.id])).get(stage.id)).toEqual(["live", "promo"]);
+    expect((await tagsOfMedia(db, [done.id])).get(done.id)).toEqual(["press"]);
+  });
 });
