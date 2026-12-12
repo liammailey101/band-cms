@@ -31,14 +31,30 @@ function checkedName(raw: string) {
   return name;
 }
 
+/** The typed tags, refused when a photo or video has none, or one is close to an Artist's tag (until `createSimilar` says it is meant). */
+function typedTags(item: { kind: MediaKind }, input: TagInput, known: string[]) {
+  const typed = [...new Set(input.names.map(checkedName))];
+  if (typed.length === 0 && needsTags(item.kind)) throw new WorkspaceError("tags-missing", "tags");
+  for (const name of typed) {
+    const match = matchTag(name, known);
+    if (match?.kind === "close" && !input.createSimilar) throw new WorkspaceError("tag-similar", "tags", JSON.stringify([name, match.tag]));
+  }
+  return typed;
+}
+
+/** Check tags before saving them, so a form can list a tag problem with its others. setMediaTags checks again as it saves. */
+export async function checkMediaTags(db: Pick<Db, "select">, artistId: string, item: { kind: MediaKind }, input: TagInput) {
+  const known = await db.select({ name: mediaTags.name }).from(mediaTags).where(eq(mediaTags.artistId, artistId));
+  typedTags(item, input, known.map((tag) => tag.name));
+}
+
 /**
  * Give a media item exactly the typed tags, creating new ones. Photos and videos must keep one.
  * Run inside the transaction that saves the item, so a refusal leaves it as it was.
  */
 export async function setMediaTags(tx: Tx, artistId: string, item: { id: string; kind: MediaKind }, input: TagInput) {
-  const typed = [...new Set(input.names.map(checkedName))];
-  if (typed.length === 0 && needsTags(item.kind)) throw new WorkspaceError("tags-missing", "tags");
   const existing = await tx.select({ id: mediaTags.id, name: mediaTags.name }).from(mediaTags).where(eq(mediaTags.artistId, artistId));
+  const typed = typedTags(item, input, existing.map((tag) => tag.name));
   const ids = new Set<string>();
   for (const name of typed) {
     const match = matchTag(name, existing.map((tag) => tag.name));
@@ -46,7 +62,6 @@ export async function setMediaTags(tx: Tx, artistId: string, item: { id: string;
       ids.add(existing.find((tag) => tag.name === match.tag)!.id);
       continue;
     }
-    if (match?.kind === "close" && !input.createSimilar) throw new WorkspaceError("tag-similar", "tags", JSON.stringify([name, match.tag]));
     // Someone else may have just created it: then it is theirs to use.
     const [created] = (await tx.insert(mediaTags).values({ artistId, name }).onConflictDoNothing().returning({ id: mediaTags.id, name: mediaTags.name })).concat(
       await tx.select({ id: mediaTags.id, name: mediaTags.name }).from(mediaTags).where(and(eq(mediaTags.artistId, artistId), eq(mediaTags.name, name))),

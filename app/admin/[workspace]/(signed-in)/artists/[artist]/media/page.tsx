@@ -6,7 +6,7 @@ import { SelectAllRows } from "@/admin/components/bulk-select";
 import { FormError } from "@/admin/components/form-error";
 import { TagField, type KnownTag } from "@/admin/components/tag-field";
 import { FocusOnShow } from "@/admin/components/bulk-select";
-import { MEDIA_DETAILS_FIELDS, MediaDetailsForm } from "@/admin/components/media-details-form";
+import { isMediaDetailsProblem, MediaDetailsForm } from "@/admin/components/media-details-form";
 import { problemsFromQuery } from "@/admin/forms/problems";
 import { MediaUploader } from "@/admin/components/media-uploader";
 import { MediaUsageList } from "@/admin/components/media-usage-list";
@@ -336,7 +336,7 @@ async function MediaPanel({
   const version = `?v=${item.fileVersion}`;
   const problems = problemsFromQuery(query);
   // The details form shows its own problems in an error summary; any other refusal shows here.
-  const error = problems.some((p) => (MEDIA_DETAILS_FIELDS as readonly string[]).includes(p.field)) ? null : workspaceErrorMessage(query.error);
+  const error = problems.some(isMediaDetailsProblem) ? null : workspaceErrorMessage(query.error);
   return (
     <FocusOnShow labelledBy="media-panel-title" className="grid gap-4 rounded-lg border bg-card p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 xl:sticky xl:top-20">
       <div className="flex items-start justify-between gap-3">

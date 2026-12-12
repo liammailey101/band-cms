@@ -25,6 +25,8 @@ describe("always-true rules", () => {
     expect(CHECKS.altText("")).toEqual(ok(""));
     expect(CHECKS.altText("x".repeat(250))).toEqual(ok("x".repeat(250)));
     expect(CHECKS.altText("x".repeat(251))).toEqual(problem("alt-text-too-long"));
+    expect(CHECKS.altText("Screenshot of the tour announcement")).toEqual(ok("Screenshot of the tour announcement"));
+    expect(CHECKS.altText("The sleeve, saved as sleeve.png")).toEqual(ok("The sleeve, saved as sleeve.png"));
     for (const unhelpful of ["image", "Photo", "a picture", "IMG_1234.JPG", "DSC01234", "photo.jpeg", "band-live-1979.webp", "Screenshot 2024-01-02 at 10.11.12"]) {
       expect(CHECKS.altText(unhelpful)).toEqual(problem("alt-text-unhelpful"));
     }
@@ -64,6 +66,8 @@ describe("always-true rules", () => {
     expect(CHECKS.date("1979-12-10")).toEqual(ok("1979-12-10"));
     expect(CHECKS.date("2027-02-30")).toEqual(problem("date-invalid"));
     expect(CHECKS.date("")).toEqual(ok(null));
+    expect(CHECKS.requiredDate("")).toEqual(problem("date-missing"));
+    expect(CHECKS.requiredDate("2027-02-30")).toEqual(problem("date-invalid"));
   });
 
   it("takes URL names of a-z, 0-9 and hyphens", () => {

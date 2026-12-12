@@ -131,9 +131,10 @@ describe("the media library", () => {
   it("refuses details with every problem at once: long or unhelpful alt text, long captions and credits", async () => {
     const { editor, artist } = await givenTeam();
     const item = await uploadMedia(db, editor, artist.id, await photo("derry-gig.jpg", 100, 100), { storage });
-    const refusal = await updateMedia(db, editor, artist.id, item.id, { title: "", altText: "x".repeat(251), decorative: false, caption: "x".repeat(301), credit: "x".repeat(121) }).catch((e) => e);
+    const refusal = await updateMedia(db, editor, artist.id, item.id, { title: "", altText: "x".repeat(251), decorative: false, caption: "x".repeat(301), credit: "x".repeat(121), tags: { names: [], createSimilar: false } }).catch((e) => e);
     expect(refusal.problems).toEqual([
       { field: "title", code: "name-missing" },
+      { field: "tags", code: "tags-missing" },
       { field: "altText", code: "alt-text-too-long" },
       { field: "caption", code: "caption-too-long" },
       { field: "credit", code: "credit-too-long" },

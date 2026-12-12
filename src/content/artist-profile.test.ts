@@ -136,6 +136,8 @@ describe("the Artist profile", () => {
     const undescribed = await image(artist.id, "");
     await expect(saveArtistProfile(db, editor, artist.id, form({ heroImages: [foreign.id] }))).rejects.toMatchObject({ code: "media-not-found", field: "heroImages" });
     await expect(saveArtistProfile(db, editor, artist.id, form({ pressPhotos: [undescribed.id] }))).rejects.toMatchObject({ code: "image-needs-alt", field: "pressPhotos" });
+    const untagged = await image(artist.id, "The band in a field", { tagged: false });
+    await expect(saveArtistProfile(db, editor, artist.id, form({ heroImages: [untagged.id] }))).rejects.toMatchObject({ code: "media-needs-tag", field: "heroImages" });
     await expect(saveArtistProfile(db, editor, artist.id, form({ techRider: undescribed.id }))).rejects.toMatchObject({ code: "media-not-found", field: "techRider" });
     await expect(saveArtistProfile(db, designer, artist.id, form())).rejects.toMatchObject({ code: "not-permitted" });
   });

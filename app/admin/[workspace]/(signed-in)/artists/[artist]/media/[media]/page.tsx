@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
 import { FocalPointPicker } from "@/admin/components/focal-point-picker";
-import { MEDIA_DETAILS_FIELDS, MediaDetailsForm } from "@/admin/components/media-details-form";
+import { isMediaDetailsProblem, MediaDetailsForm } from "@/admin/components/media-details-form";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { MediaUsageList } from "@/admin/components/media-usage-list";
 import { similarTagOf } from "@/media/tag-names";
@@ -44,7 +44,7 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
   const preview = item.kind === "image" ? `${files}/w${item.variants.filter((w) => w <= 1024).pop() ?? item.variants[0]}.webp${version}` : null;
   const problems = problemsFromQuery(query);
   // The details form shows its own problems in an error summary; the others (focal point, replace file) show theirs here.
-  const error = problems.some((p) => (MEDIA_DETAILS_FIELDS as readonly string[]).includes(p.field)) ? null : workspaceErrorMessage(query.error);
+  const error = problems.some(isMediaDetailsProblem) ? null : workspaceErrorMessage(query.error);
   const errorOn = (name: string) => (error && query.field === name ? error : null);
 
   return (

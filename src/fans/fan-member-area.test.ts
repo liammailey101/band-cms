@@ -82,7 +82,7 @@ describe("presale codes", () => {
       ],
     });
     // Fans need to know when it ends.
-    await expect(addPresaleCode(db, owner, site.artistId, { ...input, showUntil: " " })).rejects.toMatchObject({ code: "presale-date-invalid", field: "showUntil" });
+    await expect(addPresaleCode(db, owner, site.artistId, { ...input, showUntil: " " })).rejects.toMatchObject({ code: "presale-date-missing", field: "showUntil" });
     // Another Artist's code is not found through this one.
     await expect(deletePresaleCode(db, owner, otherSite.artistId, code.id)).rejects.toMatchObject({ code: "presale-code-not-found" });
     await deletePresaleCode(db, owner, site.artistId, code.id);

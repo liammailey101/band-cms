@@ -100,7 +100,7 @@ async function codeOf(db: Pick<Db, "select">, artistId: string, codeId: string) 
 
 /** What a presale code saved before every code needed a last day lacks (#121): it stays shown until it gets one. */
 export function presaleCodeProblems(code: Pick<PresaleCode, "showUntil">): FormProblem[] {
-  return code.showUntil ? [] : [{ field: "showUntil", code: "presale-date-invalid" }];
+  return code.showUntil ? [] : [{ field: "showUntil", code: "presale-date-missing" }];
 }
 
 function codeFields(input: PresaleCodeInput) {

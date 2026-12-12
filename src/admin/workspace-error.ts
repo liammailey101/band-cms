@@ -31,6 +31,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "seo-description-too-long": "Search descriptions must be 160 characters or fewer.",
   "link-invalid": "Enter a full web address starting https://, such as https://tickets.example.com/gig.",
   "date-invalid": "Enter a real date.",
+  "date-missing": "Enter a date.",
   "name-too-long": "Names must be 200 characters or fewer.",
   "address-invalid":
     "An address can use only letters, numbers and hyphens, must start and end with a letter or number, and must be 63 characters or fewer.",
@@ -222,7 +223,8 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "presale-code-invalid": "Give the presale code a title of up to 200 characters, a code of up to 100 and details of up to 1,000.",
   "presale-link-invalid": "Enter the ticket shop's full web address, such as https://tickets.example.com/presale.",
   "presale-title-missing": "Say what the presale code is for.",
-  "presale-date-invalid": "Enter a real date for the last day Fans see it.",
+  "presale-date-invalid": "Enter a real date for the last day.",
+  "presale-date-missing": "Enter the last day Fans see it.",
   "summary-too-long": "Summaries must be 160 characters or fewer.",
   "body-too-long": "That text is too long to save.",
   "rich-text-link-invalid": "A link must go to a web address (https://…), an email address (mailto:…) or a page on this Site (/…). Write it as [the words](address).",

@@ -98,7 +98,13 @@ async function ensureImage(db: Db, actor: Actor, artistId: string, name: ImageNa
   if (found) return { id: found.id, added: false };
   const bytes = await readFile(path.join(options.assetsDir ?? ASSETS_DIR, image.file));
   const item = await uploadMedia(db, actor, artistId, new File([bytes], image.file), { storage: options.storage });
-  await updateMedia(db, actor, artistId, item.id, { title: image.title, altText: image.altText, decorative: image.decorative });
+  await updateMedia(db, actor, artistId, item.id, {
+    title: image.title,
+    altText: image.altText,
+    decorative: image.decorative,
+    // Photos need a tag before they can be shown (#121).
+    tags: { names: ["site design"], createSimilar: true },
+  });
   return { id: item.id, added: true };
 }
 

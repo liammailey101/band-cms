@@ -118,6 +118,11 @@ function mediaProblems(fields: { field: string; ids: string[] }[], facts: Map<st
   });
 }
 
+/** What the media in each field lacks: alt text, a tag, or being in the library at all. For forms that are live on save, such as the Artist profile. */
+export async function mediaProblemsOf(db: Pick<Db, "select">, artistId: string, fields: { field: string; ids: string[] }[]) {
+  return mediaProblems(fields, await mediaFacts(db, artistId, fields.flatMap((f) => f.ids)));
+}
+
 /** Everything each item lacks to be published, by item id; items lacking nothing are left out. One media lookup for them all. */
 export async function publishProblemsOf<Draft>(db: Pick<Db, "select">, artistId: string, rules: PublishRules<Draft>, items: { id: string; draft: Draft }[]) {
   const facts = await mediaFacts(db, artistId, items.flatMap(({ draft }) => rules.media(draft).flatMap((m) => m.ids)));

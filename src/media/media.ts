@@ -14,7 +14,7 @@ import { searchWhere } from "../db/like";
 import { log } from "../observability/log";
 import { storeImageVariants } from "./image-variants";
 import { inspectUpload } from "./inspect";
-import { setMediaTags, tagsOfMedia, type TagInput } from "./media-tags";
+import { checkMediaTags, setMediaTags, tagsOfMedia, type TagInput } from "./media-tags";
 import { normaliseTag } from "./tag-names";
 import { mediaKeys, mediaStorage, type MediaStorage } from "./storage";
 
@@ -238,6 +238,7 @@ export async function updateMedia(
   // Every field is checked, so a refused form lists all its problems at once.
   const { title, altText, caption, credit } = await checkFieldsAsync({
     title: () => need(CHECKS.name(input.title), "title"),
+    tags: async () => (input.tags ? await checkMediaTags(db, item.artistId, item, input.tags) : undefined),
     altText: async () => {
       const altText = checkedAltText(input.altText, item.filename) ?? "";
       // Pages and Content are only published once their images are described, so the description can't be taken away while in use.

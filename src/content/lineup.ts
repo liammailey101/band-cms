@@ -1,5 +1,5 @@
 import { and, asc, eq, sql } from "drizzle-orm";
-import { checkFieldsAsync, need } from "@/admin/forms/problems";
+import { checkFieldsAsync, FormProblems, need } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
 import { LINEUP_MESSAGES } from "@/admin/forms/messages";
 import type { Db } from "../db/client";
@@ -8,7 +8,7 @@ import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { loadArtistMedia } from "../media/media";
-import { LINEUP_RULES, publishProblemsOf, requirePublishable } from "./publish-rules";
+import { LINEUP_RULES, mediaProblemsOf, publishProblemsOf } from "./publish-rules";
 import { log } from "../observability/log";
 
 /**
@@ -119,7 +119,8 @@ async function memberFields(db: Pick<Db, "select">, artistId: string, input: Lin
       const item = (await loadArtistMedia(db, artistId, [photo])).get(photo);
       if (item?.kind !== "image") throw new WorkspaceError("media-not-found", "photo");
       // WCAG 1.1.1: members show on Sites as soon as saved, so the photo must already be described (and tagged, #121).
-      await requirePublishable(db, artistId, { check: () => [], media: LINEUP_RULES.media }, { role: "", photo });
+      const problems = await mediaProblemsOf(db, artistId, [{ field: "photo", ids: [photo] }]);
+      if (problems.length > 0) throw new FormProblems(problems);
       return photo;
     },
     bio: () => {

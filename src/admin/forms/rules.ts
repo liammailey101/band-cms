@@ -39,6 +39,7 @@ export type ProblemCode =
   | "slug-invalid"
   | "note-missing"
   | "note-too-long"
+  | "date-missing"
   | "alt-text-too-long"
   | "alt-text-unhelpful"
   | "caption-too-long"
@@ -76,7 +77,7 @@ function link(raw: string): CheckResult<string | null> {
 /** Alt text that only says it is an image. */
 const NOT_A_DESCRIPTION = new Set(["image", "photo", "photograph", "picture", "pic", "img", "graphic", "untitled"]);
 /** Alt text that is a file name, or a camera's or phone's name for a file. */
-const FILE_NAME = [/\.(jpe?g|png|gif|webp|avif|heic|heif|tiff?|bmp|svg)$/i, /^(img|dsc|dscn|dscf|pxl|mvimg|vid)[_-]?\d+/i, /^screenshot\b/i];
+const FILE_NAME = [/^\S+\.(jpe?g|png|gif|webp|avif|heic|heif|tiff?|bmp|svg)$/i, /^(img|dsc|dscn|dscf|pxl|mvimg|vid)[_-]?\d+/i, /^screenshot[\s_-]*\d/i];
 
 /** Alt text for an image: 250 characters or fewer, saying what it shows (not "photo", nor a file name). Empty is allowed: whether it is needed depends on where the image is used. */
 function altText(raw: string): CheckResult<string> {
@@ -119,6 +120,7 @@ export const CHECKS = {
   /** A real day as yyyy-mm-dd, which must be given. */
   requiredDate: (raw: string): CheckResult<string> => {
     const text = raw.trim();
+    if (!text) return problem("date-missing");
     return isRealDate(text) ? ok(text) : problem("date-invalid");
   },
   /** A real day as yyyy-mm-dd (what a date picker sends); empty is null. */

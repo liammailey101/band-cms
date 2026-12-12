@@ -20,10 +20,12 @@ type Props = {
   back?: string;
 };
 
-/** The fields this form saves, so a screen can tell its problems from those of its other forms (focal point, replace file). */
-export const MEDIA_DETAILS_FIELDS = ["title", "tags", "altText", "decorative", "caption", "credit"] as const;
+const MEDIA_DETAILS_FIELDS: readonly string[] = ["title", "tags", "altText", "decorative", "caption", "credit"];
 
-const TITLE: SettingsField[] = [{ name: "title", label: "Title", kind: "text", check: "name" }];
+/** Whether a refusal is this form's, so a screen can tell its problems from those of its other forms (focal point, replace file). */
+export const isMediaDetailsProblem = (problem: { field: string }) => MEDIA_DETAILS_FIELDS.includes(problem.field);
+
+const TITLE_FIELD: SettingsField[] = [{ name: "title", label: "Title", kind: "text", check: "name", count: "name" }];
 
 function imageFields(item: MediaItem): SettingsField[] {
   return [
@@ -44,22 +46,22 @@ function imageFields(item: MediaItem): SettingsField[] {
 /** A media item's details: title, tags, and for images alt text, decorative, caption and credit. On the item's page and in the library's side panel. */
 export function MediaDetailsForm({ action, item, tags, known, problems, similar, back }: Props) {
   const values = { title: item.title, altText: item.altText ?? "", decorative: item.decorative ? "on" : "", caption: item.caption, credit: item.credit };
-  const mine = problems.filter((p) => (MEDIA_DETAILS_FIELDS as readonly string[]).includes(p.field));
+  const detailsProblems = problems.filter(isMediaDetailsProblem);
   return (
-    <FormChecks idPrefix="media" problems={mine}>
+    <FormChecks idPrefix="media" problems={detailsProblems}>
       <form method="post" action={action} noValidate className="grid gap-4">
         {back !== undefined ? <input type="hidden" name="back" value={back} /> : null}
-        <SettingsFields idPrefix="media" fields={TITLE} values={values} problems={mine} />
+        <SettingsFields idPrefix="media" fields={TITLE_FIELD} values={values} problems={detailsProblems} />
         <TagField
           id="media-tags"
           label={needsTags(item.kind) ? "Tags" : "Tags (optional)"}
           hint="Words to find it by, such as live, 1979 or press. Photos and videos need at least one."
           initial={tags}
           known={known}
-          error={mine.find((p) => p.field === "tags")?.message ?? null}
+          error={detailsProblems.find((p) => p.field === "tags")?.message ?? null}
           similar={similar}
         />
-        {item.kind === "image" ? <SettingsFields idPrefix="media" fields={imageFields(item)} values={values} problems={mine} /> : null}
+        {item.kind === "image" ? <SettingsFields idPrefix="media" fields={imageFields(item)} values={values} problems={detailsProblems} /> : null}
         <Button type="submit" variant="secondary" className="justify-self-start">
           Save details
         </Button>
