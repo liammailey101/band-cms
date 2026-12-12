@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FIELD_GROUP } from "@/admin/components/field";
+import { CharacterCount, FIELD_GROUP } from "@/admin/components/field";
+import { counterOf } from "@/admin/forms/rules";
 import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
 import { ListPager } from "@/admin/components/list-pager";
@@ -97,10 +98,13 @@ export default async function ApprovalsScreen({ params, searchParams }: Props) {
                             <Textarea
                               id={noteId}
                               name="note"
+                              required
                               data-check="note"
+                              data-count="note"
                               aria-invalid={invalid ? true : undefined}
-                              aria-describedby={invalid ? `${noteId}-error` : undefined}
+                              aria-describedby={[invalid ? `${noteId}-error` : "", `${noteId}-count`].filter(Boolean).join(" ")}
                             />
+                            <CharacterCount id={noteId} counter={counterOf("note", 0)} />
                           </div>
                           <Button type="submit" variant="outline" className="justify-self-start">
                             Send back<span className="sr-only">{` ${item.name}`}</span>

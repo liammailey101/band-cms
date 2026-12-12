@@ -92,15 +92,17 @@ function isOutline(t: ThemeTokens) {
 /** Check stored or submitted tokens: valid values, and text colours readable at WCAG AA. */
 export function parseTokens(input: unknown): TokensResult {
   const parsed = tokensSchema.safeParse(input);
-  // Contrast is only measured once every colour is a real colour.
-  const faults = parsed.success
-    ? contrastChecks(parsed.data).flatMap(([field, foreground, background]) => (contrastRatio(foreground, background) < AA_TEXT ? [field] : []))
-    : parsed.error.issues.map((issue) => issue.path[0]);
-  if (parsed.success && faults.length === 0) return { ok: true, tokens: parsed.data };
-  const code = parsed.success ? "theme-contrast" : "theme-invalid";
-  const fields = [...new Set(faults.map((name) => ((TOKEN_NAMES as unknown[]).includes(name) ? (name as TokenName) : undefined)))];
-  return { ok: false, problems: fields.map((field) => (field ? { field, code } : { code })) };
+  if (!parsed.success) {
+    // Contrast is only measured once every colour is a real colour.
+    const fields = new Set(parsed.error.issues.map((issue) => issue.path[0]));
+    return { ok: false, problems: [...fields].map((name) => (isTokenName(name) ? { field: name, code: "theme-invalid" } : { code: "theme-invalid" })) };
+  }
+  const unreadable = new Set(contrastChecks(parsed.data).flatMap(([field, foreground, background]) => (contrastRatio(foreground, background) < AA_TEXT ? [field] : [])));
+  if (unreadable.size > 0) return { ok: false, problems: [...unreadable].map((field) => ({ field, code: "theme-contrast" })) };
+  return { ok: true, tokens: parsed.data };
 }
+
+const isTokenName = (name: unknown): name is TokenName => (TOKEN_NAMES as unknown[]).includes(name);
 
 export function tokensFromForm(form: FormData): TokensResult {
   const raw: Record<string, unknown> = {};

@@ -1,8 +1,10 @@
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
-import { checkFields } from "../admin/forms/problems";
-import { WorkspaceError, type WorkspaceErrorCode } from "../admin/workspace-error";
+import { BANDSINTOWN_ARTIST_MESSAGES } from "../admin/forms/messages";
+import { checkFields, need } from "../admin/forms/problems";
+import { CHECKS } from "../admin/forms/rules";
+import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
 import { artists, bandsintownConnections, gigs, type BandsintownGigFields, type GigDraft, type GigStatus } from "../db/schema";
 import { log } from "../observability/log";
@@ -139,11 +141,11 @@ export async function bandsintownForStaff(db: Db, actor: Actor, artistId: string
   };
 }
 
-/** A connect form field, trimmed, refused with `code` when empty or longer than 200. */
-function filledIn(form: FormData, field: string, code: WorkspaceErrorCode) {
-  const value = String(form.get(field) ?? "").trim();
-  if (!value || value.length > 200) throw new WorkspaceError(code, field);
-  return value;
+/** The pasted API key, trimmed; Bandsintown itself says whether it works. */
+function apiKeyOf(form: FormData) {
+  const key = String(form.get("apiKey") ?? "").trim();
+  if (!key || key.length > 200) throw new WorkspaceError("bandsintown-key-invalid", "apiKey");
+  return key;
 }
 
 /**
@@ -153,8 +155,8 @@ function filledIn(form: FormData, field: string, code: WorkspaceErrorCode) {
 export async function connectBandsintown(db: Db, actor: Actor, artistId: string, form: FormData, options: Options = {}) {
   await requireOnArtist(db, actor, artistId, "manage-gig-sync");
   const { bandsintownArtist: name, apiKey: key } = checkFields({
-    bandsintownArtist: () => filledIn(form, "bandsintownArtist", "bandsintown-artist-missing"),
-    apiKey: () => filledIn(form, "apiKey", "bandsintown-key-invalid"),
+    bandsintownArtist: () => need(CHECKS.name(String(form.get("bandsintownArtist") ?? "")), "bandsintownArtist", BANDSINTOWN_ARTIST_MESSAGES),
+    apiKey: () => apiKeyOf(form),
   });
   try {
     await call(fetcherOf(options), artistPath(name), key);

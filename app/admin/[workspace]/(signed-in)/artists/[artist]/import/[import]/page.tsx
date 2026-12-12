@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FIELD_GROUP } from "@/admin/components/field";
 import { FormChecks } from "@/admin/components/form-checks";
 import { FormError } from "@/admin/components/form-error";
 import { ImportRowProblems } from "@/admin/components/import-row-problems";
@@ -29,6 +30,7 @@ export default async function ImportColumnsScreen({ params, searchParams }: Prop
   const query = await searchParams;
   const problems = problemsFromQuery(query);
   const errorOn = (name: string) => problems.find((p) => p.field === name)?.message ?? null;
+  const publishError = errorOn("publish");
   const { staff } = await requireStaff(slug);
   const found = await findImport(getDb(), staff, artistId, importId).catch(notFoundOnRefusal);
   const type = CONTENT_TYPES[found.contentType];
@@ -87,8 +89,19 @@ export default async function ImportColumnsScreen({ params, searchParams }: Prop
             </div>
           </SectionCard>
           <SectionCard title="When imported">
-            <fieldset id="import-publish" tabIndex={-1} className="grid gap-2 text-sm">
+            <fieldset
+              id="import-publish"
+              tabIndex={-1}
+              data-invalid={publishError ? "" : undefined}
+              aria-describedby={publishError ? "import-publish-error" : undefined}
+              className={`${FIELD_GROUP} text-sm`}
+            >
               <legend className="sr-only">When imported</legend>
+              {publishError ? (
+                <p id="import-publish-error" className="font-medium text-destructive">
+                  {publishError}
+                </p>
+              ) : null}
               <label className="flex items-center gap-2">
                 <input type="radio" name="publish" value="draft" defaultChecked={!found.publish || !found.mayPublish} className="size-4" />
                 Add them as Drafts, to check and publish later

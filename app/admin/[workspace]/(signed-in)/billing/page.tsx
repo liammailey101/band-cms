@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FIELD_GROUP } from "@/admin/components/field";
 import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
@@ -46,6 +47,7 @@ export default async function BillingScreen({ params, searchParams }: Props) {
   const configured = stripeGateway() !== null;
   // The billing period's problem links to its first choice.
   const problems = problemsFromQuery(query).map((problem) => (problem.field === "interval" ? { ...problem, id: `billing-${BILLING_INTERVALS[0]}` } : problem));
+  const intervalError = problems.find((problem) => problem.field === "interval")?.message ?? null;
   const base = adminPath(slug, "/billing");
   const per = bill.account.interval === "year" ? "year" : "month";
   const status = bill.account.status ? (STATUS_WORDS[bill.account.status] ?? bill.account.status) : null;
@@ -88,11 +90,25 @@ export default async function BillingScreen({ params, searchParams }: Props) {
 
           <SectionCard title="Payment">
             <form method="post" action={`${base}/interval`} className="grid max-w-md gap-3">
-              <fieldset className="grid gap-2">
+              <fieldset data-invalid={intervalError ? "" : undefined} className={FIELD_GROUP}>
                 <legend className="mb-1 text-sm font-medium">Pay</legend>
+                {intervalError ? (
+                  <p id="billing-interval-error" className="text-sm font-medium text-destructive">
+                    {intervalError}
+                  </p>
+                ) : null}
                 {BILLING_INTERVALS.map((interval) => (
                   <div key={interval} className="flex items-center gap-2">
-                    <input type="radio" id={`billing-${interval}`} name="interval" value={interval} defaultChecked={bill.account.interval === interval} className="size-4 accent-primary" />
+                    <input
+                      type="radio"
+                      id={`billing-${interval}`}
+                      name="interval"
+                      value={interval}
+                      defaultChecked={bill.account.interval === interval}
+                      aria-invalid={intervalError ? true : undefined}
+                      aria-describedby={intervalError ? "billing-interval-error" : undefined}
+                      className="size-4 accent-primary"
+                    />
                     <Label htmlFor={`billing-${interval}`}>{interval === "month" ? "Monthly" : "Yearly (two months free)"}</Label>
                   </div>
                 ))}
