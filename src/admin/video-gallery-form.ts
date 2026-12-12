@@ -1,13 +1,13 @@
 import { GALLERY_MESSAGES } from "@/admin/forms/messages";
 import type { SettingsField } from "@/components/definition";
-import { CAPTIONS_CONTENT_TYPE, type VideoGalleryDraftInput } from "@/content/video-galleries";
+import type { VideoGalleryDraftInput } from "@/content/video-galleries";
 import { EMBED_SOURCE_NAMES, watchUrl } from "@/content/video-links";
 import type { Db } from "@/db/client";
 import type { GalleryVideo, VideoGalleryDraft } from "@/db/schema";
-import { listMedia, loadArtistMedia, PICKER_PAGE } from "@/media/media";
+import { loadArtistMedia } from "@/media/media";
 import type { EditorVideo } from "./components/video-list-editor";
 import { adminPath } from "./paths";
-import type { Actor } from "./permissions";
+import { requireOnArtist, type Actor } from "./permissions";
 import { field } from "./request-context";
 
 /** The Video gallery form's own fields; its videos have their own editor. */
@@ -56,18 +56,11 @@ export function videoGalleryInput(form: FormData): VideoGalleryDraftInput {
   };
 }
 
-/**
- * What the gallery screen shows: each video with where it comes from and a
- * link to it; the library's WebVTT files to choose as captions for uploads;
- * and the library's other videos to add, newest first.
- */
+/** What the gallery screen shows of each video: where it comes from and a link to it. */
 export async function videoGalleryEditorData(db: Db, actor: Actor, workspaceSlug: string, artistId: string, videos: GalleryVideo[]) {
+  await requireOnArtist(db, actor, artistId, "use-media");
   const libraryPath = adminPath(workspaceSlug, `/artists/${artistId}/media`);
-  const [found, libraryVideos, files] = await Promise.all([
-    loadArtistMedia(db, artistId, videos.filter((v) => v.source === "upload").map((v) => v.ref)),
-    listMedia(db, actor, artistId, { filter: { type: "video" }, page: PICKER_PAGE }).then((found) => found.items),
-    listMedia(db, actor, artistId, { filter: { type: "file" }, page: PICKER_PAGE }).then((found) => found.items),
-  ]);
+  const found = await loadArtistMedia(db, artistId, videos.filter((v) => v.source === "upload").map((v) => v.ref));
   const editorVideos: EditorVideo[] = videos.map((video) => {
     if (video.source !== "upload") {
       return { ...video, date: video.date ?? "", captions: "", removeKey: videoKey(video), label: `${EMBED_SOURCE_NAMES[video.source]} video ${video.ref}`, href: watchUrl({ source: video.source, ref: video.ref }) };
@@ -82,8 +75,5 @@ export async function videoGalleryEditorData(db: Db, actor: Actor, workspaceSlug
       href: `${libraryPath}/${video.ref}`,
     };
   });
-  const inGallery = new Set(videos.filter((v) => v.source === "upload").map((v) => v.ref));
-  const addable = libraryVideos.filter((item) => !inGallery.has(item.id)).map((item) => ({ id: item.id, title: item.title }));
-  const captionFiles = files.filter((item) => item.contentType === CAPTIONS_CONTENT_TYPE).map((item) => ({ id: item.id, title: `${item.title} (${item.filename})` }));
-  return { videos: editorVideos, addable, captionFiles, libraryPath };
+  return { videos: editorVideos, libraryPath };
 }

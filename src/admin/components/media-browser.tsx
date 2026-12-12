@@ -1,18 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import type { MediaKind } from "@/db/schema";
-import { MEDIA_KIND_WORDS, type MediaBrowsePage, type MediaSummary } from "../media-summary";
+import { MEDIA_KIND_WORDS, type MediaBrowsePage, type MediaFormat, type MediaSummary } from "../media-summary";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { NativeSelect, NativeSelectOption } from "../ui/native-select";
+import { MediaUploader } from "./media-uploader";
 
 type Props = {
   /** The browse route (`media/browse`). */
   browse: string;
   /** The kind of media to choose. */
   accept: MediaKind;
+  /** Narrower than the kind: only captions files. */
+  format?: MediaFormat;
+  /** Where new files are sent from the Upload new tab (`media/upload-one`); no tab without it. */
+  upload?: string;
   /** Whether several can be chosen at once (in the order they are picked). */
   multiple?: boolean;
   /** Called with what was chosen; the browser then closes. */
@@ -29,10 +35,13 @@ const SEARCH_PAUSE_MS = 300;
  * searched, filtered by tag and paged, and a big preview of the item in focus with its details.
  * The page behind is inert while it is open; Escape or Cancel closes it.
  */
-export function MediaBrowser({ browse, accept, multiple = false, onChoose, onClose }: Props) {
+export function MediaBrowser({ browse, accept, format, upload, multiple = false, onChoose, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
-  const words = MEDIA_KIND_WORDS[accept];
+  const words = MEDIA_KIND_WORDS[format ?? accept];
+  const [tab, setTab] = useState<"library" | "upload">("library");
+  // Items just uploaded, to choose once the list shows them.
+  const [justUploaded, setJustUploaded] = useState<string[]>([]);
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
   const [tag, setTag] = useState("");
@@ -62,7 +71,7 @@ export function MediaBrowser({ browse, accept, multiple = false, onChoose, onClo
 
   const load = useCallback(
     async (signal: AbortSignal) => {
-      const params = new URLSearchParams({ type: accept, page: String(page), ...(search ? { q: search } : {}), ...(tag ? { tag } : {}) });
+      const params = new URLSearchParams({ type: accept, page: String(page), ...(format ? { format } : {}), ...(search ? { q: search } : {}), ...(tag ? { tag } : {}) });
       setLoading(true);
       setFailed(false);
       try {
@@ -88,6 +97,34 @@ export function MediaBrowser({ browse, accept, multiple = false, onChoose, onClo
     return () => controller.abort();
   }, [load]);
 
+  // New uploads come first in the list (newest first): choose them as soon as it shows them.
+  useEffect(() => {
+    if (!result || justUploaded.length === 0) return;
+    const arrived = result.items.filter((item) => justUploaded.includes(item.id));
+    if (arrived.length === 0) return;
+    setPicked((now) => (multiple ? [...now, ...arrived.filter((item) => !now.some((one) => one.id === item.id))] : [arrived[0]]));
+    setPreviewed(arrived[0]);
+    setJustUploaded([]);
+  }, [result, justUploaded, multiple]);
+
+  function uploaded(ids: string[]) {
+    setJustUploaded(ids);
+    setTab("library");
+    setQ("");
+    setSearch("");
+    setTag("");
+    setPage(1);
+    setAttempt((n) => n + 1);
+    requestAnimationFrame(() => searchBox.current?.focus());
+  }
+
+  /** An item changed in place (its alt text): shown changed everywhere in the browser. */
+  function changed(item: MediaSummary) {
+    setResult((now) => (now ? { ...now, items: now.items.map((one) => (one.id === item.id ? item : one)) } : now));
+    setPicked((now) => now.map((one) => (one.id === item.id ? item : one)));
+    setPreviewed(item);
+  }
+
   const isPicked = (item: MediaSummary) => picked.some((one) => one.id === item.id);
   function choose(item: MediaSummary) {
     setPreviewed(item);
@@ -108,7 +145,8 @@ export function MediaBrowser({ browse, accept, multiple = false, onChoose, onClo
         ? `No ${words.many} found.`
         : `Showing ${result.first}–${result.last} of ${result.total} ${result.total === 1 ? words.one : words.many}`;
 
-  return (
+  // In a portal: the browser has forms of its own (uploads, alt text), and forms can't nest.
+  return createPortal(
     <dialog
       ref={dialog}
       aria-labelledby={`${id}-title`}
@@ -121,12 +159,29 @@ export function MediaBrowser({ browse, accept, multiple = false, onChoose, onClo
           <h2 id={`${id}-title`} className="text-lg font-semibold">
             {multiple ? `Choose ${words.many}` : `Choose a ${words.one}`}
           </h2>
+          {upload ? (
+            <div role="group" aria-label="Show" className="flex gap-1 rounded-lg border p-1">
+              <Button type="button" variant={tab === "library" ? "secondary" : "ghost"} size="sm" aria-pressed={tab === "library"} onClick={() => setTab("library")}>
+                Media library
+              </Button>
+              <Button type="button" variant={tab === "upload" ? "secondary" : "ghost"} size="sm" aria-pressed={tab === "upload"} onClick={() => setTab("upload")}>
+                Upload new
+              </Button>
+            </div>
+          ) : null}
           <Button type="button" variant="ghost" size="sm" onClick={() => dialog.current?.close()}>
             Close
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-end gap-3 border-b px-5 py-3">
+        {tab === "upload" && upload ? (
+          <div className="row-span-2 min-h-0 overflow-auto p-5">
+            <MediaUploader action={upload} library="" known={result?.tags ?? []} onUploaded={uploaded}>
+              <p>Uploading needs JavaScript.</p>
+            </MediaUploader>
+          </div>
+        ) : null}
+        <div hidden={tab !== "library"} className="flex flex-wrap items-end gap-3 border-b px-5 py-3">
           <div className="grid gap-1">
             <Label htmlFor={`${id}-q`}>Search</Label>
             <Input ref={searchBox} id={`${id}-q`} type="search" value={q} onChange={(event) => setQ(event.target.value)} autoComplete="off" className="w-64" />
@@ -142,7 +197,7 @@ export function MediaBrowser({ browse, accept, multiple = false, onChoose, onClo
               }}
             >
               <NativeSelectOption value="">All tags</NativeSelectOption>
-              {(result?.tags ?? []).map((name) => (
+              {(result?.tags ?? []).map(({ name }) => (
                 <NativeSelectOption key={name} value={name}>
                   {name}
                 </NativeSelectOption>
@@ -159,7 +214,7 @@ export function MediaBrowser({ browse, accept, multiple = false, onChoose, onClo
           ) : null}
         </div>
 
-        <div className="grid min-h-0 lg:grid-cols-[1fr_22rem]">
+        <div hidden={tab !== "library"} className="grid min-h-0 lg:grid-cols-[1fr_22rem]">
           <div className="min-h-0 overflow-auto p-5">
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3" aria-label={`The ${words.many}`}>
               {(result?.items ?? []).map((item) => {
@@ -209,7 +264,7 @@ export function MediaBrowser({ browse, accept, multiple = false, onChoose, onClo
           </div>
 
           <aside aria-label="Preview" className="min-h-0 overflow-auto border-t p-5 lg:border-t-0 lg:border-l">
-            {previewed ? <MediaPreview item={previewed} /> : <p className="text-sm text-muted-foreground">{`Choose a ${words.one} to see it here.`}</p>}
+            {previewed ? <MediaPreview item={previewed} onChange={changed} /> : <p className="text-sm text-muted-foreground">{`Choose a ${words.one} to see it here.`}</p>}
           </aside>
         </div>
 
@@ -223,7 +278,8 @@ export function MediaBrowser({ browse, accept, multiple = false, onChoose, onClo
           </Button>
         </div>
       </div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
 
@@ -245,8 +301,8 @@ function keepFocusInside(event: KeyboardEvent<HTMLDialogElement>) {
   }
 }
 
-/** A big copy of one item with its details. */
-function MediaPreview({ item }: { item: MediaSummary }) {
+/** A big copy of one item with its details; an image that needs alt text can be given it here. */
+function MediaPreview({ item, onChange }: { item: MediaSummary; onChange: (item: MediaSummary) => void }) {
   return (
     <div className="grid gap-3">
       <div className="overflow-hidden rounded-md border bg-muted">
@@ -286,9 +342,63 @@ function MediaPreview({ item }: { item: MediaSummary }) {
           </>
         ) : null}
       </dl>
+      {item.needsAltText ? <AltTextForm key={item.id} item={item} onSaved={onChange} /> : null}
       <a href={item.href} target="_blank" rel="noopener" className="text-sm underline underline-offset-4">
         Open in the media library<span className="sr-only"> (new tab)</span>
       </a>
     </div>
+  );
+}
+
+/** Alt text for an image that needs it, saved straight to the media library. */
+function AltTextForm({ item, onSaved }: { item: MediaSummary; onSaved: (item: MediaSummary) => void }) {
+  const id = useId();
+  const [altText, setAltText] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const box = useRef<HTMLInputElement>(null);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      const response = await fetch(`${item.href}/alt-text`, { method: "POST", body: new FormData(event.currentTarget), headers: { accept: "application/json" } });
+      const answer = response.headers.get("content-type")?.includes("json") ? ((await response.json()) as { altText?: string | null; needsAltText?: boolean; message?: string }) : null;
+      if (!response.ok || !answer) {
+        setError(answer?.message ?? "The alt text wasn't saved. Check the connection, or sign in again, and try again.");
+        box.current?.focus();
+        return;
+      }
+      onSaved({ ...item, altText: answer.altText ?? null, needsAltText: answer.needsAltText ?? false });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="grid gap-2 rounded-md border border-destructive/40 p-3" noValidate>
+      <Label htmlFor={`${id}-alt`}>Alt text</Label>
+      <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+        Say what the photo shows, for people who can&apos;t see it. It&apos;s needed before anything using it can be published.
+      </p>
+      {error ? (
+        <p id={`${id}-error`} className="text-sm font-medium text-destructive">
+          {error}
+        </p>
+      ) : null}
+      <Input
+        ref={box}
+        id={`${id}-alt`}
+        name="altText"
+        value={altText}
+        maxLength={500}
+        onChange={(event) => setAltText(event.target.value)}
+        aria-describedby={error ? `${id}-hint ${id}-error` : `${id}-hint`}
+        aria-invalid={error ? true : undefined}
+      />
+      <Button type="submit" size="sm" variant="secondary" className="justify-self-start" disabled={saving}>
+        {saving ? "Saving…" : "Save alt text"}
+      </Button>
+    </form>
   );
 }

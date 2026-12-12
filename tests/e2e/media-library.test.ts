@@ -181,6 +181,41 @@ describe("the media browser", () => {
       expect(await page.locator('input[type="hidden"][name="coverImage"]').inputValue()).toBe(id);
     });
   });
+
+  it("adds several photos to a gallery in the order picked, uploading one there and giving another its alt text", async () => {
+    const [needsAlt] = idsOf((await upload(`pick-a-${run}.png`, await png("#5500aa"))).headers.location as string);
+    const created = await send(adminHost, `${artistPath}/photo-galleries/create`, { method: "POST", form: { title: `Pick ${run}`, date: "1979-12-10" }, cookie });
+    const gallery = (created.headers.location as string).split("?")[0];
+    await inBrowser(async (page) => {
+      await page.goto(`${adminOrigin()}${gallery}`);
+      await page.getByRole("button", { name: "Choose photos" }).click();
+      const dialog = page.getByRole("dialog", { name: "Choose photos" });
+      // First the one needing alt text, given it in the preview.
+      await dialog.getByLabel("Search").fill(`pick-a-${run}`);
+      await dialog.getByRole("button", { name: new RegExp(`pick-a-${run}`, "i") }).click();
+      await dialog.getByRole("textbox", { name: "Alt text" }).fill("A purple square");
+      await dialog.getByRole("button", { name: "Save alt text" }).click();
+      await dialog.getByText("A purple square").waitFor();
+      expect(await dialog.getByRole("button", { name: new RegExp(`pick-a-${run}`, "i") }).textContent()).not.toContain("Needs alt text");
+      // Then a new one, uploaded inside the browser: it comes back chosen, second.
+      await dialog.getByRole("button", { name: "Upload new" }).click();
+      const chooser = page.waitForEvent("filechooser");
+      await dialog.getByRole("button", { name: "Choose files" }).click();
+      await (await chooser).setFiles([{ name: `pick-b-${run}.png`, mimeType: "image/png", buffer: Buffer.from(await png("#00aa55")) }]);
+      await dialog.getByLabel(`Alt text for pick-b-${run}.png`).fill("A green square");
+      await dialog.getByRole("combobox", { name: "Tags for these files" }).fill("picked");
+      await dialog.getByRole("combobox", { name: "Tags for these files" }).press("Enter");
+      await dialog.getByRole("button", { name: "Upload", exact: true }).click();
+      await dialog.getByText("2 chosen").waitFor();
+      const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+      await dialog.getByRole("button", { name: "Use these 2 photos" }).click();
+      const added = await page.locator('input[type="hidden"][name="addPhoto"]').evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
+      expect(added).toHaveLength(2);
+      expect(added[0]).toBe(needsAlt);
+      expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Choose photos");
+    });
+  });
 });
 
 function adminOrigin() {

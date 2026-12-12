@@ -35,7 +35,7 @@ describe("the media browser's list", () => {
 
     const images = await browseMedia(db, editor, "mm", artist.id, { type: "image" });
     expect(images).toMatchObject({ total: 2, first: 1, last: 2, page: 1, pageCount: 1 });
-    expect(images.tags.sort()).toEqual(["live", "promo"]);
+    expect(images.tags.map((tag) => tag.name).sort()).toEqual(["live", "promo"]);
     const live = await browseMedia(db, editor, "mm", artist.id, { type: "image", tag: "live" });
     expect(live.items.map((item) => item.id)).toEqual([stage.id]);
     expect(live.items[0]).toMatchObject({ title: "stage", needsAltText: true, width: 1200, height: 800, href: `/mm/artists/${artist.id}/media/${stage.id}` });

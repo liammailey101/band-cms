@@ -3,10 +3,10 @@ import type { SettingsField } from "@/components/definition";
 import type { PhotoGalleryDraftInput } from "@/content/photo-galleries";
 import type { Db } from "@/db/client";
 import type { GalleryPhoto, PhotoGalleryDraft } from "@/db/schema";
-import { listMedia, loadArtistMedia, PICKER_PAGE, mediaThumbnail, needsAltText } from "@/media/media";
+import { loadArtistMedia, mediaThumbnail, needsAltText } from "@/media/media";
 import type { EditorPhoto } from "./components/photo-list-editor";
 import { adminPath } from "./paths";
-import type { Actor } from "./permissions";
+import { requireOnArtist, type Actor } from "./permissions";
 import { field } from "./request-context";
 
 /** The Photo gallery form's own fields; its photos have their own editor. */
@@ -40,18 +40,11 @@ export function galleryInput(form: FormData): PhotoGalleryDraftInput {
   };
 }
 
-/**
- * What the gallery screen shows: each photo with its title, thumbnail and
- * whether it still needs alt text; and the library's other images to add,
- * newest first, optionally matching a search.
- */
-export async function galleryEditorData(db: Db, actor: Actor, workspaceSlug: string, artistId: string, photos: GalleryPhoto[], search: string) {
+/** What the gallery screen shows of each photo: its title, thumbnail and whether it still needs alt text. */
+export async function galleryEditorData(db: Db, actor: Actor, workspaceSlug: string, artistId: string, photos: GalleryPhoto[]) {
+  await requireOnArtist(db, actor, artistId, "use-media");
   const libraryPath = adminPath(workspaceSlug, `/artists/${artistId}/media`);
-  const [found, library] = await Promise.all([
-    loadArtistMedia(db, artistId, photos.map((p) => p.media)),
-    listMedia(db, actor, artistId, { filter: { type: "image", q: search }, page: PICKER_PAGE }).then((found) => found.items),
-  ]);
-  const inGallery = new Set(photos.map((p) => p.media));
+  const found = await loadArtistMedia(db, artistId, photos.map((p) => p.media));
   const editorPhotos: EditorPhoto[] = photos.map((photo) => {
     const item = found.get(photo.media);
     return {
@@ -62,8 +55,5 @@ export async function galleryEditorData(db: Db, actor: Actor, workspaceSlug: str
       needsAltText: item ? needsAltText(item) : false,
     };
   });
-  const addable = library
-    .filter((item) => !inGallery.has(item.id))
-    .map((item) => ({ id: item.id, title: item.title, thumbnail: mediaThumbnail(libraryPath, item), needsAltText: needsAltText(item) }));
-  return { photos: editorPhotos, addable, libraryPath };
+  return { photos: editorPhotos, libraryPath };
 }

@@ -10,6 +10,7 @@ import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { SettingsFields } from "@/admin/components/settings-fields";
 import { VideoListEditor, type VideoField } from "@/admin/components/video-list-editor";
+import { MediaPickList } from "@/admin/components/media-pick-list";
 import { mediaPickerOptions } from "@/admin/media-options";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { VIDEO_GALLERY_FIELDS, videoGalleryEditorData, videoGalleryFormValues } from "@/admin/video-gallery-form";
@@ -42,7 +43,7 @@ export default async function VideoGalleryScreen({ params, searchParams }: Props
   const approval = await approvalOf(db, "video-gallery", gallery.id);
   const [editor, media] = await Promise.all([
     videoGalleryEditorData(db, staff, slug, artist.id, gallery.draft.videos),
-    mediaPickerOptions(db, staff, slug, artist.id, gallery.draft.cover ? [gallery.draft.cover] : []),
+    mediaPickerOptions(db, staff, slug, artist.id, [...(gallery.draft.cover ? [gallery.draft.cover] : []), ...gallery.draft.videos.flatMap((video) => (video.captions ? [video.captions] : []))]),
   ]);
   const list = adminPath(slug, `/artists/${artist.id}/video-galleries`);
   const base = `${list}/${gallery.id}`;
@@ -69,7 +70,7 @@ export default async function VideoGalleryScreen({ params, searchParams }: Props
           <VideoListEditor
             idPrefix="video-gallery"
             videos={editor.videos}
-            captionFiles={editor.captionFiles}
+            captions={media}
             error={
               videosProblem
                 ? { message: videosProblem.message, video: Number(query.detail) || 0, field: videoErrorField(videosProblem.code) }
@@ -97,30 +98,16 @@ export default async function VideoGalleryScreen({ params, searchParams }: Props
                 </p>
               ) : null}
             </div>
-            <fieldset className="grid gap-2">
-              <legend className="mb-1 text-sm font-medium">Uploaded videos from the media library</legend>
-              <p className="text-sm text-muted-foreground">
-                Tick videos to add them at the end when you save. To add new ones,{" "}
-                <Link href={editor.libraryPath} className="underline underline-offset-4">
-                  upload them to the media library
-                </Link>{" "}
-                first.
-              </p>
-              {editor.addable.length === 0 ? (
-                <p className="text-sm">No other uploaded videos in the library.</p>
-              ) : (
-                <ul className="grid gap-2 sm:grid-cols-2">
-                  {editor.addable.map((item) => (
-                    <li key={item.id}>
-                      <label className="flex cursor-pointer items-start gap-2 rounded-md border p-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-accent">
-                        <input type="checkbox" name="addUpload" value={item.id} className="mt-0.5 size-4 accent-primary" />
-                        <span>{item.title}</span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </fieldset>
+            <MediaPickList
+              id="video-gallery-addUpload"
+              name="addUpload"
+              legend="Uploaded videos"
+              hint="Choose videos from the media library, or upload new ones; they're added at the end, in the order chosen, when you save."
+              accept="video"
+              initial={[]}
+              browse={media.browse}
+              upload={media.upload}
+            />
           </fieldset>
 
           <div className="flex flex-wrap gap-3">

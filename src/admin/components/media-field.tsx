@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { MediaKind } from "@/db/schema";
-import { MEDIA_KIND_WORDS, type MediaSummary } from "../media-summary";
+import { MEDIA_KIND_WORDS, type MediaFormat, type MediaSummary } from "../media-summary";
 import { Button } from "../ui/button";
 import { MediaBrowser } from "./media-browser";
 
@@ -17,6 +17,10 @@ type Props = {
   initial: MediaSummary | null;
   /** The browse route the media browser loads from. */
   browse: string;
+  /** Where the browser's Upload new tab sends files; no tab without it. */
+  upload?: string;
+  /** Narrower than the kind: only captions files. */
+  format?: MediaFormat;
   describedBy?: string;
   invalid?: boolean;
   autoFocus?: boolean;
@@ -27,11 +31,11 @@ type Props = {
  * Change and Remove, or a "Choose photo" button when there is none. Choosing opens the media
  * browser; focus comes back to the button that opened it. Posts the item's id as `name`.
  */
-export function MediaField({ id, labelId, name, accept, initial, browse, describedBy, invalid, autoFocus }: Props) {
+export function MediaField({ id, labelId, name, accept, initial, browse, upload, format, describedBy, invalid, autoFocus }: Props) {
   const [chosen, setChosen] = useState<MediaSummary | null>(initial);
   const [browsing, setBrowsing] = useState(false);
   const chooseButton = useRef<HTMLButtonElement>(null);
-  const words = MEDIA_KIND_WORDS[accept];
+  const words = MEDIA_KIND_WORDS[format ?? accept];
 
   function closed() {
     setBrowsing(false);
@@ -89,7 +93,7 @@ export function MediaField({ id, labelId, name, accept, initial, browse, describ
           </Button>
         ) : null}
       </div>
-      {browsing ? <MediaBrowser browse={browse} accept={accept} onChoose={([item]) => setChosen(item)} onClose={closed} /> : null}
+      {browsing ? <MediaBrowser browse={browse} upload={upload} accept={accept} format={format} onChoose={([item]) => setChosen(item)} onClose={closed} /> : null}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import type { Db } from "../db/client";
-import { formatSize, isMediaKind, listMedia, loadArtistMedia, mediaThumbnail, needsAltText, PICKER_PAGE, type MediaItem } from "../media/media";
+import { formatSize, isMediaKind, listMedia, loadArtistMedia, mediaThumbnail, needsAltText, type MediaItem } from "../media/media";
 import { listTags } from "../media/media-tags";
 import type { MediaBrowsePage, MediaSummary } from "./media-summary";
 import { requireOnArtist, type Actor } from "./permissions";
@@ -38,18 +38,23 @@ export async function mediaPickerOptions(db: Db, actor: Actor, workspaceSlug: st
   await requireOnArtist(db, actor, artistId, "use-media");
   const libraryPath = adminPath(workspaceSlug, `/artists/${artistId}/media`);
   const chosen = await loadArtistMedia(db, artistId, chosenIds);
-  return { chosen: [...chosen.values()].map((item) => mediaSummary(libraryPath, item)), browse: `${libraryPath}/browse` };
+  // In the order asked for, as several-item fields show them.
+  const ordered = chosenIds.flatMap((id) => {
+    const item = chosen.get(id);
+    return item ? [mediaSummary(libraryPath, item)] : [];
+  });
+  return { chosen: [...new Map(ordered.map((item) => [item.id, item])).values()], browse: `${libraryPath}/browse`, upload: `${libraryPath}/upload-one` };
 }
 
 export type MediaPickerOptions = Awaited<ReturnType<typeof mediaPickerOptions>>;
 
-/** One page of the Artist's media for the media browser: one kind, searched and filtered by tag, newest first, with the Artist's tags to filter by. */
+/** One page of the Artist's media for the media browser: one kind (or only captions files), searched and filtered by tag, newest first, with the Artist's tags to filter and tag uploads by. */
 export async function browseMedia(
   db: Db,
   actor: Actor,
   workspaceSlug: string,
   artistId: string,
-  query: { type?: string; q?: string; tag?: string; page?: string },
+  query: { type?: string; q?: string; tag?: string; format?: string; page?: string },
 ): Promise<MediaBrowsePage> {
   const libraryPath = adminPath(workspaceSlug, `/artists/${artistId}/media`);
   const page = Math.max(1, Math.floor(Number(query.page)) || 1);
@@ -59,6 +64,7 @@ export async function browseMedia(
         ...(isMediaKind(query.type) ? { type: query.type } : {}),
         ...(query.q ? { q: query.q.slice(0, 200) } : {}),
         ...(query.tag ? { tag: query.tag.slice(0, 50) } : {}),
+        ...(query.format === "captions" ? { format: "captions" } : {}),
       },
       page: { page, size: BROWSE_PAGE_SIZE },
     }),
@@ -71,18 +77,7 @@ export async function browseMedia(
     total: found.total,
     first: found.first,
     last: found.last,
-    tags: tags.map((tag) => tag.name),
+    tags: tags.map((tag) => ({ name: tag.name, count: tag.count })),
   };
 }
 
-/**
- * What an image checklist (src/admin/components/image-checklist.tsx) offers:
- * the library's images, newest first, with thumbnails, plus any already
- * chosen that are older than the list goes back, so saving never drops them.
- */
-export async function imageChecklistOptions(db: Db, actor: Actor, workspaceSlug: string, artistId: string, chosenIds: string[]) {
-  const libraryPath = adminPath(workspaceSlug, `/artists/${artistId}/media`);
-  const { items: newest } = await listMedia(db, actor, artistId, { filter: { type: "image" }, page: PICKER_PAGE });
-  const chosen = [...(await loadArtistMedia(db, artistId, chosenIds)).values()].filter((item) => item.kind === "image" && !newest.some((m) => m.id === item.id));
-  return [...newest, ...chosen].map((item) => ({ id: item.id, title: item.title, thumbnail: mediaThumbnail(libraryPath, item), needsAltText: needsAltText(item) }));
-}

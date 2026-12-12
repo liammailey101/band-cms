@@ -11,8 +11,10 @@ import { formatSize, MEDIA_FILE_ACCEPT, UPLOAD_TAGS_HINT, UPLOAD_TAGS_LABEL } fr
 type Props = {
   /** Where one file is sent (the `upload-one` route). */
   action: string;
-  /** The library's address, to show the new items in when all are in. */
+  /** The library's address, to show the new items in when all are in (unless `onUploaded` takes them). */
   library: string;
+  /** Called with the new items' ids when all are in, instead of opening the library (the media browser's Upload tab). */
+  onUploaded?: (ids: string[]) => void;
   known: readonly KnownTag[];
   /** The plain upload form, shown until the page's script runs and wherever it doesn't. */
   children: ReactNode;
@@ -51,7 +53,7 @@ function send(action: string, body: FormData, onProgress: (percent: number) => v
  * one at a time with a progress bar each. Keyboard users choose files with the button. Without
  * script, the plain upload form (`children`) does the same in one go.
  */
-export function MediaUploader({ action, library, known, children, plain = false }: Props) {
+export function MediaUploader({ action, library, known, children, plain = false, onUploaded }: Props) {
   const [enhanced, setEnhanced] = useState(false);
   useEffect(() => setEnhanced(true), []);
   const [rows, setRows] = useState<Row[]>([]);
@@ -108,6 +110,12 @@ export function MediaUploader({ action, library, known, children, plain = false 
     }
     setSending(false);
     const count = added.current.length;
+    if (refused === 0 && count > 0 && onUploaded) {
+      onUploaded([...added.current]);
+      added.current = [];
+      setRows([]);
+      return;
+    }
     if (refused === 0 && count > 0) {
       window.location.assign(`${library}?uploaded=${count}&added=${added.current.slice(0, 50).join(",")}`);
       return;
