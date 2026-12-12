@@ -100,7 +100,7 @@ export function GalleryLightbox({ title, photos, showCaptions, showThumbnails, c
                 {photos.map((p, i) => (
                   <button key={i} type="button" className="c-photo-gallery__lightbox-thumbnail" aria-current={i === index} onClick={() => setIndex(i)}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.src} srcSet={p.srcSet} style={focusStyle(p)} sizes="3.5rem" alt="" loading="lazy" decoding="async" />
+                    <img src={p.src} srcSet={p.srcSet} style={focusStyle(p)} sizes="3.5rem" alt="" width={p.width ?? undefined} height={p.height ?? undefined} loading="lazy" decoding="async" />
                     <span className="bc-visually-hidden">{`Photo ${i + 1}`}</span>
                   </button>
                 ))}

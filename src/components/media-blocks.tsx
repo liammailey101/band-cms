@@ -103,7 +103,7 @@ const TEARS = 6;
  * colour fringe is an SVG filter the picture itself uses. Everything that
  * moves stops within 5 seconds (WCAG 2.2.2), leaving the fringe and scanlines.
  */
-function VhsLayers({ id, src }: { id: string; src: { src: string; srcSet?: string; focus?: string | null } }) {
+function VhsLayers({ id, src }: { id: string; src: { src: string; srcSet?: string; focus?: string | null; width: number | null; height: number | null } }) {
   return (
     <div className="c-hero-banner__vhs" aria-hidden="true">
       <svg className="c-hero-banner__vhs-filters" width="0" height="0" focusable="false">
@@ -112,7 +112,7 @@ function VhsLayers({ id, src }: { id: string; src: { src: string; srcSet?: strin
       </svg>
       {Array.from({ length: TEARS }, (_, i) => (
         // eslint-disable-next-line @next/next/no-img-element
-        <img key={i} className={`c-hero-banner__tear c-hero-banner__tear--${i + 1}`} src={src.src} srcSet={src.srcSet} style={focusStyle(src)} sizes="100vw" alt="" />
+        <img key={i} className={`c-hero-banner__tear c-hero-banner__tear--${i + 1}`} src={src.src} srcSet={src.srcSet} style={focusStyle(src)} sizes="100vw" alt="" width={src.width ?? undefined} height={src.height ?? undefined} decoding="async" />
       ))}
       <div className="c-hero-banner__scanlines" />
       <NoiseLayer id={`${id}-noise`} className="c-hero-banner__noise" frequency={0.85} />
@@ -155,6 +155,8 @@ export function HeroBanner({ image, heading, headingLevel, hideHeading, text, bu
           alt={picture.alt ?? ""}
           width={picture.width ?? undefined}
           height={picture.height ?? undefined}
+          // The first thing on the Page, so fetched ahead of everything else (#151).
+          fetchPriority="high"
         />
       ) : null}
       {hasVhs ? <VhsLayers id={id} src={picture} /> : null}

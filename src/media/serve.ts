@@ -1,9 +1,22 @@
 import type { MediaItem } from "./media";
 
+/** How long browsers may keep a public media file. */
+const CACHE = {
+  /** Asked for at its current version (src/components/media.ts mediaUrl): that address never shows anything else. */
+  immutable: "public, max-age=31536000, immutable",
+  /** An older address of a replaced file: it now shows the new one, so not for long. */
+  public: "public, max-age=86400",
+  private: "private, max-age=3600",
+} as const;
+
+/** Whether a request names the media file's current version (`?v=`; none means the first), so it may be kept for good (#151). */
+export function asksForCurrentVersion(request: Request, item: Pick<MediaItem, "fileVersion">) {
+  return (new URL(request.url).searchParams.get("v") ?? "1") === String(item.fileVersion);
+}
+
 /**
- * The HTTP response for one stored media file. A file at one address never
- * changes (a replaced file's addresses carry its new `?v=`), but may be deleted, so public copies
- * are cached for a day rather than for good. Byte
+ * The HTTP response for one stored media file. Public copies at the file's current version are kept
+ * for a year: replacing the file gives it a new address (`?v=`). Byte
  * ranges are honoured so video and audio can seek. Nothing served can run
  * script: types are fixed by our own inspection, browsers are told not to
  * guess, and files other than images, video, audio and PDF are downloads.
@@ -11,14 +24,14 @@ import type { MediaItem } from "./media";
 export function mediaResponse(
   request: Request,
   file: { bytes: Uint8Array; contentType: string; item: MediaItem },
-  options: { cache: "public" | "private" },
+  options: { cache: keyof typeof CACHE },
 ) {
   const { bytes, contentType, item } = file;
   const inline = item.kind !== "file" || contentType === "application/pdf" || contentType === "text/vtt";
   const headers = new Headers({
     "content-type": contentType,
     "accept-ranges": "bytes",
-    "cache-control": options.cache === "public" ? "public, max-age=86400" : "private, max-age=3600",
+    "cache-control": CACHE[options.cache],
     "x-content-type-options": "nosniff",
     "content-security-policy": "default-src 'none'; sandbox",
     "content-disposition": `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(item.filename)}`,

@@ -261,6 +261,11 @@ describe("media Components", () => {
     expect(html).toContain('<a href="/releases" class="bc-button c-hero-banner__button">Listen</a>');
     expect(html).not.toContain("c-hero-banner__vhs");
     expect(html).not.toContain("style=");
+    // The first thing on the Page: fetched first, never left until scrolled to, and sized so nothing shifts.
+    const image = /<img class="c-hero-banner__image"[^>]*>/.exec(html)![0];
+    expect(image).toMatch(/fetchpriority="high"/i);
+    expect(image).not.toContain("loading=");
+    expect(image).toContain('width="1200" height="800"');
   });
 
   it("keeps a hero picture's own shape, with a hidden main heading, a fade and the Artist's social icons", () => {
@@ -295,6 +300,8 @@ describe("media Components", () => {
     expect(html).toContain(`<filter id="${id}-fringe"`);
     expect(html).toContain('<div class="c-hero-banner__vhs" aria-hidden="true">');
     expect(html.match(/class="c-hero-banner__tear /g)).toHaveLength(6);
+    // The tears are the same picture again, sized like it so nothing shifts.
+    expect(html.match(/<img class="c-hero-banner__tear [^>]*width="1031" height="218"/g)).toHaveLength(6);
     expect(html).not.toContain("<script");
     // A banner with no picture has nothing to put the effect on.
     expect(renderToStaticMarkup(<HeroBanner {...HERO_DEFAULTS} heading="Hi" effect="vhs" media={() => null} />)).not.toContain("c-hero-banner__vhs");

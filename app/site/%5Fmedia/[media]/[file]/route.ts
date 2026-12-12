@@ -1,6 +1,6 @@
 import { getDb } from "@/db/client";
 import { readMediaFile } from "@/media/media";
-import { mediaResponse } from "@/media/serve";
+import { asksForCurrentVersion, mediaResponse } from "@/media/serve";
 import { log } from "@/observability/log";
 import { platformDomain } from "@/routing/platform-domain";
 import { resolveSiteByHost } from "@/sites/resolve-site";
@@ -17,5 +17,5 @@ export async function GET(request: Request, { params }: Context) {
     log.info("site.media.not_found", { siteId: site?.id ?? null, mediaId: media });
     return new Response("Not found", { status: 404, headers: { "content-type": "text/plain" } });
   }
-  return mediaResponse(request, found, { cache: "public" });
+  return mediaResponse(request, found, { cache: asksForCurrentVersion(request, found.item) ? "immutable" : "public" });
 }
