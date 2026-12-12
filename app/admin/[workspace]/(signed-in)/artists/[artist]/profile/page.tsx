@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EPK_FIELDS, PROFILE_FIELDS, profileFormValues } from "@/admin/artist-forms";
 import { FormChecks } from "@/admin/components/form-checks";
-import { ImageChecklist } from "@/admin/components/image-checklist";
+import { MediaPickList } from "@/admin/components/media-pick-list";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { SettingsFields } from "@/admin/components/settings-fields";
-import { imageChecklistOptions, mediaPickerOptions } from "@/admin/media-options";
+import { mediaPickerOptions } from "@/admin/media-options";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
@@ -31,8 +31,9 @@ export default async function ArtistProfileScreen({ params, searchParams }: Prop
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const profile = await editableArtistProfile(db, staff, artistId).catch(notFoundOnRefusal);
-  const chosen = [profile.logo, profile.techRider].filter((id): id is string => !!id);
-  const [media, images] = await Promise.all([mediaPickerOptions(db, staff, slug, profile.id, chosen), imageChecklistOptions(db, staff, slug, profile.id, [...profile.heroImages, ...profile.pressPhotos])]);
+  const chosen = [profile.logo, profile.techRider, ...profile.heroImages, ...profile.pressPhotos].filter((id): id is string => !!id);
+  const media = await mediaPickerOptions(db, staff, slug, profile.id, chosen);
+  const picked = (ids: string[]) => ids.flatMap((id) => media.chosen.filter((item) => item.id === id && item.kind === "image"));
   const problems = problemsFromQuery(query);
   const problemWith = (field: string) => problems.find((p) => p.field === field)?.message;
   const values = profileFormValues(profile);
@@ -53,26 +54,30 @@ export default async function ArtistProfileScreen({ params, searchParams }: Prop
           <SectionCard title="About">
             <div className="grid gap-4">
               <SettingsFields idPrefix="profile" fields={PROFILE_FIELDS} values={values} problems={problems} media={media} />
-              <ImageChecklist
+              <MediaPickList
                 id="profile-heroImages"
                 name="heroImages"
                 legend="Hero images"
                 hint="Big banner pictures, up to 20. The Artist hero Component shows the first."
-                options={images}
-                chosen={profile.heroImages}
+                accept="image"
+                initial={picked(profile.heroImages)}
+                browse={media.browse}
+                upload={media.upload}
                 error={problemWith("heroImages")}
               />
             </div>
           </SectionCard>
           <SectionCard title="Press kit (EPK)">
             <div className="grid gap-4">
-              <ImageChecklist
+              <MediaPickList
                 id="profile-pressPhotos"
                 name="pressPhotos"
                 legend="Press photos"
                 hint="Photos the press may download, up to 20."
-                options={images}
-                chosen={profile.pressPhotos}
+                accept="image"
+                initial={picked(profile.pressPhotos)}
+                browse={media.browse}
+                upload={media.upload}
                 error={problemWith("pressPhotos")}
               />
               <SettingsFields idPrefix="profile" fields={EPK_FIELDS} values={values} problems={problems} media={media} />

@@ -8,6 +8,7 @@ import { artists, componentInstances, media, mediaKind, newsPosts, pages, photoG
 import { accessToArtist, requireOnArtist, roleAllows, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
+import { LIMITS } from "../admin/forms/rules";
 import { searchWhere } from "../db/like";
 import { log } from "../observability/log";
 import { storeImageVariants } from "./image-variants";
@@ -96,7 +97,7 @@ async function readUpload(file: File) {
 /** Alt text as kept: trimmed, null when there is none. */
 export function checkedAltText(raw: string | undefined) {
   const altText = (raw ?? "").trim();
-  if (altText.length > 500) throw new WorkspaceError("alt-text-too-long", "altText");
+  if (altText.length > LIMITS.altText) throw new WorkspaceError("alt-text-too-long", "altText");
   return altText || null;
 }
 
@@ -188,23 +189,22 @@ const usedSql = sql`(
     where s.artist_id = ${media.artistId} and (c.props::text like '%' || ${media.id}::text || '%' or pg.draft::text like '%' || ${media.id}::text || '%'))
 )`;
 
-/** How many of the newest files a form's picker offers, until the media browser (#125) pages them. */
-export const PICKER_PAGE = { page: 1, size: 500 };
-
 export const isMediaKind = (value: string | undefined): value is MediaKind => (mediaKind.enumValues as readonly (string | undefined)[]).includes(value);
 
-/** The Artist's media, newest first unless sorted otherwise; `q` matches titles and file names, `type` narrows to one kind of media, `tag` to one tag, `tagged: "none"` to untagged items, `alt: "missing"` to images needing alt text, `used: "no"` to items nothing uses, and `year` to those added that year. */
-export async function listMedia(db: Db, actor: Actor, artistId: string, options: { filter?: ListFilter; page?: PageRequest } = {}) {
+/** The Artist's media, newest first unless sorted otherwise; `q` matches titles and file names, `type` narrows to one kind of media, `tag` to one tag, `tagged: "none"` to untagged items, `alt: "missing"` to images needing alt text, `used: "no"` to items nothing uses, `format: "captions"` to WebVTT captions files, and `year` to those added that year; `ids` (checked as ids already) to just those items. */
+export async function listMedia(db: Db, actor: Actor, artistId: string, options: { filter?: ListFilter; page?: PageRequest; ids?: readonly string[] } = {}) {
   await requireOnArtist(db, actor, artistId, "use-media");
-  const { filter = {}, page } = options;
+  const { filter = {}, page, ids } = options;
   const where = and(
     eq(media.artistId, artistId),
+    ids ? (ids.length > 0 ? inArray(media.id, [...ids]) : sql`false`) : undefined,
     isMediaKind(filter.type) ? eq(media.kind, filter.type) : undefined,
     searchWhere(filter.q?.trim(), media.title, media.filename),
     filter.tag ? sql`exists (select 1 from media_item_tags it join media_tags t on t.id = it.tag_id where it.media_id = ${media.id} and t.name = ${normaliseTag(filter.tag)})` : undefined,
     filter.tagged === "none" ? sql`not exists (select 1 from media_item_tags it where it.media_id = ${media.id})` : undefined,
     filter.alt === "missing" ? and(eq(media.kind, "image"), isNull(media.altText), eq(media.decorative, false)) : undefined,
     filter.used === "no" ? sql`not ${usedSql}` : undefined,
+    filter.format === "captions" ? eq(media.contentType, "text/vtt") : undefined,
     /^\d{4}$/.test(filter.year ?? "") ? sql`extract(year from ${media.createdAt} at time zone 'Europe/London') = ${Number(filter.year)}` : undefined,
   );
   const order =

@@ -5,7 +5,7 @@ import { getDb } from "@/db/client";
 
 type Context = { params: Promise<{ workspace: string; artist: string }> };
 
-/** One page of the Artist's media for the media browser (`type`, `q`, `tag`, `page`), as JSON. */
+/** One page of the Artist's media for the media browser (`type`, `format`, `q`, `tag`, `page`, or `ids` of items just uploaded), as JSON. */
 export async function GET(request: Request, { params }: Context) {
   const { workspace, artist } = await params;
   const { staff } = await requireStaff(workspace);

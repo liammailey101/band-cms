@@ -2,7 +2,7 @@ import { counterOf } from "@/admin/forms/rules";
 import { CharacterCount, FIELD_GROUP } from "./field";
 import type { SettingsField } from "@/components/definition";
 import type { ContentType } from "@/db/schema";
-import type { MediaSummary } from "../media-summary";
+import type { MediaPickerOptions } from "../media-summary";
 import { MediaField } from "./media-field";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
@@ -19,7 +19,7 @@ type Props = {
   /** The one field to mark as wrong, with the message to read out. It gets focus when the screen loads. For forms not yet using `problems`. */
   invalid?: { field: string; message: string } | null;
   /** For media settings: the items already chosen, and where the media browser finds the rest (see mediaPickerOptions). */
-  media?: { chosen: MediaSummary[]; browse: string };
+  media?: MediaPickerOptions;
   /** For content settings: the Artist's items of each Content type to pick from. */
   content?: ContentOptions;
 };
@@ -96,6 +96,7 @@ export function SettingsFields({ idPrefix, fields, values, problems, invalid, me
                   accept={field.accept}
                   initial={media.chosen.find((item) => item.id === value && item.kind === field.accept) ?? null}
                   browse={media.browse}
+                  upload={media.upload}
                   describedBy={describedBy}
                   invalid={!!message}
                   autoFocus={common.autoFocus}

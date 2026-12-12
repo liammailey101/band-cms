@@ -23,10 +23,17 @@ export type MediaSummary = {
 };
 
 /** One page of the media browser. */
-export type MediaBrowsePage = { items: MediaSummary[]; page: number; pageCount: number; total: number; first: number; last: number; tags: string[] };
+export type MediaBrowsePage = { items: MediaSummary[]; page: number; pageCount: number; total: number; first: number; last: number; tags: { name: string; count: number }[] };
+
+/** A narrower set of one kind of media: WebVTT captions files (of `file`). */
+export type MediaFormat = "captions";
+
+/** What a form's media fields need: the items already chosen, where the media browser finds the rest, and where it uploads new ones. */
+export type MediaPickerOptions = { chosen: MediaSummary[]; browse: string; upload?: string };
 
 /** The words for choosing media of each kind. */
-export const MEDIA_KIND_WORDS: Record<MediaKind, { one: string; many: string }> = {
+export const MEDIA_KIND_WORDS: Record<MediaKind | MediaFormat, { one: string; many: string }> = {
+  captions: { one: "captions file", many: "captions files" },
   image: { one: "photo", many: "photos" },
   video: { one: "video", many: "videos" },
   audio: { one: "audio file", many: "audio files" },

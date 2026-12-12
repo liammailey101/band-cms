@@ -14,6 +14,8 @@ export const LIMITS = {
   seoTitle: 60,
   seoDescription: 160,
   note: 2000,
+  /** Alt text for an image (250 once the media form moves to the shared rules, with #121). */
+  altText: 500,
 } as const;
 
 /** Where a counter turns amber; otherwise at 90% of the limit. */

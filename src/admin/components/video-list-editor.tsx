@@ -4,7 +4,8 @@ import type { VideoSource } from "@/db/schema";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
-import { NativeSelect, NativeSelectOption } from "../ui/native-select";
+import type { MediaPickerOptions } from "../media-summary";
+import { MediaField } from "./media-field";
 import { Textarea } from "../ui/textarea";
 import { useReorderableRows } from "./use-reorderable-rows";
 
@@ -15,7 +16,7 @@ export type EditorVideo = {
   description: string;
   /** "1979-12-10", or "" for none. */
   date: string;
-  /** Uploads: the captions file's media id, or "" for none. */
+  /** Uploads: the captions file's media id as saved, or "" for none (the captions field keeps any change). */
   captions: string;
   /** What its Remove checkbox posts (src/admin/video-gallery-form.ts). */
   removeKey: string;
@@ -33,8 +34,8 @@ export type VideoField = "title" | "date" | "captions";
 type Props = {
   idPrefix: string;
   videos: EditorVideo[];
-  /** The library's WebVTT files, to choose as an upload's captions. */
-  captionFiles: { id: string; title: string }[];
+  /** The captions files already chosen for uploads, and where the media browser finds others. */
+  captions: MediaPickerOptions;
   /**
    * Why the videos were refused, and which video (1, 2, ...) when known: that
    * video's input at fault gets focus, else the first video's.
@@ -49,7 +50,7 @@ type Props = {
  * Reordered by dragging a video's handle or with Move up and Move down
  * (src/admin/components/use-reorderable-rows.ts).
  */
-export function VideoListEditor({ idPrefix, videos, captionFiles, error }: Props) {
+export function VideoListEditor({ idPrefix, videos, captions, error }: Props) {
   const { rows, setRows, announcement, listRef, moveButton, dragHandle, dropTarget } = useReorderableRows<Row>(
     () => videos.map((video, i) => ({ ...video, key: i })),
     (row) => row.title || row.label,
@@ -139,19 +140,21 @@ export function VideoListEditor({ idPrefix, videos, captionFiles, error }: Props
                 </div>
                 {row.source === "upload" ? (
                   <div className="grid gap-1">
-                    <Label htmlFor={`${id}-captions`}>
+                    <span id={`${id}-captions-label`} className="text-sm leading-none font-medium">
                       Captions<span className="sr-only">{` of video ${index + 1}`}</span>
-                    </Label>
-                    <NativeSelect id={`${id}-captions`} name="videoCaptions" value={row.captions} onChange={(event) => update(index, { captions: event.target.value })}
-                      {...errorProps(index, "captions")}
-                    >
-                      <NativeSelectOption value="">None</NativeSelectOption>
-                      {captionFiles.map((file) => (
-                        <NativeSelectOption key={file.id} value={file.id}>
-                          {file.title}
-                        </NativeSelectOption>
-                      ))}
-                    </NativeSelect>
+                    </span>
+                    <MediaField
+                      id={`${id}-captions`}
+                      labelId={`${id}-captions-label`}
+                      name="videoCaptions"
+                      accept="file"
+                      format="captions"
+                      initial={captions.chosen.find((file) => file.id === row.captions) ?? null}
+                      browse={captions.browse}
+                      upload={captions.upload}
+                      invalid={!!errorProps(index, "captions")["aria-invalid"]}
+                      describedBy={errorProps(index, "captions")["aria-describedby"]}
+                    />
                   </div>
                 ) : (
                   <input type="hidden" name="videoCaptions" value="" />

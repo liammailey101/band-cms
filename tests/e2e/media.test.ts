@@ -49,6 +49,14 @@ describe("the media library", () => {
     expect((await send(adminHost, `${builder}?component=${componentId}`, { cookie })).body).toContain("Choose photo");
     const browsed = JSON.parse((await send(adminHost, `${library}/browse?type=image&q=${run}`, { cookie })).body);
     expect(browsed.items).toContainEqual(expect.objectContaining({ id: mediaId, title: `Stage ${run}`, needsAltText: true }));
+    // Asked for by id (items just uploaded), only those of the kind asked for come back.
+    const byId = JSON.parse((await send(adminHost, `${library}/browse?type=image&ids=${mediaId},not-an-id`, { cookie })).body);
+    expect(byId.items.map((item: { id: string }) => item.id)).toEqual([mediaId]);
+    expect(JSON.parse((await send(adminHost, `${library}/browse?type=video&ids=${mediaId}`, { cookie })).body).items).toEqual([]);
+    // Its alt text can't be set to nothing from the browser.
+    const empty = await send(adminHost, `${library}/${mediaId}/alt-text`, { method: "POST", form: { altText: "  " }, cookie, headers: { accept: "application/json" } });
+    expect(empty.status).not.toBe(200);
+    expect(JSON.parse(empty.body)).toEqual(expect.objectContaining({ field: "altText", message: "Say what the photo shows, for people who can't see it." }));
     await post(`${builder}/components/${componentId}`, { image: mediaId, caption: "Encore", width: "wide" });
     // Once chosen, it shows as a card that says it needs alt text.
     expect((await send(adminHost, `${builder}?component=${componentId}`, { cookie })).body).toContain("Needs alt text before it can be published");

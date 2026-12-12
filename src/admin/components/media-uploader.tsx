@@ -1,19 +1,23 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/admin/ui/button";
 import { Input } from "@/admin/ui/input";
 import { Label } from "@/admin/ui/label";
 import { similarTagOf } from "@/media/tag-names";
 import { TagField, type KnownTag } from "./tag-field";
-import { formatSize, MEDIA_FILE_ACCEPT, UPLOAD_TAGS_HINT, UPLOAD_TAGS_LABEL } from "@/media/media-display";
+import { ANY_UPLOAD, formatSize, UPLOAD_TAGS_HINT, UPLOAD_TAGS_LABEL, type UploadKinds } from "@/media/media-display";
 
 type Props = {
   /** Where one file is sent (the `upload-one` route). */
   action: string;
-  /** The library's address, to show the new items in when all are in. */
+  /** The library's address, to show the new items in when all are in (unless `onUploaded` takes them). */
   library: string;
+  /** Called with the new items' ids when all are in, instead of opening the library (the media browser's Upload tab). */
+  onUploaded?: (ids: string[]) => void;
   known: readonly KnownTag[];
+  /** The files offered to choose; any kind unless the media browser asks for one. */
+  kinds?: UploadKinds;
   /** The plain upload form, shown until the page's script runs and wherever it doesn't. */
   children: ReactNode;
   /** Keep to the plain form, such as when it is showing why its last upload was refused. */
@@ -51,7 +55,7 @@ function send(action: string, body: FormData, onProgress: (percent: number) => v
  * one at a time with a progress bar each. Keyboard users choose files with the button. Without
  * script, the plain upload form (`children`) does the same in one go.
  */
-export function MediaUploader({ action, library, known, children, plain = false }: Props) {
+export function MediaUploader({ action, library, known, kinds = ANY_UPLOAD, children, plain = false, onUploaded }: Props) {
   const [enhanced, setEnhanced] = useState(false);
   useEffect(() => setEnhanced(true), []);
   const [rows, setRows] = useState<Row[]>([]);
@@ -60,6 +64,10 @@ export function MediaUploader({ action, library, known, children, plain = false 
   const [said, setSaid] = useState("");
   // A refusal of the batch's tags shows on the tag field, and the batch stops until they're changed.
   const [tagRefusal, setTagRefusal] = useState<Answer | null>(null);
+  // The tag field takes focus as its refusal shows (in the same commit, so nothing reads the message before focus moves).
+  useLayoutEffect(() => {
+    if (tagRefusal) document.getElementById("upload-tags")?.focus();
+  }, [tagRefusal]);
   // Every item in so far, across tries, for the library to show (and check for copies) at the end.
   const added = useRef<string[]>([]);
   const chooser = useRef<HTMLButtonElement>(null);
@@ -99,7 +107,6 @@ export function MediaUploader({ action, library, known, children, plain = false 
         setTagRefusal(answer);
         setSending(false);
         setSaid(`${answer.message ?? "Those tags were refused."} Nothing more was uploaded.`);
-        requestAnimationFrame(() => document.getElementById("upload-tags")?.focus());
         return;
       } else {
         refused += 1;
@@ -108,6 +115,12 @@ export function MediaUploader({ action, library, known, children, plain = false 
     }
     setSending(false);
     const count = added.current.length;
+    if (refused === 0 && count > 0 && onUploaded) {
+      onUploaded([...added.current]);
+      added.current = [];
+      setRows([]);
+      return;
+    }
     if (refused === 0 && count > 0) {
       window.location.assign(`${library}?uploaded=${count}&added=${added.current.slice(0, 50).join(",")}`);
       return;
@@ -148,14 +161,14 @@ export function MediaUploader({ action, library, known, children, plain = false 
           type="file"
           multiple
           hidden
-          accept={MEDIA_FILE_ACCEPT}
+          accept={kinds.accept}
           onChange={(event) => {
             add(event.target.files);
             event.target.value = "";
           }}
         />
         <p id={`${id}-kinds`} className="text-sm text-muted-foreground">
-          Images up to 25 MB, video up to 250 MB, audio up to 100 MB, PDF, ZIP or captions up to 50 MB.
+          {kinds.says}
         </p>
       </div>
 
