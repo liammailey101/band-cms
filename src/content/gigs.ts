@@ -54,10 +54,11 @@ export async function listGigs(db: Db, actor: Actor, artistId: string, options: 
   const shownDate = sql`coalesce((${gigs.draft}->>'date')::date, ${gigs.date})`;
   const shownVenue = sql`coalesce(${gigs.draft}->>'venue', ${gigs.venue})`;
   const shownCity = sql`coalesce(${gigs.draft}->>'city', ${gigs.city})`;
+  if (filter.status === "attention") await attention.refresh(db, artistId);
   const where = and(
     eq(gigs.artistId, artistId),
     searchWhere(filter.q, shownVenue, shownCity),
-    contentStatusWhere(gigs, "gig", filter.status, { attention: filter.status === "attention" ? await attention.ids(db, artistId) : undefined }),
+    contentStatusWhere(gigs, "gig", filter.status),
     yearWhere(filter.year, shownDate),
     searchWhere(filter.venue, shownVenue),
   );
@@ -158,7 +159,7 @@ function liveDraft(row: GigRow): GigDraft {
 }
 
 /** Live gigs that break the publish rules: shown as Needs attention (#121). */
-const attention = needsAttention(gigs, GIG_RULES, liveDraft);
+const attention = needsAttention("gig", gigs, GIG_RULES, liveDraft);
 
 /** Finds live items that need attention (#121): `among` (what each lacks, by id) and `ids`. */
 export const gigsNeedingAttention = attention;

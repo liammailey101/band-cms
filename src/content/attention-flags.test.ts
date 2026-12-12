@@ -1,0 +1,91 @@
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import { useTestDb } from "../../tests/db";
+import { givenArtist, givenPhoto, givenPublishable, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { attentionChecks, attentionFlags, componentInstances, gigs, media, newsPosts, pages } from "../db/schema";
+import { createGig, listGigs, publishGig } from "./gigs";
+import { createNewsPost, listNewsPosts, publishNewsPost } from "./news";
+import { retagMedia, updateMedia } from "../media/media";
+import { ATTENTION_RULES_VERSION } from "./attention-flags";
+import { createSite } from "../admin/artists";
+import { listSitePages } from "../page-builder/page-builder";
+
+const db = useTestDb({ beforeEach, afterAll });
+
+async function givenOwner() {
+  const workspace = await givenWorkspace(db);
+  const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
+  const owner = await givenStaff(db, { workspaceId: workspace.id, email: "owner@x.test", isOwner: true });
+  return { workspace, artist, owner };
+}
+
+const gigInput = { slug: "", date: "2027-01-09", time: "", venue: "Ulster Hall", city: "Belfast", country: "UK", ticketUrl: "https://tickets.example", status: "on-sale", supportActs: "", setList: "", galleryUrl: "" };
+
+describe("stored Needs attention (#155)", () => {
+  it("keeps up with live items as they change, without working out the others again", async () => {
+    const { artist, owner } = await givenOwner();
+    const harp = await createGig(db, owner, artist.id, { ...gigInput, venue: "Harp Bar" });
+    const hall = await createGig(db, owner, artist.id, gigInput);
+    await publishGig(db, owner, artist.id, harp.id);
+    await publishGig(db, owner, artist.id, hall.id);
+    const attention = async () => (await listGigs(db, owner, artist.id, { filter: { status: "attention" } })).items.map((g) => g.id);
+
+    expect(await attention()).toEqual([]);
+    // As if moved across from the old site: live, on sale, with no ticket link.
+    await db.update(gigs).set({ ticketUrl: null }).where(eq(gigs.id, harp.id));
+    expect(await attention()).toEqual([harp.id]);
+    expect(await db.select({ id: attentionFlags.sourceId }).from(attentionFlags).where(eq(attentionFlags.artistId, artist.id))).toEqual([{ id: harp.id }]);
+
+    await db.update(gigs).set({ ticketUrl: "https://tickets.example" }).where(eq(gigs.id, harp.id));
+    expect(await attention()).toEqual([]);
+  });
+
+  it("follows a photo's alt text and tags into the items that show it", async () => {
+    const { artist, owner } = await givenOwner();
+    const post = await createNewsPost(db, owner, artist.id, { title: "Tour" });
+    await givenPublishable(db, "news", artist.id, post.id);
+    await publishNewsPost(db, owner, artist.id, post.id);
+    const [{ cover }] = await db.select({ cover: newsPosts.coverImage }).from(newsPosts).where(eq(newsPosts.id, post.id));
+    const attention = async () => (await listNewsPosts(db, owner, artist.id, { filter: { status: "attention" } })).items.map((p) => p.id);
+    expect(await attention()).toEqual([]);
+
+    // As if from before the rules: the cover lost its alt text.
+    await db.update(media).set({ altText: null }).where(eq(media.id, cover!));
+    expect(await attention()).toEqual([post.id]);
+    await updateMedia(db, owner, artist.id, cover!, { title: "Band photo", altText: "The band on stage", decorative: false });
+    expect(await attention()).toEqual([]);
+
+    await db.execute(sql`delete from media_item_tags where media_id = ${cover}`);
+    expect(await attention()).toEqual([post.id]);
+    await retagMedia(db, owner, artist.id, cover!, { add: ["live"], createSimilar: false });
+    expect(await attention()).toEqual([]);
+  });
+
+  it("works everything out again after the rules change", async () => {
+    const { artist, owner } = await givenOwner();
+    const harp = await createGig(db, owner, artist.id, { ...gigInput, venue: "Harp Bar" });
+    await publishGig(db, owner, artist.id, harp.id);
+    await listGigs(db, owner, artist.id, { filter: { status: "attention" } });
+    // As if the rules had been different last time, and nothing marked the Gig since.
+    await db.update(gigs).set({ ticketUrl: null }).where(eq(gigs.id, harp.id));
+    await db.execute(sql`delete from attention_dirty where source_id = ${harp.id}`);
+    await db.update(attentionChecks).set({ rulesVersion: ATTENTION_RULES_VERSION - 1 }).where(eq(attentionChecks.artistId, artist.id));
+
+    expect((await listGigs(db, owner, artist.id, { filter: { status: "attention" } })).items.map((g) => g.id)).toEqual([harp.id]);
+  });
+
+  it("keeps Pages too, following the media their Components show", async () => {
+    const { workspace, artist, owner } = await givenOwner();
+    const site = await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "attention" });
+    const photo = await givenPhoto(db, artist.id);
+    const [page] = await db.insert(pages).values({ siteId: site.id, path: "/encore", title: "Encore", publishedAt: new Date() }).returning();
+    await db.insert(componentInstances).values({ pageId: page.id, position: 0, type: "image", props: { image: photo.id, caption: "", width: "wide" } });
+    const attention = async () => (await listSitePages(db, owner, site.id, { filter: { status: "attention" } })).items.map((p) => p.id);
+    expect(await attention()).toEqual([]);
+
+    await db.update(media).set({ altText: null }).where(eq(media.id, photo.id));
+    expect(await attention()).toEqual([page.id]);
+    await updateMedia(db, owner, artist.id, photo.id, { title: "Band photo", altText: "The band on stage", decorative: false });
+    expect(await attention()).toEqual([]);
+  });
+});

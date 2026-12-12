@@ -62,10 +62,11 @@ export async function listPhotoGalleries(db: Db, actor: Actor, artistId: string,
   const shownDate = sql`coalesce((${photoGalleries.draft}->>'date')::date, ${photoGalleries.date})`;
   // Counted in the database, so the list never reads every gallery's photos.
   const shownTitle = sql`coalesce(${photoGalleries.draft}->>'title', ${photoGalleries.title})`;
+  if (filter.status === "attention") await attention.refresh(db, artistId);
   const where = and(
     eq(photoGalleries.artistId, artistId),
     searchWhere(filter.q, shownTitle),
-    contentStatusWhere(photoGalleries, "photo-gallery", filter.status, { attention: filter.status === "attention" ? await attention.ids(db, artistId) : undefined }),
+    contentStatusWhere(photoGalleries, "photo-gallery", filter.status),
     yearWhere(filter.year, shownDate),
   );
   const order = contentOrder(filter.sort, { date: shownDate, title: shownTitle, id: photoGalleries.id });
@@ -168,7 +169,7 @@ function liveDraft(row: PhotoGalleryRow): PhotoGalleryDraft {
 }
 
 /** Live photo galleries that break the publish rules: shown as Needs attention (#121). */
-const attention = needsAttention(photoGalleries, PHOTO_GALLERY_RULES, liveDraft);
+const attention = needsAttention("photo-gallery", photoGalleries, PHOTO_GALLERY_RULES, liveDraft);
 
 /** Finds live items that need attention (#121): `among` (what each lacks, by id) and `ids`. */
 export const photoGalleriesNeedingAttention = attention;

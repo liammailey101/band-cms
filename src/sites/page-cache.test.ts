@@ -73,7 +73,7 @@ describe("the Artist's cache version (#152)", () => {
 const NOT_SHOWN_ON_SITES = [
   "approvals", "artist_roles", "bandsintown_connections", "content_imports", "custom_css_attempts", "enquiries", "enquiry_attempts",
   "fan_data_requests", "fan_invites", "fan_sign_in_links", "fan_story_photos", "fans", "mailing_sign_up_attempts", "media_item_tags",
-  "media_tag_suggestions", "media_tags", "preview_links",
+  "media_tag_suggestions", "media_tags", "preview_links", "attention_flags", "attention_dirty", "attention_checks",
 ];
 
 describe("tables Site pages read (#152)", () => {

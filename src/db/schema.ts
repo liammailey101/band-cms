@@ -1306,3 +1306,40 @@ export const mediaUsage = pgTable(
   },
   (t) => [primaryKey({ columns: [t.mediaId, t.sourceKind, t.sourceId] }), index("media_usage_source").on(t.sourceKind, t.sourceId)],
 );
+
+/**
+ * Needs attention (#121, #155): the live Content items and Pages of an Artist that break the publish rules, kept
+ * so the list filter is one indexed query. No foreign keys: rows are written from triggers while an Artist's
+ * Content is being deleted, and the artists trigger clears them afterwards.
+ */
+export const attentionFlags = pgTable(
+  "attention_flags",
+  {
+    sourceKind: text("source_kind").notNull(),
+    sourceId: uuid("source_id").notNull(),
+    artistId: uuid("artist_id").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.sourceKind, t.sourceId] }), index("attention_flags_artist").on(t.artistId, t.sourceKind)],
+);
+
+/** Items whose stored Needs attention may be out of date: marked by triggers on every change to them or the media they show. */
+export const attentionDirty = pgTable(
+  "attention_dirty",
+  {
+    sourceKind: text("source_kind").notNull(),
+    sourceId: uuid("source_id").notNull(),
+    artistId: uuid("artist_id").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.sourceKind, t.sourceId] }), index("attention_dirty_artist").on(t.artistId, t.sourceKind)],
+);
+
+/** Which rules version an Artist's stored Needs attention was worked out under, per kind; none or older means work it all out again. */
+export const attentionChecks = pgTable(
+  "attention_checks",
+  {
+    artistId: uuid("artist_id").notNull(),
+    sourceKind: text("source_kind").notNull(),
+    rulesVersion: integer("rules_version").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.artistId, t.sourceKind] })],
+);

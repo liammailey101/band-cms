@@ -1,4 +1,5 @@
-import { and, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
+import { refreshAttention, type AttentionKind, type PublishedProblems } from "./attention-flags";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client";
 import { media, mediaItemTags, type GigDraft, type NewsPostDraft, type PhotoGalleryDraft, type ReleaseDraft, type SongDraft, type VideoGalleryDraft } from "../db/schema";
@@ -153,7 +154,12 @@ type LiveTable = PgTable & { id: PgColumn; artistId: PgColumn; publishedAt: PgCo
  * "Needs attention" for one Content type: live items whose live values (not their Drafts) break the
  * publish rules. They stay live; the rules apply the next time they are published.
  */
-export function needsAttention<Row extends { id: string; publishedAt: Date | null }, Draft>(table: LiveTable, rules: PublishRules<Draft>, liveDraft: (row: Row) => Draft) {
+export function needsAttention<Row extends { id: string; publishedAt: Date | null }, Draft>(
+  kind: AttentionKind,
+  table: LiveTable,
+  rules: PublishRules<Draft>,
+  liveDraft: (row: Row) => Draft,
+) {
   /** What each of these rows that is live lacks, by id. */
   // Live means shown now: a News post scheduled for later isn't yet.
   const of = (db: Pick<Db, "select">, artistId: string, rows: Row[], now = new Date()) =>
@@ -173,9 +179,17 @@ export function needsAttention<Row extends { id: string; publishedAt: Date | nul
       .where(and(eq(table.artistId, artistId), lte(table.publishedAt, now), ids ? inArray(table.id, ids) : undefined))) as unknown as Row[];
     return of(db, artistId, rows, now);
   }
+  /** What each published item lacks, scheduled ones too: the stored answer (#155), which the list joins with "live now". */
+  const published: PublishedProblems = async (db, artistId, ids) => {
+    const rows = (await db
+      .select()
+      .from(table)
+      .where(and(eq(table.artistId, artistId), isNotNull(table.publishedAt), ids ? inArray(table.id, ids) : undefined))) as unknown as Row[];
+    return publishProblemsOf(db, artistId, rules, rows.map((row) => ({ id: row.id, draft: liveDraft(row) })));
+  };
   return {
     among,
-    /** The ids of every live item of the Artist that needs attention, for the list's status filter. */
-    ids: async (db: Pick<Db, "select">, artistId: string) => [...(await among(db, artistId)).keys()],
+    /** Bring the stored answers up to date, before a list filters by Needs attention (`flaggedWhere`). */
+    refresh: (db: Db, artistId: string) => refreshAttention(db, kind, artistId, published),
   };
 }

@@ -337,6 +337,20 @@
       "when": 1797111343591,
       "tag": "0047_media_usage_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797112834110,
+      "tag": "0048_attention_flags",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797112834852,
+      "tag": "0049_attention_triggers",
+      "breakpoints": true
     }
   ]
 }

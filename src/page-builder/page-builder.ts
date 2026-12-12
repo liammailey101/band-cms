@@ -23,6 +23,7 @@ import { slugify } from "../content/slugs";
 import { normaliseTag } from "../content/tags";
 import { parseUrlPattern } from "../content/url-pattern";
 import { problemOf, publishProblemsOf, requirePublishable, type PublishRules } from "../content/publish-rules";
+import { flaggedWhere, refreshAttention } from "../content/attention-flags";
 import { log } from "../observability/log";
 import { trimSlashes } from "../routing/paths";
 import { hashToken, newToken } from "../security/tokens";
@@ -98,16 +99,13 @@ export async function listSitePages(
   siteId: string,
   options: { only?: "pages" | "frame-and-layouts"; page?: PageRequest; filter?: ListFilter } = {},
 ): Promise<Paged<SitePage>> {
-  await siteForDesign(db, actor, siteId);
+  const site = await siteForDesign(db, actor, siteId);
   const filter = options.filter ?? {};
+  // Needs attention looks at each live Page's Components and media: stored, and brought up to date first (#155).
+  if (filter.status === "attention") await refreshAttention(db, "page", site.artistId, livePageProblems(componentRegistry));
   const plainPage = and(isNull(pages.detailOf), eq(pages.isFrame, false));
   const shownTitle = sql`coalesce(${pages.draft}->>'title', ${pages.title})`;
   const shownPath = sql`coalesce(${pages.draft}->>'path', ${pages.path})`;
-  // Needs attention looks at each live Page's Components and media, so the matching ids are found first.
-  const attention =
-    filter.status === "attention"
-      ? [...(await pagesNeedingAttention(db, actor, siteId, (await db.select({ id: pages.id }).from(pages).where(and(eq(pages.siteId, siteId), isNotNull(pages.publishedAt)))).map((p) => p.id))).keys()]
-      : [];
   const where = and(
     eq(pages.siteId, siteId),
     options.only === "pages" ? plainPage : options.only === "frame-and-layouts" ? not(plainPage!) : undefined,
@@ -115,7 +113,7 @@ export async function listSitePages(
     filter.status === "live" ? and(isNotNull(pages.publishedAt), isNull(pages.draft)) : undefined,
     filter.status === "draft" ? isNull(pages.publishedAt) : undefined,
     filter.status === "changed" ? and(isNotNull(pages.publishedAt), isNotNull(pages.draft)) : undefined,
-    filter.status === "attention" ? (attention.length > 0 ? inArray(pages.id, attention) : sql`false`) : undefined,
+    filter.status === "attention" ? and(isNotNull(pages.publishedAt), flaggedWhere("page", pages.id)) : undefined,
   );
   const order = filter.sort === "title" ? [asc(sql`lower(${shownTitle})`), asc(pages.id)] : [asc(shownPath), asc(pages.id)];
   return fetchPage(options.page, () => countRows(db, pages, where), async (limit, offset) => {
@@ -746,9 +744,22 @@ export async function pagesNeedingAttention(db: Db, actor: Actor, siteId: string
   const site = await siteForDesign(db, actor, siteId);
   const ids = pageIds.filter(isUuid);
   if (ids.length === 0) return new Map<string, FormProblem[]>();
-  const rows = await db.select().from(pages).where(and(eq(pages.siteId, site.id), inArray(pages.id, ids), isNotNull(pages.publishedAt)));
-  const live = rows.length > 0 ? await liveComponentsOf(db, rows.map((row) => row.id)) : [];
-  return publishProblemsOf(db, site.artistId, pageRules(registry), rows.map((row) => ({ id: row.id, draft: snapshotOf(row, live) })));
+  return livePageProblems(registry)(db, site.artistId, ids, site.id);
+}
+
+/** What each live Page of the Artist's Sites (of `ids`, of one Site, when given) lacks, by id. */
+function livePageProblems(registry: ComponentRegistry) {
+  return async (db: Pick<Db, "select">, artistId: string, ids?: string[], siteId?: string) => {
+    const rows = (
+      await db
+        .select({ page: pages })
+        .from(pages)
+        .innerJoin(sites, eq(sites.id, pages.siteId))
+        .where(and(eq(sites.artistId, artistId), siteId ? eq(pages.siteId, siteId) : undefined, isNotNull(pages.publishedAt), ids ? inArray(pages.id, ids) : undefined))
+    ).map((row) => row.page);
+    const live = rows.length > 0 ? await liveComponentsOf(db, rows.map((row) => row.id)) : [];
+    return publishProblemsOf(db, artistId, pageRules(registry), rows.map((row) => ({ id: row.id, draft: snapshotOf(row, live) })));
+  };
 }
 
 function findComponent(draft: PageDraft, componentId: string) {

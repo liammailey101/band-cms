@@ -61,10 +61,11 @@ export async function listNewsPosts(db: Db, actor: Actor, artistId: string, opti
   const filter = options.filter ?? {};
   const shownTitle = sql`coalesce(${newsPosts.draft}->>'title', ${newsPosts.title})`;
   const shownTags = sql`case when ${newsPosts.draft} is null then ${newsPosts.tags} else array(select jsonb_array_elements_text(${newsPosts.draft}->'tags')) end`;
+  if (filter.status === "attention") await attention.refresh(db, artistId);
   const where = and(
     eq(newsPosts.artistId, artistId),
     searchWhere(filter.q, shownTitle),
-    contentStatusWhere(newsPosts, "news", filter.status, { now, attention: filter.status === "attention" ? await attention.ids(db, artistId) : undefined }),
+    contentStatusWhere(newsPosts, "news", filter.status, { now }),
     filter.tag ? sql`${filter.tag.toLowerCase()} = any(${shownTags})` : undefined,
   );
   const order = contentOrder(filter.sort, { date: sql`coalesce(${newsPosts.publishedAt}, ${newsPosts.createdAt})`, title: shownTitle, id: newsPosts.id });
@@ -353,7 +354,7 @@ function requireTitle(raw: string) {
 export const newsArtist = contentArtist;
 
 /** Live news that break the publish rules: shown as Needs attention (#121). */
-const attention = needsAttention(newsPosts, NEWS_RULES, liveDraft);
+const attention = needsAttention("news", newsPosts, NEWS_RULES, liveDraft);
 
 /** Finds live items that need attention (#121): `among` (what each lacks, by id) and `ids`. */
 export const newsNeedingAttention = attention;
