@@ -1,5 +1,6 @@
+import AxeBuilder from "@axe-core/playwright";
 import sharp from "sharp";
-import { chromium } from "playwright";
+import { chromium, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { baseUrl, platformDomain, send } from "./http";
 import { adminHost, signInAs } from "./outbox";
@@ -116,17 +117,8 @@ describe("the media library", () => {
   });
 
   it("uploads dropped or chosen files one by one, with alt text and tags", async () => {
-    const browser = await chromium.launch({
-      executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
-      args: [`--host-resolver-rules=MAP *.${platformDomain} ${baseUrl.hostname}`],
-    });
-    try {
-      const context = await browser.newContext();
-      const [name, value] = cookie.split("=");
-      await context.addCookies([{ name, value, domain: adminHost, path: "/midnight-mango" }]);
-      const page = await context.newPage();
-      const port = baseUrl.port ? `:${baseUrl.port}` : "";
-      await page.goto(`${baseUrl.protocol}//${adminHost}${port}${library}`);
+    await inBrowser(async (page) => {
+      await page.goto(`${adminOrigin()}${library}`);
       const chooser = page.waitForEvent("filechooser");
       await page.getByRole("button", { name: "Choose files" }).click();
       await (await chooser).setFiles([
@@ -134,13 +126,51 @@ describe("the media library", () => {
         { name: `drop-b-${run}.png`, mimeType: "image/png", buffer: Buffer.from(await png("#119911")) },
       ]);
       await page.getByLabel(`Alt text for drop-a-${run}.png`).fill("A red square");
+      // Photos need a tag: the batch stops at the first, and the tag field says why and takes focus.
+      await page.getByRole("button", { name: "Upload 2 files" }).click();
+      await page.getByText("Add at least one tag", { exact: false }).first().waitFor();
+      expect(await page.evaluate(() => document.activeElement?.id)).toBe("upload-tags");
+      const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      expect(axe.violations.map((v) => v.id)).toEqual([]);
       await page.getByRole("combobox", { name: "Tags for these files" }).fill("dropped");
       await page.getByRole("combobox", { name: "Tags for these files" }).press("Enter");
       await page.getByRole("button", { name: "Upload 2 files" }).click();
       await page.waitForURL(/uploaded=2/);
       expect(await page.getByText("2 items added to the library.").count()).toBe(1);
-    } finally {
-      await browser.close();
-    }
+    });
+  });
+
+  it("shows the newly chosen item's own tags when another item is opened from the panel", async () => {
+    const [first] = idsOf((await upload(`switch-a-${run}.png`, await png("#224466"), `alpha${run}`)).headers.location as string);
+    const [second] = idsOf((await upload(`switch-b-${run}.png`, await png("#446622"), `beta${run}`)).headers.location as string);
+    await inBrowser(async (page) => {
+      await page.goto(`${adminOrigin()}${library}?q=switch-&item=${first}`);
+      await page.getByRole("button", { name: `Remove tag alpha${run}` }).waitFor();
+      await page.locator(`a[href*="item=${second}"]`).first().click();
+      await page.getByRole("button", { name: `Remove tag beta${run}` }).waitFor();
+      expect(await page.getByRole("button", { name: `Remove tag alpha${run}` }).count()).toBe(0);
+      // The newly opened panel takes focus, as the first did.
+      expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-labelledby"))).toBe("media-panel-title");
+    });
   });
 });
+
+function adminOrigin() {
+  return `${baseUrl.protocol}//${adminHost}${baseUrl.port ? `:${baseUrl.port}` : ""}`;
+}
+
+/** Run `steps` in a signed-in browser page. */
+async function inBrowser(steps: (page: Page) => Promise<void>) {
+  const browser = await chromium.launch({
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
+    args: [`--host-resolver-rules=MAP *.${platformDomain} ${baseUrl.hostname}`],
+  });
+  try {
+    const context = await browser.newContext();
+    const [name, value] = cookie.split("=");
+    await context.addCookies([{ name, value, domain: adminHost, path: "/midnight-mango" }]);
+    await steps(await context.newPage());
+  } finally {
+    await browser.close();
+  }
+}

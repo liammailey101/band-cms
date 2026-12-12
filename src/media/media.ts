@@ -461,11 +461,7 @@ export async function artistForMedia(db: Db, actor: Actor, artistId: string) {
   return artist;
 }
 
-/** A file size as people read it: "820 KB", "3.4 MB". */
-export function formatSize(bytes: number) {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
+export { formatSize } from "./media-display";
 
 /** Whether an image still needs alt text before it can be shown accessibly. */
 export function needsAltText(item: Pick<MediaItem, "kind" | "altText" | "decorative">) {

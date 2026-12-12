@@ -9,7 +9,7 @@ import { FocusOnShow } from "@/admin/components/bulk-select";
 import { MediaDetailsForm } from "@/admin/components/media-details-form";
 import { MediaUploader } from "@/admin/components/media-uploader";
 import { MediaUsageList } from "@/admin/components/media-usage-list";
-import { similarTagOf } from "@/admin/media-tag-form";
+import { similarTagOf } from "@/media/tag-names";
 import { Notice } from "@/admin/components/notice";
 import { FilterBar } from "@/admin/components/filter-bar";
 import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
@@ -28,7 +28,8 @@ import { Badge } from "@/admin/ui/badge";
 import { Button } from "@/admin/ui/button";
 import { Input } from "@/admin/ui/input";
 import { Label } from "@/admin/ui/label";
-import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
+import { notFoundOnRefusal, WorkspaceError, workspaceErrorMessage } from "@/admin/workspace-error";
+import { MEDIA_FILE_ACCEPT, UPLOAD_TAGS_HINT, UPLOAD_TAGS_LABEL } from "@/media/media-display";
 import { getDb } from "@/db/client";
 import { artistForMedia, duplicatesOf, formatSize, listMedia, mediaThumbnail, mediaWithUsage, needsAltText } from "@/media/media";
 import { listTags, tagsOfMedia } from "@/media/media-tags";
@@ -56,14 +57,16 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
   const [known, tagged] = await Promise.all([listTags(db, staff, artistId), tagsOfMedia(db, items.items.map((item) => item.id))]);
   const base = adminPath(slug, `/artists/${artistId}/media`);
   const shownQuery = new URLSearchParams({ ...filter, ...(query.page ? { page: query.page } : {}) }).toString();
-  const itemHref = (id: string) => `${base}?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(shownQuery)), item: id })}`;
-  const panel = isUuid(query.item ?? "") ? await mediaWithUsage(db, staff, artistId, query.item!).catch(() => null) : null;
+  const itemQuery = (id: string) => `?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(shownQuery)), item: id })}`;
+  const itemHref = (id: string) => `${base}${itemQuery(id)}`;
+  const panel = isUuid(query.item ?? "") ? await mediaWithUsage(db, staff, artistId, query.item!).catch(panelGone) : null;
   const panelTags = panel ? ((await tagsOfMedia(db, [panel.item.id])).get(panel.item.id) ?? []) : [];
   const canManageTags = roleAllows(await accessToArtist(db, staff, artistId), "manage-tags");
   const uploaded = Number(query.uploaded) || 0;
   // A refused save in the side panel shows there; any other refusal is the upload form's.
   const error = query.item ? null : workspaceErrorMessage(query.error);
-  const uploadError = error;
+  // The upload's own refusals (of a file or its tags) show on the plain form, which names the field.
+  const uploadRefused = !!error && (query.field === "file" || query.field === "tags");
   const fileError = error && query.field === "file" ? error : null;
   // An upload of several items that failed part way says how many got in first.
   const addedBeforeError = error ? Number(query.detail) || 0 : 0;
@@ -106,7 +109,7 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
       {query.deleted ? <Notice className="mb-6">Media deleted.</Notice> : null}
 
       <SectionCard title="Add media" className="mb-8">
-        <MediaUploader action={`${base}/upload-one`} library={base} known={known} plain={!!uploadError}>
+        <MediaUploader action={`${base}/upload-one`} library={base} known={known} plain={uploadRefused}>
           <form method="post" action={`${base}/upload`} encType="multipart/form-data" className="grid gap-4">
             <FormError message={fileError || query.field === "tags" ? null : error} />
             {addedBeforeError ? <Notice>{`${addedCount(addedBeforeError)} The next one was refused:`}</Notice> : null}
@@ -121,7 +124,7 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
                 aria-describedby={fileError ? "media-file-hint media-file-error" : "media-file-hint"}
                 aria-invalid={fileError ? true : undefined}
                 autoFocus={!!fileError}
-                accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/wav,audio/flac,audio/mp4,application/pdf,application/zip,text/vtt,.vtt"
+                accept={MEDIA_FILE_ACCEPT}
               />
               <p id="media-file-hint" className="text-sm text-muted-foreground">
                 Images (JPEG, PNG, WebP, GIF, AVIF, up to 25 MB), video (up to 250 MB), audio (up to 100 MB), PDF, ZIP or WebVTT captions for videos (up to 50 MB).
@@ -135,8 +138,8 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
             </div>
             <TagField
               id="upload-tags"
-              label="Tags for these files"
-              hint="Words to find them by, such as live, 1979 or press. Photos and videos need at least one. You can change each file's tags after."
+              label={UPLOAD_TAGS_LABEL}
+              hint={UPLOAD_TAGS_HINT}
               initial={[]}
               known={known}
               error={error && query.field === "tags" ? error : null}
@@ -291,9 +294,10 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
         </div>
         {panel ? (
           <MediaPanel
+            key={panel.item.id}
             base={base}
             close={shownQuery ? `${base}?${shownQuery}` : base}
-            back={`?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(shownQuery)), item: panel.item.id })}`}
+            back={itemQuery(panel.item.id)}
             found={panel}
             tags={panelTags}
             known={known}
@@ -368,11 +372,10 @@ async function MediaPanel({
         <MediaUsageList slug={slug} artistId={item.artistId} usage={usage} content={content} lead="These use it:" />
       </section>
       <p className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-        {item.kind !== "image" ? (
-          <a href={`${files}/original${version}`} className="underline underline-offset-4" download>
-            Download<span className="sr-only"> {item.filename}</span>
-          </a>
-        ) : null}
+        <a href={item.kind === "image" ? `${files}/w${Math.max(...item.variants)}.webp${version}` : `${files}/original${version}`} className="underline underline-offset-4" download>
+          {item.kind === "image" ? "Download (largest size)" : "Download"}
+          <span className="sr-only"> {item.filename}</span>
+        </a>
         <Link href={`${base}/${item.id}`} className="underline underline-offset-4">
           Replace file, focal point or delete
         </Link>
@@ -383,4 +386,10 @@ async function MediaPanel({
 
 function addedCount(count: number) {
   return count === 1 ? "1 item added to the library." : `${count} items added to the library.`;
+}
+
+/** An item that is gone, or not this Artist's, opens no panel; any other failure is a real error. */
+function panelGone(error: unknown): null {
+  if (error instanceof WorkspaceError) return null;
+  throw error;
 }

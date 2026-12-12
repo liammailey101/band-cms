@@ -5,7 +5,7 @@ import { FormError } from "@/admin/components/form-error";
 import { FocalPointPicker } from "@/admin/components/focal-point-picker";
 import { MediaDetailsForm } from "@/admin/components/media-details-form";
 import { MediaUsageList } from "@/admin/components/media-usage-list";
-import { similarTagOf } from "@/admin/media-tag-form";
+import { similarTagOf } from "@/media/tag-names";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";

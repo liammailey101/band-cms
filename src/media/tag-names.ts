@@ -65,3 +65,14 @@ export function matchTag(name: string, existing: readonly string[]): TagMatch {
   const close = existing.filter((tag) => isClose(name, tag)).sort((a, b) => editDistance(key, tagKey(a)) - editDistance(key, tagKey(b)));
   return close.length === 0 ? null : { kind: "close", tag: close[0] };
 }
+
+/** After a "close to an existing tag" refusal, the typed name and the tag it is close to, from the refusal's detail. */
+export function similarTagOf(query: { error?: string; detail?: string }) {
+  if (query.error !== "tag-similar") return null;
+  try {
+    const [name, tag] = JSON.parse(query.detail ?? "") as unknown[];
+    return typeof name === "string" && typeof tag === "string" ? { name, tag } : null;
+  } catch {
+    return null;
+  }
+}

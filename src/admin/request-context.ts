@@ -192,7 +192,8 @@ export function field(form: FormData, name: string) {
 
 /**
  * Handle an admin request sent by script (such as one file of a drag-and-drop upload), answering
- * in JSON: what `action` returns, or `{ error, field, message }` with status 422 when refused.
+ * in JSON: what `action` returns, or `{ error, field, detail, message }` (the first problem) with
+ * status 422 when refused.
  */
 export async function handleStaffJson(request: Request, workspaceSlug: string, action: (signedIn: SignedIn, form: FormData) => Promise<Record<string, unknown>>) {
   return withRequestLog("admin.json.handled", request, { workspaceSlug }, async () => {
@@ -204,7 +205,7 @@ export async function handleStaffJson(request: Request, workspaceSlug: string, a
       return Response.json(await action(signedIn, form));
     } catch (error) {
       if (!(error instanceof WorkspaceError)) throw error;
-      log.info("admin.form.refused", { code: error.code, field: error.field });
+      log.info("admin.form.refused", { code: error.code, field: error.field, problemCount: error instanceof FormProblems ? error.problems.length : 1 });
       return Response.json({ error: error.code, field: error.field ?? null, detail: error.detail ?? null, message: workspaceErrorMessage(error.code) }, { status: 422 });
     }
   });
