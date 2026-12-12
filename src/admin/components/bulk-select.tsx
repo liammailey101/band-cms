@@ -23,7 +23,7 @@ function useTicked(formId: string) {
 }
 
 /** "Select all on this page": ticks or clears every row, and shows part-ticked when only some are. */
-export function SelectAllRows({ formId, label = "Select all on this page" }: { formId: string; label?: string }) {
+export function SelectAllRows({ formId }: { formId: string }) {
   const box = useRef<HTMLInputElement>(null);
   const ticked = useTicked(formId);
   useEffect(() => {
@@ -35,7 +35,7 @@ export function SelectAllRows({ formId, label = "Select all on this page" }: { f
     <input
       ref={box}
       type="checkbox"
-      aria-label={label}
+      aria-label="Select all on this page"
       className="size-4 accent-primary"
       onChange={(event) => {
         const on = event.currentTarget.checked;

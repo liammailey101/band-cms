@@ -7,9 +7,10 @@ import { deletePhotoGallery, editablePhotoGallery, publishPhotoGallery, unpublis
 import { deleteRelease, editableRelease, publishRelease, unpublishRelease } from "../content/releases";
 import { deleteSong, editableSong, publishSong, unpublishSong } from "../content/songs";
 import { deleteVideoGallery, editableVideoGallery, publishVideoGallery, unpublishVideoGallery } from "../content/video-galleries";
-import { deleteUnusedMedia, findMedia } from "../media/media";
+import { artistForMedia, deleteUnusedMedia, findMedia } from "../media/media";
 import type { MediaStorage } from "../media/storage";
 import { log } from "../observability/log";
+import { MAX_BULK_ITEMS } from "./bulk-limits";
 import { requireOnArtist, type Actor, type ArtistAction } from "./permissions";
 import { WorkspaceError, type WorkspaceErrorCode } from "./workspace-error";
 
@@ -19,15 +20,13 @@ export type BulkResult = { done: number; refused: { name: string; code: Workspac
 export const CONTENT_BULK_ACTIONS = ["publish", "unpublish", "delete"] as const;
 export type ContentBulkAction = (typeof CONTENT_BULK_ACTIONS)[number];
 
-/** The most items one bulk action takes: the largest page a list shows. */
-export const MAX_BULK_ITEMS = 100;
-
 type ItemAction = (db: Db, actor: Actor, artistId: string, itemId: string) => Promise<unknown>;
 type ContentOps = Record<ContentBulkAction, ItemAction> & { nameOf: (db: Db, actor: Actor, artistId: string, itemId: string) => Promise<string> };
 
 /** Each Content type's single-item actions, which a bulk action runs one item at a time. */
 const CONTENT_OPS: Record<ContentType, ContentOps> = {
   news: {
+    // Called with exactly these four: publishNewsPost's further, optional arguments are not a bulk action's.
     publish: (db, actor, artistId, id) => publishNewsPost(db, actor, artistId, id),
     unpublish: unpublishNewsPost,
     delete: deleteNewsPost,
@@ -94,7 +93,7 @@ export async function bulkContentAction(db: Db, actor: Actor, artistId: string, 
     (id) => ops.nameOf(db, actor, artistId, id),
     (id) => ops[action](db, actor, artistId, id),
   );
-  log.info("content.bulk", { artistId, contentType: type, action, done: result.done, refused: result.refused.length });
+  log.info("content.bulk_finished", { artistId, contentType: type, action, done: result.done, refused: result.refused.length });
   return result;
 }
 
@@ -103,6 +102,7 @@ export const MEDIA_BULK_ACTIONS = ["delete-unused"] as const;
 /** Delete the chosen media items that nothing uses; each one still in use is refused by name. */
 export async function bulkDeleteUnusedMedia(db: Db, actor: Actor, artistId: string, itemIds: readonly string[], options: { storage?: MediaStorage } = {}) {
   requireBulkChoice(itemIds);
+  await artistForMedia(db, actor, artistId);
   const result = await runBulk(
     itemIds,
     async (id) => (await findMedia(db, actor, artistId, id)).title,

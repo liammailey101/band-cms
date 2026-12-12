@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { MAX_BULK_ITEMS } from "./bulk-limits";
 import { MAX_PRICED_SITES } from "../billing/pricing";
 
 /**
@@ -78,7 +79,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "component-not-found": "That Component is no longer on the Page.",
   "settings-invalid": "A Component setting is not valid. Correct it and save again.",
   "bulk-nothing-chosen": "Tick at least one item first.",
-  "bulk-too-many": "Choose up to 100 items at a time.",
+  "bulk-too-many": `Choose up to ${MAX_BULK_ITEMS} items at a time.`,
   "bulk-action-unknown": "Choose what to do with the ticked items.",
   "nothing-to-publish": "There are no unpublished changes to publish.",
   "theme-invalid": "That value is not valid. Colours must be like #1a2b3c, and sizes within the range shown.",

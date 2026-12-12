@@ -91,6 +91,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `page.preview_link_created` | `artistId`, `siteId`, `pageId` |
 | `media.uploaded` | `artistId`, `mediaId`, `kind`, `size` (bytes), `variants` (how many resized copies) |
 | `media.updated`, `media.deleted` | `artistId`, `mediaId` |
+| `media.bulk_deleted` | `artistId`, `done`, `refused` (counts). Each deleted item also logs its own `media.deleted`. |
 | `news.created`, `news.draft_saved`, `news.unpublished`, `news.draft_discarded`, `news.deleted` | `artistId`, `newsPostId` |
 | `news.published` | `artistId`, `newsPostId`, `scheduled` (whether its time is still to come) |
 | `gig.created`, `gig.draft_saved`, `gig.published`, `gig.unpublished`, `gig.draft_discarded`, `gig.deleted` | `artistId`, `gigId` |
@@ -120,6 +121,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `import.uploaded` | `artistId`, `importId`, `contentType`, `rows`, `columns`. Never the file's contents. |
 | `import.refused` | `artistId`, `contentType`, `reason` (`unreadable`, `empty`, `too-many-rows`, `too-many-columns`) |
 | `import.row_failed` (error) | `artistId`, `importId`, `row`: an unexpected error on one row (refusals by the Content type's checks are listed on the import's screen instead) |
+| `content.bulk_finished` | `artistId`, `contentType`, `action` (`publish`, `unpublish`, `delete`), `done`, `refused` (counts). Each item also logs its own single action's event. |
 | `import.finished` | `artistId`, `importId`, `contentType`, `rows`, `created`, `published`, `keptAsDraft`, `failed`, `durationMs`. Each item also logs its own `<type>.created` / `<type>.published`. |
 | `undertones.item_failed` (warn) | `artistId`, `kind`, `sourceId` (the old site's id), `reason`: one item the Undertones migration (`npm run migrate:undertones`) could not add |
 | `undertones.migrated` | `artistId`, `added`, `alreadyThere` (counts per kind), `addressesFilledIn` (News posts already there whose links' addresses were filled in), `filledIn` (authors, descriptions, video dates and galleries placed in order on items already there), `failed`. Migrated items are written straight in and log no `<type>.created` of their own. |
