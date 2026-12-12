@@ -1,4 +1,7 @@
 import { and, desc, eq, sql } from "drizzle-orm";
+import { checkFields, need } from "@/admin/forms/problems";
+import { CHECKS } from "@/admin/forms/rules";
+import { GIG_MESSAGES } from "@/admin/gig-form";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
@@ -103,32 +106,30 @@ export function defaultGigSlug(gig: Pick<GigDraft, "date" | "venue">) {
 
 /** The form's values, checked. The URL name is made from the date and venue when left empty. */
 export function gigFieldsFromInput(input: GigDraftInput): GigDraft {
-  const date = input.date.trim();
-  if (!isRealDate(date)) throw new WorkspaceError("gig-date-invalid", "date");
-  const time = input.time.trim() || null;
-  if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new WorkspaceError("gig-time-invalid", "time");
-  const venue = input.venue.trim();
-  if (!venue) throw new WorkspaceError("gig-venue-missing", "venue");
-  if (venue.length > 200) throw new WorkspaceError("name-too-long", "venue");
-  const city = input.city.trim();
-  const country = input.country.trim();
-  if (city.length > 100) throw new WorkspaceError("name-too-long", "city");
-  if (country.length > 100) throw new WorkspaceError("name-too-long", "country");
-  const status = input.status as GigStatus;
-  if (!(gigStatus.enumValues as readonly string[]).includes(status)) throw new WorkspaceError("gig-status-invalid", "status");
-  return {
-    slug: input.slug.trim() ? slugFromInput(input.slug, "") : defaultGigSlug({ date, venue }),
-    date,
-    time,
-    venue,
-    city,
-    country,
-    ticketUrl: optionalLink(input.ticketUrl, "ticket-link-invalid", "ticketUrl"),
-    status,
-    supportActs: linesOf(input.supportActs, { maxLines: 20, maxLength: 200 }, "gig-list-too-long", "supportActs"),
-    setList: linesOf(input.setList, { maxLines: 100, maxLength: 200 }, "gig-list-too-long", "setList"),
-    galleryUrl: optionalLink(input.galleryUrl, "gallery-link-invalid", "galleryUrl", { sitePaths: true }),
-  };
+  // Every field is checked, so a refused form lists all its problems at once.
+  const fields = checkFields({
+    date: () => need(CHECKS.requiredDate(input.date), "date", GIG_MESSAGES),
+    time: () => {
+      const time = input.time.trim() || null;
+      if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new WorkspaceError("gig-time-invalid", "time");
+      return time;
+    },
+    venue: () => need(CHECKS.name(input.venue), "venue", GIG_MESSAGES),
+    city: () => need(CHECKS.optionalName(input.city), "city"),
+    country: () => need(CHECKS.optionalName(input.country), "country"),
+    slug: () => need(CHECKS.slug(input.slug), "slug"),
+    ticketUrl: () => need(CHECKS.link(input.ticketUrl), "ticketUrl"),
+    status: () => {
+      const status = input.status as GigStatus;
+      if (!(gigStatus.enumValues as readonly string[]).includes(status)) throw new WorkspaceError("gig-status-invalid", "status");
+      return status;
+    },
+    supportActs: () => linesOf(input.supportActs, { maxLines: 20, maxLength: 200 }, "gig-list-too-long", "supportActs"),
+    setList: () => linesOf(input.setList, { maxLines: 100, maxLength: 200 }, "gig-list-too-long", "setList"),
+    galleryUrl: () => optionalLink(input.galleryUrl, "gallery-link-invalid", "galleryUrl", { sitePaths: true }),
+  });
+  const { slug, ...rest } = fields;
+  return { ...rest, slug: slug || defaultGigSlug({ date: fields.date, venue: fields.venue }) };
 }
 
 function liveDraft(row: GigRow): GigDraft {

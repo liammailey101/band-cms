@@ -1,4 +1,6 @@
 import { desc, eq, sql } from "drizzle-orm";
+import { need } from "@/admin/forms/problems";
+import { CHECKS, LIMITS } from "@/admin/forms/rules";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
@@ -131,15 +133,13 @@ export const releasesArtist = contentArtist;
 
 /** The form's values, checked. The URL name is made from the title when left empty. */
 export async function releaseFieldsFromInput(db: Pick<Db, "select">, artistId: string, input: ReleaseDraftInput): Promise<ReleaseDraft> {
-  const title = input.title.trim();
-  if (!title) throw new WorkspaceError("name-missing", "title");
-  if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
+  const title = need(CHECKS.title(input.title), "title");
   const type = input.type as ReleaseType;
   if (!(releaseType.enumValues as readonly string[]).includes(type)) throw new WorkspaceError("release-type-invalid", "type");
   const releaseDate = input.releaseDate.trim();
   if (!isRealDate(releaseDate)) throw new WorkspaceError("release-date-invalid", "releaseDate");
   const label = input.label.trim();
-  if (label.length > 200) throw new WorkspaceError("name-too-long", "label");
+  if (label.length > LIMITS.name) throw new WorkspaceError("name-too-long", "label");
   const artwork = input.artwork.trim() || null;
   if (artwork) {
     // Only the Artist's own images: anything else would never show on its Sites.

@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { LIMITS } from "@/admin/forms/rules";
 import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import type { Db } from "../db/client";
 import { artists, pages, sites } from "../db/schema";
@@ -187,7 +188,7 @@ function notFound() {
 function requireName(raw: string) {
   const name = raw.trim();
   if (!name) throw new WorkspaceError("name-missing");
-  if (name.length > 200) throw new WorkspaceError("name-too-long");
+  if (name.length > LIMITS.name) throw new WorkspaceError("name-too-long");
   return name;
 }
 

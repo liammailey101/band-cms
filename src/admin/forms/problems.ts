@@ -1,0 +1,75 @@
+import { WORKSPACE_ERROR_MESSAGES, WorkspaceError, type WorkspaceErrorCode } from "../workspace-error";
+import type { CheckResult, ProblemCode } from "./rules";
+
+/** One thing wrong with a posted form: the field at fault ("" for the form as a whole) and why. */
+export type FormProblem = { field: string; code: WorkspaceErrorCode };
+
+/** A form refused for every problem found in it, not just the first. Still a WorkspaceError naming the first. */
+export class FormProblems extends WorkspaceError {
+  constructor(readonly problems: FormProblem[]) {
+    super(problems[0].code, problems[0].field || undefined);
+  }
+}
+
+/**
+ * The value a rule passed, or a refusal of `field` with the rule's problem, or the form's own
+ * wording of it from `messages` (the field's SettingsField `messages`, so the browser says the same).
+ */
+export function need<T>(result: CheckResult<T>, field: string, messages: ProblemMessages = {}): T {
+  if (!result.ok) throw new WorkspaceError(messages[result.code] ?? result.code, field);
+  return result.value;
+}
+
+/** A form's own wording for a rule's problems, such as "Enter the venue." for a missing name. */
+export type ProblemMessages = Partial<Record<ProblemCode, WorkspaceErrorCode>>;
+
+/**
+ * Check every field of a form: each check returns the field's value or throws a WorkspaceError.
+ * All the values, when every check passes; otherwise FormProblems with every refusal, in field order.
+ */
+export function checkFields<T extends Record<string, () => unknown>>(checks: T): { [K in keyof T]: ReturnType<T[K]> } {
+  const values: Record<string, unknown> = {};
+  const problems: FormProblem[] = [];
+  for (const [name, check] of Object.entries(checks)) {
+    try {
+      values[name] = check();
+    } catch (error) {
+      if (!(error instanceof WorkspaceError)) throw error;
+      if (error instanceof FormProblems) problems.push(...error.problems);
+      else problems.push({ field: error.field ?? name, code: error.code });
+    }
+  }
+  if (problems.length > 0) throw new FormProblems(problems);
+  return values as { [K in keyof T]: ReturnType<T[K]> };
+}
+
+/** The address settings that carry a refused form's problems back to it: the first as `error`/`field`, all as `problems`. */
+export function problemsQuery(problems: FormProblem[]) {
+  return new URLSearchParams({
+    error: problems[0].code,
+    ...(problems[0].field ? { field: problems[0].field } : {}),
+    ...(problems.length > 1 ? { problems: problems.map((p) => `${p.field}:${p.code}`).join(",") } : {}),
+  }).toString();
+}
+
+export type ShownProblem = FormProblem & { message: string };
+
+/** A refused form's problems from its address, each with its message; codes that are not ours are left out. */
+export function problemsFromQuery(query: { error?: string; field?: string; problems?: string }): ShownProblem[] {
+  const listed = query.problems
+    ? query.problems.split(",").map((pair) => {
+        const at = pair.lastIndexOf(":");
+        return { field: pair.slice(0, at), code: pair.slice(at + 1) };
+      })
+    : query.error
+      ? [{ field: query.field ?? "", code: query.error }]
+      : [];
+  return listed.flatMap(({ field, code }) =>
+    Object.hasOwn(WORKSPACE_ERROR_MESSAGES, code) ? [{ field, code: code as WorkspaceErrorCode, message: WORKSPACE_ERROR_MESSAGES[code as WorkspaceErrorCode] }] : [],
+  );
+}
+
+/** A screen's title, with "Error: " in front while its form shows problems (GOV.UK pattern). */
+export function titleWithProblems(title: string, query: { error?: string; field?: string; problems?: string }) {
+  return problemsFromQuery(query).length > 0 ? `Error: ${title}` : title;
+}

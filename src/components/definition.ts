@@ -11,6 +11,8 @@ import type { SiteSong } from "../content/songs-public";
 import type { ConsentChoice } from "../sites/consent";
 import type { PlacedComponent } from "../sites/load-page";
 import type { MediaLookup } from "./media";
+import type { CheckName, LIMITS } from "../admin/forms/rules";
+import type { ProblemMessages } from "../admin/forms/problems";
 
 /** How one setting is edited in the Page builder. Each kind maps a form value to a prop and back. */
 export type SettingsField = {
@@ -18,6 +20,14 @@ export type SettingsField = {
   name: string;
   label: string;
   hint?: string;
+  /** The always-true rule the admin form checks this field with, in the browser as you leave it and again on the server. */
+  check?: CheckName;
+  /** The form's own wording for some of the rule's problems (see `need`). */
+  messages?: ProblemMessages;
+  /** Show a character counter against this limit. */
+  count?: keyof typeof LIMITS;
+  /** A question to ask, not a refusal: a date far ahead, or very long text. */
+  warn?: "far-future" | "long-body";
 } & (
   | { kind: "text" | "textarea" | "url" | "number" | "checkbox" | "rich-text" | "date" | "time" }
   | { kind: "select"; options: { value: string; label: string }[] }

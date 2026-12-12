@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, desc } from "drizzle-orm";
+import { LIMITS } from "@/admin/forms/rules";
 import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import type { Db } from "../db/client";
 import { artistRole, artistRoles, artists, staff, type ArtistRole } from "../db/schema";
@@ -103,7 +104,7 @@ export async function inviteStaff(
   const email = normaliseEmail(input.email);
   if (!EMAIL_PATTERN.test(email)) throw new WorkspaceError("email-invalid");
   const name = input.name.trim() || email;
-  if (name.length > 200) throw new WorkspaceError("name-too-long");
+  if (name.length > LIMITS.name) throw new WorkspaceError("name-too-long");
 
   // Send inside the transaction: if the email cannot be sent, no account is left behind.
   const staffId = await db.transaction(async (tx) => {

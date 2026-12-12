@@ -1,3 +1,5 @@
+import { counterOf } from "@/admin/forms/rules";
+import { CharacterCount } from "./field";
 import type { SettingsField } from "@/components/definition";
 import type { ContentType, MediaKind } from "@/db/schema";
 import { Input } from "../ui/input";
@@ -10,7 +12,9 @@ type Props = {
   idPrefix: string;
   fields: SettingsField[];
   values: Record<string, string>;
-  /** The field to mark as wrong, with the message to read out. It gets focus when the screen loads. */
+  /** Every problem the server found with the last attempt; each field with one is marked and shows its message (see FormChecks). */
+  problems?: { field: string; message: string }[];
+  /** The one field to mark as wrong, with the message to read out. It gets focus when the screen loads. For forms not yet using `problems`. */
   invalid?: { field: string; message: string } | null;
   /** For media settings: the Artist's media library, and where to show a thumbnail of the chosen item. */
   media?: { options: MediaOption[]; thumbnail: (id: string) => string | null };
@@ -26,36 +30,61 @@ const INPUT_TYPES: Partial<Record<SettingsField["kind"], string>> = { number: "n
 
 /**
  * The settings form of any Component, built from its field list: the Page
- * builder never needs to know which Component it is editing.
+ * builder never needs to know which Component it is editing. A field's
+ * message shows above it (GOV.UK pattern); one with a `check` has a place for
+ * the browser's message too, and one with a `count` a counter.
  */
-export function SettingsFields({ idPrefix, fields, values, invalid, media, content }: Props) {
+export function SettingsFields({ idPrefix, fields, values, problems, invalid, media, content }: Props) {
   return (
     <>
       {fields.map((field) => {
         const id = `${idPrefix}-${field.name}`;
-        const isInvalid = invalid?.field === field.name;
-        const describedBy = [field.hint ? `${id}-hint` : "", isInvalid ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined;
+        const message = problems ? problems.find((p) => p.field === field.name)?.message : invalid?.field === field.name ? invalid.message : undefined;
+        const value = values[field.name] ?? "";
+        const counter = field.count ? counterOf(field.count, value.trim().length) : null;
+        const describedBy = [message ? `${id}-error` : "", field.hint ? `${id}-hint` : "", counter ? `${id}-count` : ""].filter(Boolean).join(" ") || undefined;
         const common = {
           id,
           name: field.name,
           "aria-describedby": describedBy,
-          "aria-invalid": isInvalid || undefined,
-          autoFocus: isInvalid,
+          "aria-invalid": message ? true : undefined,
+          // With an error summary, the summary takes focus instead.
+          autoFocus: !problems && !!message,
+          "data-check": field.check,
+          "data-count": field.count,
+          "data-warn": field.warn,
+          "data-messages": field.messages ? JSON.stringify(field.messages) : undefined,
         };
-        const value = values[field.name] ?? "";
+        const error =
+          message || field.check ? (
+            <p id={`${id}-error`} hidden={!message} className="text-sm font-medium text-destructive">
+              {message}
+            </p>
+          ) : null;
+        const notes = (
+          <>
+            {counter ? <CharacterCount id={id} counter={counter} /> : null}
+            {field.warn ? <p id={`${id}-warning`} hidden className="text-sm font-medium text-amber-700 dark:text-amber-400" /> : null}
+          </>
+        );
 
         if (field.kind === "checkbox") {
           return (
-            <div key={field.name} className="flex items-center gap-2">
-              <input type="checkbox" className="size-4 accent-primary" defaultChecked={value === "on"} {...common} />
-              <Label htmlFor={id}>{field.label}</Label>
-              <FieldNotes id={id} hint={field.hint} error={isInvalid ? invalid!.message : undefined} />
+            <div key={field.name} className="grid gap-2">
+              {error}
+              <div className="flex items-center gap-2">
+                <input type="checkbox" className="size-4 accent-primary" defaultChecked={value === "on"} {...common} />
+                <Label htmlFor={id}>{field.label}</Label>
+              </div>
+              <FieldNotes id={id} hint={field.hint} />
             </div>
           );
         }
         return (
-          <div key={field.name} className="grid gap-2">
+          <div key={field.name} data-invalid={message ? "" : undefined} className="grid gap-2 data-[invalid]:border-l-4 data-[invalid]:border-destructive data-[invalid]:pl-3">
             <Label htmlFor={id}>{field.label}</Label>
+            <FieldNotes id={id} hint={field.hint} />
+            {error}
             {field.kind === "textarea" || field.kind === "rich-text" ? (
               <Textarea rows={field.kind === "rich-text" ? 8 : 4} defaultValue={value} {...common} />
             ) : field.kind === "media" ? (
@@ -78,13 +107,9 @@ export function SettingsFields({ idPrefix, fields, values, invalid, media, conte
                 ))}
               </NativeSelect>
             ) : (
-              <Input
-                type={INPUT_TYPES[field.kind] ?? "text"}
-                defaultValue={value}
-                {...common}
-              />
+              <Input type={INPUT_TYPES[field.kind] ?? "text"} defaultValue={value} {...common} />
             )}
-            <FieldNotes id={id} hint={field.hint} error={isInvalid ? invalid!.message : undefined} />
+            {notes}
           </div>
         );
       })}

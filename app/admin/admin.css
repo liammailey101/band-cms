@@ -113,6 +113,10 @@
   * {
     @apply border-border;
   }
+  /* Fields reached by focus or an error summary link stop below the sticky top bar (WCAG 2.4.11). */
+  html {
+    scroll-padding-top: 4.5rem;
+  }
   body {
     @apply bg-background text-foreground antialiased;
   }

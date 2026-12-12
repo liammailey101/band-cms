@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Field } from "@/admin/components/field";
-import { FormError } from "@/admin/components/form-error";
+import { FormChecks } from "@/admin/components/form-checks";
+import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { Notice } from "@/admin/components/notice";
 import { ListPager } from "@/admin/components/list-pager";
@@ -11,17 +12,19 @@ import { pageRequestFor } from "@/admin/list-page-sizes";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
-import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
+import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { formatSiteDate } from "@/content/dates";
 import { listNewsPosts, newsArtist } from "@/content/news";
 import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ error?: string; field?: string; deleted?: string; page?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; problems?: string; deleted?: string; page?: string }>;
 };
 
-export const metadata: Metadata = { title: "News" };
+export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
+  return { title: titleWithProblems("News", await searchParams) };
+}
 
 /** An Artist's News posts, newest first, and a form to start one. For Editors of the Artist and owners. */
 export default async function NewsScreen({ params, searchParams }: Props) {
@@ -32,8 +35,7 @@ export default async function NewsScreen({ params, searchParams }: Props) {
   const artist = await newsArtist(db, staff, artistId).catch(notFoundOnRefusal);
   const posts = await listNewsPosts(db, staff, artist.id, { page: await pageRequestFor(db, staff.id, "news", query) });
   const base = adminPath(slug, `/artists/${artist.id}/news`);
-  const error = workspaceErrorMessage(query.error);
-  const errorOn = (name: string) => (error && query.field === name ? error : null);
+  const problems = problemsFromQuery(query);
 
   return (
     <>
@@ -75,13 +77,14 @@ export default async function NewsScreen({ params, searchParams }: Props) {
       )}
 
       <SectionCard title="Write a News post" className="mt-10 max-w-xl">
-        <form method="post" action={`${base}/create`} className="grid gap-4">
-          <FormError message={errorOn("title") ? null : error} />
-          <Field id="news-title" label="Title" name="title" required maxLength={200} error={errorOn("title")} />
-          <Button type="submit" className="justify-self-start">
-            Start writing
-          </Button>
-        </form>
+        <FormChecks idPrefix="news" problems={problems}>
+          <form method="post" action={`${base}/create`} noValidate className="grid gap-4">
+            <Field id="news-title" label="Title" name="title" check="title" count="title" summarised error={problems.find((p) => p.field === "title")?.message} />
+            <Button type="submit" className="justify-self-start">
+              Start writing
+            </Button>
+          </form>
+        </FormChecks>
       </SectionCard>
     </>
   );

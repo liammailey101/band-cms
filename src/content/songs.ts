@@ -1,4 +1,6 @@
 import { asc, eq, sql } from "drizzle-orm";
+import { need } from "@/admin/forms/problems";
+import { CHECKS, LIMITS } from "@/admin/forms/rules";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
@@ -88,11 +90,9 @@ export const songsArtist = contentArtist;
 
 /** The form's values, checked. The URL name is made from the title when left empty. */
 export function songFieldsFromInput(input: SongDraftInput): SongDraft {
-  const title = input.title.trim();
-  if (!title) throw new WorkspaceError("name-missing", "title");
-  if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
+  const title = need(CHECKS.title(input.title), "title");
   const writers = input.writers.trim();
-  if (writers.length > 200) throw new WorkspaceError("name-too-long", "writers");
+  if (writers.length > LIMITS.name) throw new WorkspaceError("name-too-long", "writers");
   const notes = richTextFromInput(input.notes, "notes");
   const lyrics = input.lyrics.replace(/\r\n?/g, "\n").trim();
   if (lyrics.length > MAX_LYRICS) throw new WorkspaceError("lyrics-too-long", "lyrics");

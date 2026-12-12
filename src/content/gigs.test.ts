@@ -85,12 +85,29 @@ describe("Gigs", () => {
     expect((await listGigs(db, editor, artist.id)).total).toBe(0);
   });
 
+  it("refuse a form with several problems, listing every one", async () => {
+    const { editor, artist } = await givenTeam();
+    await expect(createGig(db, editor, artist.id, form({ date: "", venue: "", ticketUrl: "http://x.test" }))).rejects.toMatchObject({
+      problems: [
+        { field: "date", code: "gig-date-invalid" },
+        { field: "venue", code: "gig-venue-missing" },
+        { field: "ticketUrl", code: "link-invalid" },
+      ],
+    });
+  });
+
+  it("add https:// to a ticket link typed without it", async () => {
+    const { editor, artist } = await givenTeam();
+    const gig = await createGig(db, editor, artist.id, form({ ticketUrl: "tickets.example/ulster" }));
+    expect((await editableGig(db, editor, artist.id, gig.id)).draft.ticketUrl).toBe("https://tickets.example/ulster");
+  });
+
   it.each([
     [{ date: "2027-02-30" }, "gig-date-invalid", "date"],
     [{ time: "25:00" }, "gig-time-invalid", "time"],
     [{ venue: " " }, "gig-venue-missing", "venue"],
     [{ status: "maybe" }, "gig-status-invalid", "status"],
-    [{ ticketUrl: "http://tickets.example" }, "ticket-link-invalid", "ticketUrl"],
+    [{ ticketUrl: "http://tickets.example" }, "link-invalid", "ticketUrl"],
     [{ galleryUrl: "javascript:alert(1)" }, "gallery-link-invalid", "galleryUrl"],
     [{ setList: Array.from({ length: 101 }, (_, i) => `Song ${i}`).join("\n") }, "gig-list-too-long", "setList"],
   ])("refuse %j", async (change, code, field) => {

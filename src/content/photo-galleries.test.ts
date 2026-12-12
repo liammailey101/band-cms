@@ -120,7 +120,7 @@ describe("Photo galleries", () => {
   });
 
   it.each([
-    [{ title: "" }, "name-missing", "title"],
+    [{ title: "" }, "title-missing", "title"],
     [{ date: "1979-13-01" }, "gallery-date-invalid", "date"],
   ])("refuse %j", async (change, code, field) => {
     const { editor, artist } = await givenTeam();

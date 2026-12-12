@@ -169,7 +169,7 @@ describe("Video galleries", () => {
   });
 
   it.each([
-    [{ title: "" }, "name-missing", "title"],
+    [{ title: "" }, "title-missing", "title"],
     [{ date: "1979-02-30" }, "gallery-date-invalid", "date"],
     [{ description: "x".repeat(2001) }, "description-too-long", "description"],
     [{ addLinks: "https://youtu.be/dQw4w9WgXcQ\nhttps://example.com/video" }, "video-link-invalid", "addLinks"],

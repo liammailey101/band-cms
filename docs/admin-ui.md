@@ -39,3 +39,13 @@ Two panes (issue #60): the Component list, and a ~340px settings panel (sticky f
 Every admin list pages in the database (`fetchPage` and `limited` in `src/db/paging.ts`: a count, then only that page's rows) and ends with the shared `ListPager` (`src/admin/components/list-pager.tsx`): "Showing 26–50 of 312 gigs", page links with `aria-current="page"`, and a Rows per page form. A page number past the end shows the last page.
 
 Rows per page is remembered per list, per Staff member, on their account (`staff.list_page_sizes`, `src/admin/list-page-sizes.ts`): tables offer 10/25/50/100 (25 to start), picture grids 24/48/96 (48). A new list adds its name to `ADMIN_LISTS` and reads its page with `pageRequestFor`. Two lists on one screen give the second its own `pageParam`. Ordered lists edited by dragging (the Line-up, gallery order screens) stay on one page.
+
+## Forms: checks and problems
+
+Admin forms report every problem at once, in the GOV.UK pattern.
+
+- **Rules** (`src/admin/forms/rules.ts`) are pure, so the browser and the server run the same ones. `CHECKS` holds the always-true rules (title, name, summary, search title and description, alt text, caption, credit, link, link-or-email, email, dates, URL name), with `LIMITS` for their lengths. `farFutureWarning` and `longBodyWarning` ask rather than refuse.
+- **Server**: a form's field check (such as `gigFieldsFromInput`) runs every field through `checkFields` (`src/admin/forms/problems.ts`) and throws `FormProblems` with all of them. `need(CHECKS.x(value), field, messages)` uses a rule, optionally with the form's own wording (such as "Enter the venue." for a missing name). `handleStaffForm` sends them back in the address: `error`/`field` for the first, and `problems=field:code,…` for all.
+- **Screen**: read them with `problemsFromQuery(query)` and pass them to `FormChecks` (which shows the error summary) and to `SettingsFields`/`Field` (`problems`, or `error` with `summarised`). Each problem's message shows above its field, which gets `aria-invalid` and `aria-describedby`. The summary ("There is a problem") links to each field, takes focus, and puts "Error: " in front of the page title.
+- **Browser**: `FormChecks` checks a field with a `check` (`data-check`) as you leave it, and the whole form when it is sent. It holds a form with problems back and shows the summary. A field with a `count` gets a counter that turns amber near its limit and red past it; screen readers hear the count when typing pauses. A field with a `warn` shows its question when you leave it. The server checks everything again.
+- Forms move to this one at a time (#120). Until a form does, it still shows one problem, with `FormError` and `invalid`.

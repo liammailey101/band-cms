@@ -95,7 +95,7 @@ describe("creating Pages", () => {
     const { designer, site } = await givenSiteWithTeam();
 
     await expect(createPage(db, designer, site.id, { title: " ", slug: "tour" })).rejects.toMatchObject({
-      code: "name-missing",
+      code: "title-missing",
     });
   });
 });
