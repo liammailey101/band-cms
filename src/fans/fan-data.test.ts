@@ -68,6 +68,20 @@ describe("exporting the Fan list", () => {
     expect(requests).toMatchObject([{ kind: "list-export", fanCount: 2, memberNumber: null }]);
   });
 
+  it("can give only the ticked Fans, recording how many", async () => {
+    const owner = await givenStaff(db, { workspaceId, email: "owner@example.com", isOwner: true });
+    const first = await join(site, "first@example.com", true);
+    await join(site, "second@example.com");
+    const elsewhere = await join(otherSite, "elsewhere@example.com");
+
+    const csv = await exportFanList(db, owner, site.artistId, { fanIds: [first.id, elsewhere.id] });
+
+    const lines = csv.trim().split("\r\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toContain("first@example.com");
+    expect((await listFanDataRequests(db, owner, site.artistId)).items).toMatchObject([{ kind: "list-export", fanCount: 1 }]);
+  });
+
   it("is refused to Designers", async () => {
     const designer = await givenStaff(db, { workspaceId, email: "designer@example.com" });
     await db.insert(artistRoles).values({ artistId: site.artistId, staffId: designer.id, role: "designer" });

@@ -5,6 +5,8 @@ import { FormChecks } from "@/admin/components/form-checks";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { Notice } from "@/admin/components/notice";
+import { ContentBulk, RowTick } from "@/admin/components/bulk-panels";
+import { SelectAllRows } from "@/admin/components/bulk-select";
 import { FilterBar } from "@/admin/components/filter-bar";
 import { ListPager } from "@/admin/components/list-pager";
 import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
@@ -12,6 +14,7 @@ import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { pageRequestFor } from "@/admin/list-page-sizes";
+import { roleAllows } from "@/admin/permissions";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
@@ -48,12 +51,16 @@ export default async function NewsScreen({ params, searchParams }: Props) {
       </PageHeader>
       {query.deleted ? <Notice className="mb-6">News post deleted.</Notice> : null}
       <FilterBar workspace={slug} path={`/artists/${artist.id}/news`} id="news" spec={LIST_FILTERS["news"]} filter={filter} total={posts.total} noun={["News post", "News posts"]} />
+      <ContentBulk query={query} filter={filter} base={base} formId="news-bulk" noun={["News post", "News posts"]} canPublish={roleAllows(artist.access, "publish-content")} total={posts.total} />
 
       {posts.total > 0 ? (
         <>
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-10">
+                  <SelectAllRows formId="news-bulk" />
+                </TableHead>
                 <TableHead scope="col">News post</TableHead>
                 <TableHead scope="col">Date</TableHead>
                 <TableHead scope="col">Status</TableHead>
@@ -62,6 +69,9 @@ export default async function NewsScreen({ params, searchParams }: Props) {
             <TableBody>
               {posts.items.map((post) => (
                 <TableRow key={post.id}>
+                  <TableCell>
+                    <RowTick formId="news-bulk" id={post.id} name={post.title} />
+                  </TableCell>
                   <TableCell className="font-medium">
                     <Link href={`${base}/${post.id}`} className="underline underline-offset-4">
                       {post.title}

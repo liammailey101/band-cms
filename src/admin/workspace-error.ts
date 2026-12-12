@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { MAX_BULK_ITEMS } from "./bulk-limits";
 import { MAX_PRICED_SITES } from "../billing/pricing";
 
 /**
@@ -77,6 +78,9 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "content-type-unknown": "That kind of Content can't have a Detail layout.",
   "component-not-found": "That Component is no longer on the Page.",
   "settings-invalid": "A Component setting is not valid. Correct it and save again.",
+  "bulk-nothing-chosen": "Tick at least one item first.",
+  "bulk-too-many": `Choose up to ${MAX_BULK_ITEMS} items at a time.`,
+  "bulk-action-unknown": "Choose what to do with the ticked items.",
   "nothing-to-publish": "There are no unpublished changes to publish.",
   "theme-invalid": "That value is not valid. Colours must be like #1a2b3c, and sizes within the range shown.",
   "theme-contrast":
@@ -106,6 +110,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
     "That kind of file can't be added. Use JPEG, PNG, WebP, GIF or AVIF images; MP4, WebM or MOV video; MP3, WAV, FLAC or M4A audio; or PDF or ZIP files.",
   "media-too-large": "That file is too large. Images can be up to 25 MB and 50 million pixels, video 250 MB, audio 100 MB and other files 50 MB.",
   "media-not-found": "That media is not in this Artist's library.",
+  "media-in-use": "Something still uses it. Open it to see what, and take it out there first.",
   "image-needs-alt": "An image here has no alt text. Add it in the media library (or mark the image decorative), then try again.",
   "alt-text-too-long": "Alt text must be 500 characters or fewer.",
   "caption-too-long": "The caption must be 300 characters or fewer.",
