@@ -1,8 +1,7 @@
 /**
  * The standard filter bar's settings, read from a list's address: a search (`q`), a Content status,
  * the list's own filters, and a sort. Only settings the list has, with values it knows, are kept,
- * so the address can be shared, refreshed and gone Back to safely. Pure: the screen and the
- * filter bar in the browser read the same.
+ * so the address can be shared, refreshed and gone Back to safely.
  */
 
 /** One choice in a filter or sort menu. */

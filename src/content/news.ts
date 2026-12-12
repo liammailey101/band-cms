@@ -1,6 +1,5 @@
 import { and, eq, ne, sql } from "drizzle-orm";
-import { LIST_FILTERS } from "../admin/lists/list-specs";
-import { sortOf, type ListFilter } from "../admin/lists/list-filter";
+import type { ListFilter } from "../admin/lists/list-filter";
 import { contentOrder, contentStatusWhere, searchWhere } from "./content-list";
 import { checkFields, need } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
@@ -66,7 +65,7 @@ export async function listNewsPosts(db: Db, actor: Actor, artistId: string, opti
     contentStatusWhere(newsPosts, "news", filter.status, now),
     filter.tag ? sql`${filter.tag.toLowerCase()} = any(${shownTags})` : undefined,
   );
-  const order = contentOrder(sortOf(LIST_FILTERS.news, filter), { date: sql`coalesce(${newsPosts.publishedAt}, ${newsPosts.createdAt})`, title: shownTitle, id: newsPosts.id });
+  const order = contentOrder(filter.sort, { date: sql`coalesce(${newsPosts.publishedAt}, ${newsPosts.createdAt})`, title: shownTitle, id: newsPosts.id });
   return fetchPage(
     options.page,
     () => countRows(db, newsPosts, where),

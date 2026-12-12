@@ -1,6 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { LIST_FILTERS } from "../admin/lists/list-specs";
-import { sortOf, type ListFilter } from "../admin/lists/list-filter";
+import type { ListFilter } from "../admin/lists/list-filter";
 import { contentOrder, contentStatusWhere, equalsWhere, searchWhere, yearWhere } from "./content-list";
 import { checkFieldsAsync, need } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
@@ -93,7 +92,7 @@ export async function listReleases(db: Db, actor: Actor, artistId: string, optio
     equalsWhere(filter.type, sql`coalesce(${releases.draft}->>'type', ${releases.type}::text)`),
     yearWhere(filter.year, shownDate),
   );
-  const order = contentOrder(sortOf(LIST_FILTERS.releases, filter), { date: shownDate, title: shownTitle, id: releases.id });
+  const order = contentOrder(filter.sort, { date: shownDate, title: shownTitle, id: releases.id });
   return fetchPage(page, () => countRows(db, releases, where), async (limit, offset) => {
     const rows = await limited(
       db

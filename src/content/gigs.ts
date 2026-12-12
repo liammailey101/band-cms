@@ -8,8 +8,7 @@ import type { Db } from "../db/client";
 import { gigs, gigStatus, type GigDraft, type GigStatus } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
-import { LIST_FILTERS } from "../admin/lists/list-specs";
-import { sortOf, type ListFilter } from "../admin/lists/list-filter";
+import type { ListFilter } from "../admin/lists/list-filter";
 import { contentOrder, contentStatusWhere, searchWhere, yearWhere } from "./content-list";
 import { draftEngine, editStatusOf, type EditStatus } from "./draft-engine";
 import { linesOf, optionalLink } from "./fields";
@@ -60,7 +59,7 @@ export async function listGigs(db: Db, actor: Actor, artistId: string, options: 
     yearWhere(filter.year, shownDate),
     searchWhere(filter.venue, shownVenue),
   );
-  const order = contentOrder(sortOf(LIST_FILTERS.gigs, filter), { date: shownDate, title: shownVenue, id: gigs.id });
+  const order = contentOrder(filter.sort, { date: shownDate, title: shownVenue, id: gigs.id });
   return fetchPage(options.page, () => countRows(db, gigs, where), async (limit, offset) => {
     const rows = await limited(db.select().from(gigs).where(where).orderBy(...order).$dynamic(), limit, offset);
     return rows.map((row) => {

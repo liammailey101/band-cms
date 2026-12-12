@@ -2,19 +2,19 @@ import { RELEASE_TYPE_LABELS } from "@/content/release-names";
 import { CONTENT_STATUS_CHOICES, type FilterChoice, type ListFilterSpec } from "./list-filter";
 
 /** The usual sorts of a Content list: newest first, oldest first, A to Z. */
-const NEWEST_FIRST = [
+const CONTENT_SORTS = [
   { value: "newest", label: "Newest first" },
   { value: "oldest", label: "Oldest first" },
   { value: "title", label: "Title A to Z" },
 ] as const satisfies readonly FilterChoice[];
 
-/** Each list's filter bar: its search, status, own filters and sorts. */
+/** Each list's filter bar: its search, status, own filters and sorts. The first sort is "newest", which the list functions use when none is chosen. */
 export const LIST_FILTERS = {
   news: {
     search: { label: "Search titles" },
     status: [...CONTENT_STATUS_CHOICES, { value: "scheduled", label: "Scheduled" }],
     filters: [{ name: "tag", label: "Tag" }],
-    sorts: NEWEST_FIRST,
+    sorts: CONTENT_SORTS,
   },
   gigs: {
     search: { label: "Search venues and cities" },
@@ -35,19 +35,19 @@ export const LIST_FILTERS = {
       { name: "type", label: "Type", choices: Object.entries(RELEASE_TYPE_LABELS).map(([value, label]) => ({ value, label })) },
       { name: "year", label: "Year", pattern: /^\d{4}$/, inputMode: "numeric" },
     ],
-    sorts: NEWEST_FIRST,
+    sorts: CONTENT_SORTS,
   },
   "photo-galleries": {
     search: { label: "Search titles" },
     status: CONTENT_STATUS_CHOICES,
     filters: [{ name: "year", label: "Year", pattern: /^\d{4}$/, inputMode: "numeric" }],
-    sorts: NEWEST_FIRST,
+    sorts: CONTENT_SORTS,
   },
   "video-galleries": {
     search: { label: "Search titles" },
     status: CONTENT_STATUS_CHOICES,
     filters: [{ name: "year", label: "Year", pattern: /^\d{4}$/, inputMode: "numeric" }],
-    sorts: NEWEST_FIRST,
+    sorts: CONTENT_SORTS,
   },
   songs: {
     search: { label: "Search titles and writers" },
@@ -62,12 +62,6 @@ export const LIST_FILTERS = {
         ],
       },
     ],
-    sorts: [
-      { value: "title", label: "Title A to Z" },
-      { value: "newest", label: "Newest first" },
-      { value: "oldest", label: "Oldest first" },
-    ],
+    sorts: CONTENT_SORTS,
   },
 } as const satisfies Record<string, ListFilterSpec>;
-
-export type FilteredList = keyof typeof LIST_FILTERS;

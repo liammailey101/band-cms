@@ -1,6 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { LIST_FILTERS } from "../admin/lists/list-specs";
-import { sortOf, type ListFilter } from "../admin/lists/list-filter";
+import type { ListFilter } from "../admin/lists/list-filter";
 import { contentOrder, contentStatusWhere, searchWhere } from "./content-list";
 import { checkFields, need } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
@@ -44,7 +43,7 @@ const engine = draftEngine<SongRow, SongDraft>({
   liveDraft,
 });
 
-/** The Artist's Songs for the admin list, by title unless sorted otherwise, as the filter bar asks. */
+/** The Artist's Songs for the admin list, newest first unless sorted otherwise, as the filter bar asks. */
 export async function listSongs(db: Db, actor: Actor, artistId: string, options: { page?: PageRequest; filter?: ListFilter } = {}) {
   await requireOnArtist(db, actor, artistId, "edit-content");
   const { page, filter = {} } = options;
@@ -57,7 +56,7 @@ export async function listSongs(db: Db, actor: Actor, artistId: string, options:
     contentStatusWhere(songs, "song", filter.status),
     filter.lyrics === "with" ? hasLyrics : filter.lyrics === "without" ? sql`not ${hasLyrics}` : undefined,
   );
-  const order = contentOrder(sortOf(LIST_FILTERS.songs, filter), { date: sql`${songs.createdAt}`, title: shownTitle, id: songs.id });
+  const order = contentOrder(filter.sort, { date: sql`${songs.createdAt}`, title: shownTitle, id: songs.id });
   return fetchPage(page, () => countRows(db, songs, where), async (limit, offset) => {
     const rows = await limited(
       db

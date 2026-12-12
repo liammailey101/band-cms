@@ -86,6 +86,7 @@ describe("News posts", () => {
     const later = await createNewsPost(db, editor, artist.id, { title: "Album out" });
     await saveNewsDraft(db, editor, artist.id, later.id, form({ title: "Album out", tags: "Releases" }));
     await publishNewsPost(db, editor, artist.id, later.id, { now, goLiveAt: new Date("2027-01-01T09:00:00Z") });
+    await saveNewsDraft(db, editor, artist.id, later.id, form({ title: "Album out", tags: "Releases", summary: "Changed before it goes live." }));
     const waiting = await createNewsPost(db, editor, artist.id, { title: "Fan club news" });
     await submitForApproval(db, editor, artist.id, "news", waiting.id);
     const titles = async (filter: Record<string, string>) => (await listNewsPosts(db, editor, artist.id, { filter, now })).items.map((p) => p.title);
@@ -94,6 +95,8 @@ describe("News posts", () => {
     expect(await titles({ tag: "releases" })).toEqual(["Album out"]);
     expect(await titles({ status: "scheduled" })).toEqual(["Album out"]);
     expect(await titles({ status: "live" })).toEqual(["Tour announced"]);
+    // A scheduled post with changes is still Scheduled, not Unpublished changes.
+    expect(await titles({ status: "changed" })).toEqual([]);
     expect(await titles({ status: "draft" })).toEqual(["Fan club news"]);
     expect(await titles({ status: "waiting" })).toEqual(["Fan club news"]);
     expect(await titles({ sort: "title" })).toEqual(["Album out", "Fan club news", "Tour announced"]);

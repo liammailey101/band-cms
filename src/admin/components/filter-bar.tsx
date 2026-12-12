@@ -41,7 +41,7 @@ export function FilterBar({ workspace, path, id, spec, filter, total, noun }: Pr
 
   return (
     <div className="mb-6 grid gap-3">
-      <FilterBarForm action={action} label={`Filter ${noun[1]}`} usualSort={spec.sorts[0].value} className="flex flex-wrap items-end gap-3">
+      <FilterBarForm action={action} label={`Filter ${noun[1]}`} usualSort={spec.sorts[0].value} shown={new URLSearchParams(filter).toString()} className="flex flex-wrap items-end gap-3">
         {spec.search ? (
           <div className="grid gap-2">
             <Label htmlFor={`${id}-q`}>{spec.search.label}</Label>
@@ -110,10 +110,9 @@ export function FilterBar({ workspace, path, id, spec, filter, total, noun }: Pr
             <ul aria-label="Filters in use" className="flex flex-wrap gap-2">
               {chips.map((chip) => (
                 <li key={chip.label}>
-                  <Link href={hrefOf(chip.without)} className={chipClass}>
+                  <Link href={hrefOf(chip.without)} aria-label={`${chip.label}, remove this filter`} className={chipClass}>
                     {chip.label}
                     <X aria-hidden="true" className="size-3.5" />
-                    <span className="sr-only">, remove this filter</span>
                   </Link>
                 </li>
               ))}

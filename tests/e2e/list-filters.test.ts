@@ -88,17 +88,30 @@ describe("the admin list filter bar", () => {
 
     await page.getByLabel("Search venues and cities").fill("");
     await page.waitForURL((url) => !url.search, { timeout: 5000 });
-    await page.getByLabel("Status").selectOption("draft");
+    await page.getByLabel("Status", { exact: true }).selectOption("draft");
     await page.waitForURL(/\?status=draft$/, { timeout: 5000 });
     await page.getByLabel("Sort").selectOption("oldest");
     await page.waitForURL(/\?status=draft&sort=oldest$/, { timeout: 5000 });
     await expect.poll(async () => (await page.locator("tbody tr").allTextContents()).length).toBe(2);
 
-    await page.getByRole("link", { name: /^Status: Draft.*remove this filter$/ }).click();
+    await page.getByRole("link", { name: "Status: Draft, remove this filter" }).click();
     await page.waitForURL(/\?sort=oldest$/, { timeout: 5000 });
+    // The chip went with focus on it, so focus moves to the bar's first field; the Status menu follows.
+    await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("gigs-q");
+    await expect.poll(() => page.getByLabel("Status", { exact: true }).inputValue()).toBe("");
     await page.goBack();
     await page.waitForURL(/\?status=draft&sort=oldest$/, { timeout: 5000 });
-    expect(await page.getByLabel("Status").inputValue()).toBe("draft");
+    await expect.poll(() => page.getByLabel("Status", { exact: true }).inputValue()).toBe("draft");
+
+    // Clear all takes every filter away, and the fields follow; Back returns to the menu choice before it.
+    await page.getByRole("link", { name: "Clear all" }).click();
+    await page.waitForURL(/\?sort=oldest$/, { timeout: 5000 });
+    await expect.poll(() => page.getByLabel("Status", { exact: true }).inputValue()).toBe("");
+    expect(await page.getByLabel("Sort").inputValue()).toBe("oldest");
+    await page.goBack();
+    await page.goBack();
+    await page.waitForURL(/\?status=draft$/, { timeout: 5000 });
+    await expect.poll(() => page.getByLabel("Sort").inputValue()).toBe("newest");
     await page.close();
   });
 

@@ -23,7 +23,7 @@ export function contentStatusWhere(table: ContentColumns, contentType: ContentTy
     case "draft":
       return isNull(table.publishedAt);
     case "changed":
-      return and(isNotNull(table.publishedAt), isNotNull(table.draft));
+      return and(isLive, isNotNull(table.draft));
     case "scheduled":
       return now ? sql`${table.publishedAt} > ${now}` : undefined;
     case "waiting":
@@ -49,8 +49,8 @@ export function equalsWhere(value: string | undefined, column: SQL): SQL | undef
   return value ? sql`${column} = ${value}` : undefined;
 }
 
-/** The order for a Content list's sort: newest or oldest by `date`, or A to Z by `title`; the id keeps pages steady. */
-export function contentOrder(sort: string, by: { date: SQL; title: SQL; id: PgColumn }): SQL[] {
+/** The order for a Content list's sort: newest (the usual) or oldest by `date`, or A to Z by `title`; the id keeps pages steady. */
+export function contentOrder(sort: string | undefined, by: { date: SQL; title: SQL; id: PgColumn }): SQL[] {
   switch (sort) {
     case "oldest":
       return [asc(by.date), asc(by.id)];

@@ -133,7 +133,7 @@ describe("Songs", () => {
     expect(await currentSlugOf(db, artist.id, "song", "teenage-kicks")).toBe("kicks");
   });
 
-  it("list by title, writer, lyrics and status, A to Z or newest first", async () => {
+  it("list by title, writer, lyrics and status, newest first or A to Z", async () => {
     const { editor, artist } = await givenTeam();
     const kicks = await createSong(db, editor, artist.id, form({ title: "Teenage Kicks", writers: "John O'Neill", lyrics: "Are teenage dreams so hard to beat" }));
     await createSong(db, editor, artist.id, form({ title: "Jimmy Jimmy", writers: "Damian O'Neill", lyrics: "" }));
@@ -141,10 +141,11 @@ describe("Songs", () => {
     const titles = async (filter: Record<string, string>) => (await listSongs(db, editor, artist.id, { filter })).items.map((s) => s.title);
 
     expect(await titles({})).toEqual(["Jimmy Jimmy", "Teenage Kicks"]);
+    expect(await titles({ sort: "oldest" })).toEqual(["Teenage Kicks", "Jimmy Jimmy"]);
     expect(await titles({ q: "damian" })).toEqual(["Jimmy Jimmy"]);
     expect(await titles({ lyrics: "with" })).toEqual(["Teenage Kicks"]);
     expect(await titles({ lyrics: "without" })).toEqual(["Jimmy Jimmy"]);
     expect(await titles({ status: "live" })).toEqual(["Teenage Kicks"]);
-    expect(await titles({ sort: "newest" })).toEqual(["Jimmy Jimmy", "Teenage Kicks"]);
+    expect(await titles({ sort: "title" })).toEqual(["Jimmy Jimmy", "Teenage Kicks"]);
   });
 });

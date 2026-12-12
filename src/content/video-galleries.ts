@@ -1,6 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { LIST_FILTERS } from "../admin/lists/list-specs";
-import { sortOf, type ListFilter } from "../admin/lists/list-filter";
+import type { ListFilter } from "../admin/lists/list-filter";
 import { contentOrder, contentStatusWhere, searchWhere, yearWhere } from "./content-list";
 import { GALLERY_MESSAGES } from "@/admin/forms/messages";
 import { checkFieldsAsync, need } from "@/admin/forms/problems";
@@ -81,7 +80,7 @@ export async function listVideoGalleries(db: Db, actor: Actor, artistId: string,
     contentStatusWhere(videoGalleries, "video-gallery", filter.status),
     yearWhere(filter.year, shownDate),
   );
-  const order = contentOrder(sortOf(LIST_FILTERS["video-galleries"], filter), { date: shownDate, title: shownTitle, id: videoGalleries.id });
+  const order = contentOrder(filter.sort, { date: shownDate, title: shownTitle, id: videoGalleries.id });
   return fetchPage(page, () => countRows(db, videoGalleries, where), async (limit, offset) => {
     const rows = await limited(
       db
