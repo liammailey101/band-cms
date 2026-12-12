@@ -12,6 +12,8 @@ import { searchWhere } from "../db/like";
 import { log } from "../observability/log";
 import { storeImageVariants } from "./image-variants";
 import { inspectUpload } from "./inspect";
+import { setMediaTags, type TagInput } from "./media-tags";
+import { normaliseTag } from "./tag-names";
 import { mediaKeys, mediaStorage, type MediaStorage } from "./storage";
 
 /**
@@ -22,6 +24,8 @@ import { mediaKeys, mediaStorage, type MediaStorage } from "./storage";
  */
 
 type Options = { storage?: MediaStorage };
+/** Upload and edit options: tags to give the item. Photos and videos need one when tags are given; programs that add media (such as the Undertones build) may leave them out. */
+type TagOptions = { tags?: TagInput };
 export type MediaItem = typeof media.$inferSelect;
 
 /** Upload limits in bytes: images are resized, so a large one is wasted; videos may be long. */
@@ -33,7 +37,7 @@ export const MEDIA_SIZE_LIMITS: Record<MediaKind, number> = {
 };
 
 /** Add a file to the Artist's media library. Its bytes decide what it is; its name only becomes its title. */
-export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, file: File, options: Options = {}): Promise<MediaItem> {
+export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, file: File, options: Options & TagOptions = {}): Promise<MediaItem> {
   // Storage keys are lower case; a UUID in a URL may not be.
   const artistId = artistIdInput.toLowerCase();
   await requireOnArtist(db, actor, artistId, "use-media");
@@ -53,22 +57,26 @@ export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, f
     if (inspected.kind === "image") {
       variants = await storeImageVariants(storage, artistId, id, bytes, inspected.width!, () => new WorkspaceError("media-unsupported", "file"));
     }
-    const [item] = await db
-      .insert(media)
-      .values({
-        id,
-        artistId,
-        kind: inspected.kind,
-        title: titleFromFilename(filename),
-        filename,
-        contentType: inspected.contentType,
-        size: bytes.length,
-        width: inspected.width ?? null,
-        height: inspected.height ?? null,
-        variants,
-        uploadedBy: actor.id,
-      })
-      .returning();
+    const item = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(media)
+        .values({
+          id,
+          artistId,
+          kind: inspected.kind,
+          title: titleFromFilename(filename),
+          filename,
+          contentType: inspected.contentType,
+          size: bytes.length,
+          width: inspected.width ?? null,
+          height: inspected.height ?? null,
+          variants,
+          uploadedBy: actor.id,
+        })
+        .returning();
+      if (options.tags) await setMediaTags(tx, artistId, row, options.tags);
+      return row;
+    });
     log.info("media.uploaded", { artistId, mediaId: id, kind: inspected.kind, size: bytes.length, variants: variants.length });
     return item;
   } catch (error) {
@@ -82,7 +90,7 @@ export const PICKER_PAGE = { page: 1, size: 500 };
 
 const isMediaKind = (value: string | undefined): value is MediaKind => (mediaKind.enumValues as readonly (string | undefined)[]).includes(value);
 
-/** The Artist's media, newest first unless sorted otherwise; `q` matches titles and file names, `type` narrows to one kind of media. */
+/** The Artist's media, newest first unless sorted otherwise; `q` matches titles and file names, `type` narrows to one kind of media, `tag` to one tag, and `tagged: "none"` to untagged items. */
 export async function listMedia(db: Db, actor: Actor, artistId: string, options: { filter?: ListFilter; page?: PageRequest } = {}) {
   await requireOnArtist(db, actor, artistId, "use-media");
   const { filter = {}, page } = options;
@@ -90,6 +98,8 @@ export async function listMedia(db: Db, actor: Actor, artistId: string, options:
     eq(media.artistId, artistId),
     isMediaKind(filter.type) ? eq(media.kind, filter.type) : undefined,
     searchWhere(filter.q?.trim(), media.title, media.filename),
+    filter.tag ? sql`exists (select 1 from media_item_tags it join media_tags t on t.id = it.tag_id where it.media_id = ${media.id} and t.name = ${normaliseTag(filter.tag)})` : undefined,
+    filter.tagged === "none" ? sql`not exists (select 1 from media_item_tags it where it.media_id = ${media.id})` : undefined,
   );
   const order =
     filter.sort === "oldest" ? [asc(media.createdAt), asc(media.id)] : filter.sort === "title" ? [asc(sql`lower(${media.title})`), asc(media.id)] : [desc(media.createdAt), desc(media.id)];
@@ -102,13 +112,13 @@ export async function findMedia(db: Db, actor: Actor, artistId: string, mediaId:
   return mediaOf(db, artistId, mediaId);
 }
 
-/** Rename a media item and, for images, say what it shows (or that it is decorative) and set its caption and credit (kept as they are when left out). */
+/** Rename a media item and, for images, say what it shows (or that it is decorative) and set its caption and credit, and its tags (each kept as they are when left out). */
 export async function updateMedia(
   db: Db,
   actor: Actor,
   artistId: string,
   mediaId: string,
-  input: { title: string; altText: string; decorative: boolean; caption?: string; credit?: string },
+  input: { title: string; altText: string; decorative: boolean; caption?: string; credit?: string; tags?: TagInput },
 ) {
   const item = await findMedia(db, actor, artistId, mediaId);
   await requireMayChangeMedia(db, actor, item);
@@ -127,16 +137,19 @@ export async function updateMedia(
     const [usage, content] = await Promise.all([pagesUsing(db, item), contentUsing(db, item)]);
     if (usage.length > 0 || content.length > 0) throw new WorkspaceError("alt-text-in-use", "altText");
   }
-  await db
-    .update(media)
-    .set({
-      title,
-      altText: image && altText && !input.decorative ? altText : null,
-      decorative: image && input.decorative,
-      ...(caption === undefined ? {} : { caption: image ? caption : "" }),
-      ...(credit === undefined ? {} : { credit: image ? credit : "" }),
-    })
-    .where(eq(media.id, item.id));
+  await db.transaction(async (tx) => {
+    await tx
+      .update(media)
+      .set({
+        title,
+        altText: image && altText && !input.decorative ? altText : null,
+        decorative: image && input.decorative,
+        ...(caption === undefined ? {} : { caption: image ? caption : "" }),
+        ...(credit === undefined ? {} : { credit: image ? credit : "" }),
+      })
+      .where(eq(media.id, item.id));
+    if (input.tags) await setMediaTags(tx, item.artistId, item, input.tags);
+  });
   log.info("media.updated", { artistId, mediaId: item.id });
 }
 

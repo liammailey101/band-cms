@@ -30,10 +30,11 @@ describe("Artist profile, Line-up and EPK", () => {
     const bytes = await sharp({ create: { width: 60, height: 40, channels: 3, background: "#336633" } }).png().toBuffer();
     const upload = new FormData();
     upload.append("file", new File([new Uint8Array(bytes)], `press-${run}.png`, { type: "image/png" }));
+    upload.append("tags", "press");
     await send(adminHost, `${artistPath}/media/upload`, { method: "POST", multipart: upload, cookie });
     const library = await send(adminHost, `${artistPath}/media?q=press-${run}`, { cookie });
     const itemPath = /href="(\/midnight-mango\/artists\/[0-9a-f-]{36}\/media\/[0-9a-f-]{36})"/.exec(library.body)![1];
-    await post(`${itemPath}/save`, { title: "press", altText: "The band in a field" });
+    await post(`${itemPath}/save`, { title: "press", altText: "The band in a field", tags: "press" });
     const photo = itemPath.split("/").pop()!;
 
     const saved = await post(`${artistPath}/profile/save`, {

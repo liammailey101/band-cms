@@ -355,6 +355,34 @@ export const media = pgTable(
   (t) => [index("media_artist_created").on(t.artistId, t.createdAt)],
 );
 
+/** A word an Artist's media is found by ("live", "1979 tour"): one Artist's own, stored lower case. */
+export const mediaTags = pgTable(
+  "media_tags",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("media_tags_artist_name_unique").on(t.artistId, t.name)],
+);
+
+/** Which tags each media item has. */
+export const mediaItemTags = pgTable(
+  "media_item_tags",
+  {
+    mediaId: uuid("media_id")
+      .notNull()
+      .references(() => media.id, { onDelete: "cascade" }),
+    tagId: uuid("tag_id")
+      .notNull()
+      .references(() => mediaTags.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.mediaId, t.tagId] }), index("media_item_tags_tag").on(t.tagId)],
+);
+
 /** A News post as an Editor is changing it; the shape of `news_posts.draft`. */
 export type NewsPostDraft = {
   slug: string;

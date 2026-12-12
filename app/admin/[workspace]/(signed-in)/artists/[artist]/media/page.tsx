@@ -4,6 +4,8 @@ import { MEDIA_BULK_ACTIONS } from "@/admin/bulk-actions";
 import { BulkArea, RowTick } from "@/admin/components/bulk-panels";
 import { SelectAllRows } from "@/admin/components/bulk-select";
 import { FormError } from "@/admin/components/form-error";
+import { TagField } from "@/admin/components/tag-field";
+import { similarTagOf } from "@/admin/media-tag-form";
 import { Notice } from "@/admin/components/notice";
 import { FilterBar } from "@/admin/components/filter-bar";
 import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
@@ -12,6 +14,7 @@ import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { pageRequestFor } from "@/admin/list-page-sizes";
+import { accessToArtist, roleAllows } from "@/admin/permissions";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Badge } from "@/admin/ui/badge";
 import { Button } from "@/admin/ui/button";
@@ -20,6 +23,7 @@ import { Label } from "@/admin/ui/label";
 import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
 import { artistForMedia, formatSize, listMedia, needsAltText, mediaThumbnail } from "@/media/media";
+import { listTags, tagsOfMedia } from "@/media/media-tags";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
@@ -39,7 +43,9 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
   const artist = await artistForMedia(db, staff, artistId).catch(notFoundOnRefusal);
   const filter = readListFilter(LIST_FILTERS.media, query);
   const items = await listMedia(db, staff, artistId, { filter, page: await pageRequestFor(db, staff.id, "media", query) });
+  const [known, tagged] = await Promise.all([listTags(db, staff, artistId), tagsOfMedia(db, items.items.map((item) => item.id))]);
   const base = adminPath(slug, `/artists/${artistId}/media`);
+  const canManageTags = roleAllows(await accessToArtist(db, staff, artistId), "manage-tags");
   const uploaded = Number(query.uploaded) || 0;
   const error = workspaceErrorMessage(query.error);
   const fileError = error && query.field === "file" ? error : null;
@@ -50,6 +56,15 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
     <>
       <PageHeader title={`${artist.name}: Media library`} back={{ href: adminPath(slug), label: "Artists" }}>
         Images, video, audio and files for any of {artist.name}&apos;s Sites.
+        {canManageTags ? (
+          <>
+            {" "}
+            <Link href={`${base}/tags`} className="underline underline-offset-4">
+              Rename, merge or delete tags
+            </Link>
+            .
+          </>
+        ) : null}
       </PageHeader>
 
       {uploaded ? <Notice className="mb-6">{addedCount(uploaded)}</Notice> : null}
@@ -57,7 +72,7 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
 
       <SectionCard title="Add media" className="mb-8">
         <form method="post" action={`${base}/upload`} encType="multipart/form-data" className="grid gap-4">
-          <FormError message={fileError ? null : error} />
+          <FormError message={fileError || query.field === "tags" ? null : error} />
           {addedBeforeError ? <Notice>{`${addedCount(addedBeforeError)} The next one was refused:`}</Notice> : null}
           <div className="grid gap-2">
             <Label htmlFor="media-file">Files</Label>
@@ -82,6 +97,15 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
               </p>
             ) : null}
           </div>
+          <TagField
+            id="media-tags"
+            label="Tags for these files"
+            hint="Words to find them by, such as live, 1979 or press. Photos and videos need at least one. You can change each file's tags after."
+            initial={[]}
+            known={known}
+            error={error && query.field === "tags" ? error : null}
+            similar={similarTagOf(query)}
+          />
           <Button type="submit" className="justify-self-start">
             Upload
           </Button>
@@ -127,6 +151,16 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
                   <span>{formatSize(item.size)}</span>
                   {needsAltText(item) ? <Badge variant="destructive">Needs alt text</Badge> : null}
                 </div>
+                {tagged.get(item.id)?.length ? (
+                  <p className="text-sm text-muted-foreground">
+                    <span className="sr-only">Tags: </span>
+                    {tagged.get(item.id)!.join(", ")}
+                  </p>
+                ) : item.kind === "image" || item.kind === "video" ? (
+                  <Badge variant="outline" className="justify-self-start">
+                    Untagged
+                  </Badge>
+                ) : null}
               </li>
             ))}
           </ul>

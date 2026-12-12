@@ -184,12 +184,13 @@ beforeAll(async () => {
   const photo = await sharp({ create: { width: 400, height: 300, channels: 3, background: "#225588" } }).png().toBuffer();
   const upload = new FormData();
   upload.append("file", new File([new Uint8Array(photo)], "a11y-check.png", { type: "image/png" }));
+  upload.append("tags", "a11y");
   await send(adminHost, `/midnight-mango/artists/${undertonesId}/media/upload`, { method: "POST", multipart: upload, cookie: ownerCookie });
   const library = await send(adminHost, `/midnight-mango/artists/${undertonesId}/media?q=a11y-check`, { cookie: ownerCookie });
   mediaItemPath = /href="\/midnight-mango(\/artists\/[0-9a-f-]{36}\/media\/[0-9a-f-]{36})"/.exec(library.body)![1];
   // A Photo gallery of that image (described first, so it can be published), for the gallery screens and Components.
   const mediaId = mediaItemPath.split("/").pop()!;
-  await send(adminHost, `/midnight-mango${mediaItemPath}/save`, { form: { title: "a11y-check", altText: "A blue rectangle" }, cookie: ownerCookie });
+  await send(adminHost, `/midnight-mango${mediaItemPath}/save`, { form: { title: "a11y-check", altText: "A blue rectangle", tags: "a11y" }, cookie: ownerCookie });
   const galleryCreated = await send(adminHost, `/midnight-mango/artists/${undertonesId}/photo-galleries/create`, { form: { title: "A11y gallery", date: "1979-12-10" }, cookie: ownerCookie });
   galleryPath = (galleryCreated.headers.location as string).split("?")[0].replace("/midnight-mango", "");
   await send(adminHost, `/midnight-mango${galleryPath}/publish`, {
@@ -200,6 +201,7 @@ beforeAll(async () => {
   const uploadFile = async (name: string, bytes: Uint8Array<ArrayBuffer>, type: string) => {
     const form = new FormData();
     form.append("file", new File([bytes], name, { type }));
+    form.append("tags", "a11y");
     await send(adminHost, `/midnight-mango/artists/${undertonesId}/media/upload`, { method: "POST", multipart: form, cookie: ownerCookie });
     const found = await send(adminHost, `/midnight-mango/artists/${undertonesId}/media?q=${name}`, { cookie: ownerCookie });
     return /href="\/midnight-mango\/artists\/[0-9a-f-]{36}\/media\/([0-9a-f-]{36})"/.exec(found.body)![1];
@@ -501,6 +503,10 @@ describe("accessibility (WCAG 2.2 AA)", () => {
       "Gigs, after a bulk action with refusals",
       () => `/midnight-mango/artists/${undertonesId}/gigs?bulk=publish&done=1&refusedCount=1&refused=${encodeURIComponent('[["A11y Hall","nothing-to-publish"]]')}&bulkError=bulk-too-many`,
     ],
+    ["Media tags", () => `/midnight-mango/artists/${undertonesId}/media/tags`],
+    ["Media tags, with a refusal", () => `/midnight-mango/artists/${undertonesId}/media/tags?error=tag-exists&field=name&tag=x`],
+    ["Media, a close tag refused", () => `/midnight-mango/artists/${undertonesId}/media?error=tag-similar&field=tags&detail=${encodeURIComponent("a11y check|a11y")}`],
+    ["Media, untagged only", () => `/midnight-mango/artists/${undertonesId}/media?tagged=none`],
     ["Media, asking before deleting unused", () => `/midnight-mango/artists/${undertonesId}/media?confirm=delete-unused&ids=${mediaItemPath.split("/").pop()}`],
     ["Fans, with tick boxes", () => `/midnight-mango/artists/${undertonesId}/fans`],
     ["News, filtered", () => `/midnight-mango/artists/${undertonesId}/news?q=a11y&status=scheduled&tag=tour`],

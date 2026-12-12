@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
 import { MediaUsageList } from "@/admin/components/media-usage-list";
+import { TagField } from "@/admin/components/tag-field";
+import { similarTagOf } from "@/admin/media-tag-form";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
@@ -13,15 +15,16 @@ import { Textarea } from "@/admin/ui/textarea";
 import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
 import { artistForMedia, formatSize, mediaWithUsage, needsAltText } from "@/media/media";
+import { listTags, tagsOfMedia } from "@/media/media-tags";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string; media: string }>;
-  searchParams: Promise<{ error?: string; field?: string; saved?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; detail?: string; saved?: string }>;
 };
 
 export const metadata: Metadata = { title: "Media" };
 
-/** One media item: see it, rename it, give an image alt text, or delete it after seeing where it is used. */
+/** One media item: see it, rename and tag it, give an image alt text, or delete it after seeing where it is used. */
 export default async function MediaItemScreen({ params, searchParams }: Props) {
   const { workspace: slug, artist: artistId, media: mediaId } = await params;
   const query = await searchParams;
@@ -29,6 +32,7 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
   const db = getDb();
   const artist = await artistForMedia(db, staff, artistId).catch(notFoundOnRefusal);
   const { item, usage, content } = await mediaWithUsage(db, staff, artistId, mediaId).catch(notFoundOnRefusal);
+  const [known, tagged] = await Promise.all([listTags(db, staff, artistId), tagsOfMedia(db, [item.id])]);
   const library = adminPath(slug, `/artists/${artistId}/media`);
   const files = `${library}/${item.id}/file`;
   const error = workspaceErrorMessage(query.error);
@@ -66,6 +70,15 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
         <SectionCard title="Details">
           <form method="post" action={`${library}/${item.id}/save`} className="grid gap-4">
             <Field id="media-title" label="Title" name="title" required maxLength={200} defaultValue={item.title} error={errorOn("title")} />
+            <TagField
+              id="media-tags"
+              label={item.kind === "image" || item.kind === "video" ? "Tags" : "Tags (optional)"}
+              hint="Words to find it by, such as live, 1979 or press. Photos and videos need at least one."
+              initial={tagged.get(item.id) ?? []}
+              known={known}
+              error={errorOn("tags")}
+              similar={similarTagOf(query)}
+            />
             {item.kind === "image" ? (
               <>
                 <div className="grid gap-2">
