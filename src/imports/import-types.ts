@@ -74,7 +74,7 @@ const gig: Definition<Parameters<typeof createGig>[3]> = {
     { key: "city", label: "City", aliases: ["town"] },
     { key: "country", label: "Country" },
     { key: "ticketUrl", label: "Ticket link", aliases: ["tickets", "ticket url", "ticket link", "buy tickets"] },
-    { key: "status", label: "Status", hint: `${Object.values(GIG_STATUS_LABELS).join(", ")}. On sale when left empty.`, aliases: ["ticket status"] },
+    { key: "status", label: "Status", hint: `${Object.values(GIG_STATUS_LABELS).join(", ")}. When left empty: On sale with a ticket link, otherwise Tickets soon.`, aliases: ["ticket status"] },
     { key: "supportActs", label: "Support acts", hint: "Separated by semicolons or line breaks.", aliases: ["support", "with", "special guests"] },
     { key: "setList", label: "Set list", hint: "Songs separated by semicolons or line breaks.", aliases: ["setlist", "songs"] },
     { key: "galleryUrl", label: "Photo gallery link", aliases: ["gallery", "photos"] },
@@ -86,9 +86,11 @@ const gig: Definition<Parameters<typeof createGig>[3]> = {
     time: importTime(v.time),
     venue: v.venue,
     city: v.city,
-    country: v.country,
+    // The UK when not given, as on the Gig form.
+    country: v.country.trim() || "UK",
     ticketUrl: v.ticketUrl,
-    status: choice(GIG_STATUS_LABELS, v.status, "on-sale"),
+    // On sale needs a ticket link to be published (#121).
+    status: choice(GIG_STATUS_LABELS, v.status, v.ticketUrl.trim() ? "on-sale" : "tickets-soon"),
     supportActs: listOf(v.supportActs).join("\n"),
     setList: listOf(v.setList).join("\n"),
     galleryUrl: v.galleryUrl,

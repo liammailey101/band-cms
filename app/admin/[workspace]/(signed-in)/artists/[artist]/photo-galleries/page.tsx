@@ -1,3 +1,4 @@
+import { NeedsAttentionBadge } from "@/admin/components/needs-attention";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
@@ -17,7 +18,7 @@ import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { formatSiteDay } from "@/content/dates";
-import { galleriesArtist, listPhotoGalleries } from "@/content/photo-galleries";
+import { galleriesArtist, listPhotoGalleries, photoGalleriesNeedingAttention } from "@/content/photo-galleries";
 import { getDb } from "@/db/client";
 
 type Props = {
@@ -36,6 +37,7 @@ export default async function PhotoGalleriesScreen({ params, searchParams }: Pro
   const artist = await galleriesArtist(db, staff, artistId).catch(notFoundOnRefusal);
   const filter = readListFilter(LIST_FILTERS["photo-galleries"], query);
   const found = await listPhotoGalleries(db, staff, artist.id, { filter, page: await pageRequestFor(db, staff.id, "photo-galleries", query) });
+  const attention = await photoGalleriesNeedingAttention.among(db, artist.id, found.items.map((item) => item.id));
   const base = adminPath(slug, `/artists/${artist.id}/photo-galleries`);
 
   return (
@@ -83,6 +85,7 @@ export default async function PhotoGalleriesScreen({ params, searchParams }: Pro
                   <TableCell>{gallery.photoCount}</TableCell>
                   <TableCell>
                     <ContentStatusBadge status={gallery.editStatus} />
+                    {attention.has(gallery.id) ? <NeedsAttentionBadge /> : null}
                   </TableCell>
                 </TableRow>
               ))}

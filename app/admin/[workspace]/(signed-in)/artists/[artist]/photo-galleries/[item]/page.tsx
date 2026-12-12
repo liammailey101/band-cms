@@ -1,3 +1,4 @@
+import { NeedsAttentionNotice } from "@/admin/components/needs-attention";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ApprovalNotice, itemNotice } from "@/admin/components/approval-controls";
@@ -19,7 +20,7 @@ import { Button } from "@/admin/ui/button";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { formatSiteDay } from "@/content/dates";
-import { editablePhotoGallery, galleriesArtist } from "@/content/photo-galleries";
+import { editablePhotoGallery, galleriesArtist, photoGalleriesNeedingAttention } from "@/content/photo-galleries";
 import { getDb } from "@/db/client";
 
 type Props = {
@@ -39,6 +40,7 @@ export default async function PhotoGalleryScreen({ params, searchParams }: Props
   const db = getDb();
   const artist = await galleriesArtist(db, staff, artistId).catch(notFoundOnRefusal);
   const gallery = await editablePhotoGallery(db, staff, artist.id, galleryId).catch(notFoundOnRefusal);
+  const attention = (await photoGalleriesNeedingAttention.among(db, artist.id, [gallery.id])).get(gallery.id);
   const approval = await approvalOf(db, "photo-gallery", gallery.id);
   const [editor, media] = await Promise.all([
     galleryEditorData(db, staff, slug, artist.id, gallery.draft.photos),
@@ -60,6 +62,7 @@ export default async function PhotoGalleryScreen({ params, searchParams }: Props
       </PageHeader>
       {notice ? <Notice className="mb-6">{notice}</Notice> : null}
       <ApprovalNotice approval={approval} className="mb-6" />
+      <NeedsAttentionNotice problems={attention} className="mb-6" />
 
       <FormChecks idPrefix="gallery" problems={problems}>
         <form method="post" action={`${base}/save`} noValidate className="grid max-w-4xl gap-6">

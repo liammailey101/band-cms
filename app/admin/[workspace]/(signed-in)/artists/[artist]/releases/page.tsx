@@ -1,3 +1,4 @@
+import { NeedsAttentionBadge } from "@/admin/components/needs-attention";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
@@ -17,7 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { formatSiteDay } from "@/content/dates";
 import { RELEASE_TYPE_LABELS } from "@/content/release-names";
-import { listReleases, releasesArtist } from "@/content/releases";
+import { listReleases, releasesArtist, releasesNeedingAttention } from "@/content/releases";
 import { getDb } from "@/db/client";
 
 type Props = {
@@ -36,6 +37,7 @@ export default async function ReleasesScreen({ params, searchParams }: Props) {
   const artist = await releasesArtist(db, staff, artistId).catch(notFoundOnRefusal);
   const filter = readListFilter(LIST_FILTERS["releases"], query);
   const found = await listReleases(db, staff, artist.id, { filter, page: await pageRequestFor(db, staff.id, "releases", query) });
+  const attention = await releasesNeedingAttention.among(db, artist.id, found.items.map((item) => item.id));
   const base = adminPath(slug, `/artists/${artist.id}/releases`);
 
   return (
@@ -80,6 +82,7 @@ export default async function ReleasesScreen({ params, searchParams }: Props) {
                   <TableCell>{RELEASE_TYPE_LABELS[release.type]}</TableCell>
                   <TableCell>
                     <ContentStatusBadge status={release.editStatus} />
+                    {attention.has(release.id) ? <NeedsAttentionBadge /> : null}
                   </TableCell>
                 </TableRow>
               ))}

@@ -1,0 +1,28 @@
+import type { FormProblem } from "../forms/problems";
+import { workspaceErrorMessage } from "../workspace-error";
+import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
+import { Badge } from "../ui/badge";
+
+/** In a list: a live item that breaks the publish rules (#121). It stays live. */
+export function NeedsAttentionBadge() {
+  return <Badge variant="warning">Needs attention</Badge>;
+}
+
+/** On a live item's screen: what it lacks, as it would be refused if published now. Nothing when it lacks nothing. */
+export function NeedsAttentionNotice({ problems, className }: { problems: FormProblem[] | undefined; className?: string }) {
+  if (!problems || problems.length === 0) return null;
+  const messages = [...new Set(problems.map((problem) => workspaceErrorMessage(problem.code)))];
+  return (
+    <Alert className={className}>
+      <AlertTitle>Needs attention</AlertTitle>
+      <AlertDescription>
+        <p>It stays live, but it needs these before it can be published again:</p>
+        <ul className="list-disc pl-5">
+          {messages.map((message) => (
+            <li key={message}>{message}</li>
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
+  );
+}

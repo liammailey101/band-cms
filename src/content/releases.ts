@@ -1,4 +1,4 @@
-import { requirePublishable, RELEASE_RULES } from "./publish-rules";
+import { requirePublishable, RELEASE_RULES, needsAttention } from "./publish-rules";
 import { and, eq, sql } from "drizzle-orm";
 import type { ListFilter } from "../admin/lists/list-filter";
 import { contentOrder, contentStatusWhere, equalsWhere, yearWhere } from "./content-list";
@@ -85,7 +85,7 @@ export async function listReleases(db: Db, actor: Actor, artistId: string, optio
   const where = and(
     eq(releases.artistId, artistId),
     searchWhere(filter.q, shownTitle),
-    contentStatusWhere(releases, "release", filter.status),
+    contentStatusWhere(releases, "release", filter.status, undefined, filter.status === "attention" ? await attention.ids(db, artistId) : undefined),
     equalsWhere(filter.type, sql`coalesce(${releases.draft}->>'type', ${releases.type}::text)`),
     yearWhere(filter.year, shownDate),
   );
@@ -233,3 +233,9 @@ function liveDraft(row: ReleaseRow): ReleaseDraft {
     personnel: row.personnel,
   };
 }
+
+/** Live releases that break the publish rules: shown as Needs attention (#121). */
+const attention = needsAttention(releases, RELEASE_RULES, liveDraft);
+
+/** The ids, among these, of live items that need attention, with what each lacks. */
+export const releasesNeedingAttention = attention;

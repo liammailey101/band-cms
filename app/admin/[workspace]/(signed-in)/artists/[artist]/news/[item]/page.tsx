@@ -1,3 +1,4 @@
+import { NeedsAttentionNotice } from "@/admin/components/needs-attention";
 import { FIELD_GROUP } from "@/admin/components/field";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -23,7 +24,7 @@ import type { SettingsField } from "@/components/definition";
 import type { RichTextBlock } from "@/components/rich-text";
 import { textFromBlocks } from "@/components/rich-text-format";
 import { formatSiteDateTime, siteDateTimeValue } from "@/content/dates";
-import { editableNewsPost, newsArtist } from "@/content/news";
+import { editableNewsPost, newsArtist, newsNeedingAttention } from "@/content/news";
 import { getDb } from "@/db/client";
 
 type Props = {
@@ -60,6 +61,7 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
   const db = getDb();
   const artist = await newsArtist(db, staff, artistId).catch(notFoundOnRefusal);
   const post = await editableNewsPost(db, staff, artist.id, postId).catch(notFoundOnRefusal);
+  const attention = (await newsNeedingAttention.among(db, artist.id, [post.id])).get(post.id);
   const approval = await approvalOf(db, "news", post.id);
   const { draft } = post;
   const media = await mediaPickerOptions(db, staff, slug, artist.id, draft.coverImage ? [draft.coverImage] : []);
@@ -83,6 +85,7 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
 
       {notice ? <Notice className="mb-6">{notice}</Notice> : null}
       <ApprovalNotice approval={approval} className="mb-6" />
+      <NeedsAttentionNotice problems={attention} className="mb-6" />
       <FormChecks idPrefix="news" problems={problems}>
         <form method="post" action={`${base}/save`} noValidate className="grid max-w-3xl gap-4">
           <SettingsFields

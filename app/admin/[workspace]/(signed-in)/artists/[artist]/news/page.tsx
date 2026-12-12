@@ -1,3 +1,4 @@
+import { NeedsAttentionBadge } from "@/admin/components/needs-attention";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Field } from "@/admin/components/field";
@@ -20,7 +21,7 @@ import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { formatSiteDate } from "@/content/dates";
-import { listNewsPosts, newsArtist } from "@/content/news";
+import { listNewsPosts, newsArtist, newsNeedingAttention } from "@/content/news";
 import { getDb } from "@/db/client";
 
 type Props = {
@@ -41,6 +42,7 @@ export default async function NewsScreen({ params, searchParams }: Props) {
   const artist = await newsArtist(db, staff, artistId).catch(notFoundOnRefusal);
   const filter = readListFilter(LIST_FILTERS["news"], query);
   const posts = await listNewsPosts(db, staff, artist.id, { filter, page: await pageRequestFor(db, staff.id, "news", query) });
+  const attention = await newsNeedingAttention.among(db, artist.id, posts.items.map((item) => item.id));
   const base = adminPath(slug, `/artists/${artist.id}/news`);
   const problems = problemsFromQuery(query);
 
@@ -80,6 +82,7 @@ export default async function NewsScreen({ params, searchParams }: Props) {
                   <TableCell>{post.publishedAt ? formatSiteDate(post.publishedAt) : "Not set"}</TableCell>
                   <TableCell>
                     <ContentStatusBadge status={post.status} />
+                    {attention.has(post.id) ? <NeedsAttentionBadge /> : null}
                   </TableCell>
                 </TableRow>
               ))}

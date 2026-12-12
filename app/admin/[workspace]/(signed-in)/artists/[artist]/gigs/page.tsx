@@ -1,3 +1,4 @@
+import { NeedsAttentionBadge } from "@/admin/components/needs-attention";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
@@ -16,7 +17,7 @@ import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { formatSiteDay } from "@/content/dates";
-import { GIG_STATUS_LABELS, gigsArtist, listGigs } from "@/content/gigs";
+import { GIG_STATUS_LABELS, gigsArtist, listGigs, gigsNeedingAttention } from "@/content/gigs";
 import { getDb } from "@/db/client";
 
 type Props = {
@@ -35,6 +36,7 @@ export default async function GigsScreen({ params, searchParams }: Props) {
   const artist = await gigsArtist(db, staff, artistId).catch(notFoundOnRefusal);
   const filter = readListFilter(LIST_FILTERS.gigs, query);
   const found = await listGigs(db, staff, artist.id, { filter, page: await pageRequestFor(db, staff.id, "gigs", query) });
+  const attention = await gigsNeedingAttention.among(db, artist.id, found.items.map((item) => item.id));
   const path = `/artists/${artist.id}/gigs`;
   const base = adminPath(slug, path);
 
@@ -80,6 +82,7 @@ export default async function GigsScreen({ params, searchParams }: Props) {
                   <TableCell>{GIG_STATUS_LABELS[gig.status]}</TableCell>
                   <TableCell>
                     <ContentStatusBadge status={gig.editStatus} />
+                    {attention.has(gig.id) ? <NeedsAttentionBadge /> : null}
                   </TableCell>
                 </TableRow>
               ))}

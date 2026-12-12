@@ -1,4 +1,4 @@
-import { requirePublishable, SONG_RULES } from "./publish-rules";
+import { requirePublishable, SONG_RULES, needsAttention } from "./publish-rules";
 import { and, eq, sql } from "drizzle-orm";
 import type { ListFilter } from "../admin/lists/list-filter";
 import { contentOrder, contentStatusWhere } from "./content-list";
@@ -56,7 +56,7 @@ export async function listSongs(db: Db, actor: Actor, artistId: string, options:
   const where = and(
     eq(songs.artistId, artistId),
     searchWhere(filter.q, shownTitle, shownWriters),
-    contentStatusWhere(songs, "song", filter.status),
+    contentStatusWhere(songs, "song", filter.status, undefined, filter.status === "attention" ? await attention.ids(db, artistId) : undefined),
     filter.lyrics === "with" ? hasLyrics : filter.lyrics === "without" ? sql`not ${hasLyrics}` : undefined,
   );
   const order = contentOrder(filter.sort, { date: sql`${songs.createdAt}`, title: shownTitle, id: songs.id });
@@ -122,3 +122,9 @@ export function songFieldsFromInput(input: SongDraftInput): SongDraft {
 function liveDraft(row: SongRow): SongDraft {
   return { slug: row.slug, title: row.title, writers: row.writers, notes: row.notes, lyrics: row.lyrics };
 }
+
+/** Live songs that break the publish rules: shown as Needs attention (#121). */
+const attention = needsAttention(songs, SONG_RULES, liveDraft);
+
+/** The ids, among these, of live items that need attention, with what each lacks. */
+export const songsNeedingAttention = attention;

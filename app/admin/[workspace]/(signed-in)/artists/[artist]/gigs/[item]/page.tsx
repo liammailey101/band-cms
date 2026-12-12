@@ -1,3 +1,4 @@
+import { NeedsAttentionNotice } from "@/admin/components/needs-attention";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ApprovalNotice, itemNotice } from "@/admin/components/approval-controls";
@@ -17,7 +18,7 @@ import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { formatSiteDay } from "@/content/dates";
 import { pendingBandsintownChanges } from "@/content/bandsintown";
-import { editableGig, gigName, gigsArtist, GIG_STATUS_LABELS } from "@/content/gigs";
+import { editableGig, gigName, gigsArtist, GIG_STATUS_LABELS, gigsNeedingAttention } from "@/content/gigs";
 import { getDb } from "@/db/client";
 
 const BANDSINTOWN_FIELD_LABELS = {
@@ -60,6 +61,7 @@ export default async function GigScreen({ params, searchParams }: Props) {
   const db = getDb();
   const artist = await gigsArtist(db, staff, artistId).catch(notFoundOnRefusal);
   const gig = await editableGig(db, staff, artist.id, gigId).catch(notFoundOnRefusal);
+  const attention = (await gigsNeedingAttention.among(db, artist.id, [gig.id])).get(gig.id);
   const approval = await approvalOf(db, "gig", gig.id);
   const fromBandsintown = await pendingBandsintownChanges(db, artist.id, gig.id);
   const list = adminPath(slug, `/artists/${artist.id}/gigs`);
@@ -77,6 +79,7 @@ export default async function GigScreen({ params, searchParams }: Props) {
       </PageHeader>
       {notice ? <Notice className="mb-6">{notice}</Notice> : null}
       <ApprovalNotice approval={approval} className="mb-6" />
+      <NeedsAttentionNotice problems={attention} className="mb-6" />
       <FormChecks idPrefix="gig" problems={problems}>
 
         {fromBandsintown ? (

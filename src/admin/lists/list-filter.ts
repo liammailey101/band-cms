@@ -27,6 +27,7 @@ export const CONTENT_STATUS_CHOICES = [
   { value: "draft", label: "Draft" },
   { value: "changed", label: "Unpublished changes" },
   { value: "waiting", label: "Waiting for approval" },
+  { value: "attention", label: "Needs attention" },
 ] as const satisfies readonly FilterChoice[];
 
 export type ContentStatusFilter = (typeof CONTENT_STATUS_CHOICES)[number]["value"];

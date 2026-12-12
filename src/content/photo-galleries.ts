@@ -1,4 +1,4 @@
-import { requirePublishable, PHOTO_GALLERY_RULES } from "./publish-rules";
+import { requirePublishable, PHOTO_GALLERY_RULES, needsAttention } from "./publish-rules";
 import { and, eq, sql } from "drizzle-orm";
 import type { ListFilter } from "../admin/lists/list-filter";
 import { contentOrder, contentStatusWhere, yearWhere } from "./content-list";
@@ -65,7 +65,7 @@ export async function listPhotoGalleries(db: Db, actor: Actor, artistId: string,
   const where = and(
     eq(photoGalleries.artistId, artistId),
     searchWhere(filter.q, shownTitle),
-    contentStatusWhere(photoGalleries, "photo-gallery", filter.status),
+    contentStatusWhere(photoGalleries, "photo-gallery", filter.status, undefined, filter.status === "attention" ? await attention.ids(db, artistId) : undefined),
     yearWhere(filter.year, shownDate),
   );
   const order = contentOrder(filter.sort, { date: shownDate, title: shownTitle, id: photoGalleries.id });
@@ -166,3 +166,9 @@ async function galleryPhotosFromInput(db: Pick<Db, "select">, artistId: string, 
 function liveDraft(row: PhotoGalleryRow): PhotoGalleryDraft {
   return { slug: row.slug, title: row.title, date: row.date, description: row.description, cover: row.cover, photos: row.photos };
 }
+
+/** Live photo galleries that break the publish rules: shown as Needs attention (#121). */
+const attention = needsAttention(photoGalleries, PHOTO_GALLERY_RULES, liveDraft);
+
+/** The ids, among these, of live items that need attention, with what each lacks. */
+export const photoGalleriesNeedingAttention = attention;

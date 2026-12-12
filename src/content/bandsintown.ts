@@ -1,3 +1,4 @@
+import { GIG_RULES } from "./publish-rules";
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
@@ -263,11 +264,13 @@ export async function syncArtist(db: Db, artistId: string, options: Options = {}
         const slug = firstFreeSlug(used, defaultGigSlug(fields));
         used.add(slug);
         const draft: GigDraft = { slug, ...fields, setList: [], galleryUrl: null };
+        // Published only when it has what any Gig needs to be (#121); otherwise it waits as a Draft.
+        const live = connection.publishNew && GIG_RULES.check(draft).length === 0;
         await tx.insert(gigs).values({
           artistId,
           ...draft,
-          draft: connection.publishNew ? null : draft,
-          publishedAt: connection.publishNew ? now : null,
+          draft: live ? null : draft,
+          publishedAt: live ? now : null,
           bandsintownId: eventId,
           bandsintownFields: fields,
         });

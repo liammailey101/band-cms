@@ -1,4 +1,4 @@
-import { NEWS_RULES, requirePublishable } from "./publish-rules";
+import { NEWS_RULES, requirePublishable, needsAttention } from "./publish-rules";
 import { and, eq, ne, sql } from "drizzle-orm";
 import type { ListFilter } from "../admin/lists/list-filter";
 import { contentOrder, contentStatusWhere } from "./content-list";
@@ -64,7 +64,7 @@ export async function listNewsPosts(db: Db, actor: Actor, artistId: string, opti
   const where = and(
     eq(newsPosts.artistId, artistId),
     searchWhere(filter.q, shownTitle),
-    contentStatusWhere(newsPosts, "news", filter.status, now),
+    contentStatusWhere(newsPosts, "news", filter.status, now, filter.status === "attention" ? await attention.ids(db, artistId) : undefined),
     filter.tag ? sql`${filter.tag.toLowerCase()} = any(${shownTags})` : undefined,
   );
   const order = contentOrder(filter.sort, { date: sql`coalesce(${newsPosts.publishedAt}, ${newsPosts.createdAt})`, title: shownTitle, id: newsPosts.id });
@@ -351,3 +351,9 @@ function requireTitle(raw: string) {
 
 /** The Artist whose news this is, for those who may write it. */
 export const newsArtist = contentArtist;
+
+/** Live news that break the publish rules: shown as Needs attention (#121). */
+const attention = needsAttention(newsPosts, NEWS_RULES, liveDraft);
+
+/** The ids, among these, of live items that need attention, with what each lacks. */
+export const newsNeedingAttention = attention;
