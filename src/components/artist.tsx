@@ -7,7 +7,7 @@ import { pressQuotesOf, type PressQuote } from "../content/press";
 import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
-import { focusStyle, mediaUrl, resolveMedia, type ResolvedMedia } from "./media";
+import { focusStyle, mediaUrl, resolveMedia, type MediaLookup, type ResolvedMedia } from "./media";
 import { RichTextBlocks, underHeading } from "./rich-text";
 
 /**
@@ -55,7 +55,7 @@ type BioProps = z.infer<typeof bioSchema>;
 type BioData = { profile: ArtistProfile; logo: ResolvedMedia | null } | null;
 
 /** The Artist's bio: short, long or both, with its logo and genre if chosen. */
-export function ArtistBio({ heading, length, showLogo, showGenre, data }: BioProps & { data: BioData }) {
+export function ArtistBio({ heading, length, showLogo, showGenre, data, media }: BioProps & { data: BioData; media?: MediaLookup }) {
   if (!data) return null;
   const { profile, logo } = data;
   const short = length !== "long" && profile.shortBio ? profile.shortBio : "";
@@ -69,7 +69,7 @@ export function ArtistBio({ heading, length, showLogo, showGenre, data }: BioPro
       {short ? <p className="c-artist-bio__short">{short}</p> : null}
       {long.length > 0 ? (
         <div className="c-artist-bio__long">
-          <RichTextBlocks blocks={underHeading(long, !!heading)} />
+          <RichTextBlocks blocks={underHeading(long, !!heading)} media={media} />
         </div>
       ) : null}
     </section>

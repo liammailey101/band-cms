@@ -1,5 +1,6 @@
 import type { RichTextBlock } from "../components/rich-text";
 import { isRichTextHref } from "../components/rich-text-links";
+import { textsOf } from "../components/rich-text-format";
 
 /**
  * Payload's Lexical rich text, as the Undertones site stored it, read into
@@ -81,6 +82,6 @@ export function blocksFromLexical(value: unknown, links: Links = "written"): Ric
 /** Lexical rich text as plain text, paragraphs separated by a blank line and links as their words only, such as for lyrics. */
 export function textFromLexical(value: unknown): string {
   return blocksFromLexical(value, "words only")
-    .map((b) => b.text)
+    .flatMap(textsOf)
     .join("\n\n");
 }

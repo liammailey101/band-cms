@@ -4,6 +4,7 @@ import type { SettingsField } from "@/components/definition";
 import type { ContentType } from "@/db/schema";
 import type { MediaPickerOptions } from "../media-summary";
 import { MediaField } from "./media-field";
+import { RichTextEditor } from "./rich-text-editor";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { NativeSelect, NativeSelectOption } from "../ui/native-select";
@@ -105,13 +106,32 @@ export function SettingsFields({ idPrefix, fields, values, problems, invalid, me
             </div>
           );
         }
+        if (field.kind === "rich-text") {
+          return (
+            <div key={field.name} data-invalid={message ? "" : undefined} className={FIELD_GROUP}>
+              <RichTextEditor
+                id={id}
+                name={field.name}
+                label={field.label}
+                hint={field.hint}
+                error={error}
+                defaultValue={value}
+                describedBy={describedBy}
+                invalid={!!message}
+                autoFocus={common.autoFocus}
+                browse={media?.browse}
+                upload={media?.upload}
+              />
+            </div>
+          );
+        }
         return (
           <div key={field.name} data-invalid={message ? "" : undefined} className={FIELD_GROUP}>
             <Label htmlFor={id}>{field.label}</Label>
             <FieldNotes id={id} hint={field.hint} />
             {error}
-            {field.kind === "textarea" || field.kind === "rich-text" ? (
-              <Textarea rows={field.kind === "rich-text" ? 8 : 4} defaultValue={value} {...common} />
+            {field.kind === "textarea" ? (
+              <Textarea rows={4} defaultValue={value} {...common} />
             ) : field.kind === "content" ? (
               <NativeSelect defaultValue={(content?.[field.contentType] ?? []).some((o) => o.id === value) ? value : ""} {...common}>
                 <NativeSelectOption value="">{field.emptyLabel}</NativeSelectOption>

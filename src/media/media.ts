@@ -4,7 +4,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle
 import type { ListFilter } from "../admin/lists/list-filter";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client";
-import { artists, componentInstances, media, mediaKind, newsPosts, pages, photoGalleries, releases, sites, videoGalleries, artistProfiles, lineupMembers, type ContentType, type MediaKind } from "../db/schema";
+import { artists, componentInstances, media, mediaKind, newsPosts, pages, photoGalleries, releases, sites, songs, videoGalleries, artistProfiles, lineupMembers, type ContentType, type MediaKind } from "../db/schema";
 import { accessToArtist, requireOnArtist, roleAllows, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
@@ -179,11 +179,15 @@ export async function setFocalPoint(db: Db, actor: Actor, artistId: string, medi
 
 /** Whether anything uses a media item, live or in a Draft: the same places `mediaWithUsage` lists. */
 const usedSql = sql`(
-  exists (select 1 from news_posts n where n.artist_id = ${media.artistId} and (n.cover_image = ${media.id} or n.draft->>'coverImage' = ${media.id}::text))
-  or exists (select 1 from releases r where r.artist_id = ${media.artistId} and (r.artwork = ${media.id} or r.draft->>'artwork' = ${media.id}::text))
+  exists (select 1 from news_posts n where n.artist_id = ${media.artistId} and (n.cover_image = ${media.id} or n.draft->>'coverImage' = ${media.id}::text
+    or n.body::text like '%' || ${media.id}::text || '%' or n.draft->>'body' like '%' || ${media.id}::text || '%'))
+  or exists (select 1 from releases r where r.artist_id = ${media.artistId} and (r.artwork = ${media.id} or r.draft->>'artwork' = ${media.id}::text
+    or r.story::text like '%' || ${media.id}::text || '%' or r.draft->>'story' like '%' || ${media.id}::text || '%'))
+  or exists (select 1 from songs sg where sg.artist_id = ${media.artistId} and (sg.notes::text like '%' || ${media.id}::text || '%' or sg.draft->>'notes' like '%' || ${media.id}::text || '%'))
   or exists (select 1 from photo_galleries g where g.artist_id = ${media.artistId} and (g.cover = ${media.id} or g.photos::text like '%' || ${media.id}::text || '%' or g.draft::text like '%' || ${media.id}::text || '%'))
   or exists (select 1 from video_galleries g where g.artist_id = ${media.artistId} and (g.cover = ${media.id} or g.videos::text like '%' || ${media.id}::text || '%' or g.draft::text like '%' || ${media.id}::text || '%'))
-  or exists (select 1 from artist_profiles p where p.artist_id = ${media.artistId} and (p.logo = ${media.id} or p.tech_rider = ${media.id} or p.hero_images::text like '%' || ${media.id}::text || '%' or p.press_photos::text like '%' || ${media.id}::text || '%'))
+  or exists (select 1 from artist_profiles p where p.artist_id = ${media.artistId} and (p.logo = ${media.id} or p.tech_rider = ${media.id} or p.hero_images::text like '%' || ${media.id}::text || '%' or p.press_photos::text like '%' || ${media.id}::text || '%'
+    or p.long_bio::text like '%' || ${media.id}::text || '%'))
   or exists (select 1 from lineup_members l where l.artist_id = ${media.artistId} and l.photo = ${media.id})
   or exists (select 1 from pages pg join sites s on s.id = pg.site_id left join component_instances c on c.page_id = pg.id
     where s.artist_id = ${media.artistId} and (c.props::text like '%' || ${media.id}::text || '%' or pg.draft::text like '%' || ${media.id}::text || '%'))
@@ -258,7 +262,7 @@ export async function updateMedia(
   log.info("media.updated", { artistId, mediaId: item.id });
 }
 
-/** A media item, and the Pages of the Artist's Sites and the Content items (News posts, Releases, galleries, the profile and Line-up) that use it, live or in a Draft. */
+/** A media item, and the Pages of the Artist's Sites and the Content items (News posts, Releases, Songs, galleries, the profile and Line-up, photos in their rich text included) that use it, live or in a Draft. */
 export async function mediaWithUsage(db: Db, actor: Actor, artistId: string, mediaId: string) {
   const item = await findMedia(db, actor, artistId, mediaId);
   const [usage, content] = await Promise.all([pagesUsing(db, item), contentUsing(db, item)]);
@@ -271,15 +275,30 @@ export type ContentUsage = { type: ContentType | "profile" | "lineup-member"; id
 async function contentUsing(db: Db, item: MediaItem): Promise<ContentUsage[]> {
   // Photos and videos sit in a jsonb list, live and in the Draft: matched by the id as text, which only ever appears as a media id.
   const mentions = `%${item.id}%`;
-  const [news, records, galleries, videoSets, profiles, members] = await Promise.all([
+  const [news, records, songList, galleries, videoSets, profiles, members] = await Promise.all([
     db
       .select({ id: newsPosts.id, title: newsPosts.title })
       .from(newsPosts)
-      .where(and(eq(newsPosts.artistId, item.artistId), or(eq(newsPosts.coverImage, item.id), sql`${newsPosts.draft}->>'coverImage' = ${item.id}`))),
+      .where(
+        and(
+          eq(newsPosts.artistId, item.artistId),
+          or(eq(newsPosts.coverImage, item.id), sql`${newsPosts.draft}->>'coverImage' = ${item.id}`, sql`${newsPosts.body}::text like ${mentions}`, sql`${newsPosts.draft}->>'body' like ${mentions}`),
+        ),
+      ),
     db
       .select({ id: releases.id, title: releases.title })
       .from(releases)
-      .where(and(eq(releases.artistId, item.artistId), or(eq(releases.artwork, item.id), sql`${releases.draft}->>'artwork' = ${item.id}`))),
+      .where(
+        and(
+          eq(releases.artistId, item.artistId),
+          or(eq(releases.artwork, item.id), sql`${releases.draft}->>'artwork' = ${item.id}`, sql`${releases.story}::text like ${mentions}`, sql`${releases.draft}->>'story' like ${mentions}`),
+        ),
+      ),
+    // Photos in a Song's notes.
+    db
+      .select({ id: songs.id, title: songs.title })
+      .from(songs)
+      .where(and(eq(songs.artistId, item.artistId), or(sql`${songs.notes}::text like ${mentions}`, sql`${songs.draft}->>'notes' like ${mentions}`))),
     db
       .select({ id: photoGalleries.id, title: photoGalleries.title })
       .from(photoGalleries)
@@ -309,6 +328,7 @@ async function contentUsing(db: Db, item: MediaItem): Promise<ContentUsage[]> {
             eq(artistProfiles.techRider, item.id),
             sql`${artistProfiles.heroImages}::text like ${mentions}`,
             sql`${artistProfiles.pressPhotos}::text like ${mentions}`,
+            sql`${artistProfiles.longBio}::text like ${mentions}`,
           ),
         ),
       ),
@@ -320,6 +340,7 @@ async function contentUsing(db: Db, item: MediaItem): Promise<ContentUsage[]> {
   return [
     ...news.map((n) => ({ type: "news" as const, ...n })),
     ...records.map((r) => ({ type: "release" as const, ...r })),
+    ...songList.map((r) => ({ type: "song" as const, ...r })),
     ...galleries.map((g) => ({ type: "photo-gallery" as const, ...g })),
     ...videoSets.map((g) => ({ type: "video-gallery" as const, ...g })),
     ...profiles.map((p) => ({ type: "profile" as const, id: p.id, title: "Artist profile" })),
@@ -343,8 +364,17 @@ async function inLiveUse(db: Db, item: MediaItem) {
   const mentions = `%${item.id}%`;
   const live = (table: { artistId: PgColumn; publishedAt: PgColumn }) => and(eq(table.artistId, item.artistId), isNotNull(table.publishedAt));
   const checks = await Promise.all([
-    db.select({ id: newsPosts.id }).from(newsPosts).where(and(live(newsPosts), eq(newsPosts.coverImage, item.id))).limit(1),
-    db.select({ id: releases.id }).from(releases).where(and(live(releases), eq(releases.artwork, item.id))).limit(1),
+    db
+      .select({ id: newsPosts.id })
+      .from(newsPosts)
+      .where(and(live(newsPosts), or(eq(newsPosts.coverImage, item.id), sql`${newsPosts.body}::text like ${mentions}`)))
+      .limit(1),
+    db
+      .select({ id: releases.id })
+      .from(releases)
+      .where(and(live(releases), or(eq(releases.artwork, item.id), sql`${releases.story}::text like ${mentions}`)))
+      .limit(1),
+    db.select({ id: songs.id }).from(songs).where(and(live(songs), sql`${songs.notes}::text like ${mentions}`)).limit(1),
     db
       .select({ id: photoGalleries.id })
       .from(photoGalleries)
@@ -366,6 +396,7 @@ async function inLiveUse(db: Db, item: MediaItem) {
             eq(artistProfiles.techRider, item.id),
             sql`${artistProfiles.heroImages}::text like ${mentions}`,
             sql`${artistProfiles.pressPhotos}::text like ${mentions}`,
+            sql`${artistProfiles.longBio}::text like ${mentions}`,
           ),
         ),
       )

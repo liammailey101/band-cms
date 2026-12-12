@@ -2,6 +2,7 @@ import { ConsentBanner, CookieSettingsLink } from "../components/consent-banner"
 import { resolveMedia, type MediaLookup } from "../components/media";
 import { PageView } from "../components/page-view";
 import { mediaIdsOf } from "../components/registry";
+import { imageIdsIn } from "../components/rich-text";
 import { getDb } from "../db/client";
 import { loadArtistMedia } from "../media/media";
 import { fontCssOrigin } from "../themes/fonts";
@@ -21,7 +22,8 @@ export async function SiteDocument({ requested, here }: { requested: RequestedPa
   const banner = !requested.isPreview && requested.consent === null ? <ConsentBanner returnPath={here} /> : null;
   const { tokens, customCss } = await loadSiteTheme(getDb(), requested.siteId, { preview: requested.isPreview });
   const fonts = fontStylesheetUrl(tokens, fontCssOrigin());
-  const found = await loadArtistMedia(getDb(), requested.artistId, mediaIdsOf(requested.page));
+  // Media the Components' settings name, and photos in the rich text of what they loaded (a News post's body, a Song's notes...).
+  const found = await loadArtistMedia(getDb(), requested.artistId, [...mediaIdsOf(requested.page), ...imageIdsIn(requested.data)]);
   const media: MediaLookup = (id) => {
     const item = typeof id === "string" ? found.get(id) : undefined;
     return item ? resolveMedia(item) : null;

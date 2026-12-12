@@ -17,6 +17,7 @@ import { componentRegistry, type ComponentRegistry } from "../components/registr
 import { mediaIdsOf } from "../components/registry";
 import { settingsFromForm } from "../components/settings";
 import type { RichTextBlock } from "../components/rich-text";
+import { textsOf } from "../components/rich-text-format";
 import { refusedHrefs } from "../components/rich-text-links";
 import { slugify } from "../content/slugs";
 import { normaliseTag } from "../content/tags";
@@ -736,6 +737,6 @@ function requireTitle(raw: string) {
 /** The first rich-text setting with a link to an address Sites refuse, checked on save only (stored text that predates links still shows, its links as typed). */
 function refusedLinkField(definition: ComponentDefinition, props: Record<string, unknown>): string | undefined {
   return definition.fields.find(
-    (field) => field.kind === "rich-text" && ((props[field.name] ?? []) as RichTextBlock[]).some((block) => refusedHrefs(block.text).length > 0),
+    (field) => field.kind === "rich-text" && ((props[field.name] ?? []) as RichTextBlock[]).some((block) => textsOf(block).some((text) => refusedHrefs(text).length > 0)),
   )?.name;
 }
