@@ -94,6 +94,20 @@ describe("site search", () => {
     expect((await search(artist.id, "decade")).hits.map((h) => h.slug)).toEqual(["setlist"]);
   });
 
+  it("shows italic words and escaped marks as they read", async () => {
+    const { artist } = await givenArtists();
+    await db.insert(newsPosts).values({
+      artistId: artist.id,
+      slug: "italic",
+      title: "Italic",
+      summary: "",
+      body: [{ type: "paragraph", text: "The _Teenage Kicks_ single, 2 \\* 3 and file_name kept" }],
+      publishedAt: published,
+    });
+    const [hit] = (await search(artist.id, "teenage")).hits;
+    expect(excerptParts(hit.excerpt).map((p) => p.text).join("")).toContain("Teenage Kicks single, 2 * 3 and file_name kept");
+  });
+
   it("finds only this Artist's Content", async () => {
     const { artist, other } = await givenArtists();
     await db.insert(gigs).values([

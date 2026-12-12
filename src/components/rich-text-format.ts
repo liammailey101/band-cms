@@ -5,7 +5,7 @@ import type { RichTextBlock } from "./rich-text";
  * starting "# " to "###### " is a heading of that level; one whose lines all
  * start "- " is a list, "1. " a numbered list, and "> " a quote; ![](media:<id>)
  * alone is a photo from the media library; anything else
- * a paragraph (single line breaks kept). Inside, **words** are bold, _words_
+ * a paragraph (single line breaks kept; a leading "\" keeps a block a paragraph). Inside, **words** are bold, _words_
  * italic, and [words](address) a link (src/components/rich-text-links.ts).
  */
 export function blocksFromText(text: string): RichTextBlock[] {
@@ -14,26 +14,38 @@ export function blocksFromText(text: string): RichTextBlock[] {
     .split(/\n\s*\n/)
     .map((chunk) => chunk.trim())
     .filter(Boolean)
-    .map((chunk): RichTextBlock => {
-      const heading = /^(#{1,6})\s+(.*)$/s.exec(chunk);
-      if (heading) {
-        return { type: "heading", level: heading[1].length as 1 | 2 | 3 | 4 | 5 | 6, text: heading[2].trim() };
-      }
-      const photo = PHOTO.exec(chunk);
-      if (photo) return { type: "image", media: photo[1].toLowerCase() };
-      const lines = chunk.split("\n");
-      const bullets = linesMatching(lines, BULLET);
-      if (bullets) return { type: "list", ordered: false, items: bullets };
-      const numbered = linesMatching(lines, NUMBERED);
-      if (numbered) return { type: "list", ordered: true, items: numbered };
-      const quoted = linesMatching(lines, QUOTED);
-      if (quoted) return { type: "quote", text: quoted.join("\n").trim() };
-      return { type: "paragraph", text: chunk };
-    });
+    .map(blockFromChunk);
 }
 
+function blockFromChunk(chunk: string): RichTextBlock {
+  // A leading "\" keeps a paragraph that would otherwise read as another block.
+  if (chunk.startsWith("\\")) return { type: "paragraph", text: chunk.slice(1) };
+  const heading = /^(#{1,6})\s+(.*)$/s.exec(chunk);
+  if (heading) {
+    return { type: "heading", level: heading[1].length as 1 | 2 | 3 | 4 | 5 | 6, text: heading[2].trim() };
+  }
+  const photo = PHOTO.exec(chunk);
+  if (photo) return { type: "image", media: photo[1].toLowerCase() };
+  const lines = chunk.split("\n");
+  const bullets = linesMatching(lines, BULLET);
+  if (bullets) return { type: "list", ordered: false, items: bullets };
+  const numbered = linesMatching(lines, NUMBERED);
+  if (numbered) return { type: "list", ordered: true, items: numbered };
+  const quoted = linesMatching(lines, QUOTED);
+  if (quoted) return { type: "quote", text: quoted.join("\n").trim() };
+  return { type: "paragraph", text: chunk };
+}
+
+/** A paragraph's text as written, with a leading "\" when it would otherwise read back as a heading, list, quote or photo. */
+export function paragraphText(text: string): string {
+  return text.startsWith("\\") || blockFromChunk(text.trim()).type !== "paragraph" ? `\\${text}` : text;
+}
+
+/** A media item's id (a UUID), as written in a photo block. */
+const MEDIA_ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+export const isMediaId = (value: string) => new RegExp(`^${MEDIA_ID}$`, "i").test(value);
 /** A photo from the media library, alone in its block: ![](media:<id>). */
-const PHOTO = /^!\[[^\]\n]*\]\(media:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\)$/i;
+const PHOTO = new RegExp(String.raw`^!\[[^\]\n]*\]\(media:(${MEDIA_ID})\)$`, "i");
 const BULLET = /^-\s+(\S.*)$/;
 const NUMBERED = /^\d{1,3}[.)]\s+(\S.*)$/;
 const QUOTED = /^>\s?(.*)$/;
@@ -60,7 +72,7 @@ export function textFromBlocks(blocks: RichTextBlock[]): string {
             .map((line) => `> ${line}`.trimEnd())
             .join("\n");
         default:
-          return block.text;
+          return paragraphText(block.text);
       }
     })
     .join("\n\n");

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { blocksFromText, textFromBlocks } from "@/components/rich-text-format";
 import { docFromText, linkAddress, textFromDoc } from "./rich-text-doc";
 
 describe("rich text in the editor", () => {
@@ -92,6 +93,33 @@ describe("lists, quotes, bold and italic in the editor", () => {
         ],
       }),
     ).toBe("**see** [**this**](/x) **now** ok\n\n> One\n> Two\n\n1. A B");
+  });
+});
+
+describe("text that only looks like formatting (#126)", () => {
+  it("keeps an older paragraph that reads like a list, quote or heading as that paragraph", () => {
+    const stored = textFromBlocks([{ type: "paragraph", text: "- not\n- a list" }, { type: "paragraph", text: "> said" }, { type: "paragraph", text: "\\back" }]);
+    expect(stored).toBe("\\- not\n- a list\n\n\\> said\n\n\\\\back");
+    expect(blocksFromText(stored)).toEqual([{ type: "paragraph", text: "- not\n- a list" }, { type: "paragraph", text: "> said" }, { type: "paragraph", text: "\\back" }]);
+    expect(textFromDoc(docFromText(stored))).toBe(stored);
+  });
+
+  it("saves typed stars and underscores that would read as bold or italic as plain marks", () => {
+    const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "**not bold** and _not italic_ and 2 * 3" }] }] };
+    const saved = textFromDoc(doc);
+    // A paragraph starting with "\\" gets one more, so the escape survives.
+    expect(saved).toBe("\\\\*\\*not bold\\*\\* and \\_not italic\\_ and 2 \\* 3");
+    expect(docFromText(saved)).toEqual(doc);
+  });
+
+  it("saves a typed paragraph starting '- ' as a paragraph", () => {
+    const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "- just a dash" }] }] };
+    expect(docFromText(textFromDoc(doc))).toEqual(doc);
+  });
+
+  it("keeps a partly bold link as one link", () => {
+    const link = { type: "link", attrs: { href: "/x" } };
+    expect(textFromDoc({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "a ", marks: [link] }, { type: "text", text: "b", marks: [{ type: "bold" }, link] }] }] })).toBe("[a **b**](/x)");
   });
 });
 

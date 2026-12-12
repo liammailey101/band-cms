@@ -267,6 +267,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-rich-text p` | Rich text: its paragraphs |
 | `.c-rich-text :is(ul, ol)` | Rich text: its lists, written as lines starting `- ` or `1. ` |
 | `.c-rich-text blockquote` | Rich text: its quotes, written as lines starting `> ` |
+| `.c-rich-text figure` | Rich text: its photos from the media library, with the caption below |
 | `.c-rich-text a` | Rich text: its links, written `[the words](address)` |
 | `.c-image` | Image: the figure holding the image and caption |
 | `.c-image--content, .c-image--wide, .c-image--full` | Image: its width setting |

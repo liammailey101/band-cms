@@ -53,19 +53,34 @@ export type EmphasisRun = { text: string; bold?: true; italic?: true };
 /** **Bold words**, or _italic words_ (not inside a word, so snake_case stays as typed); neither starts or ends with a space. */
 const EMPHASIS = /\*\*(?=\S)([\s\S]*?\S)\*\*|(?<![\p{L}\p{N}_])_(?=[^\s_])([\s\S]*?[^\s_])_(?![\p{L}\p{N}_])/u;
 
-/** Text as runs of plain, bold and italic words (marks may sit inside each other: **_both_**). */
-export function emphasisRuns(text: string, marks: Omit<EmphasisRun, "text"> = {}): EmphasisRun[] {
+/** Text as runs of plain, bold and italic words (marks may sit inside each other: **_both_**). "\\*" and "\\_" are a plain "*" and "_". */
+export function emphasisRuns(text: string): EmphasisRun[] {
+  return markedRuns(text.replace(ESCAPED, (_, mark: string) => HELD[mark]), {}).map((run) => ({ ...run, text: run.text.replace(/[\uE000\uE001]/g, (held) => (held === HELD["*"] ? "*" : "_")) }));
+}
+
+const ESCAPED = /\\([*_])/g;
+/** Escaped marks are held as private-use characters while the marks are read. */
+const HELD: Record<string, string> = { "*": "\uE000", _: "\uE001" };
+
+function markedRuns(text: string, marks: Omit<EmphasisRun, "text">): EmphasisRun[] {
   const runs: EmphasisRun[] = [];
   let rest = text;
   while (rest) {
     const match = EMPHASIS.exec(rest);
     if (!match) break;
     if (match.index > 0) runs.push({ text: rest.slice(0, match.index), ...marks });
-    runs.push(...emphasisRuns(match[1] ?? match[2], match[1] !== undefined ? { ...marks, bold: true } : { ...marks, italic: true }));
+    runs.push(...markedRuns(match[1] ?? match[2], match[1] !== undefined ? { ...marks, bold: true } : { ...marks, italic: true }));
     rest = rest.slice(match.index + match[0].length);
   }
   if (rest) runs.push({ text: rest, ...marks });
   return runs;
+}
+
+/** Plain words written so they read back as written: "*" and "_" are escaped only when they would otherwise read as bold or italic, or as an escape. */
+export function plainWords(text: string): string {
+  const runs = emphasisRuns(text);
+  const asWritten = runs.length === 0 || (runs.length === 1 && !runs[0].bold && !runs[0].italic && runs[0].text === text);
+  return asWritten ? text : text.replace(/[*_]/g, "\\$&");
 }
 
 /** A block's text as it reads, with links' addresses and bold and italic marks left out: for summaries and search. */

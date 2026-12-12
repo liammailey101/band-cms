@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import Blockquote from "@tiptap/extension-blockquote";
+import { ListItem } from "@tiptap/extension-list";
 import { isRichTextHref, RICH_TEXT_HINT } from "@/components/rich-text-links";
 import type { MediaBrowsePage, MediaSummary } from "../media-summary";
 import { docFromText, linkAddress, textFromDoc } from "../rich-text/rich-text-doc";
@@ -92,6 +94,9 @@ function Enhanced({ id, name, labelId, defaultValue, describedBy, invalid, autoF
         strike: false,
         underline: false,
         trailingNode: false,
+        // Lists and quotes hold only what stored rich text can: see below.
+        blockquote: false,
+        listItem: false,
         // Photos come from the media library, never pasted in from elsewhere (RichTextPhoto).
         link: {
           openOnClick: false,
@@ -102,6 +107,9 @@ function Enhanced({ id, name, labelId, defaultValue, describedBy, invalid, autoF
           HTMLAttributes: { target: null, rel: null },
         },
       }),
+      // A quote holds paragraphs, and a list item one paragraph: no lists or photos inside either.
+      Blockquote.extend({ content: "paragraph+" }),
+      ListItem.extend({ content: "paragraph" }),
       RichTextPhoto,
     ],
     content: docFromText(defaultValue),
@@ -249,7 +257,10 @@ function Toolbar({ editor, editorId, onLink, onPhoto }: { editor: Editor; editor
           onFocus={() => setCurrent(i)}
           // Keep the editor's selection: the button acts on it.
           onMouseDown={(event) => event.preventDefault()}
-          onClick={tool.run}
+          onClick={() => {
+            const unavailable = (tool.key === "undo" && !state.canUndo) || (tool.key === "redo" && !state.canRedo);
+            if (!unavailable) tool.run();
+          }}
         >
           {tool.label}
         </Button>
@@ -305,7 +316,7 @@ function LinkForm({ editor, onDone }: { editor: Editor; onDone: () => void }) {
         </p>
       ) : null}
       {problem ? (
-        <p id={`${id}-error`} className="text-sm font-medium text-destructive">
+        <p id={`${id}-error`} role="alert" className="text-sm font-medium text-destructive">
           {problem}
         </p>
       ) : null}

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { defineComponent } from "./definition";
 import { noMedia, type MediaLookup } from "./media";
 import { emphasisRuns, inlineRuns, RICH_TEXT_HINT } from "./rich-text-links";
+import { isMediaId } from "./rich-text-format";
 
 const blockSchema = z.discriminatedUnion("type", [
   z.object({
@@ -25,14 +26,12 @@ const richTextSchema = z.object({
 
 export type RichTextBlock = z.infer<typeof blockSchema>;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** The ids of every photo block in rich text anywhere inside `value` (a Component's settings, or the data loaded for a Page), for the Page to fetch. */
 export function imageIdsIn(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap(imageIdsIn);
   if (!value || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) return [];
   const record = value as Record<string, unknown>;
-  if (record.type === "image" && typeof record.media === "string") return UUID.test(record.media) ? [record.media] : [];
+  if (record.type === "image" && typeof record.media === "string") return isMediaId(record.media) ? [record.media] : [];
   return Object.values(record).flatMap(imageIdsIn);
 }
 export type RichTextProps = z.infer<typeof richTextSchema>;

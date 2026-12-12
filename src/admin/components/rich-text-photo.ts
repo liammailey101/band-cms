@@ -27,7 +27,7 @@ export const RichTextPhoto = Node.create({
     return [
       "figure",
       mergeAttributes(HTMLAttributes, { class: "rich-text-photo" }),
-      src ? ["img", { src, alt: node.attrs.alt ?? "" }] : ["span", { class: "rich-text-photo__waiting" }, "Photo"],
+      src ? ["img", { src, alt: node.attrs.alt || "Photo from the media library, with no alt text yet" }] : ["span", { class: "rich-text-photo__waiting" }, "Photo"],
     ];
   },
 });
