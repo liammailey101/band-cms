@@ -118,3 +118,17 @@ describe("the save bar in the browser", () => {
     });
   });
 });
+
+describe("date and time boxes", () => {
+  it("write the chosen date day first, and the time both ways, under the box", async () => {
+    const created = await send(adminHost, `${artistPath}/gigs/create`, {
+      form: { slug: "", date: "2027-01-09", time: "19:30", venue: "Ulster Hall", city: "Belfast", country: "UK", status: "on-sale", ticketUrl: "", supportActs: "", setList: "", galleryUrl: "" },
+      cookie,
+    });
+    const gig = (created.headers.location as string).split("?")[0];
+    const screen = (await send(adminHost, gig, { cookie })).body;
+    expect(screen).toMatch(/id="gig-date-when"[^>]*>Saturday 9 January 2027</);
+    expect(screen).toMatch(/id="gig-time-when"[^>]*>19:30 \(7:30pm\)</);
+    expect(screen).toMatch(/aria-describedby="[^"]*gig-date-when/);
+  });
+});

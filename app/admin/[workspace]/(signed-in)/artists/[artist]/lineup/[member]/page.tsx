@@ -1,3 +1,4 @@
+import { SaveBar } from "@/admin/components/save-bar";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MEMBER_FIELDS, memberFormValues } from "@/admin/artist-forms";
@@ -43,12 +44,12 @@ export default async function LineupMemberScreen({ params, searchParams }: Props
       <FormChecks idPrefix="member" problems={problems}>
         <form method="post" action={`${base}/save`} noValidate className="grid max-w-3xl gap-4">
           <SettingsFields idPrefix="member" fields={MEMBER_FIELDS} values={memberFormValues(member)} problems={problems} media={media} />
-          <div className="flex flex-wrap gap-3">
+          <SaveBar>
             <Button type="submit">Save</Button>
             <Button asChild variant="destructive-outline">
               <Link href={`${base}/delete`}>Delete…</Link>
             </Button>
-          </div>
+          </SaveBar>
         </form>
       </FormChecks>
     </>

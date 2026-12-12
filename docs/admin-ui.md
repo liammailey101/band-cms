@@ -74,6 +74,8 @@ Admin forms report every problem at once, in the GOV.UK pattern.
 - Autosave is off while the item waits for Approval, because a Draft save withdraws it. The bar says so.
 - The status line (`role="status"`) is read out only for results: "Saved to Draft at 14:32:05", or why not. "Saving to Draft…" is shown but not read out. The time includes seconds, so each save is announced.
 - Sending the form while an autosave is on its way waits for it, so the older autosave can't land over what is sent.
+- Forms whose saves go live (profile, Line-up member, press quote, presale code) use `SaveBar` without autosave, which still gives the bar and the leave question.
+- Date and time boxes (`WhenInput`, `src/admin/components/when-input.tsx`) are the browser's own pickers. Under each box, the value is written out day first, such as "Saturday 9 January 2027" or "19:30 (7:30pm)", because a browser may show the box month first. The box's description includes it (`whenInWords` in `src/admin/forms/when-words.ts`).
 - Leaving with unsaved changes asks first: closing or reloading the tab, another form on the page, and links (in the capture phase, with `confirm`). The browser's Back button inside the admin is not caught yet.
 
 ## Rich text editor

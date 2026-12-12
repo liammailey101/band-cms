@@ -16,7 +16,7 @@ import { mediaPickerOptions } from "@/admin/media-options";
 import { RICH_TEXT_HINT } from "@/components/rich-text-links";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
-import { Input } from "@/admin/ui/input";
+import { WhenInput } from "@/admin/components/when-input";
 import { Label } from "@/admin/ui/label";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import type { SettingsField } from "@/components/definition";
@@ -111,11 +111,10 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
                   {goLiveError}
                 </p>
               ) : null}
-              <Input
+              <WhenInput
                 id="news-goLiveAt"
                 name="goLiveAt"
                 type="datetime-local"
-                className="max-w-xs"
                 defaultValue={post.publishedAt ? siteDateTimeValue(post.publishedAt) : ""}
                 aria-describedby={goLiveError ? "news-goLiveAt-error news-goLiveAt-hint" : "news-goLiveAt-hint"}
                 aria-invalid={goLiveError ? true : undefined}

@@ -2,6 +2,7 @@
 
 import type { VideoSource } from "@/db/schema";
 import { Button } from "../ui/button";
+import { WhenInput } from "./when-input";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import type { MediaPickerOptions } from "../media-summary";
@@ -128,11 +129,10 @@ export function VideoListEditor({ idPrefix, videos, captions, error }: Props) {
                   <Label htmlFor={`${id}-date`}>
                     Date<span className="sr-only">{` of video ${index + 1}`}</span> <span className="font-normal text-muted-foreground">(optional)</span>
                   </Label>
-                  <Input
+                  <WhenInput
                     id={`${id}-date`}
                     name="videoDate"
                     type="date"
-                    className="w-fit"
                     value={row.date}
                     onChange={(event) => update(index, { date: event.target.value })}
                     {...errorProps(index, "date")}
