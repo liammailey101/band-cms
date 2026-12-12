@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { adminOrigin, inBrowser } from "./browser";
 import { AUTOSAVE_HEADER } from "@/admin/autosave";
@@ -53,12 +54,16 @@ describe("autosave", () => {
   });
 });
 
+/** Typing before the bar is watching counts as the form's starting values: on a slow runner, hydration comes late. */
+const barWatching = (page: Page) => page.locator(".save-bar[data-watching]").waitFor();
+
 describe("the save bar in the browser", () => {
   it("saves to the Draft about 2 seconds after typing stops, says so politely, and passes axe", async () => {
     const { song, title } = await liveSong();
     await inBrowser(cookie, async (page) => {
       await page.goto(`${adminOrigin()}${song}`);
       await page.getByRole("textbox", { name: "Notes" }).waitFor();
+      await barWatching(page);
       await page.getByLabel("Written by").fill("Damian O'Neill");
       const status = page.getByRole("status").filter({ hasText: "Saved to Draft at" });
       await status.waitFor({ timeout: 10_000 });
@@ -76,6 +81,7 @@ describe("the save bar in the browser", () => {
     await inBrowser(cookie, async (page) => {
       await page.goto(`${adminOrigin()}${song}`);
       await page.getByRole("textbox", { name: "Notes" }).waitFor();
+      await barWatching(page);
       await page.getByLabel("Title", { exact: true }).fill("");
       await page.getByRole("status").filter({ hasText: "Not saved to Draft yet" }).waitFor({ timeout: 10_000 });
       await page.reload();
@@ -88,7 +94,7 @@ describe("the save bar in the browser", () => {
     await inBrowser(cookie, async (page) => {
       await page.goto(`${adminOrigin()}${song}`);
       await page.getByRole("textbox", { name: "Notes" }).waitFor();
-      await page.waitForTimeout(1200);
+      await barWatching(page);
       await page.getByLabel("Written by").fill("Someone");
       const asked: string[] = [];
       page.once("dialog", async (dialog) => {
@@ -106,6 +112,7 @@ describe("the save bar in the browser", () => {
     await inBrowser(cookie, async (page) => {
       await page.goto(`${adminOrigin()}${song}`);
       await page.getByRole("textbox", { name: "Notes" }).waitFor();
+      await barWatching(page);
       await page.getByLabel("Written by").fill("Someone else");
       let asked = false;
       page.on("dialog", async (dialog) => {
