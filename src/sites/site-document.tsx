@@ -10,6 +10,7 @@ import { siteStylesheet } from "../themes/stylesheet";
 import { loadSiteTheme } from "../themes/themes";
 import { fontStylesheetUrl } from "../themes/tokens";
 import type { RequestedPage } from "./current-site";
+import { hashedStylesheet, siteStylesheetHref } from "./site-stylesheet";
 
 /**
  * A Site Page as visitors get it: the Site's stylesheet (the published
@@ -20,8 +21,10 @@ import type { RequestedPage } from "./current-site";
 export async function SiteDocument({ requested, here }: { requested: RequestedPage; here: string }) {
   // Previews are for Staff; visitors see the banner until they choose.
   const banner = !requested.isPreview && requested.consent === null ? <ConsentBanner returnPath={here} /> : null;
-  const { tokens, customCss } = await loadSiteTheme(getDb(), requested.siteId, { preview: requested.isPreview });
-  const fonts = fontStylesheetUrl(tokens, fontCssOrigin());
+  const theme = await loadSiteTheme(getDb(), requested.siteId, { preview: requested.isPreview });
+  const fonts = fontStylesheetUrl(theme.tokens, fontCssOrigin());
+  // Visitors get the stylesheet by its own cached address (#149); previews show unpublished Theme changes inline.
+  const cachedSheet = requested.isPreview ? null : hashedStylesheet(theme);
   // Media the Components' settings name, and photos in the rich text of what they loaded (a News post's body, a Song's notes...).
   const found = await loadArtistMedia(getDb(), requested.artistId, [...mediaIdsOf(requested.page), ...imageIdsIn(requested.data)]);
   const media: MediaLookup = (id) => {
@@ -31,9 +34,13 @@ export async function SiteDocument({ requested, here }: { requested: RequestedPa
   return (
     <>
       {fonts ? <link rel="stylesheet" href={fonts} precedence="default" /> : null}
-      <style href={`site-${requested.siteId}`} precedence="default">
-        {siteStylesheet({ tokens, customCss })}
-      </style>
+      {cachedSheet ? (
+        <link rel="stylesheet" href={siteStylesheetHref(cachedSheet.hash)} precedence="default" />
+      ) : (
+        <style href={`site-${requested.siteId}`} precedence="default">
+          {siteStylesheet(theme)}
+        </style>
+      )}
       <PageView page={requested.page} media={media} data={requested.data} banner={banner} after={requested.isPreview ? null : <CookieSettingsLink />} hooks={requested.hooks} />
     </>
   );

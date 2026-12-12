@@ -48,6 +48,7 @@ async function joinOn(host: string, form: Record<string, string> = {}) {
   const verify = await get(host, link.pathname + link.search);
   expect(verify.status).toBe(200);
   expect(verify.body).toContain('action="/_fans/confirm"');
+  expect(verify.body).toMatch(/<link rel="stylesheet" href="\/_site\.css\?h=[0-9a-f]+"/);
   const confirmed = await send(host, "/_fans/confirm", { form: { token: link.searchParams.get("token")! }, origin: `http://${host}` });
   return { location: confirmed.headers.location as string, cookie: fanCookie(confirmed) };
 }

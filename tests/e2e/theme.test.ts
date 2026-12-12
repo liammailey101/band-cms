@@ -28,6 +28,20 @@ function post(path: string, form: Record<string, string> = {}) {
   return send(adminHost, path, { method: "POST", form, cookie });
 }
 
+/** The address of the Site stylesheet a page links to. */
+async function siteCssHref(host: string, path = "/") {
+  const page = await get(host, path);
+  expect(page.body).not.toContain("@layer reset");
+  const href = /<link rel="stylesheet" href="(\/_site\.css\?h=[0-9a-f]+)"/.exec(page.body)?.[1];
+  if (!href) throw new Error("The page links to no Site stylesheet");
+  return href;
+}
+
+/** The Site's stylesheet, from the address the page links to. */
+async function siteCss(host: string, path = "/") {
+  return (await get(host, await siteCssHref(host, path))).body;
+}
+
 describe("theming a Site", () => {
   beforeAll(async () => {
     cookie = await signInAs("midnight-mango", "owner@midnightmango.test");
@@ -35,9 +49,13 @@ describe("theming a Site", () => {
     themePath = /href="(\/midnight-mango\/sites\/[0-9a-f-]{36}\/theme)"/.exec(home.body)![1];
   });
 
-  it("emits the Site's CSS in four cascade layers, in their fixed order", async () => {
-    const page = await get(siteHost, "/");
-    const css = /<style[^>]*>([\s\S]*?)<\/style>/.exec(page.body)?.[1] ?? "";
+  it("serves the Site's CSS as a stylesheet browsers keep, in four cascade layers in their fixed order", async () => {
+    const sheet = await get(siteHost, await siteCssHref(siteHost));
+    expect(sheet.headers["content-type"]).toBe("text/css; charset=utf-8");
+    // The address changes whenever the CSS does, so browsers may keep it.
+    expect(sheet.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+    expect((await get(siteHost, "/_site.css?h=0000")).headers["cache-control"]).toBe("no-cache");
+    const css = sheet.body;
 
     expect(css.startsWith("@layer reset, components, theme, custom;")).toBe(true);
     expect(css.indexOf("@layer reset {")).toBeLessThan(css.indexOf("@layer components {"));
@@ -64,10 +82,13 @@ describe("theming a Site", () => {
 
     const screenBefore = await send(adminHost, themePath, { cookie });
     const version = /name="version" value="(\d+)"/.exec(screenBefore.body)![1];
+    const hrefBefore = await siteCssHref(siteHost);
     expect((await post(`${themePath}/publish`, { version })).headers.location).toBe(`${themePath}?published=1`);
-    const live = await get(siteHost, "/");
-    expect(live.body).toContain(`--bc-color-primary: ${primary};`);
-    expect(live.body).toContain(`--bc-font-heading: "Playfair Display", serif;`);
+    // Publishing gives the stylesheet a new address, so visitors get the new look at once.
+    expect(await siteCssHref(siteHost)).not.toBe(hrefBefore);
+    const live = await siteCss(siteHost);
+    expect(live).toContain(`--bc-color-primary: ${primary};`);
+    expect(live).toContain(`--bc-font-heading: "Playfair Display", serif;`);
 
     const screen = await send(adminHost, themePath, { cookie });
     expect(screen.body).toMatch(/Version \d+ is live\./);
@@ -103,17 +124,15 @@ describe("custom CSS", () => {
     const version = /name="version" value="(\d+)"/.exec(screen.body)![1];
     await post(`${themePath}/publish`, { version });
 
-    const live = await get(siteHost, "/");
-    const style = /<style[^>]*>([\s\S]*?)<\/style>/.exec(live.body)![1];
+    const style = await siteCss(siteHost);
     expect(style.indexOf(marker)).toBeGreaterThan(style.indexOf("@layer custom {"));
     // Another Site does not get it.
     const other = `css-${Date.now().toString(36)}`;
     const artistPath = (await post("/midnight-mango/artists", { name: `CSS check ${other}` })).headers.location as string;
     await post(`${artistPath}/sites`, { name: `Other ${other}`, subdomain: other });
-    const otherSite = await get(`${other}.${platformDomain}`, "/");
+    const otherSite = await siteCss(`${other}.${platformDomain}`);
     await post(`${artistPath}/remove/confirm`);
-    expect(otherSite.status).toBe(200);
-    expect(otherSite.body).not.toContain(marker);
+    expect(otherSite).not.toContain(marker);
   });
 
   it("is refused with the line at fault, keeps the attempt, and never reaches the Site", async () => {
@@ -123,6 +142,6 @@ describe("custom CSS", () => {
     const screen = await send(adminHost, `${themePath}?error=css-syntax&field=customCss&detail=2`, { cookie });
     expect(screen.body).toContain("near line 2");
     expect(screen.body).toContain(".b {");
-    expect((await get(siteHost, "/")).body).not.toContain(".b {");
+    expect(await siteCss(siteHost)).not.toContain(".b {");
   });
 });

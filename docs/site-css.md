@@ -6,6 +6,8 @@ Band Sites use plain, hand-written CSS (ADR 0007). Every Site gets one styleshee
 @layer reset, components, theme, custom;
 ```
 
+Visitors get it as a file of its own, `/_site.css?h=<hash>` on the Site's host (`src/sites/site-stylesheet.ts`), so browsers download it once and keep it: the hash is of the CSS itself, so a new Theme version or a new release of the app gives it a new address. Previews of unpublished Theme changes put the stylesheet in the page instead.
+
 A later layer always wins over an earlier one, whatever the selectors' specificity:
 
 | Layer | Holds | From |

@@ -66,7 +66,7 @@ describe("building a Page", () => {
     // Next.js sends a 404's page for the browser to draw (#113), so look in what it sends rather than the first HTML.
     expect(after.body).toContain(`Page not found ${run}`);
     // With the Site's own stylesheet.
-    expect(after.body).toMatch(/site-[0-9a-f-]{36}/);
+    expect(after.body).toMatch(/_site\.css\?h=[0-9a-f]+/);
   });
 
   it("keeps a live Page out of search engines when its settings ask", async () => {
