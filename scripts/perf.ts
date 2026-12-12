@@ -204,9 +204,11 @@ async function targets(site: { id: string; artistId: string; workspace: string }
 
 const assetSizes = new Map<string, number>();
 
-/** The gzipped size of the scripts and stylesheets a page loads from the app (fonts from elsewhere are left out). */
+/** The gzipped size of the scripts and stylesheets a page loads from the app (fonts from elsewhere and noModule polyfills are left out). */
 async function assetsOf(host: string, html: string) {
-  const urls = [...html.matchAll(/<script[^>]+src="([^"]+)"/g), ...[...html.matchAll(/<link\b[^>]*>/g)].filter((m) => /\brel="stylesheet"/.test(m[0])).map((m) => /\bhref="([^"]+)"/.exec(m[0]) ?? [m[0], ""])]
+  // noModule scripts are polyfills that modern browsers never load.
+  const scripts = [...html.matchAll(/<script\b[^>]*>/g)].filter((m) => !/\bnoModule\b/i.test(m[0])).map((m) => /\bsrc="([^"]+)"/.exec(m[0]) ?? [m[0], ""]);
+  const urls = [...scripts, ...[...html.matchAll(/<link\b[^>]*>/g)].filter((m) => /\brel="stylesheet"/.test(m[0])).map((m) => /\bhref="([^"]+)"/.exec(m[0]) ?? [m[0], ""])]
     .map((m) => m[1].replaceAll("&amp;", "&"))
     .filter((u) => u.startsWith("/"));
   let js = 0;
