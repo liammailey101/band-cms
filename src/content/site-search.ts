@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/client";
 import type { ContentType } from "../db/schema";
+import { SEARCH_TEXT, type SearchTable } from "../db/search-text";
 
 /**
  * Site search (#17): the published Content of one Artist (ADR 0001) that
@@ -31,72 +32,19 @@ export const MAX_SEARCH_LENGTH = 200;
 const START = "\u0001";
 const STOP = "\u0002";
 
-/** Plain text from a JSON column: every string at `path`, joined by spaces. */
-function jsonText(column: SQL, path: string) {
-  return sql`coalesce((select string_agg(x #>> '{}', ' ') from jsonb_path_query(${column}, ${path}::jsonpath) x), '')`;
-}
-
-/**
- * Rich text from a JSON column (block texts and list items), with each link `[words](address)` searched and shown as its words
- * alone, and bold, italic and escape marks left out. The pattern is LINK in src/components/rich-text-links.ts: keep them in step.
- */
-function richText(column: SQL) {
-  const words = sql`${jsonText(column, "$[*].text")} || ' ' || ${jsonText(column, "$[*].items[*]")}`;
-  // Links' addresses, and bold (**), italic (_words_) and escape (\\) marks, are how it is typed, not what it says.
-  const linked = sql`regexp_replace(${words}, ${String.raw`\[([^]\n]+)\]\(([^()\s]+)\)`}, '\\1', 'g')`;
-  const unmarked = sql`regexp_replace(replace(${linked}, '**', ''), ${String.raw`(^|[^[:alnum:]_])_([^\s_](.*?[^\s_])?)_(?![[:alnum:]_])`}, '\\1\\2', 'g')`;
-  return sql`regexp_replace(${unmarked}, ${String.raw`\\([*_\\])`}, '\\1', 'g')`;
-}
-
-/** For each Content type: its table's live rows, title, date, and the text searched (title weighted highest). */
+/** For each Content type: its table, live rows' title and date, the text excerpts come from, and its stored search document (#153). */
 function sources(artistId: string, now: Date): Record<ContentType, SQL> {
-  const row = (type: ContentType, table: SQL, title: SQL, date: SQL, body: SQL, live: SQL, tags: SQL = sql`'{}'::text[]`) => sql`
-    select ${type}::text as type, id, slug, ${title} as title, ${date} as date, ${tags} as tags, ${body} as body,
-      setweight(to_tsvector('english', ${title}), 'A') || setweight(to_tsvector('english', ${body}), 'B') as doc
-    from ${table} where artist_id = ${artistId} and published_at is not null ${live}`;
+  const row = (type: ContentType, table: SearchTable, date: SQL, live: SQL, tags: SQL = sql`'{}'::text[]`) => sql`
+    select ${type}::text as type, id, slug, ${sql.raw(SEARCH_TEXT[table].title)} as title, ${date} as date, ${tags} as tags,
+      ${sql.raw(SEARCH_TEXT[table].body)} as body, search_doc as doc
+    from ${sql.identifier(table)} where artist_id = ${artistId} and published_at is not null ${live}`;
   return {
-    news: row(
-      "news",
-      sql`news_posts`,
-      sql`title`,
-      sql`to_char(published_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
-      sql`summary || ' ' || array_to_string(tags, ' ') || ' ' || ${richText(sql`body`)}`,
-      sql`and published_at <= ${now}`,
-      sql`tags`,
-    ),
-    gig: row(
-      "gig",
-      sql`gigs`,
-      sql`venue || case when city <> '' then ', ' || city else '' end`,
-      sql`date::text`,
-      sql`country || ' ' || array_to_string(support_acts, ' ') || ' ' || array_to_string(set_list, ' ')`,
-      sql``,
-    ),
-    release: row(
-      "release",
-      sql`releases`,
-      sql`title`,
-      sql`release_date::text`,
-      sql`label || ' ' || credits || ' ' || ${jsonText(sql`tracks`, "$[*].title")} || ' ' || ${jsonText(sql`personnel`, "$[*].name")} || ' ' || ${richText(sql`story`)}`,
-      sql``,
-    ),
-    "photo-gallery": row(
-      "photo-gallery",
-      sql`photo_galleries`,
-      sql`title`,
-      sql`date::text`,
-      sql`${jsonText(sql`photos`, "$[*].caption")} || ' ' || ${jsonText(sql`photos`, "$[*].credit")}`,
-      sql``,
-    ),
-    "video-gallery": row(
-      "video-gallery",
-      sql`video_galleries`,
-      sql`title`,
-      sql`date::text`,
-      sql`description || ' ' || ${jsonText(sql`videos`, "$[*].title")} || ' ' || ${jsonText(sql`videos`, "$[*].description")}`,
-      sql``,
-    ),
-    song: row("song", sql`songs`, sql`title`, sql`null::text`, sql`writers || ' ' || lyrics || ' ' || ${richText(sql`notes`)}`, sql``),
+    news: row("news", "news_posts", sql`to_char(published_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`, sql`and published_at <= ${now}`, sql`tags`),
+    gig: row("gig", "gigs", sql`date::text`, sql``),
+    release: row("release", "releases", sql`release_date::text`, sql``),
+    "photo-gallery": row("photo-gallery", "photo_galleries", sql`date::text`, sql``),
+    "video-gallery": row("video-gallery", "video_galleries", sql`date::text`, sql``),
+    song: row("song", "songs", sql`null::text`, sql``),
   };
 }
 
@@ -182,7 +130,7 @@ export async function searchArtistProfile(db: Pick<Db, "execute">, artistId: str
     with q as (select websearch_to_tsquery('english', ${text}) as query),
     artist as (
       select a.name,
-        coalesce(p.short_bio, '') || ' ' || coalesce(p.genre, '') || ' ' || ${richText(sql`coalesce(p.long_bio, '[]'::jsonb)`)} || ' ' ||
+        coalesce(p.short_bio, '') || ' ' || coalesce(p.genre, '') || ' ' || public.bc_rich_text(coalesce(p.long_bio, '[]'::jsonb)) || ' ' ||
           coalesce((select string_agg(m.name || ' ' || m.role, ' ') from lineup_members m where m.artist_id = a.id), '') as body
       from artists a left join artist_profiles p on p.artist_id = a.id
       where a.id = ${artistId}
