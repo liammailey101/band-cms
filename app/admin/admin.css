@@ -141,3 +141,30 @@
   outline: 2px solid var(--ring) !important;
   outline-offset: 2px !important;
 }
+
+/* The rich text editor's text, shaped roughly as a Site will show it (the Site's Theme decides the rest). */
+@layer components {
+  .rich-text-editor > * + * {
+    margin-top: 0.75em;
+  }
+  .rich-text-editor h1 {
+    font-size: 1.6em;
+    font-weight: 700;
+  }
+  .rich-text-editor h2 {
+    font-size: 1.35em;
+    font-weight: 650;
+  }
+  .rich-text-editor :is(h3, h4, h5, h6) {
+    font-size: 1.15em;
+    font-weight: 600;
+  }
+  /* At least 24px tall, as a target (WCAG 2.5.8), even alone on its line. */
+  .rich-text-editor a {
+    display: inline-block;
+    min-height: 24px;
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
