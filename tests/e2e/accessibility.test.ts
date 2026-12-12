@@ -185,9 +185,8 @@ beforeAll(async () => {
   const upload = new FormData();
   upload.append("file", new File([new Uint8Array(photo)], "a11y-check.png", { type: "image/png" }));
   upload.append("tags", "a11y");
-  await send(adminHost, `/midnight-mango/artists/${undertonesId}/media/upload`, { method: "POST", multipart: upload, cookie: ownerCookie });
-  const library = await send(adminHost, `/midnight-mango/artists/${undertonesId}/media?q=a11y-check`, { cookie: ownerCookie });
-  mediaItemPath = /href="\/midnight-mango(\/artists\/[0-9a-f-]{36}\/media\/[0-9a-f-]{36})"/.exec(library.body)![1];
+  const uploaded = await send(adminHost, `/midnight-mango/artists/${undertonesId}/media/upload`, { method: "POST", multipart: upload, cookie: ownerCookie });
+  mediaItemPath = `/artists/${undertonesId}/media/${new URL(uploaded.headers.location as string, "http://x").searchParams.get("added")!}`;
   // A Photo gallery of that image (described first, so it can be published), for the gallery screens and Components.
   const mediaId = mediaItemPath.split("/").pop()!;
   await send(adminHost, `/midnight-mango${mediaItemPath}/save`, { form: { title: "a11y-check", altText: "A blue rectangle", tags: "a11y" }, cookie: ownerCookie });
@@ -202,9 +201,8 @@ beforeAll(async () => {
     const form = new FormData();
     form.append("file", new File([bytes], name, { type }));
     form.append("tags", "a11y");
-    await send(adminHost, `/midnight-mango/artists/${undertonesId}/media/upload`, { method: "POST", multipart: form, cookie: ownerCookie });
-    const found = await send(adminHost, `/midnight-mango/artists/${undertonesId}/media?q=${name}`, { cookie: ownerCookie });
-    return /href="\/midnight-mango\/artists\/[0-9a-f-]{36}\/media\/([0-9a-f-]{36})"/.exec(found.body)![1];
+    const uploaded = await send(adminHost, `/midnight-mango/artists/${undertonesId}/media/upload`, { method: "POST", multipart: form, cookie: ownerCookie });
+    return new URL(uploaded.headers.location as string, "http://x").searchParams.get("added")!;
   };
   const videoName = `a11y-video-${Date.now().toString(36)}`;
   const videoId = await uploadFile(`${videoName}.mp4`, new Uint8Array(Buffer.from("\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00", "latin1")), "video/mp4");
@@ -504,6 +502,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
       () => `/midnight-mango/artists/${undertonesId}/gigs?bulk=publish&done=1&refusedCount=1&refused=${encodeURIComponent('[["A11y Hall","nothing-to-publish"]]')}&bulkError=bulk-too-many`,
     ],
     ["Media library, filtered by alt text, use and year", () => `/midnight-mango/artists/${undertonesId}/media?alt=missing&used=no&year=2026`],
+    ["Media library with an item's side panel open", () => `/midnight-mango/artists/${undertonesId}/media?item=${mediaItemPath.split("/").pop()}&saved=1`],
+    ["Media side panel with a refused save", () => `/midnight-mango/artists/${undertonesId}/media?item=${mediaItemPath.split("/").pop()}&error=name-missing&field=title`],
     ["Media item after replacing its file", () => `/midnight-mango${mediaItemPath}?replaced=1`],
     ["Media item with a focal point error", () => `/midnight-mango${mediaItemPath}?error=focal-point-invalid&field=focal`],
     ["Media tags", () => `/midnight-mango/artists/${undertonesId}/media/tags`],

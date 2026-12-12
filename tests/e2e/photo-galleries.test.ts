@@ -19,9 +19,8 @@ async function uploadPhoto(name: string) {
   const upload = new FormData();
   upload.append("file", new File([new Uint8Array(bytes)], `${name}.png`, { type: "image/png" }));
   upload.append("tags", "gallery");
-  await send(adminHost, `${artistPath}/media/upload`, { method: "POST", multipart: upload, cookie });
-  const library = await send(adminHost, `${artistPath}/media?q=${name}`, { cookie });
-  const itemPath = /href="(\/midnight-mango\/artists\/[0-9a-f-]{36}\/media\/[0-9a-f-]{36})"/.exec(library.body)![1];
+  const uploaded = await send(adminHost, `${artistPath}/media/upload`, { method: "POST", multipart: upload, cookie });
+  const itemPath = `${artistPath}/media/${new URL(uploaded.headers.location as string, "http://x").searchParams.get("added")!}`;
   await post(`${itemPath}/save`, { title: name, altText: `Photo called ${name}`, tags: "gallery" });
   return itemPath.split("/").pop()!;
 }

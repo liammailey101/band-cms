@@ -53,6 +53,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `admin.form.refused` | info | `code`, `field` (the first problem, and its field when known), `problemCount` | A form was refused with a `WorkspaceError` code (see `src/admin/workspace-error.ts`); a form checked as a whole reports every problem at once |
 | `admin.sign_in.send`, `admin.sign_in.confirm`, `admin.sign_out` | info | `method`, `path`, `status`, `durationMs` | Sign-in and sign-out requests |
 | `admin.download` | info | `method`, `path`, `status`, `durationMs` | A Staff download, such as a Fan list, one Fan's data or a full Artist export (logged when the download starts; a streamed export logs `artist.exported` when it finishes) |
+| `admin.json.handled` | info | `method`, `path`, `status`, `durationMs` | A Staff request sent by script and answered in JSON, such as one file of a drag-and-drop upload (`status` 422 when refused) |
 | `admin.theme_chosen` | info | `method`, `path`, `status`, `durationMs` | A browser chose the admin's Light, Dark or System theme |
 | `job.bandsintown_sync` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the Bandsintown sync (404 without the right `CRON_SECRET`) |
 | `job.billing_sync` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the daily billing run (404 without the right `CRON_SECRET`) |

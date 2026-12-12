@@ -9,7 +9,10 @@ type Context = { params: Promise<{ workspace: string; artist: string; media: str
 export async function POST(request: Request, { params }: Context) {
   const { workspace, artist, media } = await params;
   const item = `/artists/${encodeURIComponent(artist)}/media/${encodeURIComponent(media)}`;
-  return handleStaffForm(request, workspace, item, async (signedIn, form) => {
+  // From the library's side panel, `back` holds the library's settings (`?q=…&item=…`): come back there, refused or not.
+  const sent = await request.clone().formData().catch(() => new FormData());
+  const back = /^\?[^\s#\\]*$/.test(field(sent, "back")) ? `/artists/${encodeURIComponent(artist)}/media${field(sent, "back")}` : null;
+  return handleStaffForm(request, workspace, back ?? item, async (signedIn, form) => {
     await updateMedia(getDb(), signedIn.staff, artist, media, {
       title: field(form, "title"),
       altText: field(form, "altText"),
@@ -18,6 +21,6 @@ export async function POST(request: Request, { params }: Context) {
       credit: field(form, "credit"),
       tags: tagInputFrom(form),
     });
-    return `${item}?saved=1`;
+    return back ? `${back}&saved=1` : `${item}?saved=1`;
   });
 }
