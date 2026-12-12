@@ -32,11 +32,14 @@ export function FilterBarForm({
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const typed = useRef(false);
   const sent = useRef<string | null>(null);
+  const showing = useRef(shown);
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
     const area = form.current;
+    // Only when the list changes, never when the page first draws (which would take focus from the page).
+    if (!area || shown === showing.current) return;
+    showing.current = shown;
     // The bar's own change: its fields already say so (and may hold more typing since).
-    if (!area) return;
     if (shown === sent.current) {
       sent.current = null;
       return;
@@ -44,7 +47,7 @@ export function FilterBarForm({
     // Changed from outside the bar (a chip, Clear all, Back): show what the list now shows. A removed chip took focus with it, so it goes to the first field.
     // (Set directly: React applies a menu's defaultValue only when it first draws it.)
     const settings = new URLSearchParams(shown);
-    for (const field of area.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input[name], select[name]")) {
+    for (const field of area.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input[name]:not([type=hidden]), select[name]")) {
       field.value = settings.get(field.name) ?? (field.name === "sort" ? usualSort : "");
     }
     if (document.activeElement === document.body || document.activeElement === null) area.querySelector<HTMLElement>("input, select")?.focus();
