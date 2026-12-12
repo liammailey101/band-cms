@@ -45,9 +45,13 @@ describe("the media library", () => {
     await post(`${builder}/components`, { type: "image" });
     const builderPage = await send(adminHost, builder, { cookie });
     const componentId = /id="c-([0-9a-f-]{36})"/.exec(builderPage.body)![1];
-    // The chosen Component's settings, in the panel, offer the image.
-    expect((await send(adminHost, `${builder}?component=${componentId}`, { cookie })).body).toContain(`Stage ${run} (needs alt text)`);
+    // The chosen Component's settings, in the panel, offer a photo from the media browser, which lists the image.
+    expect((await send(adminHost, `${builder}?component=${componentId}`, { cookie })).body).toContain("Choose photo");
+    const browsed = JSON.parse((await send(adminHost, `${library}/browse?type=image&q=${run}`, { cookie })).body);
+    expect(browsed.items).toContainEqual(expect.objectContaining({ id: mediaId, title: `Stage ${run}`, needsAltText: true }));
     await post(`${builder}/components/${componentId}`, { image: mediaId, caption: "Encore", width: "wide" });
+    // Once chosen, it shows as a card that says it needs alt text.
+    expect((await send(adminHost, `${builder}?component=${componentId}`, { cookie })).body).toContain("Needs alt text before it can be published");
     expect((await post(`${builder}/publish`)).headers.location).toBe(`${builder}?error=image-needs-alt`);
 
     await post(`${itemPath}/save`, { title: `Stage ${run}`, altText: "The band on stage under blue lights", tags: "live" });

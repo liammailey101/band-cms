@@ -1,7 +1,9 @@
 import { counterOf } from "@/admin/forms/rules";
 import { CharacterCount, FIELD_GROUP } from "./field";
 import type { SettingsField } from "@/components/definition";
-import type { ContentType, MediaKind } from "@/db/schema";
+import type { ContentType } from "@/db/schema";
+import type { MediaSummary } from "../media-summary";
+import { MediaField } from "./media-field";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { NativeSelect, NativeSelectOption } from "../ui/native-select";
@@ -16,15 +18,13 @@ type Props = {
   problems?: { field: string; message: string }[];
   /** The one field to mark as wrong, with the message to read out. It gets focus when the screen loads. For forms not yet using `problems`. */
   invalid?: { field: string; message: string } | null;
-  /** For media settings: the Artist's media library, and where to show a thumbnail of the chosen item. */
-  media?: { options: MediaOption[]; thumbnail: (id: string) => string | null };
+  /** For media settings: the items already chosen, and where the media browser finds the rest (see mediaPickerOptions). */
+  media?: { chosen: MediaSummary[]; browse: string };
   /** For content settings: the Artist's items of each Content type to pick from. */
   content?: ContentOptions;
 };
 
 export type ContentOptions = Partial<Record<ContentType, { id: string; title: string }[]>>;
-
-export type MediaOption = { id: string; title: string; kind: MediaKind; needsAltText: boolean };
 
 const INPUT_TYPES: Partial<Record<SettingsField["kind"], string>> = { number: "number", url: "url", date: "date", time: "time" };
 
@@ -80,6 +80,30 @@ export function SettingsFields({ idPrefix, fields, values, problems, invalid, me
             </div>
           );
         }
+        if (field.kind === "media") {
+          return (
+            <div key={field.name} data-invalid={message ? "" : undefined} className={FIELD_GROUP}>
+              <span id={`${id}-label`} className="text-sm leading-none font-medium">
+                {field.label}
+              </span>
+              <FieldNotes id={id} hint={field.hint} />
+              {error}
+              {media ? (
+                <MediaField
+                  id={id}
+                  labelId={`${id}-label`}
+                  name={field.name}
+                  accept={field.accept}
+                  initial={media.chosen.find((item) => item.id === value && item.kind === field.accept) ?? null}
+                  browse={media.browse}
+                  describedBy={describedBy}
+                  invalid={!!message}
+                  autoFocus={common.autoFocus}
+                />
+              ) : null}
+            </div>
+          );
+        }
         return (
           <div key={field.name} data-invalid={message ? "" : undefined} className={FIELD_GROUP}>
             <Label htmlFor={id}>{field.label}</Label>
@@ -87,8 +111,6 @@ export function SettingsFields({ idPrefix, fields, values, problems, invalid, me
             {error}
             {field.kind === "textarea" || field.kind === "rich-text" ? (
               <Textarea rows={field.kind === "rich-text" ? 8 : 4} defaultValue={value} {...common} />
-            ) : field.kind === "media" ? (
-              <MediaPicker field={field} value={value} common={common} media={media} />
             ) : field.kind === "content" ? (
               <NativeSelect defaultValue={(content?.[field.contentType] ?? []).some((o) => o.id === value) ? value : ""} {...common}>
                 <NativeSelectOption value="">{field.emptyLabel}</NativeSelectOption>
@@ -131,41 +153,5 @@ export function FieldNotes({ id, hint, error }: { id: string; hint?: string; err
         </p>
       ) : null}
     </>
-  );
-}
-
-function MediaPicker({
-  field,
-  value,
-  common,
-  media,
-}: {
-  field: Extract<SettingsField, { kind: "media" }>;
-  value: string;
-  common: Record<string, unknown>;
-  media: Props["media"];
-}) {
-  const options = (media?.options ?? []).filter((option) => option.kind === field.accept);
-  const chosen = options.find((option) => option.id === value);
-  const thumbnail = chosen ? media?.thumbnail(chosen.id) : null;
-  return (
-    <div className="grid gap-2">
-      <NativeSelect defaultValue={chosen ? value : ""} {...common}>
-        <NativeSelectOption value="">None</NativeSelectOption>
-        {options.map((option) => (
-          <NativeSelectOption key={option.id} value={option.id}>
-            {option.needsAltText ? `${option.title} (needs alt text)` : option.title}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-      {thumbnail ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={thumbnail} alt="" className="h-24 w-auto self-start rounded-md border object-cover" />
-      ) : null}
-      {chosen?.needsAltText ? (
-        <p className="text-sm font-medium text-destructive">This image needs alt text in the media library before it can be published.</p>
-      ) : null}
-      {options.length === 0 ? <p className="text-sm text-muted-foreground">The media library has nothing of this kind yet.</p> : null}
-    </div>
   );
 }

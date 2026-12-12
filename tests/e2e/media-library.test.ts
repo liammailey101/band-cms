@@ -155,6 +155,34 @@ describe("the media library", () => {
   });
 });
 
+describe("the media browser", () => {
+  it("chooses a News post's cover from a searchable grid, keeps focus inside, and returns it to the button", async () => {
+    const [id] = idsOf((await upload(`browse-${run}.png`, await png("#aa5500"))).headers.location as string);
+    const created = await send(adminHost, `${artistPath}/news/create`, { method: "POST", form: { title: `Browse ${run}` }, cookie });
+    const post = (created.headers.location as string).split("?")[0];
+    await inBrowser(async (page) => {
+      await page.goto(`${adminOrigin()}${post}`);
+      const choose = page.getByRole("button", { name: /Choose photo/ });
+      await choose.click();
+      const dialog = page.getByRole("dialog", { name: "Choose a photo" });
+      // The search box takes focus as it opens.
+      expect(await page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.type)).toBe("search");
+      await dialog.getByLabel("Search").fill(`browse-${run}`);
+      await dialog.getByRole("button", { name: new RegExp(`browse-${run}`, "i") }).click();
+      await dialog.getByRole("heading", { name: new RegExp(`browse-${run}`, "i") }).waitFor();
+      const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+      // Tab stays inside the open browser.
+      for (let i = 0; i < 12; i += 1) await page.keyboard.press("Tab");
+      expect(await page.evaluate(() => !!document.activeElement?.closest("dialog"))).toBe(true);
+      await dialog.getByRole("button", { name: "Use this photo" }).click();
+      await page.getByRole("button", { name: /Change photo/ }).waitFor();
+      expect(await page.evaluate(() => document.activeElement?.textContent)).toContain("Change photo");
+      expect(await page.locator('input[type="hidden"][name="coverImage"]').inputValue()).toBe(id);
+    });
+  });
+});
+
 function adminOrigin() {
   return `${baseUrl.protocol}//${adminHost}${baseUrl.port ? `:${baseUrl.port}` : ""}`;
 }
