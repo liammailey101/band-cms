@@ -69,6 +69,8 @@ export type ComponentContext = {
   /**
    * The address's query string, for filters visitors choose (such as the gig
    * archive's year). Paging stays in the path; filters ride along as `?...`.
+   * Read the parameters a Component uses every time, not only when another one is set: cached pages
+   * are kept by the parameters their Components read (src/sites/page-cache.ts).
    */
   query: URLSearchParams;
   /** Now, for whether a scheduled item is live yet, or a Gig upcoming. */
@@ -157,6 +159,12 @@ export type ComponentDefinition<Props extends Record<string, unknown> = Record<s
    * end is not found.
    */
   load?: (props: Props, context: ComponentContext) => Promise<Data>;
+  /**
+   * Set when what `load` returns differs for each visitor or each view, other than by the signed-in
+   * Fan (which is noticed by itself), such as a form's signed shown-time or search results: it is
+   * loaded on every view rather than kept with the cached page (src/sites/page-cache.ts).
+   */
+  perVisitor?: true;
   /**
    * Renders the Component. `media` finds the Artist's media by id, for
    * settings of kind "media"; `data` is what `load` returned; `slots` holds a

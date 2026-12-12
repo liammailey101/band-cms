@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  bigint,
   boolean,
   check,
   date,
@@ -1275,4 +1276,15 @@ export const billingAccounts = pgTable("billing_accounts", {
   /** The billed Sites last sent to Stripe. */
   quantity: integer("quantity"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * How many times anything a Site shows has changed, per Artist (#152): kept by database triggers on
+ * every table a Site page reads (drizzle/0043), so no way of changing a page can forget to say so.
+ * Site pages are cached under it (src/sites/page-cache.ts). No foreign key: rows are written while
+ * an Artist's rows are being deleted with it.
+ */
+export const artistCacheVersions = pgTable("artist_cache_versions", {
+  artistId: uuid("artist_id").primaryKey(),
+  version: bigint("version", { mode: "number" }).notNull().default(0),
 });

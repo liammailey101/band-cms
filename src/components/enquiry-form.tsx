@@ -194,6 +194,8 @@ export function EnquiryForm({ heading, intro, sendTo, inboxOnly, submitLabel, th
 
 export const enquiryFormComponent = defineComponent<EnquiryFormSettings, Data>({
   type: ENQUIRY_FORM_TYPE,
+  // Each view signs the time the form was shown (src/forms/enquiries.ts).
+  perVisitor: true,
   name: "Enquiry form",
   description:
     "A contact or booking form with your own questions. Enquiries are kept under Enquiries in the admin, and emailed to the address you give (or kept there only, if you choose).",
