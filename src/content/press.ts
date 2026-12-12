@@ -6,6 +6,7 @@ import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { log } from "../observability/log";
+import { PRESS_MESSAGES } from "@/admin/forms/messages";
 import { checkFields, need } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
 
@@ -79,7 +80,7 @@ function quoteFields(input: PressQuoteInput) {
       if (!quote || quote.length > 1000) throw new WorkspaceError("press-quote-invalid", "quote");
       return quote;
     },
-    link: () => need(CHECKS.link(input.link), "link"),
-    date: () => need(CHECKS.date(input.date), "date"),
+    link: () => need(CHECKS.link(input.link), "link", PRESS_MESSAGES),
+    date: () => need(CHECKS.date(input.date), "date", PRESS_MESSAGES),
   });
 }

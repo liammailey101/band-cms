@@ -147,6 +147,17 @@ describe("the Artist profile", () => {
 });
 
 describe("Line-up members", () => {
+  it("refuse every problem at once", async () => {
+    const { editor, artist } = await givenTeam();
+    await expect(addLineupMember(db, editor, artist.id, { name: " ", role: "x".repeat(201), photo: "", bio: "x".repeat(5001), current: true })).rejects.toMatchObject({
+      problems: [
+        { field: "name", code: "name-missing" },
+        { field: "role", code: "name-too-long" },
+        { field: "bio", code: "member-invalid" },
+      ],
+    });
+  });
+
   it("are added at the end, edited, reordered and deleted", async () => {
     const { editor, artist, image } = await givenTeam();
     const photo = await image(artist.id, "Feargal on stage");
@@ -183,6 +194,18 @@ describe("Line-up members", () => {
 });
 
 describe("press quotes", () => {
+  it("refuse every problem at once", async () => {
+    const { editor, artist } = await givenTeam();
+    await expect(addPressQuote(db, editor, artist.id, { outlet: "", quote: "", link: "http://nme.example", date: "1979-02-30" })).rejects.toMatchObject({
+      problems: [
+        { field: "outlet", code: "name-missing" },
+        { field: "quote", code: "press-quote-invalid" },
+        { field: "link", code: "press-link-invalid" },
+        { field: "date", code: "press-date-invalid" },
+      ],
+    });
+  });
+
   it("are listed newest first with undated ones last, and can be edited and deleted", async () => {
     const { editor, artist } = await givenTeam();
     const old = await addPressQuote(db, editor, artist.id, { outlet: "NME", quote: "Brilliant.", link: "https://nme.example/1", date: "1979-05-01" });
@@ -198,8 +221,8 @@ describe("press quotes", () => {
   it.each([
     [{ outlet: "" }, "name-missing", "outlet"],
     [{ quote: "" }, "press-quote-invalid", "quote"],
-    [{ link: "http://insecure.example" }, "link-invalid", "link"],
-    [{ date: "1979-02-30" }, "date-invalid", "date"],
+    [{ link: "http://insecure.example" }, "press-link-invalid", "link"],
+    [{ date: "1979-02-30" }, "press-date-invalid", "date"],
   ])("refuse %j", async (change, code, field) => {
     const { editor, artist } = await givenTeam();
     await expect(addPressQuote(db, editor, artist.id, { outlet: "NME", quote: "Great.", link: "", date: "", ...change })).rejects.toMatchObject({ code, field });

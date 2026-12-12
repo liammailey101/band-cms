@@ -5,6 +5,7 @@ import { artists, presaleCodes } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
+import { PRESALE_MESSAGES } from "@/admin/forms/messages";
 import { checkFields, need } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
 import { log } from "../observability/log";
@@ -84,7 +85,7 @@ async function codeOf(db: Pick<Db, "select">, artistId: string, codeId: string) 
 function codeFields(input: PresaleCodeInput) {
   // Every field is checked, so a refused form lists all its problems at once.
   return checkFields({
-    title: () => need(CHECKS.title(input.title), "title"),
+    title: () => need(CHECKS.name(input.title), "title", PRESALE_MESSAGES),
     code: () => {
       const code = input.code.trim();
       if (!code || code.length > 100) throw new WorkspaceError("presale-code-invalid", "code");
@@ -95,7 +96,7 @@ function codeFields(input: PresaleCodeInput) {
       if (details.length > 1000) throw new WorkspaceError("presale-code-invalid", "details");
       return details;
     },
-    link: () => need(CHECKS.link(input.link), "link"),
-    showUntil: () => need(CHECKS.date(input.showUntil), "showUntil", { "date-invalid": "presale-date-invalid" }),
+    link: () => need(CHECKS.link(input.link), "link", PRESALE_MESSAGES),
+    showUntil: () => need(CHECKS.date(input.showUntil), "showUntil", PRESALE_MESSAGES),
   });
 }

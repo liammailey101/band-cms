@@ -5,7 +5,6 @@ import type { RichTextBlock } from "../components/rich-text";
 import type { Db } from "../db/client";
 import { artistProfiles, artists, type ArtistLink, type BookingContact } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
-import { isUuid } from "../admin/uuid";
 import { richTextFromInput } from "./rich-text-input";
 import { WorkspaceError } from "../admin/workspace-error";
 import { loadArtistMedia, needsAltText } from "../media/media";
@@ -133,7 +132,8 @@ export async function saveArtistProfile(db: Db, actor: Actor, artistId: string, 
   const pressIds = ids(input.pressPhotos);
   const logoId = input.logo.trim().toLowerCase() || null;
   const riderId = input.techRider.trim().toLowerCase() || null;
-  const found = await loadArtistMedia(db, artistId, [...heroIds, ...pressIds, ...(logoId ? [logoId] : []), ...(riderId ? [riderId] : [])].filter(isUuid));
+  // Ids that are not UUIDs are left out by the lookup, and so refused below.
+  const found = await loadArtistMedia(db, artistId, [...heroIds, ...pressIds, ...(logoId ? [logoId] : []), ...(riderId ? [riderId] : [])]);
   const images = (list: string[], field: string) => {
     if (list.length > MAX_IMAGES) throw new WorkspaceError("profile-too-many-images", field);
     for (const id of list) {
@@ -166,7 +166,6 @@ export async function saveArtistProfile(db: Db, actor: Actor, artistId: string, 
       return genre;
     },
     logo: () => images(logoId ? [logoId] : [], "logo")[0] ?? null,
-    heroImages: () => images(heroIds, "heroImages"),
     socialLinks: () =>
       linesOf(input.socialLinks, { maxLines: 20, maxLength: 500 }, "profile-social-links-invalid", "socialLinks").map((line) => {
         const url = link(line);
@@ -181,6 +180,8 @@ export async function saveArtistProfile(db: Db, actor: Actor, artistId: string, 
         if (!label || label.length > 100 || !url) throw new WorkspaceError("profile-supporter-links-invalid", "supporterLinks");
         return { label, url };
       }),
+    // In the order the page shows them: hero images come after the links, press photos start the press kit.
+    heroImages: () => images(heroIds, "heroImages"),
     pressPhotos: () => images(pressIds, "pressPhotos"),
     techRider: () => {
       if (riderId && found.get(riderId)?.kind !== "file") throw new WorkspaceError("media-not-found", "techRider");

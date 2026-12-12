@@ -22,7 +22,8 @@ export function ImageChecklist({ id, name, legend, hint, options, chosen, error 
   const sorted = [...options].sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity));
   const describedBy = [`${id}-hint`, error ? `${id}-error` : ""].filter(Boolean).join(" ");
   return (
-    <fieldset className="grid gap-2" aria-describedby={describedBy}>
+    // With no images to tick, the fieldset carries the id, so the error summary's link still lands here.
+    <fieldset id={sorted.length === 0 ? id : undefined} tabIndex={sorted.length === 0 ? -1 : undefined} className="grid gap-2 outline-none" aria-describedby={describedBy}>
       <legend className="mb-1 text-sm font-medium">{legend}</legend>
       <FieldNotes id={id} hint={hint} error={error} />
       {sorted.length === 0 ? (

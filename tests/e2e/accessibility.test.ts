@@ -605,7 +605,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["an Artist profile", () => `/midnight-mango/artists/${undertonesId}/profile?error=image-needs-alt&field=heroImages&problems=heroImages:image-needs-alt,bookingEmail:booking-invalid`, ["profile-heroImages", "profile-bookingEmail"]],
     ["a Line-up member", () => `/midnight-mango${memberPath}?error=name-missing&field=name&problems=name:name-missing,role:name-too-long`, ["member-name", "member-role"]],
     ["a press quote", () => `/midnight-mango${pressQuotePath}?error=link-invalid&field=link&problems=link:link-invalid,date:date-invalid`, ["press-link", "press-date"]],
-    ["a new presale code", () => `/midnight-mango/artists/${undertonesId}/presale-codes/new?error=title-missing&field=title&problems=title:title-missing,showUntil:presale-date-invalid`, ["presale-title", "presale-showUntil"]],
+    ["a new presale code", () => `/midnight-mango/artists/${undertonesId}/presale-codes/new?error=presale-title-missing&field=title&problems=title:presale-title-missing,showUntil:presale-date-invalid`, ["presale-title", "presale-showUntil"]],
   ] as const)("summarises a refused %s, marks each field, puts focus on the summary and passes axe", async (_, path, fieldIds) => {
     const page = await signedIn.newPage();
     expect(await violations(page, admin(path()))).toEqual([]);
