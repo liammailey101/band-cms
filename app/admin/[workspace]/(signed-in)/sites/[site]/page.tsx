@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { Field } from "@/admin/components/field";
-import { FormError } from "@/admin/components/form-error";
+import { FormChecks } from "@/admin/components/form-checks";
 import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { PageStatusBadge } from "@/admin/components/page-status-badge";
@@ -12,7 +13,7 @@ import { pageRequestFor } from "@/admin/list-page-sizes";
 import { adminOrigin, adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
-import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
+import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { CONTENT_TYPES } from "@/admin/content-types";
 import { getDb } from "@/db/client";
 import { contentType } from "@/db/schema";
@@ -21,17 +22,21 @@ import { platformDomain } from "@/routing/platform-domain";
 
 type Props = {
   params: Promise<{ workspace: string; site: string }>;
-  searchParams: Promise<{ error?: string; field?: string; page?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; problems?: string; page?: string }>;
 };
 
-export const metadata: Metadata = { title: "Pages" };
+export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
+  return { title: titleWithProblems("Pages", await searchParams) };
+}
 
 /** A Site's Pages, and a form to create one. Designers of the Site's Artist and owners only. */
 export default async function SitePagesScreen({ params, searchParams }: Props) {
   const { workspace: slug, site: siteId } = await params;
   const query = await searchParams;
-  const error = workspaceErrorMessage(query.error);
-  const errorOn = (name: string) => (error && query.field === name ? error : null);
+  const problems = problemsFromQuery(query);
+  const errorOn = (name: string) => problems.find((p) => p.field === name)?.message ?? null;
+  // Only News posts have tag layouts, so a refused tag is the News one.
+  const summarised = problems.map((p) => (p.field === "tag" ? { ...p, id: "layout-tag-news" } : p));
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const site = await siteForDesign(db, staff, siteId).catch(notFoundOnRefusal);
@@ -57,116 +62,115 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
           Theme
         </Link>
       </PageHeader>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead scope="col">Page</TableHead>
-            <TableHead scope="col">Address</TableHead>
-            <TableHead scope="col">Status</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {pages.items.map((page) => (
-            <TableRow key={page.id}>
-              <TableCell className="font-medium">
-                <Link href={adminPath(slug, `/pages/${page.id}`)} className="underline underline-offset-4">
-                  {page.title}
-                </Link>
-              </TableCell>
-              <TableCell>{page.path}</TableCell>
-              <TableCell>
-                <PageStatusBadge status={page.status} />
-              </TableCell>
+      <FormChecks idPrefix="page" problems={summarised}>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Page</TableHead>
+              <TableHead scope="col">Address</TableHead>
+              <TableHead scope="col">Status</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      <ListPager workspace={slug} path={`/sites/${site.id}`} list="pages" paged={pages} noun={["Page", "Pages"]} />
-
-      <SectionCard title="Site frame" className="mt-10 max-w-xl">
-        <p className="text-sm text-muted-foreground">
-          The header, announcement bar and footer shown around every Page. Built from Components and published like a Page.
-        </p>
-        <form method="post" action={adminPath(slug, `/sites/${site.id}/frame`)} className="flex flex-wrap items-center gap-3">
-          <Button type="submit" variant="secondary">
-            {frame ? "Edit the Site frame" : "Create the Site frame"}
-          </Button>
-          {frame ? <PageStatusBadge status={frame.status} /> : null}
-        </form>
-      </SectionCard>
-
-      <SectionCard title="Detail layouts" className="mt-10 max-w-xl">
-        <p className="text-sm text-muted-foreground">
-          One Page design shows every item of a kind of Content, filled with that item, at the address its URL pattern gives.
-        </p>
-        <ul className="grid gap-3">
-          {layouts.map(({ type, page, tagged }) => (
-            <li key={type} className="grid gap-2">
-              {page ? (
-                <p className="flex flex-wrap items-center gap-2">
-                  <Link href={adminPath(slug, `/pages/${page.id}`)} className="font-medium underline underline-offset-4">
-                    {CONTENT_TYPES[type].layout}
+          </TableHeader>
+          <TableBody>
+            {pages.items.map((page) => (
+              <TableRow key={page.id}>
+                <TableCell className="font-medium">
+                  <Link href={adminPath(slug, `/pages/${page.id}`)} className="underline underline-offset-4">
+                    {page.title}
                   </Link>
-                  <span className="text-sm">{page.path}</span>
+                </TableCell>
+                <TableCell>{page.path}</TableCell>
+                <TableCell>
                   <PageStatusBadge status={page.status} />
-                </p>
-              ) : (
-                <form method="post" action={adminPath(slug, `/sites/${site.id}/detail-layouts`)}>
-                  <input type="hidden" name="contentType" value={type} />
-                  <Button type="submit" variant="secondary">
-                    {`Create the ${CONTENT_TYPES[type].layout}`}
-                  </Button>
-                </form>
-              )}
-              {tagged.map((layout) => (
-                <p key={layout.id} className="flex flex-wrap items-center gap-2 pl-4">
-                  <Link href={adminPath(slug, `/pages/${layout.id}`)} className="font-medium underline underline-offset-4">
-                    {`${CONTENT_TYPES[type].layout}: ${layout.detailTag}`}
-                  </Link>
-                  <span className="text-sm">{layout.path}</span>
-                  <PageStatusBadge status={layout.status} />
-                </p>
-              ))}
-              {TAGGED_DETAIL_TYPES.includes(type) ? (
-                <form method="post" action={adminPath(slug, `/sites/${site.id}/detail-layouts`)} className="grid gap-2 pl-4">
-                  <input type="hidden" name="contentType" value={type} />
-                  <Field
-                    id={`layout-tag-${type}`}
-                    label={`A layout for ${CONTENT_TYPES[type].items} with one tag`}
-                    name="tag"
-                    required
-                    maxLength={40}
-                    hint="Posts with that tag get their own address and design, such as live reviews under Tour dates. They show there instead of the main layout."
-                    error={errorOn("tag")}
-                  />
-                  <Button type="submit" variant="secondary" className="justify-self-start">
-                    Create the tag layout
-                  </Button>
-                </form>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      </SectionCard>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <ListPager workspace={slug} path={`/sites/${site.id}`} list="pages" paged={pages} noun={["Page", "Pages"]} />
 
-      <SectionCard title="Create a Page" className="mt-10 max-w-xl">
-        <form method="post" action={adminPath(slug, `/sites/${site.id}/pages`)} className="grid gap-4">
-          <FormError message={error} />
-          <Field id="page-title" label="Title" name="title" required maxLength={200} error={errorOn("title")} />
-          <Field
-            id="page-slug"
-            error={errorOn("slug")}
-            label="Address"
-            name="slug"
-            required
-            maxLength={200}
-            hint="Lower-case letters, numbers and hyphens, such as tour or news/archive."
-          />
-          <Button type="submit" className="justify-self-start">
-            Create Page
-          </Button>
-        </form>
-      </SectionCard>
+        <SectionCard title="Site frame" className="mt-10 max-w-xl">
+          <p className="text-sm text-muted-foreground">
+            The header, announcement bar and footer shown around every Page. Built from Components and published like a Page.
+          </p>
+          <form method="post" action={adminPath(slug, `/sites/${site.id}/frame`)} className="flex flex-wrap items-center gap-3">
+            <Button type="submit" variant="secondary">
+              {frame ? "Edit the Site frame" : "Create the Site frame"}
+            </Button>
+            {frame ? <PageStatusBadge status={frame.status} /> : null}
+          </form>
+        </SectionCard>
+
+        <SectionCard title="Detail layouts" className="mt-10 max-w-xl">
+          <p className="text-sm text-muted-foreground">
+            One Page design shows every item of a kind of Content, filled with that item, at the address its URL pattern gives.
+          </p>
+          <ul className="grid gap-3">
+            {layouts.map(({ type, page, tagged }) => (
+              <li key={type} className="grid gap-2">
+                {page ? (
+                  <p className="flex flex-wrap items-center gap-2">
+                    <Link href={adminPath(slug, `/pages/${page.id}`)} className="font-medium underline underline-offset-4">
+                      {CONTENT_TYPES[type].layout}
+                    </Link>
+                    <span className="text-sm">{page.path}</span>
+                    <PageStatusBadge status={page.status} />
+                  </p>
+                ) : (
+                  <form method="post" action={adminPath(slug, `/sites/${site.id}/detail-layouts`)}>
+                    <input type="hidden" name="contentType" value={type} />
+                    <Button type="submit" variant="secondary">
+                      {`Create the ${CONTENT_TYPES[type].layout}`}
+                    </Button>
+                  </form>
+                )}
+                {tagged.map((layout) => (
+                  <p key={layout.id} className="flex flex-wrap items-center gap-2 pl-4">
+                    <Link href={adminPath(slug, `/pages/${layout.id}`)} className="font-medium underline underline-offset-4">
+                      {`${CONTENT_TYPES[type].layout}: ${layout.detailTag}`}
+                    </Link>
+                    <span className="text-sm">{layout.path}</span>
+                    <PageStatusBadge status={layout.status} />
+                  </p>
+                ))}
+                {TAGGED_DETAIL_TYPES.includes(type) ? (
+                  <form method="post" action={adminPath(slug, `/sites/${site.id}/detail-layouts`)} className="grid gap-2 pl-4">
+                    <input type="hidden" name="contentType" value={type} />
+                    <Field
+                      id={`layout-tag-${type}`}
+                      label={`A layout for ${CONTENT_TYPES[type].items} with one tag`}
+                      name="tag"
+                      summarised
+                      hint="Posts with that tag get their own address and design, such as live reviews under Tour dates. They show there instead of the main layout."
+                      error={errorOn("tag")}
+                    />
+                    <Button type="submit" variant="secondary" className="justify-self-start">
+                      Create the tag layout
+                    </Button>
+                  </form>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+
+        <SectionCard title="Create a Page" className="mt-10 max-w-xl">
+          <form method="post" action={adminPath(slug, `/sites/${site.id}/pages`)} noValidate className="grid gap-4">
+            <Field id="page-title" label="Title" name="title" check="title" count="title" summarised error={errorOn("title")} />
+            <Field
+              id="page-slug"
+              error={errorOn("slug")}
+              summarised
+              label="Address"
+              name="slug"
+              hint="Lower-case letters, numbers and hyphens, such as tour or news/archive."
+            />
+            <Button type="submit" className="justify-self-start">
+              Create Page
+            </Button>
+          </form>
+        </SectionCard>
+      </FormChecks>
     </>
   );
 }

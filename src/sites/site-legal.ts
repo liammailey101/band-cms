@@ -1,3 +1,4 @@
+import { checkFields } from "@/admin/forms/problems";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
@@ -182,8 +183,17 @@ export async function saveLegal(db: Db, actor: Actor, siteId: string, form: Form
     if (text.length > LIMITS[name]) throw new WorkspaceError("legal-too-long", name);
     return text;
   };
-  const values = { ownerName: field("ownerName"), contactEmail: field("contactEmail"), postalAddress: field("postalAddress"), otherServices: field("otherServices") };
-  if (values.contactEmail && !isEmailAddress(values.contactEmail)) throw new WorkspaceError("email-invalid", "contactEmail");
+  // Every field is checked, so a refused form lists all its problems at once.
+  const values = checkFields({
+    ownerName: () => field("ownerName"),
+    contactEmail: () => {
+      const email = field("contactEmail");
+      if (email && !isEmailAddress(email)) throw new WorkspaceError("email-invalid", "contactEmail");
+      return email;
+    },
+    postalAddress: () => field("postalAddress"),
+    otherServices: () => field("otherServices"),
+  });
   await db
     .insert(siteLegal)
     .values({ siteId: site.id, ...values })
