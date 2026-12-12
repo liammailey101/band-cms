@@ -8,15 +8,19 @@ afterAll(() => db.$client.end());
 
 describe("indexes (#150)", () => {
   it("indexes every column that ties a row to its owner (deleted with it), so finding a Page's Components or a Site's rows never scans the whole table", async () => {
-    const unindexed = await db.execute<{ owner: string }>(sql`
-      select c.conrelid::regclass || '.' || a.attname as owner
+    const owners = await db.execute<{ owner: string; indexed: boolean }>(sql`
+      select c.conrelid::regclass || '.' || a.attname as owner,
+        exists (
+          select 1 from pg_index i
+          where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1] and i.indpred is null
+        ) as indexed
       from pg_constraint c
       join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
       where c.contype = 'f' and c.confdeltype = 'c' and array_length(c.conkey, 1) = 1
-        and not exists (select 1 from pg_index i where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1])
       order by 1`);
 
-    expect(unindexed.rows.map((row) => row.owner)).toEqual([]);
+    expect(owners.rows.length).toBeGreaterThan(20);
+    expect(owners.rows.filter((row) => !row.indexed).map((row) => row.owner)).toEqual([]);
   });
 
   it("finds a Page's Components in order by index", async () => {
