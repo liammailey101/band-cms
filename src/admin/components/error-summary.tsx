@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useRef } from "react";
 
-export type SummaryProblem = { field: string; message: string };
+/** A problem to list: its field, the message, and the id of the control to go to when it is not `<idPrefix>-<field>`. */
+export type SummaryProblem = { field: string; message: string; id?: string };
 
 const ERROR_PREFIX = "Error: ";
 
@@ -53,10 +54,10 @@ export function ErrorSummary({
           <li key={`${problem.field}:${problem.message}`}>
             {problem.field ? (
               <a
-                href={`#${fieldId(problem.field)}`}
+                href={`#${problem.id ?? fieldId(problem.field)}`}
                 className="font-medium text-destructive underline underline-offset-4"
                 onClick={(event) => {
-                  const target = document.getElementById(fieldId(problem.field));
+                  const target = document.getElementById(problem.id ?? fieldId(problem.field));
                   if (!target) return;
                   // Go to the field itself, with its label in view, as following the link alone does not focus it.
                   event.preventDefault();

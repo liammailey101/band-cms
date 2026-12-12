@@ -45,13 +45,10 @@ describe("Component settings from a form", () => {
     expect(result).toMatchObject({ ok: true, props: { featured: false } });
   });
 
-  it("refuses settings the schema rejects, naming the first bad field", () => {
-    expect(settingsFromForm(quote, form({ text: "  ", stars: "3", align: "left" }))).toEqual({
-      ok: false,
-      field: "text",
-    });
-    expect(settingsFromForm(quote, form({ text: "x", stars: "9", align: "left" }))).toMatchObject({ ok: false, field: "stars" });
-    expect(settingsFromForm(quote, form({ text: "x", stars: "3", align: "right" }))).toMatchObject({ ok: false, field: "align" });
+  it("refuses settings the schema rejects, naming every bad field in form order", () => {
+    expect(settingsFromForm(quote, form({ text: "  ", stars: "3", align: "left" }))).toEqual({ ok: false, fields: ["text"] });
+    expect(settingsFromForm(quote, form({ text: "x", stars: "9", align: "left" }))).toEqual({ ok: false, fields: ["stars"] });
+    expect(settingsFromForm(quote, form({ text: "  ", stars: "9", align: "right" }))).toEqual({ ok: false, fields: ["text", "stars", "align"] });
   });
 
   it("fills a form from saved settings", () => {

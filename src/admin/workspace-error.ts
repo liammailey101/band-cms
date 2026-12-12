@@ -77,7 +77,6 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "content-type-unknown": "That kind of Content can't have a Detail layout.",
   "component-not-found": "That Component is no longer on the Page.",
   "settings-invalid": "A Component setting is not valid. Correct it and save again.",
-  "seo-too-long": "Search titles must be 70 characters or fewer, and descriptions 300.",
   "nothing-to-publish": "There are no unpublished changes to publish.",
   "theme-invalid": "That value is not valid. Colours must be like #1a2b3c, and sizes within the range shown.",
   "theme-contrast":

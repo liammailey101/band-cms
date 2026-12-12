@@ -6,7 +6,7 @@ import { SortableComponents } from "@/admin/components/sortable-components";
 import { Disclosure } from "@/admin/shell/disclosure";
 import { cn } from "@/admin/ui/utils";
 import { Field } from "@/admin/components/field";
-import { FormError } from "@/admin/components/form-error";
+import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { PageStatusBadge } from "@/admin/components/page-status-badge";
@@ -15,7 +15,8 @@ import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Label } from "@/admin/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/admin/ui/native-select";
-import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
+import { notFoundOnRefusal } from "@/admin/workspace-error";
+import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { componentRegistry } from "@/components/registry";
 import { settingsToForm } from "@/components/settings";
 import { getDb } from "@/db/client";
@@ -97,6 +98,7 @@ type Props = {
   searchParams: Promise<{
     error?: string;
     field?: string;
+    problems?: string;
     component?: string;
     published?: string;
     discarded?: string;
@@ -106,7 +108,9 @@ type Props = {
   }>;
 };
 
-export const metadata: Metadata = { title: "Edit Page" };
+export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
+  return { title: titleWithProblems("Edit Page", await searchParams) };
+}
 
 const NOTICES = {
   published: "Published. Visitors now see this version.",
@@ -129,10 +133,12 @@ export default async function PageBuilder({ params, searchParams }: Props) {
     mediaPickerOptions(getDb(), staff, slug, page.site.artistId, mediaIdsOf(draft)),
     contentPickerOptions(getDb(), staff, page.site.artistId),
   ]);
-  const error = workspaceErrorMessage(query.error);
+  const problems = problemsFromQuery(query);
   const errorOnComponent = query.component && draft.components.some((c) => c.id === query.component) ? query.component : null;
-  // A refused Page setting is marked on its field; the banner above sums it up either way.
-  const errorOn = (name: string) => (error && !errorOnComponent && query.field === name ? error : null);
+  // Problems belong to the selected Component's settings form, or else to the Page settings form.
+  const fieldPrefix = errorOnComponent ? `c-${errorOnComponent}` : "page";
+  const summarised = problems.map((p) => (p.field ? { ...p, id: `${fieldPrefix}-${p.field}` } : p));
+  const errorOn = (name: string) => (errorOnComponent ? null : (problems.find((p) => p.field === name)?.message ?? null));
   const notice = (Object.keys(NOTICES) as (keyof typeof NOTICES)[]).find((key) => query[key]);
   const base = adminPath(slug, `/pages/${page.id}`);
   const status = !page.isPublished ? "unpublished" : page.hasDraft ? "changed" : "published";
@@ -274,18 +280,17 @@ export default async function PageBuilder({ params, searchParams }: Props) {
   function componentSettings(index: number) {
     const placed = draft.components[index];
     const definition = componentRegistry.get(placed.type);
-    const invalid = errorOnComponent === placed.id && query.field && error ? { field: query.field, message: error } : null;
     if (definition?.frame === "fixed") {
       return <p className="text-sm text-muted-foreground">Each Page&apos;s own Components show here. Move it to put Components above or below them.</p>;
     }
     if (!definition) return <p className="text-sm text-muted-foreground">This Component is no longer in the library and is not shown on the Site.</p>;
     return (
-      <form method="post" action={`${base}/components/${placed.id}`} className="grid gap-4">
+      <form method="post" action={`${base}/components/${placed.id}`} noValidate className="grid gap-4">
         <SettingsFields
           idPrefix={`c-${placed.id}`}
           fields={definition.fields}
           values={settingsToForm(definition, placed.props)}
-          invalid={invalid}
+          problems={errorOnComponent === placed.id ? problems : []}
           media={media}
           content={content}
         />
@@ -335,151 +340,155 @@ export default async function PageBuilder({ params, searchParams }: Props) {
       </PageHeader>
 
       {notice ? <Notice className="mb-6">{NOTICES[notice]}</Notice> : null}
-      <FormError message={error} className="mb-6" />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <section aria-labelledby="components-heading" className="grid gap-3">
-          <h2 id="components-heading" className="text-lg font-semibold">
-            Components
-          </h2>
-          {page.isFrame ? (
-            <p className="text-sm text-muted-foreground">
-              The Site frame shows around every Page of the Site: put the header and announcement bar above the Page content, and the footer
-              below.
-            </p>
-          ) : null}
-          {draft.components.length === 0 ? (
-            <p className="text-sm text-muted-foreground">This Page has no Components yet. Add one below.</p>
-          ) : (
-            <SortableComponents className="grid gap-3">{tree.roots.map((i) => renderCard(i, 3))}</SortableComponents>
-          )}
-          <AddComponent action={`${base}/components`} id="add-component" label="Add a Component" types={offeredAtTop} />
-        </section>
-
-        <aside id="settings" aria-labelledby="settings-heading" className="rounded-lg border bg-card lg:sticky lg:top-20">
-          <h2 id="settings-heading" className="sr-only">
-            Settings
-          </h2>
-          <nav aria-label="Settings" className="flex gap-1 border-b p-2">
-            {selected ? (
-              <Link href={selectHref(selected.id)} aria-current={tab === "component" ? "page" : undefined} className={tabClass}>
-                Component
-              </Link>
+      <FormChecks idPrefix="page" problems={summarised}>
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <section aria-labelledby="components-heading" className="grid gap-3">
+            <h2 id="components-heading" className="text-lg font-semibold">
+              Components
+            </h2>
+            {page.isFrame ? (
+              <p className="text-sm text-muted-foreground">
+                The Site frame shows around every Page of the Site: put the header and announcement bar above the Page content, and the footer
+                below.
+              </p>
+            ) : null}
+            {draft.components.length === 0 ? (
+              <p className="text-sm text-muted-foreground">This Page has no Components yet. Add one below.</p>
             ) : (
-              <span className={cn(tabClass, "text-muted-foreground")}>Component</span>
+              <SortableComponents className="grid gap-3">{tree.roots.map((i) => renderCard(i, 3))}</SortableComponents>
             )}
-            <Link
-              href={`${base}?tab=page${selected ? `&component=${encodeURIComponent(selected.id)}` : ""}#settings-title`}
-              aria-current={tab === "page" ? "page" : undefined}
-              className={tabClass}
-            >
-              {page.isFrame ? "About the frame" : "Page settings"}
-            </Link>
-          </nav>
-          <div className="grid gap-4 p-5">
-            {tab === "component" && selected ? (
-              <>
-                <h3 id="settings-title" tabIndex={-1} className="font-heading text-base font-semibold">
-                  {labelOf(selectedIndex)}
-                </h3>
-                {componentSettings(selectedIndex)}
-              </>
-            ) : (
-              <>
-                {selected ? null : <p className="text-sm text-muted-foreground">Choose a Component in the list to change its settings.</p>}
-                <h3 id="settings-title" tabIndex={-1} className="font-heading text-base font-semibold">
-                  {page.isFrame ? "About the frame" : "Page settings"}
-                </h3>
-                {page.isFrame ? (
-                  <p className="text-sm text-muted-foreground">The Site frame has no settings of its own. Visitors see changes once you publish.</p>
-                ) : (
-            <form method="post" action={`${base}/settings`} className="grid gap-4">
-              <Field
-                id="page-title"
-                label="Title"
-                name="title"
-                required
-                maxLength={200}
-                defaultValue={draft.title}
-                error={errorOn("title")}
-              />
-              {page.detailOf ? (
-                <Field
-                  id="page-slug"
-                  label="URL pattern"
-                  name="slug"
-                  required
-                  maxLength={200}
-                  defaultValue={draft.path.slice(1)}
-                  error={errorOn("slug")}
-                  hint="Where each item is shown. Use {slug} for its URL name, and optionally {year} and {month} (its date), such as news/{slug} or gigs/{year}/{slug}."
-                />
-              ) : page.isHome ? (
+            <AddComponent action={`${base}/components`} id="add-component" label="Add a Component" types={offeredAtTop} />
+          </section>
+
+          <aside id="settings" aria-labelledby="settings-heading" className="rounded-lg border bg-card lg:sticky lg:top-20">
+            <h2 id="settings-heading" className="sr-only">
+              Settings
+            </h2>
+            <nav aria-label="Settings" className="flex gap-1 border-b p-2">
+              {selected ? (
+                <Link href={selectHref(selected.id)} aria-current={tab === "component" ? "page" : undefined} className={tabClass}>
+                  Component
+                </Link>
+              ) : (
+                <span className={cn(tabClass, "text-muted-foreground")}>Component</span>
+              )}
+              <Link
+                href={`${base}?tab=page${selected ? `&component=${encodeURIComponent(selected.id)}` : ""}#settings-title`}
+                aria-current={tab === "page" ? "page" : undefined}
+                className={tabClass}
+              >
+                {page.isFrame ? "About the frame" : "Page settings"}
+              </Link>
+            </nav>
+            <div className="grid gap-4 p-5">
+              {tab === "component" && selected ? (
                 <>
-                  <input type="hidden" name="slug" value="" />
-                  <p className="text-sm text-muted-foreground">This is the home Page, at the Site&apos;s main address.</p>
+                  <h3 id="settings-title" tabIndex={-1} className="font-heading text-base font-semibold">
+                    {labelOf(selectedIndex)}
+                  </h3>
+                  {componentSettings(selectedIndex)}
                 </>
               ) : (
+                <>
+                  {selected ? null : <p className="text-sm text-muted-foreground">Choose a Component in the list to change its settings.</p>}
+                  <h3 id="settings-title" tabIndex={-1} className="font-heading text-base font-semibold">
+                    {page.isFrame ? "About the frame" : "Page settings"}
+                  </h3>
+                  {page.isFrame ? (
+                    <p className="text-sm text-muted-foreground">The Site frame has no settings of its own. Visitors see changes once you publish.</p>
+                  ) : (
+              <form method="post" action={`${base}/settings`} noValidate className="grid gap-4">
                 <Field
-                  id="page-slug"
-                  label="Address"
-                  name="slug"
-                  required
-                  maxLength={200}
-                  defaultValue={draft.path.slice(1)}
-                  error={errorOn("slug")}
-                  hint="Lower-case letters, numbers and hyphens, such as tour or news/archive."
+                  id="page-title"
+                  label="Title"
+                  name="title"
+                  check="title"
+                  count="title"
+                  summarised
+                  defaultValue={draft.title}
+                  error={errorOn("title")}
                 />
-              )}
-              <Field
-                id="page-seo-title"
-                label="Search title"
-                name="seoTitle"
-                maxLength={70}
-                defaultValue={draft.seoTitle ?? ""}
-                error={errorOn("seoTitle")}
-                hint="Shown in search results and browser tabs. Leave empty to use the title."
-              />
-              <Field
-                id="page-seo-description"
-                label="Search description"
-                name="seoDescription"
-                maxLength={300}
-                defaultValue={draft.seoDescription ?? ""}
-                error={errorOn("seoDescription")}
-                hint="One or two sentences for search results."
-              />
-              {page.detailOf ? null : (
-                <div className="grid gap-1">
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      id="page-hide-from-search"
-                      name="hideFromSearch"
-                      className="size-4 accent-primary"
-                      defaultChecked={draft.hideFromSearch ?? false}
-                      aria-describedby="page-hide-from-search-hint"
-                    />
-                    <Label htmlFor="page-hide-from-search">Keep out of search engines</Label>
-                  </div>
-                  <p id="page-hide-from-search-hint" className="text-sm text-muted-foreground">
-                    Asks Google and others not to list this Page, such as a press kit or search results. Visitors can still open it.
-                  </p>
-                </div>
-              )}
-              <Button type="submit" variant="secondary" className="justify-self-start">
-                Save settings
-              </Button>
-            </form>
+                {page.detailOf ? (
+                  <Field
+                    id="page-slug"
+                    label="URL pattern"
+                    name="slug"
+                    summarised
+                    defaultValue={draft.path.slice(1)}
+                    error={errorOn("slug")}
+                    hint="Where each item is shown. Use {slug} for its URL name, and optionally {year} and {month} (its date), such as news/{slug} or gigs/{year}/{slug}."
+                  />
+                ) : page.isHome ? (
+                  <>
+                    <input type="hidden" name="slug" value="" />
+                    <p className="text-sm text-muted-foreground">This is the home Page, at the Site&apos;s main address.</p>
+                  </>
+                ) : (
+                  <Field
+                    id="page-slug"
+                    label="Address"
+                    name="slug"
+                    summarised
+                    defaultValue={draft.path.slice(1)}
+                    error={errorOn("slug")}
+                    hint="Lower-case letters, numbers and hyphens, such as tour or news/archive."
+                  />
                 )}
-              </>
-            )}
-          </div>
-          <p className="border-t px-5 py-3 text-sm text-muted-foreground">
-            {query.saved ? "Saved to Draft just now." : "Changes are saved as a Draft until you publish."}
-          </p>
-        </aside>
-      </div>
+                <Field
+                  id="page-seoTitle"
+                  label="Search title"
+                  name="seoTitle"
+                  check="seoTitle"
+                  count="seoTitle"
+                  summarised
+                  defaultValue={draft.seoTitle ?? ""}
+                  error={errorOn("seoTitle")}
+                  hint="Shown in search results and browser tabs. Leave empty to use the title."
+                />
+                <Field
+                  id="page-seoDescription"
+                  label="Search description"
+                  name="seoDescription"
+                  check="seoDescription"
+                  count="seoDescription"
+                  summarised
+                  defaultValue={draft.seoDescription ?? ""}
+                  error={errorOn("seoDescription")}
+                  hint="One or two sentences for search results."
+                />
+                {page.detailOf ? null : (
+                  <div className="grid gap-1">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        id="page-hide-from-search"
+                        name="hideFromSearch"
+                        className="size-4 accent-primary"
+                        defaultChecked={draft.hideFromSearch ?? false}
+                        aria-describedby="page-hide-from-search-hint"
+                      />
+                      <Label htmlFor="page-hide-from-search">Keep out of search engines</Label>
+                    </div>
+                    <p id="page-hide-from-search-hint" className="text-sm text-muted-foreground">
+                      Asks Google and others not to list this Page, such as a press kit or search results. Visitors can still open it.
+                    </p>
+                  </div>
+                )}
+                <Button type="submit" variant="secondary" className="justify-self-start">
+                  Save settings
+                </Button>
+              </form>
+                  )}
+                </>
+              )}
+            </div>
+            <p className="border-t px-5 py-3 text-sm text-muted-foreground">
+              {query.saved ? "Saved to Draft just now." : "Changes are saved as a Draft until you publish."}
+            </p>
+          </aside>
+        </div>
+      </FormChecks>
     </>
   );
 }

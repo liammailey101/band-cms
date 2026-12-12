@@ -118,7 +118,7 @@ export function FormChecks({ idPrefix, problems: fromServer, children }: Props) 
           for (const element of form.querySelectorAll<Checked>("[data-check]")) {
             const message = problemWith(element);
             markField(element, message);
-            if (message) found.push({ field: element.name, message });
+            if (message) found.push({ field: element.name, message, id: element.id });
           }
           if (found.length === 0) return;
           event.preventDefault();
