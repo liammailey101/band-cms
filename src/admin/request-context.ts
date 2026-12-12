@@ -8,7 +8,7 @@ import { adminPath } from "./paths";
 import { isCrossSitePost, requestOrigin, seeOther } from "../routing/http";
 import { addLogContext, log, tagRequest } from "../observability/log";
 import { currentRequestId, withRequestLog } from "../observability/request-log";
-import { WorkspaceError } from "./workspace-error";
+import { WorkspaceError, workspaceErrorMessage } from "./workspace-error";
 import { findSignedInStaff, findWorkspaceBySlug } from "./sign-in";
 
 export { adminPath, isCrossSitePost, seeOther };
@@ -188,4 +188,25 @@ export async function handleStaffDownload(
 export function field(form: FormData, name: string) {
   const value = form.get(name);
   return typeof value === "string" ? value : "";
+}
+
+/**
+ * Handle an admin request sent by script (such as one file of a drag-and-drop upload), answering
+ * in JSON: what `action` returns, or `{ error, field, detail, message }` (the first problem) with
+ * status 422 when refused.
+ */
+export async function handleStaffJson(request: Request, workspaceSlug: string, action: (signedIn: SignedIn, form: FormData) => Promise<Record<string, unknown>>) {
+  return withRequestLog("admin.json.handled", request, { workspaceSlug }, async () => {
+    const { signedIn, refused } = await staffForPost(request, workspaceSlug, false);
+    if (refused) return refused;
+    addLogContext({ workspaceId: signedIn.workspace.id, staffId: signedIn.staff.id });
+    const form = await request.formData().catch(() => new FormData());
+    try {
+      return Response.json(await action(signedIn, form));
+    } catch (error) {
+      if (!(error instanceof WorkspaceError)) throw error;
+      log.info("admin.form.refused", { code: error.code, field: error.field, problemCount: error instanceof FormProblems ? error.problems.length : 1 });
+      return Response.json({ error: error.code, field: error.field ?? null, detail: error.detail ?? null, message: workspaceErrorMessage(error.code) }, { status: 422 });
+    }
+  });
 }

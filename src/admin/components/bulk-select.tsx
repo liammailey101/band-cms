@@ -63,12 +63,20 @@ export function BulkBar({ formId, action, back, children }: { formId: string; ac
   );
 }
 
-/** A box that takes focus when it appears, such as an "Are you sure?" question. */
+/**
+ * A box that takes focus when it appears, such as an "Are you sure?" question. It scrolls its top into
+ * view below the sticky top bar, even when the box is taller than the window (WCAG 2.4.11).
+ */
 export function FocusOnShow({ labelledBy, className, children }: { labelledBy: string; className?: string; children: ReactNode }) {
   const area = useRef<HTMLElement>(null);
-  useEffect(() => area.current?.focus(), []);
+  useEffect(() => {
+    const box = area.current;
+    if (!box) return;
+    box.focus({ preventScroll: true });
+    box.scrollIntoView({ block: "start" });
+  }, []);
   return (
-    <section ref={area} tabIndex={-1} aria-labelledby={labelledBy} className={className}>
+    <section ref={area} tabIndex={-1} aria-labelledby={labelledBy} className={["scroll-mt-20", className].filter(Boolean).join(" ")}>
       {children}
     </section>
   );

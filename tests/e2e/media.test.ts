@@ -35,8 +35,8 @@ describe("the media library", () => {
     expect(uploaded.headers.location).toMatch(new RegExp(`^${library}\\?uploaded=1&added=`));
 
     const listing = await send(adminHost, `${library}?q=${run}`, { cookie });
-    const itemPath = new RegExp(`href="(${library}/[0-9a-f-]{36})"[^>]*>Stage ${run}<`).exec(listing.body)![1];
-    const mediaId = itemPath.split("/").pop()!;
+    const mediaId = new URL(uploaded.headers.location as string, "http://x").searchParams.get("added")!;
+    const itemPath = `${library}/${mediaId}`;
     expect(listing.body).toContain("Needs alt text");
 
     // A Page with the image can't be published until the image has alt text.
@@ -72,9 +72,7 @@ describe("the media library", () => {
 
   it("serves media only on its own Artist's Sites", async () => {
     const pdf = new TextEncoder().encode(`%PDF-1.7 press kit ${run}`);
-    await upload(`EPK ${run}.pdf`, pdf, "application/pdf");
-    const listing = await send(adminHost, `${library}?q=${encodeURIComponent(`EPK ${run}`)}`, { cookie });
-    const mediaId = new RegExp(`${library}/([0-9a-f-]{36})"`).exec(listing.body)![1];
+    const mediaId = new URL((await upload(`EPK ${run}.pdf`, pdf, "application/pdf")).headers.location as string, "http://x").searchParams.get("added")!;
     expect((await get(siteHost, `/_media/${mediaId}/original`)).body).toContain(`press kit ${run}`);
 
     const other = `media-${run}`;

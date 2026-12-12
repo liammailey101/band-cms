@@ -3,21 +3,18 @@ import Link from "next/link";
 import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
 import { FocalPointPicker } from "@/admin/components/focal-point-picker";
+import { MediaDetailsForm } from "@/admin/components/media-details-form";
 import { MediaUsageList } from "@/admin/components/media-usage-list";
-import { TagField } from "@/admin/components/tag-field";
-import { similarTagOf } from "@/admin/media-tag-form";
+import { similarTagOf } from "@/media/tag-names";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
-import { Label } from "@/admin/ui/label";
-import { Textarea } from "@/admin/ui/textarea";
 import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
-import { artistForMedia, formatSize, mediaWithUsage, needsAltText } from "@/media/media";
+import { artistForMedia, formatSize, mediaWithUsage } from "@/media/media";
 import { listTags, tagsOfMedia } from "@/media/media-tags";
-import { needsTags } from "@/media/tag-names";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string; media: string }>;
@@ -76,69 +73,14 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
         </div>
 
         <SectionCard title="Details">
-          <form method="post" action={`${library}/${item.id}/save`} className="grid gap-4">
-            <Field id="media-title" label="Title" name="title" required maxLength={200} defaultValue={item.title} error={errorOn("title")} />
-            <TagField
-              id="media-tags"
-              label={needsTags(item.kind) ? "Tags" : "Tags (optional)"}
-              hint="Words to find it by, such as live, 1979 or press. Photos and videos need at least one."
-              initial={tagged.get(item.id) ?? []}
-              known={known}
-              error={errorOn("tags")}
-              similar={similarTagOf(query)}
-            />
-            {item.kind === "image" ? (
-              <>
-                <div className="grid gap-2">
-                  <Label htmlFor="media-altText">Alt text</Label>
-                  <Textarea
-                    id="media-altText"
-                    name="altText"
-                    rows={3}
-                    maxLength={500}
-                    defaultValue={item.altText ?? ""}
-                    aria-describedby={["media-altText-hint", errorOn("altText") ? "media-altText-error" : ""].filter(Boolean).join(" ")}
-                    aria-invalid={errorOn("altText") ? true : undefined}
-                    autoFocus={!!errorOn("altText")}
-                  />
-                  <p id="media-altText-hint" className="text-sm text-muted-foreground">
-                    Say what the image shows, for people who can&apos;t see it, such as &quot;The band on stage at the Ulster Hall&quot;.
-                    {needsAltText(item) ? " This image has none yet." : ""}
-                  </p>
-                  {errorOn("altText") ? (
-                    <p id="media-altText-error" className="text-sm font-medium text-destructive">
-                      {errorOn("altText")}
-                    </p>
-                  ) : null}
-                </div>
-                <div className="flex items-center gap-2">
-                  <input id="media-decorative" name="decorative" type="checkbox" defaultChecked={item.decorative} className="size-4 accent-primary" />
-                  <Label htmlFor="media-decorative">Decorative only: screen readers skip it</Label>
-                </div>
-                <Field
-                  id="media-caption"
-                  label="Caption"
-                  name="caption"
-                  maxLength={300}
-                  defaultValue={item.caption}
-                  error={errorOn("caption")}
-                  hint="Optional. Shown under the image where a Component shows captions, such as Press photos."
-                />
-                <Field
-                  id="media-credit"
-                  label="Credit"
-                  name="credit"
-                  maxLength={200}
-                  defaultValue={item.credit}
-                  error={errorOn("credit")}
-                  hint="Optional. Who took it, such as Sam Lee. Shown as Photo: Sam Lee where a Component shows credits."
-                />
-              </>
-            ) : null}
-            <Button type="submit" variant="secondary" className="justify-self-start">
-              Save details
-            </Button>
-          </form>
+          <MediaDetailsForm
+            action={`${library}/${item.id}/save`}
+            item={item}
+            tags={tagged.get(item.id) ?? []}
+            known={known}
+            errorOn={errorOn}
+            similar={similarTagOf(query)}
+          />
         </SectionCard>
       </div>
 

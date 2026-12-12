@@ -1,6 +1,8 @@
+import AxeBuilder from "@axe-core/playwright";
 import sharp from "sharp";
+import { chromium, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { send } from "./http";
+import { baseUrl, platformDomain, send } from "./http";
 import { adminHost, signInAs } from "./outbox";
 
 /** The media library: copies spotted on upload, files replaced in place, focal points, list view, filters and bulk tags. */
@@ -85,4 +87,90 @@ describe("the media library", () => {
     expect(shown.body).toContain("Tagged 1 item.");
     expect(shown.body).toContain("1979, live, press");
   });
+
+  it("opens an item in a side panel and saves its details there, staying in the library", async () => {
+    const [id] = idsOf((await upload(`panel-${run}.png`, await png("#552288"))).headers.location as string);
+    const panel = await send(adminHost, `${library}?type=image&item=${id}`, { cookie });
+    expect(panel.body).toContain('id="media-panel-title"');
+    expect(panel.body).toContain("Replace file, focal point or delete");
+
+    const saved = await send(adminHost, `${library}/${id}/save`, {
+      method: "POST",
+      form: { back: `?type=image&item=${id}`, title: `Panel ${run}`, altText: "Purple square", tags: "live" },
+      cookie,
+    });
+    expect(saved.headers.location).toBe(`${library}?type=image&item=${id}&saved=1`);
+    const refused = await send(adminHost, `${library}/${id}/save`, { method: "POST", form: { back: `?item=${id}`, title: "", tags: "live" }, cookie });
+    expect(refused.headers.location).toContain(`${library}?item=${id}&error=`);
+  });
+
+  it("answers a script's upload in JSON, with the reason when refused", async () => {
+    const form = new FormData();
+    form.append("file", new File([await png("#118811")], `json-${run}.png`, { type: "image/png" }));
+    form.append("altText", "A green square");
+    const refused = await send(adminHost, `${library}/upload-one`, { method: "POST", multipart: form, cookie });
+    expect(refused.status).toBe(422);
+    expect(JSON.parse(refused.body)).toMatchObject({ error: "tags-missing", message: expect.stringContaining("Add at least one tag") });
+    form.append("tags", "live");
+    const added = await send(adminHost, `${library}/upload-one`, { method: "POST", multipart: form, cookie });
+    expect(JSON.parse(added.body).id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("uploads dropped or chosen files one by one, with alt text and tags", async () => {
+    await inBrowser(async (page) => {
+      await page.goto(`${adminOrigin()}${library}`);
+      const chooser = page.waitForEvent("filechooser");
+      await page.getByRole("button", { name: "Choose files" }).click();
+      await (await chooser).setFiles([
+        { name: `drop-a-${run}.png`, mimeType: "image/png", buffer: Buffer.from(await png("#991111")) },
+        { name: `drop-b-${run}.png`, mimeType: "image/png", buffer: Buffer.from(await png("#119911")) },
+      ]);
+      await page.getByLabel(`Alt text for drop-a-${run}.png`).fill("A red square");
+      // Photos need a tag: the batch stops at the first, and the tag field says why and takes focus.
+      await page.getByRole("button", { name: "Upload 2 files" }).click();
+      await page.getByText("Add at least one tag", { exact: false }).first().waitFor();
+      expect(await page.evaluate(() => document.activeElement?.id)).toBe("upload-tags");
+      const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      expect(axe.violations.map((v) => v.id)).toEqual([]);
+      await page.getByRole("combobox", { name: "Tags for these files" }).fill("dropped");
+      await page.getByRole("combobox", { name: "Tags for these files" }).press("Enter");
+      await page.getByRole("button", { name: "Upload 2 files" }).click();
+      await page.waitForURL(/uploaded=2/);
+      expect(await page.getByText("2 items added to the library.").count()).toBe(1);
+    });
+  });
+
+  it("shows the newly chosen item's own tags when another item is opened from the panel", async () => {
+    const [first] = idsOf((await upload(`switch-a-${run}.png`, await png("#224466"), `alpha${run}`)).headers.location as string);
+    const [second] = idsOf((await upload(`switch-b-${run}.png`, await png("#446622"), `beta${run}`)).headers.location as string);
+    await inBrowser(async (page) => {
+      await page.goto(`${adminOrigin()}${library}?q=switch-&item=${first}`);
+      await page.getByRole("button", { name: `Remove tag alpha${run}` }).waitFor();
+      await page.locator(`a[href*="item=${second}"]`).first().click();
+      await page.getByRole("button", { name: `Remove tag beta${run}` }).waitFor();
+      expect(await page.getByRole("button", { name: `Remove tag alpha${run}` }).count()).toBe(0);
+      // The newly opened panel takes focus, as the first did.
+      expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-labelledby"))).toBe("media-panel-title");
+    });
+  });
 });
+
+function adminOrigin() {
+  return `${baseUrl.protocol}//${adminHost}${baseUrl.port ? `:${baseUrl.port}` : ""}`;
+}
+
+/** Run `steps` in a signed-in browser page. */
+async function inBrowser(steps: (page: Page) => Promise<void>) {
+  const browser = await chromium.launch({
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
+    args: [`--host-resolver-rules=MAP *.${platformDomain} ${baseUrl.hostname}`],
+  });
+  try {
+    const context = await browser.newContext();
+    const [name, value] = cookie.split("=");
+    await context.addCookies([{ name, value, domain: adminHost, path: "/midnight-mango" }]);
+    await steps(await context.newPage());
+  } finally {
+    await browser.close();
+  }
+}

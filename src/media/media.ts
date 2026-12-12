@@ -25,7 +25,7 @@ import { mediaKeys, mediaStorage, type MediaStorage } from "./storage";
 
 type Options = { storage?: MediaStorage };
 /** Upload and edit options: tags to give the item. Photos and videos need one when tags are given; programs that add media (such as the Undertones build) may leave them out. */
-type TagOptions = { tags?: TagInput };
+type TagOptions = { tags?: TagInput; altText?: string };
 export type MediaItem = typeof media.$inferSelect;
 
 /** Upload limits in bytes: images are resized, so a large one is wasted; videos may be long. */
@@ -67,6 +67,7 @@ export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, f
           height: inspected.height ?? null,
           variants,
           contentHash: hashOf(bytes),
+          altText: inspected.kind === "image" ? checkedAltText(options.altText) : null,
           uploadedBy: actor.id,
         })
         .returning();
@@ -90,6 +91,13 @@ async function readUpload(file: File) {
   if (!inspected.ok) throw new WorkspaceError(inspected.reason === "image-too-large" ? "media-too-large" : "media-unsupported", "file");
   if (bytes.length > MEDIA_SIZE_LIMITS[inspected.kind]) throw new WorkspaceError("media-too-large", "file");
   return { bytes, inspected: { ...inspected, kind: inspected.kind } };
+}
+
+/** Alt text as kept: trimmed, null when there is none. */
+function checkedAltText(raw: string | undefined) {
+  const altText = (raw ?? "").trim();
+  if (altText.length > 500) throw new WorkspaceError("alt-text-too-long", "altText");
+  return altText || null;
 }
 
 const hashOf = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -223,8 +231,7 @@ export async function updateMedia(
   const title = input.title.trim();
   if (!title) throw new WorkspaceError("name-missing", "title");
   if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
-  const altText = input.altText.trim();
-  if (altText.length > 500) throw new WorkspaceError("alt-text-too-long", "altText");
+  const altText = checkedAltText(input.altText) ?? "";
   const image = item.kind === "image";
   const caption = input.caption?.trim();
   if (caption && caption.length > 300) throw new WorkspaceError("caption-too-long", "caption");
@@ -454,11 +461,7 @@ export async function artistForMedia(db: Db, actor: Actor, artistId: string) {
   return artist;
 }
 
-/** A file size as people read it: "820 KB", "3.4 MB". */
-export function formatSize(bytes: number) {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
+export { formatSize } from "./media-display";
 
 /** Whether an image still needs alt text before it can be shown accessibly. */
 export function needsAltText(item: Pick<MediaItem, "kind" | "altText" | "decorative">) {
