@@ -218,7 +218,7 @@ describe("images on Pages", () => {
     await updateComponent(db, designer, page.id, placed.id, settings);
 
     await expect(publishPage(db, designer, page.id)).rejects.toMatchObject({ code: "image-needs-alt" });
-    await updateMedia(db, designer, artist.id, item.id, { title: "Stage", altText: "", decorative: true });
+    await updateMedia(db, designer, artist.id, item.id, { title: "Stage", altText: "", decorative: true, tags: { names: ["live"], createSimilar: true } });
     await publishPage(db, designer, page.id);
 
     expect((await mediaWithUsage(db, designer, artist.id, item.id)).usage).toEqual([

@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { searchWhere } from "../db/like";
 import type { ListFilter } from "../admin/lists/list-filter";
-import { checkFields, checkFieldsAsync, FormProblems, need } from "@/admin/forms/problems";
-import { CHECKS } from "@/admin/forms/rules";
+import { checkFields, checkFieldsAsync, FormProblems, need, type FormProblem } from "@/admin/forms/problems";
+import { CHECKS, type CheckResult } from "@/admin/forms/rules";
 import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
-import { and, asc, eq, isNotNull, isNull, ne, not, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, not, sql } from "drizzle-orm";
 import { isUniqueViolation } from "../db/errors";
 import type { Db } from "../db/client";
 import { artists, componentInstances, pages, previewLinks, sites, type ContentType, type PageDraft } from "../db/schema";
@@ -22,7 +22,7 @@ import { refusedHrefs } from "../components/rich-text-links";
 import { slugify } from "../content/slugs";
 import { normaliseTag } from "../content/tags";
 import { parseUrlPattern } from "../content/url-pattern";
-import { loadArtistMedia, needsAltText } from "../media/media";
+import { publishProblemsOf, requirePublishable, type PublishRules } from "../content/publish-rules";
 import { log } from "../observability/log";
 import { trimSlashes } from "../routing/paths";
 import { hashToken, newToken } from "../security/tokens";
@@ -493,7 +493,7 @@ export async function publishPage(db: Db, actor: Actor, pageId: string, options:
     const row = await lockPage(tx, pageId);
     if (!row.draft) throw new WorkspaceError("nothing-to-publish");
     const draft = row.draft;
-    await requireImagesDescribed(tx, site.artistId, draft, options.registry ?? componentRegistry);
+    await requirePublishable(tx, site.artistId, pageRules(options.registry ?? componentRegistry), draft);
     await requirePathFree(tx, row.siteId, draft.path, row.id);
     await tx
       .update(pages)
@@ -661,17 +661,30 @@ async function lockPage(tx: Tx, pageId: string) {
 
 /** The live Page as a Draft. */
 async function liveSnapshot(db: Db | Tx, row: PageRow): Promise<PageDraft> {
-  const live = await db
+  const live = await liveComponentsOf(db, [row.id]);
+  return snapshotOf(row, live);
+}
+
+type LiveComponent = { id: string; pageId: string; type: string; props: unknown; parent: number | null; slot: number | null };
+
+/** The live Components of these Pages, each Page's in order. */
+function liveComponentsOf(db: Pick<Db, "select">, pageIds: string[]): Promise<LiveComponent[]> {
+  return db
     .select({
       id: componentInstances.id,
+      pageId: componentInstances.pageId,
       type: componentInstances.type,
       props: componentInstances.props,
       parent: componentInstances.parentPosition,
       slot: componentInstances.slot,
     })
     .from(componentInstances)
-    .where(eq(componentInstances.pageId, row.id))
+    .where(inArray(componentInstances.pageId, pageIds))
     .orderBy(asc(componentInstances.position));
+}
+
+function snapshotOf(row: PageRow, components: LiveComponent[]): PageDraft {
+  const live = components.filter((c) => c.pageId === row.id);
   // Each live Component keeps its row's id, so the builder screen can name one before the Draft exists.
   const ids = live.map((c) => c.id);
   return {
@@ -684,7 +697,7 @@ async function liveSnapshot(db: Db | Tx, row: PageRow): Promise<PageDraft> {
       id: ids[i],
       type: c.type,
       props: c.props as Record<string, unknown>,
-      ...(c.parent !== null && ids[c.parent] ? { parent: ids[c.parent], slot: c.slot } : {}),
+      ...(c.parent !== null && ids[c.parent] ? { parent: ids[c.parent], slot: c.slot ?? undefined } : {}),
     })),
   };
 }
@@ -703,11 +716,35 @@ async function requirePathFree(tx: Tx, siteId: string, path: string, exceptPageI
   if (others.some((p) => p.path === path || p.draft?.path === path)) throw new WorkspaceError("path-taken", "slug");
 }
 
-/** Every image the Draft shows must say what it shows, or be marked decorative. */
-async function requireImagesDescribed(tx: Tx, artistId: string, draft: PageDraft, registry: ComponentRegistry) {
-  const ids = mediaIdsOf(draft, registry);
-  const used = await loadArtistMedia(tx, artistId, ids);
-  if ([...used.values()].some(needsAltText)) throw new WorkspaceError("image-needs-alt");
+const problemOf = (field: string, result: CheckResult<unknown>): FormProblem[] => (result.ok ? [] : [{ field, code: result.code }]);
+
+/**
+ * What a Page needs before it can be published (#121): its title and search texts within their limits,
+ * and every image it shows described (or decorative) and tagged. An empty search description is a
+ * warning on the Page settings, not a refusal.
+ */
+function pageRules(registry: ComponentRegistry): PublishRules<PageDraft> {
+  return {
+    check: (draft) => [
+      ...problemOf("title", CHECKS.title(draft.title)),
+      ...problemOf("seoTitle", CHECKS.seoTitle(draft.seoTitle ?? "")),
+      ...problemOf("seoDescription", CHECKS.seoDescription(draft.seoDescription ?? "")),
+    ],
+    media: (draft) => [{ field: "", ids: mediaIdsOf(draft, registry) }],
+  };
+}
+
+/**
+ * Which of these live Pages of the Site break the publish rules (moved across from an old site, or
+ * published before the rules), with what each lacks. They stay live; the rules apply when next published.
+ */
+export async function pagesNeedingAttention(db: Db, actor: Actor, siteId: string, pageIds: string[], registry: ComponentRegistry = componentRegistry) {
+  const site = await siteForDesign(db, actor, siteId);
+  const ids = pageIds.filter(isUuid);
+  if (ids.length === 0) return new Map<string, FormProblem[]>();
+  const rows = await db.select().from(pages).where(and(eq(pages.siteId, site.id), inArray(pages.id, ids), isNotNull(pages.publishedAt)));
+  const live = rows.length > 0 ? await liveComponentsOf(db, rows.map((row) => row.id)) : [];
+  return publishProblemsOf(db, site.artistId, pageRules(registry), rows.map((row) => ({ id: row.id, draft: snapshotOf(row, live) })));
 }
 
 function findComponent(draft: PageDraft, componentId: string) {

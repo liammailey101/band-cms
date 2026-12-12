@@ -4,6 +4,7 @@ import type { Db } from "../db/client";
 import { media, mediaItemTags, type GigDraft, type NewsPostDraft, type PhotoGalleryDraft, type ReleaseDraft, type SongDraft, type VideoGalleryDraft } from "../db/schema";
 import { FormProblems, type FormProblem } from "../admin/forms/problems";
 import { isUuid } from "../admin/uuid";
+import { CHECKS } from "../admin/forms/rules";
 import { imageIdsIn } from "../components/rich-text";
 
 /**
@@ -21,10 +22,15 @@ export type PublishRules<Draft> = {
 type MediaFacts = { needsAlt: boolean; untagged: boolean };
 
 const missing = (field: string, code: FormProblem["code"]): FormProblem => ({ field, code });
+/** A title within its limit: forms check it on every save, but items moved across from an old site may break it. */
+const titled = (d: { title: string }): FormProblem[] => {
+  const result = CHECKS.title(d.title);
+  return result.ok ? [] : [{ field: "title", code: result.code }];
+};
 const blocksIn = (value: unknown) => (Array.isArray(value) ? value.length : 0);
 
 export const NEWS_RULES: PublishRules<NewsPostDraft> = {
-  check: (d) => [...(blocksIn(d.body) === 0 ? [missing("body", "news-body-missing")] : []), ...(!d.coverImage ? [missing("coverImage", "news-cover-missing")] : [])],
+  check: (d) => [...titled(d), ...(blocksIn(d.body) === 0 ? [missing("body", "news-body-missing")] : []), ...(!d.coverImage ? [missing("coverImage", "news-cover-missing")] : [])],
   media: (d) => [
     { field: "coverImage", ids: d.coverImage ? [d.coverImage] : [] },
     { field: "body", ids: imageIdsIn(d.body) },
@@ -43,7 +49,7 @@ export const GIG_RULES: PublishRules<GigDraft> = {
 };
 
 export const RELEASE_RULES: PublishRules<ReleaseDraft> = {
-  check: (d) => [...(!d.artwork ? [missing("artwork", "release-artwork-missing")] : []), ...(d.tracks.length === 0 ? [missing("tracks", "release-tracks-missing")] : [])],
+  check: (d) => [...titled(d), ...(!d.artwork ? [missing("artwork", "release-artwork-missing")] : []), ...(d.tracks.length === 0 ? [missing("tracks", "release-tracks-missing")] : [])],
   media: (d) => [
     { field: "artwork", ids: d.artwork ? [d.artwork] : [] },
     { field: "story", ids: imageIdsIn(d.story) },
@@ -51,7 +57,7 @@ export const RELEASE_RULES: PublishRules<ReleaseDraft> = {
 };
 
 export const PHOTO_GALLERY_RULES: PublishRules<PhotoGalleryDraft> = {
-  check: (d) => (d.photos.length === 0 ? [missing("photos", "gallery-photos-missing")] : []),
+  check: (d) => [...titled(d), ...(d.photos.length === 0 ? [missing("photos", "gallery-photos-missing")] : [])],
   media: (d) => [
     { field: "cover", ids: d.cover ? [d.cover] : [] },
     { field: "photos", ids: d.photos.map((p) => p.media) },
@@ -63,6 +69,7 @@ export const VIDEO_GALLERY_RULES: PublishRules<VideoGalleryDraft> = {
     // WCAG 1.2.2: uploaded videos go live only with captions. YouTube and Vimeo carry their own.
     const uncaptioned = d.videos.findIndex((v) => v.source === "upload" && !v.captions);
     return [
+      ...titled(d),
       ...(d.videos.length === 0 ? [missing("videos", "gallery-videos-missing")] : []),
       ...(uncaptioned >= 0 ? [{ field: "videos", code: "video-needs-captions" as const, detail: String(uncaptioned + 1) }] : []),
     ];
@@ -74,7 +81,7 @@ export const VIDEO_GALLERY_RULES: PublishRules<VideoGalleryDraft> = {
 };
 
 export const SONG_RULES: PublishRules<SongDraft> = {
-  check: () => [],
+  check: titled,
   media: (d) => [{ field: "notes", ids: imageIdsIn(d.notes) }],
 };
 
