@@ -88,17 +88,19 @@ export function SettingsFields({ idPrefix, fields, values, problems, invalid, me
               </span>
               <FieldNotes id={id} hint={field.hint} />
               {error}
-              <MediaField
-                id={id}
-                labelId={`${id}-label`}
-                name={field.name}
-                accept={field.accept}
-                initial={media?.chosen.find((item) => item.id === value && item.kind === field.accept) ?? null}
-                browse={media?.browse ?? ""}
-                describedBy={describedBy}
-                invalid={!!message}
-                autoFocus={common.autoFocus}
-              />
+              {media ? (
+                <MediaField
+                  id={id}
+                  labelId={`${id}-label`}
+                  name={field.name}
+                  accept={field.accept}
+                  initial={media.chosen.find((item) => item.id === value && item.kind === field.accept) ?? null}
+                  browse={media.browse}
+                  describedBy={describedBy}
+                  invalid={!!message}
+                  autoFocus={common.autoFocus}
+                />
+              ) : null}
             </div>
           );
         }

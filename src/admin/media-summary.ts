@@ -23,7 +23,7 @@ export type MediaSummary = {
 };
 
 /** One page of the media browser. */
-export type MediaBrowsePage = { items: MediaSummary[]; page: number; pageCount: number; total: number; tags: string[] };
+export type MediaBrowsePage = { items: MediaSummary[]; page: number; pageCount: number; total: number; first: number; last: number; tags: string[] };
 
 /** The words for choosing media of each kind. */
 export const MEDIA_KIND_WORDS: Record<MediaKind, { one: string; many: string }> = {

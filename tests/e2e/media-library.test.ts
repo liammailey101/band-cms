@@ -165,6 +165,8 @@ describe("the media browser", () => {
       const choose = page.getByRole("button", { name: /Choose photo/ });
       await choose.click();
       const dialog = page.getByRole("dialog", { name: "Choose a photo" });
+      // The search box takes focus as it opens.
+      expect(await page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.type)).toBe("search");
       await dialog.getByLabel("Search").fill(`browse-${run}`);
       await dialog.getByRole("button", { name: new RegExp(`browse-${run}`, "i") }).click();
       await dialog.getByRole("heading", { name: new RegExp(`browse-${run}`, "i") }).waitFor();

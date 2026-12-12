@@ -191,7 +191,7 @@ const usedSql = sql`(
 /** How many of the newest files a form's picker offers, until the media browser (#125) pages them. */
 export const PICKER_PAGE = { page: 1, size: 500 };
 
-const isMediaKind = (value: string | undefined): value is MediaKind => (mediaKind.enumValues as readonly (string | undefined)[]).includes(value);
+export const isMediaKind = (value: string | undefined): value is MediaKind => (mediaKind.enumValues as readonly (string | undefined)[]).includes(value);
 
 /** The Artist's media, newest first unless sorted otherwise; `q` matches titles and file names, `type` narrows to one kind of media, `tag` to one tag, `tagged: "none"` to untagged items, `alt: "missing"` to images needing alt text, `used: "no"` to items nothing uses, and `year` to those added that year. */
 export async function listMedia(db: Db, actor: Actor, artistId: string, options: { filter?: ListFilter; page?: PageRequest } = {}) {

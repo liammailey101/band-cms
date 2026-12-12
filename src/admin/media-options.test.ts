@@ -34,7 +34,7 @@ describe("the media browser's list", () => {
     await uploadMedia(db, editor, artist.id, new File(["%PDF-1.4 x"], "rider.pdf", { type: "application/pdf" }), { storage });
 
     const images = await browseMedia(db, editor, "mm", artist.id, { type: "image" });
-    expect(images.total).toBe(2);
+    expect(images).toMatchObject({ total: 2, first: 1, last: 2, page: 1, pageCount: 1 });
     expect(images.tags.sort()).toEqual(["live", "promo"]);
     const live = await browseMedia(db, editor, "mm", artist.id, { type: "image", tag: "live" });
     expect(live.items.map((item) => item.id)).toEqual([stage.id]);

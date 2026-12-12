@@ -38,37 +38,48 @@ export function MediaBrowser({ browse, accept, multiple = false, onChoose, onClo
   const [tag, setTag] = useState("");
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<MediaBrowsePage | null>(null);
+  const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const searchBox = useRef<HTMLInputElement>(null);
   const [previewed, setPreviewed] = useState<MediaSummary | null>(null);
   const [picked, setPicked] = useState<MediaSummary[]>([]);
 
   useEffect(() => {
     dialog.current?.showModal();
+    searchBox.current?.focus();
   }, []);
 
   // The search runs once typing pauses.
   useEffect(() => {
+    if (q.trim() === search) return;
     const timer = setTimeout(() => {
       setSearch(q.trim());
       setPage(1);
     }, SEARCH_PAUSE_MS);
     return () => clearTimeout(timer);
-  }, [q]);
+  }, [q, search]);
 
   const load = useCallback(
     async (signal: AbortSignal) => {
       const params = new URLSearchParams({ type: accept, page: String(page), ...(search ? { q: search } : {}), ...(tag ? { tag } : {}) });
+      setLoading(true);
+      setFailed(false);
       try {
         const response = await fetch(`${browse}?${params}`, { signal, headers: { accept: "application/json" } });
-        if (!response.ok) throw new Error(String(response.status));
-        setResult((await response.json()) as MediaBrowsePage);
-        setFailed(false);
-      } catch (error) {
+        // A signed-out session answers with the sign-in page, not JSON.
+        if (!response.ok || !response.headers.get("content-type")?.includes("json")) throw new Error(`browse answered ${response.status}`);
+        const found = (await response.json()) as MediaBrowsePage;
+        if (signal.aborted) return;
+        setResult(found);
+      } catch {
         if (!signal.aborted) setFailed(true);
-        void error;
+      } finally {
+        if (!signal.aborted) setLoading(false);
       }
     },
-    [accept, browse, page, search, tag],
+    // `attempt` makes Try again load the same page again.
+    [accept, browse, page, search, tag, attempt],
   );
 
   useEffect(() => {
@@ -90,12 +101,12 @@ export function MediaBrowser({ browse, accept, multiple = false, onChoose, onClo
   }
 
   const status = failed
-    ? `The ${words.many} couldn't be loaded. Check the connection and try again.`
-    : !result
+    ? `The ${words.many} couldn't be loaded. Check the connection, or sign in again, and try again.`
+    : loading || !result
       ? `Loading ${words.many}…`
       : result.total === 0
         ? `No ${words.many} found.`
-        : `${result.total} ${result.total === 1 ? words.one : words.many}, page ${result.page} of ${result.pageCount}.`;
+        : `Showing ${result.first}–${result.last} of ${result.total} ${result.total === 1 ? words.one : words.many}`;
 
   return (
     <dialog
@@ -111,14 +122,14 @@ export function MediaBrowser({ browse, accept, multiple = false, onChoose, onClo
             {multiple ? `Choose ${words.many}` : `Choose a ${words.one}`}
           </h2>
           <Button type="button" variant="ghost" size="sm" onClick={() => dialog.current?.close()}>
-            Cancel
+            Close
           </Button>
         </div>
 
         <div className="flex flex-wrap items-end gap-3 border-b px-5 py-3">
           <div className="grid gap-1">
             <Label htmlFor={`${id}-q`}>Search</Label>
-            <Input id={`${id}-q`} type="search" value={q} onChange={(event) => setQ(event.target.value)} autoComplete="off" className="w-64" autoFocus />
+            <Input ref={searchBox} id={`${id}-q`} type="search" value={q} onChange={(event) => setQ(event.target.value)} autoComplete="off" className="w-64" />
           </div>
           <div className="grid gap-1">
             <Label htmlFor={`${id}-tag`}>Tag</Label>
@@ -141,6 +152,11 @@ export function MediaBrowser({ browse, accept, multiple = false, onChoose, onClo
           <p role="status" className="ml-auto text-sm text-muted-foreground">
             {status}
           </p>
+          {failed ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>
+              Try again
+            </Button>
+          ) : null}
         </div>
 
         <div className="grid min-h-0 lg:grid-cols-[1fr_22rem]">
@@ -152,9 +168,10 @@ export function MediaBrowser({ browse, accept, multiple = false, onChoose, onClo
                   <li key={item.id}>
                     <button
                       type="button"
-                      aria-pressed={isPicked(item)}
+                      aria-pressed={multiple ? isPicked(item) : undefined}
+                      data-picked={isPicked(item) ? "" : undefined}
                       onClick={() => choose(item)}
-                      className="grid w-full gap-1 rounded-md border p-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:bg-accent"
+                      className="grid w-full gap-1 rounded-md border p-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 data-picked:border-primary data-picked:bg-accent"
                     >
                       <span className="relative block aspect-square overflow-hidden rounded bg-muted">
                         {item.thumbnail ? (
@@ -170,6 +187,7 @@ export function MediaBrowser({ browse, accept, multiple = false, onChoose, onClo
                         ) : null}
                       </span>
                       <span className="break-words">{item.title}</span>
+                      {order >= 0 ? <span className="sr-only">{multiple ? `, chosen ${order + 1} of ${picked.length}` : ", chosen"}</span> : null}
                       {item.needsAltText ? <span className="text-xs font-medium text-destructive">Needs alt text</span> : null}
                     </button>
                   </li>
@@ -178,11 +196,12 @@ export function MediaBrowser({ browse, accept, multiple = false, onChoose, onClo
             </ul>
             {result && result.pageCount > 1 ? (
               <nav aria-label={`Pages of ${words.many}`} className="mt-4 flex items-center gap-3">
-                <Button type="button" variant="outline" size="sm" disabled={result.page <= 1} onClick={() => setPage(result.page - 1)}>
+                {/* aria-disabled, not disabled: the button keeps focus on the first and last page. */}
+                <Button type="button" variant="outline" size="sm" aria-disabled={result.page <= 1} onClick={() => result.page > 1 && setPage(result.page - 1)}>
                   Previous page
                 </Button>
                 <span className="text-sm">{`Page ${result.page} of ${result.pageCount}`}</span>
-                <Button type="button" variant="outline" size="sm" disabled={result.page >= result.pageCount} onClick={() => setPage(result.page + 1)}>
+                <Button type="button" variant="outline" size="sm" aria-disabled={result.page >= result.pageCount} onClick={() => result.page < result.pageCount && setPage(result.page + 1)}>
                   Next page
                 </Button>
               </nav>

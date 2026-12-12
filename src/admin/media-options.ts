@@ -1,9 +1,8 @@
 import type { Db } from "../db/client";
-import { mediaKind, type MediaKind } from "../db/schema";
-import { formatSize, listMedia, loadArtistMedia, mediaThumbnail, needsAltText, PICKER_PAGE, type MediaItem } from "../media/media";
+import { formatSize, isMediaKind, listMedia, loadArtistMedia, mediaThumbnail, needsAltText, PICKER_PAGE, type MediaItem } from "../media/media";
 import { listTags } from "../media/media-tags";
 import type { MediaBrowsePage, MediaSummary } from "./media-summary";
-import type { Actor } from "./permissions";
+import { requireOnArtist, type Actor } from "./permissions";
 import { adminPath } from "./paths";
 
 /** How many items the media browser shows at a time. */
@@ -36,14 +35,13 @@ export function mediaSummary(libraryPath: string, item: MediaItem): MediaSummary
  * and where the media browser finds the rest.
  */
 export async function mediaPickerOptions(db: Db, actor: Actor, workspaceSlug: string, artistId: string, chosenIds: string[]) {
+  await requireOnArtist(db, actor, artistId, "use-media");
   const libraryPath = adminPath(workspaceSlug, `/artists/${artistId}/media`);
   const chosen = await loadArtistMedia(db, artistId, chosenIds);
   return { chosen: [...chosen.values()].map((item) => mediaSummary(libraryPath, item)), browse: `${libraryPath}/browse` };
 }
 
 export type MediaPickerOptions = Awaited<ReturnType<typeof mediaPickerOptions>>;
-
-const isMediaKind = (value: string | undefined): value is MediaKind => (mediaKind.enumValues as readonly (string | undefined)[]).includes(value);
 
 /** One page of the Artist's media for the media browser: one kind, searched and filtered by tag, newest first, with the Artist's tags to filter by. */
 export async function browseMedia(
@@ -66,7 +64,15 @@ export async function browseMedia(
     }),
     listTags(db, actor, artistId),
   ]);
-  return { items: found.items.map((item) => mediaSummary(libraryPath, item)), page: found.page, pageCount: found.pageCount, total: found.total, tags: tags.map((tag) => tag.name) };
+  return {
+    items: found.items.map((item) => mediaSummary(libraryPath, item)),
+    page: found.page,
+    pageCount: found.pageCount,
+    total: found.total,
+    first: found.first,
+    last: found.last,
+    tags: tags.map((tag) => tag.name),
+  };
 }
 
 /**

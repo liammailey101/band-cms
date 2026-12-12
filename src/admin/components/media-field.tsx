@@ -50,8 +50,8 @@ export function MediaField({ id, labelId, name, accept, initial, browse, describ
           <div className="grid min-w-0 gap-1 text-sm">
             <p className="font-medium break-words">{chosen.title}</p>
             {chosen.needsAltText ? (
-              <a href={chosen.href} className="font-medium text-destructive underline underline-offset-4">
-                Needs alt text before it can be published<span className="sr-only">{`: ${chosen.title}`}</span>
+              <a href={chosen.href} target="_blank" rel="noopener" className="font-medium text-destructive underline underline-offset-4">
+                Needs alt text before it can be published<span className="sr-only">{`: ${chosen.title} (opens the media library in a new tab)`}</span>
               </a>
             ) : null}
           </div>
