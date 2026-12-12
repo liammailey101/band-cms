@@ -11,8 +11,8 @@ export type Db = ReturnType<typeof createDb>;
 /** Queries slower than this are logged as `db.query.slow`. */
 const DEFAULT_SLOW_QUERY_MS = 200;
 
-export function createDb(connectionString: string, options: { slowQueryMs?: number } = {}) {
-  const pool = new Pool({ connectionString });
+export function createDb(connectionString: string, options: { slowQueryMs?: number; maxConnections?: number } = {}) {
+  const pool = new Pool({ connectionString, ...(options.maxConnections ? { max: options.maxConnections } : {}) });
   const fromEnv = Number.parseInt(process.env.SLOW_QUERY_MS ?? "", 10);
   const slowQueryMs = options.slowQueryMs ?? (Number.isNaN(fromEnv) ? DEFAULT_SLOW_QUERY_MS : fromEnv);
   // Time queries where the caller makes them, so slow-query events carry the caller's request context:
@@ -23,17 +23,19 @@ export function createDb(connectionString: string, options: { slowQueryMs?: numb
     const result = connect(...args);
     if (args.length > 0 || !(result instanceof Promise)) return result; // Pool.query's own checkout
     return result.then((client: PoolClient) => {
-      if (!timedClients.has(client)) {
-        timedClients.add(client);
-        client.query = timed(client.query.bind(client), slowQueryMs) as typeof client.query;
-      }
+      // Timed only while checked out: back in the pool, Pool.query (already timed) uses it again.
+      const { query, release } = client;
+      client.query = timed(query.bind(client), slowQueryMs) as typeof client.query;
+      client.release = (...releaseArgs: Parameters<PoolClient["release"]>) => {
+        client.query = query;
+        client.release = release;
+        return release.apply(client, releaseArgs);
+      };
       return client;
     });
   };
   return drizzle(pool, { schema });
 }
-
-const timedClients = new WeakSet<PoolClient>();
 
 /** Wrap a pg `query` function to log any query slower than `slowQueryMs`, with its SQL text but never its parameters. */
 function timed(query: (...args: unknown[]) => unknown, slowQueryMs: number) {
