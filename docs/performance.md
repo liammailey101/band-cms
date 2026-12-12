@@ -20,6 +20,17 @@ Live Site pages are kept in memory between changes (#152, `src/sites/page-cache.
 - Previews are never cached.
 - Each server keeps its own entries, so on Vercel a cold instance starts empty; the change count is read on every view, so no instance shows a page from before a change.
 
+## Site JavaScript (#156)
+
+Measured in a browser on the synthetic Site, December 2026 (gzipped):
+
+- About 135 KB is React and Next.js itself, on every page. Getting below it means leaving React for Sites.
+- About 4 KB is the Site's own interactive parts (header menu, announcement close button, gallery lightbox, video and release players, lyrics dialog, form helpers), in one file on every page.
+- About 39 KB of polyfills is marked `noModule`, so modern browsers never download it; the tables before #156 counted it.
+- Nothing from the admin (the editor, shadcn/ui, Radix) is in a Site page's scripts. `tests/e2e/site-javascript.test.ts` checks that and keeps the total under 150 KB.
+
+Loading each interactive part only on the pages that show it (`next/dynamic`) was tried: it split the 4 KB into 1-2 KB files but added about 7 KB of loader code to every page, so it was dropped. Worth trying again if the Site's own parts grow past about 20 KB.
+
 ## 2026-12-12: baseline before #149-#157 (synthetic Undertones-sized data)
 
 Median of 10 requests each, after one warm-up. JS and CSS are gzipped, from the app only.
