@@ -158,6 +158,12 @@ export type ComponentDefinition<Props extends Record<string, unknown> = Record<s
    */
   load?: (props: Props, context: ComponentContext) => Promise<Data>;
   /**
+   * Set when what `load` returns differs for each visitor or each view, other than by the signed-in
+   * Fan (which is noticed by itself), such as a form's signed shown-time or search results: it is
+   * loaded on every view rather than kept with the cached page (src/sites/page-cache.ts).
+   */
+  perVisitor?: true;
+  /**
    * Renders the Component. `media` finds the Artist's media by id, for
    * settings of kind "media"; `data` is what `load` returned; `slots` holds a
    * layout Component's contents, one entry per slot (empty for the rest).

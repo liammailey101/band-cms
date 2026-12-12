@@ -92,6 +92,16 @@ describe("Fan club", () => {
     expect((await send(main, "/fan-club", { cookie: joined.cookie })).body).not.toContain("Signed in as");
   });
 
+  it("never shows one Fan's parts of a cached page to anyone else (#152)", async () => {
+    const fan = await joinOn(main);
+    // The same page, in turn, to the Fan, a visitor, and the Fan again: what is cached is only what everyone sees.
+    expect((await send(main, "/fan-club", { cookie: fan.cookie })).body).toContain(fanEmail);
+    const visitor = await get(main, "/fan-club");
+    expect(visitor.body).not.toContain(fanEmail);
+    expect(visitor.body).toContain('action="/_fans/sign-in"');
+    expect((await send(main, "/fan-club", { cookie: fan.cookie })).body).toContain(fanEmail);
+  });
+
   it("signs the same Fan in on the Artist's other Site, but not on another Artist's", async () => {
     const onTour = await joinOn(tour);
     expect((await send(tour, "/fan-club", { cookie: onTour.cookie })).body).toContain(`Signed in as <strong>${fanEmail}</strong>`);

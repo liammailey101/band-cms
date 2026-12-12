@@ -191,6 +191,8 @@ export function FanStories({ heading, showForm, signInPage, data }: Props & { da
 
 export const fanStoriesComponent = defineComponent<Props, Data>({
   type: "fan-stories",
+  // What a signed-in Fan sees.
+  perVisitor: true,
   name: "Fan stories",
   description: "Stories and photos from the Artist's Fans, shown once Staff approve them, with an optional form for signed-in Fans to send their own.",
   schema,

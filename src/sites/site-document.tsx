@@ -10,7 +10,13 @@ import { siteStylesheet } from "../themes/stylesheet";
 import { loadSiteTheme } from "../themes/themes";
 import { fontStylesheetUrl } from "../themes/tokens";
 import type { RequestedPage } from "./current-site";
+import { keptFor, PageCache } from "./page-cache";
 import { hashedStylesheet, siteStylesheetHref } from "./site-stylesheet";
+
+/** Live Themes, and the media live pages show, kept under their Artist's change count like the pages (#152). */
+const themes = new PageCache<Awaited<ReturnType<typeof loadSiteTheme>>>(200);
+const mediaSets = new PageCache<Awaited<ReturnType<typeof loadArtistMedia>>>(500);
+const stylesheets = new PageCache<ReturnType<typeof hashedStylesheet>>(200);
 
 /**
  * A Site Page as visitors get it: the Site's stylesheet (the published
@@ -21,12 +27,21 @@ import { hashedStylesheet, siteStylesheetHref } from "./site-stylesheet";
 export async function SiteDocument({ requested, here }: { requested: RequestedPage; here: string }) {
   // Previews are for Staff; visitors see the banner until they choose.
   const banner = !requested.isPreview && requested.consent === null ? <ConsentBanner returnPath={here} /> : null;
-  const theme = await loadSiteTheme(getDb(), requested.siteId, { preview: requested.isPreview });
+  const { cacheVersion, siteId, artistId } = requested;
+  const now = new Date();
+  const theme =
+    cacheVersion === null
+      ? await loadSiteTheme(getDb(), siteId, { preview: requested.isPreview })
+      : await keptFor(themes, JSON.stringify([siteId, cacheVersion]), now, () => loadSiteTheme(getDb(), siteId));
   const fonts = fontStylesheetUrl(theme.tokens, fontCssOrigin());
   // Visitors get the stylesheet by its own cached address (#149); previews show unpublished Theme changes inline.
-  const cachedSheet = requested.isPreview ? null : hashedStylesheet(theme);
+  const cachedSheet = cacheVersion === null ? null : await keptFor(stylesheets, JSON.stringify([siteId, cacheVersion]), now, async () => hashedStylesheet(theme));
   // Media the Components' settings name, and photos in the rich text of what they loaded (a News post's body, a Song's notes...).
-  const found = await loadArtistMedia(getDb(), requested.artistId, [...mediaIdsOf(requested.page), ...imageIdsIn(requested.data)]);
+  const ids = [...new Set([...mediaIdsOf(requested.page), ...imageIdsIn(requested.data)])].sort();
+  const found =
+    cacheVersion === null
+      ? await loadArtistMedia(getDb(), artistId, ids)
+      : await keptFor(mediaSets, JSON.stringify([artistId, cacheVersion, ids]), now, () => loadArtistMedia(getDb(), artistId, ids));
   const media: MediaLookup = (id) => {
     const item = typeof id === "string" ? found.get(id) : undefined;
     return item ? resolveMedia(item) : null;

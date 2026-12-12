@@ -9,12 +9,25 @@ import { platformDomain } from "../routing/platform-domain";
 import { findSignedInFan, FAN_COOKIE } from "../fans/fan-sign-in";
 import { CONSENT_COOKIE, parseConsent, type ConsentChoice } from "./consent";
 import { resolveSiteByHost } from "./resolve-site";
+import { siteDateParts } from "../content/dates";
+import { LOAD_FAILED } from "../components/page-data";
+import { artistCacheVersion, cacheEntryLife, nextScheduledChange, PageCache } from "./page-cache";
 import { NOT_FOUND_PATH, resolveSitePath, type PathRedirect, type ResolvedPath } from "./resolve-path";
 
 export { PREVIEW_PREFIX } from "./resolve-path";
 
-/** What to render: the resolved address, and each Component's data in Page order. */
-export type RequestedPage = ResolvedPath & { siteId: string; artistId: string; data: unknown[]; consent: ConsentChoice | null };
+/**
+ * What to render: the resolved address, and each Component's data in Page order. `cacheVersion`:
+ * the Artist's change count it was loaded under, for what else the page shows to be cached with it
+ * (src/sites/page-cache.ts); null in previews, which are never cached.
+ */
+export type RequestedPage = ResolvedPath & { siteId: string; artistId: string; data: unknown[]; consent: ConsentChoice | null; cacheVersion: number | null };
+
+/** A live page as every visitor sees it: its address resolved, and the data of each Component that doesn't depend on the visitor. */
+type CachedPage = { resolved: ResolvedPath; data: unknown[]; visitorSlots: ReadonlySet<number> };
+
+/** Live pages of every Site this server shows, by Artist change count and address (#152). */
+const pageCache = new PageCache<CachedPage>(500);
 
 /**
  * What this request asks for, on the Site its host name points at: a
@@ -40,7 +53,13 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined,
     }
     return runWithLogContext({ workspaceId: site.workspaceId, artistId: site.artistId, siteId: site.id }, async () => {
       const now = new Date();
-      const resolved = await resolveSitePath(db, site, segments, now);
+      const version = await artistCacheVersion(db, site.artistId);
+      const consentCookie = parseConsent((await cookies()).get(CONSENT_COOKIE)?.value);
+      // What a live page shows depends on these, beyond the visitor's own Fan sign-in; "today" moves Gigs and On this day.
+      const day = Object.values(siteDateParts(now)).join("-");
+      const cacheKey = JSON.stringify([site.id, version, segments, search, consentCookie, day]);
+      const cached = pageCache.get(cacheKey, now);
+      const resolved = cached?.resolved ?? (await resolveSitePath(db, site, segments, now));
       if ("refused" in resolved) {
         if (resolved.refused === "preview") log.info("site.preview.refused", { reason: resolved.reason, durationMs: durationMs() });
         else log.info("site.page.not_found", { path: loggablePath(path), durationMs: durationMs() });
@@ -54,8 +73,8 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined,
       const fanToken = resolved.isPreview ? "" : ((await cookies()).get(FAN_COOKIE)?.value ?? "");
       const fan = fanToken ? await findSignedInFan(db, { artistId: site.artistId, sessionToken: fanToken, now }) : null;
       // Previews show players, so Designers see the Page as it will be once visitors allow cookies.
-      const consent = resolved.isPreview ? "all" : parseConsent((await cookies()).get(CONSENT_COOKIE)?.value);
-      const data = await loadPageData(resolved.page, {
+      const consent = resolved.isPreview ? "all" : consentCookie;
+      const context = {
         consent,
         isPreview: resolved.isPreview,
         fan: fan ? { id: fan.id, email: fan.email, memberNumber: fan.memberNumber, joinedAt: fan.joinedAt } : null,
@@ -70,7 +89,20 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined,
         taggedDetailPatterns: resolved.taggedDetailPatterns,
         shown: { address: resolved.hooks.page, title: resolved.page.title },
         query: new URLSearchParams(search),
-      });
+      };
+      let data: unknown[];
+      if (cached) {
+        // Only what depends on the visitor is loaded again.
+        const fresh = await loadPageData(resolved.page, context, undefined, { only: cached.visitorSlots });
+        data = cached.data.map((shared, position) => (cached.visitorSlots.has(position) ? fresh[position] : shared));
+      } else {
+        const visitorSlots = new Set<number>();
+        data = await loadPageData(resolved.page, context, undefined, { visitorSlots });
+        if (!resolved.isPreview && !data.includes(LOAD_FAILED)) {
+          const shared = data.map((slot, position) => (visitorSlots.has(position) ? undefined : slot));
+          pageCache.set(cacheKey, { resolved, data: shared, visitorSlots }, cacheEntryLife(now, await nextScheduledChange(db, site.artistId, now)));
+        }
+      }
       if (pageNumberOutOfRange(resolved.pageNumber, data)) {
         log.info("site.page.not_found", { path: loggablePath(path), reason: "page-number", durationMs: durationMs() });
         return null;
@@ -82,7 +114,7 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined,
       } else if (served.kind === "legal") log.info("site.legal.served", { document: served.document, durationMs: durationMs() });
       else if (purpose === "not-found") log.info("site.not_found_page.served", { path, durationMs: durationMs() });
       else log.info("site.page.served", { path, pageNumber: resolved.pageNumber, durationMs: durationMs() });
-      return { ...resolved, siteId: site.id, artistId: site.artistId, data, consent };
+      return { ...resolved, siteId: site.id, artistId: site.artistId, data, consent, cacheVersion: resolved.isPreview ? null : version };
     });
   });
 });

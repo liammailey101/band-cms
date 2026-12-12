@@ -302,6 +302,13 @@
       "when": 1797107590539,
       "tag": "0042_site_page_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797109002998,
+      "tag": "0043_artist_cache_versions",
+      "breakpoints": true
     }
   ]
 }

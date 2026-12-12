@@ -108,6 +108,8 @@ export function MembershipCard({ heading, signInPage, data }: CardProps & { data
 
 export const membershipCardComponent = defineComponent<CardProps, CardData>({
   type: "membership-card",
+  // What a signed-in Fan sees.
+  perVisitor: true,
   name: "Membership card",
   description: "A signed-in Fan's digital membership card, with their member number. Signed-out visitors see a link to sign in.",
   schema: cardSchema,
@@ -200,6 +202,8 @@ export function PresaleCodes({ heading, signInPage, data }: CodesProps & { data:
 
 export const presaleCodesComponent = defineComponent<CodesProps, CodesData>({
   type: "presale-codes",
+  // What a signed-in Fan sees.
+  perVisitor: true,
   name: "Presale codes",
   description: "The Artist's presale codes, shown only to signed-in Fans. Signed-out visitors see a link to sign in.",
   schema: codesSchema,
@@ -301,6 +305,8 @@ export function FanInvite({ heading, signInPage, data }: InviteProps & { data: I
 
 export const fanInviteComponent = defineComponent<InviteProps, InviteData>({
   type: "fan-invite",
+  // What a signed-in Fan sees.
+  perVisitor: true,
   name: "Invite a friend",
   description: "Signed-in Fans invite a friend by email to join the fan club. Signed-out visitors see a link to sign in.",
   schema: inviteSchema,

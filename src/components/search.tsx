@@ -222,6 +222,8 @@ function groupResults(results: KeyedResult[], names: Map<string, string>, size: 
 
 export const siteSearchComponent = defineComponent<SearchProps, SearchData>({
   type: "site-search",
+  // Search results, for whatever the visitor asked.
+  perVisitor: true,
   name: "Site search",
   description: "A search form and its results: the Artist's news, gigs, releases and galleries, each linking to its page on this Site.",
   schema: searchSchema,

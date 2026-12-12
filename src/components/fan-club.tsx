@@ -89,6 +89,8 @@ export function FanClub({ heading, intro, optInLabel, data }: FanClubProps & { d
 
 export const fanClubComponent = defineComponent<FanClubProps, FanClubData>({
   type: "fan-club",
+  // What a signed-in Fan sees.
+  perVisitor: true,
   name: "Fan club",
   description: "Fans join the Artist's fan club, or sign in to it, by an emailed link, with an optional email sign-up. Works on every one of the Artist's Sites.",
   schema,
