@@ -1,7 +1,7 @@
 import { FIELD_GROUP } from "@/admin/components/field";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ApprovalNotice, itemNotice, PublishButton } from "@/admin/components/approval-controls";
+import { ApprovalNotice, itemNotice, ContentSaveBar } from "@/admin/components/approval-controls";
 import { roleAllows } from "@/admin/permissions";
 import { approvalOf } from "@/content/approvals";
 import { FormChecks } from "@/admin/components/form-checks";
@@ -121,12 +121,7 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
               />
             </div>
           ) : null}
-          <div className="flex flex-wrap gap-3">
-            <Button type="submit" variant="secondary">
-              Save draft
-            </Button>
-            <PublishButton base={base} access={artist.access} />
-          </div>
+          <ContentSaveBar base={base} access={artist.access} />
         </form>
       </FormChecks>
 

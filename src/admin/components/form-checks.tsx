@@ -14,7 +14,7 @@ type Props = {
   children: ReactNode;
 };
 
-type Checked = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+export type Checked = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
 const WARNINGS = {
   "far-future": (value: string) => farFutureWarning(value.trim(), new Date()),
@@ -22,7 +22,7 @@ const WARNINGS = {
 } as const;
 
 /** The message a field's rule gives for its value, or null when it passes. */
-function problemWith(element: Checked) {
+export function problemWith(element: Checked) {
   const check = element.dataset.check as CheckName | undefined;
   if (!check || !(check in CHECKS)) return null;
   const result = CHECKS[check](element.value);

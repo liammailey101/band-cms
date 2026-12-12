@@ -1,5 +1,5 @@
 import type { ContentSection } from "./content-types";
-import { field, handleStaffForm, type SignedIn } from "./request-context";
+import { field, handleStaffForm, handleStaffJson, type SignedIn } from "./request-context";
 
 type Params = { workspace: string; artist: string; item: string };
 type Context = { params: Promise<Params> };
@@ -21,6 +21,27 @@ export function contentItemAction(
     return handleStaffForm(request, workspace, itemPath, async (signedIn, form) => {
       const next = await action({ signedIn, artistId: artist, itemId: item, form, field: (name) => field(form, name) });
       return next ?? `${itemPath}?${done}=1`;
+    });
+  };
+}
+
+/** The header the save bar's autosave sends (src/admin/components/save-bar.tsx): answer in JSON, not with a redirect. */
+export const AUTOSAVE_HEADER = "x-bc-autosave";
+
+type ItemAction = Parameters<typeof contentItemAction>[2];
+
+/**
+ * Save a Content item's form to its Draft. Sent by the form, it goes back to the item with `?saved=1`;
+ * sent by autosave, it answers `{ saved: true }`, or the first problem as JSON. Never touches what is live.
+ */
+export function contentDraftSave(section: ContentSection, action: ItemAction) {
+  const byForm = contentItemAction(section, "saved", action);
+  return async function POST(request: Request, context: Context) {
+    if (request.headers.get(AUTOSAVE_HEADER) !== "1") return byForm(request, context);
+    const { workspace, artist, item } = await context.params;
+    return handleStaffJson(request, workspace, async (signedIn, form) => {
+      await action({ signedIn, artistId: artist, itemId: item, form, field: (name) => field(form, name) });
+      return { saved: true };
     });
   };
 }
