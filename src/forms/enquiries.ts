@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
+import { searchWhere } from "../db/like";
+import type { ListFilter } from "../admin/lists/list-filter";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { and, asc, desc, eq, gt, isNotNull, lt, sql } from "drizzle-orm";
 import { requireOnArtist, type Actor } from "../admin/permissions";
@@ -215,10 +217,16 @@ async function takeAttempt(db: Db, siteId: string, senderHash: string, now: Date
 }
 
 /** The Artist's enquiries, newest first, with the Site each came from. For owners and Editors. */
-export async function listEnquiries(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
+export async function listEnquiries(db: Db, actor: Actor, artistId: string, options: { filter?: ListFilter; page?: PageRequest } = {}) {
   await requireOnArtist(db, actor, artistId, "view-enquiries");
+  const { filter = {}, page } = options;
   const [artist] = await db.select({ id: artists.id, name: artists.name }).from(artists).where(eq(artists.id, artistId));
-  const where = eq(enquiries.artistId, artistId);
+  const where = and(
+    eq(enquiries.artistId, artistId),
+    searchWhere(filter.q, enquiries.replyTo, enquiries.formName),
+    filter.email ? sql`${enquiries.emailStatus}::text = ${filter.email}` : undefined,
+  );
+  const order = filter.sort === "oldest" ? [asc(enquiries.createdAt), asc(enquiries.id)] : [desc(enquiries.createdAt), asc(enquiries.id)];
   const found = await fetchPage(page, () => countRows(db, enquiries, where), (limit, offset) =>
     limited(
       db
@@ -233,7 +241,7 @@ export async function listEnquiries(db: Db, actor: Actor, artistId: string, page
         .from(enquiries)
         .innerJoin(sites, eq(sites.id, enquiries.siteId))
         .where(where)
-        .orderBy(desc(enquiries.createdAt), asc(enquiries.id))
+        .orderBy(...order)
         .$dynamic(),
       limit,
       offset,

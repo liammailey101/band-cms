@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FormError } from "@/admin/components/form-error";
 import { Notice } from "@/admin/components/notice";
+import { FilterBar } from "@/admin/components/filter-bar";
+import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
+import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
@@ -17,7 +20,7 @@ import { artistForMedia, formatSize, listMedia, needsAltText, mediaThumbnail } f
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ q?: string; error?: string; field?: string; detail?: string; uploaded?: string; deleted?: string; page?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 };
 
 export const metadata: Metadata = { title: "Media library" };
@@ -31,7 +34,8 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const artist = await artistForMedia(db, staff, artistId).catch(notFoundOnRefusal);
-  const items = await listMedia(db, staff, artistId, { query: query.q }, await pageRequestFor(db, staff.id, "media", query));
+  const filter = readListFilter(LIST_FILTERS.media, query);
+  const items = await listMedia(db, staff, artistId, { filter, page: await pageRequestFor(db, staff.id, "media", query) });
   const base = adminPath(slug, `/artists/${artistId}/media`);
   const uploaded = Number(query.uploaded) || 0;
   const error = workspaceErrorMessage(query.error);
@@ -81,23 +85,10 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
         </form>
       </SectionCard>
 
-      <form method="get" action={base} role="search" className="mb-6 flex flex-wrap items-end gap-3">
-        <div className="grid gap-2">
-          <Label htmlFor="media-search">Search by title</Label>
-          <Input id="media-search" name="q" type="search" defaultValue={query.q ?? ""} className="w-72" />
-        </div>
-        <Button type="submit" variant="secondary">
-          Search
-        </Button>
-        {query.q ? (
-          <Link href={base} className="text-sm underline underline-offset-4">
-            Show all
-          </Link>
-        ) : null}
-      </form>
+      <FilterBar workspace={slug} path={`/artists/${artistId}/media`} id="media" spec={LIST_FILTERS.media} filter={filter} total={items.total} noun={["item", "items"]} />
 
       {items.total === 0 ? (
-        <p className="text-muted-foreground">{query.q ? "No media matches that search." : "No media yet."}</p>
+        <p className="text-muted-foreground">{isFiltered(filter) ? "No media matches these filters." : "No media yet."}</p>
       ) : (
         <>
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4" aria-label="Media">
@@ -124,7 +115,7 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
               </li>
             ))}
           </ul>
-          <ListPager workspace={slug} path={`/artists/${artistId}/media`} query={{ q: query.q }} list="media" paged={items} noun={["item", "items"]} />
+          <ListPager workspace={slug} path={`/artists/${artistId}/media`} query={filter} list="media" paged={items} noun={["item", "items"]} />
         </>
       )}
     </>

@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
-import { and, desc, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import type { ListFilter } from "../admin/lists/list-filter";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client";
-import { artists, componentInstances, media, newsPosts, pages, photoGalleries, releases, sites, videoGalleries, artistProfiles, lineupMembers, type ContentType, type MediaKind } from "../db/schema";
+import { artists, componentInstances, media, mediaKind, newsPosts, pages, photoGalleries, releases, sites, videoGalleries, artistProfiles, lineupMembers, type ContentType, type MediaKind } from "../db/schema";
 import { accessToArtist, requireOnArtist, roleAllows, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
-import { containing } from "../db/like";
+import { searchWhere } from "../db/like";
 import { log } from "../observability/log";
 import { storeImageVariants } from "./image-variants";
 import { inspectUpload } from "./inspect";
@@ -80,18 +81,19 @@ export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, f
 export const PICKER_PAGE = { page: 1, size: 500 };
 
 /** The Artist's media, newest first; `query` matches titles and file names, `kind` narrows to one kind. */
-export async function listMedia(db: Db, actor: Actor, artistId: string, filter: { query?: string; kind?: MediaKind } = {}, page?: PageRequest) {
+const isMediaKind = (value: string | undefined): value is MediaKind => (mediaKind.enumValues as readonly (string | undefined)[]).includes(value);
+
+export async function listMedia(db: Db, actor: Actor, artistId: string, options: { filter?: ListFilter; page?: PageRequest } = {}) {
   await requireOnArtist(db, actor, artistId, "use-media");
-  const query = filter.query?.trim();
-  const pattern = query ? containing(query) : null;
+  const { filter = {}, page } = options;
   const where = and(
     eq(media.artistId, artistId),
-    filter.kind ? eq(media.kind, filter.kind) : undefined,
-    pattern ? or(ilike(media.title, pattern), ilike(media.filename, pattern)) : undefined,
+    isMediaKind(filter.type) ? eq(media.kind, filter.type) : undefined,
+    searchWhere(filter.q?.trim(), media.title, media.filename),
   );
-  return fetchPage(page, () => countRows(db, media, where), (limit, offset) =>
-    limited(db.select().from(media).where(where).orderBy(desc(media.createdAt), desc(media.id)).$dynamic(), limit, offset),
-  );
+  const order =
+    filter.sort === "oldest" ? [asc(media.createdAt), asc(media.id)] : filter.sort === "title" ? [asc(sql`lower(${media.title})`), asc(media.id)] : [desc(media.createdAt), desc(media.id)];
+  return fetchPage(page, () => countRows(db, media, where), (limit, offset) => limited(db.select().from(media).where(where).orderBy(...order).$dynamic(), limit, offset));
 }
 
 /** One media item of the Artist, for those who may use its media library. */

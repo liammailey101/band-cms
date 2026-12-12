@@ -4,6 +4,9 @@ import { CharacterCount, FIELD_GROUP } from "@/admin/components/field";
 import { counterOf } from "@/admin/forms/rules";
 import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
+import { FilterBar } from "@/admin/components/filter-bar";
+import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
+import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { CONTENT_TYPES } from "@/admin/content-types";
@@ -21,7 +24,7 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string }>;
-  searchParams: Promise<{ error?: string; field?: string; problems?: string; approval?: string; approved?: string; sentBack?: string; storyApproved?: string; storyDeclined?: string; page?: string; storiesPage?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 };
 
 export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
@@ -39,8 +42,9 @@ export default async function ApprovalsScreen({ params, searchParams }: Props) {
   const query = await searchParams;
   const { staff } = await requireStaff(slug);
   const db = getDb();
+  const filter = readListFilter(LIST_FILTERS.approvals, query);
   const [queue, stories] = await Promise.all([
-    approvalQueue(db, staff, await pageRequestFor(db, staff.id, "approvals", query)),
+    approvalQueue(db, staff, { filter, page: await pageRequestFor(db, staff.id, "approvals", query) }),
     fanStoryQueue(db, staff, await pageRequestFor(db, staff.id, "approval-stories", { page: query.storiesPage })),
   ]);
   // A note's problem links to that Approval's note box.
@@ -54,10 +58,11 @@ export default async function ApprovalsScreen({ params, searchParams }: Props) {
       {query.sentBack ? <Notice className="mb-6">Sent back with your note. It stays a Draft until it is submitted again.</Notice> : null}
       {query.storyApproved ? <Notice className="mb-6">Fan story approved. It shows on every Site of the Artist with the Fan stories Component.</Notice> : null}
       {query.storyDeclined ? <Notice className="mb-6">Fan story declined. It won&apos;t show on any Site.</Notice> : null}
+      <FilterBar workspace={slug} path="/approvals" id="approvals" spec={LIST_FILTERS.approvals} filter={filter} total={queue.total} noun={["item", "items"]} keep={{ storiesPage: query.storiesPage }} />
       <FormChecks idPrefix="approvals" problems={problems}>
 
-        {queue.total === 0 && stories.total === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing is waiting for Approval.</p>
+        {queue.total === 0 && (stories.total === 0 || isFiltered(filter)) ? (
+          <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "Nothing waiting matches these filters." : "Nothing is waiting for Approval."}</p>
         ) : null}
         {queue.total === 0 ? null : (
           <>
@@ -116,7 +121,7 @@ export default async function ApprovalsScreen({ params, searchParams }: Props) {
                 );
               })}
             </ul>
-            <ListPager workspace={slug} path="/approvals" query={{ storiesPage: query.storiesPage }} list="approvals" paged={queue} noun={["item", "items"]} />
+            <ListPager workspace={slug} path="/approvals" query={{ ...filter, storiesPage: query.storiesPage }} list="approvals" paged={queue} noun={["item", "items"]} />
           </>
         )}
         {stories.total > 0 ? (
@@ -162,7 +167,7 @@ export default async function ApprovalsScreen({ params, searchParams }: Props) {
             <ListPager
               workspace={slug}
               path="/approvals"
-              query={{ page: query.page }}
+              query={{ ...filter, page: query.page }}
               pageParam="storiesPage"
               list="approval-stories"
               paged={stories}

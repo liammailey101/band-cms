@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Notice } from "@/admin/components/notice";
+import { FilterBar } from "@/admin/components/filter-bar";
+import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
+import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { pageRequestFor } from "@/admin/list-page-sizes";
@@ -15,7 +18,7 @@ import { FAN_STORY_STATUS } from "@/admin/components/fan-story-status";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ deleted?: string; page?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 };
 
 export const metadata: Metadata = { title: "Fan stories" };
@@ -25,7 +28,8 @@ export default async function FanStoriesScreen({ params, searchParams }: Props) 
   const { workspace: slug, artist: artistId } = await params;
   const query = await searchParams;
   const { staff } = await requireStaff(slug);
-  const { artist, stories } = await listFanStories(getDb(), staff, artistId, await pageRequestFor(getDb(), staff.id, "fan-stories", query)).catch(notFoundOnRefusal);
+  const filter = readListFilter(LIST_FILTERS["fan-stories"], query);
+  const { artist, stories } = await listFanStories(getDb(), staff, artistId, { filter, page: await pageRequestFor(getDb(), staff.id, "fan-stories", query) }).catch(notFoundOnRefusal);
   const base = adminPath(slug, `/artists/${artist.id}/fan-stories`);
 
   return (
@@ -34,8 +38,9 @@ export default async function FanStoriesScreen({ params, searchParams }: Props) 
         Fans send these from any of {artist.name}&apos;s Sites with the Fan stories Component. Each shows on the Sites once you approve it.
       </PageHeader>
       {query.deleted ? <Notice className="mb-6">Fan story deleted.</Notice> : null}
+      <FilterBar workspace={slug} path={`/artists/${artistId}/fan-stories`} id="fan-stories" spec={LIST_FILTERS["fan-stories"]} filter={filter} total={stories.total} noun={["fan story", "fan stories"]} />
       {stories.total === 0 ? (
-        <p className="text-sm text-muted-foreground">No fan stories yet.</p>
+        <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "No fan stories match these filters." : "No fan stories yet."}</p>
       ) : (
         <>
           <Table>
@@ -64,7 +69,7 @@ export default async function FanStoriesScreen({ params, searchParams }: Props) 
               ))}
             </TableBody>
           </Table>
-          <ListPager workspace={slug} path={`/artists/${artist.id}/fan-stories`} list="fan-stories" paged={stories} noun={["fan story", "fan stories"]} />
+          <ListPager workspace={slug} path={`/artists/${artist.id}/fan-stories`} query={filter} list="fan-stories" paged={stories} noun={["fan story", "fan stories"]} />
         </>
       )}
     </>

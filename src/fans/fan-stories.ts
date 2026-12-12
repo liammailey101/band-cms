@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { searchWhere } from "../db/like";
+import type { ListFilter } from "../admin/lists/list-filter";
 import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import { and, asc, desc, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
@@ -158,17 +160,23 @@ export async function fanStoryQueue(db: Db, actor: Actor, page?: PageRequest): P
 }
 
 /** The Artist's Fan stories, newest first, every status, for Staff who approve them. */
-export async function listFanStories(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
+export async function listFanStories(db: Db, actor: Actor, artistId: string, options: { filter?: ListFilter; page?: PageRequest } = {}) {
   await requireOnArtist(db, actor, artistId, "approve-content");
+  const { filter = {}, page } = options;
   const [artist] = await db.select({ id: artists.id, name: artists.name }).from(artists).where(eq(artists.id, artistId));
-  const where = eq(fanStories.artistId, artistId);
+  const where = and(
+    eq(fanStories.artistId, artistId),
+    searchWhere(filter.q, fanStories.title, fanStories.authorName),
+    filter.status ? sql`${fanStories.status}::text = ${filter.status}` : undefined,
+  );
+  const order = filter.sort === "oldest" ? [asc(fanStories.createdAt), asc(fanStories.id)] : [desc(fanStories.createdAt), desc(fanStories.id)];
   const stories = await fetchPage(page, () => countRows(db, fanStories, where), (limit, offset) =>
     limited(
       db
         .select({ id: fanStories.id, title: fanStories.title, authorName: fanStories.authorName, status: fanStories.status, createdAt: fanStories.createdAt })
         .from(fanStories)
         .where(where)
-        .orderBy(desc(fanStories.createdAt), desc(fanStories.id))
+        .orderBy(...order)
         .$dynamic(),
       limit,
       offset,

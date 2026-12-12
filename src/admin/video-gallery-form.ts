@@ -65,8 +65,8 @@ export async function videoGalleryEditorData(db: Db, actor: Actor, workspaceSlug
   const libraryPath = adminPath(workspaceSlug, `/artists/${artistId}/media`);
   const [found, libraryVideos, files] = await Promise.all([
     loadArtistMedia(db, artistId, videos.filter((v) => v.source === "upload").map((v) => v.ref)),
-    listMedia(db, actor, artistId, { kind: "video" }, PICKER_PAGE).then((found) => found.items),
-    listMedia(db, actor, artistId, { kind: "file" }, PICKER_PAGE).then((found) => found.items),
+    listMedia(db, actor, artistId, { filter: { type: "video" }, page: PICKER_PAGE }).then((found) => found.items),
+    listMedia(db, actor, artistId, { filter: { type: "file" }, page: PICKER_PAGE }).then((found) => found.items),
   ]);
   const editorVideos: EditorVideo[] = videos.map((video) => {
     if (video.source !== "upload") {

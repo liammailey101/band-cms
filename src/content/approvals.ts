@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import type { Db } from "../db/client";
 import {
@@ -16,6 +16,7 @@ import {
 } from "../db/schema";
 import { listVisibleArtists, requireOnArtist, roleAllows, type Actor } from "../admin/permissions";
 import { need } from "../admin/forms/problems";
+import type { ListFilter } from "../admin/lists/list-filter";
 import { CHECKS } from "../admin/forms/rules";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
@@ -152,12 +153,15 @@ export async function approvalOf(db: Pick<Db, "select">, contentType: ContentTyp
 }
 
 /** Every Draft waiting for this Staff member's Approval, oldest first, across the Artists they may approve for. */
-export async function approvalQueue(db: Db, actor: Actor, page?: PageRequest): Promise<Paged<QueuedApproval>> {
+export async function approvalQueue(db: Db, actor: Actor, options: { filter?: ListFilter; page?: PageRequest } = {}): Promise<Paged<QueuedApproval>> {
+  const { filter = {}, page } = options;
   const approvable = (await listVisibleArtists(db, actor)).filter((artist) => roleAllows(artist.access, "approve-content"));
   const where = and(
     eq(approvals.status, "pending"),
     approvable.length > 0 ? inArray(approvals.artistId, approvable.map((artist) => artist.id)) : sql`false`,
+    filter.type ? sql`${approvals.contentType}::text = ${filter.type}` : undefined,
   );
+  const order = filter.sort === "newest" ? [desc(approvals.submittedAt), desc(approvals.id)] : [asc(approvals.submittedAt), asc(approvals.id)];
   return fetchPage(page, () => countRows(db, approvals, where), async (limit, offset) => {
     const rows = await limited(db
       .select({
@@ -173,7 +177,7 @@ export async function approvalQueue(db: Db, actor: Actor, page?: PageRequest): P
       .innerJoin(artists, eq(artists.id, approvals.artistId))
       .leftJoin(staff, eq(staff.id, approvals.submittedBy))
       .where(where)
-      .orderBy(asc(approvals.submittedAt), asc(approvals.id))
+      .orderBy(...order)
       .$dynamic(), limit, offset);
     // Deleting an item clears its Approval in the same transaction, so an unnamed row is only a race lost
     // mid-request; the count above can be one high for that moment.

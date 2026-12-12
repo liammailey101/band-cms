@@ -6,6 +6,9 @@ import { listArtistsWithSites } from "@/admin/artists";
 import { Field } from "@/admin/components/field";
 import { FormChecks } from "@/admin/components/form-checks";
 import { pageRequestFor } from "@/admin/list-page-sizes";
+import { FilterBar } from "@/admin/components/filter-bar";
+import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
+import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { listVisibleArtists, ROLE_NAMES, roleAllows } from "@/admin/permissions";
@@ -17,7 +20,7 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string }>;
-  searchParams: Promise<{ error?: string; field?: string; problems?: string; page?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 };
 
 export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
@@ -40,7 +43,9 @@ export default async function AdminHome({ params, searchParams }: Props) {
   const roleOn = staff.isOwner
     ? null
     : new Map((await listVisibleArtists(db, staff)).map((a) => [a.id, a.access]));
+  const filter = readListFilter(LIST_FILTERS.artists, query);
   const artists = await listArtistsWithSites(db, workspace.id, {
+    filter,
     only: roleOn ? [...roleOn.keys()] : undefined,
     page: await pageRequestFor(db, staff.id, "artists", query),
   });
@@ -49,6 +54,7 @@ export default async function AdminHome({ params, searchParams }: Props) {
   return (
     <>
       <PageHeader title="Artists" />
+      <FilterBar workspace={slug} path="" id="artists" spec={LIST_FILTERS.artists} filter={filter} total={artists.total} noun={["Artist", "Artists"]} />
       <FormChecks idPrefix="artist" problems={problems}>
         {artists.total > 0 ? (
           <>
@@ -125,11 +131,11 @@ export default async function AdminHome({ params, searchParams }: Props) {
                 </li>
               ))}
             </ul>
-            <ListPager workspace={slug} path="" list="artists" paged={artists} noun={["Artist", "Artists"]} />
+            <ListPager workspace={slug} path="" query={filter} list="artists" paged={artists} noun={["Artist", "Artists"]} />
           </>
         ) : (
           <p className="text-muted-foreground">
-            {staff.isOwner ? "No Artists yet." : "You have no roles on any Artist yet."}
+            {isFiltered(filter) ? "No Artists match these filters." : staff.isOwner ? "No Artists yet." : "You have no roles on any Artist yet."}
           </p>
         )}
         {staff.isOwner ? (

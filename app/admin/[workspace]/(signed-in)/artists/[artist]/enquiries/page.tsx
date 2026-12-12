@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FormError } from "@/admin/components/form-error";
 import { Notice } from "@/admin/components/notice";
+import { FilterBar } from "@/admin/components/filter-bar";
+import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
+import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { pageRequestFor } from "@/admin/list-page-sizes";
@@ -17,7 +20,7 @@ const EMAIL_STATUS_WORDS = { sent: "Sent", failed: "Not sent", "not emailed": "K
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ deleted?: string; error?: string; page?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 };
 
 export const metadata: Metadata = { title: "Enquiries" };
@@ -27,7 +30,8 @@ export default async function EnquiriesScreen({ params, searchParams }: Props) {
   const { workspace: slug, artist: artistId } = await params;
   const query = await searchParams;
   const { staff } = await requireStaff(slug);
-  const { artist, enquiries } = await listEnquiries(getDb(), staff, artistId, await pageRequestFor(getDb(), staff.id, "enquiries", query)).catch(notFoundOnRefusal);
+  const filter = readListFilter(LIST_FILTERS["enquiries"], query);
+  const { artist, enquiries } = await listEnquiries(getDb(), staff, artistId, { filter, page: await pageRequestFor(getDb(), staff.id, "enquiries", query) }).catch(notFoundOnRefusal);
   const base = adminPath(slug, `/artists/${artist.id}/enquiries`);
 
   return (
@@ -37,8 +41,9 @@ export default async function EnquiriesScreen({ params, searchParams }: Props) {
       </PageHeader>
       {query.deleted ? <Notice className="mb-6">Enquiry deleted.</Notice> : null}
       <FormError message={workspaceErrorMessage(query.error)} className="mb-6" />
+      <FilterBar workspace={slug} path={`/artists/${artistId}/enquiries`} id="enquiries" spec={LIST_FILTERS["enquiries"]} filter={filter} total={enquiries.total} noun={["enquiry", "enquiries"]} />
       {enquiries.total === 0 ? (
-        <p className="text-sm text-muted-foreground">No enquiries yet. Add an Enquiry form Component to a Page to take them.</p>
+        <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "No enquiries match these filters." : "No enquiries yet. Add an Enquiry form Component to a Page to take them."}</p>
       ) : (
         <>
           <Table>
@@ -68,7 +73,7 @@ export default async function EnquiriesScreen({ params, searchParams }: Props) {
               ))}
             </TableBody>
           </Table>
-          <ListPager workspace={slug} path={`/artists/${artist.id}/enquiries`} list="enquiries" paged={enquiries} noun={["enquiry", "enquiries"]} />
+          <ListPager workspace={slug} path={`/artists/${artist.id}/enquiries`} query={filter} list="enquiries" paged={enquiries} noun={["enquiry", "enquiries"]} />
         </>
       )}
     </>

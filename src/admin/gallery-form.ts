@@ -49,7 +49,7 @@ export async function galleryEditorData(db: Db, actor: Actor, workspaceSlug: str
   const libraryPath = adminPath(workspaceSlug, `/artists/${artistId}/media`);
   const [found, library] = await Promise.all([
     loadArtistMedia(db, artistId, photos.map((p) => p.media)),
-    listMedia(db, actor, artistId, { kind: "image", query: search }, PICKER_PAGE).then((found) => found.items),
+    listMedia(db, actor, artistId, { filter: { type: "image", q: search }, page: PICKER_PAGE }).then((found) => found.items),
   ]);
   const inGallery = new Set(photos.map((p) => p.media));
   const editorPhotos: EditorPhoto[] = photos.map((photo) => {
