@@ -64,7 +64,7 @@ Admin forms report every problem at once, in the GOV.UK pattern.
 
 ## Rich text editor
 
-- Every `rich-text` settings field is a toolbar editor (`src/admin/components/rich-text-editor.tsx`, built on Tiptap). It sends a hidden input holding the same text a plain box would send (`[words](address)` links, `#` headings, blank lines between paragraphs). So the server checks and stores it as before (`richTextFromInput`). Until the page's script runs, a plain box takes the text.
+- Every `rich-text` settings field is a toolbar editor (`src/admin/components/rich-text-editor.tsx`, built on Tiptap). It has bold, italic, headings, lists, quotes and links. It sends a hidden input holding the same text a plain box would send: `[words](address)` links, `#` headings, `- ` and `1. ` lists, `> ` quotes, `**bold**` and `_italic_`, with blank lines between blocks. Stored blocks are `heading`, `paragraph`, `list` and `quote` (src/components/rich-text-format.ts). So the server checks and stores it as before (`richTextFromInput`). Until the page's script runs, a plain box takes the text.
 - `src/admin/rich-text/rich-text-doc.ts` converts between that text and the editor's content. Existing text must make the round trip unchanged; its tests guard this.
 - The editor loads only the extensions the stored format can hold. Pasted text keeps its headings, paragraphs and links, and everything else is dropped (its words are kept).
 - The toolbar is one tab stop, and the arrow keys move along it. Each button carries `aria-keyshortcuts`. Ctrl+K opens the link form, and Escape closes it.

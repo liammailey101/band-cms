@@ -27,14 +27,14 @@ type Props = {
 };
 
 /** How to write rich text with the editor, said after a field's own hint. */
-export const EDITOR_HINT = "Use the toolbar for headings and links (Ctrl+K adds a link). Enter starts a new paragraph, Shift+Enter a new line.";
+export const EDITOR_HINT = "Use the toolbar for bold, italic, headings, lists, quotes and links (Ctrl+K adds a link). Enter starts a new paragraph, Shift+Enter a new line.";
 
 const SHORTCUT = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "Meta" : "Control";
 
 /**
- * Rich text with a toolbar: headings and links, no fonts or colours (the Theme decides). What it holds
- * is sent as the same text a plain box would send, so it is checked and stored as before. Pasted text
- * keeps its headings, paragraphs and links and loses everything else. Until the page's script runs
+ * Rich text with a toolbar: bold, italic, headings, lists, quotes and links; no fonts or colours (the
+ * Theme decides). What it holds is sent as the same text a plain box would send, so it is checked and
+ * stored as before. Pasted text keeps those and loses everything else. Until the page's script runs
  * (and wherever it doesn't), a plain box takes the text as written by hand.
  */
 export function RichTextEditor({ id, name, label, hint, error, defaultValue, describedBy, invalid, autoFocus }: Props) {
@@ -68,16 +68,9 @@ function Enhanced({ id, name, labelId, defaultValue, describedBy, invalid, autoF
     // Only what stored rich text can hold: anything else pasted in is dropped (its words kept).
     extensions: [
       StarterKit.configure({
-        blockquote: false,
-        bold: false,
-        bulletList: false,
         code: false,
         codeBlock: false,
         horizontalRule: false,
-        italic: false,
-        listItem: false,
-        listKeymap: false,
-        orderedList: false,
         strike: false,
         underline: false,
         trailingNode: false,
@@ -135,6 +128,11 @@ function Toolbar({ editor, editorId, onLink }: { editor: Editor; editorId: strin
   const state = useEditorState({
     editor,
     selector: ({ editor }) => ({
+      bold: editor.isActive("bold"),
+      italic: editor.isActive("italic"),
+      bulletList: editor.isActive("bulletList"),
+      orderedList: editor.isActive("orderedList"),
+      quote: editor.isActive("blockquote"),
       heading: editor.isActive("heading", { level: 2 }),
       subheading: editor.isActive("heading", { level: 3 }),
       link: editor.isActive("link"),
@@ -143,8 +141,13 @@ function Toolbar({ editor, editorId, onLink }: { editor: Editor; editorId: strin
     }),
   });
   const tools: Tool[] = [
+    { key: "bold", label: "Bold", shortcut: `${SHORTCUT}+B`, active: state.bold, run: () => editor.chain().focus().toggleBold().run() },
+    { key: "italic", label: "Italic", shortcut: `${SHORTCUT}+I`, active: state.italic, run: () => editor.chain().focus().toggleItalic().run() },
     { key: "heading", label: "Heading", shortcut: `${SHORTCUT}+Alt+2`, active: state.heading, run: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },
     { key: "subheading", label: "Subheading", shortcut: `${SHORTCUT}+Alt+3`, active: state.subheading, run: () => editor.chain().focus().toggleHeading({ level: 3 }).run() },
+    { key: "bulletList", label: "Bulleted list", shortcut: `${SHORTCUT}+Shift+8`, active: state.bulletList, run: () => editor.chain().focus().toggleBulletList().run() },
+    { key: "orderedList", label: "Numbered list", shortcut: `${SHORTCUT}+Shift+7`, active: state.orderedList, run: () => editor.chain().focus().toggleOrderedList().run() },
+    { key: "quote", label: "Quote", shortcut: `${SHORTCUT}+Shift+B`, active: state.quote, run: () => editor.chain().focus().toggleBlockquote().run() },
     { key: "link", label: "Link", shortcut: `${SHORTCUT}+K`, active: state.link, run: onLink },
     { key: "undo", label: "Undo", shortcut: `${SHORTCUT}+Z`, active: false, run: () => editor.chain().focus().undo().run() },
     { key: "redo", label: "Redo", shortcut: `${SHORTCUT}+Shift+Z`, active: false, run: () => editor.chain().focus().redo().run() },

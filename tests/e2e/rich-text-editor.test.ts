@@ -43,7 +43,7 @@ describe("the rich text editor", () => {
     });
   });
 
-  it("makes headings and links from the toolbar by keyboard, and passes axe", async () => {
+  it("makes headings, links, lists, bold and quotes by keyboard, and passes axe", async () => {
     const song = await songWithNotes("");
     await inBrowser(cookie, async (page) => {
       await page.goto(`${adminOrigin()}${song}`);
@@ -52,6 +52,9 @@ describe("the rich text editor", () => {
       await page.keyboard.type("Tour news");
       // Shift+Tab from the text reaches the toolbar, one stop; arrows move along it.
       await page.keyboard.press("Shift+Tab");
+      expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Bold");
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("ArrowRight");
       expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Heading");
       await page.keyboard.press("Enter");
       expect(await page.getByRole("button", { name: "Heading", exact: true }).getAttribute("aria-pressed")).toBe("true");
@@ -68,12 +71,28 @@ describe("the rich text editor", () => {
       await address.press("Enter");
       await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("song-notes");
       expect(await page.locator('input[type="hidden"][name="notes"]').inputValue()).toBe("## Tour news\n\n[Get tickets](https://tickets.example.com)");
+      // Shortcuts: a bulleted list with a bold word, and a quote.
+      await editor.press("End");
+      await editor.press("Enter");
+      await page.keyboard.press("Control+Shift+8");
+      await page.keyboard.type("Derry ");
+      await page.keyboard.press("Control+b");
+      await page.keyboard.type("Guildhall");
+      await page.keyboard.press("Control+b");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Control+Shift+b");
+      await page.keyboard.type("Brilliant night");
+      expect(await page.getByRole("button", { name: "Quote" }).getAttribute("aria-pressed")).toBe("true");
+      expect(await page.locator('input[type="hidden"][name="notes"]').inputValue()).toBe(
+        "## Tour news\n\n[Get tickets](https://tickets.example.com)\n\n- Derry **Guildhall**\n\n> Brilliant night",
+      );
       const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
       expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     });
   });
 
-  it("keeps headings, paragraphs and links from pasted text and drops the rest", async () => {
+  it("keeps headings, lists, bold and links from pasted text and drops fonts, sizes and colours", async () => {
     const song = await songWithNotes("");
     await inBrowser(cookie, async (page) => {
       await page.goto(`${adminOrigin()}${song}`);
@@ -87,7 +106,7 @@ describe("the rich text editor", () => {
         );
         document.activeElement?.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
       });
-      await expect.poll(() => page.locator('input[type="hidden"][name="notes"]').inputValue()).toBe("## News\n\nBold and big [link](https://example.com/x)\n\nOne\n\nTwo");
+      await expect.poll(() => page.locator('input[type="hidden"][name="notes"]').inputValue()).toBe("## News\n\n**Bold** and big [link](https://example.com/x)\n\n- One\n- Two");
     });
   });
 });

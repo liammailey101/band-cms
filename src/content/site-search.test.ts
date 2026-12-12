@@ -74,6 +74,26 @@ describe("site search", () => {
     expect((await search(artist.id, "ulsterhall")).total).toBe(0);
   });
 
+  it("searches list items and quotes, and shows bold words without their marks", async () => {
+    const { artist } = await givenArtists();
+    await db.insert(newsPosts).values({
+      artistId: artist.id,
+      slug: "setlist",
+      title: "Setlist",
+      summary: "",
+      body: [
+        { type: "list", ordered: true, items: ["Jimmy Jimmy", "**Here Comes the Summer**"] },
+        { type: "quote", text: "Best gig of the decade" },
+      ],
+      publishedAt: published,
+    });
+    const [hit] = (await search(artist.id, "summer")).hits;
+    expect(hit).toMatchObject({ slug: "setlist" });
+    expect(excerptParts(hit.excerpt).map((p) => p.text).join("")).toContain("Here Comes the Summer");
+    expect(excerptParts(hit.excerpt).map((p) => p.text).join("")).not.toContain("**");
+    expect((await search(artist.id, "decade")).hits.map((h) => h.slug)).toEqual(["setlist"]);
+  });
+
   it("finds only this Artist's Content", async () => {
     const { artist, other } = await givenArtists();
     await db.insert(gigs).values([

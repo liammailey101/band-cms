@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { defineComponent } from "./definition";
-import { inlineRuns, RICH_TEXT_HINT } from "./rich-text-links";
+import { emphasisRuns, inlineRuns, RICH_TEXT_HINT } from "./rich-text-links";
 
 const blockSchema = z.discriminatedUnion("type", [
   z.object({
@@ -9,6 +9,8 @@ const blockSchema = z.discriminatedUnion("type", [
     text: z.string().max(500),
   }),
   z.object({ type: z.literal("paragraph"), text: z.string().max(20_000) }),
+  z.object({ type: z.literal("list"), ordered: z.boolean(), items: z.array(z.string().max(2_000)).min(1).max(200) }),
+  z.object({ type: z.literal("quote"), text: z.string().max(20_000) }),
 ]);
 /** Rich text as stored: also the shape of Content bodies, such as a News post's. */
 export const richTextBlocksSchema = z.array(blockSchema).max(500);
@@ -32,9 +34,16 @@ export function RichText({ blocks, width }: RichTextProps) {
   );
 }
 
-/** A block's words, with its links as ordinary links (opening in the same tab), and always as text, never as markup. */
+/** A block's words, with its links as ordinary links (opening in the same tab) and its bold and italic words, always as text, never as markup. */
 function Inline({ text }: { text: string }) {
-  return inlineRuns(text).map((run, i) => (run.href ? <a key={i} href={run.href}>{run.text}</a> : run.text));
+  return inlineRuns(text).map((run, i) => (run.href ? <a key={i} href={run.href}>{<Emphasis text={run.text} />}</a> : <Emphasis key={i} text={run.text} />));
+}
+
+function Emphasis({ text }: { text: string }) {
+  return emphasisRuns(text).map((run, i) => {
+    const words = run.italic ? <em key={i}>{run.text}</em> : run.text;
+    return run.bold ? <strong key={i}>{words}</strong> : words;
+  });
 }
 
 /**
@@ -47,9 +56,30 @@ export function underHeading(blocks: RichTextBlock[], hasHeading: boolean): Rich
   return blocks.map((b) => (b.type === "heading" && b.level < top ? { ...b, level: top } : b));
 }
 
-/** Rich text blocks as headings and paragraphs. */
+/** Rich text blocks as headings, paragraphs, lists and quotes. */
 export function RichTextBlocks({ blocks }: { blocks: RichTextBlock[] }) {
   return blocks.map((block, i) => {
+    if (block.type === "list") {
+      const List = block.ordered ? "ol" : "ul";
+      return (
+        <List key={i}>
+          {block.items.map((item, j) => (
+            <li key={j}>
+              <Inline text={item} />
+            </li>
+          ))}
+        </List>
+      );
+    }
+    if (block.type === "quote") {
+      return (
+        <blockquote key={i}>
+          <p>
+            <Inline text={block.text} />
+          </p>
+        </blockquote>
+      );
+    }
     if (block.type === "heading") {
       const Heading = `h${block.level}` as const;
       return (
@@ -69,7 +99,7 @@ export function RichTextBlocks({ blocks }: { blocks: RichTextBlock[] }) {
 export const richTextComponent = defineComponent<RichTextProps>({
   type: "rich-text",
   name: "Rich text",
-  description: "Headings and paragraphs of text.",
+  description: "Headings, paragraphs, lists and quotes.",
   schema: richTextSchema,
   defaults: { blocks: [{ type: "paragraph", text: "Write something here." }], width: "text" },
   fields: [
@@ -94,6 +124,8 @@ export const richTextComponent = defineComponent<RichTextProps>({
     { selector: ".c-rich-text--content", description: "The block of text, lined up with the Page's other Components" },
     { selector: ".c-rich-text :is(h1, h2, h3, h4, h5, h6)", description: "Its headings" },
     { selector: ".c-rich-text p", description: "Its paragraphs" },
+    { selector: ".c-rich-text :is(ul, ol)", description: "Its lists" },
+    { selector: ".c-rich-text blockquote", description: "Its quotes" },
     { selector: ".c-rich-text a", description: "Links in it" },
   ],
   css: `.c-rich-text {

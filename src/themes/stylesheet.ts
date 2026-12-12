@@ -24,6 +24,8 @@ body {
 }
 h1, h2, h3, h4, h5, h6 { font-family: var(--bc-font-heading); color: var(--bc-heading-ink, inherit); text-transform: var(--bc-heading-case); line-height: 1.2; margin: 0; }
 p, ul, ol, figure, blockquote { margin: 0; }
+/* A quote in rich text: set in from a rule in the text colour. */
+blockquote { padding-inline-start: var(--bc-space-3); border-inline-start: 3px solid currentColor; }
 img, video, svg { display: block; max-width: 100%; height: auto; }
 /* A library image's focal point (style="--bc-focus: 20% 75%") stays in view wherever Component CSS crops it. */
 img { object-position: var(--bc-focus, 50% 50%); }

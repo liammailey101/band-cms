@@ -36,9 +36,13 @@ function jsonText(column: SQL, path: string) {
   return sql`coalesce((select string_agg(x #>> '{}', ' ') from jsonb_path_query(${column}, ${path}::jsonpath) x), '')`;
 }
 
-/** Rich text from a JSON column, with each link `[words](address)` searched and shown as its words alone. The pattern is LINK in src/components/rich-text-links.ts: keep them in step. */
+/**
+ * Rich text from a JSON column (block texts and list items), with each link `[words](address)` searched and shown as its words
+ * alone, and bold marks (**) left out. The pattern is LINK in src/components/rich-text-links.ts: keep them in step.
+ */
 function richText(column: SQL) {
-  return sql`regexp_replace(${jsonText(column, "$[*].text")}, ${String.raw`\[([^]\n]+)\]\(([^()\s]+)\)`}, '\\1', 'g')`;
+  const words = sql`${jsonText(column, "$[*].text")} || ' ' || ${jsonText(column, "$[*].items[*]")}`;
+  return sql`replace(regexp_replace(${words}, ${String.raw`\[([^]\n]+)\]\(([^()\s]+)\)`}, '\\1', 'g'), '**', '')`;
 }
 
 /** For each Content type: its table's live rows, title, date, and the text searched (title weighted highest). */

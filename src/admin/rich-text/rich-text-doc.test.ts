@@ -31,6 +31,9 @@ describe("rich text in the editor", () => {
       "A [refused](javascript:alert(1)) link and a [broken one(here) stay as typed.",
       "[Home →](/)  [Latest news →](/news)",
       "Brackets [like this] and (this) are words.",
+      "- Derry\n- Belfast\n\n1. One\n2. [Two](/two)\n\n> Quoted\n> words",
+      "A **bold**, _italic_ and **_both_** [**linked**](/x) word.",
+      "2 * 3 and file_name_here stay as typed.",
     ]) {
       expect(textFromDoc(docFromText(text))).toBe(text);
     }
@@ -56,6 +59,38 @@ describe("rich text in the editor", () => {
         content: [{ type: "paragraph", content: [{ type: "text", text: "Tickets", marks: [{ type: "link", attrs: { href: "https://example.com/t" } }] }] }],
       }),
     ).toBe("[Tickets](https://example.com/t)");
+  });
+});
+
+describe("lists, quotes, bold and italic in the editor", () => {
+  it("opens them as the editor's own lists, quotes and marks", () => {
+    expect(docFromText("- **One**\n- Two\n\n> _Said_")).toEqual({
+      type: "doc",
+      content: [
+        {
+          type: "bulletList",
+          content: [
+            { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "One", marks: [{ type: "bold" }] }] }] },
+            { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Two" }] }] },
+          ],
+        },
+        { type: "blockquote", content: [{ type: "paragraph", content: [{ type: "text", text: "Said", marks: [{ type: "italic" }] }] }] },
+      ],
+    });
+  });
+
+  it("saves marks with the spaces outside them, and a quote's paragraphs as its lines", () => {
+    const bold = [{ type: "bold" }];
+    expect(
+      textFromDoc({
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "see " , marks: bold }, { type: "text", text: "this", marks: [...bold, { type: "link", attrs: { href: "/x" } }] }, { type: "text", text: " now ", marks: bold }, { type: "text", text: "ok" }] },
+          { type: "blockquote", content: [{ type: "paragraph", content: [{ type: "text", text: "One" }] }, { type: "paragraph", content: [{ type: "text", text: "Two" }] }] },
+          { type: "orderedList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "A" }, { type: "hardBreak" }, { type: "text", text: "B" }] }] }, { type: "listItem", content: [{ type: "paragraph" }] }] },
+        ],
+      }),
+    ).toBe("**see** [**this**](/x) **now** ok\n\n> One\n> Two\n\n1. A B");
   });
 });
 
