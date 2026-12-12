@@ -3,7 +3,7 @@ import { CAPTIONS_CONTENT_TYPE, type VideoGalleryDraftInput } from "@/content/vi
 import { EMBED_SOURCE_NAMES, watchUrl } from "@/content/video-links";
 import type { Db } from "@/db/client";
 import type { GalleryVideo, VideoGalleryDraft } from "@/db/schema";
-import { listMedia, loadArtistMedia } from "@/media/media";
+import { listMedia, loadArtistMedia, PICKER_PAGE } from "@/media/media";
 import type { EditorVideo } from "./components/video-list-editor";
 import { adminPath } from "./paths";
 import type { Actor } from "./permissions";
@@ -64,8 +64,8 @@ export async function videoGalleryEditorData(db: Db, actor: Actor, workspaceSlug
   const libraryPath = adminPath(workspaceSlug, `/artists/${artistId}/media`);
   const [found, libraryVideos, files] = await Promise.all([
     loadArtistMedia(db, artistId, videos.filter((v) => v.source === "upload").map((v) => v.ref)),
-    listMedia(db, actor, artistId, { kind: "video" }),
-    listMedia(db, actor, artistId, { kind: "file" }),
+    listMedia(db, actor, artistId, { kind: "video" }, PICKER_PAGE).then((found) => found.items),
+    listMedia(db, actor, artistId, { kind: "file" }, PICKER_PAGE).then((found) => found.items),
   ]);
   const editorVideos: EditorVideo[] = videos.map((video) => {
     if (video.source !== "upload") {

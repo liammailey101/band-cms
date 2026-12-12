@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { Notice } from "@/admin/components/notice";
+import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
+import { pageRequestFor } from "@/admin/list-page-sizes";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Input } from "@/admin/ui/input";
@@ -20,23 +22,16 @@ type Props = {
 
 export const metadata: Metadata = { title: "Gigs" };
 
-/** An Artist's Gigs, newest first, 100 to a page, searchable by year and venue. For Editors of the Artist and owners. */
+/** An Artist's Gigs, newest first, a page at a time, searchable by year and venue. For Editors of the Artist and owners. */
 export default async function GigsScreen({ params, searchParams }: Props) {
   const { workspace: slug, artist: artistId } = await params;
   const query = await searchParams;
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const artist = await gigsArtist(db, staff, artistId).catch(notFoundOnRefusal);
-  const found = await listGigs(db, staff, artist.id, { year: query.year, venue: query.venue, page: Number(query.page) || 1 });
-  const { page } = found;
-  const base = adminPath(slug, `/artists/${artist.id}/gigs`);
-  const pageHref = (n: number) => {
-    const next = new URLSearchParams();
-    if (query.year) next.set("year", query.year);
-    if (query.venue) next.set("venue", query.venue);
-    next.set("page", String(n));
-    return `${base}?${next}`;
-  };
+  const found = await listGigs(db, staff, artist.id, { year: query.year, venue: query.venue, page: await pageRequestFor(db, staff.id, "gigs", query) });
+  const path = `/artists/${artist.id}/gigs`;
+  const base = adminPath(slug, path);
 
   return (
     <>
@@ -64,44 +59,39 @@ export default async function GigsScreen({ params, searchParams }: Props) {
         </form>
       </div>
 
-      <p className="mb-2 text-sm text-muted-foreground">
-        {found.total === 1 ? "1 Gig" : `${found.total.toLocaleString("en-GB")} Gigs`}
-        {found.pageCount > 1 ? `, page ${page} of ${found.pageCount}` : ""}
-      </p>
-      {found.gigs.length > 0 ? (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">Date</TableHead>
-              <TableHead scope="col">Gig</TableHead>
-              <TableHead scope="col">Tickets</TableHead>
-              <TableHead scope="col">Publishing</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {found.gigs.map((gig) => (
-              <TableRow key={gig.id}>
-                <TableCell className="whitespace-nowrap">{formatSiteDay(gig.date, "short")}</TableCell>
-                <TableCell className="font-medium">
-                  <Link href={`${base}/${gig.id}`} className="underline underline-offset-4">
-                    {gig.name}
-                  </Link>
-                </TableCell>
-                <TableCell>{GIG_STATUS_LABELS[gig.status]}</TableCell>
-                <TableCell>
-                  <ContentStatusBadge status={gig.editStatus} />
-                </TableCell>
+      {found.total > 0 ? (
+        <>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Date</TableHead>
+                <TableHead scope="col">Gig</TableHead>
+                <TableHead scope="col">Tickets</TableHead>
+                <TableHead scope="col">Publishing</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      ) : null}
-      {found.pageCount > 1 ? (
-        <nav aria-label="Pages of Gigs" className="mt-6 flex gap-3">
-          {page > 1 ? <Link href={pageHref(page - 1)} className="underline underline-offset-4">Previous page</Link> : null}
-          {page < found.pageCount ? <Link href={pageHref(page + 1)} className="underline underline-offset-4">Next page</Link> : null}
-        </nav>
-      ) : null}
+            </TableHeader>
+            <TableBody>
+              {found.items.map((gig) => (
+                <TableRow key={gig.id}>
+                  <TableCell className="whitespace-nowrap">{formatSiteDay(gig.date, "short")}</TableCell>
+                  <TableCell className="font-medium">
+                    <Link href={`${base}/${gig.id}`} className="underline underline-offset-4">
+                      {gig.name}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{GIG_STATUS_LABELS[gig.status]}</TableCell>
+                  <TableCell>
+                    <ContentStatusBadge status={gig.editStatus} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <ListPager workspace={slug} path={path} query={{ year: query.year, venue: query.venue }} list="gigs" paged={found} noun={["Gig", "Gigs"]} />
+        </>
+      ) : (
+        <p className="text-muted-foreground">{query.year || query.venue ? "No Gigs match that search." : "No Gigs yet."}</p>
+      )}
     </>
   );
 }

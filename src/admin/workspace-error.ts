@@ -22,6 +22,7 @@ export class WorkspaceError extends Error {
 /** Every message the admin screens may show for a refused request, by code. */
 export const WORKSPACE_ERROR_MESSAGES = {
   "artist-not-found": "That Artist is not in this Workspace.",
+  "page-size-invalid": "Choose one of the page sizes offered.",
   "name-missing": "Give it a name.",
   "name-too-long": "Names must be 200 characters or fewer.",
   "address-invalid":

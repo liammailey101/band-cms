@@ -1,4 +1,5 @@
 import { and, asc, eq, sql } from "drizzle-orm";
+import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import type { Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
@@ -26,16 +27,24 @@ export type SavedThemeSummary = { id: string; name: string; savedBy: string | nu
 const mayChange = (actor: Actor, savedBy: string | null) => actor.isOwner || savedBy === actor.id;
 
 /** The Workspace's Saved themes, by name, for a Site's Theme screen. */
-export async function savedThemesFor(db: Db, actor: Actor, siteId: string): Promise<SavedThemeSummary[]> {
+export async function savedThemesFor(db: Db, actor: Actor, siteId: string, page?: PageRequest): Promise<Paged<SavedThemeSummary>> {
   await siteForDesign(db, actor, siteId);
-  const rows = await db
-    .select({ id: savedThemes.id, name: savedThemes.name, savedById: savedThemes.savedBy, savedBy: staff.name, savedFrom: sites.name, updatedAt: savedThemes.updatedAt })
-    .from(savedThemes)
-    .leftJoin(staff, eq(savedThemes.savedBy, staff.id))
-    .leftJoin(sites, eq(savedThemes.savedFromSiteId, sites.id))
-    .where(eq(savedThemes.workspaceId, actor.workspaceId))
-    .orderBy(asc(sql`lower(${savedThemes.name})`));
-  return rows.map(({ savedById, ...row }) => ({ ...row, canChange: mayChange(actor, savedById) }));
+  const where = eq(savedThemes.workspaceId, actor.workspaceId);
+  return fetchPage(page, () => countRows(db, savedThemes, where), async (limit, offset) => {
+    const rows = await limited(
+      db
+        .select({ id: savedThemes.id, name: savedThemes.name, savedById: savedThemes.savedBy, savedBy: staff.name, savedFrom: sites.name, updatedAt: savedThemes.updatedAt })
+        .from(savedThemes)
+        .leftJoin(staff, eq(savedThemes.savedBy, staff.id))
+        .leftJoin(sites, eq(savedThemes.savedFromSiteId, sites.id))
+        .where(where)
+        .orderBy(asc(sql`lower(${savedThemes.name})`), asc(savedThemes.id))
+        .$dynamic(),
+      limit,
+      offset,
+    );
+    return rows.map(({ savedById, ...row }) => ({ ...row, canChange: mayChange(actor, savedById) }));
+  });
 }
 
 /**

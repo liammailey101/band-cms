@@ -1,4 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
+import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import type { Db } from "../db/client";
 import { pressQuotes } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
@@ -17,9 +18,12 @@ export type PressQuote = typeof pressQuotes.$inferSelect;
 export type PressQuoteInput = { outlet: string; quote: string; link: string; date: string };
 
 /** The Artist's press quotes, newest first (undated last), for the admin. */
-export async function listPressQuotes(db: Db, actor: Actor, artistId: string) {
+export async function listPressQuotes(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
   await requireOnArtist(db, actor, artistId, "edit-content");
-  return pressQuotesOf(db, artistId, 500);
+  const where = eq(pressQuotes.artistId, artistId);
+  return fetchPage(page, () => countRows(db, pressQuotes, where), (limit, offset) =>
+    limited(db.select().from(pressQuotes).where(where).orderBy(sql`${pressQuotes.date} desc nulls last`, desc(pressQuotes.createdAt), desc(pressQuotes.id)).$dynamic(), limit, offset),
+  );
 }
 
 /** The Artist's press quotes as Sites show them: newest first, undated last. */

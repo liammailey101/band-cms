@@ -2,7 +2,7 @@ import type { SettingsField } from "@/components/definition";
 import type { PhotoGalleryDraftInput } from "@/content/photo-galleries";
 import type { Db } from "@/db/client";
 import type { GalleryPhoto, PhotoGalleryDraft } from "@/db/schema";
-import { listMedia, loadArtistMedia, mediaThumbnail, needsAltText } from "@/media/media";
+import { listMedia, loadArtistMedia, PICKER_PAGE, mediaThumbnail, needsAltText } from "@/media/media";
 import type { EditorPhoto } from "./components/photo-list-editor";
 import { adminPath } from "./paths";
 import type { Actor } from "./permissions";
@@ -48,7 +48,7 @@ export async function galleryEditorData(db: Db, actor: Actor, workspaceSlug: str
   const libraryPath = adminPath(workspaceSlug, `/artists/${artistId}/media`);
   const [found, library] = await Promise.all([
     loadArtistMedia(db, artistId, photos.map((p) => p.media)),
-    listMedia(db, actor, artistId, { kind: "image", query: search }),
+    listMedia(db, actor, artistId, { kind: "image", query: search }, PICKER_PAGE).then((found) => found.items),
   ]);
   const inGallery = new Set(photos.map((p) => p.media));
   const editorPhotos: EditorPhoto[] = photos.map((photo) => {

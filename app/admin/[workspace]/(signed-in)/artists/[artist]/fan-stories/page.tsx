@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Notice } from "@/admin/components/notice";
+import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
+import { pageRequestFor } from "@/admin/list-page-sizes";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Badge } from "@/admin/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
@@ -13,7 +15,7 @@ import { FAN_STORY_STATUS } from "@/admin/components/fan-story-status";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ deleted?: string }>;
+  searchParams: Promise<{ deleted?: string; page?: string }>;
 };
 
 export const metadata: Metadata = { title: "Fan stories" };
@@ -23,7 +25,7 @@ export default async function FanStoriesScreen({ params, searchParams }: Props) 
   const { workspace: slug, artist: artistId } = await params;
   const query = await searchParams;
   const { staff } = await requireStaff(slug);
-  const { artist, stories } = await listFanStories(getDb(), staff, artistId).catch(notFoundOnRefusal);
+  const { artist, stories } = await listFanStories(getDb(), staff, artistId, await pageRequestFor(getDb(), staff.id, "fan-stories", query)).catch(notFoundOnRefusal);
   const base = adminPath(slug, `/artists/${artist.id}/fan-stories`);
 
   return (
@@ -32,35 +34,38 @@ export default async function FanStoriesScreen({ params, searchParams }: Props) 
         Fans send these from any of {artist.name}&apos;s Sites with the Fan stories Component. Each shows on the Sites once you approve it.
       </PageHeader>
       {query.deleted ? <Notice className="mb-6">Fan story deleted.</Notice> : null}
-      {stories.length === 0 ? (
+      {stories.total === 0 ? (
         <p className="text-sm text-muted-foreground">No fan stories yet.</p>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">Story</TableHead>
-              <TableHead scope="col">From</TableHead>
-              <TableHead scope="col">Sent</TableHead>
-              <TableHead scope="col">Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {stories.map((story) => (
-              <TableRow key={story.id}>
-                <TableCell className="font-medium">
-                  <Link href={`${base}/${story.id}`} className="underline underline-offset-4">
-                    {story.title}
-                  </Link>
-                </TableCell>
-                <TableCell>{story.authorName}</TableCell>
-                <TableCell className="whitespace-nowrap">{formatSiteDay(isoSiteDate(story.createdAt), "short")}</TableCell>
-                <TableCell>
-                  <Badge variant={FAN_STORY_STATUS[story.status].badge}>{FAN_STORY_STATUS[story.status].label}</Badge>
-                </TableCell>
+        <>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Story</TableHead>
+                <TableHead scope="col">From</TableHead>
+                <TableHead scope="col">Sent</TableHead>
+                <TableHead scope="col">Status</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {stories.items.map((story) => (
+                <TableRow key={story.id}>
+                  <TableCell className="font-medium">
+                    <Link href={`${base}/${story.id}`} className="underline underline-offset-4">
+                      {story.title}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{story.authorName}</TableCell>
+                  <TableCell className="whitespace-nowrap">{formatSiteDay(isoSiteDate(story.createdAt), "short")}</TableCell>
+                  <TableCell>
+                    <Badge variant={FAN_STORY_STATUS[story.status].badge}>{FAN_STORY_STATUS[story.status].label}</Badge>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <ListPager workspace={slug} path={`/artists/${artist.id}/fan-stories`} list="fan-stories" paged={stories} noun={["fan story", "fan stories"]} />
+        </>
       )}
     </>
   );

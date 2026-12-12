@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import type { Db } from "../db/client";
 import { artists, pages, sites } from "../db/schema";
 import { ADMIN_LABEL } from "../routing/route-request";
@@ -30,12 +31,19 @@ const ARTIST_FIELDS = {
 };
 
 /** The Workspace's Artists by name, each with its Sites by name. */
-export async function listArtistsWithSites(db: Db, workspaceId: string): Promise<ArtistWithSites[]> {
-  const found = await db
-    .select(ARTIST_FIELDS)
-    .from(artists)
-    .where(eq(artists.workspaceId, workspaceId))
-    .orderBy(asc(artists.name));
+export async function listArtistsWithSites(
+  db: Db,
+  workspaceId: string,
+  options: { only?: string[]; page?: PageRequest } = {},
+): Promise<Paged<ArtistWithSites>> {
+  const where = and(eq(artists.workspaceId, workspaceId), options.only ? (options.only.length > 0 ? inArray(artists.id, options.only) : sql`false`) : undefined);
+  return fetchPage(options.page, () => countRows(db, artists, where), async (limit, offset) =>
+    withSites(db, await limited(db.select(ARTIST_FIELDS).from(artists).where(where).orderBy(asc(artists.name), asc(artists.id)).$dynamic(), limit, offset)),
+  );
+}
+
+/** Each Artist with its Sites, by Site name. */
+async function withSites(db: Db, found: Omit<ArtistWithSites, "sites">[]): Promise<ArtistWithSites[]> {
   if (found.length === 0) return [];
 
   const artistSites = await db

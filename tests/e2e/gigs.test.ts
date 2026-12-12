@@ -83,6 +83,24 @@ describe("gigs", () => {
     expect(shown.body).toContain("Sold out");
   });
 
+  it("pages the admin Gig list at the size each Staff member chose, remembered on their account", async () => {
+    for (let day = 1; day <= 8; day++) await post(`${artistPath}/gigs/create`, gig({ date: `1981-01-0${day}`, venue: `Club ${day}` }));
+    const list = `${artistPath}/gigs`;
+    const back = list.replace("/midnight-mango", "");
+    const chosen = await post("/midnight-mango/page-size", { list: "gigs", size: "10", back: `${back}?venue=` });
+    expect(chosen.headers.location).toBe(`${list}?venue=`);
+    try {
+      const first = await send(adminHost, list, { cookie });
+      expect(first.body).toContain("Showing 1–10 of 11 Gigs");
+      expect(first.body).toContain('aria-current="page"');
+      const pastTheEnd = await send(adminHost, `${list}?page=99`, { cookie });
+      expect(pastTheEnd.body).toContain("Showing 11–11 of 11 Gigs");
+      expect((await post("/midnight-mango/page-size", { list: "gigs", size: "48", back })).headers.location).toBe(`${list}?error=page-size-invalid&field=size`);
+    } finally {
+      await post("/midnight-mango/page-size", { list: "gigs", size: "25", back });
+    }
+  });
+
   it("refuses a Gig without a venue, pointing at the field", async () => {
     const refused = await post(`${artistPath}/gigs/create`, gig({ venue: "" }));
     expect(refused.headers.location).toBe(`${artistPath}/gigs/new?error=gig-venue-missing&field=venue`);

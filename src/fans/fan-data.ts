@@ -1,4 +1,5 @@
 import { and, asc, desc, eq } from "drizzle-orm";
+import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client";
 import { artists, fanDataRequests, fanInvites, fanSessions, fanSignInLinks, fanStories, fanStoryPhotos, fans, gigs, sites, staff, type FanDataRequestKind } from "../db/schema";
@@ -179,13 +180,20 @@ export async function deleteFan(db: Db, actor: Actor, artistId: string, fanId: s
 }
 
 /** The Artist's Fan data requests, newest first, with who carried each out. */
-export async function listFanDataRequests(db: Db, actor: Actor, artistId: string) {
+export async function listFanDataRequests(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
   await requireOnArtist(db, actor, artistId, "view-fans");
-  return db
-    .select({ id: fanDataRequests.id, kind: fanDataRequests.kind, memberNumber: fanDataRequests.memberNumber, fanCount: fanDataRequests.fanCount, staffName: staff.name, createdAt: fanDataRequests.createdAt })
-    .from(fanDataRequests)
-    .leftJoin(staff, eq(staff.id, fanDataRequests.staffId))
-    .where(eq(fanDataRequests.artistId, artistId))
-    .orderBy(desc(fanDataRequests.createdAt))
-    .limit(100);
+  const where = eq(fanDataRequests.artistId, artistId);
+  return fetchPage(page, () => countRows(db, fanDataRequests, where), (limit, offset) =>
+    limited(
+      db
+        .select({ id: fanDataRequests.id, kind: fanDataRequests.kind, memberNumber: fanDataRequests.memberNumber, fanCount: fanDataRequests.fanCount, staffName: staff.name, createdAt: fanDataRequests.createdAt })
+        .from(fanDataRequests)
+        .leftJoin(staff, eq(staff.id, fanDataRequests.staffId))
+        .where(where)
+        .orderBy(desc(fanDataRequests.createdAt), desc(fanDataRequests.id))
+        .$dynamic(),
+      limit,
+      offset,
+    ),
+  );
 }

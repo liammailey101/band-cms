@@ -28,7 +28,7 @@ describe("Artists", () => {
     await createArtist(db, mine.id, { name: "The Undertones" });
     await createArtist(db, mine.id, { name: "  Ash  " });
 
-    const listed = await listArtistsWithSites(db, mine.id);
+    const listed = (await listArtistsWithSites(db, mine.id)).items;
     expect(listed.map((a) => a.name)).toEqual(["Ash", "The Undertones"]);
     expect(listed[0].sites).toEqual([]);
   });
@@ -37,7 +37,7 @@ describe("Artists", () => {
     const { mine } = await twoWorkspaces();
 
     await expect(createArtist(db, mine.id, { name: "   " })).rejects.toThrow(WorkspaceError);
-    expect(await listArtistsWithSites(db, mine.id)).toEqual([]);
+    expect((await listArtistsWithSites(db, mine.id)).items).toEqual([]);
   });
 
   it("can be renamed", async () => {
@@ -56,7 +56,7 @@ describe("Artists", () => {
 
     await removeArtist(db, mine.id, artist.id);
 
-    expect(await listArtistsWithSites(db, mine.id)).toEqual([]);
+    expect((await listArtistsWithSites(db, mine.id)).items).toEqual([]);
     expect(await resolveSiteByHost(db, "undertones.bandcms.test", "bandcms.test")).toBeNull();
   });
 });
@@ -69,7 +69,7 @@ describe("Sites", () => {
     await createSite(db, mine.id, artist.id, { name: "Main site", subdomain: "undertones" });
     await createSite(db, mine.id, artist.id, { name: "Tour 2027", subdomain: "Undertones-Tour" });
 
-    const [listed] = await listArtistsWithSites(db, mine.id);
+    const [listed] = (await listArtistsWithSites(db, mine.id)).items;
     expect(listed.sites.map((s) => [s.name, s.subdomain])).toEqual([
       ["Main site", "undertones"],
       ["Tour 2027", "undertones-tour"],
@@ -137,7 +137,7 @@ describe("Workspace isolation", () => {
     await createSite(db, theirs.id, theirArtist.id, { name: "Theirs", subdomain: "theirs" });
     await createArtist(db, mine.id, { name: "Mine" });
 
-    const listed = await listArtistsWithSites(db, mine.id);
+    const listed = (await listArtistsWithSites(db, mine.id)).items;
 
     expect(listed.map((a) => a.name)).toEqual(["Mine"]);
     expect(await findArtist(db, mine.id, theirArtist.id)).toBeNull();
@@ -155,7 +155,7 @@ describe("Workspace isolation", () => {
       createSite(db, mine.id, theirArtist.id, { name: "Sneaky", subdomain: "sneaky" }),
     ).rejects.toThrow(WorkspaceError);
 
-    const [still] = await listArtistsWithSites(db, theirs.id);
+    const [still] = (await listArtistsWithSites(db, theirs.id)).items;
     expect(still).toMatchObject({ name: "Not mine", sites: [] });
   });
 

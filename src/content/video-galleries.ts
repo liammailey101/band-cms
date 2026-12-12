@@ -1,4 +1,5 @@
 import { desc, eq, sql } from "drizzle-orm";
+import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
 import { videoGalleries, type GalleryVideo, type VideoGalleryDraft } from "../db/schema";
@@ -61,24 +62,31 @@ const engine = draftEngine<VideoGalleryRow, VideoGalleryDraft>({
 });
 
 /** The Artist's Video galleries for the admin list, newest date first, with how many videos each has. */
-export async function listVideoGalleries(db: Db, actor: Actor, artistId: string) {
+export async function listVideoGalleries(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
   await requireOnArtist(db, actor, artistId, "edit-content");
   const shownDate = sql`coalesce((${videoGalleries.draft}->>'date')::date, ${videoGalleries.date})`;
   // Counted in the database, so the list never reads every gallery's videos.
-  const rows = await db
-    .select({
-      id: videoGalleries.id,
-      title: sql<string>`coalesce(${videoGalleries.draft}->>'title', ${videoGalleries.title})`,
-      date: sql<string>`${shownDate}::text`,
-      videoCount: sql<number>`jsonb_array_length(coalesce(${videoGalleries.draft}->'videos', ${videoGalleries.videos}))::int`,
-      publishedAt: videoGalleries.publishedAt,
-      hasDraft: sql<boolean>`${videoGalleries.draft} is not null`,
-    })
-    .from(videoGalleries)
-    .where(eq(videoGalleries.artistId, artistId))
-    .orderBy(desc(shownDate), desc(videoGalleries.id))
-    .limit(1000);
-  return rows.map(({ publishedAt, hasDraft, ...row }) => ({ ...row, editStatus: editStatusOf({ publishedAt, draft: hasDraft || null }) }));
+  const where = eq(videoGalleries.artistId, artistId);
+  return fetchPage(page, () => countRows(db, videoGalleries, where), async (limit, offset) => {
+    const rows = await limited(
+      db
+        .select({
+          id: videoGalleries.id,
+          title: sql<string>`coalesce(${videoGalleries.draft}->>'title', ${videoGalleries.title})`,
+          date: sql<string>`${shownDate}::text`,
+          videoCount: sql<number>`jsonb_array_length(coalesce(${videoGalleries.draft}->'videos', ${videoGalleries.videos}))::int`,
+          publishedAt: videoGalleries.publishedAt,
+          hasDraft: sql<boolean>`${videoGalleries.draft} is not null`,
+        })
+        .from(videoGalleries)
+        .where(where)
+        .orderBy(desc(shownDate), desc(videoGalleries.id))
+        .$dynamic(),
+      limit,
+      offset,
+    );
+    return rows.map(({ publishedAt, hasDraft, ...row }) => ({ ...row, editStatus: editStatusOf({ publishedAt, draft: hasDraft || null }) }));
+  });
 }
 
 /** Start a Video gallery from its title and date: a Draft with no videos yet. */

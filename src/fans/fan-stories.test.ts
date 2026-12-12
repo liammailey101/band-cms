@@ -109,8 +109,8 @@ describe("approving stories", () => {
     const first = (await submit(story({ title: "First", photos: [{ file: await photo(), altText: "A photo" }] }))) as { storyId: string };
     const second = (await submit(story({ title: "Second" }))) as { storyId: string };
 
-    expect((await fanStoryQueue(db, owner)).map((s) => s.title)).toEqual(["First", "Second"]);
-    expect(await fanStoryQueue(db, designer)).toEqual([]);
+    expect((await fanStoryQueue(db, owner)).items.map((s) => s.title)).toEqual(["First", "Second"]);
+    expect((await fanStoryQueue(db, designer)).items).toEqual([]);
     await expect(approveFanStory(db, designer, site.artistId, first.storyId)).rejects.toMatchObject({ code: "not-permitted" });
     expect((await approvedFanStories(db, site.artistId, { limit: 10, offset: 0 })).total).toBe(0);
 
@@ -123,7 +123,7 @@ describe("approving stories", () => {
     expect(shown.stories.map((s) => s.title)).toEqual(["First"]);
     expect(shown.stories[0].photos).toHaveLength(1);
     expect(await readFanStoryPhoto(db, site.artistId, review.photos[0].id, "w640.webp", { storage, approvedOnly: true })).not.toBeNull();
-    expect(await fanStoryQueue(db, owner)).toEqual([]);
+    expect((await fanStoryQueue(db, owner)).items).toEqual([]);
 
     // Taken down: gone from Sites, photos too.
     await declineFanStory(db, owner, site.artistId, first.storyId);

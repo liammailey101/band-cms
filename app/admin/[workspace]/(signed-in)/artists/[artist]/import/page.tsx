@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
+import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { SelectField } from "@/admin/components/select-field";
 import { CONTENT_TYPES } from "@/admin/content-types";
+import { pageRequestFor } from "@/admin/list-page-sizes";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
@@ -16,7 +18,7 @@ import { listImports } from "@/imports/content-imports";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ error?: string; field?: string; type?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; type?: string; page?: string }>;
 };
 
 export const metadata: Metadata = { title: "Import from a spreadsheet" };
@@ -32,7 +34,7 @@ export default async function ImportScreen({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const artist = await contentArtist(db, staff, artistId).catch(notFoundOnRefusal);
-  const imports = await listImports(db, staff, artist.id);
+  const imports = await listImports(db, staff, artist.id, await pageRequestFor(db, staff.id, "imports", query));
   const base = adminPath(slug, `/artists/${artist.id}/import`);
 
   return (
@@ -67,10 +69,10 @@ export default async function ImportScreen({ params, searchParams }: Props) {
             </Button>
           </form>
         </SectionCard>
-        {imports.length > 0 ? (
+        {imports.total > 0 ? (
           <SectionCard title="Recent imports">
             <ul className="grid gap-2 text-sm">
-              {imports.map((item) => (
+              {imports.items.map((item) => (
                 <li key={item.id}>
                   <Link href={`${base}/${item.id}`} className="underline underline-offset-4">
                     {item.fileName}
@@ -79,6 +81,7 @@ export default async function ImportScreen({ params, searchParams }: Props) {
                 </li>
               ))}
             </ul>
+            <ListPager workspace={slug} path={`/artists/${artist.id}/import`} list="imports" paged={imports} noun={["import", "imports"]} className="mt-0" />
             <p className="text-sm text-muted-foreground">Uploaded files are kept for a week, then deleted.</p>
           </SectionCard>
         ) : null}

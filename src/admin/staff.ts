@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, desc } from "drizzle-orm";
+import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import type { Db } from "../db/client";
 import { artistRole, artistRoles, artists, staff, type ArtistRole } from "../db/schema";
 import type { Mailer } from "../email/mailer";
@@ -26,12 +27,21 @@ export type StaffMember = {
 };
 
 /** Everyone in the Workspace, owners first then by email, each with their roles by Artist name. */
-export async function listStaff(db: Db, workspaceId: string): Promise<StaffMember[]> {
-  const people = await db
-    .select({ id: staff.id, email: staff.email, name: staff.name, isOwner: staff.isOwner })
-    .from(staff)
-    .where(eq(staff.workspaceId, workspaceId))
-    .orderBy(asc(staff.email));
+export async function listStaff(db: Db, workspaceId: string, page?: PageRequest): Promise<Paged<StaffMember>> {
+  const where = eq(staff.workspaceId, workspaceId);
+  return fetchPage(page, () => countRows(db, staff, where), async (limit, offset) => {
+    // Owners first, then everyone by email.
+    const people = await limited(
+      db.select({ id: staff.id, email: staff.email, name: staff.name, isOwner: staff.isOwner }).from(staff).where(where).orderBy(desc(staff.isOwner), asc(staff.email)).$dynamic(),
+      limit,
+      offset,
+    );
+    return withRoles(db, people);
+  });
+}
+
+/** Each person with the Artists they hold a role on, by Artist name. */
+async function withRoles(db: Db, people: Omit<StaffMember, "roles">[]): Promise<StaffMember[]> {
   if (people.length === 0) return [];
 
   const roles = await db
@@ -46,14 +56,12 @@ export async function listStaff(db: Db, workspaceId: string): Promise<StaffMembe
     .where(inArray(artistRoles.staffId, people.map((p) => p.id)))
     .orderBy(asc(artists.name));
 
-  return people
-    .map((person) => ({
-      ...person,
-      roles: roles
-        .filter((r) => r.staffId === person.id)
-        .map(({ artistId, artistName, role }) => ({ artistId, artistName, role })),
-    }))
-    .sort((a, b) => Number(b.isOwner) - Number(a.isOwner));
+  return people.map((person) => ({
+    ...person,
+    roles: roles
+      .filter((r) => r.staffId === person.id)
+      .map(({ artistId, artistName, role }) => ({ artistId, artistName, role })),
+  }));
 }
 
 /** One Staff member of the Workspace with their roles, or null. */

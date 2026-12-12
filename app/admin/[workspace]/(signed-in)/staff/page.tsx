@@ -4,6 +4,8 @@ import { listArtistsWithSites } from "@/admin/artists";
 import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
 import { Notice } from "@/admin/components/notice";
+import { pageRequestFor } from "@/admin/list-page-sizes";
+import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { ROLE_NAMES } from "@/admin/permissions";
@@ -17,7 +19,7 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string }>;
-  searchParams: Promise<{ error?: string; invited?: string }>;
+  searchParams: Promise<{ error?: string; invited?: string; page?: string }>;
 };
 
 export const metadata: Metadata = { title: "Staff" };
@@ -25,18 +27,19 @@ export const metadata: Metadata = { title: "Staff" };
 /** Everyone in the Workspace and their roles; invite someone new. Workspace owners only. */
 export default async function StaffPage({ params, searchParams }: Props) {
   const { workspace: slug } = await params;
-  const { error: errorCode, invited } = await searchParams;
-  const error = workspaceErrorMessage(errorCode);
-  const { workspace } = await requireOwner(slug);
+  const query = await searchParams;
+  const error = workspaceErrorMessage(query.error);
+  const { workspace, staff } = await requireOwner(slug);
+  const db = getDb();
   const [people, artists] = await Promise.all([
-    listStaff(getDb(), workspace.id),
-    listArtistsWithSites(getDb(), workspace.id),
+    listStaff(db, workspace.id, await pageRequestFor(db, staff.id, "staff", query)),
+    listArtistsWithSites(db, workspace.id).then((found) => found.items),
   ]);
 
   return (
     <>
       <PageHeader title="Staff and roles" />
-      {invited ? (
+      {query.invited ? (
         <Notice className="mb-6">Invitation sent. The link in it works for 7 days.</Notice>
       ) : null}
       <Table>
@@ -48,7 +51,7 @@ export default async function StaffPage({ params, searchParams }: Props) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {people.map((person) => (
+          {people.items.map((person) => (
             <TableRow key={person.id}>
               <TableCell className="font-medium">
                 {person.isOwner ? (
@@ -71,6 +74,7 @@ export default async function StaffPage({ params, searchParams }: Props) {
           ))}
         </TableBody>
       </Table>
+      <ListPager workspace={slug} path="/staff" list="staff" paged={people} noun={["person", "people"]} />
 
       <SectionCard title="Invite someone" className="mt-10 max-w-xl">
           <form method="post" action={adminPath(slug, "/staff/invite")} className="grid gap-4">

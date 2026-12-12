@@ -3,10 +3,12 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
+import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { PageStatusBadge } from "@/admin/components/page-status-badge";
 import { SectionCard } from "@/admin/components/section-card";
 import { siteAddress } from "@/admin/paths";
+import { pageRequestFor } from "@/admin/list-page-sizes";
 import { adminOrigin, adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
@@ -19,7 +21,7 @@ import { platformDomain } from "@/routing/platform-domain";
 
 type Props = {
   params: Promise<{ workspace: string; site: string }>;
-  searchParams: Promise<{ error?: string; field?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; page?: string }>;
 };
 
 export const metadata: Metadata = { title: "Pages" };
@@ -33,8 +35,8 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const site = await siteForDesign(db, staff, siteId).catch(notFoundOnRefusal);
-  const all = await listSitePages(db, staff, siteId);
-  const pages = all.filter((page) => !page.detailOf && !page.isFrame);
+  const pages = await listSitePages(db, staff, siteId, { only: "pages", page: await pageRequestFor(db, staff.id, "pages", query) });
+  const { items: all } = await listSitePages(db, staff, siteId, { only: "frame-and-layouts" });
   const frame = all.find((page) => page.isFrame);
   const layouts = contentType.enumValues.map((type) => ({
     type,
@@ -64,7 +66,7 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {pages.map((page) => (
+          {pages.items.map((page) => (
             <TableRow key={page.id}>
               <TableCell className="font-medium">
                 <Link href={adminPath(slug, `/pages/${page.id}`)} className="underline underline-offset-4">
@@ -79,6 +81,7 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
           ))}
         </TableBody>
       </Table>
+      <ListPager workspace={slug} path={`/sites/${site.id}`} list="pages" paged={pages} noun={["Page", "Pages"]} />
 
       <SectionCard title="Site frame" className="mt-10 max-w-xl">
         <p className="text-sm text-muted-foreground">

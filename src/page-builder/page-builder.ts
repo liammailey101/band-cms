@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, isNull, ne } from "drizzle-orm";
+import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
+import { and, asc, eq, isNull, ne, not } from "drizzle-orm";
 import { isUniqueViolation } from "../db/errors";
 import type { Db } from "../db/client";
 import { artists, componentInstances, pages, previewLinks, sites, type ContentType, type PageDraft } from "../db/schema";
@@ -86,31 +87,44 @@ const FRAME_START = ["header", PAGE_CONTENT_TYPE, "footer"];
 const MAX_COMPONENTS = 200;
 
 /** The Site's Pages by address, with whether each is live, live with unpublished changes, or never published. */
-export async function listSitePages(db: Db, actor: Actor, siteId: string): Promise<SitePage[]> {
+export async function listSitePages(
+  db: Db,
+  actor: Actor,
+  siteId: string,
+  options: { only?: "pages" | "frame-and-layouts"; page?: PageRequest } = {},
+): Promise<Paged<SitePage>> {
   await siteForDesign(db, actor, siteId);
-  const rows = await db
-    .select({
-      id: pages.id,
-      path: pages.path,
-      title: pages.title,
-      publishedAt: pages.publishedAt,
-      draft: pages.draft,
-      detailOf: pages.detailOf,
-      detailTag: pages.detailTag,
-      isFrame: pages.isFrame,
-    })
-    .from(pages)
-    .where(eq(pages.siteId, siteId))
-    .orderBy(asc(pages.path));
-  return rows.map((row) => ({
-    id: row.id,
-    path: row.draft?.path ?? row.path,
-    title: row.draft?.title ?? row.title,
-    status: !row.publishedAt ? "unpublished" : row.draft ? "changed" : "published",
-    detailOf: row.detailOf,
-    detailTag: row.detailTag,
-    isFrame: row.isFrame,
-  }));
+  const plainPage = and(isNull(pages.detailOf), eq(pages.isFrame, false));
+  const where = and(
+    eq(pages.siteId, siteId),
+    options.only === "pages" ? plainPage : options.only === "frame-and-layouts" ? not(plainPage!) : undefined,
+  );
+  return fetchPage(options.page, () => countRows(db, pages, where), async (limit, offset) => {
+    const rows = await limited(db
+      .select({
+        id: pages.id,
+        path: pages.path,
+        title: pages.title,
+        publishedAt: pages.publishedAt,
+        draft: pages.draft,
+        detailOf: pages.detailOf,
+        detailTag: pages.detailTag,
+        isFrame: pages.isFrame,
+      })
+      .from(pages)
+      .where(where)
+      .orderBy(asc(pages.path), asc(pages.id))
+      .$dynamic(), limit, offset);
+    return rows.map((row): SitePage => ({
+      id: row.id,
+      path: row.draft?.path ?? row.path,
+      title: row.draft?.title ?? row.title,
+      status: !row.publishedAt ? "unpublished" : row.draft ? "changed" : "published",
+      detailOf: row.detailOf,
+      detailTag: row.detailTag,
+      isFrame: row.isFrame,
+    }));
+  });
 }
 
 /** The Site, if the caller may design its Pages. */

@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FormError } from "@/admin/components/form-error";
 import { Notice } from "@/admin/components/notice";
+import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
+import { pageRequestFor } from "@/admin/list-page-sizes";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Badge } from "@/admin/ui/badge";
 import { Button } from "@/admin/ui/button";
@@ -15,7 +17,7 @@ import { artistForMedia, formatSize, listMedia, needsAltText, mediaThumbnail } f
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ q?: string; error?: string; field?: string; detail?: string; uploaded?: string; deleted?: string }>;
+  searchParams: Promise<{ q?: string; error?: string; field?: string; detail?: string; uploaded?: string; deleted?: string; page?: string }>;
 };
 
 export const metadata: Metadata = { title: "Media library" };
@@ -29,7 +31,7 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const artist = await artistForMedia(db, staff, artistId).catch(notFoundOnRefusal);
-  const items = await listMedia(db, staff, artistId, { query: query.q });
+  const items = await listMedia(db, staff, artistId, { query: query.q }, await pageRequestFor(db, staff.id, "media", query));
   const base = adminPath(slug, `/artists/${artistId}/media`);
   const uploaded = Number(query.uploaded) || 0;
   const error = workspaceErrorMessage(query.error);
@@ -94,33 +96,36 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
         ) : null}
       </form>
 
-      {items.length === 0 ? (
+      {items.total === 0 ? (
         <p className="text-muted-foreground">{query.q ? "No media matches that search." : "No media yet."}</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4" aria-label="Media">
-          {items.map((item) => (
-            <li key={item.id} className="grid content-start gap-2 rounded-lg border p-3">
-              <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-md bg-muted">
-                {item.kind === "image" ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={mediaThumbnail(base, item)!} alt="" className="h-full w-full object-cover" loading="lazy" />
-                ) : (
-                  <span className="text-sm font-medium text-muted-foreground" aria-hidden="true">
-                    {item.filename.split(".").pop()?.toUpperCase()}
-                  </span>
-                )}
-              </div>
-              <Link href={`${base}/${item.id}`} className="font-medium break-words underline-offset-4 hover:underline">
-                {item.title}
-              </Link>
-              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                <Badge variant="secondary">{KIND_NAMES[item.kind]}</Badge>
-                <span>{formatSize(item.size)}</span>
-                {needsAltText(item) ? <Badge variant="destructive">Needs alt text</Badge> : null}
-              </div>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4" aria-label="Media">
+            {items.items.map((item) => (
+              <li key={item.id} className="grid content-start gap-2 rounded-lg border p-3">
+                <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-md bg-muted">
+                  {item.kind === "image" ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={mediaThumbnail(base, item)!} alt="" className="h-full w-full object-cover" loading="lazy" />
+                  ) : (
+                    <span className="text-sm font-medium text-muted-foreground" aria-hidden="true">
+                      {item.filename.split(".").pop()?.toUpperCase()}
+                    </span>
+                  )}
+                </div>
+                <Link href={`${base}/${item.id}`} className="font-medium break-words underline-offset-4 hover:underline">
+                  {item.title}
+                </Link>
+                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                  <Badge variant="secondary">{KIND_NAMES[item.kind]}</Badge>
+                  <span>{formatSize(item.size)}</span>
+                  {needsAltText(item) ? <Badge variant="destructive">Needs alt text</Badge> : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <ListPager workspace={slug} path={`/artists/${artistId}/media`} query={{ q: query.q }} list="media" paged={items} noun={["item", "items"]} />
+        </>
       )}
     </>
   );

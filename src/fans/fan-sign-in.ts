@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import type { Db } from "../db/client";
 import { artists, fanInvites, fanSessions, fanSignInLinks, fans } from "../db/schema";
 import type { Mailer } from "../email/mailer";
@@ -209,13 +210,21 @@ export async function endFanSession(db: Db, sessionToken: string) {
 }
 
 /** An Artist's name and Fans, newest first, for Staff who may see them. */
-export async function listFans(db: Db, actor: Actor, artistId: string) {
+export async function listFans(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
   await requireOnArtist(db, actor, artistId, "view-fans");
   const [artist] = await db.select({ id: artists.id, name: artists.name }).from(artists).where(eq(artists.id, artistId));
-  const rows = await db
-    .select({ id: fans.id, email: fans.email, memberNumber: fans.memberNumber, newsletterOptIn: fans.newsletterOptIn, newsletterConsentAt: fans.newsletterConsentAt, createdAt: fans.createdAt, lastSignedInAt: fans.lastSignedInAt })
-    .from(fans)
-    .where(eq(fans.artistId, artistId))
-    .orderBy(sql`${fans.createdAt} desc`, asc(fans.email));
-  return { artist, fans: rows };
+  const where = eq(fans.artistId, artistId);
+  const found = await fetchPage(page, () => countRows(db, fans, where), (limit, offset) =>
+    limited(
+      db
+        .select({ id: fans.id, email: fans.email, memberNumber: fans.memberNumber, newsletterOptIn: fans.newsletterOptIn, newsletterConsentAt: fans.newsletterConsentAt, createdAt: fans.createdAt, lastSignedInAt: fans.lastSignedInAt })
+        .from(fans)
+        .where(where)
+        .orderBy(sql`${fans.createdAt} desc`, asc(fans.email))
+        .$dynamic(),
+      limit,
+      offset,
+    ),
+  );
+  return { artist, fans: found };
 }

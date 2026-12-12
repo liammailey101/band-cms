@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
 import { Notice } from "@/admin/components/notice";
+import { pageRequestFor } from "@/admin/list-page-sizes";
+import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { SelectField } from "@/admin/components/select-field";
@@ -23,7 +25,7 @@ import { tokensToForm, type TokenName } from "@/themes/tokens";
 
 type Props = {
   params: Promise<{ workspace: string; site: string }>;
-  searchParams: Promise<Partial<Record<"error" | "field" | "detail" | keyof typeof NOTICES, string>>>;
+  searchParams: Promise<Partial<Record<"error" | "field" | "detail" | "page" | keyof typeof NOTICES, string>>>;
 };
 
 export const metadata: Metadata = { title: "Theme" };
@@ -70,7 +72,7 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const theme = await themeForDesign(db, staff, siteId).catch(notFoundOnRefusal);
-  const saved = await savedThemesFor(db, staff, siteId);
+  const saved = await savedThemesFor(db, staff, siteId, await pageRequestFor(db, staff.id, "saved-themes", query));
   const values = tokensToForm(theme.tokens);
   const error = workspaceErrorMessage(query.error);
   const errorOn = (name: TokenName) => (error && query.field === name ? error : null);
@@ -278,51 +280,54 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
         <p className="text-sm text-muted-foreground">
           Keep this Theme in the Workspace to start other Sites from it. Starting from one copies it, so changing a Saved theme later never changes a Site.
         </p>
-        {saved.length > 0 ? (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">Name</TableHead>
-                <TableHead scope="col">Saved from</TableHead>
-                <TableHead scope="col">By</TableHead>
-                <TableHead scope="col">Last saved</TableHead>
-                <TableHead scope="col">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {saved.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell className="font-medium">{item.name}</TableCell>
-                  <TableCell>{item.savedFrom ?? "A deleted Site"}</TableCell>
-                  <TableCell>{item.savedBy ?? "Former Staff"}</TableCell>
-                  <TableCell>{item.updatedAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" })}</TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap items-start gap-2">
-                      <form method="post" action={`${base}/saved/${item.id}/apply`}>
-                        <Button type="submit" variant="outline" size="sm">
-                          Start from this<span className="sr-only">{`: ${item.name}`}</span>
-                        </Button>
-                      </form>
-                      {item.canChange ? (
-                        <details>
-                          <summary className="cursor-pointer rounded-md px-2 py-1 text-sm text-destructive">
-                            Delete…<span className="sr-only">{` ${item.name}`}</span>
-                          </summary>
-                          <form method="post" action={`${base}/saved/${item.id}/delete`} className="mt-2">
-                            <Button type="submit" variant="destructive" size="sm">
-                              {`Delete ${item.name} for good`}
-                            </Button>
-                          </form>
-                        </details>
-                      ) : null}
-                    </div>
-                  </TableCell>
+        {saved.total > 0 ? (
+          <div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Name</TableHead>
+                  <TableHead scope="col">Saved from</TableHead>
+                  <TableHead scope="col">By</TableHead>
+                  <TableHead scope="col">Last saved</TableHead>
+                  <TableHead scope="col">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {saved.items.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell className="font-medium">{item.name}</TableCell>
+                    <TableCell>{item.savedFrom ?? "A deleted Site"}</TableCell>
+                    <TableCell>{item.savedBy ?? "Former Staff"}</TableCell>
+                    <TableCell>{item.updatedAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" })}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap items-start gap-2">
+                        <form method="post" action={`${base}/saved/${item.id}/apply`}>
+                          <Button type="submit" variant="outline" size="sm">
+                            Start from this<span className="sr-only">{`: ${item.name}`}</span>
+                          </Button>
+                        </form>
+                        {item.canChange ? (
+                          <details>
+                            <summary className="cursor-pointer rounded-md px-2 py-1 text-sm text-destructive">
+                              Delete…<span className="sr-only">{` ${item.name}`}</span>
+                            </summary>
+                            <form method="post" action={`${base}/saved/${item.id}/delete`} className="mt-2">
+                              <Button type="submit" variant="destructive" size="sm">
+                                {`Delete ${item.name} for good`}
+                              </Button>
+                            </form>
+                          </details>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <ListPager workspace={slug} path={`/sites/${siteId}/theme`} anchor="saved-themes" list="saved-themes" paged={saved} noun={["Saved theme", "Saved themes"]} className="mt-3" />
+          </div>
         ) : (
           <p className="text-sm text-muted-foreground">The Workspace has no Saved themes yet.</p>
         )}

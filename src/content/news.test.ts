@@ -72,9 +72,20 @@ describe("News posts", () => {
     await publishNewsPost(db, editor, artist.id, post.id, { now });
     const live = await liveNewsPost(db, artist.id, { slug: "new-album-announced" }, now);
     expect(live).toMatchObject({ title: "New album announced", summary: "Our first album in years.", publishedAt: now });
-    expect(await listNewsPosts(db, editor, artist.id, { now })).toEqual([
+    expect((await listNewsPosts(db, editor, artist.id, { now })).items).toEqual([
       expect.objectContaining({ id: post.id, title: "New album announced", status: "published" }),
     ]);
+  });
+
+  it("list a page at a time, newest first, counted in the database", async () => {
+    const { editor, artist } = await givenTeam();
+    for (const title of ["One", "Two", "Three", "Four", "Five"]) await createNewsPost(db, editor, artist.id, { title });
+    const second = await listNewsPosts(db, editor, artist.id, { page: { page: 2, size: 2 } });
+    expect(second).toMatchObject({ total: 5, page: 2, pageCount: 3, first: 3, last: 4 });
+    expect(second.items.map((post) => post.title)).toEqual(["Three", "Two"]);
+    const pastTheEnd = await listNewsPosts(db, editor, artist.id, { page: { page: 9, size: 2 } });
+    expect(pastTheEnd).toMatchObject({ page: 3 });
+    expect(pastTheEnd.items.map((post) => post.title)).toEqual(["One"]);
   });
 
   it("keep live as they are while changes wait in the Draft, which can be discarded", async () => {
@@ -130,7 +141,7 @@ describe("News posts", () => {
     expect(await editableNewsPost(db, editor, artist.id, post.id, { now })).toMatchObject({ status: "draft", hasDraft: true });
 
     await deleteNewsPost(db, editor, artist.id, post.id);
-    expect(await listNewsPosts(db, editor, artist.id)).toEqual([]);
+    expect((await listNewsPosts(db, editor, artist.id)).items).toEqual([]);
   });
 
   it("keep links in the body, refusing any to an address that is not a web page, email or page on the Site", async () => {

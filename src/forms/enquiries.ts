@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { and, asc, desc, eq, gt, isNotNull, lt, sql } from "drizzle-orm";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
@@ -214,23 +215,31 @@ async function takeAttempt(db: Db, siteId: string, senderHash: string, now: Date
 }
 
 /** The Artist's enquiries, newest first, with the Site each came from. For owners and Editors. */
-export async function listEnquiries(db: Db, actor: Actor, artistId: string) {
+export async function listEnquiries(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
   await requireOnArtist(db, actor, artistId, "view-enquiries");
   const [artist] = await db.select({ id: artists.id, name: artists.name }).from(artists).where(eq(artists.id, artistId));
-  const rows = await db
-    .select({
-      id: enquiries.id,
-      formName: enquiries.formName,
-      replyTo: enquiries.replyTo,
-      emailStatus: enquiries.emailStatus,
-      createdAt: enquiries.createdAt,
-      siteName: sites.name,
-    })
-    .from(enquiries)
-    .innerJoin(sites, eq(sites.id, enquiries.siteId))
-    .where(eq(enquiries.artistId, artistId))
-    .orderBy(desc(enquiries.createdAt), asc(enquiries.id));
-  return { artist, enquiries: rows };
+  const where = eq(enquiries.artistId, artistId);
+  const found = await fetchPage(page, () => countRows(db, enquiries, where), (limit, offset) =>
+    limited(
+      db
+        .select({
+          id: enquiries.id,
+          formName: enquiries.formName,
+          replyTo: enquiries.replyTo,
+          emailStatus: enquiries.emailStatus,
+          createdAt: enquiries.createdAt,
+          siteName: sites.name,
+        })
+        .from(enquiries)
+        .innerJoin(sites, eq(sites.id, enquiries.siteId))
+        .where(where)
+        .orderBy(desc(enquiries.createdAt), asc(enquiries.id))
+        .$dynamic(),
+      limit,
+      offset,
+    ),
+  );
+  return { artist, enquiries: found };
 }
 
 /** One of the Artist's enquiries, with the Site it came from. */

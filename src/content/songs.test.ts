@@ -44,7 +44,7 @@ describe("Songs", () => {
 
     await publishSong(db, editor, artist.id, song.id);
     expect(await liveSong(db, artist.id, "teenage-kicks")).toMatchObject({ title: "Teenage Kicks", writers: "John O'Neill" });
-    expect(await listSongs(db, editor, artist.id)).toEqual([{ id: song.id, title: "Teenage Kicks", writers: "John O'Neill", editStatus: "published" }]);
+    expect((await listSongs(db, editor, artist.id)).items).toEqual([{ id: song.id, title: "Teenage Kicks", writers: "John O'Neill", editStatus: "published" }]);
   });
 
   it("keep changes in a Draft until published, which can be thrown away", async () => {
@@ -53,7 +53,7 @@ describe("Songs", () => {
     await publishSong(db, editor, artist.id, song.id);
     await saveSongDraft(db, editor, artist.id, song.id, form({ writers: "Damian O'Neill" }));
     expect((await liveSong(db, artist.id, "teenage-kicks"))?.writers).toBe("John O'Neill");
-    expect((await listSongs(db, editor, artist.id))[0]).toMatchObject({ writers: "Damian O'Neill", editStatus: "changed" });
+    expect((await listSongs(db, editor, artist.id)).items[0]).toMatchObject({ writers: "Damian O'Neill", editStatus: "changed" });
 
     await discardSongDraft(db, editor, artist.id, song.id);
     expect((await editableSong(db, editor, artist.id, song.id)).draft.writers).toBe("John O'Neill");
@@ -61,7 +61,7 @@ describe("Songs", () => {
     await unpublishSong(db, editor, artist.id, song.id);
     expect(await liveSong(db, artist.id, "teenage-kicks")).toBeNull();
     await deleteSong(db, editor, artist.id, song.id);
-    expect(await listSongs(db, editor, artist.id)).toEqual([]);
+    expect((await listSongs(db, editor, artist.id)).items).toEqual([]);
   });
 
   it("refuse a missing title, a taken URL name and overlong lyrics, and Staff without Content rights", async () => {

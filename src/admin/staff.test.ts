@@ -49,7 +49,7 @@ describe("inviting Staff", () => {
       adminOrigin,
     });
 
-    const listed = await listStaff(db, workspace.id);
+    const listed = (await listStaff(db, workspace.id)).items;
     const dee = listed.find((s) => s.email === "dee@example.com");
     expect(dee).toMatchObject({ name: "Dee Designer", isOwner: false });
     expect(dee?.roles).toEqual([{ artistId: undertones.id, artistName: "The Undertones", role: "designer" }]);
@@ -115,7 +115,7 @@ describe("inviting Staff", () => {
     const input = { workspace, invitedBy: owner, email: "dee@example.com", name: "Dee", roles: {}, adminOrigin };
 
     await expect(inviteStaff(db, failing, input)).rejects.toThrow("mail down");
-    expect((await listStaff(db, workspace.id)).map((s) => s.email)).not.toContain("dee@example.com");
+    expect((await listStaff(db, workspace.id)).items.map((s) => s.email)).not.toContain("dee@example.com");
 
     const { mailer, sent } = recordingMailer();
     await inviteStaff(db, mailer, input);
@@ -156,8 +156,8 @@ describe("inviting Staff", () => {
     await invite(mine);
     await invite(theirs);
 
-    expect((await listStaff(db, mine.workspace.id)).map((s) => s.email)).toContain("freelancer@example.com");
-    expect((await listStaff(db, theirs.workspace.id)).map((s) => s.email)).toContain("freelancer@example.com");
+    expect((await listStaff(db, mine.workspace.id)).items.map((s) => s.email)).toContain("freelancer@example.com");
+    expect((await listStaff(db, theirs.workspace.id)).items.map((s) => s.email)).toContain("freelancer@example.com");
   });
 
   it.each(["", "not-an-email", "a@b"])("refuses the address %j", async (email) => {
@@ -184,7 +184,7 @@ describe("inviting Staff", () => {
         adminOrigin,
       }),
     ).rejects.toMatchObject({ code: "artist-not-found" });
-    expect((await listStaff(db, workspace.id)).map((s) => s.email)).not.toContain("dee@example.com");
+    expect((await listStaff(db, workspace.id)).items.map((s) => s.email)).not.toContain("dee@example.com");
     expect(sent).toHaveLength(0);
   });
 });
@@ -202,7 +202,7 @@ describe("changing roles", () => {
     await setStaffRoles(db, workspace.id, dee.id, { [undertones.id]: "designer", [ash.id]: "editor" });
     await setStaffRoles(db, workspace.id, dee.id, { [undertones.id]: "editor", [ash.id]: null });
 
-    const [listed] = (await listStaff(db, workspace.id)).filter((s) => s.id === dee.id);
+    const [listed] = (await listStaff(db, workspace.id)).items.filter((s) => s.id === dee.id);
     expect(listed.roles).toEqual([{ artistId: undertones.id, artistName: "The Undertones", role: "editor" }]);
   });
 
@@ -212,7 +212,7 @@ describe("changing roles", () => {
 
     await setStaffRoles(db, workspace.id, dee.id, { [ash.id]: "editor" });
 
-    const [listed] = (await listStaff(db, workspace.id)).filter((s) => s.id === dee.id);
+    const [listed] = (await listStaff(db, workspace.id)).items.filter((s) => s.id === dee.id);
     expect(listed.roles.map((r) => r.artistName)).toEqual(["Ash", "The Undertones"]);
   });
 
@@ -260,11 +260,11 @@ describe("removing Staff", () => {
     });
     const token = new URL(sent[0].link).searchParams.get("token")!;
     const session = await redeemSignInLink(db, { workspaceSlug: "midnight-mango", token });
-    const dee = (await listStaff(db, workspace.id)).find((s) => s.email === "dee@example.com")!;
+    const dee = (await listStaff(db, workspace.id)).items.find((s) => s.email === "dee@example.com")!;
 
     await removeStaff(db, workspace.id, dee.id);
 
-    expect((await listStaff(db, workspace.id)).map((s) => s.email)).toEqual(["owner@midnight-mango.test"]);
+    expect((await listStaff(db, workspace.id)).items.map((s) => s.email)).toEqual(["owner@midnight-mango.test"]);
     expect(
       await findSignedInStaff(db, { workspaceSlug: "midnight-mango", sessionToken: session!.sessionToken }),
     ).toBeNull();

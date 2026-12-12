@@ -1,4 +1,5 @@
 import { desc, eq, sql } from "drizzle-orm";
+import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { contentArtist } from "./content-artist";
 import type { Db } from "../db/client";
 import { photoGalleries, type GalleryPhoto, type PhotoGalleryDraft } from "../db/schema";
@@ -51,24 +52,31 @@ const engine = draftEngine<PhotoGalleryRow, PhotoGalleryDraft>({
 });
 
 /** The Artist's Photo galleries for the admin list, newest date first, with how many photos each has. */
-export async function listPhotoGalleries(db: Db, actor: Actor, artistId: string) {
+export async function listPhotoGalleries(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
   await requireOnArtist(db, actor, artistId, "edit-content");
   const shownDate = sql`coalesce((${photoGalleries.draft}->>'date')::date, ${photoGalleries.date})`;
   // Counted in the database, so the list never reads every gallery's photos.
-  const rows = await db
-    .select({
-      id: photoGalleries.id,
-      title: sql<string>`coalesce(${photoGalleries.draft}->>'title', ${photoGalleries.title})`,
-      date: sql<string>`${shownDate}::text`,
-      photoCount: sql<number>`jsonb_array_length(coalesce(${photoGalleries.draft}->'photos', ${photoGalleries.photos}))::int`,
-      publishedAt: photoGalleries.publishedAt,
-      hasDraft: sql<boolean>`${photoGalleries.draft} is not null`,
-    })
-    .from(photoGalleries)
-    .where(eq(photoGalleries.artistId, artistId))
-    .orderBy(desc(shownDate), desc(photoGalleries.id))
-    .limit(1000);
-  return rows.map(({ publishedAt, hasDraft, ...row }) => ({ ...row, editStatus: editStatusOf({ publishedAt, draft: hasDraft || null }) }));
+  const where = eq(photoGalleries.artistId, artistId);
+  return fetchPage(page, () => countRows(db, photoGalleries, where), async (limit, offset) => {
+    const rows = await limited(
+      db
+        .select({
+          id: photoGalleries.id,
+          title: sql<string>`coalesce(${photoGalleries.draft}->>'title', ${photoGalleries.title})`,
+          date: sql<string>`${shownDate}::text`,
+          photoCount: sql<number>`jsonb_array_length(coalesce(${photoGalleries.draft}->'photos', ${photoGalleries.photos}))::int`,
+          publishedAt: photoGalleries.publishedAt,
+          hasDraft: sql<boolean>`${photoGalleries.draft} is not null`,
+        })
+        .from(photoGalleries)
+        .where(where)
+        .orderBy(desc(shownDate), desc(photoGalleries.id))
+        .$dynamic(),
+      limit,
+      offset,
+    );
+    return rows.map(({ publishedAt, hasDraft, ...row }) => ({ ...row, editStatus: editStatusOf({ publishedAt, draft: hasDraft || null }) }));
+  });
 }
 
 export const galleryEditStatus: (row: Pick<PhotoGalleryRow, "publishedAt" | "draft">) => EditStatus = editStatusOf;

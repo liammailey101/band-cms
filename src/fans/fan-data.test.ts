@@ -64,7 +64,7 @@ describe("exporting the Fan list", () => {
     expect(lines[2]).toMatch(/^"2","'=cmd@example\.com",.*"No","","1"$/);
     expect(csv).not.toContain("elsewhere");
 
-    const requests = await listFanDataRequests(db, owner, site.artistId);
+    const requests = (await listFanDataRequests(db, owner, site.artistId)).items;
     expect(requests).toMatchObject([{ kind: "list-export", fanCount: 2, memberNumber: null }]);
   });
 
@@ -93,7 +93,7 @@ describe("one Fan's data", () => {
     });
     expect(data.invitationsSent).toHaveLength(1);
     expect(json).not.toContain("friend@example.com");
-    expect(await listFanDataRequests(db, owner, site.artistId)).toMatchObject([{ kind: "fan-export", memberNumber: 1 }]);
+    expect((await listFanDataRequests(db, owner, site.artistId)).items).toMatchObject([{ kind: "fan-export", memberNumber: 1 }]);
     // Another Artist's Fan is not found through this one.
     await expect(exportFanData(db, owner, otherSite.artistId, fan.id)).rejects.toMatchObject({ code: "fan-not-found" });
   });

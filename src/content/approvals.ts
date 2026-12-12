@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import type { Db } from "../db/client";
 import {
   approvals,
@@ -151,36 +152,36 @@ export async function approvalOf(db: Pick<Db, "select">, contentType: ContentTyp
 }
 
 /** Every Draft waiting for this Staff member's Approval, oldest first, across the Artists they may approve for. */
-export async function approvalQueue(db: Db, actor: Actor): Promise<QueuedApproval[]> {
+export async function approvalQueue(db: Db, actor: Actor, page?: PageRequest): Promise<Paged<QueuedApproval>> {
   const approvable = (await listVisibleArtists(db, actor)).filter((artist) => roleAllows(artist.access, "approve-content"));
-  if (approvable.length === 0) return [];
-  const rows = await db
-    .select({
-      id: approvals.id,
-      artistId: approvals.artistId,
-      artistName: artists.name,
-      contentType: approvals.contentType,
-      itemId: approvals.itemId,
-      submitterEmail: staff.email,
-      submittedAt: approvals.submittedAt,
-    })
-    .from(approvals)
-    .innerJoin(artists, eq(artists.id, approvals.artistId))
-    .leftJoin(staff, eq(staff.id, approvals.submittedBy))
-    .where(
-      and(
-        eq(approvals.status, "pending"),
-        inArray(
-          approvals.artistId,
-          approvable.map((artist) => artist.id),
-        ),
-      ),
-    )
-    .orderBy(asc(approvals.submittedAt), asc(approvals.id));
-  const names = await itemNames(db, rows);
-  return rows.flatMap((row) => {
-    const item = names.get(`${row.contentType}:${row.itemId}`);
-    return item ? [{ ...row, ...item }] : [];
+  const where = and(
+    eq(approvals.status, "pending"),
+    approvable.length > 0 ? inArray(approvals.artistId, approvable.map((artist) => artist.id)) : sql`false`,
+  );
+  return fetchPage(page, () => countRows(db, approvals, where), async (limit, offset) => {
+    const rows = await limited(db
+      .select({
+        id: approvals.id,
+        artistId: approvals.artistId,
+        artistName: artists.name,
+        contentType: approvals.contentType,
+        itemId: approvals.itemId,
+        submitterEmail: staff.email,
+        submittedAt: approvals.submittedAt,
+      })
+      .from(approvals)
+      .innerJoin(artists, eq(artists.id, approvals.artistId))
+      .leftJoin(staff, eq(staff.id, approvals.submittedBy))
+      .where(where)
+      .orderBy(asc(approvals.submittedAt), asc(approvals.id))
+      .$dynamic(), limit, offset);
+    // Deleting an item clears its Approval in the same transaction, so an unnamed row is only a race lost
+    // mid-request; the count above can be one high for that moment.
+    const names = await itemNames(db, rows);
+    return rows.flatMap((row) => {
+      const item = names.get(`${row.contentType}:${row.itemId}`);
+      return item ? [{ ...row, ...item }] : [];
+    });
   });
 }
 

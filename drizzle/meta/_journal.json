@@ -267,6 +267,13 @@
       "when": 1797016030090,
       "tag": "0037_media_caption_credit",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797062155705,
+      "tag": "0038_staff_list_page_sizes",
+      "breakpoints": true
     }
   ]
 }

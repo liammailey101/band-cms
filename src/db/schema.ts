@@ -45,6 +45,8 @@ export const staff = pgTable(
     name: text("name").notNull(),
     /** Workspace owners control Artists, Sites and invitations for the whole Workspace. */
     isOwner: boolean("is_owner").notNull().default(false),
+    /** Rows per page this Staff member chose on each admin list, by list name. A list not here uses its default. */
+    listPageSizes: jsonb("list_page_sizes").$type<Record<string, number>>().notNull().default({}),
     createdAt: createdAt(),
   },
   (t) => [

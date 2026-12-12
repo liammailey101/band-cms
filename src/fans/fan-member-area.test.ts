@@ -65,7 +65,7 @@ describe("presale codes", () => {
 
     const code = await addPresaleCode(db, owner, site.artistId, input);
     await updatePresaleCode(db, owner, site.artistId, code.id, { ...input, code: "KICKS79" });
-    expect((await listPresaleCodes(db, owner, site.artistId)).map((c) => c.code)).toEqual(["KICKS79"]);
+    expect((await listPresaleCodes(db, owner, site.artistId)).items.map((c) => c.code)).toEqual(["KICKS79"]);
     await expect(addPresaleCode(db, designer, site.artistId, input)).rejects.toMatchObject({ code: "not-permitted" });
     // Artist contributors never manage presale codes, even those who publish without Approval.
     const contributor = await givenStaff(db, { workspaceId, email: "band@example.com" });
@@ -77,7 +77,7 @@ describe("presale codes", () => {
     // Another Artist's code is not found through this one.
     await expect(deletePresaleCode(db, owner, otherSite.artistId, code.id)).rejects.toMatchObject({ code: "presale-code-not-found" });
     await deletePresaleCode(db, owner, site.artistId, code.id);
-    expect(await listPresaleCodes(db, owner, site.artistId)).toEqual([]);
+    expect((await listPresaleCodes(db, owner, site.artistId)).items).toEqual([]);
   });
 
   it("show Fans only their own Artist's codes, until the last day", async () => {

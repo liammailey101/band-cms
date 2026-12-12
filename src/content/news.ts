@@ -1,4 +1,5 @@
 import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { rememberOldSlug } from "./old-slugs";
 import { normaliseTag } from "./tags";
 import { contentArtist } from "./content-artist";
@@ -48,21 +49,32 @@ const MAX_TAGS = 10;
 const MAX_TAG = 40;
 
 /** The Artist's News posts, newest first (by their date, or when started for those never published). */
-export async function listNewsPosts(db: Db, actor: Actor, artistId: string, options: { now?: Date } = {}) {
+export async function listNewsPosts(db: Db, actor: Actor, artistId: string, options: { now?: Date; page?: PageRequest } = {}) {
   await requireOnArtist(db, actor, artistId, "edit-content");
-  const rows = await db
-    .select()
-    .from(newsPosts)
-    .where(eq(newsPosts.artistId, artistId))
-    .orderBy(desc(sql`coalesce(${newsPosts.publishedAt}, ${newsPosts.createdAt})`), desc(newsPosts.id))
-    .limit(1000);
+  const where = eq(newsPosts.artistId, artistId);
   const now = options.now ?? new Date();
-  return rows.map((row) => ({
-    id: row.id,
-    title: row.draft?.title ?? row.title,
-    status: newsStatus(row, now),
-    publishedAt: row.publishedAt,
-  }));
+  return fetchPage(
+    options.page,
+    () => countRows(db, newsPosts, where),
+    async (limit, offset) => {
+      const rows = await limited(
+        db
+          .select()
+          .from(newsPosts)
+          .where(where)
+          .orderBy(desc(sql`coalesce(${newsPosts.publishedAt}, ${newsPosts.createdAt})`), desc(newsPosts.id))
+          .$dynamic(),
+        limit,
+        offset,
+      );
+      return rows.map((row) => ({
+        id: row.id,
+        title: row.draft?.title ?? row.title,
+        status: newsStatus(row, now),
+        publishedAt: row.publishedAt,
+      }));
+    },
+  );
 }
 
 export function newsStatus(row: Pick<NewsPostRow, "publishedAt" | "draft">, now: Date): NewsStatus {

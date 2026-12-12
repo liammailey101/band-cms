@@ -4,8 +4,10 @@ import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { Notice } from "@/admin/components/notice";
+import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
+import { pageRequestFor } from "@/admin/list-page-sizes";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
@@ -16,7 +18,7 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ error?: string; field?: string; deleted?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; deleted?: string; page?: string }>;
 };
 
 export const metadata: Metadata = { title: "News" };
@@ -28,7 +30,7 @@ export default async function NewsScreen({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const artist = await newsArtist(db, staff, artistId).catch(notFoundOnRefusal);
-  const posts = await listNewsPosts(db, staff, artist.id);
+  const posts = await listNewsPosts(db, staff, artist.id, { page: await pageRequestFor(db, staff.id, "news", query) });
   const base = adminPath(slug, `/artists/${artist.id}/news`);
   const error = workspaceErrorMessage(query.error);
   const errorOn = (name: string) => (error && query.field === name ? error : null);
@@ -40,31 +42,34 @@ export default async function NewsScreen({ params, searchParams }: Props) {
       </PageHeader>
       {query.deleted ? <Notice className="mb-6">News post deleted.</Notice> : null}
 
-      {posts.length > 0 ? (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">News post</TableHead>
-              <TableHead scope="col">Date</TableHead>
-              <TableHead scope="col">Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {posts.map((post) => (
-              <TableRow key={post.id}>
-                <TableCell className="font-medium">
-                  <Link href={`${base}/${post.id}`} className="underline underline-offset-4">
-                    {post.title}
-                  </Link>
-                </TableCell>
-                <TableCell>{post.publishedAt ? formatSiteDate(post.publishedAt) : "Not set"}</TableCell>
-                <TableCell>
-                  <ContentStatusBadge status={post.status} />
-                </TableCell>
+      {posts.total > 0 ? (
+        <>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">News post</TableHead>
+                <TableHead scope="col">Date</TableHead>
+                <TableHead scope="col">Status</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {posts.items.map((post) => (
+                <TableRow key={post.id}>
+                  <TableCell className="font-medium">
+                    <Link href={`${base}/${post.id}`} className="underline underline-offset-4">
+                      {post.title}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{post.publishedAt ? formatSiteDate(post.publishedAt) : "Not set"}</TableCell>
+                  <TableCell>
+                    <ContentStatusBadge status={post.status} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <ListPager workspace={slug} path={`/artists/${artist.id}/news`} list="news" paged={posts} noun={["News post", "News posts"]} />
+        </>
       ) : (
         <p className="text-muted-foreground">No News posts yet.</p>
       )}

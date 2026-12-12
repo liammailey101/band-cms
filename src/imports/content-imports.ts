@@ -1,4 +1,5 @@
 import { and, desc, eq, lt, ne } from "drizzle-orm";
+import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { mayOnArtist, requireOnArtist, type Actor } from "../admin/permissions";
 import { CONTENT_TYPES } from "../admin/content-types";
 import { isUuid } from "../admin/uuid";
@@ -94,14 +95,21 @@ export async function findImport(db: Db, actor: Actor, artistId: string, importI
 }
 
 /** The Artist's recent imports, newest first. */
-export async function listImports(db: Db, actor: Actor, artistId: string) {
+export async function listImports(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
   await requireOnArtist(db, actor, artistId, "edit-content");
-  return db
-    .select({ id: contentImports.id, contentType: contentImports.contentType, fileName: contentImports.fileName, status: contentImports.status, createdAt: contentImports.createdAt })
-    .from(contentImports)
-    .where(eq(contentImports.artistId, artistId))
-    .orderBy(desc(contentImports.createdAt))
-    .limit(20);
+  const where = eq(contentImports.artistId, artistId);
+  return fetchPage(page, () => countRows(db, contentImports, where), (limit, offset) =>
+    limited(
+      db
+        .select({ id: contentImports.id, contentType: contentImports.contentType, fileName: contentImports.fileName, status: contentImports.status, createdAt: contentImports.createdAt })
+        .from(contentImports)
+        .where(where)
+        .orderBy(desc(contentImports.createdAt), desc(contentImports.id))
+        .$dynamic(),
+      limit,
+      offset,
+    ),
+  );
 }
 
 const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
