@@ -15,6 +15,8 @@ import {
   type ContentType,
 } from "../db/schema";
 import { listVisibleArtists, requireOnArtist, roleAllows, type Actor } from "../admin/permissions";
+import { need } from "../admin/forms/problems";
+import { CHECKS } from "../admin/forms/rules";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { log } from "../observability/log";
@@ -129,9 +131,7 @@ export async function approve(db: Db, actor: Actor, approvalId: string) {
 /** Send the Draft back to its contributor with a note saying what to change. It stays a Draft. */
 export async function sendBack(db: Db, actor: Actor, approvalId: string, note: string) {
   const found = await pendingApproval(db, actor, approvalId);
-  const trimmed = note.trim();
-  if (!trimmed) throw new WorkspaceError("note-missing", "note");
-  if (trimmed.length > 2000) throw new WorkspaceError("note-too-long", "note");
+  const trimmed = need(CHECKS.note(note), "note");
   const updated = await db
     .update(approvals)
     .set({ status: "sent-back", note: trimmed, decidedBy: actor.id, decidedAt: new Date() })

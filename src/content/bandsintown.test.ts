@@ -82,6 +82,19 @@ describe("reading a Bandsintown event", () => {
 });
 
 describe("connecting Bandsintown", () => {
+  it("names both the artist and the key when both are missing, without asking Bandsintown", async () => {
+    const { owner, artist } = await given();
+    const service = fakeBandsintown({ events: [] });
+
+    await expect(connectBandsintown(db, owner, artist.id, form({ bandsintownArtist: " ", apiKey: "" }), { fetch: service.fetcher, now })).rejects.toMatchObject({
+      problems: [
+        { field: "bandsintownArtist", code: "bandsintown-artist-missing" },
+        { field: "apiKey", code: "bandsintown-key-invalid" },
+      ],
+    });
+    expect(service.calls).toEqual([]);
+  });
+
   it("checks the name and key with Bandsintown, keeps the key encrypted, and imports upcoming Gigs live", async () => {
     const { owner, artist } = await given();
     const service = fakeBandsintown({ events: [event(1), event(2, { datetime: "2027-03-03T19:30:00", venue: { name: "Barrowland", city: "Glasgow", country: "United Kingdom" } })] });

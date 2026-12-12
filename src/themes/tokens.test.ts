@@ -23,23 +23,38 @@ describe("design tokens", () => {
 
   it("refuses colours that are not #rrggbb, fonts not in the library and sizes out of range", () => {
     const base = tokensToForm(DEFAULT_TOKENS);
-    expect(tokensFromForm(form({ ...base, background: "red; } body { display: none" }))).toMatchObject({ ok: false, field: "background" });
-    expect(tokensFromForm(form({ ...base, bodyFont: "Comic Sans" }))).toMatchObject({ ok: false, field: "bodyFont" });
-    expect(tokensFromForm(form({ ...base, spacing: "99" }))).toMatchObject({ ok: false, field: "spacing" });
-    expect(tokensFromForm(form({ ...base, buttonStyle: "glow" }))).toMatchObject({ ok: false, field: "buttonStyle" });
+    expect(tokensFromForm(form({ ...base, background: "red; } body { display: none" }))).toMatchObject({ ok: false, problems: [{ field: "background", code: "theme-invalid" }] });
+    expect(tokensFromForm(form({ ...base, bodyFont: "Comic Sans" }))).toMatchObject({ ok: false, problems: [{ field: "bodyFont", code: "theme-invalid" }] });
+    expect(tokensFromForm(form({ ...base, spacing: "99" }))).toMatchObject({ ok: false, problems: [{ field: "spacing", code: "theme-invalid" }] });
+    expect(tokensFromForm(form({ ...base, buttonStyle: "glow" }))).toMatchObject({ ok: false, problems: [{ field: "buttonStyle", code: "theme-invalid" }] });
   });
 
   it("refuses colour pairs below WCAG AA contrast, naming the colour to change", () => {
     const base = tokensToForm(DEFAULT_TOKENS);
 
-    expect(tokensFromForm(form({ ...base, text: "#bbbbbb" }))).toEqual({ ok: false, field: "text", code: "theme-contrast" });
-    expect(tokensFromForm(form({ ...base, onPrimary: base.primary }))).toEqual({ ok: false, field: "onPrimary", code: "theme-contrast" });
-    expect(tokensFromForm(form({ ...base, link: "#f0f0f0" }))).toEqual({ ok: false, field: "link", code: "theme-contrast" });
+    expect(tokensFromForm(form({ ...base, text: "#bbbbbb" }))).toEqual({ ok: false, problems: [{ field: "text", code: "theme-contrast" }] });
+    expect(tokensFromForm(form({ ...base, onPrimary: base.primary }))).toEqual({ ok: false, problems: [{ field: "onPrimary", code: "theme-contrast" }] });
+    expect(tokensFromForm(form({ ...base, link: "#f0f0f0" }))).toEqual({ ok: false, problems: [{ field: "link", code: "theme-contrast" }] });
     // Quiet text must also be readable on panels, not only on the page background.
-    expect(tokensFromForm(form({ ...base, mutedText: "#707070", surface: "#e7e5e4" }))).toEqual({
+    expect(tokensFromForm(form({ ...base, mutedText: "#707070", surface: "#e7e5e4" }))).toEqual({ ok: false, problems: [{ field: "mutedText", code: "theme-contrast" }] });
+  });
+
+  it("names every token at fault, not just the first", () => {
+    const base = tokensToForm(DEFAULT_TOKENS);
+    expect(tokensFromForm(form({ ...base, background: "red", spacing: "99" }))).toEqual({
       ok: false,
-      field: "mutedText",
-      code: "theme-contrast",
+      problems: [
+        { field: "background", code: "theme-invalid" },
+        { field: "spacing", code: "theme-invalid" },
+      ],
+    });
+    // Text failing on both the page and panels is one problem with the text colour.
+    expect(tokensFromForm(form({ ...base, text: "#eeeeee", link: "#f0f0f0" }))).toEqual({
+      ok: false,
+      problems: [
+        { field: "text", code: "theme-contrast" },
+        { field: "link", code: "theme-contrast" },
+      ],
     });
   });
 
@@ -50,9 +65,9 @@ describe("design tokens", () => {
 
   it("checks the heading colour for contrast and the content width for range", () => {
     const base = tokensToForm(DEFAULT_TOKENS);
-    expect(tokensFromForm(form({ ...base, headingText: "#eeeeee" }))).toEqual({ ok: false, field: "headingText", code: "theme-contrast" });
-    expect(tokensFromForm(form({ ...base, contentWidth: "300" }))).toMatchObject({ ok: false, field: "contentWidth" });
-    expect(tokensFromForm(form({ ...base, headingCase: "shouty" }))).toMatchObject({ ok: false, field: "headingCase" });
+    expect(tokensFromForm(form({ ...base, headingText: "#eeeeee" }))).toEqual({ ok: false, problems: [{ field: "headingText", code: "theme-contrast" }] });
+    expect(tokensFromForm(form({ ...base, contentWidth: "300" }))).toMatchObject({ ok: false, problems: [{ field: "contentWidth", code: "theme-invalid" }] });
+    expect(tokensFromForm(form({ ...base, headingCase: "shouty" }))).toMatchObject({ ok: false, problems: [{ field: "headingCase", code: "theme-invalid" }] });
   });
 
   it("measures contrast as WCAG defines it", () => {

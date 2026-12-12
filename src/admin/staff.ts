@@ -5,12 +5,13 @@ import { artistRole, artistRoles, artists, staff, type ArtistRole } from "../db/
 import type { Mailer } from "../email/mailer";
 import { createSignInLink, normaliseEmail, signInLinkUrl } from "./sign-in";
 import { log } from "../observability/log";
+import { checkFields, need } from "./forms/problems";
+import { CHECKS } from "./forms/rules";
 import { isUuid } from "./uuid";
 import { WorkspaceError } from "./workspace-error";
 
 /** How long the sign-in link in an invitation works for. */
 export const INVITATION_LINK_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Roles to set, by Artist id: a role gives or changes it, null takes it away.
@@ -100,16 +101,16 @@ export async function inviteStaff(
   },
 ) {
   const now = input.now ?? new Date();
-  const email = normaliseEmail(input.email);
-  if (!EMAIL_PATTERN.test(email)) throw new WorkspaceError("email-invalid", "email");
-  const name = input.name.trim() || email;
-  if (name.length > 200) throw new WorkspaceError("name-too-long", "name");
+  const { email, name } = checkFields({
+    email: () => need(CHECKS.email(normaliseEmail(input.email)), "email"),
+    name: () => need(CHECKS.optionalName(input.name), "name"),
+  });
 
   // Send inside the transaction: if the email cannot be sent, no account is left behind.
   const staffId = await db.transaction(async (tx) => {
     const [person] = await tx
       .insert(staff)
-      .values({ workspaceId: input.workspace.id, email, name })
+      .values({ workspaceId: input.workspace.id, email, name: name || email })
       .onConflictDoNothing({ target: [staff.workspaceId, staff.email] })
       .returning({ id: staff.id });
     if (!person) throw new WorkspaceError("already-staff");

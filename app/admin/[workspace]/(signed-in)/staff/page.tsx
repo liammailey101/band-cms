@@ -81,7 +81,7 @@ export default async function StaffPage({ params, searchParams }: Props) {
 
         <SectionCard title="Invite someone" className="mt-10 max-w-xl">
             <form method="post" action={adminPath(slug, "/staff/invite")} noValidate className="grid gap-4">
-              <Field id="invite-email" label="Email address" type="email" name="email" autoComplete="off" error={problems.find((p) => p.field === "email")?.message} summarised />
+              <Field id="invite-email" label="Email address" type="email" name="email" autoComplete="off" check="email" error={problems.find((p) => p.field === "email")?.message} summarised />
               <Field id="invite-name" label="Name" name="name" autoComplete="off" check="optionalName" count="name" error={problems.find((p) => p.field === "name")?.message} summarised />
               <RoleFields artists={artists} />
               <Button type="submit" className="justify-self-start">

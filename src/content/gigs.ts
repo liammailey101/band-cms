@@ -10,9 +10,9 @@ import { requireOnArtist, type Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import { containing } from "../db/like";
 import { draftEngine, editStatusOf, type EditStatus } from "./draft-engine";
-import { isRealDate, linesOf, optionalLink } from "./fields";
+import { linesOf, optionalLink } from "./fields";
 import { gigName } from "./gig-names";
-import { slugFromInput, slugify } from "./slugs";
+import { slugify } from "./slugs";
 
 export { GIG_STATUS_LABELS, gigName } from "./gig-names";
 

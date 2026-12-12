@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { FormError } from "@/admin/components/form-error";
+import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
@@ -8,7 +8,7 @@ import { Badge } from "@/admin/ui/badge";
 import { Button } from "@/admin/ui/button";
 import { Label } from "@/admin/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
-import { workspaceErrorMessage } from "@/admin/workspace-error";
+import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { billingForOwner } from "@/billing/billing";
 import { stripeGateway } from "@/billing/gateway";
 import { BASE_PENCE_PER_SITE_MONTH, BILLING_INTERVALS, formatPounds, MAX_PRICED_SITES, VOLUME_DISCOUNTS } from "@/billing/pricing";
@@ -16,10 +16,12 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string }>;
-  searchParams: Promise<{ error?: string; added?: string; interval?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; problems?: string; added?: string; interval?: string }>;
 };
 
-export const metadata: Metadata = { title: "Billing" };
+export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
+  return { title: titleWithProblems("Billing", await searchParams) };
+}
 
 /** Stripe's subscription statuses, in words. */
 const STATUS_WORDS: Record<string, string> = {
@@ -42,7 +44,8 @@ export default async function BillingScreen({ params, searchParams }: Props) {
   const { workspace } = await requireOwner(slug);
   const bill = await billingForOwner(getDb(), workspace.id);
   const configured = stripeGateway() !== null;
-  const error = workspaceErrorMessage(query.error);
+  // The billing period's problem links to its first choice.
+  const problems = problemsFromQuery(query).map((problem) => (problem.field === "interval" ? { ...problem, id: `billing-${BILLING_INTERVALS[0]}` } : problem));
   const base = adminPath(slug, "/billing");
   const per = bill.account.interval === "year" ? "year" : "month";
   const status = bill.account.status ? (STATUS_WORDS[bill.account.status] ?? bill.account.status) : null;
@@ -53,93 +56,94 @@ export default async function BillingScreen({ params, searchParams }: Props) {
       {query.added ? <Notice className="mb-6">Thanks. Your payment details are saved; Stripe will email each invoice.</Notice> : null}
       {query.interval ? <Notice className="mb-6">Billing period saved.</Notice> : null}
       {!configured ? <Notice className="mb-6">Billing isn&apos;t switched on yet, so nothing is charged. You can still see what your Sites will cost.</Notice> : null}
-      <FormError message={error} className="mb-6" />
+      <FormChecks idPrefix="billing" problems={problems}>
 
-      <div className="grid gap-6">
-        <SectionCard title="Your bill">
-          {bill.quote.kind === "custom" ? (
-            <p>{`You have ${bill.quote.sites} billed Sites. Above ${MAX_PRICED_SITES} we agree a price with you: get in touch and we'll set it up.`}</p>
-          ) : (
-            <dl className="grid max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-sm">
-              <dt>Billed Sites</dt>
-              <dd className="text-right font-medium">{bill.quote.sites}</dd>
-              <dt>{`Price per Site, per ${per}`}</dt>
-              <dd className="text-right font-medium">{formatPounds(bill.quote.perSitePence)}</dd>
-              {bill.quote.discountPercent > 0 ? (
-                <>
-                  <dt>Volume discount</dt>
-                  <dd className="text-right font-medium">{`${bill.quote.discountPercent}% off`}</dd>
-                </>
-              ) : null}
-              <dt className="border-t pt-2 font-semibold">{`Total per ${per}, plus VAT`}</dt>
-              <dd className="border-t pt-2 text-right text-base font-semibold">{formatPounds(bill.quote.totalPence)}</dd>
-            </dl>
-          )}
-          <p className="max-w-prose text-sm text-muted-foreground">
-            {`${formatPounds(BASE_PENCE_PER_SITE_MONTH)} per Site a month, ex-VAT. ${VOLUME_DISCOUNTS.slice()
-              .reverse()
-              .map((tier) => `${tier.percent}% off every Site from ${tier.fromSites} Sites`)
-              .join(", ")}. Paying yearly gives two months free. Adding or removing a Site changes the bill from that day: the difference is charged or credited on your next invoice.`}
-          </p>
-        </SectionCard>
-
-        <SectionCard title="Payment">
-          <form method="post" action={`${base}/interval`} className="grid max-w-md gap-3">
-            <fieldset className="grid gap-2">
-              <legend className="mb-1 text-sm font-medium">Pay</legend>
-              {BILLING_INTERVALS.map((interval) => (
-                <div key={interval} className="flex items-center gap-2">
-                  <input type="radio" id={`billing-${interval}`} name="interval" value={interval} defaultChecked={bill.account.interval === interval} className="size-4 accent-primary" />
-                  <Label htmlFor={`billing-${interval}`}>{interval === "month" ? "Monthly" : "Yearly (two months free)"}</Label>
-                </div>
-              ))}
-            </fieldset>
-            <Button type="submit" variant="secondary" className="justify-self-start">
-              Save billing period
-            </Button>
-          </form>
-          <div className="flex flex-wrap gap-3">
-            {bill.account.hasPaymentDetails && bill.account.status !== "canceled" ? (
-              <form method="post" action={`${base}/portal`}>
-                <Button type="submit">Manage payment details and invoices</Button>
-              </form>
+        <div className="grid gap-6">
+          <SectionCard title="Your bill">
+            {bill.quote.kind === "custom" ? (
+              <p>{`You have ${bill.quote.sites} billed Sites. Above ${MAX_PRICED_SITES} we agree a price with you: get in touch and we'll set it up.`}</p>
             ) : (
-              <form method="post" action={`${base}/checkout`}>
-                <Button type="submit" disabled={!configured || bill.quote.kind === "custom" || bill.billedSites === 0}>
-                  Add payment details
-                </Button>
-              </form>
+              <dl className="grid max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-sm">
+                <dt>Billed Sites</dt>
+                <dd className="text-right font-medium">{bill.quote.sites}</dd>
+                <dt>{`Price per Site, per ${per}`}</dt>
+                <dd className="text-right font-medium">{formatPounds(bill.quote.perSitePence)}</dd>
+                {bill.quote.discountPercent > 0 ? (
+                  <>
+                    <dt>Volume discount</dt>
+                    <dd className="text-right font-medium">{`${bill.quote.discountPercent}% off`}</dd>
+                  </>
+                ) : null}
+                <dt className="border-t pt-2 font-semibold">{`Total per ${per}, plus VAT`}</dt>
+                <dd className="border-t pt-2 text-right text-base font-semibold">{formatPounds(bill.quote.totalPence)}</dd>
+              </dl>
             )}
-          </div>
-          {bill.billedSites === 0 && bill.sites.length > 0 ? <p className="text-sm text-muted-foreground">None of your Sites are billed at the moment.</p> : null}
-          <p className="text-sm text-muted-foreground">Payments are taken by Stripe; we never see your card details.</p>
-        </SectionCard>
+            <p className="max-w-prose text-sm text-muted-foreground">
+              {`${formatPounds(BASE_PENCE_PER_SITE_MONTH)} per Site a month, ex-VAT. ${VOLUME_DISCOUNTS.slice()
+                .reverse()
+                .map((tier) => `${tier.percent}% off every Site from ${tier.fromSites} Sites`)
+                .join(", ")}. Paying yearly gives two months free. Adding or removing a Site changes the bill from that day: the difference is charged or credited on your next invoice.`}
+            </p>
+          </SectionCard>
 
-        <SectionCard title="Sites">
-          {bill.sites.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No Sites yet, so nothing to pay.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead scope="col">Site</TableHead>
-                  <TableHead scope="col">Artist</TableHead>
-                  <TableHead scope="col">Billing</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {bill.sites.map((site) => (
-                  <TableRow key={site.id}>
-                    <TableCell className="font-medium">{site.name}</TableCell>
-                    <TableCell>{site.artistName}</TableCell>
-                    <TableCell>{site.freeUntil ? <Badge variant="muted">{`Free until ${day(site.freeUntil)}`}</Badge> : "Billed"}</TableCell>
-                  </TableRow>
+          <SectionCard title="Payment">
+            <form method="post" action={`${base}/interval`} className="grid max-w-md gap-3">
+              <fieldset className="grid gap-2">
+                <legend className="mb-1 text-sm font-medium">Pay</legend>
+                {BILLING_INTERVALS.map((interval) => (
+                  <div key={interval} className="flex items-center gap-2">
+                    <input type="radio" id={`billing-${interval}`} name="interval" value={interval} defaultChecked={bill.account.interval === interval} className="size-4 accent-primary" />
+                    <Label htmlFor={`billing-${interval}`}>{interval === "month" ? "Monthly" : "Yearly (two months free)"}</Label>
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
-          )}
-        </SectionCard>
-      </div>
+              </fieldset>
+              <Button type="submit" variant="secondary" className="justify-self-start">
+                Save billing period
+              </Button>
+            </form>
+            <div className="flex flex-wrap gap-3">
+              {bill.account.hasPaymentDetails && bill.account.status !== "canceled" ? (
+                <form method="post" action={`${base}/portal`}>
+                  <Button type="submit">Manage payment details and invoices</Button>
+                </form>
+              ) : (
+                <form method="post" action={`${base}/checkout`}>
+                  <Button type="submit" disabled={!configured || bill.quote.kind === "custom" || bill.billedSites === 0}>
+                    Add payment details
+                  </Button>
+                </form>
+              )}
+            </div>
+            {bill.billedSites === 0 && bill.sites.length > 0 ? <p className="text-sm text-muted-foreground">None of your Sites are billed at the moment.</p> : null}
+            <p className="text-sm text-muted-foreground">Payments are taken by Stripe; we never see your card details.</p>
+          </SectionCard>
+
+          <SectionCard title="Sites">
+            {bill.sites.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No Sites yet, so nothing to pay.</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">Site</TableHead>
+                    <TableHead scope="col">Artist</TableHead>
+                    <TableHead scope="col">Billing</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {bill.sites.map((site) => (
+                    <TableRow key={site.id}>
+                      <TableCell className="font-medium">{site.name}</TableCell>
+                      <TableCell>{site.artistName}</TableCell>
+                      <TableCell>{site.freeUntil ? <Badge variant="muted">{`Free until ${day(site.freeUntil)}`}</Badge> : "Billed"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </SectionCard>
+        </div>
+      </FormChecks>
     </>
   );
 }

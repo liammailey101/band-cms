@@ -169,6 +169,21 @@ describe("inviting Staff", () => {
     ).rejects.toMatchObject({ code: "email-invalid" });
   });
 
+  it("names both a bad address and a name too long", async () => {
+    const { workspace, owner } = await givenWorkspaceWithOwner();
+    const { mailer, sent } = recordingMailer();
+
+    await expect(
+      inviteStaff(db, mailer, { workspace, invitedBy: owner, email: "nope", name: "x".repeat(201), roles: {}, adminOrigin }),
+    ).rejects.toMatchObject({
+      problems: [
+        { field: "email", code: "email-invalid" },
+        { field: "name", code: "name-too-long" },
+      ],
+    });
+    expect(sent).toEqual([]);
+  });
+
   it("refuses roles on another Workspace's Artist and creates nothing", async () => {
     const { workspace, owner } = await givenWorkspaceWithOwner();
     const theirs = await givenWorkspaceWithOwner("other-mgmt");

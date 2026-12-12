@@ -1,7 +1,8 @@
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
-import { WorkspaceError } from "../admin/workspace-error";
+import { checkFields } from "../admin/forms/problems";
+import { WorkspaceError, type WorkspaceErrorCode } from "../admin/workspace-error";
 import type { Db } from "../db/client";
 import { artists, bandsintownConnections, gigs, type BandsintownGigFields, type GigDraft, type GigStatus } from "../db/schema";
 import { log } from "../observability/log";
@@ -138,16 +139,23 @@ export async function bandsintownForStaff(db: Db, actor: Actor, artistId: string
   };
 }
 
+/** A connect form field, trimmed, refused with `code` when empty or longer than 200. */
+function filledIn(form: FormData, field: string, code: WorkspaceErrorCode) {
+  const value = String(form.get(field) ?? "").trim();
+  if (!value || value.length > 200) throw new WorkspaceError(code, field);
+  return value;
+}
+
 /**
  * Connect the Artist's Bandsintown, checking the name and key work, then
  * sync its upcoming Gigs at once. Replaces any earlier connection.
  */
 export async function connectBandsintown(db: Db, actor: Actor, artistId: string, form: FormData, options: Options = {}) {
   await requireOnArtist(db, actor, artistId, "manage-gig-sync");
-  const name = String(form.get("bandsintownArtist") ?? "").trim();
-  if (!name || name.length > 200) throw new WorkspaceError("bandsintown-artist-missing", "bandsintownArtist");
-  const key = String(form.get("apiKey") ?? "").trim();
-  if (!key || key.length > 200) throw new WorkspaceError("bandsintown-key-invalid", "apiKey");
+  const { bandsintownArtist: name, apiKey: key } = checkFields({
+    bandsintownArtist: () => filledIn(form, "bandsintownArtist", "bandsintown-artist-missing"),
+    apiKey: () => filledIn(form, "apiKey", "bandsintown-key-invalid"),
+  });
   try {
     await call(fetcherOf(options), artistPath(name), key);
   } catch (error) {

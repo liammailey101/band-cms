@@ -64,7 +64,10 @@ export const TOKEN_NAMES = Object.keys(DEFAULT_TOKENS) as TokenName[];
 
 export type TokensResult =
   | { ok: true; tokens: ThemeTokens }
-  | { ok: false; field?: TokenName; code: "theme-invalid" | "theme-contrast" };
+  | { ok: false; problems: TokenProblem[] };
+
+/** A token at fault (none when the stored tokens are not an object at all) and why. */
+export type TokenProblem = { field?: TokenName; code: "theme-invalid" | "theme-contrast" };
 
 /** WCAG AA: 4.5:1 for text. Each pair names the colour to change when it fails. */
 const AA_TEXT = 4.5;
@@ -89,14 +92,14 @@ function isOutline(t: ThemeTokens) {
 /** Check stored or submitted tokens: valid values, and text colours readable at WCAG AA. */
 export function parseTokens(input: unknown): TokensResult {
   const parsed = tokensSchema.safeParse(input);
-  if (!parsed.success) {
-    const name = parsed.error.issues[0]?.path[0];
-    return { ok: false, field: (TOKEN_NAMES as unknown[]).includes(name) ? (name as TokenName) : undefined, code: "theme-invalid" };
-  }
-  for (const [field, foreground, background] of contrastChecks(parsed.data)) {
-    if (contrastRatio(foreground, background) < AA_TEXT) return { ok: false, field, code: "theme-contrast" };
-  }
-  return { ok: true, tokens: parsed.data };
+  // Contrast is only measured once every colour is a real colour.
+  const faults = parsed.success
+    ? contrastChecks(parsed.data).flatMap(([field, foreground, background]) => (contrastRatio(foreground, background) < AA_TEXT ? [field] : []))
+    : parsed.error.issues.map((issue) => issue.path[0]);
+  if (parsed.success && faults.length === 0) return { ok: true, tokens: parsed.data };
+  const code = parsed.success ? "theme-contrast" : "theme-invalid";
+  const fields = [...new Set(faults.map((name) => ((TOKEN_NAMES as unknown[]).includes(name) ? (name as TokenName) : undefined)))];
+  return { ok: false, problems: fields.map((field) => (field ? { field, code } : { code })) };
 }
 
 export function tokensFromForm(form: FormData): TokensResult {

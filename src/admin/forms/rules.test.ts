@@ -20,6 +20,12 @@ describe("always-true rules", () => {
     expect(CHECKS.seoTitle("x".repeat(61))).toEqual(problem("seo-title-too-long"));
   });
 
+  it("needs a note when sending back, of 2,000 characters or fewer", () => {
+    expect(CHECKS.note("  Fix the date. ")).toEqual({ ok: true, value: "Fix the date." });
+    expect(CHECKS.note("   ")).toEqual({ ok: false, code: "note-missing" });
+    expect(CHECKS.note("x".repeat(2001))).toEqual({ ok: false, code: "note-too-long" });
+  });
+
   it("takes full https links, adding https:// when it was left off", () => {
     expect(CHECKS.link("https://tickets.example/ulster")).toEqual(ok("https://tickets.example/ulster"));
     expect(CHECKS.link("tickets.example/ulster")).toEqual(ok("https://tickets.example/ulster"));
