@@ -38,7 +38,7 @@ describe("Workspace owner adds Artists and Sites", () => {
     expect(page.body).toContain(`e2e-${run}-tour.${platformDomain}`);
 
     const taken = await post(`${artistPath}/sites`, { name: "Again", subdomain: `e2e-${run}` });
-    expect(taken.headers.location).toBe(`${artistPath}?error=address-taken`);
+    expect(taken.headers.location).toBe(`${artistPath}?form=site&error=address-taken&field=subdomain`);
 
     const removed = await post(`${artistPath}/remove/confirm`);
     expect(removed.headers.location).toBe("/midnight-mango");
@@ -59,7 +59,7 @@ describe("Workspace owner adds Artists and Sites", () => {
         expect(page.body, `${template} ${path}`).toContain('href="/releases"');
       }
     }
-    expect((await post(`${artistPath}/sites`, { name: "Odd", subdomain: `e2e-${run}-odd`, template: "nope" })).headers.location).toBe(`${artistPath}?error=template-unknown&field=template`);
+    expect((await post(`${artistPath}/sites`, { name: "Odd", subdomain: `e2e-${run}-odd`, template: "nope" })).headers.location).toBe(`${artistPath}?form=site&error=template-unknown&field=template`);
     await post(`${artistPath}/remove/confirm`);
   });
 

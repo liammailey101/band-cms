@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import Link from "next/link";
 import { listArtistsWithSites } from "@/admin/artists";
 import { Field } from "@/admin/components/field";
-import { FormError } from "@/admin/components/form-error";
+import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
 import { pageRequestFor } from "@/admin/list-page-sizes";
 import { ListPager } from "@/admin/components/list-pager";
@@ -14,21 +15,22 @@ import { RoleFields } from "@/admin/role-fields";
 import { listStaff } from "@/admin/staff";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
-import { workspaceErrorMessage } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string }>;
-  searchParams: Promise<{ error?: string; invited?: string; page?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; problems?: string; invited?: string; page?: string }>;
 };
 
-export const metadata: Metadata = { title: "Staff" };
+export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
+  return { title: titleWithProblems("Staff", await searchParams) };
+}
 
 /** Everyone in the Workspace and their roles; invite someone new. Workspace owners only. */
 export default async function StaffPage({ params, searchParams }: Props) {
   const { workspace: slug } = await params;
   const query = await searchParams;
-  const error = workspaceErrorMessage(query.error);
+  const problems = problemsFromQuery(query);
   const { workspace, staff } = await requireOwner(slug);
   const db = getDb();
   const [people, artists] = await Promise.all([
@@ -39,54 +41,55 @@ export default async function StaffPage({ params, searchParams }: Props) {
   return (
     <>
       <PageHeader title="Staff and roles" />
-      {query.invited ? (
-        <Notice className="mb-6">Invitation sent. The link in it works for 7 days.</Notice>
-      ) : null}
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead scope="col">Name</TableHead>
-            <TableHead scope="col">Email</TableHead>
-            <TableHead scope="col">Roles</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {people.items.map((person) => (
-            <TableRow key={person.id}>
-              <TableCell className="font-medium">
-                {person.isOwner ? (
-                  person.name
-                ) : (
-                  <Link href={adminPath(slug, `/staff/${person.id}`)} className="underline underline-offset-4">
-                    {person.name}
-                  </Link>
-                )}
-              </TableCell>
-              <TableCell>{person.email}</TableCell>
-              <TableCell className="whitespace-normal">
-                {person.isOwner
-                  ? ROLE_NAMES.owner
-                  : person.roles.length > 0
-                    ? person.roles.map((r) => `${ROLE_NAMES[r.role]} of ${r.artistName}`).join(", ")
-                    : "No Artists yet"}
-              </TableCell>
+      <FormChecks idPrefix="invite" problems={problems}>
+        {query.invited ? (
+          <Notice className="mb-6">Invitation sent. The link in it works for 7 days.</Notice>
+        ) : null}
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Name</TableHead>
+              <TableHead scope="col">Email</TableHead>
+              <TableHead scope="col">Roles</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      <ListPager workspace={slug} path="/staff" list="staff" paged={people} noun={["person", "people"]} />
+          </TableHeader>
+          <TableBody>
+            {people.items.map((person) => (
+              <TableRow key={person.id}>
+                <TableCell className="font-medium">
+                  {person.isOwner ? (
+                    person.name
+                  ) : (
+                    <Link href={adminPath(slug, `/staff/${person.id}`)} className="underline underline-offset-4">
+                      {person.name}
+                    </Link>
+                  )}
+                </TableCell>
+                <TableCell>{person.email}</TableCell>
+                <TableCell className="whitespace-normal">
+                  {person.isOwner
+                    ? ROLE_NAMES.owner
+                    : person.roles.length > 0
+                      ? person.roles.map((r) => `${ROLE_NAMES[r.role]} of ${r.artistName}`).join(", ")
+                      : "No Artists yet"}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <ListPager workspace={slug} path="/staff" list="staff" paged={people} noun={["person", "people"]} />
 
-      <SectionCard title="Invite someone" className="mt-10 max-w-xl">
-          <form method="post" action={adminPath(slug, "/staff/invite")} className="grid gap-4">
-            <FormError message={error} />
-            <Field id="invite-email" label="Email address" type="email" name="email" required autoComplete="off" />
-            <Field id="invite-name" label="Name" name="name" maxLength={200} autoComplete="off" />
-            <RoleFields artists={artists} />
-            <Button type="submit" className="justify-self-start">
-              Send invitation
-            </Button>
-          </form>
-        </SectionCard>
+        <SectionCard title="Invite someone" className="mt-10 max-w-xl">
+            <form method="post" action={adminPath(slug, "/staff/invite")} noValidate className="grid gap-4">
+              <Field id="invite-email" label="Email address" type="email" name="email" autoComplete="off" error={problems.find((p) => p.field === "email")?.message} summarised />
+              <Field id="invite-name" label="Name" name="name" autoComplete="off" check="optionalName" count="name" error={problems.find((p) => p.field === "name")?.message} summarised />
+              <RoleFields artists={artists} />
+              <Button type="submit" className="justify-self-start">
+                Send invitation
+              </Button>
+            </form>
+          </SectionCard>
+      </FormChecks>
     </>
   );
 }

@@ -101,9 +101,9 @@ export async function inviteStaff(
 ) {
   const now = input.now ?? new Date();
   const email = normaliseEmail(input.email);
-  if (!EMAIL_PATTERN.test(email)) throw new WorkspaceError("email-invalid");
+  if (!EMAIL_PATTERN.test(email)) throw new WorkspaceError("email-invalid", "email");
   const name = input.name.trim() || email;
-  if (name.length > 200) throw new WorkspaceError("name-too-long");
+  if (name.length > 200) throw new WorkspaceError("name-too-long", "name");
 
   // Send inside the transaction: if the email cannot be sent, no account is left behind.
   const staffId = await db.transaction(async (tx) => {

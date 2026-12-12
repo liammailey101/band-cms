@@ -567,17 +567,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
   });
 
   it.each([
-    ["a Component setting", () => `/midnight-mango${builderPath}?error=settings-invalid&field=blocks&component=${componentId}`, () => `c-${componentId}-blocks`],
-    ["a Page setting", () => `/midnight-mango${builderPath}?error=path-taken&field=slug`, () => "page-slug"],
-    ["a Theme colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`, () => "theme-text"],
-    ["custom CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`, () => "theme-customCss"],
     ["an upload", () => `/midnight-mango/artists/${undertonesId}/media?error=media-unsupported&field=file`, () => "media-file"],
     ["alt text", () => `/midnight-mango${mediaItemPath}?error=alt-text-in-use&field=altText`, () => "media-altText"],
-    ["a mailing list API key", () => `/midnight-mango/artists/${undertonesId}/mailing-list?error=mailing-key-invalid&field=apiKey`, () => "mailing-apiKey"],
-    ["a Saved theme name", () => `/midnight-mango${sitePath}/theme?error=saved-theme-name-taken&field=name`, () => "saved-theme-name"],
-    ["a Bandsintown API key", () => `/midnight-mango/artists/${undertonesId}/bandsintown?error=bandsintown-key-invalid&field=apiKey`, () => "bandsintown-apiKey"],
-    ["a contact email", () => `/midnight-mango${sitePath}/legal?error=email-invalid&field=contactEmail`, () => "legal-contactEmail"],
-    ["a redirect", () => `/midnight-mango${sitePath}/redirects?error=redirect-invalid&field=redirects&detail=2`, () => "redirects"],
   ])("marks a refused %s as invalid, reads out why, and puts focus on it", async (_, path, fieldIdOf) => {
     const fieldId = fieldIdOf();
     const page = await signedIn.newPage();
@@ -605,6 +596,16 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["an Artist profile", () => `/midnight-mango/artists/${undertonesId}/profile?error=image-needs-alt&field=heroImages&problems=heroImages:image-needs-alt,bookingEmail:booking-invalid`, ["profile-heroImages", "profile-bookingEmail"]],
     ["a Line-up member", () => `/midnight-mango${memberPath}?error=name-missing&field=name&problems=name:name-missing,role:name-too-long`, ["member-name", "member-role"]],
     ["a press quote", () => `/midnight-mango${pressQuotePath}?error=link-invalid&field=link&problems=link:link-invalid,date:date-invalid`, ["press-link", "press-date"]],
+    ["Page settings", () => `/midnight-mango${builderPath}?error=path-taken&field=slug&problems=slug:path-taken,seoTitle:seo-title-too-long`, ["page-slug", "page-seoTitle"]],
+    ["a Theme colour", () => `/midnight-mango${sitePath}/theme?error=theme-contrast&field=text`, ["theme-text"]],
+    ["custom CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`, ["theme-customCss"]],
+    ["a mailing list API key", () => `/midnight-mango/artists/${undertonesId}/mailing-list?error=mailing-key-invalid&field=apiKey`, ["mailing-apiKey"]],
+    ["a Saved theme name", () => `/midnight-mango${sitePath}/theme?error=saved-theme-name-taken&field=name`, ["saved-theme-name"]],
+    ["a Bandsintown API key", () => `/midnight-mango/artists/${undertonesId}/bandsintown?error=bandsintown-key-invalid&field=apiKey`, ["bandsintown-apiKey"]],
+    ["a contact email", () => `/midnight-mango${sitePath}/legal?error=email-invalid&field=contactEmail`, ["legal-contactEmail"]],
+    ["a redirect", () => `/midnight-mango${sitePath}/redirects?error=redirect-invalid&field=redirects&detail=2`, ["redirects"]],
+    ["a new Site", () => `/midnight-mango/artists/${undertonesId}?form=site&error=name-missing&field=name&problems=name:name-missing,subdomain:address-invalid`, ["site-name", "site-subdomain"]],
+    ["a new Page", () => `/midnight-mango${sitePath}?error=title-missing&field=title&problems=title:title-missing,slug:path-invalid`, ["page-title", "page-slug"]],
     ["a new presale code", () => `/midnight-mango/artists/${undertonesId}/presale-codes/new?error=presale-title-missing&field=title&problems=title:presale-title-missing,showUntil:presale-date-invalid`, ["presale-title", "presale-showUntil"]],
   ] as const)("summarises a refused %s, marks each field, puts focus on the summary and passes axe", async (_, path, fieldIds) => {
     const page = await signedIn.newPage();
@@ -801,6 +802,15 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     const page = await signedOut.newPage();
     expect(await violations(page, videoLayoutPreviewUrl)).toEqual([]);
     expect(await page.locator("video.c-video-gallery__player track[kind=captions]").count()).toBe(1);
+    await page.close();
+  });
+
+  it("summarises a refused Component's settings, linking to its fields in the settings panel", async () => {
+    const page = await signedIn.newPage();
+    const fieldId = `c-${componentId}-blocks`;
+    expect(await violations(page, admin(`/midnight-mango${builderPath}?error=settings-invalid&field=blocks&component=${componentId}`))).toEqual([]);
+    expect(await page.locator(`[data-error-summary] a[href="#${fieldId}"]`).count()).toBe(1);
+    expect(await page.getAttribute(`#${fieldId}`, "aria-invalid")).toBe("true");
     await page.close();
   });
 

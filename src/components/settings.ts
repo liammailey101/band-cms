@@ -2,7 +2,7 @@ import type { ComponentDefinition, SettingsField } from "./definition";
 import type { RichTextBlock } from "./rich-text";
 import { blocksFromText, textFromBlocks } from "./rich-text-format";
 
-export type SettingsResult = { ok: true; props: Record<string, unknown> } | { ok: false; field: string };
+export type SettingsResult = { ok: true; props: Record<string, unknown> } | { ok: false; fields: string[] };
 
 /**
  * A Component's settings from a posted form: each field read by its kind,
@@ -14,8 +14,10 @@ export function settingsFromForm(definition: ComponentDefinition, form: FormData
   for (const field of definition.fields) raw[field.name] = readField(field, form.get(field.name));
   const parsed = definition.schema.safeParse(raw);
   if (parsed.success) return { ok: true, props: parsed.data };
-  const path = parsed.error.issues[0]?.path[0];
-  return { ok: false, field: typeof path === "string" ? path : (definition.fields[0]?.name ?? "") };
+  // Every field at fault, in the form's order; a problem not tied to one of its fields is put on the first.
+  const names = definition.fields.map((f) => f.name);
+  const atFault = new Set(parsed.error.issues.map((issue) => issue.path[0]).map((name) => (typeof name === "string" && names.includes(name) ? name : names[0])));
+  return { ok: false, fields: names.filter((name) => atFault.has(name)) };
 }
 
 /**

@@ -9,7 +9,8 @@ type Context = { params: Promise<{ workspace: string; artist: string }> };
 export async function POST(request: Request, { params }: Context) {
   const { workspace, artist } = await params;
   const artistPath = `/artists/${encodeURIComponent(artist)}`;
-  return handleOwnerForm(request, workspace, artistPath, async (owner, form) => {
+  // Refusals say which form they are for, as the Artist screen has two with a Name.
+  return handleOwnerForm(request, workspace, `${artistPath}?form=site`, async (owner, form) => {
     await createSite(
       getDb(),
       owner.workspace.id,

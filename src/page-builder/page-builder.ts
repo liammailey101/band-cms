@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { checkFields, checkFieldsAsync, FormProblems, need } from "@/admin/forms/problems";
+import { CHECKS } from "@/admin/forms/rules";
 import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import { and, asc, eq, isNull, ne, not } from "drizzle-orm";
 import { isUniqueViolation } from "../db/errors";
@@ -143,9 +145,15 @@ export async function siteForDesign(db: Db, actor: Actor, siteId: string) {
 /** Create a Page on a Site. It starts as a Draft only: unpublished, with no Components. */
 export async function createPage(db: Db, actor: Actor, siteId: string, input: { title: string; slug: string }) {
   const site = await siteForDesign(db, actor, siteId);
-  const title = requireTitle(input.title);
-  const path = pathFromSlug(input.slug);
-  if (path === HOME_PATH) throw new WorkspaceError("path-invalid", "slug");
+  // Every field is checked, so a refused form lists all its problems at once.
+  const { title, slug: path } = checkFields({
+    title: () => requireTitle(input.title),
+    slug: () => {
+      const path = pathFromSlug(input.slug);
+      if (path === HOME_PATH) throw new WorkspaceError("path-invalid", "slug");
+      return path;
+    },
+  });
 
   const page = await withPathConflictsRefused(db, async (tx) => {
     await requirePathFree(tx, siteId, path, null);
@@ -155,7 +163,7 @@ export async function createPage(db: Db, actor: Actor, siteId: string, input: { 
       .values({ siteId, path, title, draft })
       .onConflictDoNothing({ target: [pages.siteId, pages.path] })
       .returning({ id: pages.id });
-    if (!created) throw new WorkspaceError("path-taken");
+    if (!created) throw new WorkspaceError("path-taken", "slug");
     return created;
   });
   log.info("page.created", { artistId: site.artistId, siteId, pageId: page.id, path });
@@ -312,17 +320,20 @@ export async function updatePageSettings(
 ) {
   await changeDraft(db, actor, pageId, "settings", async (draft, { row, tx }) => {
     if (row.isFrame) throw new WorkspaceError("frame-has-no-settings");
-    const path = row.detailOf ? parseUrlPattern(input.slug, { contentType: row.detailOf }) : row.path === HOME_PATH ? homePath(input.slug) : pathFromSlug(input.slug);
-    if (!row.detailOf && row.path !== HOME_PATH && path === HOME_PATH) throw new WorkspaceError("path-invalid", "slug");
-    await requirePathFree(tx, row.siteId, path, row.id);
-    return {
-      ...draft,
-      path,
-      title: requireTitle(input.title),
-      seoTitle: optionalText(input.seoTitle, 70, "seoTitle"),
-      seoDescription: optionalText(input.seoDescription, 300, "seoDescription"),
-      hideFromSearch: input.hideFromSearch ?? false,
-    };
+    // Every field is checked, so a refused form lists all its problems at once.
+    const fields = await checkFieldsAsync({
+      title: () => requireTitle(input.title),
+      slug: async () => {
+        const path = row.detailOf ? parseUrlPattern(input.slug, { contentType: row.detailOf }) : row.path === HOME_PATH ? homePath(input.slug) : pathFromSlug(input.slug);
+        if (!row.detailOf && row.path !== HOME_PATH && path === HOME_PATH) throw new WorkspaceError("path-invalid", "slug");
+        await requirePathFree(tx, row.siteId, path, row.id);
+        return path;
+      },
+      seoTitle: () => need(CHECKS.seoTitle(input.seoTitle), "seoTitle") || null,
+      seoDescription: () => need(CHECKS.seoDescription(input.seoDescription), "seoDescription") || null,
+    });
+    const { slug: path, ...rest } = fields;
+    return { ...draft, ...rest, path, hideFromSearch: input.hideFromSearch ?? false };
   });
 }
 
@@ -399,7 +410,7 @@ export async function updateComponent(
     const definition = (options.registry ?? componentRegistry).get(placed.type);
     if (!definition) throw new WorkspaceError("component-type-unknown");
     const result = settingsFromForm(definition, form);
-    if (!result.ok) throw new WorkspaceError("settings-invalid", result.field);
+    if (!result.ok) throw new FormProblems(result.fields.map((field) => ({ field, code: "settings-invalid" })));
     const badLink = refusedLinkField(definition, result.props);
     if (badLink) throw new WorkspaceError("rich-text-link-invalid", badLink);
     return {
@@ -709,17 +720,7 @@ function homePath(slug: string) {
 }
 
 function requireTitle(raw: string) {
-  const title = raw.trim();
-  if (!title) throw new WorkspaceError("name-missing", "title");
-  if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
-  return title;
-}
-
-function optionalText(raw: string, max: number, field: string) {
-  const text = raw.trim();
-  if (!text) return null;
-  if (text.length > max) throw new WorkspaceError("seo-too-long", field);
-  return text;
+  return need(CHECKS.title(raw), "title");
 }
 
 /** The first rich-text setting with a link to an address Sites refuse, checked on save only (stored text that predates links still shows, its links as typed). */

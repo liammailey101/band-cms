@@ -95,7 +95,7 @@ describe("creating Pages", () => {
     const { designer, site } = await givenSiteWithTeam();
 
     await expect(createPage(db, designer, site.id, { title: " ", slug: "tour" })).rejects.toMatchObject({
-      code: "name-missing",
+      code: "title-missing",
     });
   });
 });
@@ -325,6 +325,30 @@ describe("Drafts, preview and publishing", () => {
     // A later change keeps it hidden.
     await addComponent(db, designer, page.id, "rich-text");
     expect(await loadPreviewPage(db, designer, page.id)).toMatchObject({ hideFromSearch: true });
+  });
+
+  it("refuses every problem with a new Page at once", async () => {
+    const { designer, site } = await givenSiteWithTeam();
+    await expect(createPage(db, designer, site.id, { title: " ", slug: "Not OK!" })).rejects.toMatchObject({
+      problems: [
+        { field: "title", code: "title-missing" },
+        { field: "slug", code: "path-invalid" },
+      ],
+    });
+  });
+
+  it("refuses every problem in Page settings at once", async () => {
+    const { designer, page } = await givenDraftPage();
+    await expect(
+      updatePageSettings(db, designer, page.id, { title: " ", slug: "Not OK!", seoTitle: "x".repeat(61), seoDescription: "x".repeat(161) }),
+    ).rejects.toMatchObject({
+      problems: [
+        { field: "title", code: "title-missing" },
+        { field: "slug", code: "path-invalid" },
+        { field: "seoTitle", code: "seo-title-too-long" },
+        { field: "seoDescription", code: "seo-description-too-long" },
+      ],
+    });
   });
 
   it("keeps the home Page at /", async () => {
