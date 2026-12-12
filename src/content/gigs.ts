@@ -40,8 +40,7 @@ export type GigDraftInput = {
   galleryUrl: string;
 };
 
-
-/** The Artist's Gigs for the admin list, newest date first, 100 to a page, optionally one year or a venue. */
+/** The Artist's Gigs for the admin list, newest date first, a page at a time, optionally one year or a venue. */
 export async function listGigs(db: Db, actor: Actor, artistId: string, filter: { year?: string; venue?: string; page?: PageRequest } = {}) {
   await requireOnArtist(db, actor, artistId, "edit-content");
   // Staff see a Gig as its Draft says, so they search and sort it that way too.

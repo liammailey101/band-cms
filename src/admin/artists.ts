@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import type { Db } from "../db/client";
 import { artists, pages, sites } from "../db/schema";
@@ -36,14 +36,11 @@ export async function listArtistsWithSites(
   workspaceId: string,
   options: { only?: string[]; page?: PageRequest } = {},
 ): Promise<Paged<ArtistWithSites>> {
-  const where = and(eq(artists.workspaceId, workspaceId), options.only ? inArray(artists.id, options.only.length > 0 ? options.only : [NO_ID]) : undefined);
+  const where = and(eq(artists.workspaceId, workspaceId), options.only ? (options.only.length > 0 ? inArray(artists.id, options.only) : sql`false`) : undefined);
   return fetchPage(options.page, () => countRows(db, artists, where), async (limit, offset) =>
     withSites(db, await limited(db.select(ARTIST_FIELDS).from(artists).where(where).orderBy(asc(artists.name), asc(artists.id)).$dynamic(), limit, offset)),
   );
 }
-
-/** The ids `only` uses when there are none, so `in` matches nothing. */
-const NO_ID = "00000000-0000-0000-0000-000000000000";
 
 /** Each Artist with its Sites, by Site name. */
 async function withSites(db: Db, found: Omit<ArtistWithSites, "sites">[]): Promise<ArtistWithSites[]> {

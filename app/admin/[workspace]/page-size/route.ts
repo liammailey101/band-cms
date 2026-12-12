@@ -19,7 +19,7 @@ export async function POST(request: Request, { params }: Context) {
   const back = backTo(form);
   return handleStaffForm(request, workspace, back, async ({ staff }, form) => {
     const list = field(form, "list");
-    if (!isAdminList(list)) throw new WorkspaceError("page-size-invalid", "size");
+    if (!isAdminList(list)) throw new WorkspaceError("page-size-invalid");
     await saveListPageSize(getDb(), staff.id, list, Number(field(form, "size")));
     return back;
   });

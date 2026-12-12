@@ -22,7 +22,7 @@ export async function listPressQuotes(db: Db, actor: Actor, artistId: string, pa
   await requireOnArtist(db, actor, artistId, "edit-content");
   const where = eq(pressQuotes.artistId, artistId);
   return fetchPage(page, () => countRows(db, pressQuotes, where), (limit, offset) =>
-    limited(db.select().from(pressQuotes).where(where).orderBy(sql`${pressQuotes.date} desc nulls last`, desc(pressQuotes.createdAt)).$dynamic(), limit, offset),
+    limited(db.select().from(pressQuotes).where(where).orderBy(sql`${pressQuotes.date} desc nulls last`, desc(pressQuotes.createdAt), desc(pressQuotes.id)).$dynamic(), limit, offset),
   );
 }
 

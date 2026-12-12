@@ -175,6 +175,8 @@ export async function approvalQueue(db: Db, actor: Actor, page?: PageRequest): P
       .where(where)
       .orderBy(asc(approvals.submittedAt), asc(approvals.id))
       .$dynamic(), limit, offset);
+    // Deleting an item clears its Approval in the same transaction, so an unnamed row is only a race lost
+    // mid-request; the count above can be one high for that moment.
     const names = await itemNames(db, rows);
     return rows.flatMap((row) => {
       const item = names.get(`${row.contentType}:${row.itemId}`);

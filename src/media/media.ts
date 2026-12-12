@@ -76,10 +76,10 @@ export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, f
   }
 }
 
-/** The Artist's media, newest first; `query` matches titles and file names, `kind` narrows to one kind. */
 /** How many of the newest files a form's picker offers, until the media browser (#125) pages them. */
 export const PICKER_PAGE = { page: 1, size: 500 };
 
+/** The Artist's media, newest first; `query` matches titles and file names, `kind` narrows to one kind. */
 export async function listMedia(db: Db, actor: Actor, artistId: string, filter: { query?: string; kind?: MediaKind } = {}, page?: PageRequest) {
   await requireOnArtist(db, actor, artistId, "use-media");
   const query = filter.query?.trim();

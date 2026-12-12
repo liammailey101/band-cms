@@ -22,7 +22,6 @@ export const ADMIN_LISTS = {
   "photo-galleries": "table",
   "video-galleries": "table",
   songs: "table",
-  lineup: "table",
   press: "table",
   media: "grid",
   fans: "table",

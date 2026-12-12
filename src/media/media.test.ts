@@ -95,6 +95,9 @@ describe("the media library", () => {
     expect((await listMedia(db, editor, artist.id)).items.map((m) => m.title)).toEqual(["Teenage Kicks sleeve", "Derry 1978"]);
     expect((await listMedia(db, editor, artist.id, { query: "kicks" })).items.map((m) => m.title)).toEqual(["Teenage Kicks sleeve"]);
     expect((await listMedia(db, editor, artist.id, { query: "%" })).items.length).toBe(0);
+    const searchedPage = await listMedia(db, editor, artist.id, { query: "e" }, { page: 2, size: 1 });
+    expect(searchedPage).toMatchObject({ total: 2, page: 2, pageCount: 2 });
+    expect(searchedPage.items.map((m) => m.title)).toEqual(["Derry 1978"]);
     await expect(listMedia(db, editor, otherArtist.id)).rejects.toMatchObject({ code: "artist-not-found" });
   });
 

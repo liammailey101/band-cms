@@ -39,7 +39,7 @@ export function ListPager({ workspace, path, query = {}, pageParam = "page", anc
   const hash = anchor ? `#${anchor}` : "";
   const addressOf = (search: URLSearchParams) => `${path}${search.size > 0 ? `?${search}` : ""}${hash}`;
   const back = addressOf(new URLSearchParams(kept));
-  const many = paged.total === 1 ? noun[0] : noun[1];
+  const nounShown = paged.total === 1 ? noun[0] : noun[1];
   const sizeId = `${list}-page-size`;
 
   return (
@@ -48,19 +48,19 @@ export function ListPager({ workspace, path, query = {}, pageParam = "page", anc
         {paged.total === 0
           ? `No ${noun[1]}`
           : paged.pageCount === 1
-            ? `Showing all ${paged.total.toLocaleString("en-GB")} ${many}`
-            : `Showing ${paged.first.toLocaleString("en-GB")}–${paged.last.toLocaleString("en-GB")} of ${paged.total.toLocaleString("en-GB")} ${many}`}
+            ? `Showing all ${paged.total.toLocaleString("en-GB")} ${nounShown}`
+            : `Showing ${paged.first.toLocaleString("en-GB")}–${paged.last.toLocaleString("en-GB")} of ${paged.total.toLocaleString("en-GB")} ${nounShown}`}
       </p>
       {paged.pageCount > 1 ? (
         <nav aria-label={`Pages of ${noun[1]}`}>
           <ul className="flex flex-wrap items-center gap-1">
-            <li>
-              {paged.page > 1 ? (
+            {paged.page > 1 ? (
+              <li>
                 <Link href={hrefFor(paged.page - 1)} className={linkClass}>
                   Previous<span className="sr-only"> page</span>
                 </Link>
-              ) : null}
-            </li>
+              </li>
+            ) : null}
             {pageNumbersAround(paged.page, paged.pageCount).map((n, index) =>
               n === "gap" ? (
                 <li key={`gap-${index}`} aria-hidden="true" className="px-1 text-muted-foreground">
@@ -79,13 +79,13 @@ export function ListPager({ workspace, path, query = {}, pageParam = "page", anc
                 </li>
               ),
             )}
-            <li>
-              {paged.page < paged.pageCount ? (
+            {paged.page < paged.pageCount ? (
+              <li>
                 <Link href={hrefFor(paged.page + 1)} className={linkClass}>
                   Next<span className="sr-only"> page</span>
                 </Link>
-              ) : null}
-            </li>
+              </li>
+            ) : null}
           </ul>
         </nav>
       ) : null}
