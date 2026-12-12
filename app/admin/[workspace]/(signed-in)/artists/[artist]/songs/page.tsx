@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { Notice } from "@/admin/components/notice";
+import { ContentBulk, RowTick } from "@/admin/components/bulk-panels";
+import { SelectAllRows } from "@/admin/components/bulk-select";
 import { FilterBar } from "@/admin/components/filter-bar";
 import { ListPager } from "@/admin/components/list-pager";
 import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
 import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { PageHeader } from "@/admin/components/page-header";
 import { pageRequestFor } from "@/admin/list-page-sizes";
+import { roleAllows } from "@/admin/permissions";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
@@ -43,6 +46,7 @@ export default async function SongsScreen({ params, searchParams }: Props) {
         <Link href={`${base}/new`}>Add a Song</Link>
       </Button>
       <FilterBar workspace={slug} path={`/artists/${artist.id}/songs`} id="songs" spec={LIST_FILTERS["songs"]} filter={filter} total={found.total} noun={["Song", "Songs"]} />
+      <ContentBulk query={query} filter={filter} base={base} formId="songs-bulk" noun={["Song", "Songs"]} canPublish={roleAllows(artist.access, "publish-content")} total={found.total} />
       {found.total === 0 ? (
         <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "No Songs match these filters." : "No Songs yet."}</p>
       ) : (
@@ -50,6 +54,9 @@ export default async function SongsScreen({ params, searchParams }: Props) {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-10">
+                  <SelectAllRows formId="songs-bulk" />
+                </TableHead>
                 <TableHead scope="col">Title</TableHead>
                 <TableHead scope="col">Written by</TableHead>
                 <TableHead scope="col">Publishing</TableHead>
@@ -58,6 +65,9 @@ export default async function SongsScreen({ params, searchParams }: Props) {
             <TableBody>
               {found.items.map((song) => (
                 <TableRow key={song.id}>
+                  <TableCell>
+                    <RowTick formId="songs-bulk" id={song.id} name={song.title} />
+                  </TableCell>
                   <TableCell className="font-medium">
                     <Link href={`${base}/${song.id}`} className="underline underline-offset-4">
                       {song.title}

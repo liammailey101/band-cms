@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { Notice } from "@/admin/components/notice";
+import { ContentBulk, RowTick } from "@/admin/components/bulk-panels";
+import { SelectAllRows } from "@/admin/components/bulk-select";
 import { FilterBar } from "@/admin/components/filter-bar";
 import { ListPager } from "@/admin/components/list-pager";
 import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
 import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { PageHeader } from "@/admin/components/page-header";
 import { pageRequestFor } from "@/admin/list-page-sizes";
+import { roleAllows } from "@/admin/permissions";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
@@ -45,6 +48,7 @@ export default async function ReleasesScreen({ params, searchParams }: Props) {
         <Link href={`${base}/new`}>Add a Release</Link>
       </Button>
       <FilterBar workspace={slug} path={`/artists/${artist.id}/releases`} id="releases" spec={LIST_FILTERS["releases"]} filter={filter} total={found.total} noun={["Release", "Releases"]} />
+      <ContentBulk query={query} filter={filter} base={base} formId="releases-bulk" noun={["Release", "Releases"]} canPublish={roleAllows(artist.access, "publish-content")} total={found.total} />
       {found.total === 0 ? (
         <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "No Releases match these filters." : "No Releases yet."}</p>
       ) : (
@@ -52,6 +56,9 @@ export default async function ReleasesScreen({ params, searchParams }: Props) {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-10">
+                  <SelectAllRows formId="releases-bulk" />
+                </TableHead>
                 <TableHead scope="col">Release date</TableHead>
                 <TableHead scope="col">Title</TableHead>
                 <TableHead scope="col">Kind</TableHead>
@@ -61,6 +68,9 @@ export default async function ReleasesScreen({ params, searchParams }: Props) {
             <TableBody>
               {found.items.map((release) => (
                 <TableRow key={release.id}>
+                  <TableCell>
+                    <RowTick formId="releases-bulk" id={release.id} name={release.title} />
+                  </TableCell>
                   <TableCell className="whitespace-nowrap">{formatSiteDay(release.releaseDate, "short")}</TableCell>
                   <TableCell className="font-medium">
                     <Link href={`${base}/${release.id}`} className="underline underline-offset-4">

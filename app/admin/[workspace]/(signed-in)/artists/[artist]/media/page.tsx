@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { MEDIA_BULK_ACTIONS } from "@/admin/bulk-actions";
+import { BulkArea, RowTick } from "@/admin/components/bulk-panels";
+import { SelectAllRows } from "@/admin/components/bulk-select";
 import { FormError } from "@/admin/components/form-error";
 import { Notice } from "@/admin/components/notice";
 import { FilterBar } from "@/admin/components/filter-bar";
@@ -86,6 +89,15 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
       </SectionCard>
 
       <FilterBar workspace={slug} path={`/artists/${artistId}/media`} id="media" spec={LIST_FILTERS.media} filter={filter} total={items.total} noun={["item", "items"]} />
+      <BulkArea query={query} filter={filter} base={base} formId="media-bulk" noun={["item", "items"]} total={items.total} actions={MEDIA_BULK_ACTIONS}>
+        <label className="flex items-center gap-2 text-sm">
+          <SelectAllRows formId="media-bulk" />
+          <span aria-hidden="true">All on this page</span>
+        </label>
+        <Button type="submit" name="action" value="delete-unused" variant="destructive-outline" size="sm">
+          Delete unused
+        </Button>
+      </BulkArea>
 
       {items.total === 0 ? (
         <p className="text-muted-foreground">{isFiltered(filter) ? "No media matches these filters." : "No media yet."}</p>
@@ -93,7 +105,10 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
         <>
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4" aria-label="Media">
             {items.items.map((item) => (
-              <li key={item.id} className="grid content-start gap-2 rounded-lg border p-3">
+              <li key={item.id} className="relative grid content-start gap-2 rounded-lg border p-3">
+                <span className="absolute top-4 left-4 rounded bg-card p-1 shadow-sm">
+                  <RowTick formId="media-bulk" id={item.id} name={item.title} />
+                </span>
                 <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-md bg-muted">
                   {item.kind === "image" ? (
                     // eslint-disable-next-line @next/next/no-img-element

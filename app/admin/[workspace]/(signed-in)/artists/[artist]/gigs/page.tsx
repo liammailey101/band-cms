@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
+import { ContentBulk, RowTick } from "@/admin/components/bulk-panels";
+import { SelectAllRows } from "@/admin/components/bulk-select";
 import { FilterBar } from "@/admin/components/filter-bar";
 import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
 import { LIST_FILTERS } from "@/admin/lists/list-specs";
@@ -8,6 +10,7 @@ import { Notice } from "@/admin/components/notice";
 import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { pageRequestFor } from "@/admin/list-page-sizes";
+import { roleAllows } from "@/admin/permissions";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
@@ -46,12 +49,16 @@ export default async function GigsScreen({ params, searchParams }: Props) {
         <Link href={`${base}/new`}>Add a Gig</Link>
       </Button>
       <FilterBar workspace={slug} path={path} id="gigs" spec={LIST_FILTERS.gigs} filter={filter} total={found.total} noun={["Gig", "Gigs"]} />
+      <ContentBulk query={query} filter={filter} base={base} formId="gigs-bulk" noun={["Gig", "Gigs"]} canPublish={roleAllows(artist.access, "publish-content")} total={found.total} />
 
       {found.total > 0 ? (
         <>
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-10">
+                  <SelectAllRows formId="gigs-bulk" />
+                </TableHead>
                 <TableHead scope="col">Date</TableHead>
                 <TableHead scope="col">Gig</TableHead>
                 <TableHead scope="col">Tickets</TableHead>
@@ -61,6 +68,9 @@ export default async function GigsScreen({ params, searchParams }: Props) {
             <TableBody>
               {found.items.map((gig) => (
                 <TableRow key={gig.id}>
+                  <TableCell>
+                    <RowTick formId="gigs-bulk" id={gig.id} name={gig.name} />
+                  </TableCell>
                   <TableCell className="whitespace-nowrap">{formatSiteDay(gig.date, "short")}</TableCell>
                   <TableCell className="font-medium">
                     <Link href={`${base}/${gig.id}`} className="underline underline-offset-4">

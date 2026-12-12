@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client";
@@ -38,8 +38,8 @@ function csvCell(value: string | number | null) {
 
 const iso = (date: Date | null) => (date ? date.toISOString() : null);
 
-/** The Artist's whole Fan list as CSV, with consent records, oldest member first. Recorded as a request. */
-export async function exportFanList(db: Db, actor: Actor, artistId: string) {
+/** The Artist's Fan list as CSV, with consent records, oldest member first: all of it, or only `fanIds`. Recorded as a request. */
+export async function exportFanList(db: Db, actor: Actor, artistId: string, options: { fanIds?: readonly string[] } = {}) {
   await requireOnArtist(db, actor, artistId, "view-fans");
   const inviter = alias(fans, "inviter");
   const rows = await db
@@ -54,7 +54,7 @@ export async function exportFanList(db: Db, actor: Actor, artistId: string) {
     })
     .from(fans)
     .leftJoin(inviter, eq(inviter.id, fans.invitedByFanId))
-    .where(eq(fans.artistId, artistId))
+    .where(and(eq(fans.artistId, artistId), options.fanIds ? inArray(fans.id, chosenIds(options.fanIds)) : undefined))
     .orderBy(asc(fans.memberNumber));
   const header = ["Member number", "Email", "Joined", "Last signed in", "Email sign-up", "Email sign-up agreed", "Invited by member number"];
   const lines = rows.map((row) =>
@@ -63,6 +63,12 @@ export async function exportFanList(db: Db, actor: Actor, artistId: string) {
   await recordRequest(db, actor, artistId, "list-export", { fanCount: rows.length });
   logRequest(actor, artistId, "list-export", { fanCount: rows.length });
   return [header.map(csvCell).join(","), ...lines].join("\r\n") + "\r\n";
+}
+
+/** Ticked Fan ids that could be real, with one that matches nothing when none could, so the list comes back empty. */
+function chosenIds(ids: readonly string[]) {
+  const real = ids.filter(isUuid);
+  return real.length ? real : ["00000000-0000-0000-0000-000000000000"];
 }
 
 /** One Fan of the Artist, for Staff who may see Fans. */

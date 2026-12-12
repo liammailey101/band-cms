@@ -496,6 +496,13 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Site frame builder", () => `/midnight-mango${framePath}`],
     ["Gigs", () => `/midnight-mango/artists/${undertonesId}/gigs`],
     ["Gigs, filtered", () => `/midnight-mango/artists/${undertonesId}/gigs?q=hall&status=draft&year=2099&sort=oldest`],
+    ["Gigs, asking before a bulk delete", () => `/midnight-mango/artists/${undertonesId}/gigs?confirm=delete&ids=${gigPath.split("/").pop()}`],
+    [
+      "Gigs, after a bulk action with refusals",
+      () => `/midnight-mango/artists/${undertonesId}/gigs?bulk=publish&done=1&refusedCount=1&refused=${encodeURIComponent('[["A11y Hall","nothing-to-publish"]]')}&bulkError=bulk-too-many`,
+    ],
+    ["Media, asking before deleting unused", () => `/midnight-mango/artists/${undertonesId}/media?confirm=delete-unused&ids=${mediaItemPath.split("/").pop()}`],
+    ["Fans, with tick boxes", () => `/midnight-mango/artists/${undertonesId}/fans`],
     ["News, filtered", () => `/midnight-mango/artists/${undertonesId}/news?q=a11y&status=scheduled&tag=tour`],
     ["Releases, filtered", () => `/midnight-mango/artists/${undertonesId}/releases?type=album&status=live`],
     ["Songs, filtered", () => `/midnight-mango/artists/${undertonesId}/songs?q=kicks&lyrics=with&sort=title`],

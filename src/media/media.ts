@@ -283,6 +283,13 @@ export async function deleteMedia(db: Db, actor: Actor, artistId: string, mediaI
   log.info("media.deleted", { artistId: item.artistId, mediaId: item.id });
 }
 
+/** Delete a media item only if nothing uses it, live or in a Draft; otherwise refuse with media-in-use. */
+export async function deleteUnusedMedia(db: Db, actor: Actor, artistId: string, mediaId: string, options: Options = {}) {
+  const { usage, content } = await mediaWithUsage(db, actor, artistId, mediaId);
+  if (usage.length > 0 || content.length > 0) throw new WorkspaceError("media-in-use");
+  await deleteMedia(db, actor, artistId, mediaId, options);
+}
+
 /** The items among `ids` that belong to this Artist: what a Site needs to show them, or publishing to check them. */
 export async function loadArtistMedia(db: Pick<Db, "select">, artistId: string, ids: string[]) {
   const wanted = [...new Set(ids.filter(isUuid))];

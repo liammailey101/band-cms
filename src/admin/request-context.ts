@@ -156,15 +156,16 @@ export async function handleStaffDownload(
   request: Request,
   workspaceSlug: string,
   onError: string,
-  action: (signedIn: SignedIn) => Promise<{ filename: string; contentType: string; body: string | ReadableStream<Uint8Array> }>,
+  action: (signedIn: SignedIn, form: FormData) => Promise<{ filename: string; contentType: string; body: string | ReadableStream<Uint8Array> }>,
   options: { ownerOnly?: boolean } = {},
 ) {
   return withRequestLog("admin.download", request, { workspaceSlug }, async () => {
     const { signedIn, refused } = await staffForPost(request, workspaceSlug, options.ownerOnly ?? false);
     if (refused) return refused;
     addLogContext({ workspaceId: signedIn.workspace.id, staffId: signedIn.staff.id });
+    const form = await request.formData().catch(() => new FormData());
     try {
-      const file = await action(signedIn);
+      const file = await action(signedIn, form);
       return new Response(file.body, {
         status: 200,
         headers: {

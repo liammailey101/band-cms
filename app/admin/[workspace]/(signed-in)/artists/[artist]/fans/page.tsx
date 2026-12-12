@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { RowTick } from "@/admin/components/bulk-panels";
+import { BulkBar, SelectAllRows } from "@/admin/components/bulk-select";
 import { FormError } from "@/admin/components/form-error";
 import { Notice } from "@/admin/components/notice";
 import { FilterBar } from "@/admin/components/filter-bar";
@@ -66,10 +68,19 @@ export default async function FansScreen({ params, searchParams }: Props) {
         <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "No Fans match these filters." : "No Fans yet."}</p>
       ) : (
         <>
+          <BulkBar formId="fans-bulk" action={`${base}/export`} back="">
+            <input type="hidden" name="ticked" value="yes" />
+            <Button type="submit" variant="secondary" size="sm">
+              Download ticked Fans (CSV)
+            </Button>
+          </BulkBar>
           <Table>
             <TableCaption className="sr-only">Fans of {artist.name}, newest first</TableCaption>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-10">
+                  <SelectAllRows formId="fans-bulk" />
+                </TableHead>
                 <TableHead scope="col">Email</TableHead>
                 <TableHead scope="col">Member number</TableHead>
                 <TableHead scope="col">Joined</TableHead>
@@ -80,6 +91,9 @@ export default async function FansScreen({ params, searchParams }: Props) {
             <TableBody>
               {fans.items.map((fan) => (
                 <TableRow key={fan.id}>
+                  <TableCell>
+                    <RowTick formId="fans-bulk" id={fan.id} name={fan.email} />
+                  </TableCell>
                   <TableCell className="font-medium">
                     <Link href={`${base}/${fan.id}`} className="underline underline-offset-4">
                       {fan.email}
@@ -125,7 +139,7 @@ export default async function FansScreen({ params, searchParams }: Props) {
                     <TableCell className="whitespace-nowrap">{formatSiteDateTime(request.createdAt)}</TableCell>
                     <TableCell>
                       {REQUEST_KINDS[request.kind]}
-                      {request.kind === "list-export" && request.fanCount !== null ? ` (${request.fanCount} Fans)` : ""}
+                      {request.kind === "list-export" && request.fanCount !== null ? ` (${request.fanCount} ${request.fanCount === 1 ? "Fan" : "Fans"})` : ""}
                     </TableCell>
                     <TableCell className="tabular-nums">{request.memberNumber ?? "All"}</TableCell>
                     <TableCell>{request.staffName ?? "A former Staff member"}</TableCell>
