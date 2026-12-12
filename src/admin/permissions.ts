@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, asc, eq, ne, or } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { artistRoles, artists, type ArtistRole } from "../db/schema";
@@ -52,18 +53,23 @@ export const ROLE_NAMES: Record<"owner" | ArtistRole, string> = {
 };
 
 /** How this Staff member relates to one Artist, or null if they cannot see it (a contributor's role counts only while the Artist allows contributors). */
-export async function accessToArtist(db: Pick<Db, "select">, actor: Actor, artistId: string): Promise<ArtistAccess | null> {
+export function accessToArtist(db: Pick<Db, "select">, actor: Actor, artistId: string): Promise<ArtistAccess | null> {
+  return accessLookup(db, actor.id, actor.workspaceId, actor.isOwner, artistId);
+}
+
+// Looked up once per admin page render (#157): the layout, the page and each loader all check access.
+const accessLookup = cache(async (db: Pick<Db, "select">, staffId: string, workspaceId: string, isOwner: boolean, artistId: string): Promise<ArtistAccess | null> => {
   if (!isUuid(artistId)) return null;
   const [found] = await db
     .select({ role: artistRoles.role, enabled: artists.contributorsEnabled, approval: artists.contributorApproval })
     .from(artists)
-    .leftJoin(artistRoles, and(eq(artistRoles.artistId, artists.id), eq(artistRoles.staffId, actor.id)))
-    .where(and(eq(artists.id, artistId), eq(artists.workspaceId, actor.workspaceId)));
+    .leftJoin(artistRoles, and(eq(artistRoles.artistId, artists.id), eq(artistRoles.staffId, staffId)))
+    .where(and(eq(artists.id, artistId), eq(artists.workspaceId, workspaceId)));
   if (!found) return null;
-  if (actor.isOwner) return { role: "owner", approval: found.approval };
+  if (isOwner) return { role: "owner", approval: found.approval };
   if (!found.role || (found.role === "contributor" && !found.enabled)) return null;
   return { role: found.role, approval: found.approval };
-}
+});
 
 /** Whether someone with this access to an Artist may do `action` to it. */
 export function roleAllows(access: ArtistAccess | null | undefined, action: ArtistAction) {

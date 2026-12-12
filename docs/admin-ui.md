@@ -75,7 +75,7 @@ Admin forms report every problem at once, in the GOV.UK pattern.
 
 - Content item forms (News, Gigs, Releases, Photo and Video galleries, Songs) end with `ContentSaveBar` (`src/admin/components/content-save-bar.tsx`), built on the client `SaveBar` (`save-bar.tsx`). It sticks to the bottom of the screen and holds Save draft, publish or submit, and how the changes stand. Its height is kept as the page's `scroll-padding-bottom`, so a focused field is never hidden behind it (WCAG 2.4.11).
 - **Autosave** sends the form to its `save` route about 2 seconds after changes stop, with the `x-bc-autosave: 1` header (`src/admin/autosave.ts`). The route (`contentDraftSave`) then answers `{ saved: true }`, or the first problem as JSON, instead of redirecting. It only ever saves the Draft, so what is live never changes.
-- The form is compared every half second rather than listened to, because each widget (the editor, media picker, tags) changes it its own way. Changes before Staff first touch the form are widgets starting up, not edits.
+- The form's values are compared rather than listened to, because each widget (the editor, media picker, tags) changes it its own way. Reading every value is costly on long forms, so it happens only after an input or change event or a change to the form's elements (not the bar's), and at least every 5 seconds for a widget that sets a value silently (#157). Changes before Staff first touch the form are widgets starting up, not edits; until then the form is read every half second.
 - Autosave skips:
   - while a field breaks a rule (the status says which);
   - while a file is chosen;

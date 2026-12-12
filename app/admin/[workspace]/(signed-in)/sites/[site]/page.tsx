@@ -45,8 +45,10 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
   const db = getDb();
   const site = await siteForDesign(db, staff, siteId).catch(notFoundOnRefusal);
   const filter = readListFilter(LIST_FILTERS.pages, query);
-  const pages = await listSitePages(db, staff, siteId, { only: "pages", filter, page: await pageRequestFor(db, staff.id, "pages", query) });
-  const { items: all } = await listSitePages(db, staff, siteId, { only: "frame-and-layouts" });
+  const [pages, { items: all }] = await Promise.all([
+    pageRequestFor(db, staff.id, "pages", query).then((page) => listSitePages(db, staff, siteId, { only: "pages", filter, page })),
+    listSitePages(db, staff, siteId, { only: "frame-and-layouts" }),
+  ]);
   const frame = all.find((page) => page.isFrame);
   const attention = await pagesNeedingAttention(db, staff, siteId, [...pages.items, ...all].map((page) => page.id));
   const attentionBadge = (id: string) => (attention.has(id) ? <NeedsAttentionBadge /> : null);
