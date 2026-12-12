@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AUTOSAVE_HEADER } from "../autosave";
 import { problemWith, type Checked } from "./form-checks";
 
 type Props = {
@@ -8,14 +9,16 @@ type Props = {
   children: ReactNode;
   /** Where to save the form to its Draft by script (a Content item's `save` route), about 2 seconds after typing stops. Leave out for forms whose saves go live. */
   autosave?: string;
+  /** Shown in the bar when there is no autosave and Staff should know why. */
+  note?: string;
 };
 
 /** How long typing must pause before the form is saved to its Draft. */
 const AUTOSAVE_AFTER_MS = 2000;
 /** How often the form is looked at for changes: every widget (editor, media picker, tags) changes it its own way, so it is compared, not listened to. */
 const LOOK_EVERY_MS = 500;
-/** The header the save routes answer in JSON for (AUTOSAVE_HEADER in src/admin/content-routes.ts). */
-const AUTOSAVE_HEADER = "x-bc-autosave";
+/** After sending the form, how long before the bar takes it that the page stayed (the send was stopped). */
+const SEND_GIVES_UP_MS = 10_000;
 
 /** The form's values, to tell whether anything changed. A chosen file counts by name and size. */
 function valuesOf(form: HTMLFormElement): string {
@@ -35,79 +38,109 @@ function firstProblem(form: HTMLFormElement): string | null {
   return null;
 }
 
-const timeNow = () => new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+const timeNow = () => new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 /**
  * The bar at the bottom of a form, always in view: its buttons and how its changes stand. With
  * `autosave`, changes go to the Draft by themselves, never live. Leaving the page (a link, closing the
- * tab, another form on the page) with changes not saved asks first.
+ * tab, another form on the page) with changes not saved asks first. Screen readers hear results only
+ * ("Saved to Draft at …", or why not), politely.
  */
-export function SaveBar({ children, autosave }: Props) {
+export function SaveBar({ children, autosave, note }: Props) {
   const bar = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  // Keep the field in focus above the bar, however many rows it wraps to (WCAG 2.4.11).
+  useEffect(() => {
+    const element = bar.current;
+    if (!element) return;
+    const root = document.documentElement;
+    const resized = new ResizeObserver(() => {
+      root.style.scrollPaddingBottom = `${element.offsetHeight + 16}px`;
+    });
+    resized.observe(element);
+    return () => {
+      resized.disconnect();
+      root.style.scrollPaddingBottom = "";
+    };
+  }, []);
 
   useEffect(() => {
     const form = bar.current?.closest("form");
     if (!form) return;
+    /** The values the Draft holds; what the form last showed; when it last changed. */
     let saved = valuesOf(form);
-    let seen = saved;
+    let shown = saved;
     let changedAt = 0;
-    let saving = false;
-    let leaving = false;
-    let refused: string | null = null;
+    /** Values autosave was refused for (or skipped), so it doesn't try them again until something changes. */
+    let refusedFor: string | null = null;
+    let saving: Promise<void> | null = null;
+    let sentAt = 0;
+    // Until Staff touch the form, changes are widgets setting their starting values, not edits.
     let touched = false;
-    const unsaved = () => !leaving && valuesOf(form) !== saved;
-
-    // Widgets set their starting values as the page's script starts: those are not changes.
-    const settle = setTimeout(() => {
-      if (!touched) saved = seen = valuesOf(form);
-    }, 1000);
     const touch = () => {
       touched = true;
     };
+    const sending = () => Date.now() - sentAt < SEND_GIVES_UP_MS;
+    const unsaved = () => !sending() && valuesOf(form) !== saved;
 
-    async function save(values: string) {
-      saving = true;
-      setStatus("Saving to Draft…");
-      try {
-        const response = await fetch(autosave!, { method: "POST", body: new FormData(form!), headers: { [AUTOSAVE_HEADER]: "1" }, credentials: "same-origin" });
-        const answer = (response.headers.get("content-type") ?? "").includes("json") ? ((await response.json()) as { saved?: boolean; message?: string }) : null;
-        if (response.ok && answer?.saved) {
-          saved = values;
-          setStatus(`Saved to Draft at ${timeNow()}`);
-        } else {
-          refused = values;
-          setStatus(answer?.message ? `Not saved to Draft: ${answer.message}` : "Not saved to Draft. You may have been signed out: use Save draft.");
+    function autosaveTo(url: string, values: string) {
+      setBusy(true);
+      saving = (async () => {
+        try {
+          const response = await fetch(url, { method: "POST", body: new FormData(form!), headers: { [AUTOSAVE_HEADER]: "1" }, credentials: "same-origin" });
+          const answer = (response.headers.get("content-type") ?? "").includes("json") ? ((await response.json()) as { saved?: boolean; message?: string }) : null;
+          if (response.ok && answer?.saved) {
+            saved = values;
+            setStatus(`Saved to Draft at ${timeNow()}`);
+            return;
+          }
+          refusedFor = values;
+          if (answer?.message) setStatus(`Not saved to Draft: ${answer.message}`);
+          else if (response.redirected && new URL(response.url).pathname.endsWith("/sign-in")) setStatus("Not saved to Draft: you have been signed out. Copy anything you need, then sign in again.");
+          else setStatus("Not saved to Draft: something went wrong. Use Save draft.");
+        } catch {
+          refusedFor = values;
+          setStatus("Not saved to Draft: no connection. It will try again when you make a change, or use Save draft.");
+        } finally {
+          saving = null;
+          setBusy(false);
         }
-      } catch {
-        refused = values;
-        setStatus("Not saved to Draft: no connection. It will try again when you make a change, or use Save draft.");
-      } finally {
-        saving = false;
-      }
+      })();
     }
 
     const look = setInterval(() => {
       const values = valuesOf(form);
-      if (values !== seen) {
-        seen = values;
+      if (!touched) {
+        saved = shown = values;
+        return;
+      }
+      if (values !== shown) {
+        shown = values;
         changedAt = Date.now();
         return;
       }
-      if (!autosave || saving || leaving || values === saved || values === refused) return;
-      if (Date.now() - changedAt < AUTOSAVE_AFTER_MS || hasChosenFile(form)) return;
+      if (!autosave || saving || sending() || values === saved || values === refusedFor) return;
+      if (Date.now() - changedAt < AUTOSAVE_AFTER_MS) return;
+      refusedFor = values;
+      if (hasChosenFile(form)) return setStatus("Not saved to Draft yet: a file is chosen. Use Save draft to send it.");
       const problem = firstProblem(form);
-      if (problem) {
-        refused = values;
-        setStatus(`Not saved to Draft yet: ${problem}`);
-        return;
-      }
-      void save(values);
+      if (problem) return setStatus(`Not saved to Draft yet: ${problem}`);
+      autosaveTo(autosave, values);
     }, LOOK_EVERY_MS);
 
-    // Sending this form is saving: no question. Sending another form on the page leaves it.
+    // Sending this form is saving: no question. If an autosave is on its way, the form waits for it,
+    // so the older autosave can't land after (and over) what is sent. Checks (FormChecks) run first.
     const sent = (event: SubmitEvent) => {
-      if (event.target === form && !event.defaultPrevented) leaving = true;
+      if (event.target !== form || event.defaultPrevented) return;
+      if (saving) {
+        event.preventDefault();
+        const submitter = event.submitter;
+        void saving.then(() => form.requestSubmit(submitter instanceof HTMLButtonElement ? submitter : undefined));
+        return;
+      }
+      sentAt = Date.now();
     };
     const beforeUnload = (event: BeforeUnloadEvent) => {
       if (!unsaved()) return;
@@ -124,17 +157,15 @@ export function SaveBar({ children, autosave }: Props) {
         event.stopPropagation();
       }
     };
-    form.addEventListener("input", touch);
-    form.addEventListener("keydown", touch);
-    // Submit runs after FormChecks has had its say (it may stop the send).
+    const touchEvents = ["input", "change", "keydown", "pointerdown"] as const;
+    for (const name of touchEvents) form.addEventListener(name, touch);
+    // On the document, after React's own submit handling (FormChecks may stop the send).
     document.addEventListener("submit", sent);
     window.addEventListener("beforeunload", beforeUnload);
     document.addEventListener("click", click, true);
     return () => {
-      clearTimeout(settle);
       clearInterval(look);
-      form.removeEventListener("input", touch);
-      form.removeEventListener("keydown", touch);
+      for (const name of touchEvents) form.removeEventListener(name, touch);
       document.removeEventListener("submit", sent);
       window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("click", click, true);
@@ -145,8 +176,13 @@ export function SaveBar({ children, autosave }: Props) {
     <div ref={bar} className="save-bar sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
       <div className="flex flex-wrap gap-3">{children}</div>
       <p role="status" className="text-sm text-muted-foreground">
-        {status}
+        {status || note}
       </p>
+      {busy ? (
+        <p aria-hidden="true" className="text-sm text-muted-foreground">
+          Saving to Draft…
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { adminOrigin, inBrowser } from "./browser";
+import { AUTOSAVE_HEADER } from "@/admin/autosave";
 import { send } from "./http";
 import { adminHost, signInAs } from "./outbox";
 
@@ -29,7 +30,7 @@ async function liveSong() {
   return { song, title };
 }
 
-const autosave = { "x-bc-autosave": "1" };
+const autosave = { [AUTOSAVE_HEADER]: "1" };
 
 describe("autosave", () => {
   it("saves to the Draft in JSON, never to what's live", async () => {

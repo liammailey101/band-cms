@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ApprovalNotice, itemNotice, ContentSaveBar } from "@/admin/components/approval-controls";
+import { ApprovalNotice, itemNotice } from "@/admin/components/approval-controls";
+import { ContentSaveBar } from "@/admin/components/content-save-bar";
 import { roleAllows } from "@/admin/permissions";
 import { approvalOf } from "@/content/approvals";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
@@ -110,7 +111,7 @@ export default async function VideoGalleryScreen({ params, searchParams }: Props
             />
           </fieldset>
 
-          <ContentSaveBar base={base} access={artist.access} />
+          <ContentSaveBar base={base} access={artist.access} approval={approval} />
         </form>
       </FormChecks>
 

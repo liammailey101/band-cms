@@ -198,7 +198,3 @@
   }
 }
 
-/* The save bar stays at the bottom of the screen: keep the field in focus above it (WCAG 2.4.11). */
-html:has(.save-bar) {
-  scroll-padding-bottom: 6rem;
-}

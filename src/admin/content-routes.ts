@@ -1,4 +1,5 @@
 import type { ContentSection } from "./content-types";
+import { AUTOSAVE_HEADER } from "./autosave";
 import { field, handleStaffForm, handleStaffJson, type SignedIn } from "./request-context";
 
 type Params = { workspace: string; artist: string; item: string };
@@ -19,14 +20,11 @@ export function contentItemAction(
     const { workspace, artist, item } = await params;
     const itemPath = `/artists/${encodeURIComponent(artist)}/${section}/${encodeURIComponent(item)}`;
     return handleStaffForm(request, workspace, itemPath, async (signedIn, form) => {
-      const next = await action({ signedIn, artistId: artist, itemId: item, form, field: (name) => field(form, name) });
+      const next = await action(actionInput(signedIn, artist, item, form));
       return next ?? `${itemPath}?${done}=1`;
     });
   };
 }
-
-/** The header the save bar's autosave sends (src/admin/components/save-bar.tsx): answer in JSON, not with a redirect. */
-export const AUTOSAVE_HEADER = "x-bc-autosave";
 
 type ItemAction = Parameters<typeof contentItemAction>[2];
 
@@ -40,8 +38,12 @@ export function contentDraftSave(section: ContentSection, action: ItemAction) {
     if (request.headers.get(AUTOSAVE_HEADER) !== "1") return byForm(request, context);
     const { workspace, artist, item } = await context.params;
     return handleStaffJson(request, workspace, async (signedIn, form) => {
-      await action({ signedIn, artistId: artist, itemId: item, form, field: (name) => field(form, name) });
+      await action(actionInput(signedIn, artist, item, form));
       return { saved: true };
     });
   };
+}
+
+function actionInput(signedIn: SignedIn, artistId: string, itemId: string, form: FormData) {
+  return { signedIn, artistId, itemId, form, field: (name: string) => field(form, name) };
 }

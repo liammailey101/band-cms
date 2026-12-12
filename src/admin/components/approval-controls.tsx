@@ -3,7 +3,6 @@ import type { ItemApproval } from "../../content/approvals";
 import { roleAllows, type ArtistAccess } from "../permissions";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
-import { SaveBar } from "./save-bar";
 
 /** The status messages every Content item screen shows after an action, by its `?<key>=1`. */
 export const ITEM_NOTICES = {
@@ -34,18 +33,6 @@ export function PublishButton({ base, access }: { base: string; access: ArtistAc
     <Button type="submit" formAction={`${base}/submit`}>
       Save and submit for approval
     </Button>
-  );
-}
-
-/** A Content item form's save bar: Save draft and publish (or submit), with its changes saved to the Draft as typing stops. */
-export function ContentSaveBar({ base, access }: { base: string; access: ArtistAccess }) {
-  return (
-    <SaveBar autosave={`${base}/save`}>
-      <Button type="submit" variant="secondary">
-        Save draft
-      </Button>
-      <PublishButton base={base} access={access} />
-    </SaveBar>
   );
 }
 
