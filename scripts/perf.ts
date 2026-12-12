@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -19,7 +20,9 @@ import { buildUndertonesSite } from "../src/undertones/build-site";
  * loads. Run `npm run build` first.
  *
  *   npm run perf -- [--site undertones] [--runs 10] [--out docs/performance.md] [--label "after #149"]   (--out adds the table to the file)
- *   npm run perf -- --seed        (first, on an empty throwaway database: adds Undertones-sized Content)
+ *   npm run perf -- --seed        (first, on an empty throwaway database whose name ends in _perf: adds Undertones-sized Content)
+ *
+ * It signs in as the Workspace's owner through the email outbox (a temporary folder, removed after).
  */
 
 const { values: args } = parseArgs({
@@ -36,10 +39,13 @@ const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set");
 const platform = process.env.PLATFORM_DOMAIN ?? "bandcms.localhost";
 const runs = Math.max(1, Number(args.runs));
+// Seeding adds thousands of rows: only ever into a database kept for it.
+if (args.seed && !/_perf$/.test(new URL(url).pathname)) throw new Error("--seed only fills a database whose name ends in _perf (such as bandcms_perf)");
 const db = createDb(url);
 
 type Answer = { status: number; body: string; headers: Record<string, string | string[] | undefined> };
 
+/** One request to the app under test. */
 function send(host: string, pathname: string, options: { cookie?: string; form?: Record<string, string> } = {}): Promise<Answer> {
   const body = options.form ? new URLSearchParams(options.form).toString() : undefined;
   return new Promise((resolve, reject) => {
@@ -84,25 +90,38 @@ async function main() {
   if (!owner) throw new Error("The Site's Workspace has no owner");
 
   if (args.seed) {
+    const [already] = await db.select({ id: newsPosts.id }).from(newsPosts).where(eq(newsPosts.artistId, site.artistId)).limit(1);
+    if (already) throw new Error("The Artist already has Content: seed an empty database");
     await seedPerfContent(db, args.site!);
     await buildUndertonesSite(db, { id: owner.id, workspaceId: site.workspaceId, isOwner: true }, site.id, { storage: mediaStorage() });
     console.log("Seeded Undertones-sized Content and built the Site.");
   }
 
+  await portIsFree(Number(args.port));
   const outbox = await mkdtemp(path.join(tmpdir(), "bandcms-perf-"));
-  const lines: string[] = [];
+  let queryLines = 0;
+  // Every query is "slow" here, so each is logged once (as a warning: LOG_LEVEL must let warnings through).
   const server = spawn(path.join("node_modules", ".bin", "next"), ["start", "-p", args.port!], {
-    env: { ...process.env, SLOW_QUERY_MS: "0", EMAIL_OUTBOX_DIR: outbox, NODE_ENV: "production" },
+    env: { ...process.env, SLOW_QUERY_MS: "0", LOG_LEVEL: "warn", EMAIL_OUTBOX_DIR: outbox, NODE_ENV: "production" },
     stdio: ["ignore", "pipe", "pipe"],
   });
-  // Logs go to stdout, warnings (every query, here) to stderr.
-  for (const stream of [server.stdout, server.stderr]) stream.on("data", (chunk: Buffer) => lines.push(...chunk.toString("utf8").split("\n")));
+  let exited = false;
+  server.on("exit", () => (exited = true));
+  // Logs go to stdout, warnings (every query, here) to stderr; a line may come in two chunks.
+  for (const stream of [server.stdout, server.stderr]) {
+    let rest = "";
+    stream.on("data", (chunk: Buffer) => {
+      const lines = (rest + chunk.toString("utf8")).split("\n");
+      rest = lines.pop() ?? "";
+      queryLines += lines.filter((line) => line.includes('"db.query.slow"')).length;
+    });
+  }
   try {
-    await waitForServer();
+    await waitForServer(() => exited);
     const cookie = await signIn(site.workspace, owner.email, outbox);
     const results = [];
     for (const target of await targets(site)) {
-      results.push(await measure(target, cookie, () => lines.filter((line) => line.includes('"db.query.slow"')).length));
+      results.push(await measure(target, cookie, () => queryLines));
     }
     const table = report(results);
     console.log(table);
@@ -110,12 +129,22 @@ async function main() {
     if (args.out) await writeFile(args.out, `${(await readFile(args.out, "utf8").catch(() => "")).trimEnd()}\n\n${table}`.trimStart());
   } finally {
     server.kill();
-    await db.$client.end();
+    await rm(outbox, { recursive: true, force: true });
   }
 }
 
-async function waitForServer() {
+/** Stops if something else already answers on the port, which would be measured instead. */
+function portIsFree(port: number) {
+  return new Promise<void>((resolve, reject) => {
+    const probe = createServer();
+    probe.once("error", () => reject(new Error(`Port ${port} is in use: pass --port`)));
+    probe.listen(port, () => probe.close(() => resolve()));
+  });
+}
+
+async function waitForServer(exited: () => boolean) {
   for (let i = 0; i < 120; i += 1) {
+    if (exited()) throw new Error("The app stopped while starting: run `npm run build` first");
     const ok = await send(`admin.${platform}`, "/").then(() => true, () => false);
     if (ok) return;
     await new Promise((r) => setTimeout(r, 500));
@@ -159,8 +188,14 @@ async function targets(site: { id: string; artistId: string; workspace: string }
     ["Admin: News, Needs attention", `${artistAdmin}/news?status=attention`],
     ["Admin: Gigs list", `${artistAdmin}/gigs`],
     ["Admin: Songs list", `${artistAdmin}/songs`],
+    ["Admin: Releases list", `${artistAdmin}/releases`],
+    ["Admin: Photo galleries list", `${artistAdmin}/photo-galleries`],
+    ["Admin: Video galleries list", `${artistAdmin}/video-galleries`],
     ["Admin: Media library", `${artistAdmin}/media`],
     ["Admin: Media, not used", `${artistAdmin}/media?used=no`],
+    ["Admin: Media, needs alt text", `${artistAdmin}/media?alt=missing`],
+    ["Admin: Media, untagged", `${artistAdmin}/media?tagged=none`],
+    ["Admin: Media, images", `${artistAdmin}/media?type=image`],
     ["Admin: Site Pages", `/${site.workspace}/sites/${site.id}`],
     ...(home ? ([["Admin: Page builder (home)", `/${site.workspace}/pages/${home.id}`]] as [string, string][]) : []),
   ];
@@ -171,7 +206,7 @@ const assetSizes = new Map<string, number>();
 
 /** The gzipped size of the scripts and stylesheets a page loads from the app (fonts from elsewhere are left out). */
 async function assetsOf(host: string, html: string) {
-  const urls = [...html.matchAll(/<script[^>]+src="([^"]+)"/g), ...html.matchAll(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/g)]
+  const urls = [...html.matchAll(/<script[^>]+src="([^"]+)"/g), ...[...html.matchAll(/<link\b[^>]*>/g)].filter((m) => /\brel="stylesheet"/.test(m[0])).map((m) => /\bhref="([^"]+)"/.exec(m[0]) ?? [m[0], ""])]
     .map((m) => m[1].replaceAll("&amp;", "&"))
     .filter((u) => u.startsWith("/"));
   let js = 0;
@@ -221,4 +256,8 @@ function report(rows: Awaited<ReturnType<typeof measure>>[]) {
   return `${head}${table}\n`;
 }
 
-await main();
+try {
+  await main();
+} finally {
+  await db.$client.end();
+}

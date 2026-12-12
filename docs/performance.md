@@ -2,9 +2,10 @@
 
 `npm run perf` (scripts/perf.ts, #148) times a fixed list of Site pages and admin screens against the built app (`npm run build` first) and the database in `DATABASE_URL`. For each it reports the median response time, the SQL queries per request, the HTML size, and the gzipped JS and CSS from the app.
 
-- On a throwaway database (migrated and seeded with `npm run db:seed`), run `npm run perf -- --seed` once. This adds Undertones-sized Content (`src/perf/seed-perf.ts`: 600 photos, 300 News posts, 1,000 Gigs, 40 Releases, 110 Songs, 30 photo galleries, 10 video galleries) and builds the Undertones Site.
+- On a throwaway database whose name ends in `_perf` (such as `bandcms_perf`, migrated and seeded with `npm run db:seed`), run `npm run perf -- --seed` once. This adds Undertones-sized Content (`src/perf/seed-perf.ts`: 600 photos, 300 News posts, 1,000 Gigs, 40 Releases, 110 Songs, 30 photo galleries, 10 video galleries) and builds the Undertones Site.
 - With the migrated Undertones database on the laptop, run it without `--seed` for real numbers.
-- `--out docs/performance.md --label "…"` adds the table to this file. Each performance change updates it in its PR, so the numbers show what it did.
+- `--out docs/performance.md --label "…"` adds the table to this file. Each performance change adds its table in its PR, so the file keeps the history and the last table is the latest.
+- Queries are counted from `db.query.slow`, which every query logs while the benchmark sets `SLOW_QUERY_MS=0`. Up to #149, Site CSS was in the page, so its CSS column shows 0.
 
 Numbers from a laptop or a cloud container are only comparable with others from the same machine.
 
