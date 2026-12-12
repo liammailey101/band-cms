@@ -61,6 +61,19 @@ const templateSites = { "photo-hero": templateSubdomain("photo-hero"), "release-
 async function violations(page: Page, url: string) {
   const res = await page.goto(url);
   expect(res?.status(), url).toBeLessThan(400);
+  // Wait for hydration, which may focus a field or error summary and scroll to it. The focused element
+  // must not be hidden under the sticky top bar (WCAG 2.4.11).
+  await page.waitForLoadState("networkidle");
+  const obscured = await page.evaluate(() => {
+    const focused = document.activeElement;
+    const bar = document.querySelector("header.sticky");
+    if (!focused || focused === document.body || !bar) return false;
+    return focused.getBoundingClientRect().top < bar.getBoundingClientRect().bottom;
+  });
+  expect(obscured, `${url}: focused element under the top bar`).toBe(false);
+  // Then check the page from the top: anything scrolled under the sticky bar counts as too small to tap
+  // for axe, though scrolling back reveals it.
+  await page.evaluate(() => window.scrollTo(0, 0));
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   return results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`);
 }
@@ -560,9 +573,6 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["custom CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`, () => "theme-customCss"],
     ["an upload", () => `/midnight-mango/artists/${undertonesId}/media?error=media-unsupported&field=file`, () => "media-file"],
     ["alt text", () => `/midnight-mango${mediaItemPath}?error=alt-text-in-use&field=altText`, () => "media-altText"],
-    ["a News post field", () => `/midnight-mango${newsPostPath}?error=slug-taken&field=slug`, () => "news-slug"],
-    ["a go-live time", () => `/midnight-mango${newsPostPath}?error=go-live-invalid&field=goLiveAt`, () => "news-goLiveAt"],
-    ["a Gig field", () => `/midnight-mango${gigPath}?error=gig-venue-missing&field=venue`, () => "gig-venue"],
     ["a Release field", () => `/midnight-mango${releasePath}?error=release-link-invalid&field=smartLink`, () => "release-smartLink"],
     ["a Photo gallery field", () => `/midnight-mango${galleryPath}?error=gallery-date-invalid&field=date`, () => "gallery-date"],
     ["a Video gallery description", () => `/midnight-mango${videoGalleryPath}?error=description-too-long&field=description`, () => "video-gallery-description"],
@@ -589,6 +599,29 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     // React applies autoFocus while hydrating, after the load event goto waits for.
     await page.waitForFunction((id) => document.activeElement?.id === id, fieldId, { timeout: 5000 }).catch(() => {});
     expect(await page.evaluate(() => document.activeElement?.id)).toBe(fieldId);
+    await page.close();
+  });
+
+  it.each([
+    ["a News post", () => `/midnight-mango${newsPostPath}?error=slug-taken&field=slug&problems=slug:slug-taken,goLiveAt:go-live-invalid`, ["news-slug", "news-goLiveAt"]],
+    ["a Gig", () => `/midnight-mango${gigPath}?error=gig-venue-missing&field=venue&problems=venue:gig-venue-missing,ticketUrl:link-invalid`, ["gig-venue", "gig-ticketUrl"]],
+    ["a new Gig", () => `/midnight-mango/artists/${undertonesId}/gigs/new?error=gig-date-invalid&field=date&problems=date:gig-date-invalid,venue:gig-venue-missing`, ["gig-date", "gig-venue"]],
+  ] as const)("summarises a refused %s, marks each field, puts focus on the summary and passes axe", async (_, path, fieldIds) => {
+    const page = await signedIn.newPage();
+    expect(await violations(page, admin(path()))).toEqual([]);
+    for (const fieldId of fieldIds) {
+      const field = await page.evaluate((id) => {
+        const el = document.getElementById(id);
+        return el && { invalid: el.getAttribute("aria-invalid"), describedBy: el.getAttribute("aria-describedby") ?? "" };
+      }, fieldId);
+      expect(field, fieldId).toMatchObject({ invalid: "true" });
+      expect(field!.describedBy.split(" ")).toContain(`${fieldId}-error`);
+      expect(await page.locator(`[data-error-summary] a[href="#${fieldId}"]`).count(), fieldId).toBe(1);
+    }
+    // The summary takes focus once React has hydrated, after the load event goto waits for.
+    await page.waitForFunction(() => document.activeElement?.hasAttribute("data-error-summary"), null, { timeout: 5000 }).catch(() => {});
+    expect(await page.evaluate(() => document.activeElement?.hasAttribute("data-error-summary"))).toBe(true);
+    expect(await page.title()).toMatch(/^Error: /);
     await page.close();
   });
 

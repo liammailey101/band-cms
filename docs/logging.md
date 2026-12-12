@@ -50,7 +50,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `theme.custom_css_skipped` | warn (error if the check itself threw) | `reason` (as `theme.custom_css_refused`, or `check-failed`), `line`, Site tags | Saved custom CSS failed its check when the Site was served, so the Site was served without it. Logged once per distinct CSS per server. |
 | `site.unknown_host` | info | `host`, `path`, `durationMs` | No Site answers at the host |
 | `admin.form.handled` | info | `method`, `path`, `status`, `durationMs` | A Staff form was handled (any outcome; `status` 500 when it threw) |
-| `admin.form.refused` | info | `code`, `field` (the form field at fault, when known) | A form was refused with a `WorkspaceError` code (see `src/admin/workspace-error.ts`) |
+| `admin.form.refused` | info | `code`, `field` (the first problem, and its field when known), `problemCount` | A form was refused with a `WorkspaceError` code (see `src/admin/workspace-error.ts`); a form checked as a whole reports every problem at once |
 | `admin.sign_in.send`, `admin.sign_in.confirm`, `admin.sign_out` | info | `method`, `path`, `status`, `durationMs` | Sign-in and sign-out requests |
 | `admin.download` | info | `method`, `path`, `status`, `durationMs` | A Staff download, such as a Fan list, one Fan's data or a full Artist export (logged when the download starts; a streamed export logs `artist.exported` when it finishes) |
 | `admin.theme_chosen` | info | `method`, `path`, `status`, `durationMs` | A browser chose the admin's Light, Dark or System theme |

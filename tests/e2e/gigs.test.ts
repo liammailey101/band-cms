@@ -105,4 +105,13 @@ describe("gigs", () => {
     const refused = await post(`${artistPath}/gigs/create`, gig({ venue: "" }));
     expect(refused.headers.location).toBe(`${artistPath}/gigs/new?error=gig-venue-missing&field=venue`);
   });
+
+  it("refuses a Gig with several problems, listing every one in a summary", async () => {
+    const refused = await post(`${artistPath}/gigs/create`, gig({ date: "2027-02-30", venue: "", ticketUrl: "http://tickets.example" }));
+    const location = refused.headers.location as string;
+    expect(location).toBe(`${artistPath}/gigs/new?error=gig-date-invalid&field=date&problems=date%3Agig-date-invalid%2Cvenue%3Agig-venue-missing%2CticketUrl%3Alink-invalid`);
+    const shown = (await send(adminHost, location, { cookie })).body;
+    expect(shown).toContain("There is a problem");
+    for (const id of ["gig-date", "gig-venue", "gig-ticketUrl"]) expect(shown).toContain(`href="#${id}"`);
+  });
 });

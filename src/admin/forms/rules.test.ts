@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { CHECKS, counterOf, farFutureWarning, longBodyWarning, nearLimit } from "./rules";
+
+const ok = (value: unknown) => ({ ok: true, value });
+const problem = (code: string) => ({ ok: false, code });
+
+describe("always-true rules", () => {
+  it("trims titles and names and keeps them to 120 characters", () => {
+    expect(CHECKS.title("  Teenage Kicks  ")).toEqual(ok("Teenage Kicks"));
+    expect(CHECKS.title("x".repeat(120))).toEqual(ok("x".repeat(120)));
+    expect(CHECKS.title("x".repeat(121))).toEqual(problem("title-too-long"));
+    expect(CHECKS.title("   ")).toEqual(problem("title-missing"));
+  });
+
+  it("keeps summaries and search descriptions to 160, search titles to 60", () => {
+    expect(CHECKS.summary("x".repeat(160))).toEqual(ok("x".repeat(160)));
+    expect(CHECKS.summary("x".repeat(161))).toEqual(problem("summary-too-long"));
+    expect(CHECKS.summary("")).toEqual(ok(""));
+    expect(CHECKS.seoDescription("x".repeat(161))).toEqual(problem("seo-description-too-long"));
+    expect(CHECKS.seoTitle("x".repeat(61))).toEqual(problem("seo-title-too-long"));
+  });
+
+  it("takes full https links, adding https:// when it was left off", () => {
+    expect(CHECKS.link("https://tickets.example/ulster")).toEqual(ok("https://tickets.example/ulster"));
+    expect(CHECKS.link("tickets.example/ulster")).toEqual(ok("https://tickets.example/ulster"));
+    expect(CHECKS.link("tickets.example:8443/ulster")).toEqual(ok("https://tickets.example:8443/ulster"));
+    expect(CHECKS.link("")).toEqual(ok(null));
+    for (const bad of ["http://tickets.example", "javascript:alert(1)", "mailto:a@b.test", "not a link", "https://"]) expect(CHECKS.link(bad)).toEqual(problem("link-invalid"));
+  });
+
+  it("takes an email, or a mailto link, where an email fits", () => {
+    expect(CHECKS.linkOrEmail("mailto:news@theundertones.com")).toEqual(ok("mailto:news@theundertones.com"));
+    expect(CHECKS.linkOrEmail("news@theundertones.com")).toEqual(ok("mailto:news@theundertones.com"));
+    expect(CHECKS.linkOrEmail("theundertones.com")).toEqual(ok("https://theundertones.com"));
+    expect(CHECKS.email(" Fan@Example.com ")).toEqual(ok("Fan@Example.com"));
+    expect(CHECKS.email("fan@example")).toEqual(problem("email-invalid"));
+  });
+
+  it("takes only real dates", () => {
+    expect(CHECKS.date("1979-12-10")).toEqual(ok("1979-12-10"));
+    expect(CHECKS.date("2027-02-30")).toEqual(problem("date-invalid"));
+    expect(CHECKS.date("")).toEqual(ok(null));
+  });
+
+  it("takes URL names of a-z, 0-9 and hyphens", () => {
+    expect(CHECKS.slug(" Teenage-Kicks ")).toEqual(ok("teenage-kicks"));
+    expect(CHECKS.slug("")).toEqual(ok(""));
+    for (const bad of ["Teenage Kicks", "teenage_kicks", "-kicks", "x".repeat(81)]) expect(CHECKS.slug(bad)).toEqual(problem("slug-invalid"));
+  });
+});
+
+describe("warnings that do not stop a save", () => {
+  it("asks about a date more than two years ahead", () => {
+    const now = new Date("2026-12-12T10:00:00Z");
+    expect(farFutureWarning("2028-12-11", now)).toBeNull();
+    expect(farFutureWarning("2028-12-13", now)).toBe("This date is more than 2 years away. Are you sure?");
+    expect(farFutureWarning("not a date", now)).toBeNull();
+  });
+
+  it("warns about body text past 10,000 words", () => {
+    expect(longBodyWarning("word ".repeat(10_000))).toBeNull();
+    expect(longBodyWarning("word ".repeat(10_001))).toBe("This is over 10,000 words. Long pages are hard to read: consider splitting it.");
+  });
+
+  it("turns a counter amber near the limit: summaries past 150 of 160", () => {
+    expect(nearLimit("summary", 150)).toBe(false);
+    expect(nearLimit("summary", 151)).toBe(true);
+    expect(nearLimit("title", 110)).toBe(true);
+    expect(nearLimit("title", 100)).toBe(false);
+  });
+});
+
+describe("counters", () => {
+  it("count down to the limit, then up past it", () => {
+    expect(counterOf("summary", 10)).toEqual({ text: "You have 150 characters remaining", state: "ok" });
+    expect(counterOf("summary", 159)).toEqual({ text: "You have 1 character remaining", state: "near" });
+    expect(counterOf("summary", 162)).toEqual({ text: "You have 2 characters too many", state: "over" });
+  });
+});

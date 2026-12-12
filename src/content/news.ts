@@ -1,4 +1,6 @@
 import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { checkFields, need } from "@/admin/forms/problems";
+import { CHECKS } from "@/admin/forms/rules";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { rememberOldSlug } from "./old-slugs";
 import { normaliseTag } from "./tags";
@@ -13,7 +15,7 @@ import { richTextFromInput } from "./rich-text-input";
 import { WorkspaceError } from "../admin/workspace-error";
 import { loadArtistMedia, needsAltText } from "../media/media";
 import { log } from "../observability/log";
-import { firstFreeSlug, lockArtistForSlugs, slugFromInput, slugify, slugsInUse } from "./slugs";
+import { firstFreeSlug, lockArtistForSlugs, slugify, slugsInUse } from "./slugs";
 
 /**
  * News posts (CONTEXT.md: Content), written by Editors and owners for an
@@ -262,20 +264,23 @@ export function tagsFromText(text: string): string[] {
 
 /** The form's values, checked: as saving a Draft does, and as an import checks each row. */
 export async function newsFieldsFromInput(db: Pick<Db, "select">, artistId: string, input: NewsDraftInput): Promise<NewsPostDraft> {
-  const title = requireTitle(input.title);
-  const slug = slugFromInput(input.slug, title);
-  const summary = input.summary.trim();
-  if (summary.length > 300) throw new WorkspaceError("summary-too-long", "summary");
-  const body = richTextFromInput(input.body, "body");
   const coverImage = input.coverImage.trim() || null;
-  if (coverImage) {
-    // Only the Artist's own images: anything else would never show on its Sites.
-    const found = isUuid(coverImage) ? (await loadArtistMedia(db, artistId, [coverImage])).get(coverImage) : undefined;
-    if (!found || found.kind !== "image") throw new WorkspaceError("media-not-found", "coverImage");
-  }
-  const author = input.author.trim();
-  if (author.length > 200) throw new WorkspaceError("author-too-long", "author");
-  return { slug, title, summary, body, coverImage, tags: tagsFromText(input.tags), author };
+  // Only the Artist's own images: anything else would never show on its Sites.
+  const cover = coverImage && isUuid(coverImage) ? (await loadArtistMedia(db, artistId, [coverImage])).get(coverImage) : undefined;
+  // Every field is checked, so a refused form lists all its problems at once.
+  const fields = checkFields({
+    title: () => requireTitle(input.title),
+    slug: () => need(CHECKS.slug(input.slug), "slug"),
+    summary: () => need(CHECKS.summary(input.summary), "summary"),
+    body: () => richTextFromInput(input.body, "body"),
+    coverImage: () => {
+      if (coverImage && cover?.kind !== "image") throw new WorkspaceError("media-not-found", "coverImage");
+      return coverImage;
+    },
+    tags: () => tagsFromText(input.tags),
+    author: () => need(CHECKS.optionalName(input.author), "author", { "name-too-long": "author-too-long" }),
+  });
+  return { ...fields, slug: fields.slug || slugFromTitle(fields.title) };
 }
 
 function liveDraft(row: NewsPostRow): NewsPostDraft {
@@ -331,10 +336,7 @@ async function withSlugConflictsRefused<T>(db: Db, work: (tx: Tx) => Promise<T>)
 }
 
 function requireTitle(raw: string) {
-  const title = raw.trim();
-  if (!title) throw new WorkspaceError("name-missing", "title");
-  if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
-  return title;
+  return need(CHECKS.title(raw), "title");
 }
 
 /** The Artist whose news this is, for those who may write it. */

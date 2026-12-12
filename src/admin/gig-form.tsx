@@ -1,26 +1,30 @@
+import type { ProblemMessages } from "@/admin/forms/problems";
 import type { SettingsField } from "@/components/definition";
 import { GIG_STATUS_LABELS } from "@/content/gig-names";
 import type { GigDraft } from "@/db/schema";
 import { gigStatus } from "@/db/schema";
 
+/** The Gig form's own wording for the shared rules' problems: used by the server's checks too (src/content/gigs.ts). */
+export const GIG_MESSAGES = { "date-invalid": "gig-date-invalid", "name-missing": "gig-venue-missing" } as const satisfies ProblemMessages;
+
 /** The Gig form, built from the same fields as Component settings, so it gets the same labels, hints and error handling. */
 export const GIG_FIELDS: SettingsField[] = [
-  { name: "date", label: "Date", kind: "date" },
+  { name: "date", label: "Date", kind: "date", check: "requiredDate", messages: GIG_MESSAGES, warn: "far-future" },
   { name: "time", label: "Time on stage (UK time)", kind: "time", hint: "Optional." },
-  { name: "venue", label: "Venue", kind: "text" },
-  { name: "city", label: "City", kind: "text" },
-  { name: "country", label: "Country", kind: "text" },
+  { name: "venue", label: "Venue", kind: "text", check: "name", messages: GIG_MESSAGES, count: "name" },
+  { name: "city", label: "City", kind: "text", check: "optionalName", count: "name" },
+  { name: "country", label: "Country", kind: "text", check: "optionalName", count: "name" },
   {
     name: "status",
     label: "Tickets",
     kind: "select",
     options: gigStatus.enumValues.map((value) => ({ value, label: GIG_STATUS_LABELS[value] })),
   },
-  { name: "ticketUrl", label: "Ticket link", kind: "url", hint: "An https address. A Tickets button shows while tickets are on sale." },
+  { name: "ticketUrl", label: "Ticket link", kind: "text", check: "link", hint: "A web address, such as https://tickets.example.com/gig. A Tickets button shows while tickets are on sale." },
   { name: "supportActs", label: "Support acts", kind: "textarea", hint: "One per line." },
   { name: "setList", label: "Set list", kind: "textarea", hint: "One song per line, in the order played." },
   { name: "galleryUrl", label: "Photo gallery link", kind: "text", hint: "Optional: a path on the Site, such as /photos/belfast-1979, or an https address." },
-  { name: "slug", label: "URL name", kind: "text", hint: "Lower-case letters, numbers and hyphens. Leave empty to make one from the date and venue." },
+  { name: "slug", label: "URL name", kind: "text", check: "slug", hint: "Lower-case letters, numbers and hyphens. Leave empty to make one from the date and venue." },
 ];
 
 /** A Gig's saved values as the form shows them. */

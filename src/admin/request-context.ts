@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { FormProblems, problemsQuery } from "./forms/problems";
 import { notFound, redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { cache } from "react";
@@ -120,12 +121,15 @@ export async function handleStaffForm(
       return seeOther(/^https?:\/\//.test(next) ? next : adminPath(workspaceSlug, next));
     } catch (error) {
       if (!(error instanceof WorkspaceError)) throw error;
-      log.info("admin.form.refused", { code: error.code, field: error.field });
-      const query = new URLSearchParams({
-        error: error.code,
-        ...(error.field ? { field: error.field } : {}),
-        ...(error.detail ? { detail: error.detail } : {}),
-      });
+      const problems = error instanceof FormProblems ? error.problems : null;
+      log.info("admin.form.refused", { code: error.code, field: error.field, problemCount: problems?.length ?? 1 });
+      const query = problems
+        ? problemsQuery(problems)
+        : new URLSearchParams({
+            error: error.code,
+            ...(error.field ? { field: error.field } : {}),
+            ...(error.detail ? { detail: error.detail } : {}),
+          });
       const [path, hash] = onError.split("#");
       const separator = path.includes("?") ? "&" : "?";
       return seeOther(adminPath(workspaceSlug, `${path}${separator}${query}${hash ? `#${hash}` : ""}`));
