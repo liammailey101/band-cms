@@ -121,18 +121,21 @@ export function SaveBar({ children, autosave, note }: Props) {
     // Reading every value is the costly part on long forms, so only when something may have changed.
     let mayHaveChanged = false;
     let comparedAt = Date.now();
-    const mayHave = () => {
+    const markMayHaveChanged = () => {
       mayHaveChanged = true;
     };
-    const changes = new MutationObserver(mayHave);
+    // Changes to the form's own elements, not to this bar (its status) inside it.
+    const changes = new MutationObserver((records) => {
+      if (records.some((record) => !bar.current?.contains(record.target))) markMayHaveChanged();
+    });
     changes.observe(form, { subtree: true, childList: true, attributes: true, characterData: true });
     const look = setInterval(() => {
-      if (!mayHaveChanged && Date.now() - comparedAt < COMPARE_AT_LEAST_EVERY_MS && touched) {
-        if (shown === saved || !autosave || saving || sending() || shown === refusedFor || Date.now() - changedAt < AUTOSAVE_AFTER_MS) return;
+      const compare = !touched || mayHaveChanged || Date.now() - comparedAt >= COMPARE_AT_LEAST_EVERY_MS;
+      if (compare) {
+        mayHaveChanged = false;
+        comparedAt = Date.now();
       }
-      mayHaveChanged = false;
-      comparedAt = Date.now();
-      const values = valuesOf(form);
+      const values = compare ? valuesOf(form) : shown;
       if (!touched) {
         saved = shown = values;
         return;
@@ -179,8 +182,9 @@ export function SaveBar({ children, autosave, note }: Props) {
       }
     };
     const touchEvents = ["input", "change", "keydown", "pointerdown"] as const;
+    const editEvents = ["input", "change"] as const;
     for (const name of touchEvents) form.addEventListener(name, touch);
-    for (const name of ["input", "change"] as const) form.addEventListener(name, mayHave);
+    for (const name of editEvents) form.addEventListener(name, markMayHaveChanged);
     // On the document, after React's own submit handling (FormChecks may stop the send).
     document.addEventListener("submit", sent);
     window.addEventListener("beforeunload", beforeUnload);
@@ -189,7 +193,7 @@ export function SaveBar({ children, autosave, note }: Props) {
       clearInterval(look);
       changes.disconnect();
       for (const name of touchEvents) form.removeEventListener(name, touch);
-      for (const name of ["input", "change"] as const) form.removeEventListener(name, mayHave);
+      for (const name of editEvents) form.removeEventListener(name, markMayHaveChanged);
       document.removeEventListener("submit", sent);
       window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("click", click, true);
