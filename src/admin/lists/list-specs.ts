@@ -121,6 +121,8 @@ export const LIST_FILTERS = {
           { value: "file", label: "Other files" },
         ],
       },
+      { name: "tag", label: "Tag" },
+      { name: "tagged", label: "Tagged", choices: [{ value: "none", label: "Untagged only" }] },
     ],
     sorts: CONTENT_SORTS,
   },

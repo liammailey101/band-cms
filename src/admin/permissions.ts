@@ -11,7 +11,8 @@ import { WorkspaceError } from "./workspace-error";
  * - "edit-live-content": change what goes live as soon as it is saved (profile, Line-up, press quotes, the hand-set order of galleries);
  * - "approve-content": approve or send back an Artist contributor's Drafts;
  * - "edit-design": Pages and Theme;
- * - "use-media": upload, pick and tidy the media library;
+ * - "use-media": upload, pick and tidy the media library, tagging media as they go;
+ * - "manage-tags": rename, merge and delete the Artist's media tags (not contributors);
  * - "view-fans": see the Artist's Fans (personal data: owners and Editors only);
  * - "delete-fans": permanently delete a Fan and their personal data on request (owners and Editors only);
  * - "manage-mailing-list": connect the Artist's Mailchimp or Kit account and pick its list (owners and Editors only);
@@ -20,7 +21,7 @@ import { WorkspaceError } from "./workspace-error";
  * - "manage-gig-sync": connect the Artist's Bandsintown, whose Gigs then go live by themselves (owners and Editors only).
  * Workspace owners may do everything to every Artist in their Workspace.
  */
-export type ArtistAction = "edit-content" | "publish-content" | "edit-live-content" | "approve-content" | "edit-design" | "use-media" | "view-fans" | "delete-fans" | "manage-presale-codes" | "manage-mailing-list" | "view-enquiries" | "manage-gig-sync";
+export type ArtistAction = "edit-content" | "publish-content" | "edit-live-content" | "approve-content" | "edit-design" | "use-media" | "manage-tags" | "view-fans" | "delete-fans" | "manage-presale-codes" | "manage-mailing-list" | "view-enquiries" | "manage-gig-sync";
 
 /**
  * How one Staff member relates to one Artist. `approval` is the Artist's
@@ -31,8 +32,8 @@ export type ArtistAccess = { role: "owner" | ArtistRole; approval: boolean };
 
 /** "use-media" belongs to every role: Content and Pages both show media. */
 const ROLE_ALLOWS: Record<ArtistRole, readonly ArtistAction[]> = {
-  editor: ["edit-content", "publish-content", "edit-live-content", "approve-content", "use-media", "view-fans", "delete-fans", "manage-presale-codes", "manage-mailing-list", "view-enquiries", "manage-gig-sync"],
-  designer: ["edit-design", "use-media"],
+  editor: ["edit-content", "publish-content", "edit-live-content", "approve-content", "use-media", "manage-tags", "view-fans", "delete-fans", "manage-presale-codes", "manage-mailing-list", "view-enquiries", "manage-gig-sync"],
+  designer: ["edit-design", "use-media", "manage-tags"],
   contributor: ["edit-content", "use-media"],
 };
 

@@ -91,6 +91,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `page.preview_link_created` | `artistId`, `siteId`, `pageId` |
 | `media.uploaded` | `artistId`, `mediaId`, `kind`, `size` (bytes), `variants` (how many resized copies) |
 | `media.updated`, `media.deleted` | `artistId`, `mediaId` |
+| `media_tag.renamed`, `media_tag.deleted` | `artistId`, `tagId` |
+| `media_tag.merged` | `artistId`, `tagId` (the tag merged away), `intoTagId` |
 | `media.bulk_deleted` | `artistId`, `done`, `refused` (counts). Each deleted item also logs its own `media.deleted`. |
 | `news.created`, `news.draft_saved`, `news.unpublished`, `news.draft_discarded`, `news.deleted` | `artistId`, `newsPostId` |
 | `news.published` | `artistId`, `newsPostId`, `scheduled` (whether its time is still to come) |

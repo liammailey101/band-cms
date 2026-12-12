@@ -17,6 +17,7 @@ function post(path: string, form: Record<string, string> = {}) {
 async function upload(name: string, bytes: Uint8Array<ArrayBuffer>, type: string) {
   const form = new FormData();
   form.append("file", new File([bytes], name, { type }));
+  form.append("tags", "e2e");
   return send(adminHost, `${library}/upload`, { method: "POST", multipart: form, cookie });
 }
 
@@ -49,7 +50,7 @@ describe("the media library", () => {
     await post(`${builder}/components/${componentId}`, { image: mediaId, caption: "Encore", width: "wide" });
     expect((await post(`${builder}/publish`)).headers.location).toBe(`${builder}?error=image-needs-alt`);
 
-    await post(`${itemPath}/save`, { title: `Stage ${run}`, altText: "The band on stage under blue lights" });
+    await post(`${itemPath}/save`, { title: `Stage ${run}`, altText: "The band on stage under blue lights", tags: "live" });
     expect((await post(`${builder}/publish`)).headers.location).toBe(`${builder}?published=1`);
 
     const page = await get(siteHost, `/gallery-${run}`);

@@ -155,6 +155,10 @@ _Avoid_: Site content, posts (as a catch-all)
 Images, videos, audio and files in an Artist's media library. Like Content it belongs to the Artist: any of that Artist's Sites can use it, no other Artist's can. An image can carry alt text, a caption and a photo credit, which Components such as Press photos show.
 _Avoid_: Assets, uploads, files (as a catch-all)
 
+**Media tag**:
+A word an Artist's Media is found by in the admin ("live", "1979 tour"). Each Artist has its own; photos and videos need at least one. Separate from the tags on News posts, which Sites show and filter by.
+_Avoid_: Label, category, keyword
+
 **News post**:
 A dated piece of news (title, summary, text, cover image, tags, and optionally who wrote it, shown as "By" and the name after its date) written for an Artist and shown on every Site of that Artist that lists news. Published with a time to come, it is scheduled and appears by itself when that time arrives.
 _Avoid_: Article, blog post, update

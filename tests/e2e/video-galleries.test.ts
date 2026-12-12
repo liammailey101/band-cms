@@ -16,6 +16,7 @@ function post(path: string, form: Record<string, string | string[]> = {}) {
 async function upload(name: string, bytes: Uint8Array<ArrayBuffer>, type: string) {
   const form = new FormData();
   form.append("file", new File([bytes], name, { type }));
+  form.append("tags", "video");
   await send(adminHost, `${artistPath}/media/upload`, { method: "POST", multipart: form, cookie });
   const library = await send(adminHost, `${artistPath}/media?q=${encodeURIComponent(name)}`, { cookie });
   return /href="\/midnight-mango\/artists\/[0-9a-f-]{36}\/media\/([0-9a-f-]{36})"/.exec(library.body)![1];
