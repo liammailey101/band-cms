@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
-import { artistRoles, gigs, media, newsPosts, photoGalleries, releases, songs, videoGalleries } from "../db/schema";
+import { artistRoles, gigs, media, mediaItemTags, mediaTags, newsPosts, photoGalleries, releases, songs, videoGalleries } from "../db/schema";
+import { eq, sql } from "drizzle-orm";
 import { setLogSink } from "../observability/log";
 import { checkImport, chooseColumns, findImport, guessColumns, runImport, uploadImport } from "./content-imports";
 import { IMPORT_TYPES } from "./import-types";
@@ -90,8 +91,9 @@ describe("importing Gigs from a spreadsheet", () => {
     const { id } = await uploadImport(db, owner, artist.id, { contentType: "gig", fileName: "gigs.csv", bytes: csv(GIGS) });
     await chooseColumns(db, owner, artist.id, id, form({ "column-date": "0", "column-venue": "1", publish: "publish" }));
     const result = await runImport(db, owner, artist.id, id);
-    expect(result).toMatchObject({ created: 2, published: 2 });
-    expect((await db.select().from(gigs)).every((g) => g.publishedAt !== null && g.city === "")).toBe(true);
+    // Without a town or city they can't be published (#121): they go in as Drafts, each with its reason.
+    expect(result).toMatchObject({ created: 2, published: 0, keptAsDraft: [{ row: 2 }, { row: 3 }] });
+    expect((await db.select().from(gigs)).every((g) => g.publishedAt === null && g.city === "")).toBe(true);
   });
 
   it("insists on a column for every required field, and refuses a run twice or for someone without access", async () => {
@@ -160,6 +162,9 @@ describe("importing every Content type", () => {
       { artistId: artist.id, kind: "image", title: "Sleeve", filename: "sleeve.jpg", contentType: "image/jpeg", size: 1, altText: "The sleeve" },
       { artistId: artist.id, kind: "image", title: "Crowd", filename: "crowd.jpg", contentType: "image/jpeg", size: 1 },
     ]);
+    // Photos need a tag before anything showing them is published (#121).
+    const [tag] = await db.insert(mediaTags).values({ artistId: artist.id, name: "sleeves" }).returning();
+    await db.insert(mediaItemTags).select(db.select({ mediaId: media.id, tagId: sql`${tag.id}::uuid`.as("tag_id") }).from(media).where(eq(media.artistId, artist.id)));
     const run = async (contentType: string, text: string, publish = true) => {
       const { id } = await uploadImport(db, owner, artist.id, { contentType, fileName: "x.csv", bytes: csv(text) });
       const found = await findImport(db, owner, artist.id, id);
@@ -170,7 +175,9 @@ describe("importing every Content type", () => {
 
     expect(await run("news", "Title,Date,Text,Image,Tags\nReunion,10/12/2026,\"First line\n\nSecond\",sleeve.jpg,\"tour, news\"\nReunion,2026-12-11,More,,\nNo image,2026-12-12,,missing.jpg,")).toMatchObject({
       created: 2,
-      published: 2,
+      published: 1,
+      // A post with no cover photo can't be published (#121).
+      keptAsDraft: [{ row: 3 }],
       failed: [{ row: 4, problem: expect.stringMatching(/^Cover image: No image with that file name/) }],
     });
     const posts = await db.select().from(newsPosts).orderBy(newsPosts.slug);

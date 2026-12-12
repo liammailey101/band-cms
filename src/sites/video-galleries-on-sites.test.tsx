@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
-import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { givenArtist, givenStaff, givenWorkspace, givenPublishable } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
 import type { ComponentContext } from "../components/definition";
 import { loadPageData } from "../components/page-data";
@@ -27,7 +27,7 @@ async function givenArtistSite() {
   const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
   const site = { ...(await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones" })), artistId: artist.id };
   const storage = diskStorage(await mkdtemp(path.join(tmpdir(), "bandcms-video-site-")));
-  const upload = (name: string, bytes: Uint8Array<ArrayBuffer>, type: string) => uploadMedia(db, owner, artist.id, new File([bytes], name, { type }), { storage });
+  const upload = (name: string, bytes: Uint8Array<ArrayBuffer>, type: string) => uploadMedia(db, owner, artist.id, new File([bytes], name, { type }), { storage, tags: { names: ["live"], createSimilar: true } });
   return { owner, artist, site, upload };
 }
 type Owner = Awaited<ReturnType<typeof givenArtistSite>>["owner"];
@@ -35,6 +35,7 @@ type Owner = Awaited<ReturnType<typeof givenArtistSite>>["owner"];
 async function publishGalleryWith(owner: Owner, artistId: string, input: Partial<VideoGalleryDraftInput> & { title: string; date: string }) {
   const gallery = await createVideoGallery(db, owner, artistId, { title: input.title, date: input.date });
   await saveVideoGalleryDraft(db, owner, artistId, gallery.id, { slug: "", description: "", cover: "", videos: [], addLinks: "", addUploads: [], ...input });
+  await givenPublishable(db, "video-gallery", artistId, gallery.id);
   await publishVideoGallery(db, owner, artistId, gallery.id);
   return gallery;
 }

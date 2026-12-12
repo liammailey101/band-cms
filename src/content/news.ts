@@ -1,3 +1,4 @@
+import { NEWS_RULES, requirePublishable } from "./publish-rules";
 import { and, eq, ne, sql } from "drizzle-orm";
 import type { ListFilter } from "../admin/lists/list-filter";
 import { contentOrder, contentStatusWhere } from "./content-list";
@@ -16,7 +17,7 @@ import { clearApproval, withdrawPendingApproval } from "./approval-records";
 import { isUuid } from "../admin/uuid";
 import { richTextFromInput } from "./rich-text-input";
 import { WorkspaceError } from "../admin/workspace-error";
-import { loadArtistMedia, needsAltText } from "../media/media";
+import { loadArtistMedia } from "../media/media";
 import { log } from "../observability/log";
 import { firstFreeSlug, lockArtistForSlugs, slugify, slugsInUse } from "./slugs";
 
@@ -192,10 +193,7 @@ export async function publishNewsPost(
     const row = await lockPost(tx, artistId, postId);
     const draft = row.draft ?? liveDraft(row);
     if (!row.draft && row.publishedAt && !options.goLiveAt) throw new WorkspaceError("nothing-to-publish");
-    if (draft.coverImage) {
-      const cover = (await loadArtistMedia(tx, artistId, [draft.coverImage])).get(draft.coverImage);
-      if (cover && needsAltText(cover)) throw new WorkspaceError("image-needs-alt");
-    }
+    await requirePublishable(tx, artistId, NEWS_RULES, draft);
     await requireSlugFree(tx, artistId, draft.slug, row.id);
     // The form shows times to the minute: the same minute sent back keeps the exact time, and so the order of posts.
     const unchanged = options.goLiveAt && row.publishedAt && sameMinute(options.goLiveAt, row.publishedAt);

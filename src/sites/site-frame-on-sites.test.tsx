@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
-import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { givenArtist, givenStaff, givenWorkspace, givenPublishable } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
 import type { ComponentContext } from "../components/definition";
 import { loadPageData } from "../components/page-data";
@@ -99,6 +99,7 @@ describe("the Site frame on Sites", () => {
     const layout = await createDetailLayout(db, owner, site.id, "news");
     await publishPage(db, owner, layout.id);
     const post = await createNewsPost(db, owner, artist.id, { title: "Back on the road" });
+    await givenPublishable(db, "news", artist.id, post.id);
     await publishNewsPost(db, owner, artist.id, post.id, { now: new Date("2026-12-01T12:00:00Z") });
 
     expect(await visit(site, `/news/back-on-the-road`)).toMatch(/c-header[\s\S]*<main[^>]*>[\s\S]*Back on the road[\s\S]*<\/main>[\s\S]*c-footer/);

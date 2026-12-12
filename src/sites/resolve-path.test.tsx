@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
-import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { givenArtist, givenStaff, givenWorkspace, givenPublishable } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
 import type { ComponentContext } from "../components/definition";
 import { loadPageData } from "../components/page-data";
@@ -41,6 +41,7 @@ type Actor = Awaited<ReturnType<typeof givenArtistWithTwoSites>>["owner"];
 async function publishPost(actor: Actor, artistId: string, title: string, publishedAt: Date, tags = "", author = "") {
   const post = await createNewsPost(db, actor, artistId, { title });
   await saveNewsDraft(db, actor, artistId, post.id, { title, slug: "", summary: `About ${title}`, body: `${title} body`, coverImage: "", tags, author });
+  await givenPublishable(db, "news", artistId, post.id);
   await publishNewsPost(db, actor, artistId, post.id, { goLiveAt: publishedAt, now });
   return post;
 }
@@ -336,6 +337,7 @@ describe("news on Sites", () => {
     await saveNewsDraft(db, owner, artist.id, post.id, { title: "Album out now", slug: "new-album", summary: "", body: "", coverImage: "", tags: "", author: "" });
     // Not until the new name is published.
     expect((await visit(main, "/news/2026/album-out-now")).status).toBe(200);
+    await givenPublishable(db, "news", artist.id, post.id);
     await publishNewsPost(db, owner, artist.id, post.id, { now });
 
     expect((await visit(main, "/news/2026/album-out-now")).resolved).toEqual({ redirect: "/news/2026/new-album" });

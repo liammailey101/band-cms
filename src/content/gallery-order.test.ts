@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
-import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { givenArtist, givenStaff, givenWorkspace, givenPublishable } from "../../tests/fixtures";
 import { setStaffRoles } from "../admin/staff";
 import { galleriesInOrder, setGalleryOrder } from "./gallery-order";
 import { createPhotoGallery, publishPhotoGallery } from "./photo-galleries";
@@ -26,6 +26,7 @@ describe("Hand-set gallery order", () => {
     const { editor, artist } = await givenTeam();
     const live = async (title: string, date: string) => {
       const gallery = await createPhotoGallery(db, editor, artist.id, { title, date });
+      await givenPublishable(db, "photo-gallery", artist.id, gallery.id);
       await publishPhotoGallery(db, editor, artist.id, gallery.id);
       return gallery;
     };
@@ -58,6 +59,7 @@ describe("Hand-set gallery order", () => {
     const ids: string[] = [];
     for (const year of ["1978", "1979", "1980"]) {
       const gallery = await createVideoGallery(db, editor, artist.id, { title: year, date: `${year}-01-01` });
+      await givenPublishable(db, "video-gallery", artist.id, gallery.id);
       await publishVideoGallery(db, editor, artist.id, gallery.id);
       ids.push(gallery.id);
     }

@@ -1,3 +1,4 @@
+import { requirePublishable, PHOTO_GALLERY_RULES } from "./publish-rules";
 import { and, eq, sql } from "drizzle-orm";
 import type { ListFilter } from "../admin/lists/list-filter";
 import { contentOrder, contentStatusWhere, yearWhere } from "./content-list";
@@ -12,7 +13,7 @@ import { photoGalleries, type GalleryPhoto, type PhotoGalleryDraft } from "../db
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
-import { loadArtistMedia, needsAltText } from "../media/media";
+import { loadArtistMedia } from "../media/media";
 import { draftEngine, editStatusOf, type EditStatus } from "./draft-engine";
 import { artistImage } from "./artist-image";
 import { descriptionFromInput } from "./fields";
@@ -51,11 +52,7 @@ const engine = draftEngine<PhotoGalleryRow, PhotoGalleryDraft>({
   slugIndex: "photo_galleries_artist_slug_unique",
   liveDraft,
   // WCAG 1.1.1: every photo goes live only once described (or marked decorative) in the media library.
-  async beforePublish(tx, artistId, draft) {
-    const ids = [...draft.photos.map((p) => p.media), ...(draft.cover ? [draft.cover] : [])];
-    const found = await loadArtistMedia(tx, artistId, ids);
-    if ([...found.values()].some(needsAltText)) throw new WorkspaceError("image-needs-alt");
-  },
+  beforePublish: (tx, artistId, draft) => requirePublishable(tx, artistId, PHOTO_GALLERY_RULES, draft),
 });
 
 /** The Artist's Photo galleries for the admin list, newest date first, with how many photos each has. */

@@ -1,3 +1,4 @@
+import { requirePublishable, SONG_RULES } from "./publish-rules";
 import { and, eq, sql } from "drizzle-orm";
 import type { ListFilter } from "../admin/lists/list-filter";
 import { contentOrder, contentStatusWhere } from "./content-list";
@@ -42,6 +43,7 @@ const engine = draftEngine<SongRow, SongDraft>({
   notFound: "song-not-found",
   slugIndex: "songs_artist_slug_unique",
   liveDraft,
+  beforePublish: (tx, artistId, draft) => requirePublishable(tx, artistId, SONG_RULES, draft),
 });
 
 /** The Artist's Songs for the admin list, newest first unless sorted otherwise, as the filter bar asks. */

@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
-import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { givenArtist, givenStaff, givenWorkspace, givenPhoto } from "../../tests/fixtures";
 import { setStaffRoles } from "../admin/staff";
 import { newsPosts } from "../db/schema";
 import { updateMedia, uploadMedia } from "../media/media";
@@ -36,15 +36,19 @@ async function givenTeam() {
   const otherArtist = await givenArtist(db, { workspaceId: workspace.id, name: "Ash" });
   await setStaffRoles(db, workspace.id, editor.id, { [artist.id]: "editor", [otherArtist.id]: "editor" });
   await setStaffRoles(db, workspace.id, designer.id, { [artist.id]: "designer" });
+  // Posts need a described, tagged cover photo to be published (#121).
+  cover = (await givenPhoto(db, artist.id)).id;
   return { editor, designer, artist, otherArtist };
 }
+
+let cover = "";
 
 const form = (input: Partial<NewsDraftInput> = {}): NewsDraftInput => ({
   title: "New album announced",
   slug: "",
   summary: "Our first album in years.",
   body: "# Dig Yourself Deep\n\nOut in May.",
-  coverImage: "",
+  coverImage: cover,
   tags: "Releases, Tour",
   author: "",
   ...input,
@@ -116,6 +120,7 @@ describe("News posts", () => {
   it("keep live as they are while changes wait in the Draft, which can be discarded", async () => {
     const { editor, artist } = await givenTeam();
     const post = await createNewsPost(db, editor, artist.id, { title: "Tour dates" });
+    await saveNewsDraft(db, editor, artist.id, post.id, form({ title: "Tour dates" }));
     await publishNewsPost(db, editor, artist.id, post.id, { now });
 
     await saveNewsDraft(db, editor, artist.id, post.id, form({ title: "Tour dates (updated)", slug: "tour-dates" }));
@@ -134,7 +139,7 @@ describe("News posts", () => {
     await publishNewsPost(db, editor, artist.id, post.id, { now });
     expect((await liveNewsPost(db, artist.id, { slug: "live-review" }, now))?.author).toBe("Jane Doe");
 
-    await db.update(newsPosts).set({ draft: { slug: "live-review", title: "Live review!", summary: "", body: [], coverImage: null, tags: [] } }).where(eq(newsPosts.id, post.id));
+    await db.update(newsPosts).set({ draft: { slug: "live-review", title: "Live review!", summary: "", body: [{ type: "paragraph", text: "Loud." }], coverImage: cover, tags: [] } }).where(eq(newsPosts.id, post.id));
     await publishNewsPost(db, editor, artist.id, post.id, { now });
     expect(await liveNewsPost(db, artist.id, { slug: "live-review" }, now)).toMatchObject({ title: "Live review!", author: "Jane Doe" });
 
@@ -145,6 +150,8 @@ describe("News posts", () => {
     const { editor, artist } = await givenTeam();
     const later = await createNewsPost(db, editor, artist.id, { title: "Coming soon" });
     const old = await createNewsPost(db, editor, artist.id, { title: "From the archive" });
+    await saveNewsDraft(db, editor, artist.id, later.id, form({ title: "Coming soon" }));
+    await saveNewsDraft(db, editor, artist.id, old.id, form({ title: "From the archive" }));
     const tomorrow = new Date(now.getTime() + 24 * 3600_000);
     const lastYear = new Date("2025-06-01T09:00:00Z");
 
@@ -159,6 +166,7 @@ describe("News posts", () => {
   it("can be unpublished, keeping what they said as a Draft, and deleted", async () => {
     const { editor, artist } = await givenTeam();
     const post = await createNewsPost(db, editor, artist.id, { title: "Oops" });
+    await saveNewsDraft(db, editor, artist.id, post.id, form({ title: "Oops" }));
     await publishNewsPost(db, editor, artist.id, post.id, { now });
 
     await unpublishNewsPost(db, editor, artist.id, post.id);
@@ -210,7 +218,7 @@ describe("News posts", () => {
     const storage = diskStorage(await mkdtemp(path.join(tmpdir(), "bandcms-news-")));
     const bytes = await sharp({ create: { width: 50, height: 50, channels: 3, background: "#224488" } }).png().toBuffer();
     const image = () => new File([new Uint8Array(bytes)], "cover.png", { type: "image/png" });
-    const cover = await uploadMedia(db, editor, artist.id, image(), { storage });
+    const cover = await uploadMedia(db, editor, artist.id, image(), { storage, tags: { names: ["live"], createSimilar: true } });
     const foreign = await uploadMedia(db, editor, otherArtist.id, image(), { storage });
     const post = await createNewsPost(db, editor, artist.id, { title: "With a picture" });
 

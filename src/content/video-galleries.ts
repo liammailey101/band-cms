@@ -1,3 +1,4 @@
+import { requirePublishable, VIDEO_GALLERY_RULES } from "./publish-rules";
 import { and, eq, sql } from "drizzle-orm";
 import type { ListFilter } from "../admin/lists/list-filter";
 import { contentOrder, contentStatusWhere, yearWhere } from "./content-list";
@@ -12,7 +13,7 @@ import { videoGalleries, type GalleryVideo, type VideoGalleryDraft } from "../db
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
-import { loadArtistMedia, needsAltText } from "../media/media";
+import { loadArtistMedia } from "../media/media";
 import { draftEngine, editStatusOf } from "./draft-engine";
 import { artistImage } from "./artist-image";
 import { descriptionFromInput, isRealDate, MAX_DESCRIPTION } from "./fields";
@@ -57,15 +58,7 @@ const engine = draftEngine<VideoGalleryRow, VideoGalleryDraft>({
   notFound: "video-gallery-not-found",
   slugIndex: "video_galleries_artist_slug_unique",
   liveDraft,
-  async beforePublish(tx, artistId, draft) {
-    // WCAG 1.2.2: uploaded videos go live only with captions. YouTube and Vimeo carry their own.
-    const uncaptioned = draft.videos.findIndex((v) => v.source === "upload" && !v.captions);
-    if (uncaptioned >= 0) throw new WorkspaceError("video-needs-captions", "videos", String(uncaptioned + 1));
-    // WCAG 1.1.1: the cover goes live only once described (or marked decorative) in the media library.
-    if (!draft.cover) return;
-    const found = await loadArtistMedia(tx, artistId, [draft.cover]);
-    if ([...found.values()].some(needsAltText)) throw new WorkspaceError("image-needs-alt");
-  },
+  beforePublish: (tx, artistId, draft) => requirePublishable(tx, artistId, VIDEO_GALLERY_RULES, draft),
 });
 
 /** The Artist's Video galleries for the admin list, newest date first, with how many videos each has. */

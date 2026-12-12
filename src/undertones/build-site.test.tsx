@@ -4,7 +4,7 @@ import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
-import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { givenArtist, givenStaff, givenWorkspace, givenPublishable } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
 import type { ComponentContext } from "../components/definition";
 import { loadPageData } from "../components/page-data";
@@ -14,7 +14,8 @@ import { mediaIdsOf } from "../components/registry";
 import { loadArtistMedia } from "../media/media";
 import { liveArtistProfile } from "../content/artist-profile";
 import { createNewsPost, publishNewsPost, saveNewsDraft } from "../content/news";
-import { photoGalleries, videoGalleries } from "../db/schema";
+import { newsPosts, photoGalleries, videoGalleries } from "../db/schema";
+import { eq } from "drizzle-orm";
 import { diskStorage } from "../media/storage";
 import { createDetailLayout, editablePage, openSiteFrame, publishPage, updateComponent, updatePageSettings } from "../page-builder/page-builder";
 import { createSong, publishSong } from "../content/songs";
@@ -140,6 +141,7 @@ describe("building the Undertones Site's design", () => {
     // leading with the latest News post, which the News boxes below leave out (but show first on phones).
     for (const [title, day] of [["Older news", "2026-11-01T12:00:00Z"], ["Big news", "2026-12-01T12:00:00Z"]]) {
       const post = await createNewsPost(db, owner, site.artistId, { title });
+      await givenPublishable(db, "news", site.artistId, post.id);
       await publishNewsPost(db, owner, site.artistId, post.id, { goLiveAt: new Date(day), now });
     }
     // Then the newest videos, with "All videos →" beside the heading.
@@ -177,6 +179,7 @@ describe("building the Undertones Site's design", () => {
     // Tour dates (#88): upcoming shows, past shows paged in place, live reviews at their old addresses.
     const review = await createNewsPost(db, owner, site.artistId, { title: "Live at the Ulster Hall" });
     await saveNewsDraft(db, owner, site.artistId, review.id, { title: "Live at the Ulster Hall", slug: "", summary: "A night to remember", body: "Loud.", coverImage: "", tags: "live review", author: "Mickey" });
+    await givenPublishable(db, "news", site.artistId, review.id);
     await publishNewsPost(db, owner, site.artistId, review.id, { goLiveAt: new Date("2026-11-20T12:00:00Z"), now });
     const tourDates = await visit(site, "/tour-dates");
     expect(tourDates).toContain('<h1 class="c-hero-banner__heading">Tour dates</h1>');
@@ -221,6 +224,7 @@ describe("building the Undertones Site's design", () => {
         title: "", slug: "", type: "album", releaseDate: "1979-05-13", label: "", artwork: "", tracks: [], streamingLinks: {},
         buyLinks: "", smartLink: "", preSaveLink: "", story: "", credits: "", personnel: "", ...input,
       });
+      await givenPublishable(db, "release", site.artistId, made.id);
       await publishRelease(db, owner, site.artistId, made.id);
     };
     await release({ title: "Teenage Kicks", type: "single", releaseDate: "1978-09-01", label: "Good Vibrations" });
@@ -362,6 +366,7 @@ describe("building the Undertones Site's design", () => {
     for (const [title, tags, day] of [["Club news", "club", 2], ["Band news", "", 3]] as const) {
       const post = await createNewsPost(db, owner, site.artistId, { title });
       await saveNewsDraft(db, owner, site.artistId, post.id, { title, slug: "", summary: "", body: "Words", coverImage: "", tags, author: "Billy" });
+      await givenPublishable(db, "news", site.artistId, post.id);
       await publishNewsPost(db, owner, site.artistId, post.id, { goLiveAt: new Date(Date.UTC(2026, 10, day, 12)), now });
     }
 
@@ -453,7 +458,10 @@ describe("building the Undertones Site's design", () => {
     const publish = async (title: string, day: number, input: { coverImage?: string; tags?: string; author?: string } = {}) => {
       const post = await createNewsPost(db, owner, site.artistId, { title });
       await saveNewsDraft(db, owner, site.artistId, post.id, { title, slug: "", summary: `About ${title}`, body: `${title} body`, coverImage: "", tags: "", author: "", ...input });
+      await givenPublishable(db, "news", site.artistId, post.id);
       await publishNewsPost(db, owner, site.artistId, post.id, { goLiveAt: new Date(Date.UTC(2026, 10, day, 12)), now });
+      // Like the old site's posts moved across: live without a cover (they show Needs attention, #121).
+      if (!input.coverImage) await db.update(newsPosts).set({ coverImage: null }).where(eq(newsPosts.id, post.id));
     };
     for (let day = 1; day <= 11; day++) await publish(`Post ${day}`, day, day === 9 ? { coverImage: images.banner, author: "Mickey" } : {});
     await publish("Not news", 12, { tags: "live review" });

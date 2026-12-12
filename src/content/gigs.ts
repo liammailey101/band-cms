@@ -1,3 +1,4 @@
+import { requirePublishable, GIG_RULES } from "./publish-rules";
 import { and, eq, sql } from "drizzle-orm";
 import { checkFields, need } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
@@ -79,6 +80,7 @@ const engine = draftEngine<GigRow, GigDraft>({
   notFound: "gig-not-found",
   slugIndex: "gigs_artist_slug_unique",
   liveDraft,
+  beforePublish: (tx, artistId, draft) => requirePublishable(tx, artistId, GIG_RULES, draft),
 });
 
 /** Add a Gig: a Draft only, until published. */

@@ -4,7 +4,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
-import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { givenArtist, givenStaff, givenWorkspace, givenPublishable } from "../../tests/fixtures";
 import { setStaffRoles } from "../admin/staff";
 import { mediaWithUsage, updateMedia, uploadMedia } from "../media/media";
 import { diskStorage } from "../media/storage";
@@ -34,7 +34,7 @@ async function givenTeam() {
   await setStaffRoles(db, workspace.id, designer.id, { [artist.id]: "designer" });
   const storage = diskStorage(await mkdtemp(path.join(tmpdir(), "bandcms-videos-")));
   const file = (artistId: string, name: string, bytes: Uint8Array<ArrayBuffer>, type: string) =>
-    uploadMedia(db, editor, artistId, new File([bytes], name, { type }), { storage });
+    uploadMedia(db, editor, artistId, new File([bytes], name, { type }), { storage, tags: { names: ["live"], createSimilar: true } });
   const image = async (artistId: string, altText = "The band") => {
     const png = await sharp({ create: { width: 32, height: 18, channels: 3, background: "#224488" } }).png().toBuffer();
     const item = await file(artistId, "cover.png", new Uint8Array(png), "image/png");
@@ -105,6 +105,7 @@ describe("Video galleries", () => {
     ]);
     expect(await liveVideoGallery(db, artist.id, { slug: "live-at-the-ulster-hall" })).toBeNull();
 
+    await givenPublishable(db, "video-gallery", artist.id, gallery.id);
     await publishVideoGallery(db, editor, artist.id, gallery.id);
     expect((await liveVideoGallery(db, artist.id, { slug: "live-at-the-ulster-hall" }))?.videos).toHaveLength(3);
     expect((await listVideoGalleries(db, editor, artist.id)).items[0]).toMatchObject({ videoCount: 3, editStatus: "published" });
@@ -118,16 +119,18 @@ describe("Video galleries", () => {
     const cover = await image(artist.id);
     const older = await createVideoGallery(db, editor, artist.id, { title: "Older", date: "1978-01-01" });
     await saveVideoGalleryDraft(db, editor, artist.id, older.id, form({ title: "Older", date: "1978-01-01", addLinks: "https://youtu.be/dQw4w9WgXcQ" }));
+    await givenPublishable(db, "video-gallery", artist.id, older.id);
     await publishVideoGallery(db, editor, artist.id, older.id);
     const newer = await createVideoGallery(db, editor, artist.id, { title: "Newer", date: "1980-01-01" });
     await saveVideoGalleryDraft(db, editor, artist.id, newer.id, form({ title: "Newer", date: "1980-01-01", description: "Promo videos", cover: cover.id }));
+    await givenPublishable(db, "video-gallery", artist.id, newer.id);
     await publishVideoGallery(db, editor, artist.id, newer.id);
     await createVideoGallery(db, editor, artist.id, { title: "Unpublished", date: "1990-01-01" });
 
     const { galleries, total } = await liveVideoGalleries(db, artist.id, { limit: 10, offset: 0 });
     expect(total).toBe(2);
     expect(galleries.map((g) => [g.title, g.videoCount, g.cover, g.description])).toEqual([
-      ["Newer", 0, cover.id, "Promo videos"],
+      ["Newer", 1, cover.id, "Promo videos"],
       ["Older", 1, null, ""],
     ]);
   });
@@ -148,6 +151,7 @@ describe("Video galleries", () => {
     await expect(save({ cover: ownVideo.id })).rejects.toMatchObject({ code: "media-not-found", field: "cover" });
 
     await save({ cover: undescribed.id });
+    await givenPublishable(db, "video-gallery", artist.id, gallery.id);
     await expect(publishVideoGallery(db, editor, artist.id, gallery.id)).rejects.toMatchObject({ code: "image-needs-alt" });
     await updateMedia(db, editor, artist.id, undescribed.id, { title: "cover", altText: "The band on stage", decorative: false });
     await publishVideoGallery(db, editor, artist.id, gallery.id);
@@ -165,6 +169,7 @@ describe("Video galleries", () => {
       saveVideoGalleryDraft(db, editor, artist.id, gallery.id, form({ videos: [video("youtube", "dQw4w9WgXcQ"), video("upload", upload.id, { captions: upload.id })] })),
     ).rejects.toMatchObject({ code: "video-captions-invalid", detail: "2" });
     await saveVideoGalleryDraft(db, editor, artist.id, gallery.id, form({ videos: [video("youtube", "dQw4w9WgXcQ"), video("upload", upload.id, { captions: captions.id })] }));
+    await givenPublishable(db, "video-gallery", artist.id, gallery.id);
     await publishVideoGallery(db, editor, artist.id, gallery.id);
   });
 
@@ -208,6 +213,7 @@ describe("Video galleries", () => {
       gallery.id,
       form({ videos: [video("youtube", "dQw4w9WgXcQ", { date: " 1980-03-01 " }), video("vimeo", "76979871")] }),
     );
+    await givenPublishable(db, "video-gallery", artist.id, gallery.id);
     await publishVideoGallery(db, editor, artist.id, gallery.id);
     const live = await liveVideoGallery(db, artist.id, { id: gallery.id });
     expect(live?.videos.map((v) => v.date)).toEqual(["1980-03-01", ""]);

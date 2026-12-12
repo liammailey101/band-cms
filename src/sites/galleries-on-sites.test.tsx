@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
-import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { givenArtist, givenStaff, givenWorkspace, givenPublishable } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
 import type { ComponentContext } from "../components/definition";
 import { loadPageData } from "../components/page-data";
@@ -35,7 +35,7 @@ async function givenPhotos(owner: Owner, artistId: string, count: number) {
   const bytes = await sharp({ create: { width: 40, height: 30, channels: 3, background: "#884422" } }).png().toBuffer();
   const ids: string[] = [];
   for (let i = 1; i <= count; i++) {
-    const item = await uploadMedia(db, owner, artistId, new File([new Uint8Array(bytes)], `photo-${i}.png`, { type: "image/png" }), { storage });
+    const item = await uploadMedia(db, owner, artistId, new File([new Uint8Array(bytes)], `photo-${i}.png`, { type: "image/png" }), { storage, tags: { names: ["live"], createSimilar: true } });
     await updateMedia(db, owner, artistId, item.id, { title: `Photo ${i}`, altText: `Crowd shot ${i}`, decorative: false });
     ids.push(item.id);
   }
@@ -46,6 +46,7 @@ async function publishGalleryWith(owner: Owner, artistId: string, input: { title
   const gallery = await createPhotoGallery(db, owner, artistId, { title: input.title, date: input.date });
   const photos = input.photos.map((media, i) => ({ media, caption: i === 0 ? (input.caption ?? "") : "", credit: i === 0 ? "Jane Doe" : "" }));
   await savePhotoGalleryDraft(db, owner, artistId, gallery.id, { title: input.title, slug: "", date: input.date, description: input.description ?? "", cover: "", photos, add: [] });
+  await givenPublishable(db, "photo-gallery", artistId, gallery.id);
   await publishPhotoGallery(db, owner, artistId, gallery.id);
   return gallery;
 }
