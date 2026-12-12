@@ -16,6 +16,7 @@ import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-erro
 import { getDb } from "@/db/client";
 import { artistForMedia, formatSize, mediaWithUsage, needsAltText } from "@/media/media";
 import { listTags, tagsOfMedia } from "@/media/media-tags";
+import { needsTags } from "@/media/tag-names";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string; media: string }>;
@@ -72,7 +73,7 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
             <Field id="media-title" label="Title" name="title" required maxLength={200} defaultValue={item.title} error={errorOn("title")} />
             <TagField
               id="media-tags"
-              label={item.kind === "image" || item.kind === "video" ? "Tags" : "Tags (optional)"}
+              label={needsTags(item.kind) ? "Tags" : "Tags (optional)"}
               hint="Words to find it by, such as live, 1979 or press. Photos and videos need at least one."
               initial={tagged.get(item.id) ?? []}
               known={known}

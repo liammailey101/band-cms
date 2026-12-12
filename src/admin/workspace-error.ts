@@ -116,6 +116,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "tag-similar": "That tag is close to one you already have.",
   "tag-exists": "There's already a tag with that name. Merge into it instead.",
   "tag-in-use": "Only tags no media has can be deleted. Merge it into another tag instead.",
+  "tag-action-unknown": "Choose whether to rename, merge or delete the tag.",
   "tag-merge-same": "Choose a different tag to merge into.",
   "tag-not-found": "That tag is not one of this Artist's.",
   "media-in-use": "Something still uses it. Open it to see what, and take it out there first.",

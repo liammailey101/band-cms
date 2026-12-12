@@ -29,6 +29,11 @@ describe("tag names", () => {
     expect(matchTag("art", existing)).toBeNull();
   });
 
+  it("offer the nearest close tag, and treat numbers a digit apart as different", () => {
+    expect(matchTag("live shot", ["live", "live shots"])).toEqual({ kind: "close", tag: "live shots" });
+    expect(matchTag("1978", ["1979"])).toBeNull();
+  });
+
   it("prefer a same tag over a close one", () => {
     expect(matchTag("Press", ["pres", "press"])).toEqual({ kind: "same", tag: "press" });
   });

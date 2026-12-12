@@ -62,7 +62,7 @@ describe("tagging media", () => {
     await expect(updateMedia(db, editor, artist.id, first.id, { title: "A", altText: "x", decorative: false, ...tagged("live shot") })).rejects.toMatchObject({
       code: "tag-similar",
       field: "tags",
-      detail: "live shot|live shots",
+      detail: '["live shot","live shots"]',
     });
     await updateMedia(db, editor, artist.id, first.id, { title: "A", altText: "x", decorative: false, tags: { names: ["live shot"], createSimilar: true } });
     expect(await names(first.id)).toEqual(["live shot"]);

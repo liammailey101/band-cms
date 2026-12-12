@@ -24,6 +24,7 @@ import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-erro
 import { getDb } from "@/db/client";
 import { artistForMedia, formatSize, listMedia, needsAltText, mediaThumbnail } from "@/media/media";
 import { listTags, tagsOfMedia } from "@/media/media-tags";
+import { needsTags } from "@/media/tag-names";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
@@ -156,7 +157,7 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
                     <span className="sr-only">Tags: </span>
                     {tagged.get(item.id)!.join(", ")}
                   </p>
-                ) : item.kind === "image" || item.kind === "video" ? (
+                ) : needsTags(item.kind) ? (
                   <Badge variant="outline" className="justify-self-start">
                     Untagged
                   </Badge>

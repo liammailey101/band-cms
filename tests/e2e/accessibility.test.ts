@@ -505,7 +505,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ],
     ["Media tags", () => `/midnight-mango/artists/${undertonesId}/media/tags`],
     ["Media tags, with a refusal", () => `/midnight-mango/artists/${undertonesId}/media/tags?error=tag-exists&field=name&tag=x`],
-    ["Media, a close tag refused", () => `/midnight-mango/artists/${undertonesId}/media?error=tag-similar&field=tags&detail=${encodeURIComponent("a11y check|a11y")}`],
+    ["Media, a close tag refused", () => `/midnight-mango/artists/${undertonesId}/media?error=tag-similar&field=tags&detail=${encodeURIComponent('["a11y check","a11y"]')}`],
     ["Media, untagged only", () => `/midnight-mango/artists/${undertonesId}/media?tagged=none`],
     ["Media, asking before deleting unused", () => `/midnight-mango/artists/${undertonesId}/media?confirm=delete-unused&ids=${mediaItemPath.split("/").pop()}`],
     ["Fans, with tick boxes", () => `/midnight-mango/artists/${undertonesId}/fans`],

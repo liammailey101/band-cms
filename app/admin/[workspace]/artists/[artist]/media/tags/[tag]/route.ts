@@ -17,7 +17,7 @@ export async function POST(request: Request, { params }: Context) {
     if (action === "rename") await renameTag(db, signedIn.staff, artist, tag, field(form, "name"));
     else if (action === "merge") await mergeTag(db, signedIn.staff, artist, tag, field(form, "into"));
     else if (action === "delete") await deleteTag(db, signedIn.staff, artist, tag);
-    else throw new WorkspaceError("bulk-action-unknown");
+    else throw new WorkspaceError("tag-action-unknown");
     return `${screen}?done=${action}`;
   });
 }

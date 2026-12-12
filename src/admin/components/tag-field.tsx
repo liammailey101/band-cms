@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/admin/ui/button";
 import { Input } from "@/admin/ui/input";
 import { Label } from "@/admin/ui/label";
-import { matchTag, MAX_TAG_LENGTH, normaliseTag } from "@/media/tag-names";
+import { hasLetterOrNumber, matchTag, MAX_TAG_LENGTH, normaliseTag, tagKey } from "@/media/tag-names";
 import { FIELD_GROUP } from "./field";
 
 /** One of the Artist's tags, with how many items have it. */
@@ -36,7 +36,12 @@ export function TagField({ id, label, hint, initial, known, error, similar }: Pr
   const [enhanced, setEnhanced] = useState(false);
   useEffect(() => setEnhanced(true), []);
   const describedBy = [`${id}-hint`, error ? `${id}-error` : ""].filter(Boolean).join(" ");
-  const message = error ? (similar ? `There's already a tag “${similar.tag}”, close to “${similar.name}”. Use that, or tick the box below to create “${similar.name}” as a new tag.` : error) : null;
+  // After a close-tag refusal, name both tags; how to go on depends on which field is showing.
+  const message = error
+    ? similar
+      ? `There's already a tag “${similar.tag}”, close to “${similar.name}”. ${enhanced ? `Type ${similar.name} again to choose between them.` : `Use that, or tick the box below to create “${similar.name}” as a new tag.`}`
+      : error
+    : null;
 
   return (
     <div className={FIELD_GROUP} data-invalid={error ? "" : undefined}>
@@ -68,6 +73,7 @@ function TagChips({ id, describedBy, initial, known, invalid }: { id: string; de
   const [chosen, setChosen] = useState<string[]>([...initial]);
   const [text, setText] = useState("");
   const [active, setActive] = useState(-1);
+  const [listShown, setListShown] = useState(false);
   const [asking, setAsking] = useState<{ name: string; tag: string } | null>(null);
   const [createdSimilar, setCreatedSimilar] = useState(false);
   const [said, setSaid] = useState("");
@@ -75,9 +81,10 @@ function TagChips({ id, describedBy, initial, known, invalid }: { id: string; de
   const useExisting = useRef<HTMLButtonElement>(null);
   const listId = `${useId()}-tags`;
 
-  const typed = normaliseTag(text);
-  const suggestions = typed ? known.filter((tag) => tag.name.includes(typed) && !chosen.includes(tag.name)).slice(0, MAX_SUGGESTIONS) : [];
-  const open = suggestions.length > 0 && !asking;
+  // Matched as tags are, ignoring case, spaces and punctuation: "live-s" finds "live shots".
+  const typed = tagKey(text);
+  const suggestions = typed ? known.filter((tag) => tagKey(tag.name).includes(typed) && !chosen.includes(tag.name)).slice(0, MAX_SUGGESTIONS) : [];
+  const open = listShown && suggestions.length > 0 && !asking;
 
   useEffect(() => {
     if (asking) useExisting.current?.focus();
@@ -91,8 +98,9 @@ function TagChips({ id, describedBy, initial, known, invalid }: { id: string; de
   }
 
   function addTyped(raw: string) {
-    const name = normaliseTag(raw).slice(0, MAX_TAG_LENGTH);
-    if (!/[\p{L}\p{N}]/u.test(name)) return;
+    // Commas separate tags when sent, so a pasted comma can't be part of one.
+    const name = normaliseTag(raw.replace(/,/g, " ")).slice(0, MAX_TAG_LENGTH);
+    if (!hasLetterOrNumber(name)) return;
     const match = matchTag(name, [...known.map((tag) => tag.name), ...chosen]);
     if (match?.kind === "same") return add(match.tag);
     if (match?.kind === "close") return setAsking({ name, tag: match.tag });
@@ -124,7 +132,7 @@ function TagChips({ id, describedBy, initial, known, invalid }: { id: string; de
       else addTyped(text);
     } else if (event.key === "Escape" && open) {
       event.preventDefault();
-      setText("");
+      setListShown(false);
     } else if (event.key === "Backspace" && !text && chosen.length > 0) {
       remove(chosen[chosen.length - 1]);
     }
@@ -133,6 +141,8 @@ function TagChips({ id, describedBy, initial, known, invalid }: { id: string; de
   function remove(name: string) {
     setChosen((now) => now.filter((tag) => tag !== name));
     setSaid(`Tag ${name} removed.`);
+    // Its button goes with it, so focus goes back to the typing box.
+    input.current?.focus();
   }
 
   return (
@@ -169,9 +179,13 @@ function TagChips({ id, describedBy, initial, known, invalid }: { id: string; de
           onChange={(event) => {
             setText(event.target.value);
             setActive(-1);
+            setListShown(true);
           }}
           onKeyDown={onKeyDown}
-          onBlur={() => setActive(-1)}
+          onBlur={() => {
+            setActive(-1);
+            setListShown(false);
+          }}
         />
         <ul id={listId} role="listbox" aria-label="Tags already used" hidden={!open} className="absolute inset-x-0 top-11 z-30 max-h-64 overflow-auto rounded-lg border bg-popover p-1 shadow-popover">
           {suggestions.map((tag, index) => (

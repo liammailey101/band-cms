@@ -5,7 +5,7 @@ import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { log } from "../observability/log";
-import { matchTag, MAX_TAG_LENGTH, normaliseTag } from "./tag-names";
+import { hasLetterOrNumber, matchTag, MAX_TAG_LENGTH, needsTags, normaliseTag } from "./tag-names";
 
 /**
  * Media tags: each Artist's own words to find its media by. Photos and videos need at least one;
@@ -18,9 +18,6 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 /** Tags typed for a media item: names as typed, and whether to create names close to an existing tag anyway. */
 export type TagInput = { names: readonly string[]; createSimilar: boolean };
 
-/** Kinds of media that need at least one tag. */
-const NEEDS_TAGS: readonly MediaKind[] = ["image", "video"];
-
 /** The tags typed in a form's `tags` fields, each of which may hold several separated by commas. */
 export function tagNamesFrom(values: readonly string[]) {
   return [...new Set(values.flatMap((value) => value.split(",")).map(normaliseTag).filter(Boolean))];
@@ -30,7 +27,7 @@ export function tagNamesFrom(values: readonly string[]) {
 function checkedName(raw: string) {
   const name = normaliseTag(raw);
   if (name.length > MAX_TAG_LENGTH) throw new WorkspaceError("tag-too-long", "tags");
-  if (!/[\p{L}\p{N}]/u.test(name)) throw new WorkspaceError("tag-invalid", "tags");
+  if (!hasLetterOrNumber(name)) throw new WorkspaceError("tag-invalid", "tags");
   return name;
 }
 
@@ -40,7 +37,7 @@ function checkedName(raw: string) {
  */
 export async function setMediaTags(tx: Tx, artistId: string, item: { id: string; kind: MediaKind }, input: TagInput) {
   const typed = [...new Set(input.names.map(checkedName))];
-  if (typed.length === 0 && NEEDS_TAGS.includes(item.kind)) throw new WorkspaceError("tags-missing", "tags");
+  if (typed.length === 0 && needsTags(item.kind)) throw new WorkspaceError("tags-missing", "tags");
   const existing = await tx.select({ id: mediaTags.id, name: mediaTags.name }).from(mediaTags).where(eq(mediaTags.artistId, artistId));
   const ids = new Set<string>();
   for (const name of typed) {
@@ -49,8 +46,11 @@ export async function setMediaTags(tx: Tx, artistId: string, item: { id: string;
       ids.add(existing.find((tag) => tag.name === match.tag)!.id);
       continue;
     }
-    if (match?.kind === "close" && !input.createSimilar) throw new WorkspaceError("tag-similar", "tags", `${name}|${match.tag}`);
-    const [created] = await tx.insert(mediaTags).values({ artistId, name }).returning({ id: mediaTags.id, name: mediaTags.name });
+    if (match?.kind === "close" && !input.createSimilar) throw new WorkspaceError("tag-similar", "tags", JSON.stringify([name, match.tag]));
+    // Someone else may have just created it: then it is theirs to use.
+    const [created] = (await tx.insert(mediaTags).values({ artistId, name }).onConflictDoNothing().returning({ id: mediaTags.id, name: mediaTags.name })).concat(
+      await tx.select({ id: mediaTags.id, name: mediaTags.name }).from(mediaTags).where(and(eq(mediaTags.artistId, artistId), eq(mediaTags.name, name))),
+    );
     existing.push(created);
     ids.add(created.id);
   }
@@ -99,7 +99,13 @@ export async function renameTag(db: Db, actor: Actor, artistId: string, tagId: s
   const name = checkedName(newName);
   const others = await db.select({ name: mediaTags.name }).from(mediaTags).where(and(eq(mediaTags.artistId, artistId), sql`${mediaTags.id} <> ${tag.id}`));
   if (matchTag(name, others.map((other) => other.name))?.kind === "same") throw new WorkspaceError("tag-exists", "name");
-  await db.update(mediaTags).set({ name }).where(eq(mediaTags.id, tag.id));
+  try {
+    await db.update(mediaTags).set({ name }).where(eq(mediaTags.id, tag.id));
+  } catch (error) {
+    // Another tag took the name since the check.
+    if ((error as { cause?: { code?: string } }).cause?.code === "23505" || (error as { code?: string }).code === "23505") throw new WorkspaceError("tag-exists", "name");
+    throw error;
+  }
   log.info("media_tag.renamed", { artistId, tagId: tag.id });
 }
 
@@ -113,15 +119,18 @@ export async function mergeTag(db: Db, actor: Actor, artistId: string, fromId: s
     await tx.execute(sql`insert into media_item_tags (media_id, tag_id) select media_id, ${into.id} from media_item_tags where tag_id = ${from.id} on conflict do nothing`);
     await tx.delete(mediaTags).where(eq(mediaTags.id, from.id));
   });
-  log.info("media_tag.merged", { artistId, tagId: fromId, intoTagId: intoId });
+  log.info("media_tag.merged", { artistId, tagId: fromId.toLowerCase(), intoTagId: intoId.toLowerCase() });
 }
 
 /** Delete a tag no item has. */
 export async function deleteTag(db: Db, actor: Actor, artistId: string, tagId: string) {
   await requireOnArtist(db, actor, artistId, "manage-tags");
   const tag = await tagOf(db, artistId, tagId);
-  const [used] = await db.select({ id: mediaItemTags.mediaId }).from(mediaItemTags).where(eq(mediaItemTags.tagId, tag.id)).limit(1);
-  if (used) throw new WorkspaceError("tag-in-use");
-  await db.delete(mediaTags).where(eq(mediaTags.id, tag.id));
+  // Checked and deleted in one statement, so an item tagged meanwhile keeps its tag.
+  const deleted = await db
+    .delete(mediaTags)
+    .where(and(eq(mediaTags.id, tag.id), sql`not exists (select 1 from media_item_tags where tag_id = ${tag.id})`))
+    .returning({ id: mediaTags.id });
+  if (deleted.length === 0) throw new WorkspaceError("tag-in-use");
   log.info("media_tag.deleted", { artistId, tagId: tag.id });
 }
