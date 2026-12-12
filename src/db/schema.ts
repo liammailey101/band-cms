@@ -69,7 +69,7 @@ export const signInLinks = pgTable("sign_in_links", {
   /** Set when the link is used; a used link never works again. */
   usedAt: timestamp("used_at", { withTimezone: true }),
   createdAt: createdAt(),
-});
+}, (t) => [index("sign_in_links_staff").on(t.staffId)]);
 
 /** A signed-in admin session. Only a hash of its token is kept. */
 export const staffSessions = pgTable("staff_sessions", {
@@ -80,7 +80,7 @@ export const staffSessions = pgTable("staff_sessions", {
   tokenHash: text("token_hash").notNull().unique(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: createdAt(),
-});
+}, (t) => [index("staff_sessions_staff").on(t.staffId)]);
 
 /** A solo act or band managed within a Workspace (CONTEXT.md: Artist). */
 export const artists = pgTable("artists", {
@@ -96,7 +96,7 @@ export const artists = pgTable("artists", {
   /** The member number given to this Artist's newest Fan; the next Fan gets one more. */
   lastMemberNumber: integer("last_member_number").notNull().default(0),
   createdAt: createdAt(),
-});
+}, (t) => [index("artists_workspace").on(t.workspaceId)]);
 
 /** One website with its own address, belonging to an Artist (CONTEXT.md: Site). */
 export const sites = pgTable("sites", {
@@ -114,7 +114,7 @@ export const sites = pgTable("sites", {
   /** The Site's redirects, one a line as "old address | where it goes" (src/sites/redirects.ts); checked when saved. */
   redirects: text("redirects").notNull().default(""),
   createdAt: createdAt(),
-});
+}, (t) => [index("sites_artist").on(t.artistId)]);
 
 /** What a Staff member may do for one Artist (CONTEXT.md: Designer, Editor). */
 export const artistRole = pgEnum("artist_role", ["designer", "editor", "contributor"]);
@@ -133,7 +133,7 @@ export const artistRoles = pgTable(
     role: artistRole("role").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.staffId, t.artistId] })],
+  (t) => [primaryKey({ columns: [t.staffId, t.artistId] }), index("artist_roles_artist").on(t.artistId)],
 );
 
 /**
@@ -228,7 +228,7 @@ export const componentInstances = pgTable("component_instances", {
   /** Which of the parent's slots (a column; 0 for a section) it sits in. */
   slot: integer("slot").notNull().default(0),
   createdAt: createdAt(),
-});
+}, (t) => [index("component_instances_page_position").on(t.pageId, t.position)]);
 
 /**
  * A private link that shows a Page's Draft on its Site, for Staff and anyone
@@ -244,7 +244,7 @@ export const previewLinks = pgTable("preview_links", {
   createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: createdAt(),
-});
+}, (t) => [index("preview_links_page").on(t.pageId)]);
 
 /**
  * One saved state of a Site's Theme design tokens (CONTEXT.md: Theme). Every
@@ -312,7 +312,7 @@ export const customCssAttempts = pgTable(
     css: text("css").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.siteId, t.staffId] })],
+  (t) => [primaryKey({ columns: [t.siteId, t.staffId] }), index("custom_css_attempts_staff").on(t.staffId)],
 );
 
 /** What kind of thing a media item is; decides how it is checked, stored and shown. */
@@ -412,7 +412,7 @@ export const mediaTagSuggestions = pgTable("media_tag_suggestions", {
   altText: text("alt_text"),
   appliedAt: timestamp("applied_at", { withTimezone: true }),
   createdAt: createdAt(),
-});
+}, (t) => [index("media_tag_suggestions_artist").on(t.artistId)]);
 
 /** A News post as an Editor is changing it; the shape of `news_posts.draft`. */
 export type NewsPostDraft = {
@@ -957,7 +957,7 @@ export const fanSignInLinks = pgTable("fan_sign_in_links", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   usedAt: timestamp("used_at", { withTimezone: true }),
   createdAt: createdAt(),
-});
+}, (t) => [index("fan_sign_in_links_artist").on(t.artistId), index("fan_sign_in_links_site").on(t.siteId)]);
 
 /** A signed-in Fan's session. Good on every Site of the Fan's Artist; its cookie belongs to one Site's address. */
 export const fanSessions = pgTable("fan_sessions", {
@@ -968,7 +968,7 @@ export const fanSessions = pgTable("fan_sessions", {
   tokenHash: text("token_hash").notNull().unique(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: createdAt(),
-});
+}, (t) => [index("fan_sessions_fan").on(t.fanId)]);
 
 /** A presale code for an Artist's Fans: shown only to signed-in Fans, on every Site of the Artist, as soon as saved. */
 export const presaleCodes = pgTable(
@@ -1059,7 +1059,7 @@ export const fanStoryPhotos = pgTable(
     altText: text("alt_text").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("fan_story_photos_story").on(t.storyId, t.position)],
+  (t) => [index("fan_story_photos_story").on(t.storyId, t.position), index("fan_story_photos_artist").on(t.artistId)],
 );
 
 /** What a Fan data request was (UK GDPR): the Artist's whole Fan list exported, one Fan's data exported, or one Fan deleted. */
@@ -1175,7 +1175,7 @@ export const enquiries = pgTable(
     emailStatus: enquiryEmailStatus("email_status").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("enquiries_artist_created").on(t.artistId, t.createdAt)],
+  (t) => [index("enquiries_artist_created").on(t.artistId, t.createdAt), index("enquiries_site").on(t.siteId)],
 );
 
 /** Recent enquiries per Site, by a keyed hash of the sender's IP address only, to cap how many one sender can make (src/forms/enquiries.ts). Kept a day. */

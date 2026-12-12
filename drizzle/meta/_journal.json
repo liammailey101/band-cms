@@ -295,6 +295,13 @@
       "when": 1797089168151,
       "tag": "0041_media_tag_suggestions",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797107590539,
+      "tag": "0042_site_page_indexes",
+      "breakpoints": true
     }
   ]
 }
