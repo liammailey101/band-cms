@@ -102,7 +102,7 @@ describe("the Artist profile", () => {
   it.each([
     [{ shortBio: "x".repeat(501) }, "short-bio-too-long", "shortBio"],
     [{ genre: "x".repeat(101) }, "genre-too-long", "genre"],
-    [{ socialLinks: "instagram.com/band" }, "profile-social-links-invalid", "socialLinks"],
+    [{ socialLinks: "http://instagram.com/band" }, "profile-social-links-invalid", "socialLinks"],
     [{ supporterLinks: "https://ko-fi.com/band" }, "profile-supporter-links-invalid", "supporterLinks"],
     [{ bookingEmail: "not an email" }, "booking-invalid", "bookingEmail"],
     [{ bookingEmail: "a@b.co?bcc=x@y.z" }, "booking-invalid", "bookingEmail"],
@@ -111,6 +111,21 @@ describe("the Artist profile", () => {
   ])("refuses %j", async (change, code, field) => {
     const { editor, artist } = await givenTeam();
     await expect(saveArtistProfile(db, editor, artist.id, form(change))).rejects.toMatchObject({ code, field });
+  });
+
+  it("refuses every problem at once, and adds https:// to a link typed without it", async () => {
+    const { editor, artist } = await givenTeam();
+    await expect(saveArtistProfile(db, editor, artist.id, form({ genre: "x".repeat(101), bookingPhone: "call us", logo: "not-an-id" }))).rejects.toMatchObject({
+      problems: [
+        { field: "genre", code: "genre-too-long" },
+        { field: "logo", code: "media-not-found" },
+        { field: "bookingPhone", code: "booking-invalid" },
+      ],
+    });
+    await saveArtistProfile(db, editor, artist.id, form({ socialLinks: "www.instagram.com/theundertones", supporterLinks: "Ko-fi | ko-fi.com/band" }));
+    const saved = await editableArtistProfile(db, editor, artist.id);
+    expect(saved.socialLinks.map((l) => l.url)).toEqual(["https://www.instagram.com/theundertones"]);
+    expect(saved.supporterLinks).toEqual([{ label: "Ko-fi", url: "https://ko-fi.com/band" }]);
   });
 
   it("uses only the Artist's own described images and files, and only for Editors and owners", async () => {
@@ -183,8 +198,8 @@ describe("press quotes", () => {
   it.each([
     [{ outlet: "" }, "name-missing", "outlet"],
     [{ quote: "" }, "press-quote-invalid", "quote"],
-    [{ link: "http://insecure.example" }, "press-link-invalid", "link"],
-    [{ date: "1979-02-30" }, "press-date-invalid", "date"],
+    [{ link: "http://insecure.example" }, "link-invalid", "link"],
+    [{ date: "1979-02-30" }, "date-invalid", "date"],
   ])("refuse %j", async (change, code, field) => {
     const { editor, artist } = await givenTeam();
     await expect(addPressQuote(db, editor, artist.id, { outlet: "NME", quote: "Great.", link: "", date: "", ...change })).rejects.toMatchObject({ code, field });

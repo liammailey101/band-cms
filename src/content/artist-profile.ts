@@ -1,4 +1,6 @@
 import { eq } from "drizzle-orm";
+import { checkFields } from "@/admin/forms/problems";
+import { CHECKS } from "@/admin/forms/rules";
 import type { RichTextBlock } from "../components/rich-text";
 import type { Db } from "../db/client";
 import { artistProfiles, artists, type ArtistLink, type BookingContact } from "../db/schema";
@@ -8,7 +10,7 @@ import { richTextFromInput } from "./rich-text-input";
 import { WorkspaceError } from "../admin/workspace-error";
 import { loadArtistMedia, needsAltText } from "../media/media";
 import { log } from "../observability/log";
-import { isLink, linesOf } from "./fields";
+import { linesOf } from "./fields";
 
 /**
  * The Artist profile (CONTEXT.md: Artist profile): bios, logo, hero images,
@@ -126,53 +128,82 @@ export async function editableArtistProfile(db: Db, actor: Actor, artistId: stri
  */
 export async function saveArtistProfile(db: Db, actor: Actor, artistId: string, input: ArtistProfileInput) {
   await requireOnArtist(db, actor, artistId, "edit-live-content");
-  const shortBio = input.shortBio.trim();
-  if (shortBio.length > 500) throw new WorkspaceError("short-bio-too-long", "shortBio");
-  if (input.longBio.length > 50_000) throw new WorkspaceError("body-too-long", "longBio");
-  const longBio = richTextFromInput(input.longBio, "longBio");
-  const genre = input.genre.trim();
-  if (genre.length > 100) throw new WorkspaceError("genre-too-long", "genre");
-
-  const socialLinks = linesOf(input.socialLinks, { maxLines: 20, maxLength: 500 }, "profile-social-links-invalid", "socialLinks").map((url) => {
-    if (!isLink(url)) throw new WorkspaceError("profile-social-links-invalid", "socialLinks");
-    return { label: socialLinkLabel(url), url };
-  });
-  const supporterLinks = linesOf(input.supporterLinks, { maxLines: 20, maxLength: 700 }, "profile-supporter-links-invalid", "supporterLinks").map((line) => {
-    const split = line.indexOf("|");
-    const label = split < 0 ? "" : line.slice(0, split).trim();
-    const url = split < 0 ? "" : line.slice(split + 1).trim();
-    if (!label || label.length > 100 || !isLink(url)) throw new WorkspaceError("profile-supporter-links-invalid", "supporterLinks");
-    return { label, url };
-  });
-
-  const booking = { name: input.bookingName.trim(), email: input.bookingEmail.trim(), phone: input.bookingPhone.trim() };
-  if (booking.name.length > 200) throw new WorkspaceError("booking-invalid", "bookingName");
-  if (booking.email && (booking.email.length > 254 || !/^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(booking.email))) {
-    throw new WorkspaceError("booking-invalid", "bookingEmail");
-  }
-  if (booking.phone && !/^[+\d][\d\s()-]{4,29}$/.test(booking.phone)) throw new WorkspaceError("booking-invalid", "bookingPhone");
-
   const ids = (list: string[]) => [...new Set(list.map((id) => id.trim().toLowerCase()).filter(Boolean))];
-  const heroImages = ids(input.heroImages);
-  const pressPhotos = ids(input.pressPhotos);
-  if (heroImages.length > MAX_IMAGES) throw new WorkspaceError("profile-too-many-images", "heroImages");
-  if (pressPhotos.length > MAX_IMAGES) throw new WorkspaceError("profile-too-many-images", "pressPhotos");
-  const logo = input.logo.trim().toLowerCase() || null;
-  const techRider = input.techRider.trim().toLowerCase() || null;
-
-  const found = await loadArtistMedia(db, artistId, [...heroImages, ...pressPhotos, ...(logo ? [logo] : []), ...(techRider ? [techRider] : [])]);
-  const checkImages = (list: string[], field: string) => {
+  const heroIds = ids(input.heroImages);
+  const pressIds = ids(input.pressPhotos);
+  const logoId = input.logo.trim().toLowerCase() || null;
+  const riderId = input.techRider.trim().toLowerCase() || null;
+  const found = await loadArtistMedia(db, artistId, [...heroIds, ...pressIds, ...(logoId ? [logoId] : []), ...(riderId ? [riderId] : [])].filter(isUuid));
+  const images = (list: string[], field: string) => {
+    if (list.length > MAX_IMAGES) throw new WorkspaceError("profile-too-many-images", field);
     for (const id of list) {
-      const item = isUuid(id) ? found.get(id) : undefined;
+      const item = found.get(id);
       if (item?.kind !== "image") throw new WorkspaceError("media-not-found", field);
       // WCAG 1.1.1: the profile is live at once, so its images must already be described.
       if (needsAltText(item)) throw new WorkspaceError("image-needs-alt", field);
     }
+    return list;
   };
-  checkImages(logo ? [logo] : [], "logo");
-  checkImages(heroImages, "heroImages");
-  checkImages(pressPhotos, "pressPhotos");
-  if (techRider && found.get(techRider)?.kind !== "file") throw new WorkspaceError("media-not-found", "techRider");
+  const link = (url: string) => {
+    const checked = CHECKS.link(url);
+    return checked.ok && checked.value ? checked.value : null;
+  };
+
+  // Every field is checked, so a refused form lists all its problems at once.
+  const { bookingName, bookingEmail, bookingPhone, ...fields } = checkFields({
+    shortBio: () => {
+      const shortBio = input.shortBio.trim();
+      if (shortBio.length > 500) throw new WorkspaceError("short-bio-too-long", "shortBio");
+      return shortBio;
+    },
+    longBio: () => {
+      if (input.longBio.length > 50_000) throw new WorkspaceError("body-too-long", "longBio");
+      return richTextFromInput(input.longBio, "longBio");
+    },
+    genre: () => {
+      const genre = input.genre.trim();
+      if (genre.length > 100) throw new WorkspaceError("genre-too-long", "genre");
+      return genre;
+    },
+    logo: () => images(logoId ? [logoId] : [], "logo")[0] ?? null,
+    heroImages: () => images(heroIds, "heroImages"),
+    socialLinks: () =>
+      linesOf(input.socialLinks, { maxLines: 20, maxLength: 500 }, "profile-social-links-invalid", "socialLinks").map((line) => {
+        const url = link(line);
+        if (!url) throw new WorkspaceError("profile-social-links-invalid", "socialLinks");
+        return { label: socialLinkLabel(url), url };
+      }),
+    supporterLinks: () =>
+      linesOf(input.supporterLinks, { maxLines: 20, maxLength: 700 }, "profile-supporter-links-invalid", "supporterLinks").map((line) => {
+        const split = line.indexOf("|");
+        const label = split < 0 ? "" : line.slice(0, split).trim();
+        const url = split < 0 ? null : link(line.slice(split + 1));
+        if (!label || label.length > 100 || !url) throw new WorkspaceError("profile-supporter-links-invalid", "supporterLinks");
+        return { label, url };
+      }),
+    pressPhotos: () => images(pressIds, "pressPhotos"),
+    techRider: () => {
+      if (riderId && found.get(riderId)?.kind !== "file") throw new WorkspaceError("media-not-found", "techRider");
+      return riderId;
+    },
+    bookingName: () => {
+      const name = input.bookingName.trim();
+      if (name.length > 200) throw new WorkspaceError("booking-invalid", "bookingName");
+      return name;
+    },
+    bookingEmail: () => {
+      const email = input.bookingEmail.trim();
+      if (email && (email.length > 254 || !/^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(email))) throw new WorkspaceError("booking-invalid", "bookingEmail");
+      return email;
+    },
+    bookingPhone: () => {
+      const phone = input.bookingPhone.trim();
+      if (phone && !/^[+\d][\d\s()-]{4,29}$/.test(phone)) throw new WorkspaceError("booking-invalid", "bookingPhone");
+      return phone;
+    },
+  });
+  const { shortBio, longBio, genre, logo, heroImages, socialLinks, supporterLinks, pressPhotos, techRider } = fields;
+  const booking = { name: bookingName, email: bookingEmail, phone: bookingPhone };
 
   const values = { shortBio, longBio, genre, logo, heroImages, socialLinks, supporterLinks, pressPhotos, techRider, booking, updatedAt: new Date() };
   await db

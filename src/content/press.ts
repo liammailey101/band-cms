@@ -6,7 +6,8 @@ import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { log } from "../observability/log";
-import { isRealDate, optionalLink } from "./fields";
+import { checkFields, need } from "@/admin/forms/problems";
+import { CHECKS } from "@/admin/forms/rules";
 
 /**
  * Press quotes (CONTEXT.md: Press quote): what the press has said about an
@@ -70,13 +71,15 @@ async function quoteOf(db: Pick<Db, "select">, artistId: string, quoteId: string
 }
 
 function quoteFields(input: PressQuoteInput) {
-  const outlet = input.outlet.trim();
-  if (!outlet) throw new WorkspaceError("name-missing", "outlet");
-  if (outlet.length > 200) throw new WorkspaceError("press-quote-invalid", "outlet");
-  const quote = input.quote.trim();
-  if (!quote || quote.length > 1000) throw new WorkspaceError("press-quote-invalid", "quote");
-  const link = optionalLink(input.link, "press-link-invalid", "link");
-  const date = input.date.trim() || null;
-  if (date && !isRealDate(date)) throw new WorkspaceError("press-date-invalid", "date");
-  return { outlet, quote, link, date };
+  // Every field is checked, so a refused form lists all its problems at once.
+  return checkFields({
+    outlet: () => need(CHECKS.name(input.outlet), "outlet"),
+    quote: () => {
+      const quote = input.quote.trim();
+      if (!quote || quote.length > 1000) throw new WorkspaceError("press-quote-invalid", "quote");
+      return quote;
+    },
+    link: () => need(CHECKS.link(input.link), "link"),
+    date: () => need(CHECKS.date(input.date), "date"),
+  });
 }

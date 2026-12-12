@@ -573,10 +573,6 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["custom CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`, () => "theme-customCss"],
     ["an upload", () => `/midnight-mango/artists/${undertonesId}/media?error=media-unsupported&field=file`, () => "media-file"],
     ["alt text", () => `/midnight-mango${mediaItemPath}?error=alt-text-in-use&field=altText`, () => "media-altText"],
-    ["a profile field", () => `/midnight-mango/artists/${undertonesId}/profile?error=booking-invalid&field=bookingEmail`, () => "profile-bookingEmail"],
-    ["hero images", () => `/midnight-mango/artists/${undertonesId}/profile?error=image-needs-alt&field=heroImages`, () => "profile-heroImages"],
-    ["a Line-up member field", () => `/midnight-mango${memberPath}?error=name-missing&field=name`, () => "member-name"],
-    ["a press quote field", () => `/midnight-mango${pressQuotePath}?error=press-link-invalid&field=link`, () => "press-link"],
     ["a mailing list API key", () => `/midnight-mango/artists/${undertonesId}/mailing-list?error=mailing-key-invalid&field=apiKey`, () => "mailing-apiKey"],
     ["a Saved theme name", () => `/midnight-mango${sitePath}/theme?error=saved-theme-name-taken&field=name`, () => "saved-theme-name"],
     ["a Bandsintown API key", () => `/midnight-mango/artists/${undertonesId}/bandsintown?error=bandsintown-key-invalid&field=apiKey`, () => "bandsintown-apiKey"],
@@ -606,6 +602,10 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["a Photo gallery", () => `/midnight-mango${galleryPath}?error=gallery-date-invalid&field=date&problems=date:gallery-date-invalid,slug:slug-invalid`, ["gallery-date", "gallery-slug"]],
     ["a Video gallery", () => `/midnight-mango${videoGalleryPath}?error=description-too-long&field=description&problems=description:description-too-long,addLinks:video-link-invalid`, ["video-gallery-description", "video-gallery-addLinks"]],
     ["a Song", () => `/midnight-mango/artists/${undertonesId}/songs/new?error=title-missing&field=title&problems=title:title-missing,slug:slug-invalid`, ["song-title", "song-slug"]],
+    ["an Artist profile", () => `/midnight-mango/artists/${undertonesId}/profile?error=image-needs-alt&field=heroImages&problems=heroImages:image-needs-alt,bookingEmail:booking-invalid`, ["profile-heroImages", "profile-bookingEmail"]],
+    ["a Line-up member", () => `/midnight-mango${memberPath}?error=name-missing&field=name&problems=name:name-missing,role:name-too-long`, ["member-name", "member-role"]],
+    ["a press quote", () => `/midnight-mango${pressQuotePath}?error=link-invalid&field=link&problems=link:link-invalid,date:date-invalid`, ["press-link", "press-date"]],
+    ["a new presale code", () => `/midnight-mango/artists/${undertonesId}/presale-codes/new?error=title-missing&field=title&problems=title:title-missing,showUntil:presale-date-invalid`, ["presale-title", "presale-showUntil"]],
   ] as const)("summarises a refused %s, marks each field, puts focus on the summary and passes axe", async (_, path, fieldIds) => {
     const page = await signedIn.newPage();
     expect(await violations(page, admin(path()))).toEqual([]);

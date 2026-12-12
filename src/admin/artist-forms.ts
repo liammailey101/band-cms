@@ -64,8 +64,8 @@ export function profileInput(form: FormData): ArtistProfileInput {
 }
 
 export const MEMBER_FIELDS: SettingsField[] = [
-  { name: "name", label: "Name", kind: "text" },
-  { name: "role", label: "Role", kind: "text", hint: "Optional, such as Vocals or Bass, backing vocals." },
+  { name: "name", label: "Name", kind: "text", check: "name", count: "name" },
+  { name: "role", label: "Role", kind: "text", check: "optionalName", count: "name", hint: "Optional, such as Vocals or Bass, backing vocals." },
   { name: "photo", label: "Photo", kind: "media", accept: "image", hint: "Optional. It needs alt text." },
   { name: "bio", label: "Bio", kind: "textarea", hint: "Optional, up to 5,000 characters." },
   { name: "current", label: "In the current line-up (untick for a past member)", kind: "checkbox" },
@@ -81,10 +81,10 @@ export function memberInput(form: FormData): LineupMemberInput {
 }
 
 export const PRESS_FIELDS: SettingsField[] = [
-  { name: "outlet", label: "Outlet", kind: "text", hint: "Who said it, such as NME or a writer's name." },
+  { name: "outlet", label: "Outlet", kind: "text", check: "name", count: "name", hint: "Who said it, such as NME or a writer's name." },
   { name: "quote", label: "Quote", kind: "textarea", hint: "Up to 1,000 characters, without quotation marks." },
-  { name: "link", label: "Article link", kind: "url", hint: "Optional: an https address." },
-  { name: "date", label: "Date", kind: "date", hint: "Optional: when it was published." },
+  { name: "link", label: "Article link", kind: "url", check: "link", hint: "Optional: a web address, such as https://www.nme.com/review." },
+  { name: "date", label: "Date", kind: "date", check: "date", hint: "Optional: when it was published." },
 ];
 
 export function pressFormValues(quote: PressQuote | null): Record<string, string> {
@@ -97,11 +97,11 @@ export function pressInput(form: FormData): PressQuoteInput {
 }
 
 export const PRESALE_FIELDS: SettingsField[] = [
-  { name: "title", label: "What it's for", kind: "text", hint: "Such as Belfast Ulster Hall presale." },
+  { name: "title", label: "What it's for", kind: "text", check: "title", count: "title", hint: "Such as Belfast Ulster Hall presale." },
   { name: "code", label: "Code", kind: "text", hint: "What Fans type in at the ticket shop." },
   { name: "details", label: "Details", kind: "textarea", hint: "Optional: when the presale opens, ticket limits and so on." },
-  { name: "link", label: "Ticket link", kind: "url", hint: "Optional: an https address where Fans use the code." },
-  { name: "showUntil", label: "Last day shown", kind: "date", hint: "Optional: Fans stop seeing it after this day." },
+  { name: "link", label: "Ticket link", kind: "url", check: "link", hint: "Optional: the web address where Fans use the code." },
+  { name: "showUntil", label: "Last day shown", kind: "date", check: "date", messages: { "date-invalid": "presale-date-invalid" }, hint: "Optional: Fans stop seeing it after this day." },
 ];
 
 export function presaleFormValues(code: PresaleCode | null): Record<string, string> {

@@ -15,7 +15,7 @@ type Props = {
 /**
  * Several images ticked from the media library, posted as repeated `name`
  * fields in the order chosen ones were saved, then newly ticked ones. When
- * refused, the first box gets focus and the reason is read out.
+ * refused, the first box (which the error summary links to) carries the reason.
  */
 export function ImageChecklist({ id, name, legend, hint, options, chosen, error }: Props) {
   const order = new Map(chosen.map((value, i) => [value, i]));
@@ -46,7 +46,6 @@ export function ImageChecklist({ id, name, legend, hint, options, chosen, error 
                     id={i === 0 ? id : undefined}
                     aria-invalid={error && i === 0 ? true : undefined}
                     aria-describedby={error && i === 0 ? `${id}-error` : undefined}
-                    autoFocus={!!error && i === 0}
                   />
                   <span>
                     {option.title}

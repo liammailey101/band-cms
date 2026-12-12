@@ -5,7 +5,8 @@ import { artists, presaleCodes } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
-import { isRealDate, optionalLink } from "../content/fields";
+import { checkFields, need } from "@/admin/forms/problems";
+import { CHECKS } from "@/admin/forms/rules";
 import { log } from "../observability/log";
 
 /**
@@ -81,15 +82,20 @@ async function codeOf(db: Pick<Db, "select">, artistId: string, codeId: string) 
 }
 
 function codeFields(input: PresaleCodeInput) {
-  const title = input.title.trim();
-  if (!title) throw new WorkspaceError("name-missing", "title");
-  if (title.length > 200) throw new WorkspaceError("presale-code-invalid", "title");
-  const code = input.code.trim();
-  if (!code || code.length > 100) throw new WorkspaceError("presale-code-invalid", "code");
-  const details = input.details.trim();
-  if (details.length > 1000) throw new WorkspaceError("presale-code-invalid", "details");
-  const link = optionalLink(input.link, "presale-link-invalid", "link");
-  const showUntil = input.showUntil.trim() || null;
-  if (showUntil && !isRealDate(showUntil)) throw new WorkspaceError("presale-date-invalid", "showUntil");
-  return { title, code, details, link, showUntil };
+  // Every field is checked, so a refused form lists all its problems at once.
+  return checkFields({
+    title: () => need(CHECKS.title(input.title), "title"),
+    code: () => {
+      const code = input.code.trim();
+      if (!code || code.length > 100) throw new WorkspaceError("presale-code-invalid", "code");
+      return code;
+    },
+    details: () => {
+      const details = input.details.trim();
+      if (details.length > 1000) throw new WorkspaceError("presale-code-invalid", "details");
+      return details;
+    },
+    link: () => need(CHECKS.link(input.link), "link"),
+    showUntil: () => need(CHECKS.date(input.showUntil), "showUntil", { "date-invalid": "presale-date-invalid" }),
+  });
 }
