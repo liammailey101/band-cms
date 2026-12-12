@@ -94,7 +94,7 @@ async function readUpload(file: File) {
 }
 
 /** Alt text as kept: trimmed, null when there is none. */
-function checkedAltText(raw: string | undefined) {
+export function checkedAltText(raw: string | undefined) {
   const altText = (raw ?? "").trim();
   if (altText.length > 500) throw new WorkspaceError("alt-text-too-long", "altText");
   return altText || null;
