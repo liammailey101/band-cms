@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Notice } from "@/admin/components/notice";
+import { FilterBar } from "@/admin/components/filter-bar";
+import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
+import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { pageRequestFor } from "@/admin/list-page-sizes";
@@ -14,7 +17,7 @@ import { listPresaleCodes, presaleCodesArtist } from "@/fans/presale-codes";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ deleted?: string; page?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 };
 
 export const metadata: Metadata = { title: "Presale codes" };
@@ -26,7 +29,8 @@ export default async function PresaleCodesScreen({ params, searchParams }: Props
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const artist = await presaleCodesArtist(db, staff, artistId).catch(notFoundOnRefusal);
-  const codes = await listPresaleCodes(db, staff, artist.id, await pageRequestFor(db, staff.id, "presale-codes", query));
+  const filter = readListFilter(LIST_FILTERS["presale-codes"], query);
+  const codes = await listPresaleCodes(db, staff, artist.id, { filter, page: await pageRequestFor(db, staff.id, "presale-codes", query) });
   const base = adminPath(slug, `/artists/${artist.id}/presale-codes`);
 
   return (
@@ -38,8 +42,9 @@ export default async function PresaleCodesScreen({ params, searchParams }: Props
       <Button asChild className="mb-6">
         <Link href={`${base}/new`}>Add a presale code</Link>
       </Button>
+      <FilterBar workspace={slug} path={`/artists/${artist.id}/presale-codes`} id="presale-codes" spec={LIST_FILTERS["presale-codes"]} filter={filter} total={codes.total} noun={["presale code", "presale codes"]} />
       {codes.total === 0 ? (
-        <p className="text-sm text-muted-foreground">No presale codes yet.</p>
+        <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "No presale codes match these filters." : "No presale codes yet."}</p>
       ) : (
         <>
           <Table>
@@ -64,7 +69,7 @@ export default async function PresaleCodesScreen({ params, searchParams }: Props
               ))}
             </TableBody>
           </Table>
-          <ListPager workspace={slug} path={`/artists/${artist.id}/presale-codes`} list="presale-codes" paged={codes} noun={["presale code", "presale codes"]} />
+          <ListPager workspace={slug} path={`/artists/${artist.id}/presale-codes`} query={filter} list="presale-codes" paged={codes} noun={["presale code", "presale codes"]} />
         </>
       )}
     </>

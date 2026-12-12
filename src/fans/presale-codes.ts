@@ -1,4 +1,7 @@
+import { isoSiteDate } from "../content/dates";
 import { and, asc, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
+import { searchWhere } from "../db/like";
+import type { ListFilter } from "../admin/lists/list-filter";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import type { Db } from "../db/client";
 import { artists, presaleCodes } from "../db/schema";
@@ -27,11 +30,24 @@ export async function presaleCodesArtist(db: Db, actor: Actor, artistId: string)
 }
 
 /** The Artist's presale codes, newest first, for the admin. */
-export async function listPresaleCodes(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
+export async function listPresaleCodes(db: Db, actor: Actor, artistId: string, options: { filter?: ListFilter; page?: PageRequest; now?: Date } = {}) {
   await requireOnArtist(db, actor, artistId, "manage-presale-codes");
-  const where = eq(presaleCodes.artistId, artistId);
+  const { filter = {}, page } = options;
+  const today = isoSiteDate(options.now ?? new Date());
+  const where = and(
+    eq(presaleCodes.artistId, artistId),
+    searchWhere(filter.q, presaleCodes.title, presaleCodes.code),
+    filter.showing === "now" ? or(isNull(presaleCodes.showUntil), gte(presaleCodes.showUntil, today)) : undefined,
+    filter.showing === "ended" ? sql`${presaleCodes.showUntil} < ${today}` : undefined,
+  );
+  const order =
+    filter.sort === "oldest"
+      ? [asc(presaleCodes.createdAt), asc(presaleCodes.id)]
+      : filter.sort === "title"
+        ? [asc(sql`lower(${presaleCodes.title})`), asc(presaleCodes.id)]
+        : [desc(presaleCodes.createdAt), desc(presaleCodes.id)];
   return fetchPage(page, () => countRows(db, presaleCodes, where), (limit, offset) =>
-    limited(db.select().from(presaleCodes).where(where).orderBy(desc(presaleCodes.createdAt), desc(presaleCodes.id)).$dynamic(), limit, offset),
+    limited(db.select().from(presaleCodes).where(where).orderBy(...order).$dynamic(), limit, offset),
   );
 }
 

@@ -1,3 +1,4 @@
+import { CONTENT_TYPES } from "@/admin/content-types";
 import { RELEASE_TYPE_LABELS } from "@/content/release-names";
 import { CONTENT_STATUS_CHOICES, type FilterChoice, type ListFilterSpec } from "./list-filter";
 
@@ -8,7 +9,13 @@ const CONTENT_SORTS = [
   { value: "title", label: "Title A to Z" },
 ] as const satisfies readonly FilterChoice[];
 
-/** Each list's filter bar: its search, status, own filters and sorts. The first sort is "newest", which the list functions use when none is chosen. */
+/** Newest first, then oldest first, for lists of things added over time. */
+const ADDED_SORTS = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+] as const satisfies readonly FilterChoice[];
+
+/** Each list's filter bar: its search, status, own filters and sorts. Its first sort is the order its list function uses when none is chosen. */
 export const LIST_FILTERS = {
   news: {
     search: { label: "Search titles" },
@@ -63,5 +70,121 @@ export const LIST_FILTERS = {
       },
     ],
     sorts: CONTENT_SORTS,
+  },
+  artists: {
+    search: { label: "Search Artists" },
+    sorts: [
+      { value: "name", label: "Name A to Z" },
+      { value: "newest", label: "Newest first" },
+    ],
+  },
+  staff: {
+    search: { label: "Search names and emails" },
+    filters: [
+      {
+        name: "kind",
+        label: "Account",
+        choices: [
+          { value: "owners", label: "Owners" },
+          { value: "staff", label: "Staff with roles" },
+        ],
+      },
+    ],
+    sorts: [
+      { value: "owners", label: "Owners first" },
+      { value: "name", label: "Name A to Z" },
+      { value: "newest", label: "Newest first" },
+    ],
+  },
+  pages: {
+    search: { label: "Search titles and addresses" },
+    status: [
+      { value: "live", label: "Live" },
+      { value: "draft", label: "Never published" },
+      { value: "changed", label: "Unpublished changes" },
+    ],
+    sorts: [
+      { value: "path", label: "Address A to Z" },
+      { value: "title", label: "Title A to Z" },
+    ],
+  },
+  media: {
+    search: { label: "Search titles and file names" },
+    filters: [
+      {
+        name: "type",
+        label: "Type",
+        choices: [
+          { value: "image", label: "Images" },
+          { value: "video", label: "Videos" },
+          { value: "audio", label: "Audio" },
+          { value: "file", label: "Other files" },
+        ],
+      },
+    ],
+    sorts: CONTENT_SORTS,
+  },
+  fans: {
+    search: { label: "Search emails" },
+    filters: [
+      {
+        name: "newsletter",
+        label: "Newsletter",
+        choices: [
+          { value: "yes", label: "Opted in" },
+          { value: "no", label: "Not opted in" },
+        ],
+      },
+    ],
+    sorts: [...ADDED_SORTS, { value: "email", label: "Email A to Z" }],
+  },
+  press: {
+    search: { label: "Search quotes and outlets" },
+    sorts: [...ADDED_SORTS, { value: "outlet", label: "Outlet A to Z" }],
+  },
+  "presale-codes": {
+    search: { label: "Search titles and codes" },
+    filters: [
+      {
+        name: "showing",
+        label: "Showing",
+        choices: [
+          { value: "now", label: "Showing now" },
+          { value: "ended", label: "Ended" },
+        ],
+      },
+    ],
+    sorts: [...ADDED_SORTS, { value: "title", label: "Title A to Z" }],
+  },
+  enquiries: {
+    search: { label: "Search reply emails and forms" },
+    filters: [
+      {
+        name: "email",
+        label: "Emailed",
+        choices: [
+          { value: "sent", label: "Sent" },
+          { value: "failed", label: "Failed" },
+          { value: "not emailed", label: "Not emailed" },
+        ],
+      },
+    ],
+    sorts: ADDED_SORTS,
+  },
+  "fan-stories": {
+    search: { label: "Search titles and authors" },
+    status: [
+      { value: "pending", label: "Waiting for approval" },
+      { value: "approved", label: "Approved" },
+      { value: "declined", label: "Declined" },
+    ],
+    sorts: ADDED_SORTS,
+  },
+  approvals: {
+    filters: [{ name: "type", label: "Type", choices: Object.entries(CONTENT_TYPES).map(([value, type]) => ({ value, label: type.items })) }],
+    sorts: [
+      { value: "oldest", label: "Oldest first" },
+      { value: "newest", label: "Newest first" },
+    ],
   },
 } as const satisfies Record<string, ListFilterSpec>;

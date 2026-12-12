@@ -4,6 +4,9 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { Field } from "@/admin/components/field";
 import { FormChecks } from "@/admin/components/form-checks";
+import { FilterBar } from "@/admin/components/filter-bar";
+import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
+import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { PageStatusBadge } from "@/admin/components/page-status-badge";
@@ -22,7 +25,7 @@ import { platformDomain } from "@/routing/platform-domain";
 
 type Props = {
   params: Promise<{ workspace: string; site: string }>;
-  searchParams: Promise<{ error?: string; field?: string; problems?: string; page?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 };
 
 export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
@@ -40,7 +43,8 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const site = await siteForDesign(db, staff, siteId).catch(notFoundOnRefusal);
-  const pages = await listSitePages(db, staff, siteId, { only: "pages", page: await pageRequestFor(db, staff.id, "pages", query) });
+  const filter = readListFilter(LIST_FILTERS.pages, query);
+  const pages = await listSitePages(db, staff, siteId, { only: "pages", filter, page: await pageRequestFor(db, staff.id, "pages", query) });
   const { items: all } = await listSitePages(db, staff, siteId, { only: "frame-and-layouts" });
   const frame = all.find((page) => page.isFrame);
   const layouts = contentType.enumValues.map((type) => ({
@@ -62,6 +66,7 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
           Theme
         </Link>
       </PageHeader>
+      <FilterBar workspace={slug} path={`/sites/${site.id}`} id="pages" spec={LIST_FILTERS.pages} filter={filter} total={pages.total} noun={["Page", "Pages"]} />
       <FormChecks idPrefix="page" problems={summarised}>
         <Table>
           <TableHeader>
@@ -87,7 +92,8 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
             ))}
           </TableBody>
         </Table>
-        <ListPager workspace={slug} path={`/sites/${site.id}`} list="pages" paged={pages} noun={["Page", "Pages"]} />
+        {pages.total === 0 && isFiltered(filter) ? <p className="mt-4 text-muted-foreground">No Pages match these filters.</p> : null}
+        <ListPager workspace={slug} path={`/sites/${site.id}`} query={filter} list="pages" paged={pages} noun={["Page", "Pages"]} />
 
         <SectionCard title="Site frame" className="mt-10 max-w-xl">
           <p className="text-sm text-muted-foreground">

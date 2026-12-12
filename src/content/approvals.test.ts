@@ -186,6 +186,19 @@ describe("Approval", () => {
     expect(await liveGig(db, artist.id, "2027-03-14-ulster-hall")).toBeNull();
   });
 
+  it("queue by type, oldest first unless asked for newest", async () => {
+    const { band, editor, artist } = await givenTeam();
+    const gig = await createGig(db, band, artist.id, gigForm());
+    await submitForApproval(db, band, artist.id, "gig", gig.id);
+    const post = await createNewsPost(db, band, artist.id, { title: "New single" });
+    await submitForApproval(db, band, artist.id, "news", post.id);
+    const types = async (filter: Record<string, string>) => (await approvalQueue(db, editor, { filter })).items.map((item) => item.contentType);
+
+    expect(await types({})).toEqual(["gig", "news"]);
+    expect(await types({ sort: "newest" })).toEqual(["news", "gig"]);
+    expect(await types({ type: "news" })).toEqual(["news"]);
+  });
+
   it("keeps Staff's note while a sent-back Draft is reworked", async () => {
     const { band, editor, artist } = await givenTeam();
     const gig = await createGig(db, band, artist.id, gigForm());

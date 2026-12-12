@@ -6,6 +6,9 @@ import { Field } from "@/admin/components/field";
 import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
 import { pageRequestFor } from "@/admin/list-page-sizes";
+import { FilterBar } from "@/admin/components/filter-bar";
+import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
+import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
@@ -19,7 +22,7 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string }>;
-  searchParams: Promise<{ error?: string; field?: string; problems?: string; invited?: string; page?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 };
 
 export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
@@ -33,14 +36,16 @@ export default async function StaffPage({ params, searchParams }: Props) {
   const problems = problemsFromQuery(query);
   const { workspace, staff } = await requireOwner(slug);
   const db = getDb();
+  const filter = readListFilter(LIST_FILTERS.staff, query);
   const [people, artists] = await Promise.all([
-    listStaff(db, workspace.id, await pageRequestFor(db, staff.id, "staff", query)),
+    listStaff(db, workspace.id, { filter, page: await pageRequestFor(db, staff.id, "staff", query) }),
     listArtistsWithSites(db, workspace.id).then((found) => found.items),
   ]);
 
   return (
     <>
       <PageHeader title="Staff and roles" />
+      <FilterBar workspace={slug} path="/staff" id="staff" spec={LIST_FILTERS.staff} filter={filter} total={people.total} noun={["person", "people"]} />
       <FormChecks idPrefix="invite" problems={problems}>
         {query.invited ? (
           <Notice className="mb-6">Invitation sent. The link in it works for 7 days.</Notice>
@@ -77,7 +82,8 @@ export default async function StaffPage({ params, searchParams }: Props) {
             ))}
           </TableBody>
         </Table>
-        <ListPager workspace={slug} path="/staff" list="staff" paged={people} noun={["person", "people"]} />
+        {people.total === 0 && isFiltered(filter) ? <p className="mt-4 text-muted-foreground">No people match these filters.</p> : null}
+        <ListPager workspace={slug} path="/staff" query={filter} list="staff" paged={people} noun={["person", "people"]} />
 
         <SectionCard title="Invite someone" className="mt-10 max-w-xl">
             <form method="post" action={adminPath(slug, "/staff/invite")} noValidate className="grid gap-4">

@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FormError } from "@/admin/components/form-error";
 import { Notice } from "@/admin/components/notice";
+import { FilterBar } from "@/admin/components/filter-bar";
+import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
+import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { pageRequestFor } from "@/admin/list-page-sizes";
@@ -17,7 +20,7 @@ import { listFans } from "@/fans/fan-sign-in";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ deleted?: string; error?: string; page?: string; requestsPage?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 };
 
 export const metadata: Metadata = { title: "Fans" };
@@ -38,7 +41,8 @@ export default async function FansScreen({ params, searchParams }: Props) {
   const query = await searchParams;
   const { staff } = await requireStaff(slug);
   const db = getDb();
-  const { artist, fans } = await listFans(db, staff, artistId, await pageRequestFor(db, staff.id, "fans", query)).catch(notFoundOnRefusal);
+  const filter = readListFilter(LIST_FILTERS["fans"], query);
+  const { artist, fans } = await listFans(db, staff, artistId, { filter, page: await pageRequestFor(db, staff.id, "fans", query) }).catch(notFoundOnRefusal);
   const requests = await listFanDataRequests(db, staff, artist.id, await pageRequestFor(db, staff.id, "fan-data-requests", { page: query.requestsPage }));
   const path = `/artists/${artist.id}/fans`;
   const base = adminPath(slug, path);
@@ -57,8 +61,9 @@ export default async function FansScreen({ params, searchParams }: Props) {
         </Button>
         <p className="mt-2 text-sm text-muted-foreground">With each Fan&apos;s email sign-up and when they agreed. The download is recorded below.</p>
       </form>
+      <FilterBar workspace={slug} path={`/artists/${artistId}/fans`} id="fans" spec={LIST_FILTERS["fans"]} filter={filter} total={fans.total} noun={["Fan", "Fans"]} keep={{ requestsPage: query.requestsPage }} />
       {fans.total === 0 ? (
-        <p className="text-sm text-muted-foreground">No Fans yet.</p>
+        <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "No Fans match these filters." : "No Fans yet."}</p>
       ) : (
         <>
           <Table>
@@ -92,7 +97,7 @@ export default async function FansScreen({ params, searchParams }: Props) {
               ))}
             </TableBody>
           </Table>
-          <ListPager workspace={slug} path={path} query={{ requestsPage: query.requestsPage }} list="fans" paged={fans} noun={["Fan", "Fans"]} />
+          <ListPager workspace={slug} path={path} query={{ ...filter, requestsPage: query.requestsPage }} list="fans" paged={fans} noun={["Fan", "Fans"]} />
         </>
       )}
       <section aria-labelledby="requests-heading" className="mt-10">
@@ -131,7 +136,7 @@ export default async function FansScreen({ params, searchParams }: Props) {
             <ListPager
               workspace={slug}
               path={path}
-              query={{ page: query.page }}
+              query={{ ...filter, page: query.page }}
               pageParam="requestsPage"
               list="fan-data-requests"
               paged={requests}

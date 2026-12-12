@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { searchWhere } from "../db/like";
+import type { ListFilter } from "../admin/lists/list-filter";
 import { checkFields, checkFieldsAsync, FormProblems, need } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
 import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
-import { and, asc, eq, isNull, ne, not } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, ne, not, sql } from "drizzle-orm";
 import { isUniqueViolation } from "../db/errors";
 import type { Db } from "../db/client";
 import { artists, componentInstances, pages, previewLinks, sites, type ContentType, type PageDraft } from "../db/schema";
@@ -93,14 +95,22 @@ export async function listSitePages(
   db: Db,
   actor: Actor,
   siteId: string,
-  options: { only?: "pages" | "frame-and-layouts"; page?: PageRequest } = {},
+  options: { only?: "pages" | "frame-and-layouts"; page?: PageRequest; filter?: ListFilter } = {},
 ): Promise<Paged<SitePage>> {
   await siteForDesign(db, actor, siteId);
+  const filter = options.filter ?? {};
   const plainPage = and(isNull(pages.detailOf), eq(pages.isFrame, false));
+  const shownTitle = sql`coalesce(${pages.draft}->>'title', ${pages.title})`;
+  const shownPath = sql`coalesce(${pages.draft}->>'path', ${pages.path})`;
   const where = and(
     eq(pages.siteId, siteId),
     options.only === "pages" ? plainPage : options.only === "frame-and-layouts" ? not(plainPage!) : undefined,
+    searchWhere(filter.q, shownTitle, shownPath),
+    filter.status === "live" ? and(isNotNull(pages.publishedAt), isNull(pages.draft)) : undefined,
+    filter.status === "draft" ? isNull(pages.publishedAt) : undefined,
+    filter.status === "changed" ? and(isNotNull(pages.publishedAt), isNotNull(pages.draft)) : undefined,
   );
+  const order = filter.sort === "title" ? [asc(sql`lower(${shownTitle})`), asc(pages.id)] : [asc(shownPath), asc(pages.id)];
   return fetchPage(options.page, () => countRows(db, pages, where), async (limit, offset) => {
     const rows = await limited(db
       .select({
@@ -115,7 +125,7 @@ export async function listSitePages(
       })
       .from(pages)
       .where(where)
-      .orderBy(asc(pages.path), asc(pages.id))
+      .orderBy(...order)
       .$dynamic(), limit, offset);
     return rows.map((row): SitePage => ({
       id: row.id,

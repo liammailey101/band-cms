@@ -1,4 +1,6 @@
-import { and, asc, eq, inArray, desc } from "drizzle-orm";
+import { and, asc, eq, inArray, desc, sql } from "drizzle-orm";
+import { searchWhere } from "../db/like";
+import type { ListFilter } from "./lists/list-filter";
 import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import type { Db } from "../db/client";
 import { artistRole, artistRoles, artists, staff, type ArtistRole } from "../db/schema";
@@ -28,12 +30,19 @@ export type StaffMember = {
 };
 
 /** Everyone in the Workspace, owners first then by email, each with their roles by Artist name. */
-export async function listStaff(db: Db, workspaceId: string, page?: PageRequest): Promise<Paged<StaffMember>> {
-  const where = eq(staff.workspaceId, workspaceId);
+export async function listStaff(db: Db, workspaceId: string, options: { filter?: ListFilter; page?: PageRequest } = {}): Promise<Paged<StaffMember>> {
+  const { filter = {}, page } = options;
+  const where = and(
+    eq(staff.workspaceId, workspaceId),
+    searchWhere(filter.q, staff.name, staff.email),
+    filter.kind === "owners" ? eq(staff.isOwner, true) : filter.kind === "staff" ? eq(staff.isOwner, false) : undefined,
+  );
+  const order =
+    filter.sort === "name" ? [asc(sql`lower(${staff.name})`), asc(staff.email)] : filter.sort === "newest" ? [desc(staff.createdAt), asc(staff.email)] : [desc(staff.isOwner), asc(staff.email)];
   return fetchPage(page, () => countRows(db, staff, where), async (limit, offset) => {
     // Owners first, then everyone by email.
     const people = await limited(
-      db.select({ id: staff.id, email: staff.email, name: staff.name, isOwner: staff.isOwner }).from(staff).where(where).orderBy(desc(staff.isOwner), asc(staff.email)).$dynamic(),
+      db.select({ id: staff.id, email: staff.email, name: staff.name, isOwner: staff.isOwner }).from(staff).where(where).orderBy(...order).$dynamic(),
       limit,
       offset,
     );

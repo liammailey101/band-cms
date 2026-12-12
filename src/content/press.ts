@@ -1,4 +1,6 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { searchWhere } from "../db/like";
+import type { ListFilter } from "../admin/lists/list-filter";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import type { Db } from "../db/client";
 import { pressQuotes } from "../db/schema";
@@ -20,11 +22,18 @@ export type PressQuote = typeof pressQuotes.$inferSelect;
 export type PressQuoteInput = { outlet: string; quote: string; link: string; date: string };
 
 /** The Artist's press quotes, newest first (undated last), for the admin. */
-export async function listPressQuotes(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
+export async function listPressQuotes(db: Db, actor: Actor, artistId: string, options: { filter?: ListFilter; page?: PageRequest } = {}) {
   await requireOnArtist(db, actor, artistId, "edit-content");
-  const where = eq(pressQuotes.artistId, artistId);
+  const { filter = {}, page } = options;
+  const where = and(eq(pressQuotes.artistId, artistId), searchWhere(filter.q, pressQuotes.quote, pressQuotes.outlet));
+  const order =
+    filter.sort === "oldest"
+      ? [sql`${pressQuotes.date} asc nulls last`, asc(pressQuotes.createdAt), asc(pressQuotes.id)]
+      : filter.sort === "outlet"
+        ? [asc(sql`lower(${pressQuotes.outlet})`), asc(pressQuotes.id)]
+        : [sql`${pressQuotes.date} desc nulls last`, desc(pressQuotes.createdAt), desc(pressQuotes.id)];
   return fetchPage(page, () => countRows(db, pressQuotes, where), (limit, offset) =>
-    limited(db.select().from(pressQuotes).where(where).orderBy(sql`${pressQuotes.date} desc nulls last`, desc(pressQuotes.createdAt), desc(pressQuotes.id)).$dynamic(), limit, offset),
+    limited(db.select().from(pressQuotes).where(where).orderBy(...order).$dynamic(), limit, offset),
   );
 }
 

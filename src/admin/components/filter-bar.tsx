@@ -20,6 +20,8 @@ type Props = {
   total: number;
   /** What the list holds, one and many: ["Gig", "Gigs"]. */
   noun: readonly [string, string];
+  /** Other address settings to keep when filtering, such as a second list's page on the same screen. */
+  keep?: Record<string, string | undefined>;
 };
 
 const chipClass =
@@ -30,10 +32,11 @@ const chipClass =
  * then a chip for each filter in use (each takes that filter away) and "Clear all". Every setting
  * lives in the address. How many match is announced politely as it changes.
  */
-export function FilterBar({ workspace, path, id, spec, filter, total, noun }: Props) {
+export function FilterBar({ workspace, path, id, spec, filter, total, noun, keep = {} }: Props) {
   const action = adminPath(workspace, path);
+  const kept = Object.entries(keep).filter((entry): entry is [string, string] => !!entry[1]);
   const hrefOf = (settings: ListFilter) => {
-    const search = new URLSearchParams(settings);
+    const search = new URLSearchParams([...kept, ...Object.entries(settings)]);
     return search.size > 0 ? `${action}?${search}` : action;
   };
   const chips = filterChips(spec, filter);
@@ -41,7 +44,10 @@ export function FilterBar({ workspace, path, id, spec, filter, total, noun }: Pr
 
   return (
     <div className="mb-6 grid gap-3">
-      <FilterBarForm action={action} label={`Filter ${noun[1]}`} usualSort={spec.sorts[0].value} shown={new URLSearchParams(filter).toString()} className="flex flex-wrap items-end gap-3">
+      <FilterBarForm action={action} label={`Filter ${noun[1]}`} usualSort={spec.sorts[0].value} shown={new URLSearchParams([...kept, ...Object.entries(filter)]).toString()} className="flex flex-wrap items-end gap-3">
+        {kept.map(([name, value]) => (
+          <input key={name} type="hidden" name={name} value={value} />
+        ))}
         {spec.search ? (
           <div className="grid gap-2">
             <Label htmlFor={`${id}-q`}>{spec.search.label}</Label>

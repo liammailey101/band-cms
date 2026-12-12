@@ -1,5 +1,7 @@
 import { checkFields } from "@/admin/forms/problems";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { searchWhere } from "../db/like";
+import type { ListFilter } from "./lists/list-filter";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import type { Db } from "../db/client";
 import { artists, pages, sites } from "../db/schema";
@@ -35,11 +37,17 @@ const ARTIST_FIELDS = {
 export async function listArtistsWithSites(
   db: Db,
   workspaceId: string,
-  options: { only?: string[]; page?: PageRequest } = {},
+  options: { only?: string[]; page?: PageRequest; filter?: ListFilter } = {},
 ): Promise<Paged<ArtistWithSites>> {
-  const where = and(eq(artists.workspaceId, workspaceId), options.only ? (options.only.length > 0 ? inArray(artists.id, options.only) : sql`false`) : undefined);
+  const filter = options.filter ?? {};
+  const where = and(
+    eq(artists.workspaceId, workspaceId),
+    options.only ? (options.only.length > 0 ? inArray(artists.id, options.only) : sql`false`) : undefined,
+    searchWhere(filter.q, artists.name),
+  );
+  const order = filter.sort === "newest" ? [desc(artists.createdAt), desc(artists.id)] : [asc(artists.name), asc(artists.id)];
   return fetchPage(options.page, () => countRows(db, artists, where), async (limit, offset) =>
-    withSites(db, await limited(db.select(ARTIST_FIELDS).from(artists).where(where).orderBy(asc(artists.name), asc(artists.id)).$dynamic(), limit, offset)),
+    withSites(db, await limited(db.select(ARTIST_FIELDS).from(artists).where(where).orderBy(...order).$dynamic(), limit, offset)),
   );
 }
 

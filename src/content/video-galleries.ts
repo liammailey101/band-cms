@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { ListFilter } from "../admin/lists/list-filter";
-import { contentOrder, contentStatusWhere, searchWhere, yearWhere } from "./content-list";
+import { contentOrder, contentStatusWhere, yearWhere } from "./content-list";
+import { searchWhere } from "../db/like";
 import { GALLERY_MESSAGES } from "@/admin/forms/messages";
 import { checkFieldsAsync, need } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";

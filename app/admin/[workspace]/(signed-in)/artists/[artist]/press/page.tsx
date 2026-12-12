@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Notice } from "@/admin/components/notice";
+import { FilterBar } from "@/admin/components/filter-bar";
+import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
+import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { pageRequestFor } from "@/admin/list-page-sizes";
@@ -15,7 +18,7 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ deleted?: string; page?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 };
 
 export const metadata: Metadata = { title: "Press quotes" };
@@ -27,7 +30,8 @@ export default async function PressQuotesScreen({ params, searchParams }: Props)
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const artist = await editableArtistProfile(db, staff, artistId).catch(notFoundOnRefusal);
-  const quotes = await listPressQuotes(db, staff, artist.id, await pageRequestFor(db, staff.id, "press", query));
+  const filter = readListFilter(LIST_FILTERS["press"], query);
+  const quotes = await listPressQuotes(db, staff, artist.id, { filter, page: await pageRequestFor(db, staff.id, "press", query) });
   const base = adminPath(slug, `/artists/${artist.id}/press`);
 
   return (
@@ -39,8 +43,9 @@ export default async function PressQuotesScreen({ params, searchParams }: Props)
       <Button asChild className="mb-6">
         <Link href={`${base}/new`}>Add a press quote</Link>
       </Button>
+      <FilterBar workspace={slug} path={`/artists/${artist.id}/press`} id="press" spec={LIST_FILTERS["press"]} filter={filter} total={quotes.total} noun={["press quote", "press quotes"]} />
       {quotes.total === 0 ? (
-        <p className="text-sm text-muted-foreground">No press quotes yet.</p>
+        <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "No press quotes match these filters." : "No press quotes yet."}</p>
       ) : (
         <>
           <Table>
@@ -65,7 +70,7 @@ export default async function PressQuotesScreen({ params, searchParams }: Props)
               ))}
             </TableBody>
           </Table>
-          <ListPager workspace={slug} path={`/artists/${artist.id}/press`} list="press" paged={quotes} noun={["press quote", "press quotes"]} />
+          <ListPager workspace={slug} path={`/artists/${artist.id}/press`} query={filter} list="press" paged={quotes} noun={["press quote", "press quotes"]} />
         </>
       )}
     </>

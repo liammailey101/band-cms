@@ -1,7 +1,6 @@
-import { and, asc, desc, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { approvals, type ContentType } from "../db/schema";
-import { containing } from "../db/like";
 
 /**
  * The SQL behind a Content list's filter bar: its status, search, year and sort, read as the
@@ -31,12 +30,6 @@ export function contentStatusWhere(table: ContentColumns, contentType: ContentTy
     default:
       return undefined;
   }
-}
-
-/** Items where any of `shown` contains the search, ignoring case. */
-export function searchWhere(search: string | undefined, ...shown: SQL[]): SQL | undefined {
-  if (!search) return undefined;
-  return or(...shown.map((text) => sql`${text} ilike ${containing(search)}`));
 }
 
 /** Items dated in `year` (four digits, already checked by the filter bar). */
