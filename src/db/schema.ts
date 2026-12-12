@@ -393,6 +393,27 @@ export const mediaItemTags = pgTable(
   (t) => [primaryKey({ columns: [t.mediaId, t.tagId] }), index("media_item_tags_tag").on(t.tagId)],
 );
 
+/**
+ * Tags (and alt text) suggested for an untagged media item by the one-off tagging job, waiting for
+ * someone to look them over and apply them. One per item; `appliedAt` is set once applied.
+ */
+export const mediaTagSuggestions = pgTable("media_tag_suggestions", {
+  mediaId: uuid("media_id")
+    .primaryKey()
+    .references(() => media.id, { onDelete: "cascade" }),
+  artistId: uuid("artist_id")
+    .notNull()
+    .references(() => artists.id, { onDelete: "cascade" }),
+  /** Tags from where the item is used ("live", "1979", "news"), lower case. */
+  usageTags: text("usage_tags").array().notNull().default(sql`'{}'::text[]`),
+  /** Tags Claude suggested from looking at the photo; null until it has looked. */
+  visionTags: text("vision_tags").array(),
+  /** Alt text Claude suggested, for an image that has none; null when none was asked for or given. */
+  altText: text("alt_text"),
+  appliedAt: timestamp("applied_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
 /** A News post as an Editor is changing it; the shape of `news_posts.draft`. */
 export type NewsPostDraft = {
   slug: string;
