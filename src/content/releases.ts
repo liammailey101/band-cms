@@ -1,4 +1,7 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { LIST_FILTERS } from "../admin/lists/list-specs";
+import { sortOf, type ListFilter } from "../admin/lists/list-filter";
+import { contentOrder, contentStatusWhere, equalsWhere, searchWhere, yearWhere } from "./content-list";
 import { checkFieldsAsync, need } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
 import { RELEASE_MESSAGES } from "@/admin/forms/messages";
@@ -77,18 +80,27 @@ const engine = draftEngine<ReleaseRow, ReleaseDraft>({
   },
 });
 
-/** The Artist's Releases for the admin list, newest release date first. */
-export async function listReleases(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
+/** The Artist's Releases for the admin list, newest release date first unless sorted otherwise, as the filter bar asks. */
+export async function listReleases(db: Db, actor: Actor, artistId: string, options: { page?: PageRequest; filter?: ListFilter } = {}) {
   await requireOnArtist(db, actor, artistId, "edit-content");
+  const { page, filter = {} } = options;
   const shownDate = sql`coalesce((${releases.draft}->>'releaseDate')::date, ${releases.releaseDate})`;
-  const where = eq(releases.artistId, artistId);
+  const shownTitle = sql`coalesce(${releases.draft}->>'title', ${releases.title})`;
+  const where = and(
+    eq(releases.artistId, artistId),
+    searchWhere(filter.q, shownTitle),
+    contentStatusWhere(releases, "release", filter.status),
+    equalsWhere(filter.type, sql`coalesce(${releases.draft}->>'type', ${releases.type}::text)`),
+    yearWhere(filter.year, shownDate),
+  );
+  const order = contentOrder(sortOf(LIST_FILTERS.releases, filter), { date: shownDate, title: shownTitle, id: releases.id });
   return fetchPage(page, () => countRows(db, releases, where), async (limit, offset) => {
     const rows = await limited(
       db
         .select()
         .from(releases)
         .where(where)
-        .orderBy(desc(shownDate), desc(releases.id))
+        .orderBy(...order)
         .$dynamic(),
       limit,
       offset,

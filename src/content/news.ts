@@ -1,4 +1,7 @@
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
+import { LIST_FILTERS } from "../admin/lists/list-specs";
+import { sortOf, type ListFilter } from "../admin/lists/list-filter";
+import { contentOrder, contentStatusWhere, searchWhere } from "./content-list";
 import { checkFields, need } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
@@ -50,11 +53,20 @@ export type NewsDraftInput = {
 const MAX_TAGS = 10;
 const MAX_TAG = 40;
 
-/** The Artist's News posts, newest first (by their date, or when started for those never published). */
-export async function listNewsPosts(db: Db, actor: Actor, artistId: string, options: { now?: Date; page?: PageRequest } = {}) {
+/** The Artist's News posts, newest first (by their date, or when started for those never published), as the filter bar asks. */
+export async function listNewsPosts(db: Db, actor: Actor, artistId: string, options: { now?: Date; page?: PageRequest; filter?: ListFilter } = {}) {
   await requireOnArtist(db, actor, artistId, "edit-content");
-  const where = eq(newsPosts.artistId, artistId);
   const now = options.now ?? new Date();
+  const filter = options.filter ?? {};
+  const shownTitle = sql`coalesce(${newsPosts.draft}->>'title', ${newsPosts.title})`;
+  const shownTags = sql`case when ${newsPosts.draft} is null then ${newsPosts.tags} else array(select jsonb_array_elements_text(${newsPosts.draft}->'tags')) end`;
+  const where = and(
+    eq(newsPosts.artistId, artistId),
+    searchWhere(filter.q, shownTitle),
+    contentStatusWhere(newsPosts, "news", filter.status, now),
+    filter.tag ? sql`${filter.tag.toLowerCase()} = any(${shownTags})` : undefined,
+  );
+  const order = contentOrder(sortOf(LIST_FILTERS.news, filter), { date: sql`coalesce(${newsPosts.publishedAt}, ${newsPosts.createdAt})`, title: shownTitle, id: newsPosts.id });
   return fetchPage(
     options.page,
     () => countRows(db, newsPosts, where),
@@ -64,7 +76,7 @@ export async function listNewsPosts(db: Db, actor: Actor, artistId: string, opti
           .select()
           .from(newsPosts)
           .where(where)
-          .orderBy(desc(sql`coalesce(${newsPosts.publishedAt}, ${newsPosts.createdAt})`), desc(newsPosts.id))
+          .orderBy(...order)
           .$dynamic(),
         limit,
         offset,

@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { checkFields, need } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
 import { GIG_MESSAGES } from "@/admin/forms/messages";
@@ -8,7 +8,9 @@ import type { Db } from "../db/client";
 import { gigs, gigStatus, type GigDraft, type GigStatus } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
-import { containing } from "../db/like";
+import { LIST_FILTERS } from "../admin/lists/list-specs";
+import { sortOf, type ListFilter } from "../admin/lists/list-filter";
+import { contentOrder, contentStatusWhere, searchWhere, yearWhere } from "./content-list";
 import { draftEngine, editStatusOf, type EditStatus } from "./draft-engine";
 import { linesOf, optionalLink } from "./fields";
 import { gigName } from "./gig-names";
@@ -43,19 +45,24 @@ export type GigDraftInput = {
   galleryUrl: string;
 };
 
-/** The Artist's Gigs for the admin list, newest date first, a page at a time, optionally one year or a venue. */
-export async function listGigs(db: Db, actor: Actor, artistId: string, filter: { year?: string; venue?: string; page?: PageRequest } = {}) {
+/** The Artist's Gigs for the admin list, a page at a time, as the filter bar asks: newest date first unless sorted otherwise. */
+export async function listGigs(db: Db, actor: Actor, artistId: string, options: { filter?: ListFilter; page?: PageRequest } = {}) {
   await requireOnArtist(db, actor, artistId, "edit-content");
+  const filter = options.filter ?? {};
   // Staff see a Gig as its Draft says, so they search and sort it that way too.
   const shownDate = sql`coalesce((${gigs.draft}->>'date')::date, ${gigs.date})`;
   const shownVenue = sql`coalesce(${gigs.draft}->>'venue', ${gigs.venue})`;
+  const shownCity = sql`coalesce(${gigs.draft}->>'city', ${gigs.city})`;
   const where = and(
     eq(gigs.artistId, artistId),
-    filter.year && /^\d{4}$/.test(filter.year) ? sql`extract(year from ${shownDate}) = ${Number(filter.year)}` : undefined,
-    filter.venue?.trim() ? sql`${shownVenue} ilike ${containing(filter.venue.trim())}` : undefined,
+    searchWhere(filter.q, shownVenue, shownCity),
+    contentStatusWhere(gigs, "gig", filter.status),
+    yearWhere(filter.year, shownDate),
+    searchWhere(filter.venue, shownVenue),
   );
-  return fetchPage(filter.page, () => countRows(db, gigs, where), async (limit, offset) => {
-    const rows = await limited(db.select().from(gigs).where(where).orderBy(desc(shownDate), desc(gigs.id)).$dynamic(), limit, offset);
+  const order = contentOrder(sortOf(LIST_FILTERS.gigs, filter), { date: shownDate, title: shownVenue, id: gigs.id });
+  return fetchPage(options.page, () => countRows(db, gigs, where), async (limit, offset) => {
+    const rows = await limited(db.select().from(gigs).where(where).orderBy(...order).$dynamic(), limit, offset);
     return rows.map((row) => {
       const shown = row.draft ?? row;
       return { id: row.id, date: shown.date, name: gigName(shown), status: shown.status, editStatus: gigEditStatus(row) };

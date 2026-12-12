@@ -5,7 +5,10 @@ import { FormChecks } from "@/admin/components/form-checks";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { Notice } from "@/admin/components/notice";
+import { FilterBar } from "@/admin/components/filter-bar";
 import { ListPager } from "@/admin/components/list-pager";
+import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
+import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { pageRequestFor } from "@/admin/list-page-sizes";
@@ -19,7 +22,7 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ error?: string; field?: string; problems?: string; deleted?: string; page?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 };
 
 export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
@@ -33,7 +36,8 @@ export default async function NewsScreen({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const artist = await newsArtist(db, staff, artistId).catch(notFoundOnRefusal);
-  const posts = await listNewsPosts(db, staff, artist.id, { page: await pageRequestFor(db, staff.id, "news", query) });
+  const filter = readListFilter(LIST_FILTERS["news"], query);
+  const posts = await listNewsPosts(db, staff, artist.id, { filter, page: await pageRequestFor(db, staff.id, "news", query) });
   const base = adminPath(slug, `/artists/${artist.id}/news`);
   const problems = problemsFromQuery(query);
 
@@ -43,6 +47,7 @@ export default async function NewsScreen({ params, searchParams }: Props) {
         News posts show on every one of {artist.name}&apos;s Sites that lists news.
       </PageHeader>
       {query.deleted ? <Notice className="mb-6">News post deleted.</Notice> : null}
+      <FilterBar workspace={slug} path={`/artists/${artist.id}/news`} id="news" spec={LIST_FILTERS["news"]} filter={filter} total={posts.total} noun={["News post", "News posts"]} />
 
       {posts.total > 0 ? (
         <>
@@ -70,10 +75,10 @@ export default async function NewsScreen({ params, searchParams }: Props) {
               ))}
             </TableBody>
           </Table>
-          <ListPager workspace={slug} path={`/artists/${artist.id}/news`} list="news" paged={posts} noun={["News post", "News posts"]} />
+          <ListPager workspace={slug} path={`/artists/${artist.id}/news`} query={filter} list="news" paged={posts} noun={["News post", "News posts"]} />
         </>
       ) : (
-        <p className="text-muted-foreground">No News posts yet.</p>
+        <p className="text-muted-foreground">{isFiltered(filter) ? "No News posts match these filters." : "No News posts yet."}</p>
       )}
 
       <SectionCard title="Write a News post" className="mt-10 max-w-xl">

@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { Notice } from "@/admin/components/notice";
+import { FilterBar } from "@/admin/components/filter-bar";
 import { ListPager } from "@/admin/components/list-pager";
+import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
+import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { PageHeader } from "@/admin/components/page-header";
 import { pageRequestFor } from "@/admin/list-page-sizes";
 import { adminPath, requireStaff } from "@/admin/request-context";
@@ -14,7 +17,7 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
-  searchParams: Promise<{ deleted?: string; page?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 };
 
 export const metadata: Metadata = { title: "Songs" };
@@ -26,7 +29,8 @@ export default async function SongsScreen({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const artist = await songsArtist(db, staff, artistId).catch(notFoundOnRefusal);
-  const found = await listSongs(db, staff, artist.id, await pageRequestFor(db, staff.id, "songs", query));
+  const filter = readListFilter(LIST_FILTERS["songs"], query);
+  const found = await listSongs(db, staff, artist.id, { filter, page: await pageRequestFor(db, staff.id, "songs", query) });
   const base = adminPath(slug, `/artists/${artist.id}/songs`);
 
   return (
@@ -38,8 +42,9 @@ export default async function SongsScreen({ params, searchParams }: Props) {
       <Button asChild className="mb-6">
         <Link href={`${base}/new`}>Add a Song</Link>
       </Button>
+      <FilterBar workspace={slug} path={`/artists/${artist.id}/songs`} id="songs" spec={LIST_FILTERS["songs"]} filter={filter} total={found.total} noun={["Song", "Songs"]} />
       {found.total === 0 ? (
-        <p className="text-sm text-muted-foreground">No Songs yet.</p>
+        <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "No Songs match these filters." : "No Songs yet."}</p>
       ) : (
         <>
           <Table>
@@ -66,7 +71,7 @@ export default async function SongsScreen({ params, searchParams }: Props) {
               ))}
             </TableBody>
           </Table>
-          <ListPager workspace={slug} path={`/artists/${artist.id}/songs`} list="songs" paged={found} noun={["Song", "Songs"]} />
+          <ListPager workspace={slug} path={`/artists/${artist.id}/songs`} query={filter} list="songs" paged={found} noun={["Song", "Songs"]} />
         </>
       )}
     </>

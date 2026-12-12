@@ -1,4 +1,7 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { LIST_FILTERS } from "../admin/lists/list-specs";
+import { sortOf, type ListFilter } from "../admin/lists/list-filter";
+import { contentOrder, contentStatusWhere, searchWhere } from "./content-list";
 import { checkFields, need } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
@@ -41,18 +44,27 @@ const engine = draftEngine<SongRow, SongDraft>({
   liveDraft,
 });
 
-/** The Artist's Songs for the admin list, by title. */
-export async function listSongs(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
+/** The Artist's Songs for the admin list, by title unless sorted otherwise, as the filter bar asks. */
+export async function listSongs(db: Db, actor: Actor, artistId: string, options: { page?: PageRequest; filter?: ListFilter } = {}) {
   await requireOnArtist(db, actor, artistId, "edit-content");
+  const { page, filter = {} } = options;
   const shownTitle = sql<string>`coalesce(${songs.draft}->>'title', ${songs.title})`;
-  const where = eq(songs.artistId, artistId);
+  const shownWriters = sql`coalesce(${songs.draft}->>'writers', ${songs.writers})`;
+  const hasLyrics = sql`coalesce(${songs.draft}->>'lyrics', ${songs.lyrics}) <> ''`;
+  const where = and(
+    eq(songs.artistId, artistId),
+    searchWhere(filter.q, shownTitle, shownWriters),
+    contentStatusWhere(songs, "song", filter.status),
+    filter.lyrics === "with" ? hasLyrics : filter.lyrics === "without" ? sql`not ${hasLyrics}` : undefined,
+  );
+  const order = contentOrder(sortOf(LIST_FILTERS.songs, filter), { date: sql`${songs.createdAt}`, title: shownTitle, id: songs.id });
   return fetchPage(page, () => countRows(db, songs, where), async (limit, offset) => {
     const rows = await limited(
       db
         .select({ id: songs.id, title: shownTitle, writers: sql<string>`coalesce(${songs.draft}->>'writers', ${songs.writers})`, publishedAt: songs.publishedAt, draft: songs.draft })
         .from(songs)
         .where(where)
-        .orderBy(asc(sql`lower(${shownTitle})`), asc(songs.id))
+        .orderBy(...order)
         .$dynamic(),
       limit,
       offset,

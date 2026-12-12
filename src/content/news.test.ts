@@ -23,6 +23,7 @@ import {
   unpublishNewsPost,
   type NewsDraftInput,
 } from "./news";
+import { submitForApproval } from "./approvals";
 import { liveNews, liveNewsPost } from "./news-public";
 
 const db = useTestDb({ beforeEach, afterAll });
@@ -75,6 +76,27 @@ describe("News posts", () => {
     expect((await listNewsPosts(db, editor, artist.id, { now })).items).toEqual([
       expect.objectContaining({ id: post.id, title: "New album announced", status: "published" }),
     ]);
+  });
+
+  it("list by title, tag and status, including scheduled and waiting for approval", async () => {
+    const { editor, artist } = await givenTeam();
+    const live = await createNewsPost(db, editor, artist.id, { title: "Tour announced" });
+    await saveNewsDraft(db, editor, artist.id, live.id, form({ title: "Tour announced", tags: "Tour" }));
+    await publishNewsPost(db, editor, artist.id, live.id, { now });
+    const later = await createNewsPost(db, editor, artist.id, { title: "Album out" });
+    await saveNewsDraft(db, editor, artist.id, later.id, form({ title: "Album out", tags: "Releases" }));
+    await publishNewsPost(db, editor, artist.id, later.id, { now, goLiveAt: new Date("2027-01-01T09:00:00Z") });
+    const waiting = await createNewsPost(db, editor, artist.id, { title: "Fan club news" });
+    await submitForApproval(db, editor, artist.id, "news", waiting.id);
+    const titles = async (filter: Record<string, string>) => (await listNewsPosts(db, editor, artist.id, { filter, now })).items.map((p) => p.title);
+
+    expect(await titles({ q: "TOUR" })).toEqual(["Tour announced"]);
+    expect(await titles({ tag: "releases" })).toEqual(["Album out"]);
+    expect(await titles({ status: "scheduled" })).toEqual(["Album out"]);
+    expect(await titles({ status: "live" })).toEqual(["Tour announced"]);
+    expect(await titles({ status: "draft" })).toEqual(["Fan club news"]);
+    expect(await titles({ status: "waiting" })).toEqual(["Fan club news"]);
+    expect(await titles({ sort: "title" })).toEqual(["Album out", "Fan club news", "Tour announced"]);
   });
 
   it("list a page at a time, newest first, counted in the database", async () => {

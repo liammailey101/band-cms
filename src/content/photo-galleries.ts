@@ -1,4 +1,7 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { LIST_FILTERS } from "../admin/lists/list-specs";
+import { sortOf, type ListFilter } from "../admin/lists/list-filter";
+import { contentOrder, contentStatusWhere, searchWhere, yearWhere } from "./content-list";
 import { GALLERY_MESSAGES } from "@/admin/forms/messages";
 import { checkFieldsAsync, need } from "@/admin/forms/problems";
 import { CHECKS } from "@/admin/forms/rules";
@@ -56,11 +59,19 @@ const engine = draftEngine<PhotoGalleryRow, PhotoGalleryDraft>({
 });
 
 /** The Artist's Photo galleries for the admin list, newest date first, with how many photos each has. */
-export async function listPhotoGalleries(db: Db, actor: Actor, artistId: string, page?: PageRequest) {
+export async function listPhotoGalleries(db: Db, actor: Actor, artistId: string, options: { page?: PageRequest; filter?: ListFilter } = {}) {
   await requireOnArtist(db, actor, artistId, "edit-content");
+  const { page, filter = {} } = options;
   const shownDate = sql`coalesce((${photoGalleries.draft}->>'date')::date, ${photoGalleries.date})`;
   // Counted in the database, so the list never reads every gallery's photos.
-  const where = eq(photoGalleries.artistId, artistId);
+  const shownTitle = sql`coalesce(${photoGalleries.draft}->>'title', ${photoGalleries.title})`;
+  const where = and(
+    eq(photoGalleries.artistId, artistId),
+    searchWhere(filter.q, shownTitle),
+    contentStatusWhere(photoGalleries, "photo-gallery", filter.status),
+    yearWhere(filter.year, shownDate),
+  );
+  const order = contentOrder(sortOf(LIST_FILTERS["photo-galleries"], filter), { date: shownDate, title: shownTitle, id: photoGalleries.id });
   return fetchPage(page, () => countRows(db, photoGalleries, where), async (limit, offset) => {
     const rows = await limited(
       db
@@ -74,7 +85,7 @@ export async function listPhotoGalleries(db: Db, actor: Actor, artistId: string,
         })
         .from(photoGalleries)
         .where(where)
-        .orderBy(desc(shownDate), desc(photoGalleries.id))
+        .orderBy(...order)
         .$dynamic(),
       limit,
       offset,

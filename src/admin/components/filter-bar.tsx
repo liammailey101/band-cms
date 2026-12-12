@@ -1,0 +1,129 @@
+import Link from "next/link";
+import { X } from "lucide-react";
+import { filterChips, sortOf, type ListFilter, type ListFilterSpec } from "@/admin/lists/list-filter";
+import { adminPath } from "@/admin/paths";
+import { Button } from "@/admin/ui/button";
+import { Input } from "@/admin/ui/input";
+import { Label } from "@/admin/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/admin/ui/native-select";
+import { FilterBarForm } from "./filter-bar-form";
+
+type Props = {
+  workspace: string;
+  /** The list's address inside the Workspace, such as `/artists/<id>/gigs`. */
+  path: string;
+  /** The list's name, for its fields' ids. */
+  id: string;
+  spec: ListFilterSpec;
+  filter: ListFilter;
+  /** How many items match, announced to screen readers as it changes. */
+  total: number;
+  /** What the list holds, one and many: ["Gig", "Gigs"]. */
+  noun: readonly [string, string];
+};
+
+const chipClass =
+  "inline-flex items-center gap-1 rounded-full border bg-card px-3 py-1 text-sm font-medium hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 outline-none";
+
+/**
+ * The standard filter bar over every admin list: search, Status, the list's own filters and Sort,
+ * then a chip for each filter in use (each takes that filter away) and "Clear all". Every setting
+ * lives in the address. How many match is announced politely as it changes.
+ */
+export function FilterBar({ workspace, path, id, spec, filter, total, noun }: Props) {
+  const action = adminPath(workspace, path);
+  const hrefOf = (settings: ListFilter) => {
+    const search = new URLSearchParams(settings);
+    return search.size > 0 ? `${action}?${search}` : action;
+  };
+  const chips = filterChips(spec, filter);
+  const counted = `${total.toLocaleString("en-GB")} ${total === 1 ? noun[0] : noun[1]}`;
+
+  return (
+    <div className="mb-6 grid gap-3">
+      <FilterBarForm action={action} label={`Filter ${noun[1]}`} usualSort={spec.sorts[0].value} className="flex flex-wrap items-end gap-3">
+        {spec.search ? (
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-q`}>{spec.search.label}</Label>
+            <Input id={`${id}-q`} name="q" type="search" maxLength={100} defaultValue={filter.q ?? ""} className="w-64" />
+          </div>
+        ) : null}
+        {spec.status ? (
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-status`}>Status</Label>
+            <NativeSelect id={`${id}-status`} name="status" defaultValue={filter.status ?? ""}>
+              <NativeSelectOption value="">All</NativeSelectOption>
+              {spec.status.map((choice) => (
+                <NativeSelectOption key={choice.value} value={choice.value}>
+                  {choice.label}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+        ) : null}
+        {(spec.filters ?? []).map((field) => (
+          <div key={field.name} className="grid gap-2">
+            <Label htmlFor={`${id}-${field.name}`}>{field.label}</Label>
+            {field.choices ? (
+              <NativeSelect id={`${id}-${field.name}`} name={field.name} defaultValue={filter[field.name] ?? ""}>
+                <NativeSelectOption value="">All</NativeSelectOption>
+                {field.choices.map((choice) => (
+                  <NativeSelectOption key={choice.value} value={choice.value}>
+                    {choice.label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            ) : (
+              <Input
+                id={`${id}-${field.name}`}
+                name={field.name}
+                inputMode={field.inputMode}
+                maxLength={field.inputMode === "numeric" ? 4 : 100}
+                defaultValue={filter[field.name] ?? ""}
+                className={field.inputMode === "numeric" ? "w-24" : "w-48"}
+              />
+            )}
+          </div>
+        ))}
+        {spec.sorts.length > 1 ? (
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-sort`}>Sort</Label>
+            <NativeSelect id={`${id}-sort`} name="sort" defaultValue={sortOf(spec, filter)}>
+              {spec.sorts.map((choice) => (
+                <NativeSelectOption key={choice.value} value={choice.value}>
+                  {choice.label}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+        ) : null}
+        <Button type="submit" variant="secondary">
+          Apply
+        </Button>
+      </FilterBarForm>
+      <div className="flex flex-wrap items-center gap-2">
+        <p role="status" className="text-sm text-muted-foreground">
+          {chips.length > 0 ? `${counted} match` : counted}
+        </p>
+        {chips.length > 0 ? (
+          <>
+            <ul aria-label="Filters in use" className="flex flex-wrap gap-2">
+              {chips.map((chip) => (
+                <li key={chip.label}>
+                  <Link href={hrefOf(chip.without)} className={chipClass}>
+                    {chip.label}
+                    <X aria-hidden="true" className="size-3.5" />
+                    <span className="sr-only">, remove this filter</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Link href={hrefOf(filter.sort ? { sort: filter.sort } : {})} className="text-sm font-medium underline underline-offset-4">
+              Clear all
+            </Link>
+          </>
+        ) : null}
+      </div>
+    </div>
+  );
+}
