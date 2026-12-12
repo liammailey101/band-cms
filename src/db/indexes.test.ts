@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { testDatabaseUrl } from "../../tests/db";
 import { createDb } from "./client";
+import { SEARCH_TEXT } from "./search-text";
 
 const db = createDb(testDatabaseUrl());
 afterAll(() => db.$client.end());
@@ -33,5 +34,16 @@ describe("indexes (#150)", () => {
     });
 
     expect(plan.rows.map((row) => row["QUERY PLAN"]).join("\n")).toContain("component_instances_page_position");
+  });
+
+  it("finds Site search matches by index in every searchable table (#153)", async () => {
+    for (const table of Object.keys(SEARCH_TEXT)) {
+      const plan = await db.transaction(async (tx) => {
+        await tx.execute(sql`set local enable_seqscan = off`);
+        return tx.execute<{ "QUERY PLAN": string }>(sql`
+          explain select id from ${sql.identifier(table)} where search_doc @@ websearch_to_tsquery('english', 'derry')`);
+      });
+      expect(plan.rows.map((row) => row["QUERY PLAN"]).join("\n")).toContain(`${table}_search`);
+    }
   });
 });
