@@ -68,10 +68,11 @@ export async function listVideoGalleries(db: Db, actor: Actor, artistId: string,
   const shownDate = sql`coalesce((${videoGalleries.draft}->>'date')::date, ${videoGalleries.date})`;
   // Counted in the database, so the list never reads every gallery's videos.
   const shownTitle = sql`coalesce(${videoGalleries.draft}->>'title', ${videoGalleries.title})`;
+  if (filter.status === "attention") await attention.refresh(db, artistId);
   const where = and(
     eq(videoGalleries.artistId, artistId),
     searchWhere(filter.q, shownTitle),
-    contentStatusWhere(videoGalleries, "video-gallery", filter.status, { attention: filter.status === "attention" ? await attention.ids(db, artistId) : undefined }),
+    contentStatusWhere(videoGalleries, "video-gallery", filter.status),
     yearWhere(filter.year, shownDate),
   );
   const order = contentOrder(filter.sort, { date: shownDate, title: shownTitle, id: videoGalleries.id });
@@ -213,7 +214,7 @@ function liveDraft(row: VideoGalleryRow): VideoGalleryDraft {
 }
 
 /** Live video galleries that break the publish rules: shown as Needs attention (#121). */
-const attention = needsAttention(videoGalleries, VIDEO_GALLERY_RULES, liveDraft);
+const attention = needsAttention("video-gallery", videoGalleries, VIDEO_GALLERY_RULES, liveDraft);
 
-/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `ids`. */
+/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `refresh` (before the status filter). */
 export const videoGalleriesNeedingAttention = attention;

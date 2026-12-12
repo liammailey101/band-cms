@@ -1,6 +1,7 @@
 import { and, asc, desc, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { approvals, type ContentType } from "../db/schema";
+import { flaggedWhere } from "./attention-flags";
 
 /**
  * The SQL behind a Content list's filter bar: its status, search, year and sort, read as the
@@ -12,14 +13,14 @@ type ContentColumns = { id: PgColumn; publishedAt: PgColumn; draft: PgColumn };
 
 /**
  * Items at a status: live (with no unpublished changes), draft (never published), changed (live with
- * unpublished changes), waiting (for Approval), needing attention (`attention`: the ids of live items breaking
- * the publish rules) or, for News with `now`, scheduled (to go live later).
+ * unpublished changes), waiting (for Approval), needing attention (live items breaking the publish rules, as
+ * stored: refresh them first) or, for News with `now`, scheduled (to go live later).
  */
 export function contentStatusWhere(
   table: ContentColumns,
   contentType: ContentType,
   status: string | undefined,
-  { now, attention }: { now?: Date; attention?: string[] } = {},
+  { now }: { now?: Date } = {},
 ): SQL | undefined {
   const isLive = now ? sql`${table.publishedAt} <= ${now}` : isNotNull(table.publishedAt);
   switch (status) {
@@ -34,8 +35,8 @@ export function contentStatusWhere(
     case "waiting":
       return sql`exists (select 1 from ${approvals} where ${approvals.contentType} = ${contentType} and ${approvals.itemId} = ${table.id} and ${approvals.status} = 'pending')`;
     case "attention":
-      // Live items that break the publish rules (#121), found by the Content type's own rules.
-      return attention && attention.length > 0 ? inArray(table.id, attention) : sql`false`;
+      // Live items that break the publish rules (#121), as stored (#155).
+      return and(isLive, flaggedWhere(contentType, table.id));
     default:
       return undefined;
   }

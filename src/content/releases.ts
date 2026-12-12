@@ -82,10 +82,11 @@ export async function listReleases(db: Db, actor: Actor, artistId: string, optio
   const { page, filter = {} } = options;
   const shownDate = sql`coalesce((${releases.draft}->>'releaseDate')::date, ${releases.releaseDate})`;
   const shownTitle = sql`coalesce(${releases.draft}->>'title', ${releases.title})`;
+  if (filter.status === "attention") await attention.refresh(db, artistId);
   const where = and(
     eq(releases.artistId, artistId),
     searchWhere(filter.q, shownTitle),
-    contentStatusWhere(releases, "release", filter.status, { attention: filter.status === "attention" ? await attention.ids(db, artistId) : undefined }),
+    contentStatusWhere(releases, "release", filter.status),
     equalsWhere(filter.type, sql`coalesce(${releases.draft}->>'type', ${releases.type}::text)`),
     yearWhere(filter.year, shownDate),
   );
@@ -235,7 +236,7 @@ function liveDraft(row: ReleaseRow): ReleaseDraft {
 }
 
 /** Live releases that break the publish rules: shown as Needs attention (#121). */
-const attention = needsAttention(releases, RELEASE_RULES, liveDraft);
+const attention = needsAttention("release", releases, RELEASE_RULES, liveDraft);
 
-/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `ids`. */
+/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `refresh` (before the status filter). */
 export const releasesNeedingAttention = attention;

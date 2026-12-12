@@ -53,10 +53,11 @@ export async function listSongs(db: Db, actor: Actor, artistId: string, options:
   const shownTitle = sql<string>`coalesce(${songs.draft}->>'title', ${songs.title})`;
   const shownWriters = sql`coalesce(${songs.draft}->>'writers', ${songs.writers})`;
   const hasLyrics = sql`coalesce(${songs.draft}->>'lyrics', ${songs.lyrics}) <> ''`;
+  if (filter.status === "attention") await attention.refresh(db, artistId);
   const where = and(
     eq(songs.artistId, artistId),
     searchWhere(filter.q, shownTitle, shownWriters),
-    contentStatusWhere(songs, "song", filter.status, { attention: filter.status === "attention" ? await attention.ids(db, artistId) : undefined }),
+    contentStatusWhere(songs, "song", filter.status),
     filter.lyrics === "with" ? hasLyrics : filter.lyrics === "without" ? sql`not ${hasLyrics}` : undefined,
   );
   const order = contentOrder(filter.sort, { date: sql`${songs.createdAt}`, title: shownTitle, id: songs.id });
@@ -124,7 +125,7 @@ function liveDraft(row: SongRow): SongDraft {
 }
 
 /** Live songs that break the publish rules: shown as Needs attention (#121). */
-const attention = needsAttention(songs, SONG_RULES, liveDraft);
+const attention = needsAttention("song", songs, SONG_RULES, liveDraft);
 
-/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `ids`. */
+/** Finds live items that need attention (#121): `among` (what each lacks, by id) and `refresh` (before the status filter). */
 export const songsNeedingAttention = attention;

@@ -23,7 +23,7 @@ describe("the performance benchmark's Content", () => {
 
     expect((await listGigs(db, owner, artist.id, { page: { page: 1, size: 10 } })).total).toBe(PERF_SIZES.gigs);
     for (const attention of [newsNeedingAttention, gigsNeedingAttention, releasesNeedingAttention, photoGalleriesNeedingAttention, videoGalleriesNeedingAttention, songsNeedingAttention]) {
-      expect(await attention.ids(db, artist.id)).toEqual([]);
+      expect((await attention.among(db, artist.id)).size).toBe(0);
     }
   });
 });
