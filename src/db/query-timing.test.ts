@@ -33,6 +33,19 @@ describe("query timing", () => {
 
     expect(lines.map((l) => l.event)).toEqual(["db.query.slow"]);
   });
+
+  it("logs each query once after a transaction's connection goes back to the pool", async () => {
+    const lines: Record<string, unknown>[] = [];
+    setLogSink((l) => lines.push(JSON.parse(l)));
+    // One connection, so the next query reuses the transaction's.
+    const db = createDb(testDatabaseUrl(), { slowQueryMs: 50, maxConnections: 1 });
+
+    await db.transaction((tx) => tx.execute(sql`select 1`));
+    await db.execute(sql`select pg_sleep(0.1)`);
+    await db.$client.end();
+
+    expect(lines.map((l) => l.event)).toEqual(["db.query.slow"]);
+  });
 });
 
 describe("query timing context", () => {

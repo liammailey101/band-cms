@@ -81,7 +81,9 @@ describe("the media library", () => {
     const copy = await get(siteHost, `/_media/${mediaId}/w640.webp`);
     expect(copy.status).toBe(200);
     expect(copy.headers["content-type"]).toBe("image/webp");
-    expect(copy.headers["cache-control"]).toBe("public, max-age=86400");
+    // The address names the file's version (none for the first), so browsers keep it; replacing the file gives a new address.
+    expect(copy.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+    expect((await get(siteHost, `/_media/${mediaId}/w640.webp?v=2`)).headers["cache-control"]).toBe("public, max-age=86400");
     expect((await sharp(copy.bytes).metadata()).width).toBe(640);
     expect((await get(siteHost, `/_media/${mediaId}/original`)).status).toBe(404);
 
