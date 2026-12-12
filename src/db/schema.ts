@@ -1288,3 +1288,21 @@ export const artistCacheVersions = pgTable("artist_cache_versions", {
   artistId: uuid("artist_id").primaryKey(),
   version: bigint("version", { mode: "number" }).notNull().default(0),
 });
+
+/**
+ * Which media items each Content item, the profile, a Line-up member and each Page use, live or in a
+ * Draft (#154): kept by database triggers (drizzle/0047) from every media id the row mentions, so
+ * "is this used?" is one indexed lookup. `sourceKind` is a Content type, "profile", "lineup-member"
+ * or "page"; `sourceId` is the item's id (the Artist's for the profile).
+ */
+export const mediaUsage = pgTable(
+  "media_usage",
+  {
+    mediaId: uuid("media_id")
+      .notNull()
+      .references(() => media.id, { onDelete: "cascade" }),
+    sourceKind: text("source_kind").notNull(),
+    sourceId: uuid("source_id").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.mediaId, t.sourceKind, t.sourceId] }), index("media_usage_source").on(t.sourceKind, t.sourceId)],
+);
