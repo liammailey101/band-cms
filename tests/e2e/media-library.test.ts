@@ -1,8 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import sharp from "sharp";
-import { chromium, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { baseUrl, platformDomain, send } from "./http";
+import { adminOrigin, inBrowser } from "./browser";
+import { send } from "./http";
 import { adminHost, signInAs } from "./outbox";
 
 /** The media library: copies spotted on upload, files replaced in place, focal points, list view, filters and bulk tags. */
@@ -117,7 +117,7 @@ describe("the media library", () => {
   });
 
   it("uploads dropped or chosen files one by one, with alt text and tags", async () => {
-    await inBrowser(async (page) => {
+    await inBrowser(cookie, async (page) => {
       await page.goto(`${adminOrigin()}${library}`);
       const chooser = page.waitForEvent("filechooser");
       await page.getByRole("button", { name: "Choose files" }).click();
@@ -143,7 +143,7 @@ describe("the media library", () => {
   it("shows the newly chosen item's own tags when another item is opened from the panel", async () => {
     const [first] = idsOf((await upload(`switch-a-${run}.png`, await png("#224466"), `alpha${run}`)).headers.location as string);
     const [second] = idsOf((await upload(`switch-b-${run}.png`, await png("#446622"), `beta${run}`)).headers.location as string);
-    await inBrowser(async (page) => {
+    await inBrowser(cookie, async (page) => {
       await page.goto(`${adminOrigin()}${library}?q=switch-&item=${first}`);
       await page.getByRole("button", { name: `Remove tag alpha${run}` }).waitFor();
       await page.locator(`a[href*="item=${second}"]`).first().click();
@@ -160,7 +160,7 @@ describe("the media browser", () => {
     const [id] = idsOf((await upload(`browse-${run}.png`, await png("#aa5500"))).headers.location as string);
     const created = await send(adminHost, `${artistPath}/news/create`, { method: "POST", form: { title: `Browse ${run}` }, cookie });
     const post = (created.headers.location as string).split("?")[0];
-    await inBrowser(async (page) => {
+    await inBrowser(cookie, async (page) => {
       await page.goto(`${adminOrigin()}${post}`);
       const choose = page.getByRole("button", { name: /Choose photo/ });
       await choose.click();
@@ -186,7 +186,7 @@ describe("the media browser", () => {
     const [needsAlt] = idsOf((await upload(`pick-a-${run}.png`, await png("#5500aa"))).headers.location as string);
     const created = await send(adminHost, `${artistPath}/photo-galleries/create`, { method: "POST", form: { title: `Pick ${run}`, date: "1979-12-10" }, cookie });
     const gallery = (created.headers.location as string).split("?")[0];
-    await inBrowser(async (page) => {
+    await inBrowser(cookie, async (page) => {
       await page.goto(`${adminOrigin()}${gallery}`);
       await page.getByRole("button", { name: "Choose photos" }).click();
       const dialog = page.getByRole("dialog", { name: "Choose photos" });
@@ -230,23 +230,3 @@ describe("the media browser", () => {
     });
   });
 });
-
-function adminOrigin() {
-  return `${baseUrl.protocol}//${adminHost}${baseUrl.port ? `:${baseUrl.port}` : ""}`;
-}
-
-/** Run `steps` in a signed-in browser page. */
-async function inBrowser(steps: (page: Page) => Promise<void>) {
-  const browser = await chromium.launch({
-    executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
-    args: [`--host-resolver-rules=MAP *.${platformDomain} ${baseUrl.hostname}`],
-  });
-  try {
-    const context = await browser.newContext();
-    const [name, value] = cookie.split("=");
-    await context.addCookies([{ name, value, domain: adminHost, path: "/midnight-mango" }]);
-    await steps(await context.newPage());
-  } finally {
-    await browser.close();
-  }
-}

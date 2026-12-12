@@ -32,6 +32,7 @@ import {
 import type { ComponentDefinition } from "../../components/definition";
 import { settingsToForm } from "../../components/settings";
 import { readableText } from "../../components/rich-text-links";
+import { blocksFromText, textsOf } from "../../components/rich-text-format";
 
 /**
  * How the Page builder shows each Component in its list (issue #60): an icon
@@ -91,8 +92,8 @@ export function componentSummary(definition: ComponentDefinition, props: Record<
   const values = settingsToForm(definition, props);
   const typed = definition.fields
     .filter((field) => field.kind === "text" || field.kind === "textarea" || field.kind === "rich-text")
-    // Rich text's heading marks ("# ", "## ") and link addresses are how it is typed, not what it says.
-    .map((field) => values[field.name] && readableText(values[field.name].replace(/^#{1,6}\s+/gm, "")).replace(/\s+/g, " ").trim())
+    // Rich text's marks (headings, lists, quotes, photos, link addresses) are how it is typed, not what it says.
+    .map((field) => values[field.name] && (field.kind === "rich-text" ? blocksFromText(values[field.name]).flatMap(textsOf).map(readableText).join(" ") : values[field.name]).replace(/\s+/g, " ").trim())
     .find(Boolean);
   if (!typed) return definition.description;
   return typed.length > SUMMARY_LENGTH ? `${typed.slice(0, SUMMARY_LENGTH - 1).trimEnd()}…` : typed;

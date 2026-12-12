@@ -24,7 +24,7 @@ export function ReleaseFormFields({ draft, problems, media }: Props) {
       </fieldset>
       <fieldset className="grid gap-4">
         <legend className="mb-1 text-base font-semibold">Story and credits</legend>
-        <SettingsFields idPrefix="release" fields={RELEASE_FIELDS.more} values={values} problems={problems} />
+        <SettingsFields idPrefix="release" fields={RELEASE_FIELDS.more} values={values} problems={problems} media={media} />
       </fieldset>
     </>
   );

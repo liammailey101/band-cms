@@ -8,6 +8,7 @@ import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
 import { Pager, pageWindow, type PagedData } from "./paging";
 import { RichTextBlocks, underHeading } from "./rich-text";
+import type { MediaLookup } from "./media";
 import { SongLyricsDialog } from "./song-lyrics-dialog";
 
 /**
@@ -362,12 +363,12 @@ const textSchema = z.object({ heading: z.string().trim().max(200) });
 type TextProps = z.infer<typeof textSchema>;
 
 /** Notes about the Song. Headings in them start below the Page's own. */
-export function SongNotes({ heading, data }: TextProps & { data: SiteSong | null }) {
+export function SongNotes({ heading, data, media }: TextProps & { data: SiteSong | null; media?: MediaLookup }) {
   if (!data || data.notes.length === 0) return null;
   return (
     <section className="c-song-notes" aria-label={heading ? undefined : "About the song"}>
       {heading ? <h2>{heading}</h2> : null}
-      <RichTextBlocks blocks={underHeading(data.notes, !!heading)} />
+      <RichTextBlocks blocks={underHeading(data.notes, !!heading)} media={media} />
     </section>
   );
 }

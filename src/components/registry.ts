@@ -42,7 +42,7 @@ import { backLinkComponent, breadcrumbsComponent } from "./breadcrumbs";
 import { buttonComponent, callToActionComponent, embedComponent, heroBannerComponent } from "./media-blocks";
 import { announcementBarComponent, footerComponent, headerComponent, socialIconsComponent } from "./site-chrome";
 import { newsLatestComponent, newsListComponent, newsPostBodyComponent, newsPostCoverComponent, newsPostHeaderComponent } from "./news";
-import { richTextComponent } from "./rich-text";
+import { imageIdsIn, richTextComponent } from "./rich-text";
 import { searchBoxComponent, siteSearchComponent } from "./search";
 import { legalPageComponent } from "./legal";
 import { mailingListComponent } from "./mailing-list";
@@ -149,14 +149,19 @@ export const componentRegistry = new ComponentRegistry([
   bookingContactComponent,
 ]);
 
-/** The media ids a Page's Components refer to through their media settings, to load before rendering. */
+/** The media ids a Page's Components refer to through their media settings and the photos in their rich text, to load before rendering. */
 export function mediaIdsOf(page: { components: { type: string; props: unknown }[] }, registry: ComponentRegistry = componentRegistry): string[] {
   return page.components.flatMap((placed) => {
     const definition = registry.get(placed.type);
     const props = (placed.props ?? {}) as Record<string, unknown>;
-    return (definition?.fields ?? [])
-      .filter((field) => field.kind === "media")
-      .map((field) => props[field.name])
-      .filter((value): value is string => typeof value === "string" && value !== "");
+    const fields = definition?.fields ?? [];
+    return [
+      ...fields
+        .filter((field) => field.kind === "media")
+        .map((field) => props[field.name])
+        .filter((value): value is string => typeof value === "string" && value !== ""),
+      // Photos placed in rich text settings.
+      ...fields.filter((field) => field.kind === "rich-text").flatMap((field) => imageIdsIn(props[field.name])),
+    ];
   });
 }

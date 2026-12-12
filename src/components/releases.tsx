@@ -9,7 +9,7 @@ import { releaseType, STREAMING_SERVICES, type ReleaseTrack, type ReleaseType } 
 import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
-import { focusStyle, resolveMedia, type ResolvedMedia } from "./media";
+import { focusStyle, resolveMedia, type MediaLookup, type ResolvedMedia } from "./media";
 import { RichTextBlocks, underHeading } from "./rich-text";
 import { moreLinkSchema } from "./site-links";
 import { brandIconPath } from "./brand-icons";
@@ -964,12 +964,12 @@ const storySchema = z.object({ heading: z.string().trim().max(200) });
 type StoryProps = z.infer<typeof storySchema>;
 
 /** The story behind the Release. Headings in it start below the Page's own. */
-export function ReleaseStory({ heading, data }: StoryProps & { data: SiteRelease | null }) {
+export function ReleaseStory({ heading, data, media }: StoryProps & { data: SiteRelease | null; media?: MediaLookup }) {
   if (!data || data.story.length === 0) return null;
   return (
     <section className="c-release-story" aria-label={heading ? undefined : "The story"}>
       {heading ? <h2>{heading}</h2> : null}
-      <RichTextBlocks blocks={underHeading(data.story, !!heading)} />
+      <RichTextBlocks blocks={underHeading(data.story, !!heading)} media={media} />
     </section>
   );
 }

@@ -36,9 +36,16 @@ function jsonText(column: SQL, path: string) {
   return sql`coalesce((select string_agg(x #>> '{}', ' ') from jsonb_path_query(${column}, ${path}::jsonpath) x), '')`;
 }
 
-/** Rich text from a JSON column, with each link `[words](address)` searched and shown as its words alone. The pattern is LINK in src/components/rich-text-links.ts: keep them in step. */
+/**
+ * Rich text from a JSON column (block texts and list items), with each link `[words](address)` searched and shown as its words
+ * alone, and bold, italic and escape marks left out. The pattern is LINK in src/components/rich-text-links.ts: keep them in step.
+ */
 function richText(column: SQL) {
-  return sql`regexp_replace(${jsonText(column, "$[*].text")}, ${String.raw`\[([^]\n]+)\]\(([^()\s]+)\)`}, '\\1', 'g')`;
+  const words = sql`${jsonText(column, "$[*].text")} || ' ' || ${jsonText(column, "$[*].items[*]")}`;
+  // Links' addresses, and bold (**), italic (_words_) and escape (\\) marks, are how it is typed, not what it says.
+  const linked = sql`regexp_replace(${words}, ${String.raw`\[([^]\n]+)\]\(([^()\s]+)\)`}, '\\1', 'g')`;
+  const unmarked = sql`regexp_replace(replace(${linked}, '**', ''), ${String.raw`(^|[^[:alnum:]_])_([^\s_](.*?[^\s_])?)_(?![[:alnum:]_])`}, '\\1\\2', 'g')`;
+  return sql`regexp_replace(${unmarked}, ${String.raw`\\([*_\\])`}, '\\1', 'g')`;
 }
 
 /** For each Content type: its table's live rows, title, date, and the text searched (title weighted highest). */

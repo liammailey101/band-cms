@@ -7,11 +7,12 @@ import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { SettingsFields } from "@/admin/components/settings-fields";
+import { mediaPickerOptions } from "@/admin/media-options";
 import { roleAllows } from "@/admin/permissions";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { SONG_FIELDS, songFormValues } from "@/admin/song-form";
 import { Button } from "@/admin/ui/button";
-import { notFoundOnRefusal } from "@/admin/workspace-error";
+import { nothingOnRefusal, notFoundOnRefusal } from "@/admin/workspace-error";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { approvalOf } from "@/content/approvals";
 import { editableSong, songsArtist } from "@/content/songs";
@@ -38,6 +39,8 @@ export default async function SongScreen({ params, searchParams }: Props) {
   const list = adminPath(slug, `/artists/${artist.id}/songs`);
   const base = `${list}/${song.id}`;
   const problems = problemsFromQuery(query);
+  // For photos in the notes; anyone who can't use the media library gets no Insert photo.
+  const media = await mediaPickerOptions(db, staff, slug, artist.id, []).catch(nothingOnRefusal);
   const notice = itemNotice(query);
   const canPublish = roleAllows(artist.access, "publish-content");
   const published = song.status !== "draft";
@@ -52,7 +55,7 @@ export default async function SongScreen({ params, searchParams }: Props) {
 
       <FormChecks idPrefix="song" problems={problems}>
         <form method="post" action={`${base}/save`} noValidate className="grid max-w-3xl gap-4">
-          <SettingsFields idPrefix="song" fields={SONG_FIELDS} values={songFormValues(song.draft)} problems={problems} />
+          <SettingsFields idPrefix="song" fields={SONG_FIELDS} values={songFormValues(song.draft)} problems={problems} media={media} />
           <div className="flex flex-wrap gap-3">
             <Button type="submit" variant="secondary">
               Save draft
