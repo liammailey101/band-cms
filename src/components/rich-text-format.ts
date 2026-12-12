@@ -3,7 +3,8 @@ import type { RichTextBlock } from "./rich-text";
 /**
  * Rich text as Staff type it: blocks separated by blank lines. A block
  * starting "# " to "###### " is a heading of that level; one whose lines all
- * start "- " is a list, "1. " a numbered list, and "> " a quote; anything else
+ * start "- " is a list, "1. " a numbered list, and "> " a quote; ![](media:<id>)
+ * alone is a photo from the media library; anything else
  * a paragraph (single line breaks kept). Inside, **words** are bold, _words_
  * italic, and [words](address) a link (src/components/rich-text-links.ts).
  */
@@ -18,6 +19,8 @@ export function blocksFromText(text: string): RichTextBlock[] {
       if (heading) {
         return { type: "heading", level: heading[1].length as 1 | 2 | 3 | 4 | 5 | 6, text: heading[2].trim() };
       }
+      const photo = PHOTO.exec(chunk);
+      if (photo) return { type: "image", media: photo[1].toLowerCase() };
       const lines = chunk.split("\n");
       const bullets = linesMatching(lines, BULLET);
       if (bullets) return { type: "list", ordered: false, items: bullets };
@@ -29,6 +32,8 @@ export function blocksFromText(text: string): RichTextBlock[] {
     });
 }
 
+/** A photo from the media library, alone in its block: ![](media:<id>). */
+const PHOTO = /^!\[[^\]\n]*\]\(media:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\)$/i;
 const BULLET = /^-\s+(\S.*)$/;
 const NUMBERED = /^\d{1,3}[.)]\s+(\S.*)$/;
 const QUOTED = /^>\s?(.*)$/;
@@ -47,6 +52,8 @@ export function textFromBlocks(blocks: RichTextBlock[]): string {
           return `${"#".repeat(block.level)} ${block.text}`;
         case "list":
           return block.items.map((item, i) => `${block.ordered ? `${i + 1}.` : "-"} ${item}`).join("\n");
+        case "image":
+          return `![](media:${block.media})`;
         case "quote":
           return block.text
             .split("\n")
@@ -61,5 +68,5 @@ export function textFromBlocks(blocks: RichTextBlock[]): string {
 
 /** Every piece of text a block holds, for the checks and searches that read them all. */
 export function textsOf(block: RichTextBlock): string[] {
-  return block.type === "list" ? block.items : [block.text];
+  return block.type === "list" ? block.items : block.type === "image" ? [] : [block.text];
 }

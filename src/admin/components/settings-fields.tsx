@@ -119,6 +119,8 @@ export function SettingsFields({ idPrefix, fields, values, problems, invalid, me
                 describedBy={describedBy}
                 invalid={!!message}
                 autoFocus={common.autoFocus}
+                browse={media?.browse}
+                upload={media?.upload}
               />
             </div>
           );

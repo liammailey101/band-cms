@@ -11,6 +11,7 @@ import { imageVariantWidths, MEDIA_VARIANT_WIDTHS } from "./image-variants";
 import { addComponent, createPage, editablePage, publishPage, updateComponent } from "../page-builder/page-builder";
 import {
   deleteMedia,
+  deleteUnusedMedia,
   listMedia,
   loadArtistMedia,
   mediaWithUsage,
@@ -19,6 +20,7 @@ import {
   uploadMedia,
 } from "./media";
 import { diskStorage, type MediaStorage } from "./storage";
+import { newsPosts, songs } from "../db/schema";
 
 const db = useTestDb({ beforeEach, afterAll });
 let storage: MediaStorage;
@@ -135,6 +137,20 @@ describe("the media library", () => {
 
     expect((await listMedia(db, editor, artist.id)).items).toEqual([]);
     expect(await readMediaFile(db, artist.id, item.id, "w100.webp", { storage })).toBeNull();
+  });
+
+  it("counts photos in rich text (a News post's body, a Song's notes) as used, so they can't be deleted from under it", async () => {
+    const { editor, artist } = await givenTeam();
+    const inBody = await uploadMedia(db, editor, artist.id, await photo("body.jpg", 100, 100), { storage });
+    const inNotes = await uploadMedia(db, editor, artist.id, await photo("notes.jpg", 100, 100), { storage });
+    const spare = await uploadMedia(db, editor, artist.id, await photo("spare.jpg", 100, 100), { storage });
+    await db.insert(newsPosts).values({ artistId: artist.id, slug: "gig", title: "Gig", summary: "", body: [{ type: "image", media: inBody.id }] });
+    await db.insert(songs).values({ artistId: artist.id, slug: "kicks", title: "Teenage Kicks", notes: [{ type: "image", media: inNotes.id }] });
+
+    expect((await mediaWithUsage(db, editor, artist.id, inBody.id)).content).toEqual([{ type: "news", id: expect.any(String), title: "Gig" }]);
+    expect((await mediaWithUsage(db, editor, artist.id, inNotes.id)).content).toEqual([{ type: "song", id: expect.any(String), title: "Teenage Kicks" }]);
+    expect((await listMedia(db, editor, artist.id, { filter: { used: "no" } })).items.map((item) => item.id)).toEqual([spare.id]);
+    await expect(deleteUnusedMedia(db, editor, artist.id, inNotes.id, { storage })).rejects.toMatchObject({ code: "media-in-use" });
   });
 
   it("accepts an Artist id in capitals, as a URL may carry it", async () => {

@@ -172,6 +172,21 @@
     padding-left: 1em;
     font-style: italic;
   }
+  .rich-text-editor .rich-text-photo {
+    max-width: 24rem;
+    border-radius: 0.5rem;
+    overflow: hidden;
+  }
+  .rich-text-editor .rich-text-photo.ProseMirror-selectednode {
+    outline: 3px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .rich-text-editor .rich-text-photo__waiting {
+    display: block;
+    padding: 2rem;
+    background: var(--muted);
+    text-align: center;
+  }
   /* At least 24px tall, as a target (WCAG 2.5.8), even alone on its line. */
   .rich-text-editor a {
     display: inline-block;

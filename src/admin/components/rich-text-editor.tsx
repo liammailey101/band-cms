@@ -4,7 +4,10 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { isRichTextHref, RICH_TEXT_HINT } from "@/components/rich-text-links";
+import type { MediaBrowsePage, MediaSummary } from "../media-summary";
 import { docFromText, linkAddress, textFromDoc } from "../rich-text/rich-text-doc";
+import { MediaBrowser } from "./media-browser";
+import { RichTextPhoto } from "./rich-text-photo";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
@@ -24,6 +27,9 @@ type Props = {
   describedBy?: string;
   invalid?: boolean;
   autoFocus?: boolean;
+  /** The media browser's routes, for Insert photo: no photos without them. */
+  browse?: string;
+  upload?: string;
 };
 
 /** How to write rich text with the editor, said after a field's own hint. */
@@ -37,11 +43,12 @@ const SHORTCUT = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navi
  * stored as before. Pasted text keeps those and loses everything else. Until the page's script runs
  * (and wherever it doesn't), a plain box takes the text as written by hand.
  */
-export function RichTextEditor({ id, name, label, hint, error, defaultValue, describedBy, invalid, autoFocus }: Props) {
+export function RichTextEditor({ id, name, label, hint, error, defaultValue, describedBy, invalid, autoFocus, browse, upload }: Props) {
   const [enhanced, setEnhanced] = useState(false);
   useEffect(() => setEnhanced(true), []);
   const labelId = `${id}-label`;
-  const hintText = [hint?.replace(RICH_TEXT_HINT, "").trim(), enhanced ? EDITOR_HINT : RICH_TEXT_HINT].filter(Boolean).join(" ");
+  const howTo = enhanced ? `${EDITOR_HINT}${browse ? " Insert photo adds photos from the media library." : ""}` : RICH_TEXT_HINT;
+  const hintText = [hint?.replace(RICH_TEXT_HINT, "").trim(), howTo].filter(Boolean).join(" ");
   return (
     <>
       <Label id={labelId} htmlFor={enhanced ? undefined : id}>
@@ -52,7 +59,17 @@ export function RichTextEditor({ id, name, label, hint, error, defaultValue, des
       </p>
       {error}
       {enhanced ? (
-        <Enhanced id={id} name={name} labelId={labelId} defaultValue={defaultValue} describedBy={describedBy} invalid={invalid} autoFocus={autoFocus} />
+        <Enhanced
+          id={id}
+          name={name}
+          labelId={labelId}
+          defaultValue={defaultValue}
+          describedBy={describedBy}
+          invalid={invalid}
+          autoFocus={autoFocus}
+          browse={browse}
+          upload={upload}
+        />
       ) : (
         <Textarea id={id} name={name} rows={8} defaultValue={defaultValue} aria-describedby={describedBy} aria-invalid={invalid || undefined} />
       )}
@@ -60,9 +77,10 @@ export function RichTextEditor({ id, name, label, hint, error, defaultValue, des
   );
 }
 
-function Enhanced({ id, name, labelId, defaultValue, describedBy, invalid, autoFocus }: Omit<Props, "label" | "hint" | "error"> & { labelId: string }) {
+function Enhanced({ id, name, labelId, defaultValue, describedBy, invalid, autoFocus, browse, upload }: Omit<Props, "label" | "hint" | "error"> & { labelId: string }) {
   const [text, setText] = useState(defaultValue);
   const [linking, setLinking] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const editor = useEditor({
     immediatelyRender: false,
     // Only what stored rich text can hold: anything else pasted in is dropped (its words kept).
@@ -74,6 +92,7 @@ function Enhanced({ id, name, labelId, defaultValue, describedBy, invalid, autoF
         strike: false,
         underline: false,
         trailingNode: false,
+        // Photos come from the media library, never pasted in from elsewhere (RichTextPhoto).
         link: {
           openOnClick: false,
           autolink: false,
@@ -83,6 +102,7 @@ function Enhanced({ id, name, labelId, defaultValue, describedBy, invalid, autoF
           HTMLAttributes: { target: null, rel: null },
         },
       }),
+      RichTextPhoto,
     ],
     content: docFromText(defaultValue),
     autofocus: autoFocus ? "start" : false,
@@ -109,10 +129,60 @@ function Enhanced({ id, name, labelId, defaultValue, describedBy, invalid, autoF
     onUpdate: ({ editor }) => setText(textFromDoc(editor.getJSON())),
   });
 
+  // Photos already in the text show their previews once the media library says what they are.
+  useEffect(() => {
+    if (!editor || !browse) return;
+    const ids = new Set<string>();
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === "mediaImage" && node.attrs.media && !node.attrs.src) ids.add(node.attrs.media as string);
+    });
+    if (ids.size === 0) return;
+    const controller = new AbortController();
+    void previewsOf(browse, [...ids], controller.signal).then((found) => {
+      if (controller.signal.aborted || editor.isDestroyed || found.size === 0) return;
+      const tr = editor.state.tr.setMeta("addToHistory", false);
+      editor.state.doc.descendants((node, pos) => {
+        const item = node.type.name === "mediaImage" ? found.get(node.attrs.media as string) : undefined;
+        if (item) tr.setNodeMarkup(pos, undefined, { ...node.attrs, src: item.preview ?? item.thumbnail, alt: item.altText ?? "" });
+      });
+      editor.view.dispatch(tr);
+    });
+    return () => controller.abort();
+  }, [editor, browse]);
+
+  /** Photos go after the block the cursor is in (never in place of what is selected), in the order picked. */
+  function insertPhotos(items: MediaSummary[]) {
+    if (!editor) return;
+    const { $to } = editor.state.selection;
+    const after = $to.depth > 0 ? $to.after(1) : $to.pos;
+    editor
+      .chain()
+      .focus()
+      .insertContentAt(after, items.map((item) => ({ type: "mediaImage", attrs: { media: item.id, src: item.preview ?? item.thumbnail, alt: item.altText ?? "" } })))
+      .run();
+  }
+
   return (
     <div className="grid">
       <input type="hidden" name={name} value={text} />
-      {editor ? <Toolbar editor={editor} editorId={id} onLink={() => setLinking(true)} /> : <div className="h-11 rounded-t-lg border border-input" />}
+      {editor ? (
+        <Toolbar editor={editor} editorId={id} onLink={() => setLinking(true)} onPhoto={browse ? () => setChoosing(true) : undefined} />
+      ) : (
+        <div className="h-11 rounded-t-lg border border-input" />
+      )}
+      {editor && choosing && browse ? (
+        <MediaBrowser
+          browse={browse}
+          upload={upload}
+          accept="image"
+          multiple
+          onChoose={insertPhotos}
+          onClose={() => {
+            setChoosing(false);
+            editor.commands.focus();
+          }}
+        />
+      ) : null}
       {editor && linking ? <LinkForm editor={editor} onDone={() => setLinking(false)} /> : null}
       <EditorContent editor={editor} />
     </div>
@@ -122,7 +192,7 @@ function Enhanced({ id, name, labelId, defaultValue, describedBy, invalid, autoF
 type Tool = { key: string; label: string; shortcut: string; active: boolean; run: () => void };
 
 /** One tab stop; the arrow keys move between its buttons (as in any toolbar). */
-function Toolbar({ editor, editorId, onLink }: { editor: Editor; editorId: string; onLink: () => void }) {
+function Toolbar({ editor, editorId, onLink, onPhoto }: { editor: Editor; editorId: string; onLink: () => void; onPhoto?: () => void }) {
   const bar = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
   const state = useEditorState({
@@ -149,6 +219,7 @@ function Toolbar({ editor, editorId, onLink }: { editor: Editor; editorId: strin
     { key: "orderedList", label: "Numbered list", shortcut: `${SHORTCUT}+Shift+7`, active: state.orderedList, run: () => editor.chain().focus().toggleOrderedList().run() },
     { key: "quote", label: "Quote", shortcut: `${SHORTCUT}+Shift+B`, active: state.quote, run: () => editor.chain().focus().toggleBlockquote().run() },
     { key: "link", label: "Link", shortcut: `${SHORTCUT}+K`, active: state.link, run: onLink },
+    ...(onPhoto ? [{ key: "photo", label: "Insert photo", shortcut: "", active: false, run: onPhoto }] : []),
     { key: "undo", label: "Undo", shortcut: `${SHORTCUT}+Z`, active: false, run: () => editor.chain().focus().undo().run() },
     { key: "redo", label: "Redo", shortcut: `${SHORTCUT}+Shift+Z`, active: false, run: () => editor.chain().focus().redo().run() },
   ];
@@ -171,10 +242,10 @@ function Toolbar({ editor, editorId, onLink }: { editor: Editor; editorId: strin
           size="sm"
           variant={tool.active ? "secondary" : "ghost"}
           tabIndex={i === current ? 0 : -1}
-          aria-pressed={tool.key === "undo" || tool.key === "redo" ? undefined : tool.active}
+          aria-pressed={["undo", "redo", "photo"].includes(tool.key) ? undefined : tool.active}
           aria-disabled={(tool.key === "undo" && !state.canUndo) || (tool.key === "redo" && !state.canRedo) || undefined}
-          aria-keyshortcuts={tool.shortcut}
-          title={`${tool.label} (${tool.shortcut.replace("Control", "Ctrl").replace("Meta", "⌘")})`}
+          aria-keyshortcuts={tool.shortcut || undefined}
+          title={tool.shortcut ? `${tool.label} (${tool.shortcut.replace("Control", "Ctrl").replace("Meta", "⌘")})` : undefined}
           onFocus={() => setCurrent(i)}
           // Keep the editor's selection: the button acts on it.
           onMouseDown={(event) => event.preventDefault()}
@@ -276,4 +347,15 @@ function LinkForm({ editor, onDone }: { editor: Editor; onDone: () => void }) {
       </div>
     </div>
   );
+}
+
+/** The library's summaries of photos already in the text, by id (none if the library can't be reached: they show as "Photo"). */
+async function previewsOf(browse: string, ids: string[], signal: AbortSignal): Promise<Map<string, MediaSummary>> {
+  try {
+    const response = await fetch(`${browse}?${new URLSearchParams({ type: "image", ids: ids.join(",") })}`, { signal, headers: { accept: "application/json" } });
+    if (!response.ok || !response.headers.get("content-type")?.includes("json")) return new Map();
+    return new Map(((await response.json()) as MediaBrowsePage).items.map((item) => [item.id, item]));
+  } catch {
+    return new Map();
+  }
 }

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { adminOrigin, inBrowser } from "./browser";
+import sharp from "sharp";
 import { send } from "./http";
 import { adminHost, signInAs } from "./outbox";
 
@@ -18,10 +19,13 @@ afterAll(async () => {
   if (artistPath) await send(adminHost, `${artistPath}/remove/confirm`, { method: "POST", cookie });
 });
 
+let songs = 0;
 async function songWithNotes(notes: string) {
-  const created = await send(adminHost, `${artistPath}/songs/create`, { form: { title: `Song ${run}` }, cookie });
+  const title = `Song ${run} ${(songs += 1)}`;
+  const created = await send(adminHost, `${artistPath}/songs/create`, { form: { title }, cookie });
   const song = (created.headers.location as string).split("?")[0];
-  await send(adminHost, `${song}/save`, { form: { title: `Song ${run}`, writers: "", notes, lyrics: "", slug: "" }, cookie });
+  const saved = await send(adminHost, `${song}/save`, { form: { title, writers: "", notes, lyrics: "", slug: "" }, cookie });
+  expect(saved.headers.location).toContain("saved");
   return song;
 }
 
@@ -107,6 +111,34 @@ describe("the rich text editor", () => {
         document.activeElement?.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
       });
       await expect.poll(() => page.locator('input[type="hidden"][name="notes"]').inputValue()).toBe("## News\n\n**Bold** and big [link](https://example.com/x)\n\n- One\n- Two");
+    });
+  });
+
+  it("inserts photos from the media browser, and shows photos already in the text", async () => {
+    const png = new Uint8Array(await sharp({ create: { width: 64, height: 48, channels: 3, background: "#225588" } }).png().toBuffer());
+    const form = new FormData();
+    form.append("file", new File([png], `inline-${run}.png`, { type: "image/png" }));
+    form.append("tags", "live");
+    form.append("altText", "A blue square");
+    const uploaded = await send(adminHost, `${artistPath}/media/upload-one`, { method: "POST", multipart: form, cookie, headers: { accept: "application/json" } });
+    const photoId = (JSON.parse(uploaded.body) as { id: string }).id;
+    const song = await songWithNotes("Intro");
+    await inBrowser(cookie, async (page) => {
+      await page.goto(`${adminOrigin()}${song}`);
+      const editor = page.getByRole("textbox", { name: "Notes" });
+      await editor.click();
+      await editor.press("End");
+      await page.getByRole("button", { name: "Insert photo" }).click();
+      const dialog = page.getByRole("dialog", { name: "Choose photos" });
+      await dialog.getByRole("button", { name: new RegExp(`inline-${run}`, "i") }).click();
+      await dialog.getByRole("button", { name: "Use this photo" }).click();
+      await expect.poll(() => page.locator('input[type="hidden"][name="notes"]').inputValue()).toBe(`Intro\n\n![](media:${photoId})`);
+      await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("song-notes");
+      await page.getByRole("button", { name: "Save draft" }).click();
+      await page.waitForURL(/saved/);
+      // Opened again, the photo shows its preview with its alt text.
+      await page.getByRole("img", { name: "A blue square" }).waitFor();
+      expect(await page.locator('input[type="hidden"][name="notes"]').inputValue()).toBe(`Intro\n\n![](media:${photoId})`);
     });
   });
 });

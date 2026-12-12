@@ -5,7 +5,7 @@ import { fillUrlPattern } from "../content/url-pattern";
 import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
-import { focusStyle, resolveMedia, type ResolvedMedia } from "./media";
+import { focusStyle, resolveMedia, type MediaLookup, type ResolvedMedia } from "./media";
 import { leaveOutTagsField, leaveOutTagsSchema, leftOutTags, tagFilterField, tagFilterSchema } from "./list-filter";
 import { detailPatternFor } from "./detail-links";
 import { leadingColumns } from "./leading-columns";
@@ -857,13 +857,13 @@ const newsPostBodySchema = z.object({ showSummary: z.boolean() });
 type NewsPostBodyProps = z.infer<typeof newsPostBodySchema>;
 
 /** The post's text, optionally led by its summary. */
-export function NewsPostBody({ showSummary, data }: NewsPostBodyProps & { data: SiteNewsPost | null }) {
+export function NewsPostBody({ showSummary, data, media }: NewsPostBodyProps & { data: SiteNewsPost | null; media?: MediaLookup }) {
   if (!data) return null;
   return (
     <div className="c-news-post-body">
       {showSummary && data.summary ? <p className="c-news-post-body__summary">{data.summary}</p> : null}
       {/* The post's title is the Page's h1, so headings in its text start at h2. */}
-      <RichTextBlocks blocks={data.body.map((b) => (b.type === "heading" && b.level === 1 ? { ...b, level: 2 } : b))} />
+      <RichTextBlocks blocks={data.body.map((b) => (b.type === "heading" && b.level === 1 ? { ...b, level: 2 } : b))} media={media} />
     </div>
   );
 }

@@ -234,3 +234,9 @@ export function notFoundOnRefusal(error: unknown): never {
   if (error instanceof WorkspaceError) notFound();
   throw error;
 }
+
+/** For something a screen can do without, such as the media browser for someone who can't use the media library: a refusal is nothing; anything else is a real error. */
+export function nothingOnRefusal(error: unknown): undefined {
+  if (error instanceof WorkspaceError) return undefined;
+  throw error;
+}

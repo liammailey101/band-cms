@@ -1,4 +1,5 @@
 import type { RichTextBlock } from "@/components/rich-text";
+import { isUuid } from "../uuid";
 import { blocksFromText } from "@/components/rich-text-format";
 import { emphasisRuns, inlineRuns, isRichTextHref } from "@/components/rich-text-links";
 
@@ -27,6 +28,8 @@ function nodeOf(block: RichTextBlock): EditorNode {
       return { type: block.ordered ? "orderedList" : "bulletList", content: block.items.map((item) => ({ type: "listItem", content: [paragraph(item)] })) };
     case "quote":
       return { type: "blockquote", content: [paragraph(block.text)] };
+    case "image":
+      return { type: "mediaImage", attrs: { media: block.media } };
     default:
       return paragraph(block.text);
   }
@@ -65,6 +68,10 @@ function blockText(node: EditorNode): string {
       // A list item is one line: its line breaks and paragraphs become spaces.
       const items = children.map((item) => (item.content ?? []).map((part) => inlineText(part.content ?? []).replace(/\s*\n\s*/g, " ").trim()).filter(Boolean).join(" ")).filter(Boolean);
       return items.map((item, i) => `${node.type === "orderedList" ? `${i + 1}.` : "-"} ${item}`).join("\n");
+    }
+    case "mediaImage": {
+      const media = String(node.attrs?.media ?? "");
+      return isUuid(media) ? `![](media:${media})` : "";
     }
     case "blockquote": {
       const lines = children.map((part) => inlineText(part.content ?? []).trim()).filter(Boolean);

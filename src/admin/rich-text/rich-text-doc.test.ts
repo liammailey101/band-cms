@@ -34,6 +34,7 @@ describe("rich text in the editor", () => {
       "- Derry\n- Belfast\n\n1. One\n2. [Two](/two)\n\n> Quoted\n> words",
       "A **bold**, _italic_ and **_both_** [**linked**](/x) word.",
       "2 * 3 and file_name_here stay as typed.",
+      "Before\n\n![](media:0b9c3a3e-6a35-4d5e-9b1f-2f2a1c3d4e5f)\n\nAfter",
     ]) {
       expect(textFromDoc(docFromText(text))).toBe(text);
     }
@@ -91,6 +92,14 @@ describe("lists, quotes, bold and italic in the editor", () => {
         ],
       }),
     ).toBe("**see** [**this**](/x) **now** ok\n\n> One\n> Two\n\n1. A B");
+  });
+});
+
+describe("photos in the editor", () => {
+  it("opens a photo as a photo node, and saves one (whatever its preview) as ![](media:id)", () => {
+    const id = "0b9c3a3e-6a35-4d5e-9b1f-2f2a1c3d4e5f";
+    expect(docFromText(`![](media:${id})`)).toEqual({ type: "doc", content: [{ type: "mediaImage", attrs: { media: id } }] });
+    expect(textFromDoc({ type: "doc", content: [{ type: "mediaImage", attrs: { media: id, src: "/x.webp", alt: "Band" } }, { type: "mediaImage", attrs: { media: "nonsense" } }] })).toBe(`![](media:${id})`);
   });
 });
 
