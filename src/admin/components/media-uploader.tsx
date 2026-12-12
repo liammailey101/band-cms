@@ -7,6 +7,7 @@ import { Label } from "@/admin/ui/label";
 import { similarTagOf } from "@/media/tag-names";
 import { TagField, type KnownTag } from "./tag-field";
 import { ANY_UPLOAD, formatSize, UPLOAD_TAGS_HINT, UPLOAD_TAGS_LABEL, type UploadKinds } from "@/media/media-display";
+import { LIMITS } from "@/admin/forms/rules";
 
 type Props = {
   /** Where one file is sent (the `upload-one` route). */
@@ -186,7 +187,7 @@ export function MediaUploader({ action, library, known, kinds = ANY_UPLOAD, chil
                   <Input
                     id={`${id}-alt-${row.key}`}
                     value={row.altText}
-                    maxLength={500}
+                    maxLength={LIMITS.altText}
                     disabled={row.state === "sending"}
                     onChange={(event) => change(row.key, { altText: event.target.value })}
                     aria-describedby={row.message ? `${id}-alt-hint ${id}-why-${row.key}` : `${id}-alt-hint`}

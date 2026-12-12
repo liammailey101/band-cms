@@ -78,6 +78,12 @@ export const SONG_RULES: PublishRules<SongDraft> = {
   media: (d) => [{ field: "notes", ids: imageIdsIn(d.notes) }],
 };
 
+/** A Line-up member: shown on Sites as soon as saved, so these apply to every save. */
+export const LINEUP_RULES: PublishRules<{ role: string; photo: string | null }> = {
+  check: (d) => [...(!d.role.trim() ? [missing("role", "member-role-missing")] : []), ...(!d.photo ? [missing("photo", "member-photo-missing")] : [])],
+  media: (d) => [{ field: "photo", ids: d.photo ? [d.photo] : [] }],
+};
+
 /** Whether each media item needs alt text, and whether it (a photo or video) has no tag. */
 async function mediaFacts(db: Pick<Db, "select">, artistId: string, ids: string[]): Promise<Map<string, MediaFacts>> {
   const wanted = [...new Set(ids.filter(isUuid))];

@@ -1,9 +1,10 @@
 "use client";
 
 import { Button } from "../ui/button";
+import { NeedsAttentionBadge } from "./needs-attention";
 import { useReorderableRows } from "./use-reorderable-rows";
 
-type Member = { id: string; name: string; role: string; current: boolean; href: string };
+type Member = { id: string; name: string; role: string; current: boolean; href: string; needsAttention?: boolean };
 type Row = Member & { key: number };
 
 /**
@@ -33,6 +34,12 @@ export function LineupOrderEditor({ members }: { members: Member[] }) {
                 {row.role ? ` · ${row.role}` : ""}
                 {row.current ? "" : " · Former line-up"}
               </span>
+              {row.needsAttention ? (
+                <>
+                  {" "}
+                  <NeedsAttentionBadge />
+                </>
+              ) : null}
             </span>
             <Button variant="outline" size="sm" {...moveButton(index, "up")}>
               Move up

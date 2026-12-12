@@ -12,6 +12,9 @@ export const PRESS_MESSAGES = { "link-invalid": "press-link-invalid", "date-inva
 
 export const PRESALE_MESSAGES = { "name-missing": "presale-title-missing", "link-invalid": "presale-link-invalid", "date-invalid": "presale-date-invalid" } as const satisfies ProblemMessages;
 
+/** Line-up members: their role. */
+export const LINEUP_MESSAGES = { "name-missing": "member-role-missing" } as const satisfies ProblemMessages;
+
 /** Photo and Video galleries. */
 export const GALLERY_MESSAGES = { "date-invalid": "gallery-date-invalid" } as const satisfies ProblemMessages;
 

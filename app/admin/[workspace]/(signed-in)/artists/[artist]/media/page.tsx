@@ -6,7 +6,8 @@ import { SelectAllRows } from "@/admin/components/bulk-select";
 import { FormError } from "@/admin/components/form-error";
 import { TagField, type KnownTag } from "@/admin/components/tag-field";
 import { FocusOnShow } from "@/admin/components/bulk-select";
-import { MediaDetailsForm } from "@/admin/components/media-details-form";
+import { MEDIA_DETAILS_FIELDS, MediaDetailsForm } from "@/admin/components/media-details-form";
+import { problemsFromQuery } from "@/admin/forms/problems";
 import { MediaUploader } from "@/admin/components/media-uploader";
 import { MediaUsageList } from "@/admin/components/media-usage-list";
 import { similarTagOf } from "@/media/tag-names";
@@ -333,8 +334,9 @@ async function MediaPanel({
   const { item, usage, content } = found;
   const files = `${base}/${item.id}/file`;
   const version = `?v=${item.fileVersion}`;
-  const error = workspaceErrorMessage(query.error);
-  const errorOn = (name: string) => (error && query.field === name ? error : null);
+  const problems = problemsFromQuery(query);
+  // The details form shows its own problems in an error summary; any other refusal shows here.
+  const error = problems.some((p) => (MEDIA_DETAILS_FIELDS as readonly string[]).includes(p.field)) ? null : workspaceErrorMessage(query.error);
   return (
     <FocusOnShow labelledBy="media-panel-title" className="grid gap-4 rounded-lg border bg-card p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 xl:sticky xl:top-20">
       <div className="flex items-start justify-between gap-3">
@@ -364,7 +366,7 @@ async function MediaPanel({
         )}
       </div>
       <p className="text-sm text-muted-foreground">{`${item.filename} · ${formatSize(item.size)}${item.width ? ` · ${item.width} × ${item.height} pixels` : ""}`}</p>
-      <MediaDetailsForm action={`${base}/${item.id}/save`} item={item} tags={tags} known={known} errorOn={errorOn} similar={similarTagOf(query)} back={back} />
+      <MediaDetailsForm action={`${base}/${item.id}/save`} item={item} tags={tags} known={known} problems={problems} similar={similarTagOf(query)} back={back} />
       <section aria-labelledby="media-panel-used" className="grid gap-2">
         <h3 id="media-panel-used" className="font-semibold">
           Used in

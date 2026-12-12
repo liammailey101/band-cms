@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
-import { artistRoles, artists, fans, sites } from "../db/schema";
+import { artistRoles, artists, fans, presaleCodes, sites } from "../db/schema";
 import type { Email, Mailer } from "../email/mailer";
 import { FAN_INVITE_REPEAT_MS, FAN_INVITES_PER_DAY, inviteFriend } from "./fan-invites";
 import { findSignedInFan, redeemFanSignInLink, requestFanSignInLink, type FanSite } from "./fan-sign-in";
@@ -81,6 +81,8 @@ describe("presale codes", () => {
         { field: "showUntil", code: "presale-date-invalid" },
       ],
     });
+    // Fans need to know when it ends.
+    await expect(addPresaleCode(db, owner, site.artistId, { ...input, showUntil: " " })).rejects.toMatchObject({ code: "presale-date-invalid", field: "showUntil" });
     // Another Artist's code is not found through this one.
     await expect(deletePresaleCode(db, owner, otherSite.artistId, code.id)).rejects.toMatchObject({ code: "presale-code-not-found" });
     await deletePresaleCode(db, owner, site.artistId, code.id);
@@ -92,8 +94,9 @@ describe("presale codes", () => {
     const base = { details: "", link: "" };
     await addPresaleCode(db, owner, site.artistId, { ...base, title: "Ended", code: "OLD", showUntil: "2026-12-09" });
     await addPresaleCode(db, owner, site.artistId, { ...base, title: "Last day today", code: "TODAY", showUntil: "2026-12-10" });
-    await addPresaleCode(db, owner, site.artistId, { ...base, title: "Open-ended", code: "ALWAYS", showUntil: "" });
-    await addPresaleCode(db, owner, otherSite.artistId, { ...base, title: "Other band", code: "OTHER", showUntil: "" });
+    // Open-ended: added before every code needed a last day.
+    await db.insert(presaleCodes).values({ artistId: site.artistId, ...base, title: "Open-ended", code: "ALWAYS", showUntil: null });
+    await addPresaleCode(db, owner, otherSite.artistId, { ...base, title: "Other band", code: "OTHER", showUntil: "2026-12-31" });
 
     const shown = await presaleCodesForFans(db, site.artistId, "2026-12-10");
     expect(shown.map((c) => c.code)).toEqual(["TODAY", "ALWAYS"]);

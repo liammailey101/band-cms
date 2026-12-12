@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
 import { FocalPointPicker } from "@/admin/components/focal-point-picker";
-import { MediaDetailsForm } from "@/admin/components/media-details-form";
+import { MEDIA_DETAILS_FIELDS, MediaDetailsForm } from "@/admin/components/media-details-form";
+import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { MediaUsageList } from "@/admin/components/media-usage-list";
 import { similarTagOf } from "@/media/tag-names";
 import { Notice } from "@/admin/components/notice";
@@ -18,10 +19,12 @@ import { listTags, tagsOfMedia } from "@/media/media-tags";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string; media: string }>;
-  searchParams: Promise<{ error?: string; field?: string; detail?: string; saved?: string; replaced?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; problems?: string; detail?: string; saved?: string; replaced?: string }>;
 };
 
-export const metadata: Metadata = { title: "Media" };
+export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
+  return { title: titleWithProblems("Media", await searchParams) };
+}
 
 const KIND_WORDS = { image: "photo", video: "video", audio: "audio file", file: "file" } as const;
 
@@ -39,7 +42,9 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
   // The file's version keeps a replaced file from showing as its cached old copy.
   const version = `?v=${item.fileVersion}`;
   const preview = item.kind === "image" ? `${files}/w${item.variants.filter((w) => w <= 1024).pop() ?? item.variants[0]}.webp${version}` : null;
-  const error = workspaceErrorMessage(query.error);
+  const problems = problemsFromQuery(query);
+  // The details form shows its own problems in an error summary; the others (focal point, replace file) show theirs here.
+  const error = problems.some((p) => (MEDIA_DETAILS_FIELDS as readonly string[]).includes(p.field)) ? null : workspaceErrorMessage(query.error);
   const errorOn = (name: string) => (error && query.field === name ? error : null);
 
   return (
@@ -78,7 +83,7 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
             item={item}
             tags={tagged.get(item.id) ?? []}
             known={known}
-            errorOn={errorOn}
+            problems={problems}
             similar={similarTagOf(query)}
           />
         </SectionCard>

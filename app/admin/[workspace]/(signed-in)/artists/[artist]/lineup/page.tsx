@@ -8,7 +8,7 @@ import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { notFoundOnRefusal, workspaceErrorMessage } from "@/admin/workspace-error";
 import { editableArtistProfile } from "@/content/artist-profile";
-import { listLineup } from "@/content/lineup";
+import { lineupNeedingAttention, listLineup } from "@/content/lineup";
 import { getDb } from "@/db/client";
 
 type Props = {
@@ -27,6 +27,7 @@ export default async function LineupScreen({ params, searchParams }: Props) {
   const artist = await editableArtistProfile(db, staff, artistId).catch(notFoundOnRefusal);
   const members = await listLineup(db, staff, artist.id);
   const base = adminPath(slug, `/artists/${artist.id}/lineup`);
+  const attention = await lineupNeedingAttention(db, artist.id, members);
 
   return (
     <>
@@ -44,7 +45,7 @@ export default async function LineupScreen({ params, searchParams }: Props) {
       ) : (
         <form method="post" action={`${base}/reorder`} className="grid max-w-3xl gap-4">
           <p className="text-sm text-muted-foreground">Drag a Line-up member by its handle, or use Move up and Move down, then save the order.</p>
-          <LineupOrderEditor members={members.map((m) => ({ id: m.id, name: m.name, role: m.role, current: m.current, href: `${base}/${m.id}` }))} />
+          <LineupOrderEditor members={members.map((m) => ({ id: m.id, name: m.name, role: m.role, current: m.current, href: `${base}/${m.id}`, needsAttention: attention.has(m.id) }))} />
           <Button type="submit" variant="secondary" className="justify-self-start">
             Save order
           </Button>

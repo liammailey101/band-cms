@@ -184,7 +184,7 @@ export async function applyTagSuggestions(db: Db, actor: Actor, artistId: string
       try {
         // Shown on the review screen first, so a tag close to another is meant.
         await setMediaTags(tx, artistId, item, { names: [...choice.tags], createSimilar: true });
-        const altText = checkedAltText(choice.altText ?? undefined);
+        const altText = checkedAltText(choice.altText ?? undefined, item.filename);
         if (altText && needsAltText(item)) await tx.update(media).set({ altText }).where(eq(media.id, item.id));
       } catch (error) {
         // Say which item, so the screen can point to it.

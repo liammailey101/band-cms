@@ -8,7 +8,8 @@ import { artists, componentInstances, media, mediaKind, newsPosts, pages, photoG
 import { accessToArtist, requireOnArtist, roleAllows, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
-import { LIMITS } from "../admin/forms/rules";
+import { CHECKS } from "../admin/forms/rules";
+import { checkFieldsAsync, need } from "../admin/forms/problems";
 import { searchWhere } from "../db/like";
 import { log } from "../observability/log";
 import { storeImageVariants } from "./image-variants";
@@ -68,7 +69,7 @@ export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, f
           height: inspected.height ?? null,
           variants,
           contentHash: hashOf(bytes),
-          altText: inspected.kind === "image" ? checkedAltText(options.altText) : null,
+          altText: inspected.kind === "image" ? checkedAltText(options.altText, filename) : null,
           uploadedBy: actor.id,
         })
         .returning();
@@ -94,10 +95,11 @@ async function readUpload(file: File) {
   return { bytes, inspected: { ...inspected, kind: inspected.kind } };
 }
 
-/** Alt text as kept: trimmed, null when there is none. */
-export function checkedAltText(raw: string | undefined) {
-  const altText = (raw ?? "").trim();
-  if (altText.length > LIMITS.altText) throw new WorkspaceError("alt-text-too-long", "altText");
+/** Alt text as kept: trimmed, null when there is none. Refused when too long, or when it says nothing, such as "photo" or the image's own file name. */
+export function checkedAltText(raw: string | undefined, filename?: string) {
+  const altText = need(CHECKS.altText(raw ?? ""), "altText");
+  const stem = filename?.replace(/\.[a-z0-9]+$/i, "").trim().toLowerCase();
+  if (altText && stem && altText.toLowerCase() === stem) throw new WorkspaceError("alt-text-unhelpful", "altText");
   return altText || null;
 }
 
@@ -232,20 +234,22 @@ export async function updateMedia(
 ) {
   const item = await findMedia(db, actor, artistId, mediaId);
   await requireMayChangeMedia(db, actor, item);
-  const title = input.title.trim();
-  if (!title) throw new WorkspaceError("name-missing", "title");
-  if (title.length > 200) throw new WorkspaceError("name-too-long", "title");
-  const altText = checkedAltText(input.altText) ?? "";
   const image = item.kind === "image";
-  const caption = input.caption?.trim();
-  if (caption && caption.length > 300) throw new WorkspaceError("caption-too-long", "caption");
-  const credit = input.credit?.trim();
-  if (credit && credit.length > 200) throw new WorkspaceError("credit-too-long", "credit");
-  // Pages, News posts and Releases are only published once their images are described, so the description can't be taken away while in use.
-  if (image && !altText && !input.decorative && (item.altText || item.decorative)) {
-    const [usage, content] = await Promise.all([pagesUsing(db, item), contentUsing(db, item)]);
-    if (usage.length > 0 || content.length > 0) throw new WorkspaceError("alt-text-in-use", "altText");
-  }
+  // Every field is checked, so a refused form lists all its problems at once.
+  const { title, altText, caption, credit } = await checkFieldsAsync({
+    title: () => need(CHECKS.name(input.title), "title"),
+    altText: async () => {
+      const altText = checkedAltText(input.altText, item.filename) ?? "";
+      // Pages and Content are only published once their images are described, so the description can't be taken away while in use.
+      if (image && !altText && !input.decorative && (item.altText || item.decorative)) {
+        const [usage, content] = await Promise.all([pagesUsing(db, item), contentUsing(db, item)]);
+        if (usage.length > 0 || content.length > 0) throw new WorkspaceError("alt-text-in-use", "altText");
+      }
+      return altText;
+    },
+    caption: () => (input.caption === undefined ? undefined : need(CHECKS.caption(input.caption), "caption")),
+    credit: () => (input.credit === undefined ? undefined : need(CHECKS.credit(input.credit), "credit")),
+  });
   await db.transaction(async (tx) => {
     await tx
       .update(media)

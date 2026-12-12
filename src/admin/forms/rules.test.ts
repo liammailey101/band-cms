@@ -20,6 +20,24 @@ describe("always-true rules", () => {
     expect(CHECKS.seoTitle("x".repeat(61))).toEqual(problem("seo-title-too-long"));
   });
 
+  it("keeps alt text to 250 characters, and refuses alt text that says nothing", () => {
+    expect(CHECKS.altText("  The band on stage at the Ulster Hall ")).toEqual(ok("The band on stage at the Ulster Hall"));
+    expect(CHECKS.altText("")).toEqual(ok(""));
+    expect(CHECKS.altText("x".repeat(250))).toEqual(ok("x".repeat(250)));
+    expect(CHECKS.altText("x".repeat(251))).toEqual(problem("alt-text-too-long"));
+    for (const unhelpful of ["image", "Photo", "a picture", "IMG_1234.JPG", "DSC01234", "photo.jpeg", "band-live-1979.webp", "Screenshot 2024-01-02 at 10.11.12"]) {
+      expect(CHECKS.altText(unhelpful)).toEqual(problem("alt-text-unhelpful"));
+    }
+    expect(CHECKS.altText("Image of Feargal Sharkey singing")).toEqual(ok("Image of Feargal Sharkey singing"));
+  });
+
+  it("keeps captions to 300 characters and credits to 120", () => {
+    expect(CHECKS.caption("x".repeat(300))).toEqual(ok("x".repeat(300)));
+    expect(CHECKS.caption("x".repeat(301))).toEqual(problem("caption-too-long"));
+    expect(CHECKS.credit("  Sam Lee ")).toEqual(ok("Sam Lee"));
+    expect(CHECKS.credit("x".repeat(121))).toEqual(problem("credit-too-long"));
+  });
+
   it("needs a note when sending back, of 2,000 characters or fewer", () => {
     expect(CHECKS.note("  Fix the date. ")).toEqual({ ok: true, value: "Fix the date." });
     expect(CHECKS.note("   ")).toEqual({ ok: false, code: "note-missing" });

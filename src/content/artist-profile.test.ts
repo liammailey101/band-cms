@@ -6,10 +6,11 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { setStaffRoles } from "../admin/staff";
+import { lineupMembers } from "../db/schema";
 import { mediaWithUsage, updateMedia, uploadMedia } from "../media/media";
 import { diskStorage } from "../media/storage";
 import { editableArtistProfile, liveArtistProfile, saveArtistProfile, socialLinkLabel, type ArtistProfileInput } from "./artist-profile";
-import { addLineupMember, deleteLineupMember, listLineup, lineupOf, reorderLineup, updateLineupMember } from "./lineup";
+import { addLineupMember, deleteLineupMember, listLineup, lineupNeedingAttention, lineupOf, reorderLineup, updateLineupMember } from "./lineup";
 import { addPressQuote, deletePressQuote, pressQuotesOf, updatePressQuote } from "./press";
 
 const db = useTestDb({ beforeEach, afterAll });
@@ -24,9 +25,10 @@ async function givenTeam() {
   await setStaffRoles(db, workspace.id, designer.id, { [artist.id]: "designer" });
   const storage = diskStorage(await mkdtemp(path.join(tmpdir(), "bandcms-profile-")));
   const png = await sharp({ create: { width: 30, height: 20, channels: 3, background: "#aa3355" } }).png().toBuffer();
-  const image = async (artistId: string, altText = "The band") => {
+  const image = async (artistId: string, altText = "The band", options: { tagged?: boolean } = {}) => {
     const item = await uploadMedia(db, editor, artistId, new File([new Uint8Array(png)], "photo.png", { type: "image/png" }), { storage });
-    if (altText) await updateMedia(db, editor, artistId, item.id, { title: "photo", altText, decorative: false });
+    const tags = options.tagged === false ? undefined : { names: ["band"], createSimilar: true };
+    if (altText || tags) await updateMedia(db, editor, artistId, item.id, { title: "photo", altText, decorative: false, tags });
     return item;
   };
   const pdf = () => uploadMedia(db, editor, artist.id, new File([new TextEncoder().encode("%PDF-1.7 rider")], "rider.pdf", { type: "application/pdf" }), { storage });
@@ -153,42 +155,67 @@ describe("Line-up members", () => {
       problems: [
         { field: "name", code: "name-missing" },
         { field: "role", code: "name-too-long" },
+        { field: "photo", code: "member-photo-missing" },
         { field: "bio", code: "member-invalid" },
       ],
     });
+    await expect(addLineupMember(db, editor, artist.id, { name: "Damian", role: " ", photo: "", bio: "", current: true })).rejects.toMatchObject({
+      problems: [
+        { field: "role", code: "member-role-missing" },
+        { field: "photo", code: "member-photo-missing" },
+      ],
+    });
+  });
+
+  it("need a described, tagged photo; those saved before the rules show Needs attention", async () => {
+    const { editor, artist, image } = await givenTeam();
+    const untagged = await image(artist.id, "Damian at the drums", { tagged: false });
+    await expect(addLineupMember(db, editor, artist.id, { name: "Billy Doherty", role: "Drums", photo: untagged.id, bio: "", current: true })).rejects.toMatchObject({
+      problems: [{ field: "photo", code: "media-needs-tag" }],
+    });
+    const ready = await addLineupMember(db, editor, artist.id, { name: "Billy Doherty", role: "Drums", photo: (await image(artist.id, "Billy at the drums")).id, bio: "", current: true });
+    // Moved across from an old site: no photo, no role.
+    const [old] = await db.insert(lineupMembers).values({ artistId: artist.id, name: "Mickey Bradley", role: "", photo: null, bio: "", current: true, position: 5 }).returning();
+
+    const attention = await lineupNeedingAttention(db, artist.id, await lineupOf(db, artist.id));
+    expect(attention.has(ready.id)).toBe(false);
+    expect(attention.get(old.id)).toEqual([
+      { field: "role", code: "member-role-missing" },
+      { field: "photo", code: "member-photo-missing" },
+    ]);
   });
 
   it("are added at the end, edited, reordered and deleted", async () => {
     const { editor, artist, image } = await givenTeam();
     const photo = await image(artist.id, "Feargal on stage");
     const feargal = await addLineupMember(db, editor, artist.id, { name: " Feargal Sharkey ", role: "Vocals", photo: photo.id, bio: "", current: false });
-    const john = await addLineupMember(db, editor, artist.id, { name: "John O'Neill", role: "Guitar", photo: "", bio: "Songwriter.", current: true });
-    const paul = await addLineupMember(db, editor, artist.id, { name: "Paul McLoone", role: "Vocals", photo: "", bio: "", current: true });
+    const john = await addLineupMember(db, editor, artist.id, { name: "John O'Neill", role: "Guitar", photo: (await image(artist.id)).id, bio: "Songwriter.", current: true });
+    const paul = await addLineupMember(db, editor, artist.id, { name: "Paul McLoone", role: "Vocals", photo: (await image(artist.id)).id, bio: "", current: true });
     expect((await lineupOf(db, artist.id)).map((m) => m.name)).toEqual(["Feargal Sharkey", "John O'Neill", "Paul McLoone"]);
 
     await reorderLineup(db, editor, artist.id, [paul.id, feargal.id, john.id]);
     expect((await listLineup(db, editor, artist.id)).map((m) => m.name)).toEqual(["Paul McLoone", "Feargal Sharkey", "John O'Neill"]);
     await expect(reorderLineup(db, editor, artist.id, [paul.id, john.id])).rejects.toMatchObject({ code: "member-order-invalid" });
 
-    await updateLineupMember(db, editor, artist.id, john.id, { name: "John O'Neill", role: "Guitar, songwriting", photo: "", bio: "", current: true });
+    await updateLineupMember(db, editor, artist.id, john.id, { name: "John O'Neill", role: "Guitar, songwriting", photo: john.photo!, bio: "", current: true });
     expect((await lineupOf(db, artist.id))[2]).toMatchObject({ role: "Guitar, songwriting", bio: "" });
     expect((await mediaWithUsage(db, editor, artist.id, photo.id)).content).toEqual([{ type: "lineup-member", id: feargal.id, title: "Feargal Sharkey" }]);
 
     await deleteLineupMember(db, editor, artist.id, feargal.id);
     expect((await lineupOf(db, artist.id)).map((m) => m.name)).toEqual(["Paul McLoone", "John O'Neill"]);
     // A member added after a delete still goes last.
-    await addLineupMember(db, editor, artist.id, { name: "Mickey Bradley", role: "Bass", photo: "", bio: "", current: true });
+    await addLineupMember(db, editor, artist.id, { name: "Mickey Bradley", role: "Bass", photo: (await image(artist.id)).id, bio: "", current: true });
     expect((await lineupOf(db, artist.id)).at(-1)?.name).toBe("Mickey Bradley");
   });
 
   it("refuse a missing name, an undescribed or foreign photo, other Artists' members, and Designers", async () => {
     const { editor, designer, artist, otherArtist, image } = await givenTeam();
-    const blank = { name: "Damian", role: "", photo: "", bio: "", current: true };
+    const blank = { name: "Damian", role: "Guitar", photo: (await image(artist.id)).id, bio: "", current: true };
     await expect(addLineupMember(db, editor, artist.id, { ...blank, name: " " })).rejects.toMatchObject({ code: "name-missing", field: "name" });
     await expect(addLineupMember(db, editor, artist.id, { ...blank, photo: (await image(artist.id, "")).id })).rejects.toMatchObject({ code: "image-needs-alt", field: "photo" });
     await expect(addLineupMember(db, editor, artist.id, { ...blank, photo: (await image(otherArtist.id)).id })).rejects.toMatchObject({ code: "media-not-found" });
     await expect(addLineupMember(db, designer, artist.id, blank)).rejects.toMatchObject({ code: "not-permitted" });
-    const theirs = await addLineupMember(db, editor, otherArtist.id, blank);
+    const theirs = await addLineupMember(db, editor, otherArtist.id, { ...blank, photo: (await image(otherArtist.id)).id });
     await expect(updateLineupMember(db, editor, artist.id, theirs.id, blank)).rejects.toMatchObject({ code: "member-not-found" });
   });
 });
