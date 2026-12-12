@@ -114,6 +114,17 @@ describe("Theme tokens", () => {
     });
   });
 
+  it("refuse a Theme naming every colour or size at fault", async () => {
+    const { designer, site } = await givenSite();
+
+    await expect(saveTheme(db, designer, site.id, form({ ...DEFAULT_TOKENS, text: "#eeeeee", link: "#f0f0f0" }))).rejects.toMatchObject({
+      problems: [
+        { field: "text", code: "theme-contrast" },
+        { field: "link", code: "theme-contrast" },
+      ],
+    });
+  });
+
   it("have nothing to publish without unpublished changes", async () => {
     const { designer, site } = await givenSite();
 

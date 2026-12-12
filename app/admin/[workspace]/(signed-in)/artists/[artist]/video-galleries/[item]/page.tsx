@@ -71,8 +71,8 @@ export default async function VideoGalleryScreen({ params, searchParams }: Props
             videos={editor.videos}
             captionFiles={editor.captionFiles}
             error={
-              problemWith("videos")
-                ? { message: problemWith("videos")!.message, video: Number(query.detail) || 0, field: videoErrorField(problemWith("videos")!.code) }
+              videosProblem
+                ? { message: videosProblem.message, video: Number(query.detail) || 0, field: videoErrorField(videosProblem.code) }
                 : undefined
             }
           />

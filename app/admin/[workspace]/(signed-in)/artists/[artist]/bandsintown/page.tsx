@@ -3,6 +3,7 @@ import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import Link from "next/link";
 import { Field } from "@/admin/components/field";
 import { FormChecks } from "@/admin/components/form-checks";
+import { BANDSINTOWN_ARTIST_MESSAGES } from "@/admin/forms/messages";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
@@ -89,7 +90,8 @@ export default async function BandsintownScreen({ params, searchParams }: Props)
                 name="bandsintownArtist"
                 label="Artist on Bandsintown"
                 required
-                maxLength={200}
+                check="name"
+                data-messages={JSON.stringify(BANDSINTOWN_ARTIST_MESSAGES)}
                 defaultValue={connection?.bandsintownArtist ?? artist.name}
                 hint="The name as it is on Bandsintown, or its artist ID such as id_12345."
                 error={errorOn("bandsintownArtist")}

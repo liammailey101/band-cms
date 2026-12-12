@@ -3,6 +3,7 @@ import type { Db } from "../db/client";
 import { customCssAttempts, pages, sites, staff, themeVersions } from "../db/schema";
 import type { Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
+import { FormProblems } from "../admin/forms/problems";
 import { log } from "../observability/log";
 import { createPreviewLink, siteForDesign } from "../page-builder/page-builder";
 import { checkCustomCss, CUSTOM_CSS_MAX_LENGTH, type CustomCssProblem } from "./custom-css";
@@ -103,7 +104,7 @@ export async function themeForDesign(db: Db, actor: Actor, siteId: string) {
 export async function saveTheme(db: Db, actor: Actor, siteId: string, form: FormData) {
   const site = await siteForDesign(db, actor, siteId);
   const result = tokensFromForm(form);
-  if (!result.ok) throw new WorkspaceError(result.code, result.field);
+  if (!result.ok) throw new FormProblems(result.problems.map(({ field = "", code }) => ({ field, code })));
   const number = await addThemeVersion(db, actor, siteId, { tokens: result.tokens });
   if (number !== null) log.info("theme.saved", { artistId: site.artistId, siteId, version: number, change: "tokens" });
   return number;

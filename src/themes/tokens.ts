@@ -64,7 +64,10 @@ export const TOKEN_NAMES = Object.keys(DEFAULT_TOKENS) as TokenName[];
 
 export type TokensResult =
   | { ok: true; tokens: ThemeTokens }
-  | { ok: false; field?: TokenName; code: "theme-invalid" | "theme-contrast" };
+  | { ok: false; problems: TokenProblem[] };
+
+/** A token at fault (none when the stored tokens are not an object at all) and why. */
+export type TokenProblem = { field?: TokenName; code: "theme-invalid" | "theme-contrast" };
 
 /** WCAG AA: 4.5:1 for text. Each pair names the colour to change when it fails. */
 const AA_TEXT = 4.5;
@@ -90,14 +93,16 @@ function isOutline(t: ThemeTokens) {
 export function parseTokens(input: unknown): TokensResult {
   const parsed = tokensSchema.safeParse(input);
   if (!parsed.success) {
-    const name = parsed.error.issues[0]?.path[0];
-    return { ok: false, field: (TOKEN_NAMES as unknown[]).includes(name) ? (name as TokenName) : undefined, code: "theme-invalid" };
+    // Contrast is only measured once every colour is a real colour.
+    const fields = new Set(parsed.error.issues.map((issue) => issue.path[0]));
+    return { ok: false, problems: [...fields].map((name) => (isTokenName(name) ? { field: name, code: "theme-invalid" } : { code: "theme-invalid" })) };
   }
-  for (const [field, foreground, background] of contrastChecks(parsed.data)) {
-    if (contrastRatio(foreground, background) < AA_TEXT) return { ok: false, field, code: "theme-contrast" };
-  }
+  const unreadable = new Set(contrastChecks(parsed.data).flatMap(([field, foreground, background]) => (contrastRatio(foreground, background) < AA_TEXT ? [field] : [])));
+  if (unreadable.size > 0) return { ok: false, problems: [...unreadable].map((field) => ({ field, code: "theme-contrast" })) };
   return { ok: true, tokens: parsed.data };
 }
+
+const isTokenName = (name: unknown): name is TokenName => (TOKEN_NAMES as unknown[]).includes(name);
 
 export function tokensFromForm(form: FormData): TokensResult {
   const raw: Record<string, unknown> = {};

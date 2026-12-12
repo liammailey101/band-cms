@@ -13,6 +13,7 @@ export const LIMITS = {
   summary: 160,
   seoTitle: 60,
   seoDescription: 160,
+  note: 2000,
 } as const;
 
 /** Where a counter turns amber; otherwise at 90% of the limit. */
@@ -32,7 +33,9 @@ export type ProblemCode =
   | "link-invalid"
   | "email-invalid"
   | "date-invalid"
-  | "slug-invalid";
+  | "slug-invalid"
+  | "note-missing"
+  | "note-too-long";
 
 const ok = <T>(value: T): CheckResult<T> => ({ ok: true, value });
 const problem = (code: ProblemCode): CheckResult<never> => ({ ok: false, code });
@@ -76,6 +79,8 @@ export const CHECKS = {
   summary: limited(LIMITS.summary, "summary-too-long"),
   seoTitle: limited(LIMITS.seoTitle, "seo-title-too-long"),
   seoDescription: limited(LIMITS.seoDescription, "seo-description-too-long"),
+  /** A note sent back with a Draft, saying what needs changing. */
+  note: limited(LIMITS.note, "note-too-long", "note-missing"),
   link,
   /** Where an email fits as well as a link: an email address becomes a mailto link. */
   linkOrEmail: (raw: string): CheckResult<string | null> => {

@@ -78,9 +78,15 @@ describe("theming a Site", () => {
   });
 
   it("refuses unreadable colours and says which one", async () => {
-    const refused = await post(`${themePath}/save`, { ...tokens, text: "#dddddd" });
+    const refused = await post(`${themePath}/save`, { ...tokens, text: "#dddddd", headingText: "#111111" });
 
     expect(refused.headers.location).toBe(`${themePath}?error=theme-contrast&field=text`);
+  });
+
+  it("names every unreadable colour at once", async () => {
+    const refused = await post(`${themePath}/save`, { ...tokens, text: "#dddddd", headingText: "#111111", link: "#eeeeee" });
+
+    expect(refused.headers.location).toBe(`${themePath}?error=theme-contrast&field=text&problems=text%3Atheme-contrast%2Clink%3Atheme-contrast`);
   });
 });
 

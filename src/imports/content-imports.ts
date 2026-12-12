@@ -2,6 +2,7 @@ import { and, desc, eq, lt, ne } from "drizzle-orm";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { mayOnArtist, requireOnArtist, type Actor } from "../admin/permissions";
 import { CONTENT_TYPES } from "../admin/content-types";
+import { checkFields } from "../admin/forms/problems";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError, type WorkspaceErrorCode } from "../admin/workspace-error";
 import type { Db } from "../db/client";
@@ -33,6 +34,19 @@ const SHEET_ERRORS: Record<SpreadsheetError["reason"], WorkspaceErrorCode> = {
 
 export const isContentType = (value: string): value is ContentType => Object.hasOwn(CONTENT_TYPES, value);
 
+/** The uploaded file read as a sheet, or a refusal of the "file" field. */
+function readUpload(artistId: string, input: { contentType: string; fileName: string; bytes: Buffer }) {
+  if (input.bytes.length === 0) throw new WorkspaceError("import-file-missing", "file");
+  if (input.bytes.length > MAX_IMPORT_BYTES) throw new WorkspaceError("import-file-too-large", "file");
+  try {
+    return readSpreadsheet(input.bytes, input.fileName);
+  } catch (error) {
+    if (!(error instanceof SpreadsheetError)) throw error;
+    log.info("import.refused", { artistId, contentType: input.contentType, reason: error.reason });
+    throw new WorkspaceError(SHEET_ERRORS[error.reason], "file");
+  }
+}
+
 /** Read an uploaded file and keep it for the next steps. */
 export async function uploadImport(
   db: Db,
@@ -41,19 +55,13 @@ export async function uploadImport(
   input: { contentType: string; fileName: string; bytes: Buffer; now?: Date },
 ) {
   await requireOnArtist(db, actor, artistId, "edit-content");
-  if (!isContentType(input.contentType)) throw new WorkspaceError("import-type-invalid", "contentType");
-  if (input.bytes.length === 0) throw new WorkspaceError("import-file-missing", "file");
-  if (input.bytes.length > MAX_IMPORT_BYTES) throw new WorkspaceError("import-file-too-large", "file");
-  let sheet;
-  try {
-    sheet = readSpreadsheet(input.bytes, input.fileName);
-  } catch (error) {
-    if (error instanceof SpreadsheetError) {
-      log.info("import.refused", { artistId, contentType: input.contentType, reason: error.reason });
-      throw new WorkspaceError(SHEET_ERRORS[error.reason], "file");
-    }
-    throw error;
-  }
+  const { contentType, file: sheet } = checkFields({
+    contentType: () => {
+      if (!isContentType(input.contentType)) throw new WorkspaceError("import-type-invalid", "contentType");
+      return input.contentType;
+    },
+    file: () => readUpload(artistId, input),
+  });
   const now = input.now ?? new Date();
   // Imports never run are deleted after a week, whoever's they are.
   await db.delete(contentImports).where(and(ne(contentImports.status, "done"), lt(contentImports.createdAt, new Date(now.getTime() - KEPT_FOR_MS))));
@@ -61,7 +69,7 @@ export async function uploadImport(
     .insert(contentImports)
     .values({
       artistId,
-      contentType: input.contentType,
+      contentType,
       fileName: input.fileName.slice(0, 200),
       headers: sheet.headers,
       rows: sheet.rows,
@@ -133,15 +141,25 @@ export function guessColumns(fields: ImportField[], headers: string[]) {
 export async function chooseColumns(db: Db, actor: Actor, artistId: string, importId: string, form: FormData) {
   const found = await findImport(db, actor, artistId, importId);
   if (found.status !== "ready") throw new WorkspaceError("import-already-run");
-  const columns: Record<string, number> = {};
-  for (const field of found.fields) {
+  const columnOf = (field: ImportField) => () => {
     const chosen = String(form.get(`column-${field.key}`) ?? "");
     const index = /^\d+$/.test(chosen) ? Number(chosen) : -1;
-    if (index >= 0 && index < found.headers.length) columns[field.key] = index;
-    else if (field.required) throw new WorkspaceError("import-match-required", `column-${field.key}`);
-  }
+    if (index >= 0 && index < found.headers.length) return index;
+    if (field.required) throw new WorkspaceError("import-match-required", `column-${field.key}`);
+    return null;
+  };
   const publish = form.get("publish") === "publish";
-  if (publish && !found.mayPublish) throw new WorkspaceError("not-permitted", "publish");
+  const chosen: Record<string, unknown> = checkFields({
+    ...Object.fromEntries(found.fields.map((field) => [field.key, columnOf(field)])),
+    publish: () => {
+      if (publish && !found.mayPublish) throw new WorkspaceError("not-permitted", "publish");
+    },
+  });
+  const columns: Record<string, number> = {};
+  for (const field of found.fields) {
+    const index = chosen[field.key];
+    if (typeof index === "number") columns[field.key] = index;
+  }
   await db.update(contentImports).set({ columns, publish }).where(eq(contentImports.id, found.id));
 }
 

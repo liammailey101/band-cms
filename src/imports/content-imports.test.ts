@@ -100,9 +100,22 @@ describe("importing Gigs from a spreadsheet", () => {
     await db.insert(artistRoles).values({ artistId: artist.id, staffId: designer.id, role: "designer" });
     const { id } = await uploadImport(db, owner, artist.id, { contentType: "gig", fileName: "gigs.csv", bytes: csv(GIGS) });
     await expect(chooseColumns(db, owner, artist.id, id, form({ "column-date": "0" }))).rejects.toMatchObject({ code: "import-match-required", field: "column-venue" });
+    // Every field still without a column is named at once.
+    await expect(chooseColumns(db, owner, artist.id, id, form({}))).rejects.toMatchObject({
+      problems: [
+        { field: "column-date", code: "import-match-required" },
+        { field: "column-venue", code: "import-match-required" },
+      ],
+    });
     await expect(findImport(db, designer, artist.id, id)).rejects.toMatchObject({ code: "not-permitted" });
     await expect(uploadImport(db, designer, artist.id, { contentType: "gig", fileName: "gigs.csv", bytes: csv(GIGS) })).rejects.toMatchObject({ code: "not-permitted" });
     await expect(uploadImport(db, owner, artist.id, { contentType: "fans", fileName: "gigs.csv", bytes: csv(GIGS) })).rejects.toMatchObject({ code: "import-type-invalid" });
+    await expect(uploadImport(db, owner, artist.id, { contentType: "", fileName: "", bytes: Buffer.alloc(0) })).rejects.toMatchObject({
+      problems: [
+        { field: "contentType", code: "import-type-invalid" },
+        { field: "file", code: "import-file-missing" },
+      ],
+    });
     await expect(uploadImport(db, owner, artist.id, { contentType: "gig", fileName: "gigs.pdf", bytes: csv(GIGS) })).rejects.toMatchObject({ code: "import-file-unreadable" });
     await expect(uploadImport(db, owner, artist.id, { contentType: "gig", fileName: "gigs.csv", bytes: csv("Date,Venue\n") })).rejects.toMatchObject({ code: "import-file-empty" });
   });

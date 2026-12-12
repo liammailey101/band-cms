@@ -14,3 +14,6 @@ export const PRESALE_MESSAGES = { "name-missing": "presale-title-missing", "link
 
 /** Photo and Video galleries. */
 export const GALLERY_MESSAGES = { "date-invalid": "gallery-date-invalid" } as const satisfies ProblemMessages;
+
+/** Bandsintown connect: the artist's name as it is on Bandsintown. */
+export const BANDSINTOWN_ARTIST_MESSAGES = { "name-missing": "bandsintown-artist-missing", "name-too-long": "bandsintown-artist-missing" } as const satisfies ProblemMessages;
