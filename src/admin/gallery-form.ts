@@ -55,5 +55,5 @@ export async function galleryEditorData(db: Db, actor: Actor, workspaceSlug: str
       needsAltText: item ? needsAltText(item) : false,
     };
   });
-  return { photos: editorPhotos, libraryPath };
+  return { photos: editorPhotos };
 }

@@ -1,4 +1,5 @@
 import { field, handleStaffJson } from "@/admin/request-context";
+import { WorkspaceError } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
 import { findMedia, needsAltText, updateMedia } from "@/media/media";
 
@@ -8,9 +9,12 @@ type Context = { params: Promise<{ workspace: string; artist: string; media: str
 export async function POST(request: Request, { params }: Context) {
   const { workspace, artist, media } = await params;
   return handleStaffJson(request, workspace, async (signedIn, form) => {
+    const altText = field(form, "altText");
+    // Clearing alt text happens in the media library, where an image can be marked decorative instead.
+    if (!altText.trim()) throw new WorkspaceError("alt-text-missing", "altText");
     const db = getDb();
     const item = await findMedia(db, signedIn.staff, artist, media);
-    await updateMedia(db, signedIn.staff, artist, media, { title: item.title, altText: field(form, "altText"), decorative: item.decorative });
+    await updateMedia(db, signedIn.staff, artist, media, { title: item.title, altText, decorative: item.decorative });
     const saved = await findMedia(db, signedIn.staff, artist, media);
     return { altText: saved.altText, needsAltText: needsAltText(saved) };
   });

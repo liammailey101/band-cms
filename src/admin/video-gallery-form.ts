@@ -75,5 +75,5 @@ export async function videoGalleryEditorData(db: Db, actor: Actor, workspaceSlug
       href: `${libraryPath}/${video.ref}`,
     };
   });
-  return { videos: editorVideos, libraryPath };
+  return { videos: editorVideos };
 }

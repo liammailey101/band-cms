@@ -1,6 +1,6 @@
 import { RELEASE_FIELDS, releaseFormValues } from "@/admin/release-form";
 import type { ReleaseDraft } from "@/db/schema";
-import type { MediaPickerOptions } from "../media-options";
+import type { MediaPickerOptions } from "../media-summary";
 import { SettingsFields } from "./settings-fields";
 import { TrackListEditor } from "./track-list-editor";
 

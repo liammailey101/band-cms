@@ -126,6 +126,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "media-in-use": "Something still uses it. Open it to see what, and take it out there first.",
   "image-needs-alt": "An image here has no alt text. Add it in the media library (or mark the image decorative), then try again.",
   "alt-text-too-long": "Alt text must be 500 characters or fewer.",
+  "alt-text-missing": "Say what the photo shows, for people who can't see it.",
   "caption-too-long": "The caption must be 300 characters or fewer.",
   "credit-too-long": "The credit must be 200 characters or fewer.",
   "alt-text-in-use": "This image is used on a Page or in Content (such as a News post, gallery, the Artist profile or a Line-up member), so it needs alt text. Describe it, or mark it decorative.",

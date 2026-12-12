@@ -1,9 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import type { MediaKind } from "@/db/schema";
+import { LIMITS } from "../forms/rules";
+import { WORKSPACE_ERROR_MESSAGES } from "../workspace-error";
 import { MEDIA_KIND_WORDS, type MediaBrowsePage, type MediaFormat, type MediaSummary } from "../media-summary";
+import { UPLOAD_KINDS } from "@/media/media-display";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
@@ -40,8 +43,9 @@ export function MediaBrowser({ browse, accept, format, upload, multiple = false,
   const id = useId();
   const words = MEDIA_KIND_WORDS[format ?? accept];
   const [tab, setTab] = useState<"library" | "upload">("library");
-  // Items just uploaded, to choose once the list shows them.
-  const [justUploaded, setJustUploaded] = useState<string[]>([]);
+  const tabs = useRef<HTMLDivElement>(null);
+  // What happened to the last upload, said in the status line.
+  const [uploadSaid, setUploadSaid] = useState("");
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
   const [tag, setTag] = useState("");
@@ -88,7 +92,7 @@ export function MediaBrowser({ browse, accept, format, upload, multiple = false,
       }
     },
     // `attempt` makes Try again load the same page again.
-    [accept, browse, page, search, tag, attempt],
+    [accept, browse, format, page, search, tag, attempt],
   );
 
   useEffect(() => {
@@ -97,18 +101,8 @@ export function MediaBrowser({ browse, accept, format, upload, multiple = false,
     return () => controller.abort();
   }, [load]);
 
-  // New uploads come first in the list (newest first): choose them as soon as it shows them.
-  useEffect(() => {
-    if (!result || justUploaded.length === 0) return;
-    const arrived = result.items.filter((item) => justUploaded.includes(item.id));
-    if (arrived.length === 0) return;
-    setPicked((now) => (multiple ? [...now, ...arrived.filter((item) => !now.some((one) => one.id === item.id))] : [arrived[0]]));
-    setPreviewed(arrived[0]);
-    setJustUploaded([]);
-  }, [result, justUploaded, multiple]);
-
-  function uploaded(ids: string[]) {
-    setJustUploaded(ids);
+  /** New uploads are chosen (those of the kind being chosen), and the library shows from its first page again. */
+  async function uploaded(ids: string[]) {
     setTab("library");
     setQ("");
     setSearch("");
@@ -116,6 +110,38 @@ export function MediaBrowser({ browse, accept, format, upload, multiple = false,
     setPage(1);
     setAttempt((n) => n + 1);
     requestAnimationFrame(() => searchBox.current?.focus());
+    const params = new URLSearchParams({ type: accept, ids: ids.join(","), ...(format ? { format } : {}) });
+    let arrived: MediaSummary[] = [];
+    try {
+      const response = await fetch(`${browse}?${params}`, { headers: { accept: "application/json" } });
+      if (response.ok && response.headers.get("content-type")?.includes("json")) arrived = ((await response.json()) as MediaBrowsePage).items;
+    } catch {
+      // Said below: none of them could be chosen.
+    }
+    const usable = multiple ? arrived : arrived.slice(0, 1);
+    if (usable.length > 0) {
+      setPicked((now) => (multiple ? [...now, ...usable.filter((item) => !now.some((one) => one.id === item.id))] : usable));
+      setPreviewed(usable[0]);
+    }
+    const others = ids.length - arrived.length;
+    setUploadSaid(
+      [
+        `Uploaded ${ids.length === 1 ? "1 file" : `${ids.length} files`}.`,
+        usable.length > 0 ? `${usable.length === 1 ? `1 ${words.one}` : `${usable.length} ${words.many}`} chosen.` : "",
+        others > 0 ? `${others === 1 ? "1 isn't a" : `${others} aren't`} ${others === 1 ? words.one : words.many}, so ${others === 1 ? "it" : "they"} can't be chosen here; ${others === 1 ? "it's" : "they're"} in the media library.` : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+  }
+
+  /** Arrow keys move between the two tabs, as in any tab list. */
+  function tabKeys(event: KeyboardEvent<HTMLDivElement>) {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === "Home" ? "library" : event.key === "End" ? "upload" : tab === "library" ? "upload" : "library";
+    setTab(next);
+    requestAnimationFrame(() => tabs.current?.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus());
   }
 
   /** An item changed in place (its alt text): shown changed everywhere in the browser. */
@@ -144,6 +170,22 @@ export function MediaBrowser({ browse, accept, format, upload, multiple = false,
       : result.total === 0
         ? `No ${words.many} found.`
         : `Showing ${result.first}–${result.last} of ${result.total} ${result.total === 1 ? words.one : words.many}`;
+  const tabButton = (name: "library" | "upload", label: string) => (
+    <Button
+      type="button"
+      role="tab"
+      data-tab={name}
+      id={`${id}-${name}-tab`}
+      aria-selected={tab === name}
+      aria-controls={`${id}-${name}`}
+      tabIndex={tab === name ? 0 : -1}
+      variant={tab === name ? "secondary" : "ghost"}
+      size="sm"
+      onClick={() => setTab(name)}
+    >
+      {label}
+    </Button>
+  );
 
   // In a portal: the browser has forms of its own (uploads, alt text), and forms can't nest.
   return createPortal(
@@ -152,21 +194,23 @@ export function MediaBrowser({ browse, accept, format, upload, multiple = false,
       aria-labelledby={`${id}-title`}
       onClose={onClose}
       onKeyDown={keepFocusInside}
+      // Rendered in a portal, but React still bubbles its events up the tree it was opened from: keep the
+      // browser's own forms' events away from the form around the field that opened it (its checks).
+      onSubmit={stopHere}
+      onInput={stopHere}
+      onChange={stopHere}
+      onBlur={stopHere}
       className="m-auto h-[min(56rem,calc(100dvh-2rem))] w-[min(80rem,calc(100vw-2rem))] max-w-none rounded-xl border bg-background p-0 text-foreground shadow-popover backdrop:bg-black/60"
     >
-      <div className="grid h-full grid-rows-[auto_auto_1fr_auto]">
+      <div className="grid h-full grid-rows-[auto_1fr_auto]">
         <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
           <h2 id={`${id}-title`} className="text-lg font-semibold">
             {multiple ? `Choose ${words.many}` : `Choose a ${words.one}`}
           </h2>
           {upload ? (
-            <div role="group" aria-label="Show" className="flex gap-1 rounded-lg border p-1">
-              <Button type="button" variant={tab === "library" ? "secondary" : "ghost"} size="sm" aria-pressed={tab === "library"} onClick={() => setTab("library")}>
-                Media library
-              </Button>
-              <Button type="button" variant={tab === "upload" ? "secondary" : "ghost"} size="sm" aria-pressed={tab === "upload"} onClick={() => setTab("upload")}>
-                Upload new
-              </Button>
+            <div ref={tabs} role="tablist" aria-label="Choose from" onKeyDown={tabKeys} className="flex gap-1 rounded-lg border p-1">
+              {tabButton("library", "Media library")}
+              {tabButton("upload", "Upload new")}
             </div>
           ) : null}
           <Button type="button" variant="ghost" size="sm" onClick={() => dialog.current?.close()}>
@@ -175,13 +219,19 @@ export function MediaBrowser({ browse, accept, format, upload, multiple = false,
         </div>
 
         {tab === "upload" && upload ? (
-          <div className="row-span-2 min-h-0 overflow-auto p-5">
-            <MediaUploader action={upload} library="" known={result?.tags ?? []} onUploaded={uploaded}>
+          <div id={`${id}-upload`} role="tabpanel" aria-labelledby={`${id}-upload-tab`} className="min-h-0 overflow-auto p-5">
+            <MediaUploader action={upload} library="" known={result?.tags ?? []} kinds={UPLOAD_KINDS[format ?? accept]} onUploaded={(ids) => void uploaded(ids)}>
               <p>Uploading needs JavaScript.</p>
             </MediaUploader>
           </div>
         ) : null}
-        <div hidden={tab !== "library"} className="flex flex-wrap items-end gap-3 border-b px-5 py-3">
+        <div
+          id={`${id}-library`}
+          hidden={tab !== "library"}
+          {...(upload ? { role: "tabpanel", "aria-labelledby": `${id}-library-tab` } : {})}
+          className="grid min-h-0 grid-rows-[auto_1fr]"
+        >
+        <div className="flex flex-wrap items-end gap-3 border-b px-5 py-3">
           <div className="grid gap-1">
             <Label htmlFor={`${id}-q`}>Search</Label>
             <Input ref={searchBox} id={`${id}-q`} type="search" value={q} onChange={(event) => setQ(event.target.value)} autoComplete="off" className="w-64" />
@@ -205,6 +255,7 @@ export function MediaBrowser({ browse, accept, format, upload, multiple = false,
             </NativeSelect>
           </div>
           <p role="status" className="ml-auto text-sm text-muted-foreground">
+            {uploadSaid ? `${uploadSaid} ` : ""}
             {status}
           </p>
           {failed ? (
@@ -214,7 +265,7 @@ export function MediaBrowser({ browse, accept, format, upload, multiple = false,
           ) : null}
         </div>
 
-        <div hidden={tab !== "library"} className="grid min-h-0 lg:grid-cols-[1fr_22rem]">
+        <div className="grid min-h-0 lg:grid-cols-[1fr_22rem]">
           <div className="min-h-0 overflow-auto p-5">
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3" aria-label={`The ${words.many}`}>
               {(result?.items ?? []).map((item) => {
@@ -264,8 +315,9 @@ export function MediaBrowser({ browse, accept, format, upload, multiple = false,
           </div>
 
           <aside aria-label="Preview" className="min-h-0 overflow-auto border-t p-5 lg:border-t-0 lg:border-l">
-            {previewed ? <MediaPreview item={previewed} onChange={changed} /> : <p className="text-sm text-muted-foreground">{`Choose a ${words.one} to see it here.`}</p>}
+            {previewed ? <MediaPreview key={previewed.id} item={previewed} onChange={changed} /> : <p className="text-sm text-muted-foreground">{`Choose a ${words.one} to see it here.`}</p>}
           </aside>
+        </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-3 border-t px-5 py-3">
@@ -281,6 +333,10 @@ export function MediaBrowser({ browse, accept, format, upload, multiple = false,
     </dialog>,
     document.body,
   );
+}
+
+function stopHere(event: SyntheticEvent) {
+  event.stopPropagation();
 }
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), video[controls], audio[controls], [tabindex]:not([tabindex="-1"])';
@@ -303,6 +359,12 @@ function keepFocusInside(event: KeyboardEvent<HTMLDialogElement>) {
 
 /** A big copy of one item with its details; an image that needs alt text can be given it here. */
 function MediaPreview({ item, onChange }: { item: MediaSummary; onChange: (item: MediaSummary) => void }) {
+  const [saved, setSaved] = useState(false);
+  const savedLine = useRef<HTMLParagraphElement>(null);
+  // The form goes once the alt text is saved: focus moves to the line saying so, not to the page.
+  useEffect(() => {
+    if (saved) savedLine.current?.focus();
+  }, [saved]);
   return (
     <div className="grid gap-3">
       <div className="overflow-hidden rounded-md border bg-muted">
@@ -342,7 +404,18 @@ function MediaPreview({ item, onChange }: { item: MediaSummary; onChange: (item:
           </>
         ) : null}
       </dl>
-      {item.needsAltText ? <AltTextForm key={item.id} item={item} onSaved={onChange} /> : null}
+      {item.needsAltText ? (
+        <AltTextForm
+          item={item}
+          onSaved={(changed) => {
+            onChange(changed);
+            setSaved(true);
+          }}
+        />
+      ) : null}
+      <p ref={savedLine} tabIndex={-1} role="status" className="text-sm font-medium outline-none">
+        {saved ? "Alt text saved." : ""}
+      </p>
       <a href={item.href} target="_blank" rel="noopener" className="text-sm underline underline-offset-4">
         Open in the media library<span className="sr-only"> (new tab)</span>
       </a>
@@ -360,6 +433,11 @@ function AltTextForm({ item, onSaved }: { item: MediaSummary; onSaved: (item: Me
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!altText.trim()) {
+      setError(WORKSPACE_ERROR_MESSAGES["alt-text-missing"]);
+      box.current?.focus();
+      return;
+    }
     setSaving(true);
     try {
       const response = await fetch(`${item.href}/alt-text`, { method: "POST", body: new FormData(event.currentTarget), headers: { accept: "application/json" } });
@@ -391,7 +469,7 @@ function AltTextForm({ item, onSaved }: { item: MediaSummary; onSaved: (item: Me
         id={`${id}-alt`}
         name="altText"
         value={altText}
-        maxLength={500}
+        maxLength={LIMITS.altText}
         onChange={(event) => setAltText(event.target.value)}
         aria-describedby={error ? `${id}-hint ${id}-error` : `${id}-hint`}
         aria-invalid={error ? true : undefined}

@@ -1,9 +1,11 @@
 import type { Db } from "../db/client";
 import { formatSize, isMediaKind, listMedia, loadArtistMedia, mediaThumbnail, needsAltText, type MediaItem } from "../media/media";
 import { listTags } from "../media/media-tags";
-import type { MediaBrowsePage, MediaSummary } from "./media-summary";
+import { MAX_BULK_ITEMS } from "./bulk-limits";
+import type { MediaBrowsePage, MediaPickerOptions, MediaSummary } from "./media-summary";
 import { requireOnArtist, type Actor } from "./permissions";
 import { adminPath } from "./paths";
+import { isUuid } from "./uuid";
 
 /** How many items the media browser shows at a time. */
 export const BROWSE_PAGE_SIZE = 24;
@@ -34,7 +36,7 @@ export function mediaSummary(libraryPath: string, item: MediaItem): MediaSummary
  * What a form's media fields need (src/admin/components/media-field.tsx): the items already chosen,
  * and where the media browser finds the rest.
  */
-export async function mediaPickerOptions(db: Db, actor: Actor, workspaceSlug: string, artistId: string, chosenIds: string[]) {
+export async function mediaPickerOptions(db: Db, actor: Actor, workspaceSlug: string, artistId: string, chosenIds: string[]): Promise<MediaPickerOptions> {
   await requireOnArtist(db, actor, artistId, "use-media");
   const libraryPath = adminPath(workspaceSlug, `/artists/${artistId}/media`);
   const chosen = await loadArtistMedia(db, artistId, chosenIds);
@@ -46,18 +48,18 @@ export async function mediaPickerOptions(db: Db, actor: Actor, workspaceSlug: st
   return { chosen: [...new Map(ordered.map((item) => [item.id, item])).values()], browse: `${libraryPath}/browse`, upload: `${libraryPath}/upload-one` };
 }
 
-export type MediaPickerOptions = Awaited<ReturnType<typeof mediaPickerOptions>>;
-
 /** One page of the Artist's media for the media browser: one kind (or only captions files), searched and filtered by tag, newest first, with the Artist's tags to filter and tag uploads by. */
 export async function browseMedia(
   db: Db,
   actor: Actor,
   workspaceSlug: string,
   artistId: string,
-  query: { type?: string; q?: string; tag?: string; format?: string; page?: string },
+  query: { type?: string; q?: string; tag?: string; format?: string; page?: string; ids?: string },
 ): Promise<MediaBrowsePage> {
   const libraryPath = adminPath(workspaceSlug, `/artists/${artistId}/media`);
   const page = Math.max(1, Math.floor(Number(query.page)) || 1);
+  // Items just uploaded (up to a bulk action's worth), all on one page.
+  const ids = query.ids === undefined ? undefined : query.ids.split(",").filter(isUuid).slice(0, MAX_BULK_ITEMS);
   const [found, tags] = await Promise.all([
     listMedia(db, actor, artistId, {
       filter: {
@@ -66,7 +68,8 @@ export async function browseMedia(
         ...(query.tag ? { tag: query.tag.slice(0, 50) } : {}),
         ...(query.format === "captions" ? { format: "captions" } : {}),
       },
-      page: { page, size: BROWSE_PAGE_SIZE },
+      page: ids ? { page: 1, size: MAX_BULK_ITEMS } : { page, size: BROWSE_PAGE_SIZE },
+      ...(ids ? { ids } : {}),
     }),
     listTags(db, actor, artistId),
   ]);

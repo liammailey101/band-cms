@@ -4,7 +4,7 @@ import type { VideoSource } from "@/db/schema";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
-import type { MediaSummary } from "../media-summary";
+import type { MediaPickerOptions } from "../media-summary";
 import { MediaField } from "./media-field";
 import { Textarea } from "../ui/textarea";
 import { useReorderableRows } from "./use-reorderable-rows";
@@ -16,7 +16,7 @@ export type EditorVideo = {
   description: string;
   /** "1979-12-10", or "" for none. */
   date: string;
-  /** Uploads: the captions file's media id, or "" for none. */
+  /** Uploads: the captions file's media id as saved, or "" for none (the captions field keeps any change). */
   captions: string;
   /** What its Remove checkbox posts (src/admin/video-gallery-form.ts). */
   removeKey: string;
@@ -35,7 +35,7 @@ type Props = {
   idPrefix: string;
   videos: EditorVideo[];
   /** The captions files already chosen for uploads, and where the media browser finds others. */
-  captions: { chosen: MediaSummary[]; browse: string; upload?: string };
+  captions: MediaPickerOptions;
   /**
    * Why the videos were refused, and which video (1, 2, ...) when known: that
    * video's input at fault gets focus, else the first video's.
