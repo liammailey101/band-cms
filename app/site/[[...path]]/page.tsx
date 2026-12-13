@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
+import { countPageView } from "@/analytics/count-page-view";
 import { getRequestedPage, siteNotFoundPage } from "@/sites/current-site";
 import { SiteDocument } from "@/sites/site-document";
 
@@ -47,6 +48,8 @@ export default async function SitePage({ params, searchParams }: Props) {
   // An old address: on to where it is now (308).
   // A query the visitor brought (such as ?page=2) goes with them, unless the new address sets its own.
   if ("redirect" in requested) permanentRedirect(search && !requested.redirect.includes("?") ? `${requested.redirect}?${search}` : requested.redirect);
-  const here = `/${(path ?? []).map(encodeURIComponent).join("/")}${search ? `?${search}` : ""}`;
+  const address = `/${(path ?? []).map(encodeURIComponent).join("/")}`;
+  await countPageView(requested, address);
+  const here = `${address}${search ? `?${search}` : ""}`;
   return <SiteDocument requested={requested} here={here} />;
 }

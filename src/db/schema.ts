@@ -1344,3 +1344,69 @@ export const attentionChecks = pgTable(
   },
   (t) => [primaryKey({ columns: [t.artistId, t.sourceKind] })],
 );
+
+/**
+ * Site analytics (#189, ADR 0009): cookie-free counts of what visitors do on Plus Sites, per Site and
+ * UK day, in src/analytics. No visitor identity is kept beyond the day: see analyticsVisitors.
+ */
+
+/** Each UK day's random salt for visitor hashes; deleted once the day is over, so a hash can't be worked back or matched across days. */
+export const analyticsSalts = pgTable("analytics_salts", {
+  day: date("day").primaryKey(),
+  salt: text("salt").notNull(),
+});
+
+/** Which visitors (salted hashes of IP address and browser) were already counted on a Site today; only today's are kept. */
+export const analyticsVisitors = pgTable(
+  "analytics_visitors",
+  {
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    visitorHash: text("visitor_hash").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.siteId, t.day, t.visitorHash] }), index("analytics_visitors_day").on(t.day)],
+);
+
+/** A Site's page views and visitors on one UK day: the daily totals, kept. */
+export const analyticsDays = pgTable(
+  "analytics_days",
+  {
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    pageViews: integer("page_views").notNull().default(0),
+    visitors: integer("visitors").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.siteId, t.day] })],
+);
+
+/** Page views of each address of a Site on one UK day. */
+export const analyticsPages = pgTable(
+  "analytics_pages",
+  {
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    path: text("path").notNull(),
+    views: integer("views").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.siteId, t.day, t.path] })],
+);
+
+/** Page views arriving from each other website (by host name) on one UK day. */
+export const analyticsReferrers = pgTable(
+  "analytics_referrers",
+  {
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    source: text("source").notNull(),
+    views: integer("views").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.siteId, t.day, t.source] })],
+);

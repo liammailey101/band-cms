@@ -1,0 +1,34 @@
+import { headers } from "next/headers";
+import { after } from "next/server";
+import { getDb } from "../db/client";
+import { log } from "../observability/log";
+import { isPersonViewing, recordPageView, visitorIp } from "./counting";
+import { countsVisits } from "./plus";
+
+/**
+ * Count a Site page as it is served (Site analytics, #189): a person's browser (not a bot or a
+ * prefetch) opening a live page of a Plus Site. Staff previews and pages not found are never counted.
+ * The count is written after the response is sent, so it never slows the page or breaks it.
+ */
+export async function countPageView(page: { siteId: string; isPreview: boolean }, path: string) {
+  if (page.isPreview) return;
+  const request = await headers();
+  if (!isPersonViewing(request)) return;
+  const now = new Date();
+  const view = {
+    siteId: page.siteId,
+    path,
+    ip: visitorIp(request),
+    userAgent: request.get("user-agent") ?? "",
+    referrer: request.get("referer"),
+    host: request.get("host") ?? "",
+  };
+  after(async () => {
+    try {
+      const db = getDb();
+      if (await countsVisits(db, view.siteId, now)) await recordPageView(db, view, now);
+    } catch (error) {
+      log.error("analytics.count_failed", error, { siteId: view.siteId });
+    }
+  });
+}

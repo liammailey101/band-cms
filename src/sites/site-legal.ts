@@ -3,6 +3,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
+import { countsVisits } from "../analytics/plus";
 import { parseEmbed, streamingPlayer, type EmbedPlayer } from "../components/embeds";
 import type { Db } from "../db/client";
 import { artists, componentInstances, pages, releases, siteLegal, sites, videoGalleries, workspaces, type MailingListProvider } from "../db/schema";
@@ -43,6 +44,8 @@ export type SiteLegalInfo = {
   fanClub: boolean;
   /** Whether a live Page has an Enquiry form. */
   enquiryForms: boolean;
+  /** Whether the Site counts visits (Site analytics, while it has Plus). */
+  analytics: boolean;
 };
 
 const FAN_CLUB_TYPES = ["fan-club", "membership-card", "presale-codes", "fan-invite", "fan-stories"];
@@ -125,7 +128,7 @@ function otherServices(text: string): SiteService[] {
 
 /** What the Site's generated pages say, as of now. Until its settings are saved, the Workspace is named as the owner. */
 export async function legalForSite(db: Db, site: { id: string; artistId: string }): Promise<SiteLegalInfo> {
-  const [[row], detected] = await Promise.all([
+  const [[row], detected, analytics] = await Promise.all([
     db
       .select({ siteName: sites.name, workspaceName: workspaces.name, legal: siteLegal })
       .from(sites)
@@ -134,6 +137,7 @@ export async function legalForSite(db: Db, site: { id: string; artistId: string 
       .leftJoin(siteLegal, eq(siteLegal.siteId, sites.id))
       .where(eq(sites.id, site.id)),
     detectServices(db, site),
+    countsVisits(db, site.id, new Date()),
   ]);
   return {
     siteName: row?.siteName ?? "",
@@ -144,6 +148,7 @@ export async function legalForSite(db: Db, site: { id: string; artistId: string 
     services: [...detected.services, ...otherServices(row?.legal?.otherServices ?? "")],
     fanClub: detected.fanClub,
     enquiryForms: detected.enquiryForms,
+    analytics,
   };
 }
 
