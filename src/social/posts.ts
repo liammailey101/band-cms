@@ -13,7 +13,7 @@ import { platformDomain } from "../routing/platform-domain";
 import { decryptSecret } from "../security/secrets";
 import { itemAddressOnSite } from "../sites/item-address";
 import { mainSiteOf } from "../sites/main-site";
-import { markNeedsReconnect } from "./accounts";
+import { markTokenRefused } from "./accounts";
 import { socialPostingAvailable } from "./availability";
 import { isPostableType, postableItem, type PostableItem, type PostableType } from "./compose";
 import { MetaError } from "./meta";
@@ -254,7 +254,7 @@ async function deliverSocialPost(db: Db, postId: string, adminOrigin: string, de
       // Anything else that goes wrong fails this network only, so a claimed post never sits as scheduled for good.
       if (!(error instanceof MetaError)) log.error("social.post_crashed", { artistId: post.artistId, postId: post.id, network: target.network, error });
       const refusal = error instanceof MetaError ? error : new MetaError("unavailable", "Something went wrong on our side. Try posting it again.");
-      if (refusal.reason === "auth") await markMetaNeedsReconnect(db, post.artistId, target.network);
+      if (refusal.reason === "auth") await markTokenRefused(db, post.artistId, target.network);
       await db.update(socialPostTargets).set({ status: "failed", failure: refusal.message }).where(where);
       result.failed.push(target.network);
       log.warn("social.post_failed", { artistId: post.artistId, postId: post.id, network: target.network, reason: refusal.reason, detail: refusal.message });
@@ -294,11 +294,6 @@ export async function sendDueSocialPosts(db: Db, adminOrigin: string, deps: Send
 }
 
 /** Facebook and Instagram post with one Page token, so a refused token means connecting both again. */
-async function markMetaNeedsReconnect(db: Db, artistId: string, network: SocialNetwork) {
-  const networks: SocialNetwork[] = network === "tiktok" ? ["tiktok"] : ["facebook", "instagram"];
-  for (const n of networks) await markNeedsReconnect(db, artistId, n);
-}
-
 /** The Site a post links to: the one Staff picked, if it is the Artist's, otherwise the Main Site. */
 async function linkSite(db: Db, artistId: string, siteId: string | null) {
   if (siteId) {

@@ -191,6 +191,16 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-search-box` | Search box: the form |
 | `.c-search-box__input` | Search box: the search box itself |
 | `.c-search-box__button` | Search box: the Search button |
+| `.c-social-feed` | Social feed: the whole feed |
+| `.c-social-feed--grid` | Social feed: the grid layout |
+| `.c-social-feed--row` | Social feed: the row layout (scrolls sideways) |
+| `.c-social-feed__heading` | Social feed: its heading |
+| `.c-social-feed__items` | Social feed: the list of posts |
+| `.c-social-feed__item` | Social feed: one post |
+| `.c-social-feed__link` | Social feed: a post's link to Instagram |
+| `.c-social-feed__image` | Social feed: a post's image |
+| `.c-social-feed__video` | Social feed: the mark on a video's cover image |
+| `.c-social-feed__note` | Social feed: the note shown in previews when there is nothing to show |
 | `.c-mailing-list` | Mailing list sign-up: the whole box |
 | `.c-mailing-list__heading` | Mailing list sign-up: its heading |
 | `.c-mailing-list__notice` | Mailing list sign-up: the message after signing up |

@@ -163,6 +163,15 @@ export async function disconnectSocialAccount(db: Db, actor: Actor, artistId: st
   log.info("social.disconnected", { artistId, networks });
 }
 
+/**
+ * A refused token from a network: TikTok's is its own, but Facebook and
+ * Instagram share one Meta token, so both need connecting again.
+ */
+export async function markTokenRefused(db: Db, artistId: string, network: SocialNetwork) {
+  const networks: SocialNetwork[] = network === "tiktok" ? ["tiktok"] : ["facebook", "instagram"];
+  for (const n of networks) await markNeedsReconnect(db, artistId, n);
+}
+
 /** The network refused the account's token: Staff see Reconnect until they connect again. */
 export async function markNeedsReconnect(db: Db, artistId: string, network: SocialNetwork, options: Options = {}) {
   await db
