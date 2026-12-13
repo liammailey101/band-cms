@@ -153,6 +153,10 @@ _Avoid_: Splash page, launch page, landing page (as separate features)
 A ready-made set of Pages and a Theme that a new Site starts from, built only from Components so it stays fully editable.
 _Avoid_: Theme (a Theme is only the look), starter, layout
 
+**Design brief**:
+What a Designer gives the AI site creator to start a design for one Site: text ideas, images, and reference sites (a pasted link, which Band CMS screenshots itself, or uploaded screenshots), each image and reference with the Designer's note on what they like about it or should take from it. References are inspiration only; nothing is copied from them.
+_Avoid_: Prompt, mood board, requirements
+
 **Sample content**:
 Obviously fake items (lorem ipsum text, grey placeholder pictures) that fill a Component with nothing to show, such as a news list on a Site whose Artist has no news yet, in previews only. Never saved as the Artist's Content, never shown on a live Site, and gone once real Content exists.
 _Avoid_: Placeholder Content, dummy data, demo content
