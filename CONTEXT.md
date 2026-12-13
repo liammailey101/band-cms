@@ -145,6 +145,10 @@ _Avoid_: Stats, tracking, Google Analytics
 The Page an Artist links to from its Instagram and TikTok bios: an ordinary Page at /links that every Plus Site is given, built from Components that keep themselves up to date (latest Release, next Gigs, newest news, social links), which Designers can change like any Page and may show without the Site frame.
 _Avoid_: Linktree, bio link, landing page
 
+**Home takeover**:
+A Page of a Plus Site that Designers set to show at the Site's home address from a start time to an end time, such as a launch page with a countdown and an "Enter site" link; the usual home Page returns by itself when it ends. It is also how a Site has a splash page.
+_Avoid_: Splash page, launch page, landing page (as separate features)
+
 **Base template**:
 A ready-made set of Pages and a Theme that a new Site starts from, built only from Components so it stays fully editable.
 _Avoid_: Theme (a Theme is only the look), starter, layout
