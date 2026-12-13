@@ -1,0 +1,5 @@
+# The AI site creator writes the whole look as custom CSS
+
+The AI site creator writes every part of a Site's look, colours and fonts included, as the Site's custom CSS, targeting the published Component class names (docs/site-css.md). It chooses the Base template, the Pages, which Components they hold and what those Components show, but it leaves the Theme form's tokens at the Base template's values and builds no new look settings for itself.
+
+This reverses the approach used for the Undertones rebuild, where looks were turned into Theme and Component settings and CSS was a last resort. LL chose CSS (13 Dec 2026) because it gives the creator unlimited range and saves building a setting for every look a designer might ask for. The costs: the Theme screen no longer shows an AI-made Site's real palette or fonts, so a Designer changes them by editing CSS or asking the creator; the contrast check has to run on the rendered pages rather than on token values; and the Component class names become a contract the creator depends on, which must never be renamed casually.
