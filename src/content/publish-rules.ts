@@ -45,7 +45,8 @@ export const GIG_RULES: PublishRules<GigDraft> = {
     ...(!d.venue.trim() ? [missing("venue", "gig-venue-missing")] : []),
     ...(!d.city.trim() ? [missing("city", "gig-city-missing")] : []),
     ...(!d.country.trim() ? [missing("country", "gig-country-missing")] : []),
-    // A Gig already played sells no tickets, so an old "On sale" status asks for nothing.
+    // A Gig already played sells no tickets, so an old "On sale" status asks for nothing. (A stored
+    // Needs attention flag from before the date stays until the Gig changes or the rules version moves.)
     ...(d.status === "on-sale" && !d.ticketUrl && d.date >= isoSiteDate(new Date()) ? [missing("ticketUrl", "gig-ticket-link-missing")] : []),
   ],
   media: () => [],
