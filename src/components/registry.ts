@@ -48,6 +48,7 @@ import { imageIdsIn, richTextComponent } from "./rich-text";
 import { searchBoxComponent, siteSearchComponent } from "./search";
 import { legalPageComponent } from "./legal";
 import { mailingListComponent } from "./mailing-list";
+import { socialFeedComponent } from "./social-feed";
 import { enquiryFormComponent } from "./enquiry-form";
 import { fanClubComponent } from "./fan-club";
 import { fanStoriesComponent } from "./fan-stories";
@@ -98,6 +99,7 @@ export const componentRegistry = new ComponentRegistry([
   backLinkComponent,
   embedComponent,
   socialIconsComponent,
+  socialFeedComponent,
   linkListComponent,
   countdownComponent,
   siteSearchComponent,
