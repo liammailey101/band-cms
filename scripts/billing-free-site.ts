@@ -1,17 +1,17 @@
 import { setSiteFreeUntil } from "../src/billing/billing";
-import { isPlan } from "../src/billing/pricing";
 import { createDb } from "../src/db/client";
 
 /**
  * Mark a Site free until a date, or billed again: for us, never Workspaces.
  *   npm run billing:free-site -- undertones 2027-12-10
  *   npm run billing:free-site -- undertones none
- * A Plan after the date puts the Site on it too (the pilot's Sites are on Plus, free):
+ * "plus" after the date puts the Site on Plus too (the pilot's Sites are on Plus, free):
  *   npm run billing:free-site -- undertones 2027-12-10 plus
+ * Moving a Site back to Standard is done on the Billing screen, which stops its Plus features first.
  */
 const [subdomain, until, plan] = process.argv.slice(2);
-if (!subdomain || !until) throw new Error("Usage: npm run billing:free-site -- <site address> <YYYY-MM-DD | none> [standard | plus]");
-if (plan !== undefined && !isPlan(plan)) throw new Error(`Not a Plan: ${plan}`);
+if (!subdomain || !until) throw new Error("Usage: npm run billing:free-site -- <site address> <YYYY-MM-DD | none> [plus]");
+if (plan !== undefined && plan !== "plus") throw new Error(`Only "plus" can be given here, not ${plan}: move a Site back to Standard on the Billing screen`);
 const date = until === "none" ? null : new Date(`${until}T00:00:00Z`);
 if (date && Number.isNaN(date.getTime())) throw new Error(`Not a date: ${until}`);
 const url = process.env.DATABASE_URL;

@@ -1,6 +1,6 @@
 import type { ContentSection } from "./content-types";
 import { AUTOSAVE_HEADER } from "./autosave";
-import { field, handleStaffForm, handleStaffJson, type SignedIn } from "./request-context";
+import { adminOrigin, field, handleStaffForm, handleStaffJson, type SignedIn } from "./request-context";
 
 type Params = { workspace: string; artist: string; item: string };
 type Context = { params: Promise<Params> };
@@ -14,13 +14,13 @@ type Context = { params: Promise<Params> };
 export function contentItemAction(
   section: ContentSection,
   done: string,
-  action: (input: { signedIn: SignedIn; artistId: string; itemId: string; form: FormData; field: (name: string) => string }) => Promise<string | void>,
+  action: (input: ItemActionInput) => Promise<string | void>,
 ) {
   return async function POST(request: Request, { params }: Context) {
     const { workspace, artist, item } = await params;
     const itemPath = `/artists/${encodeURIComponent(artist)}/${section}/${encodeURIComponent(item)}`;
     return handleStaffForm(request, workspace, itemPath, async (signedIn, form) => {
-      const next = await action(actionInput(signedIn, artist, item, form));
+      const next = await action(actionInput(signedIn, artist, item, form, { itemPath, origin: adminOrigin(request.headers) }));
       return next ?? `${itemPath}?${done}=1`;
     });
   };
@@ -38,12 +38,24 @@ export function contentDraftSave(section: ContentSection, action: ItemAction) {
     if (request.headers.get(AUTOSAVE_HEADER) !== "1") return byForm(request, context);
     const { workspace, artist, item } = await context.params;
     return handleStaffJson(request, workspace, async (signedIn, form) => {
-      await action(actionInput(signedIn, artist, item, form));
+      await action(actionInput(signedIn, artist, item, form, { itemPath: `/artists/${encodeURIComponent(artist)}/${section}/${encodeURIComponent(item)}`, origin: adminOrigin(request.headers) }));
       return { saved: true };
     });
   };
 }
 
-function actionInput(signedIn: SignedIn, artistId: string, itemId: string, form: FormData) {
-  return { signedIn, artistId, itemId, form, field: (name: string) => field(form, name) };
+export type ItemActionInput = {
+  signedIn: SignedIn;
+  artistId: string;
+  itemId: string;
+  form: FormData;
+  field: (name: string) => string;
+  /** The item's screen, under the Workspace's address. */
+  itemPath: string;
+  /** The admin's own origin, such as "https://admin.bandcms.com". */
+  origin: string;
+};
+
+function actionInput(signedIn: SignedIn, artistId: string, itemId: string, form: FormData, at: { itemPath: string; origin: string }): ItemActionInput {
+  return { signedIn, artistId, itemId, form, field: (name: string) => field(form, name), ...at };
 }

@@ -379,6 +379,20 @@
       "when": 1797192363616,
       "tag": "0053_site_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797192525785,
+      "tag": "0054_social_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797193169383,
+      "tag": "0055_social_post_requests",
+      "breakpoints": true
     }
   ]
 }

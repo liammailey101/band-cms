@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { createHash, randomUUID } from "node:crypto";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
@@ -415,6 +416,7 @@ export async function readMediaFile(db: Db, artistId: string, mediaId: string, f
   const width = /^w(\d{1,5})\.webp$/.exec(file)?.[1];
   const storage = options.storage ?? mediaStorage();
   if (item.kind === "image") {
+    if (file === SOCIAL_JPEG) return socialJpeg(storage, item);
     if (!width || !item.variants.includes(Number(width))) return null;
     const bytes = await storage.get(mediaKeys.variant(item.artistId, item.id, Number(width)));
     return bytes && { bytes, contentType: "image/webp", item };
@@ -426,6 +428,27 @@ export async function readMediaFile(db: Db, artistId: string, mediaId: string, f
   if (file !== "original") return null;
   const bytes = await storage.get(mediaKeys.original(item.artistId, item.id));
   return bytes && { bytes, contentType: item.contentType, item };
+}
+
+/**
+ * An image as a JPEG for social networks that take nothing else (Instagram),
+ * at `/_media/<id>/social.jpg` on the Artist's Sites: made from its largest
+ * copy up to 1600 wide, with no metadata, on the first request, and stored
+ * beside its other copies so later requests cost nothing.
+ */
+export const SOCIAL_JPEG = "social.jpg";
+
+async function socialJpeg(storage: ReturnType<typeof mediaStorage>, item: typeof media.$inferSelect) {
+  const key = mediaKeys.socialJpeg(item.artistId, item.id);
+  const stored = await storage.get(key);
+  if (stored) return { bytes: stored, contentType: "image/jpeg", item };
+  const width = [...item.variants].filter((w) => w <= 1600).sort((a, b) => b - a)[0] ?? Math.min(...item.variants);
+  if (!Number.isFinite(width)) return null;
+  const webp = await storage.get(mediaKeys.variant(item.artistId, item.id, width));
+  if (!webp) return null;
+  const bytes = new Uint8Array(await sharp(webp).flatten({ background: "#ffffff" }).jpeg({ quality: 85 }).toBuffer());
+  await storage.put(key, bytes);
+  return { bytes, contentType: "image/jpeg", item };
 }
 
 async function mediaOf(db: Db, artistId: string, mediaId: string) {
