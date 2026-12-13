@@ -1,8 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
-import { artistRoles, fans, sites } from "../db/schema";
+import { analyticsActions, artistRoles, fans, sites } from "../db/schema";
 import type { Email, Mailer } from "../email/mailer";
 import {
   endFanSession,
@@ -55,6 +55,25 @@ async function tokenFor(site: FanSite, email: string, options: { optIn?: boolean
 let workspaceId: string;
 beforeEach(async () => {
   workspaceId = (await givenWorkspace(db)).id;
+});
+
+
+/** Site analytics' action counts for a Site (#190). */
+async function actionCount(siteId: string, action: string) {
+  const rows = await db.select({ count: analyticsActions.count }).from(analyticsActions).where(and(eq(analyticsActions.siteId, siteId), eq(analyticsActions.action, action)));
+  return rows.reduce((sum, row) => sum + row.count, 0);
+}
+
+describe("Site analytics of the Fan club (#190)", () => {
+  it("counts a join once, on a Plus Site only, and not later sign-ins", async () => {
+    const { sites: [plus, standard] } = await givenArtistWithSites(workspaceId, "The Undertones", ["undertones", "standard"]);
+    await db.update(sites).set({ plan: "plus" }).where(eq(sites.id, plus.id));
+    await redeemFanSignInLink(db, { site: plus, token: await tokenFor(plus, "fan@example.com") });
+    await redeemFanSignInLink(db, { site: plus, token: await tokenFor(plus, "fan@example.com") });
+    await redeemFanSignInLink(db, { site: standard, token: await tokenFor(standard, "other@example.com") });
+    expect(await actionCount(plus.id, "fan-club-join")).toBe(1);
+    expect(await actionCount(standard.id, "fan-club-join")).toBe(0);
+  });
 });
 
 describe("joining the Fan club", () => {

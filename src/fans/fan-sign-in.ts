@@ -9,6 +9,7 @@ import { normaliseEmail } from "../admin/sign-in";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { log } from "../observability/log";
 import { hashToken, newToken } from "../security/tokens";
+import { countAction } from "../analytics/count-action";
 
 /** How long an emailed Fan sign-in link works for. */
 export const FAN_LINK_LIFETIME_MS = 60 * 60 * 1000;
@@ -144,6 +145,7 @@ export async function redeemFanSignInLink(db: Db, input: { site: FanSite; token:
     return null;
   }
   log.info(result.joined ? "fan.joined" : "fan.signed_in", { artistId: input.site.artistId, siteId: input.site.id, fanId: result.fanId });
+  if (result.joined) await countAction(db, input.site.id, "fan-club-join", now);
   return result;
 }
 

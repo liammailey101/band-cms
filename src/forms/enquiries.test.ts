@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenSite, givenStaff } from "../../tests/fixtures";
-import { artistRoles, artists, componentInstances, enquiries, enquiryAttempts, pages, workspaces } from "../db/schema";
+import { analyticsActions, artistRoles, artists, componentInstances, enquiries, enquiryAttempts, pages, sites, workspaces } from "../db/schema";
 import type { Email, Mailer } from "../email/mailer";
 import { setLogSink } from "../observability/log";
 import { eq } from "drizzle-orm";
@@ -240,6 +240,19 @@ describe("sending an enquiry", () => {
     await db.update(pages).set({ publishedAt: null }).where(eq(pages.siteId, other.id));
     expect((await submit(other, mailer, form(otherForm.id))).outcome).toBe("expired");
     expect(sent).toHaveLength(0);
+  });
+});
+
+describe("Site analytics of enquiries (#190)", () => {
+  it("counts each enquiry kept on a Plus Site, and none on Standard or for spam", async () => {
+    const { site, componentId } = await given();
+    const { mailer } = recordingMailer();
+    await submit(site, mailer, form(componentId));
+    expect(await db.select().from(analyticsActions)).toEqual([]);
+    await db.update(sites).set({ plan: "plus" }).where(eq(sites.id, site.id));
+    await submit(site, mailer, form(componentId), later(61_000), "203.0.113.10");
+    await submit(site, mailer, form(componentId, { bc_leave_empty: "spam" }), later(62_000), "203.0.113.11");
+    expect((await db.select().from(analyticsActions)).map((row) => [row.action, row.count])).toEqual([["enquiry", 1]]);
   });
 });
 

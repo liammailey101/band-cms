@@ -13,6 +13,7 @@ import { isEmailAddress } from "../fans/fan-sign-in";
 import { log } from "../observability/log";
 import { keyedHash, signValue, verifySignedValue } from "../security/secrets";
 import { answerName, answerProblem, enquiryFormSchema, askedQuestions, parseEnquiryFields, replyEmailIndex, takesEnquiries, type EnquiryField } from "./enquiry-fields";
+import { countAction } from "../analytics/count-action";
 
 /**
  * Enquiries (CONTEXT.md: Enquiry): what visitors send with an enquiry form
@@ -162,6 +163,7 @@ export async function submitEnquiry(db: Db, mailer: Mailer, input: SubmitInput):
     emailStatus: settings.sendTo ? "failed" : "not emailed",
     createdAt: now,
   });
+  await countAction(db, site.id, "enquiry", now);
   if (!settings.sendTo) {
     log.info("enquiry.received", { ...logged, enquiryId: id, delivery: "not emailed", answers: answers.length });
     return { outcome: "sent", componentId };

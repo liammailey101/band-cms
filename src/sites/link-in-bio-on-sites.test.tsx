@@ -106,7 +106,7 @@ describe("the Link-in-bio page", () => {
     const html = await visit(site, "/links");
     expect(html).not.toContain("c-header");
     expect(html).toContain('<h1 class="c-link-list__heading">The Undertones</h1>');
-    const links = [...html.matchAll(/<a class="c-link-list__link" href="([^"]+)"><span class="c-link-list__label">([^<]+)<\/span><span class="c-link-list__detail">([^<]+)</g)].map((m) => [m[1], m[2], m[3]]);
+    const links = [...html.matchAll(/<a class="c-link-list__link" href="([^"]+)"(?: ping="[^"]+")?><span class="c-link-list__label">([^<]+)<\/span><span class="c-link-list__detail">([^<]+)</g)].map((m) => [m[1], m[2], m[3]]);
     expect(links).toEqual([
       ["https://smart.example/dig", "Dig Yourself Deep", "Listen now"],
       ["/gigs/2027-01-20-ulster-hall", "Ulster Hall, Belfast", "Wednesday 20 January 2027"],
@@ -114,6 +114,9 @@ describe("the Link-in-bio page", () => {
       [expect.stringMatching(/^\/news\/.*back-on-the-road$/), "Back on the road", "News"],
     ]);
     expect(html).toContain('href="https://www.instagram.com/theundertones"');
+    // Ticket and Listen links count their clicks for Site analytics (#190).
+    expect(html).toContain('href="https://smart.example/dig" ping="/_count/listen-click"');
+    expect(html).toContain('href="https://t.example/o" ping="/_count/ticket-click"');
 
     // Never made twice, nor over a Page a Designer has put at /links.
     expect(await db.transaction((tx) => ensureLinkInBioPage(tx, site.id))).toBeNull();

@@ -1,11 +1,11 @@
-import { and, asc, desc, eq, inArray, isNull, lte } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { siteAddress } from "../admin/paths";
 import { SOCIAL_NETWORKS_FIELD, socialTextField, TIKTOK_PRIVACY_FIELD } from "../admin/social-fields";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
-import { artists, media, sites, socialAccounts, socialPosts, socialPostTargets, staff, workspaces, type SocialNetwork, type TikTokChoices } from "../db/schema";
+import { analyticsSocialVisits, artists, media, sites, socialAccounts, socialPosts, socialPostTargets, staff, workspaces, type SocialNetwork, type TikTokChoices } from "../db/schema";
 import type { Mailer } from "../email/mailer";
 import { SOCIAL_JPEG } from "../media/media";
 import { mediaKeys, mediaStorage, type MediaStorage } from "../media/storage";
@@ -18,6 +18,7 @@ import { socialPostingAvailable } from "./availability";
 import { isPostableType, postableItem, type PostableItem, type PostableType } from "./compose";
 import { SocialNetworkError } from "./network-error";
 import { NEEDS_IMAGE, TEXT_LIMITS, type SocialPublisher } from "./publisher";
+import { socialLink } from "../analytics/actions";
 import { tiktokChoicesProblem, tiktokGateway, type CreatorInfo, type TikTokGateway } from "./tiktok";
 
 /**
@@ -298,7 +299,8 @@ async function deliverSocialPost(db: Db, postId: string, adminOrigin: string, de
         externalId: account.externalId,
         token,
         text: target.text,
-        link: target.network === "instagram" || target.network === "tiktok" ? null : post.link,
+        // Marked so Site analytics counts visits from it per post and network (#190).
+        link: target.network === "instagram" || target.network === "tiktok" || !post.link ? null : socialLink(post.link, target.network, post.id),
         imageUrl: target.imageUrl,
         tiktok: target.tiktok,
         video: target.videoId ? await uploadedVideo(db, post.artistId, target.videoId, deps.storage ?? mediaStorage()) : null,
@@ -443,7 +445,8 @@ export type SocialLogEntry = {
   /** Still to go: it can be changed or cancelled. */
   scheduled: boolean;
   sentBy: string | null;
-  targets: { network: SocialNetwork; status: string; externalUrl: string | null; failure: string | null }[];
+  /** `visits`: how many visits the post's link brought to the Site from that network (Site analytics, #190). */
+  targets: { network: SocialNetwork; status: string; externalUrl: string | null; failure: string | null; visits: number }[];
 };
 
 /** The Artist's social log: its latest Social posts, newest first, with what came of each on each network. */
@@ -457,13 +460,27 @@ export async function socialLogFor(db: Db, actor: Actor, artistId: string, limit
     .orderBy(desc(socialPosts.sendAt), desc(socialPosts.createdAt))
     .limit(limit);
   if (posts.length === 0) return [];
-  const targets = await db.select().from(socialPostTargets).where(inArray(socialPostTargets.postId, posts.map((p) => p.id)));
+  const ids = posts.map((p) => p.id);
+  const [targets, visits] = await Promise.all([
+    db.select().from(socialPostTargets).where(inArray(socialPostTargets.postId, ids)),
+    db
+      .select({ postId: analyticsSocialVisits.postId, network: analyticsSocialVisits.network, visits: sql<number>`sum(${analyticsSocialVisits.visits})::int` })
+      .from(analyticsSocialVisits)
+      .where(inArray(analyticsSocialVisits.postId, ids))
+      .groupBy(analyticsSocialVisits.postId, analyticsSocialVisits.network),
+  ]);
   return posts.map(({ claimedAt, ...post }) => ({
     ...post,
     scheduled: claimedAt === null,
     targets: targets
       .filter((t) => t.postId === post.id)
       .sort((a, b) => NETWORK_ORDER.indexOf(a.network) - NETWORK_ORDER.indexOf(b.network))
-      .map((t) => ({ network: t.network, status: t.status, externalUrl: t.externalUrl, failure: t.failure })),
+      .map((t) => ({
+        network: t.network,
+        status: t.status,
+        externalUrl: t.externalUrl,
+        failure: t.failure,
+        visits: visits.find((v) => v.postId === post.id && v.network === t.network)?.visits ?? 0,
+      })),
   }));
 }

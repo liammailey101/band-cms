@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
-import { artistRoles, mailingLists } from "../db/schema";
+import { analyticsActions, artistRoles, mailingLists, sites } from "../db/schema";
 import { setLogSink } from "../observability/log";
 import { chooseMailingList, connectMailingList, disconnectMailingList, liveMailingList, mailingListForStaff, signUpToMailingList } from "./mailing-lists";
 import type { Fetch } from "./providers";
@@ -108,6 +108,14 @@ describe("signing visitors up", () => {
     await chooseMailingList(db, setup.owner, setup.artist.id, provider === "mailchimp" ? "aud1" : "41", { fetch: lists.fetcher });
     return { ...setup, service: fakeService(reply) };
   }
+
+  it("counts a sign-up the service took for Site analytics, on a Plus Site (#190)", async () => {
+    const { artist, service } = await connected("kit", () => ({ status: 200, body: { subscription: { state: "inactive" } } }));
+    const [site] = await db.insert(sites).values({ artistId: artist.id, name: "Plus", subdomain: "plus-site", plan: "plus" }).returning();
+    expect(await signUpToMailingList(db, { id: site.id, artistId: artist.id }, "fan@example.com", { fetch: service.fetcher })).toBe("sent");
+    expect(await signUpToMailingList(db, { id: site.id, artistId: artist.id }, "not an address", { fetch: service.fetcher })).toBe("invalid");
+    expect((await db.select().from(analyticsActions)).map((row) => [row.action, row.count])).toEqual([["mailing-list-sign-up", 1]]);
+  });
 
   it("adds the address to the Mailchimp audience as pending, so Mailchimp asks them to confirm", async () => {
     const { site, service } = await connected("mailchimp", () => ({ status: 200, body: { status: "pending" } }));

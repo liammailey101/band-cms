@@ -19,6 +19,7 @@ import { ReleasePlayers, type ReleasePlayer } from "./release-players";
 import { TrackPlayButton } from "./track-play-button";
 import { playableTracks } from "../content/track-audio-public";
 import type { QueueTrack } from "./audio-queue";
+import { clickPing } from "../analytics/actions";
 
 /**
  * Release Components: the discography grid and latest release banner, which
@@ -85,7 +86,7 @@ function MainButton({ release, upcoming, className, listen = listenLink(release)
   const href = upcoming ? release.preSaveLink : listen;
   if (!href) return null;
   return (
-    <a className={`bc-button ${className}`} href={href}>
+    <a className={`bc-button ${className}`} href={href} ping={upcoming ? undefined : clickPing("listen-click")}>
       {upcoming ? "Pre-save" : "Listen"}
       <span className="bc-visually-hidden">{` to ${release.title}`}</span>
     </a>
@@ -531,7 +532,7 @@ export function ReleaseLinks({ heading, showServices, showBuyLinks, layout, play
         <ul className="c-release-links__services">
           {services.map((service) => (
             <li key={service}>
-              <a href={data.streamingLinks[service]} className={`c-release-links__service c-release-links__service--${service}`}>
+              <a href={data.streamingLinks[service]} ping={clickPing("listen-click")} className={`c-release-links__service c-release-links__service--${service}`}>
                 {STREAMING_SERVICE_LABELS[service]}
                 <span className="bc-visually-hidden">{`: ${data.title}`}</span>
               </a>

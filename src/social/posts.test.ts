@@ -130,15 +130,17 @@ describe("sending a Social post", () => {
     const [facebook, instagram] = publisher.sent;
     expect(facebook).toMatchObject({ network: "facebook", externalId: "facebook-1", token: "page-token", text: "Big news!" });
     expect(facebook.link).toMatch(/^http:\/\/undertones\.bandcms\.localhost:3000\/.+new-album/);
+    // Marked so Site analytics counts visits from it per post and network (#190).
+    expect(new URL(facebook.link!).searchParams.get("bc_social")).toMatch(/^facebook\.[0-9a-f-]{36}$/);
     expect(instagram.text).toBe(`New album announced\n\nOut in March.\n\n${LINK_IN_BIO}`);
     expect(instagram.link).toBeNull();
     expect(instagram.imageUrl).toMatch(/^http:\/\/undertones\.bandcms\.localhost:3000\/_media\/[0-9a-f-]+\/social\.jpg$/);
 
     const [entry] = await socialLogFor(db, g.actor, g.artist.id);
-    expect(entry).toMatchObject({ itemTitle: "New album announced", link: facebook.link });
+    expect(entry).toMatchObject({ itemTitle: "New album announced", link: facebook.link!.replace(/\?bc_social=.*$/, "") });
     expect(entry.targets).toEqual([
-      { network: "facebook", status: "sent", externalUrl: "https://facebook.test/p/1", failure: null },
-      { network: "instagram", status: "sent", externalUrl: "https://instagram.test/p/2", failure: null },
+      { network: "facebook", status: "sent", externalUrl: "https://facebook.test/p/1", failure: null, visits: 0 },
+      { network: "instagram", status: "sent", externalUrl: "https://instagram.test/p/2", failure: null, visits: 0 },
     ]);
   });
 

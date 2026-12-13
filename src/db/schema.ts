@@ -1640,3 +1640,34 @@ export const analyticsReferrers = pgTable(
   },
   (t) => [primaryKey({ columns: [t.siteId, t.day, t.source] })],
 );
+
+/** How many times visitors did each action (src/analytics/actions.ts) on a Site on one UK day (#190). */
+export const analyticsActions = pgTable(
+  "analytics_actions",
+  {
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    action: text("action").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.siteId, t.day, t.action] })],
+);
+
+/** Page views arriving from the link in a Social post, per post and network, on one UK day (#190). */
+export const analyticsSocialVisits = pgTable(
+  "analytics_social_visits",
+  {
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => socialPosts.id, { onDelete: "cascade" }),
+    network: socialNetwork("network").notNull(),
+    visits: integer("visits").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.siteId, t.day, t.postId, t.network] }), index("analytics_social_visits_post").on(t.postId)],
+);

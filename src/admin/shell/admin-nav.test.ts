@@ -18,7 +18,7 @@ describe("the admin sidebar", () => {
       ["Fan club", ["Fans", "Fan stories", "Presale codes", "Mailing list"]],
       ["Social", ["Social accounts"]],
       ["Inbox", ["Enquiries"]],
-      ["Workspace", ["Approvals", "Staff and roles", "Billing"]],
+      ["Workspace", ["Approvals", "Staff and roles", "Analytics", "Billing"]],
     ]);
     expect(current(groups)).toEqual(["Overview"]);
   });

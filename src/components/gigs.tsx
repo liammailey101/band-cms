@@ -8,6 +8,7 @@ import type { ComponentContext, SettingsField } from "./definition";
 import { defineComponent } from "./definition";
 import { listPageNumber, listPagingParts, listShowingFields, listShowingSchema, LIST_SHOWING_DEFAULTS, pagingFields, pagingSchema, pageWindow, type PagedData } from "./paging";
 import { moreLinkSchema } from "./site-links";
+import { clickPing } from "../analytics/actions";
 
 /**
  * Gig Components: the upcoming gig list, next gig banner, paged gig archive
@@ -35,7 +36,7 @@ function listed(gigs: SiteGig[], context: ComponentContext): ListedGig[] {
 function Tickets({ gig, block }: { gig: SiteGig; block: string }) {
   if (gig.status === "on-sale" && gig.ticketUrl) {
     return (
-      <a className={`bc-button ${block}__tickets`} href={gig.ticketUrl}>
+      <a className={`bc-button ${block}__tickets`} href={gig.ticketUrl} ping={clickPing("ticket-click")}>
         Tickets<span className="bc-visually-hidden">{` for ${gigName(gig)}, ${formatSiteDay(gig.date)}`}</span>
       </a>
     );
@@ -84,7 +85,7 @@ function GigLine({ gig, block, showTickets }: { gig: ListedGig; block: string; s
         ) : null}
       </p>
       {onSale ? (
-        <a className={`${block}__tickets`} href={gig.ticketUrl!}>
+        <a className={`${block}__tickets`} href={gig.ticketUrl!} ping={clickPing("ticket-click")}>
           Tickets<span className="bc-visually-hidden">{` for ${gigName(gig)}, ${formatSiteDay(gig.date)}`}</span>
         </a>
       ) : null}

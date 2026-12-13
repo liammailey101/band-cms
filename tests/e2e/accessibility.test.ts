@@ -594,6 +594,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Privacy and cookies", () => `/midnight-mango${sitePath}/legal?saved=1`],
     ["Redirects", () => `/midnight-mango${sitePath}/redirects?saved=1`],
     ["Site analytics", () => `/midnight-mango${sitePath}/analytics`],
+    ["Workspace analytics", () => `/midnight-mango/analytics`],
     ["Mailing list", () => `/midnight-mango/artists/${undertonesId}/mailing-list`],
     ["Enquiries", () => `/midnight-mango/artists/${undertonesId}/enquiries?deleted=1`],
     ["Import from a spreadsheet", () => `/midnight-mango/artists/${undertonesId}/import`],
