@@ -1,0 +1,2 @@
+ALTER TABLE "artists" ADD COLUMN "main_site_id" uuid;--> statement-breakpoint
+ALTER TABLE "artists" ADD CONSTRAINT "artists_main_site_id_sites_id_fk" FOREIGN KEY ("main_site_id") REFERENCES "public"."sites"("id") ON DELETE set null ON UPDATE no action;
