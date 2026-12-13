@@ -160,6 +160,17 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-link-list__social` | Link list: the row of social icons |
 | `.c-link-list__social__link` | Link list: one social icon's link (at least 44px square) |
 | `.c-link-list__social__icon` | Link list: a social icon itself (coloured with currentColor) |
+| `.c-countdown` | Countdown: the whole countdown |
+| `.c-countdown--over` | Countdown: once the time has come, showing its message |
+| `.c-countdown__label` | Countdown: the label above the clock |
+| `.c-countdown__clock` | Countdown: the clock |
+| `.c-countdown__units` | Countdown: the row of numbers |
+| `.c-countdown__unit` | Countdown: one number with its unit |
+| `.c-countdown__unit--days, .c-countdown__unit--hours, .c-countdown__unit--minutes, .c-countdown__unit--seconds` | Countdown: which unit |
+| `.c-countdown__number` | Countdown: a number |
+| `.c-countdown__name` | Countdown: a unit's name under its number |
+| `.c-countdown__pause` | Countdown: the Pause button |
+| `.c-countdown__message` | Countdown: the message once the time has come |
 | `.c-site-search` | Site search: the whole search, form and results |
 | `.c-site-search__heading` | Site search: its heading |
 | `.c-site-search__form` | Site search: the search form |

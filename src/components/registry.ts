@@ -41,6 +41,7 @@ import { columnsComponent, dividerComponent, pageContentComponent, sectionCompon
 import { backLinkComponent, breadcrumbsComponent } from "./breadcrumbs";
 import { buttonComponent, callToActionComponent, embedComponent, heroBannerComponent } from "./media-blocks";
 import { linkListComponent } from "./link-list";
+import { countdownComponent } from "./countdown";
 import { announcementBarComponent, footerComponent, headerComponent, socialIconsComponent } from "./site-chrome";
 import { newsLatestComponent, newsListComponent, newsPostBodyComponent, newsPostCoverComponent, newsPostHeaderComponent } from "./news";
 import { imageIdsIn, richTextComponent } from "./rich-text";
@@ -97,6 +98,7 @@ export const componentRegistry = new ComponentRegistry([
   embedComponent,
   socialIconsComponent,
   linkListComponent,
+  countdownComponent,
   siteSearchComponent,
   fanClubComponent,
   membershipCardComponent,
