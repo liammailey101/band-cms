@@ -29,7 +29,7 @@ export default async function FanVerifyPage({ searchParams }: Props) {
   const site = await resolveSiteByHost(db, (await headers()).get("host") ?? "", platformDomain());
   if (!site) notFound();
   const theme = await loadSiteTheme(db, site.id);
-  const fonts = fontStylesheetUrl(theme.tokens, fontCssOrigin());
+  const fonts = fontStylesheetUrl(theme.tokens, fontCssOrigin(), theme.customCss);
   return (
     <>
       {fonts ? <link rel="stylesheet" href={fonts} precedence="default" /> : null}

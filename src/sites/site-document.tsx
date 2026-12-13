@@ -40,7 +40,7 @@ export async function SiteDocument({ requested, here }: { requested: RequestedPa
     cacheVersion === null
       ? await loadSiteTheme(getDb(), siteId, { preview: requested.isPreview })
       : await keptFor(themes, JSON.stringify([siteId, cacheVersion]), now, () => loadSiteTheme(getDb(), siteId));
-  const fonts = fontStylesheetUrl(theme.tokens, fontCssOrigin());
+  const fonts = fontStylesheetUrl(theme.tokens, fontCssOrigin(), theme.customCss);
   // Visitors get the stylesheet by its own cached address (#149); previews show unpublished Theme changes inline.
   const cachedSheet = cacheVersion === null ? null : await keptFor(stylesheets, JSON.stringify([siteId, cacheVersion]), now, async () => hashedStylesheet(theme));
   // Media the Components' settings name, and photos in the rich text of what they loaded (a News post's body, a Song's notes...).
