@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { siteHasPlus } from "../billing/plan";
 import { formatSiteDate } from "../content/dates";
@@ -45,13 +46,18 @@ export function SocialFeed({ heading, layout, data }: Props & { data: Data }) {
       </section>
     );
   }
+  const id = `c-social-feed-${randomUUID().slice(0, 8)}`;
   return (
-    <section className={`c-social-feed c-social-feed--${layout}`} aria-label={heading ? undefined : "Instagram posts"}>
-      {heading ? <h2 className="c-social-feed__heading">{heading}</h2> : null}
+    <section className={`c-social-feed c-social-feed--${layout}`} aria-labelledby={heading ? `${id}-heading` : undefined} aria-label={heading ? undefined : "Instagram posts"}>
+      {heading ? (
+        <h2 id={`${id}-heading`} className="c-social-feed__heading">
+          {heading}
+        </h2>
+      ) : null}
       <ul className="c-social-feed__items">
         {data.posts.map((post) => (
           <li key={post.id} className="c-social-feed__item">
-            <a className="c-social-feed__link" href={post.permalink} rel="noopener">
+            <a className="c-social-feed__link" href={post.permalink}>
               <img className="c-social-feed__image" src={feedImageUrl(post.id)} alt={`${feedAltText(post)} (opens Instagram)`} width={post.width} height={post.height} loading="lazy" decoding="async" />
               {post.mediaType === "VIDEO" ? (
                 <span className="c-social-feed__video" aria-hidden="true">
@@ -136,8 +142,9 @@ export const socialFeedComponent = defineComponent<Props, Data>({
   overflow: hidden;
 }
 .c-social-feed__link:focus-visible {
-  outline: 3px solid var(--bc-color-primary);
-  outline-offset: 2px;
+  /* Inside the image, so the row layout's scrolling box doesn't clip it. */
+  outline: 3px solid var(--bc-color-link);
+  outline-offset: -3px;
 }
 .c-social-feed__image {
   width: 100%;

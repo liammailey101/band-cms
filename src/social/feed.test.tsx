@@ -68,8 +68,8 @@ async function given(options: { plus?: boolean; instagram?: boolean } = {}) {
 }
 
 describe("copying an Artist's Instagram posts", () => {
-  it("copies new posts as resized WebP images, newest first, and serves them only on the Artist's Sites", async () => {
-    const { artist } = await given();
+  it("copies new posts as resized WebP images, newest first, and serves them only on the Artist's Plus Sites", async () => {
+    const { artist, workspace, site } = await given();
     const gateway = fakeGateway([igPost(3), igPost(2, { mediaType: "VIDEO" })]);
     expect(await refreshSocialFeed(db, artist.id, gateway, { now, storage })).toEqual({ added: 2, removed: 0 });
 
@@ -88,6 +88,11 @@ describe("copying an Artist's Instagram posts", () => {
     expect(await feedImageOf(db, other.id, posts[0].id, storage)).toBeNull();
     const elsewhere = await socialFeedImageResponse(new Request("http://x/", { headers: { host: "nobody.bandcms.localhost" } }), posts[0].id, { db, storage, platform: "bandcms.localhost" });
     expect(elsewhere.status).toBe(404);
+
+    // Nor does the Site once it is on Standard (the Component shows nothing there).
+    await setSitePlan(db, workspace.id, site.id, "standard", null);
+    const standard = await socialFeedImageResponse(new Request("http://x/", { headers: { host: "undertones.bandcms.localhost" } }), posts[0].id, { db, storage, platform: "bandcms.localhost" });
+    expect(standard.status).toBe(404);
   });
 
   it("keeps changed captions, drops posts no longer among the newest with their images, and skips images it can't fetch", async () => {
@@ -102,12 +107,12 @@ describe("copying an Artist's Instagram posts", () => {
     expect(gateway.fetched).not.toContain("https://cdn.instagram.test/2.jpg");
   });
 
-  it("keeps only links to Instagram itself, and at most the newest twelve", async () => {
+  it("shows only links to Instagram itself, from the newest twelve posts", async () => {
     const { artist } = await given();
     const many = Array.from({ length: 15 }, (_, i) => igPost(20 - i));
     await refreshSocialFeed(db, artist.id, fakeGateway([igPost(30, { permalink: "javascript:alert(1)" }), igPost(29, { permalink: "https://evil.test/p" }), ...many]), { now, storage });
     const posts = await feedPostsOf(db, artist.id, 20);
-    expect(posts).toHaveLength(FEED_KEEP);
+    expect(posts).toHaveLength(FEED_KEEP - 2);
     expect(posts.every((p) => p.permalink.startsWith("https://www.instagram.com/"))).toBe(true);
   });
 

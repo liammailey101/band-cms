@@ -183,6 +183,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `social.due_sent` | `posts`, `sent`, `failed`: one run of the scheduled posts job |
 | `social.post_on_publish_failed` (error) | `artistId`, `contentType`, `itemId`, `networks`, with the error: posting after Save and publish crashed; the item was still published |
 | `social.feed_refreshed` | `artistId`, `posts` (read from Instagram), `added`, `removed`: one Artist's Social feed copy brought up to date |
+| `social.feed_post_skipped` | `artistId`, `externalId`, `reason` (`no-image`): an Instagram post with no image to copy (a video without a cover) |
 | `social.feed_image_failed` (warn) | `artistId`, `externalId`, with the error: one Instagram image couldn't be fetched or read; the next run tries again |
 | `social.feed_refresh_failed` (warn) | `artistId`, with the error: one Artist's refresh failed (a refused token also logs `social.needs_reconnect`) |
 | `social.feed_refresh_all` | `artists`, `failed`: one run of the Social feed job |

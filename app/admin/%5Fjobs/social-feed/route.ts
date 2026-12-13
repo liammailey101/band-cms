@@ -7,7 +7,7 @@ export const maxDuration = 300;
 
 /**
  * The Social feed refresh, on the admin host at /_jobs/social-feed: called
- * hourly by the host's scheduler (or `npm run jobs:social-feed` locally) to
+ * every few hours by the host's scheduler (or `npm run jobs:social-feed` locally) to
  * copy each Artist's latest Instagram posts. Without CRON_SECRET set it
  * answers not found.
  */

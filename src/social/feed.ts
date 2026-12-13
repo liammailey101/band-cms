@@ -3,11 +3,12 @@ import sharp from "sharp";
 import { and, desc, eq, isNull, notInArray } from "drizzle-orm";
 import { isUuid } from "../admin/uuid";
 import type { Db } from "../db/client";
-import { sites, socialAccounts, socialFeedPosts } from "../db/schema";
+import { socialAccounts, socialFeedPosts } from "../db/schema";
+import { artistHasPlusSite } from "../billing/plan";
 import { mediaKeys, mediaStorage, type MediaStorage } from "../media/storage";
 import { describeError, log } from "../observability/log";
 import { decryptSecret } from "../security/secrets";
-import { markNeedsReconnect } from "./accounts";
+import { markTokenRefused } from "./accounts";
 import { graph, GRAPH_VERSION, MetaError } from "./meta";
 
 /**
@@ -21,6 +22,10 @@ import { graph, GRAPH_VERSION, MetaError } from "./meta";
 export const FEED_KEEP = 12;
 /** How wide the copied images are: enough for a three-column grid on a wide screen. */
 const FEED_WIDTH = 640;
+/** One slow answer from Instagram mustn't hold up the job for every other Artist. */
+const FETCH_TIMEOUT_MS = 10_000;
+/** Instagram's images are well under this; anything bigger isn't read. */
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 export type InstagramPost = { id: string; caption: string; mediaType: string; imageUrl: string | null; permalink: string; postedAt: Date };
 
@@ -36,7 +41,7 @@ export function makeInstagramFeedGateway(fetcher: typeof fetch = fetch): Instagr
   return {
     async recentPosts({ igUserId, token, limit }) {
       const params = new URLSearchParams({ fields: "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp", limit: String(limit), access_token: token });
-      const body = await graph<{ data: MediaRow[] }>(fetcher, `https://graph.facebook.com/${GRAPH_VERSION}/${igUserId}/media?${params}`);
+      const body = await graph<{ data: MediaRow[] }>(fetcher, `https://graph.facebook.com/${GRAPH_VERSION}/${igUserId}/media?${params}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       return body.data.map((row) => ({
         id: row.id,
         caption: row.caption ?? "",
@@ -50,12 +55,14 @@ export function makeInstagramFeedGateway(fetcher: typeof fetch = fetch): Instagr
     async fetchImage(url) {
       let response: Response;
       try {
-        response = await fetcher(url);
+        response = await fetcher(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       } catch (error) {
         throw new MetaError("unavailable", error instanceof Error ? error.message : "network error");
       }
       if (!response.ok) throw new MetaError("unavailable", `Instagram image ${response.status}`);
-      return new Uint8Array(await response.arrayBuffer());
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.length > MAX_IMAGE_BYTES) throw new MetaError("refused", `Instagram image of ${bytes.length} bytes is too big`);
+      return bytes;
     },
   };
 }
@@ -74,12 +81,6 @@ export function isInstagramLink(url: string) {
 
 type Options = { now?: Date; storage?: MediaStorage };
 
-/** Whether any of the Artist's Sites is on Plus, so its feed is worth copying. */
-async function hasPlusSite(db: Pick<Db, "select">, artistId: string) {
-  const rows = await db.select({ id: sites.id }).from(sites).where(and(eq(sites.artistId, artistId), eq(sites.plan, "plus"))).limit(1);
-  return rows.length > 0;
-}
-
 /**
  * Bring one Artist's copy of its Instagram posts up to date: new posts are
  * copied (image resized to WebP), changed captions kept, posts no longer
@@ -92,17 +93,16 @@ export async function refreshSocialFeed(db: Db, artistId: string, gateway: Insta
     .select()
     .from(socialAccounts)
     .where(and(eq(socialAccounts.artistId, artistId), eq(socialAccounts.network, "instagram"), isNull(socialAccounts.needsReconnectSince)));
-  if (!account || !(await hasPlusSite(db, artistId))) return { added: 0, removed: 0 };
+  if (!account || !(await artistHasPlusSite(db, artistId))) return { added: 0, removed: 0 };
   const token = decryptSecret(account.accessTokenEncrypted);
   if (token === null) throw new MetaError("auth", "The stored token can't be read");
 
   let posts: InstagramPost[];
   try {
-    // Only links to Instagram itself are kept: the Site shows them as links.
-    posts = (await gateway.recentPosts({ igUserId: account.externalId, token, limit: FEED_KEEP })).filter((post) => isInstagramLink(post.permalink)).slice(0, FEED_KEEP);
+    posts = (await gateway.recentPosts({ igUserId: account.externalId, token, limit: FEED_KEEP })).slice(0, FEED_KEEP);
   } catch (error) {
     if (error instanceof MetaError && error.reason === "auth") {
-      for (const network of ["facebook", "instagram"] as const) await markNeedsReconnect(db, artistId, network);
+      await markTokenRefused(db, artistId, "instagram");
     }
     throw error;
   }
@@ -116,16 +116,28 @@ export async function refreshSocialFeed(db: Db, artistId: string, gateway: Insta
       }
       continue;
     }
-    if (!post.imageUrl) continue;
+    // Only links to Instagram itself are shown: the Site uses them as links.
+    if (!isInstagramLink(post.permalink)) continue;
+    if (!post.imageUrl) {
+      log.info("social.feed_post_skipped", { artistId, externalId: post.id, reason: "no-image" });
+      continue;
+    }
     try {
       const original = await gateway.fetchImage(post.imageUrl);
       const { data, info } = await sharp(original).rotate().resize({ width: FEED_WIDTH, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer({ resolveWithObject: true });
       // The image is stored first, so a row never points at an image that isn't there.
       const id = randomUUID();
       await storage.put(mediaKeys.feedImage(artistId, id), new Uint8Array(data));
-      await db
+      const inserted = await db
         .insert(socialFeedPosts)
-        .values({ id, artistId, externalId: post.id, caption: post.caption, mediaType: post.mediaType, permalink: post.permalink, postedAt: post.postedAt, width: info.width, height: info.height, fetchedAt: now });
+        .values({ id, artistId, externalId: post.id, caption: post.caption, mediaType: post.mediaType, permalink: post.permalink, postedAt: post.postedAt, width: info.width, height: info.height, fetchedAt: now })
+        .onConflictDoNothing()
+        .returning({ id: socialFeedPosts.id });
+      if (inserted.length === 0) {
+        // Another run copied it first.
+        await storage.deleteFolder(mediaKeys.folder(artistId, id));
+        continue;
+      }
       added += 1;
     } catch (error) {
       // One image that can't be read or fetched is skipped; the next run tries it again.
@@ -172,7 +184,7 @@ export async function feedPostsOf(db: Pick<Db, "select">, artistId: string, limi
 
 /** A copied post's image, if the post is this Artist's. */
 export async function feedImageOf(db: Pick<Db, "select">, artistId: string, postId: string, storage: MediaStorage = mediaStorage()) {
-  if (!isUuid(postId) || !isUuid(artistId)) return null;
+  if (!isUuid(postId)) return null;
   const [row] = await db.select({ id: socialFeedPosts.id }).from(socialFeedPosts).where(and(eq(socialFeedPosts.id, postId), eq(socialFeedPosts.artistId, artistId)));
   return row ? storage.get(mediaKeys.feedImage(artistId, row.id)) : null;
 }
