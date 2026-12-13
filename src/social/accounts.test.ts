@@ -14,7 +14,8 @@ import {
   socialAccountsForStaff,
   startMetaConnection,
 } from "./accounts";
-import { MetaError, type MetaGateway, type MetaPage } from "./meta";
+import { type MetaGateway, type MetaPage } from "./meta";
+import { SocialNetworkError } from "./network-error";
 
 const db = useTestDb({ beforeEach, afterAll });
 const now = new Date("2026-12-13T12:00:00Z");
@@ -25,7 +26,7 @@ const PAGES: MetaPage[] = [
   { id: "page-2", name: "Feargal's fan page", accessToken: "page-token-2", instagram: null },
 ];
 
-function fakeMeta(pages: MetaPage[] | MetaError = PAGES): MetaGateway & { states: string[] } {
+function fakeMeta(pages: MetaPage[] | SocialNetworkError = PAGES): MetaGateway & { states: string[] } {
   const states: string[] = [];
   return {
     states,
@@ -34,8 +35,8 @@ function fakeMeta(pages: MetaPage[] | MetaError = PAGES): MetaGateway & { states
       return `https://www.facebook.test/dialog?state=${state}`;
     },
     async pagesFor({ code }) {
-      if (pages instanceof MetaError) throw pages;
-      if (code !== "good-code") throw new MetaError("auth", "bad code");
+      if (pages instanceof SocialNetworkError) throw pages;
+      if (code !== "good-code") throw new SocialNetworkError("auth", "bad code");
       return pages;
     },
   };
@@ -130,7 +131,7 @@ describe("an Artist's Social accounts", () => {
     const meta = fakeMeta();
     await startMetaConnection(db, actor, artist.id, meta, redirectUri, { now });
     await expect(receiveMetaPages(db, actor, artist.id, { state: meta.states[0], code: "bad" }, meta, redirectUri, { now })).rejects.toMatchObject({ code: "social-connection-refused" });
-    const down = fakeMeta(new MetaError("unavailable", "timeout"));
+    const down = fakeMeta(new SocialNetworkError("unavailable", "timeout"));
     await startMetaConnection(db, actor, artist.id, down, redirectUri, { now });
     await expect(receiveMetaPages(db, actor, artist.id, { state: down.states[0], code: "good-code" }, down, redirectUri, { now })).rejects.toMatchObject({ code: "social-service-unavailable" });
   });

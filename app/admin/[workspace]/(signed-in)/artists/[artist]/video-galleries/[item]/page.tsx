@@ -60,7 +60,7 @@ export default async function VideoGalleryScreen({ params, searchParams }: Props
   const videosProblem = problemWith("videos");
   const notice = (query.social && SOCIAL_NOTICES[query.social]) || itemNotice(query);
   const canPublish = roleAllows(artist.access, "publish-content");
-  const socialPanel = canPublish ? await socialPanelFor(db, staff, artist.id, "video-gallery", gallery.id, { hasImage: Boolean(gallery.draft.cover) }) : null;
+  const socialPanel = canPublish ? await socialPanelFor(db, staff, artist.id, "video-gallery", gallery.id, { hasImage: Boolean(gallery.draft.cover), hasVideo: gallery.draft.videos.some((video) => video.source === "upload") }) : null;
   const socialRequest = canPublish ? null : await socialRequestPanelFor(db, staff, artist.id, "video-gallery", gallery.id, { hasImage: Boolean(gallery.draft.cover) });
   const published = gallery.status !== "draft";
 

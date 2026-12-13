@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { makeMetaGateway, MetaError, metaGateway } from "./meta";
+import { makeMetaGateway, metaGateway } from "./meta";
+import { SocialNetworkError } from "./network-error";
 
 describe("the Meta gateway", () => {
   it("sends Staff to Facebook asking for what posting needs", () => {
@@ -33,7 +34,7 @@ describe("the Meta gateway", () => {
   it("calls an expired or revoked token an auth failure, and Meta being down unavailable", async () => {
     const answer = (status: number, body: object) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
     await expect(makeMetaGateway("a", "s", answer(400, { error: { code: 190, message: "expired" } })).pagesFor({ code: "c", redirectUri: "r" })).rejects.toMatchObject({ reason: "auth" });
-    await expect(makeMetaGateway("a", "s", answer(503, { error: { code: 2, message: "down" } })).pagesFor({ code: "c", redirectUri: "r" })).rejects.toBeInstanceOf(MetaError);
+    await expect(makeMetaGateway("a", "s", answer(503, { error: { code: 2, message: "down" } })).pagesFor({ code: "c", redirectUri: "r" })).rejects.toBeInstanceOf(SocialNetworkError);
     await expect(makeMetaGateway("a", "s", answer(503, {})).pagesFor({ code: "c", redirectUri: "r" })).rejects.toMatchObject({ reason: "unavailable" });
   });
 

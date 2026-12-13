@@ -17,6 +17,7 @@ import { streamingPlayer } from "./embeds";
 import { PlayerConsent, playerConsent, playerConsentClassNames, playerConsentCss, type PlayerConsentData } from "./player-consent";
 import { ReleasePlayers, type ReleasePlayer } from "./release-players";
 import { TrackPlayButton } from "./track-play-button";
+import { playableTracks } from "../content/track-audio-public";
 import type { QueueTrack } from "./audio-queue";
 import { clickPing } from "../analytics/actions";
 
@@ -906,13 +907,11 @@ export const releaseTracklistComponent = defineComponent<TracklistProps, Trackli
     if (!release) return null;
     // Without a Song layout there is nowhere to link, so the Songs are not looked up.
     const songs = context.detailPatterns.song ? await songsForTitles(context.db, context.artistId, release.tracks.map((t) => t.title)) : new Map();
-    const audio = showPlay ? await loadArtistMedia(context.db, context.artistId, release.tracks.flatMap((t) => (t.audio ? [t.audio.media] : []))) : new Map();
-    const tracks = release.tracks.map((track) => {
+    const plays = showPlay ? await playableTracks(context.db, context.artistId, release.tracks.map((track) => ({ release: release.title, track }))) : [];
+    const tracks = release.tracks.map((track, i) => {
       const song = songs.get(track.title);
       const linked = song && (linkSongs === "always" || song.hasLyrics);
-      const file = track.audio ? audio.get(track.audio.media) : undefined;
-      const play = track.audio && file?.kind === "audio" ? { src: resolveMedia(file).src, title: track.title, release: release.title, clip: track.audio.part === "clip" } : null;
-      return { ...track, songHref: linked ? songHref(context, song.slug) : null, play };
+      return { ...track, songHref: linked ? songHref(context, song.slug) : null, play: plays[i] ?? null };
     });
     return tracks;
   },

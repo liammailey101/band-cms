@@ -277,6 +277,18 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-fan-invite__error` | Invite a friend: the message when the address isn't right |
 | `.c-fan-invite__input` | Invite a friend: the email box |
 | `.c-fan-invite__button` | Invite a friend: the Send invitation button |
+| `.c-audio-player` | Audio player: the whole player ([data-playing] while it plays) |
+| `.c-audio-player__now` | Audio player: the track and Release shown |
+| `.c-audio-player__title` | Audio player: the track's title |
+| `.c-audio-player__release` | Audio player: the Release it is from |
+| `.c-audio-player__controls` | Audio player: the previous, play/pause and next buttons |
+| `.c-audio-player__button` | Audio player: each of those buttons |
+| `.c-audio-player__play` | Audio player: the play/pause button |
+| `.c-audio-player__previous, .c-audio-player__next` | Audio player: the previous and next track buttons |
+| `.c-audio-player__seek` | Audio player: the position slider with the times either side |
+| `.c-audio-player__time` | Audio player: the time played and the track's length |
+| `.c-audio-player__slider` | Audio player: the position and volume sliders |
+| `.c-audio-player__volume` | Audio player: the volume slider and its icon |
 | `.c-fan-stories` | Fan stories: the whole list and form |
 | `.c-fan-stories__heading` | Fan stories: its heading |
 | `.c-fan-stories__empty` | Fan stories: the message when there are none yet |

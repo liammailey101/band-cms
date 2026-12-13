@@ -1,5 +1,6 @@
 import {
   AlignLeftIcon,
+  HeadphonesIcon,
   BadgeCheckIcon,
   CalendarDaysIcon,
   ClapperboardIcon,
@@ -49,6 +50,7 @@ export const ICONS: [prefix: string, icon: LucideIcon][] = [
   ["video-gallery", ClapperboardIcon],
   ["video-picks", ClapperboardIcon],
   ["song-", MusicIcon],
+  ["audio-player", HeadphonesIcon],
   ["fan-invite", TicketIcon],
   ["presale-", TicketIcon],
   ["membership-", BadgeCheckIcon],

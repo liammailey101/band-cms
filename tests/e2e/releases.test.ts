@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { inBrowser, siteOrigin } from "./browser";
 import { get, platformDomain, send } from "./http";
-import { uploadReadyPhoto } from "./media";
+import { uploadReadyPhoto, wav } from "./media";
 import { adminHost, signInAs } from "./outbox";
 
 /** Editors add Releases; the Artist's Sites show a discography, the latest release and each Release through its Detail layout. */
@@ -123,24 +123,3 @@ describe("releases", () => {
   });
 });
 
-/** Two seconds of a quiet tone as a WAV, 16-bit mono at 8 kHz. */
-function wav() {
-  const samples = 16000;
-  const bytes = new Uint8Array(44 + samples * 2);
-  const view = new DataView(bytes.buffer);
-  const ascii = (at: number, text: string) => [...text].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
-  ascii(0, "RIFF");
-  view.setUint32(4, 36 + samples * 2, true);
-  ascii(8, "WAVEfmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, 8000, true);
-  view.setUint32(28, 16000, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  ascii(36, "data");
-  view.setUint32(40, samples * 2, true);
-  for (let i = 0; i < samples; i++) view.setInt16(44 + i * 2, Math.round(Math.sin((2 * Math.PI * 440 * i) / 8000) * 2000), true);
-  return bytes;
-}

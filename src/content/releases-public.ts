@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, isNotNull, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, lte } from "drizzle-orm";
 import type { RichTextBlock } from "../components/rich-text";
 import type { Db } from "../db/client";
 import { releases, type ReleaseLink, type ReleasePerson, type ReleaseTrack, type ReleaseType, type StreamingService } from "../db/schema";
@@ -90,6 +90,19 @@ export async function nextRelease(db: Reader, artistId: string, today: string): 
 /** The Artist's published Release with this URL name, if any. */
 export async function liveRelease(db: Reader, artistId: string, slug: string): Promise<SiteRelease | null> {
   const [row] = await db.select(columns).from(releases).where(and(live(artistId), eq(releases.slug, slug)));
+  return row ? asSiteRelease(row) : null;
+}
+
+/** The Artist's published Releases with these URL names, by URL name. */
+export async function liveReleasesBySlug(db: Reader, artistId: string, slugs: readonly string[]): Promise<Map<string, SiteRelease>> {
+  const wanted = [...new Set(slugs)];
+  const rows = wanted.length ? await db.select(columns).from(releases).where(and(live(artistId), inArray(releases.slug, wanted))) : [];
+  return new Map(rows.map((row) => [row.slug, asSiteRelease(row)]));
+}
+
+/** The Artist's published Release with this id, if any. */
+export async function liveReleaseById(db: Reader, artistId: string, id: string): Promise<SiteRelease | null> {
+  const [row] = await db.select(columns).from(releases).where(and(live(artistId), eq(releases.id, id)));
   return row ? asSiteRelease(row) : null;
 }
 

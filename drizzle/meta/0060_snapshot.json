@@ -1,70 +1,9 @@
 {
-  "id": "c260807e-7714-4094-82a6-5bd673504b82",
+  "id": "842a0d99-2d22-434c-90e5-2e659a134496",
   "prevId": "8bf9600f-5cfb-456f-aa25-ed35ee4ce749",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.analytics_actions": {
-      "name": "analytics_actions",
-      "schema": "",
-      "columns": {
-        "site_id": {
-          "name": "site_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "action": {
-          "name": "action",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "count": {
-          "name": "count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "analytics_actions_site_id_sites_id_fk": {
-          "name": "analytics_actions_site_id_sites_id_fk",
-          "tableFrom": "analytics_actions",
-          "tableTo": "sites",
-          "columnsFrom": [
-            "site_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "analytics_actions_site_id_day_action_pk": {
-          "name": "analytics_actions_site_id_day_action_pk",
-          "columns": [
-            "site_id",
-            "day",
-            "action"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.analytics_days": {
       "name": "analytics_days",
       "schema": "",
@@ -268,104 +207,6 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.analytics_social_visits": {
-      "name": "analytics_social_visits",
-      "schema": "",
-      "columns": {
-        "site_id": {
-          "name": "site_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "post_id": {
-          "name": "post_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "network": {
-          "name": "network",
-          "type": "social_network",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "visits": {
-          "name": "visits",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {
-        "analytics_social_visits_post": {
-          "name": "analytics_social_visits_post",
-          "columns": [
-            {
-              "expression": "post_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "analytics_social_visits_site_id_sites_id_fk": {
-          "name": "analytics_social_visits_site_id_sites_id_fk",
-          "tableFrom": "analytics_social_visits",
-          "tableTo": "sites",
-          "columnsFrom": [
-            "site_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "analytics_social_visits_post_id_social_posts_id_fk": {
-          "name": "analytics_social_visits_post_id_social_posts_id_fk",
-          "tableFrom": "analytics_social_visits",
-          "tableTo": "social_posts",
-          "columnsFrom": [
-            "post_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "analytics_social_visits_site_id_day_post_id_network_pk": {
-          "name": "analytics_social_visits_site_id_day_post_id_network_pk",
-          "columns": [
-            "site_id",
-            "day",
-            "post_id",
-            "network"
-          ]
-        }
-      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -5447,6 +5288,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "refresh_token_encrypted": {
+          "name": "refresh_token_encrypted",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "token_expires_at": {
           "name": "token_expires_at",
           "type": "timestamp with time zone",
@@ -5958,6 +5805,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "video_id": {
+          "name": "video_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tiktok": {
+          "name": "tiktok",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "social_post_status",
@@ -6006,6 +5865,19 @@
           "tableTo": "media",
           "columnsFrom": [
             "image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "social_post_targets_video_id_media_id_fk": {
+          "name": "social_post_targets_video_id_media_id_fk",
+          "tableFrom": "social_post_targets",
+          "tableTo": "media",
+          "columnsFrom": [
+            "video_id"
           ],
           "columnsTo": [
             "id"

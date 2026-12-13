@@ -6,7 +6,7 @@ import { setSitePlan, whatStopsOnStandard } from "../billing/plan";
 import { artistRoles, newsPosts, socialAccounts } from "../db/schema";
 import type { Email } from "../email/mailer";
 import { encryptSecret } from "../security/secrets";
-import { MetaError } from "./meta";
+import { SocialNetworkError } from "./network-error";
 import {
   cancelScheduledSocialPost,
   changeScheduledSocialPost,
@@ -26,7 +26,7 @@ const db = useTestDb({ beforeEach, afterAll });
 const now = new Date("2026-12-13T12:00:00Z");
 const adminOrigin = "http://admin.bandcms.localhost:3000";
 
-function fakePublisher(refuse: Partial<Record<string, MetaError>> = {}): SocialPublisher & { sent: PublishInput[] } {
+function fakePublisher(refuse: Partial<Record<string, SocialNetworkError>> = {}): SocialPublisher & { sent: PublishInput[] } {
   const sent: PublishInput[] = [];
   return {
     sent,
@@ -155,7 +155,7 @@ describe("sending a Social post", () => {
   it("records a network's refusal, carries on with the others, and emails the sender", async () => {
     const g = await given();
     const mailer = recordingMailer();
-    const result = await send(g, {}, { publisher: fakePublisher({ instagram: new MetaError("refused", "The image is too small") }), mailer });
+    const result = await send(g, {}, { publisher: fakePublisher({ instagram: new SocialNetworkError("refused", "The image is too small") }), mailer });
     expect(result).toMatchObject({ sent: ["facebook"], failed: ["instagram"] });
     const [entry] = await socialLogFor(db, g.actor, g.artist.id);
     expect(entry.targets[1]).toMatchObject({ network: "instagram", status: "failed", failure: "The image is too small" });
@@ -166,7 +166,7 @@ describe("sending a Social post", () => {
 
   it("marks the Meta accounts for connecting again when their shared token is refused", async () => {
     const g = await given();
-    await send(g, { networks: ["facebook"] }, { publisher: fakePublisher({ facebook: new MetaError("auth", "Session expired") }), mailer: recordingMailer() });
+    await send(g, { networks: ["facebook"] }, { publisher: fakePublisher({ facebook: new SocialNetworkError("auth", "Session expired") }), mailer: recordingMailer() });
     const panel = await socialPanelFor(db, g.actor, g.artist.id, "news", g.post.id, { now });
     expect(panel?.accounts.map((a) => a.blocked)).toEqual([expect.stringMatching(/Connect it again/), expect.stringMatching(/Connect it again/)]);
   });

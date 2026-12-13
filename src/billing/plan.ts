@@ -6,6 +6,7 @@ import { artists, sites } from "../db/schema";
 import { log } from "../observability/log";
 import { syncBillingAfterChange } from "./billing";
 import type { BillingGateway } from "./gateway";
+import { audioPlayerFeature } from "./audio-player-feature";
 import { isPlan, type Plan } from "./pricing";
 import { planHasPlus } from "./plus-check";
 import { countdownFeature } from "../sites/countdown-feature";
@@ -40,7 +41,7 @@ export type PlusFeature = {
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** Every Plus feature. Each Plus feature's ticket adds itself here. */
-export const PLUS_FEATURES: PlusFeature[] = [SOCIAL_POSTING, SOCIAL_FEED, linkInBioFeature, countdownFeature, homeTakeoverFeature, SITE_ANALYTICS_FEATURE];
+export const PLUS_FEATURES: PlusFeature[] = [SOCIAL_POSTING, SOCIAL_FEED, linkInBioFeature, countdownFeature, homeTakeoverFeature, SITE_ANALYTICS_FEATURE, audioPlayerFeature];
 
 /** Start or stop each Plus feature for a Site that has just moved to `plan`. */
 export async function changePlusFeatures(tx: Tx, siteId: string, plan: Plan, features: readonly PlusFeature[] = PLUS_FEATURES) {
