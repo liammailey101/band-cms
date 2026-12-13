@@ -56,6 +56,7 @@ let importedPath = "";
 let enquiryPageUrl = "";
 let videoPicksPageUrl = "";
 let plusSiteId = "";
+let launchBuilder = "";
 const templateSubdomain = (template: string) => `a11y-${template}-${Date.now().toString(36)}`.slice(0, 63);
 const templateSites = { "photo-hero": templateSubdomain("photo-hero"), "release-spotlight": templateSubdomain("release-spotlight"), "dark-stage": templateSubdomain("dark-stage") };
 
@@ -117,13 +118,15 @@ beforeAll(async () => {
   const billingPage = (await send(adminHost, "/midnight-mango/billing", { cookie: ownerCookie })).body;
   plusSiteId = /Zz A11y photo-hero<\/td>[\s\S]*?name="site" value="([0-9a-f-]{36})"/.exec(billingPage)![1];
   await send(adminHost, "/midnight-mango/billing/plan", { form: { site: plusSiteId, plan: "plus" }, cookie: ownerCookie });
-  const launchBuilder = (await send(adminHost, `/midnight-mango/sites/${plusSiteId}/pages`, { form: { title: "Launch", slug: "launch" }, cookie: ownerCookie })).headers.location as string;
+  launchBuilder = (await send(adminHost, `/midnight-mango/sites/${plusSiteId}/pages`, { form: { title: "Launch", slug: "launch" }, cookie: ownerCookie })).headers.location as string;
   const countdown = /#c-([0-9a-f-]{36})$/.exec((await send(adminHost, `${launchBuilder}/components`, { form: { type: "countdown" }, cookie: ownerCookie })).headers.location as string)![1];
   await send(adminHost, `${launchBuilder}/components/${countdown}`, {
     form: { date: "2099-01-01", time: "12:00", label: "Out in", units: "seconds", after: "message", afterMessage: "Out now" },
     cookie: ownerCookie,
   });
   await send(adminHost, `${launchBuilder}/publish`, { method: "POST", cookie: ownerCookie });
+  // Booked as a Home takeover far ahead, so the Plus Site's home Page is unchanged today.
+  await send(adminHost, `${launchBuilder}/takeover`, { form: { takeoverStartsAt: "2099-01-01T09:00", takeoverEndsAt: "2099-01-02T09:00" }, cookie: ownerCookie });
   // A Saved theme, so the Theme screen lists one.
   await send(adminHost, `/midnight-mango${sitePath}/theme/saved`, { form: { name: "A11y saved theme", replace: "on" }, cookie: ownerCookie });
   const created = await send(adminHost, `/midnight-mango${sitePath}/pages`, {
@@ -515,6 +518,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
       () => `/midnight-mango/artists/${undertonesId}/gigs?bulk=publish&done=1&refusedCount=1&refused=${encodeURIComponent('[["A11y Hall","nothing-to-publish"]]')}&bulkError=bulk-too-many`,
     ],
     ["Media library, filtered by alt text, use and year", () => `/midnight-mango/artists/${undertonesId}/media?alt=missing&used=no&year=2026`],
+    ["Page settings with a Home takeover booked", () => `${launchBuilder}?tab=page&takeover=booked`],
+    ["Page settings with a refused Home takeover", () => `${launchBuilder}?error=takeover-end-before-start&field=takeoverEndsAt`],
     ["Media library with an item's side panel open", () => `/midnight-mango/artists/${undertonesId}/media?item=${mediaItemPath.split("/").pop()}&saved=1`],
     ["Media side panel with a refused save", () => `/midnight-mango/artists/${undertonesId}/media?item=${mediaItemPath.split("/").pop()}&error=name-missing&field=title`],
     ["Media item after replacing its file", () => `/midnight-mango${mediaItemPath}?replaced=1`],

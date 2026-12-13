@@ -10,6 +10,9 @@ import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { PageStatusBadge } from "@/admin/components/page-status-badge";
+import { Badge } from "@/admin/ui/badge";
+import { formatSiteDateTime } from "@/content/dates";
+import { bookedTakeovers } from "@/sites/home-takeover";
 import { SectionCard } from "@/admin/components/section-card";
 import { siteAddress } from "@/admin/paths";
 import { pageRequestFor } from "@/admin/list-page-sizes";
@@ -50,7 +53,14 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
     listSitePages(db, staff, siteId, { only: "frame-and-layouts" }),
   ]);
   const frame = all.find((page) => page.isFrame);
-  const attention = await pagesNeedingAttention(db, staff, siteId, [...pages.items, ...all].map((page) => page.id));
+  const [attention, takeovers] = await Promise.all([
+    pagesNeedingAttention(db, staff, siteId, [...pages.items, ...all].map((page) => page.id)),
+    bookedTakeovers(db, siteId, new Date()),
+  ]);
+  const takeoverBadge = (id: string) => {
+    const booked = takeovers.find((t) => t.pageId === id);
+    return booked ? <Badge variant="muted">{`Home takeover from ${formatSiteDateTime(booked.startsAt)}`}</Badge> : null;
+  };
   const attentionBadge = (id: string) => (attention.has(id) ? <NeedsAttentionBadge /> : null);
   const layouts = contentType.enumValues.map((type) => ({
     type,
@@ -94,6 +104,7 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
                   <span className="flex flex-wrap gap-2">
                     <PageStatusBadge status={page.status} />
                     {attentionBadge(page.id)}
+                    {takeoverBadge(page.id)}
                   </span>
                 </TableCell>
               </TableRow>

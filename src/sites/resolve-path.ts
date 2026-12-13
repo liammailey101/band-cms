@@ -18,6 +18,7 @@ import { loadPreviewByToken, type PreviewRefusal } from "../page-builder/page-bu
 import { loadComponents, loadDetailLayouts, loadPublishedFrame, loadPublishedPage, type PublishedPage } from "./load-page";
 import { legalDocumentAt, LEGAL_TITLES, type LegalDocument } from "./legal-documents";
 import { withSiteFrame } from "./site-frame";
+import { bookedTakeovers, describeTakeover, takeoverPathAt } from "./home-takeover";
 import { pageHooks, type PageHooks } from "./page-hooks";
 import { matchRedirects } from "./redirects";
 import { loadRedirectRules } from "./site-redirects";
@@ -104,6 +105,8 @@ export type ResolvedPath = {
   taggedDetailPatterns: TaggedDetailPattern[];
   /** What customer CSS can tell this Page by (src/sites/page-hooks.ts). */
   hooks: PageHooks;
+  /** In a preview of the home Page or of a Page booked as a Home takeover: which takeovers are booked, for Staff. */
+  previewNote?: string | null;
   /** For the log: which Page, or which Draft by preview link. */
   served:
     | { kind: "page" }
@@ -158,8 +161,15 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
     const page = preview.isFrame
       ? withSiteFrame(preview.page, { ...((await loadPublishedPage(db, site.id, "/")) ?? { title: preview.page.title, components: [] }), hideFrame: false })
       : withSiteFrame(frame, preview.page);
+    const booked = preview.isFrame || preview.detailOf ? [] : await bookedTakeovers(db, site.id, now);
+    const shownHere = preview.path === "/" ? booked : booked.filter((t) => t.pageId === preview.pageId);
+    const previewNote =
+      shownHere.length === 0
+        ? null
+        : `Home takeover booked (UK time): ${shownHere.map(describeTakeover).join("; ")}.${preview.path === "/" ? " Visitors see that Page here instead during that time." : " Visitors see this Page at the home address during that time."}`;
     return {
       page: preview.isFrame ? { ...page, title: preview.page.title } : page,
+      previewNote,
       isPreview: true,
       basePath: `/${PREVIEW_PREFIX}/${token}`,
       pageNumber: paged?.pageNumber ?? 1,
@@ -172,6 +182,12 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
   }
 
   const path = "/" + segments.join("/");
+  // A Home takeover shows its Page at the home address while it is booked (CONTEXT.md: Home takeover).
+  const takeover = path === "/" ? await takeoverPathAt(db, site.id, now) : null;
+  const takenOver = takeover ? await loadPublishedPage(db, site.id, takeover) : null;
+  if (takeover && takenOver) {
+    return { page: withSiteFrame(frame, takenOver), isPreview: false, basePath: takeover, pageNumber: 1, detail: null, ...routes, hooks: pageHooks(takeover, null), served: { kind: "page" } };
+  }
   const exact = await loadPublishedPage(db, site.id, path);
   if (exact) return { page: withSiteFrame(frame, exact), isPreview: false, basePath: path, pageNumber: 1, detail: null, ...routes, hooks: pageHooks(path, null), served: { kind: "page" } };
 

@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { artistCacheVersions } from "../db/schema";
+import { takeoverEdgesQuery } from "./home-takeover";
 
 /**
  * Site pages kept between changes (#152). Every table a Site page reads has a database trigger that
@@ -18,7 +19,7 @@ export async function artistCacheVersion(db: Pick<Db, "select">, artistId: strin
   return row?.version ?? 0;
 }
 
-/** When the next scheduled item goes live (a News post, Release...), which changes pages without a write; null if none is due. */
+/** When the next scheduled item goes live (a News post, Release...) or a Home takeover starts or ends, which changes pages without a write; null if none is due. */
 export async function nextScheduledChange(db: Pick<Db, "execute">, artistId: string, now: Date) {
   // The Content types that can be scheduled to go live (Pages and the rest go live when published).
   const tables = ["news_posts", "gigs", "releases", "photo_galleries", "video_galleries", "songs"];
@@ -26,7 +27,8 @@ export async function nextScheduledChange(db: Pick<Db, "execute">, artistId: str
     tables.map((table) => sql`select min(published_at) as at from ${sql.identifier(table)} where artist_id = ${artistId} and published_at > ${now.toISOString()}`),
     sql` union all `,
   );
-  const result = await db.execute<{ next: string | Date | null }>(sql`select min(at) as next from (${union}) scheduled`);
+  // A Home takeover starting or ending changes what the home address shows.
+  const result = await db.execute<{ next: string | Date | null }>(sql`select min(at) as next from (${union} union all ${takeoverEdgesQuery(artistId, now)}) scheduled`);
   const next = result.rows[0]?.next;
   return next ? new Date(next) : null;
 }

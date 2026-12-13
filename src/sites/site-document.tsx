@@ -26,7 +26,12 @@ const stylesheets = new PageCache<ReturnType<typeof hashedStylesheet>>(200);
  */
 export async function SiteDocument({ requested, here }: { requested: RequestedPage; here: string }) {
   // Previews are for Staff; visitors see the banner until they choose.
-  const banner = !requested.isPreview && requested.consent === null ? <ConsentBanner returnPath={here} /> : null;
+  const banner =
+    !requested.isPreview && requested.consent === null ? (
+      <ConsentBanner returnPath={here} />
+    ) : requested.isPreview && requested.previewNote ? (
+      <p className="bc-preview-note">{requested.previewNote}</p>
+    ) : null;
   const { cacheVersion, siteId, artistId } = requested;
   const now = new Date();
   const theme =

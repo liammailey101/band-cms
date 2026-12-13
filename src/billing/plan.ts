@@ -8,6 +8,7 @@ import type { BillingGateway } from "./gateway";
 import { isPlan, type Plan } from "./pricing";
 import { planHasPlus } from "./plus-check";
 import { countdownFeature } from "../sites/countdown-feature";
+import { homeTakeoverFeature } from "../sites/home-takeover";
 import { linkInBioFeature } from "../sites/link-in-bio";
 
 /**
@@ -37,7 +38,7 @@ export type PlusFeature = {
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** Every Plus feature. Each Plus feature's ticket adds itself here. */
-export const PLUS_FEATURES: PlusFeature[] = [linkInBioFeature, countdownFeature];
+export const PLUS_FEATURES: PlusFeature[] = [linkInBioFeature, countdownFeature, homeTakeoverFeature];
 
 /** Start or stop each Plus feature for a Site that has just moved to `plan`. */
 export async function changePlusFeatures(tx: Tx, siteId: string, plan: Plan, features: readonly PlusFeature[] = PLUS_FEATURES) {

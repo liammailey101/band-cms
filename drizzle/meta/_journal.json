@@ -365,6 +365,13 @@
       "when": 1797190173821,
       "tag": "0051_pages_hide_frame",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1797190815293,
+      "tag": "0052_page_home_takeovers",
+      "breakpoints": true
     }
   ]
 }

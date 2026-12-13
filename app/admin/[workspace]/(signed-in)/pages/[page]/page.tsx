@@ -26,6 +26,9 @@ import { mediaPickerOptions } from "@/admin/media-options";
 import { mediaIdsOf } from "@/components/registry";
 import { editablePage, pagesNeedingAttention, placedComponents } from "@/page-builder/page-builder";
 import { NeedsAttentionNotice } from "@/admin/components/needs-attention";
+import { HomeTakeoverSettings } from "@/admin/components/home-takeover-settings";
+import { siteHasPlus } from "@/billing/plan";
+import { bookedTakeovers } from "@/sites/home-takeover";
 import { contentsBySlot, pageTree } from "@/components/page-tree";
 import type { ComponentDefinition } from "@/components/definition";
 
@@ -106,6 +109,7 @@ type Props = {
     removed?: string;
     saved?: string;
     tab?: string;
+    takeover?: string;
   }>;
 };
 
@@ -130,10 +134,12 @@ export default async function PageBuilder({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const page = await editablePage(getDb(), staff, pageId).catch(notFoundOnRefusal);
   const { draft } = page;
-  const [media, content, attention] = await Promise.all([
+  const [media, content, attention, plus, takeovers] = await Promise.all([
     mediaPickerOptions(getDb(), staff, slug, page.site.artistId, mediaIdsOf(draft)),
     contentPickerOptions(getDb(), staff, page.site.artistId),
     pagesNeedingAttention(getDb(), staff, page.site.id, [page.id]),
+    siteHasPlus(getDb(), page.site.id),
+    bookedTakeovers(getDb(), page.site.id, new Date()),
   ]);
   const problems = problemsFromQuery(query);
   const errorOnComponent = query.component && draft.components.some((c) => c.id === query.component) ? query.component : null;
@@ -509,6 +515,19 @@ export default async function PageBuilder({ params, searchParams }: Props) {
                   Save settings
                 </Button>
               </form>
+                  )}
+                  {page.isFrame || page.detailOf ? null : (
+                    <HomeTakeoverSettings
+                      action={`${base}/takeover`}
+                      pageId={page.id}
+                      isHome={page.isHome}
+                      isPublished={page.isPublished}
+                      plus={plus}
+                      takeovers={takeovers}
+                      errorOn={errorOn}
+                      pagePath={(id) => adminPath(slug, `/pages/${id}?tab=page#takeover-title`)}
+                      done={query.takeover === "booked" || query.takeover === "cancelled" ? query.takeover : undefined}
+                    />
                   )}
                 </>
               )}
