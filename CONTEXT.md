@@ -149,6 +149,16 @@ _Avoid_: Tier, subscription, package
 A Theme a Workspace has kept for reuse. Starting a Site from it copies it, so later changes to the Saved theme never alter existing Sites.
 _Avoid_: Shared theme, master theme
 
+### Social media
+
+**Social account**:
+An Artist's Instagram account, Facebook Page or TikTok account, connected by Staff through the network's own sign-in so nobody at Band CMS handles the band's passwords. Band CMS never connects to X; an X profile can still be one of the Artist's social links.
+_Avoid_: Channel, profile, integration
+
+**Social post**:
+A post about one live Content item, sent from Band CMS to some of the Artist's Social accounts, now or at a set time, with its text editable per network. Made when the item is published (the networks pre-ticked from the Artist's defaults) or later with Post again, as often as Staff like. Waits for Approval when the item does.
+_Avoid_: Share, tweet, cross-post
+
 ### Content
 
 **Content**:
