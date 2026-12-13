@@ -5,12 +5,15 @@ import { isUuid } from "../admin/uuid";
 import type { Db } from "../db/client";
 import { socialAccounts, socialFeedPosts } from "../db/schema";
 import { artistHasPlusSite } from "../billing/plus-check";
+import { FEED_KEEP } from "./feed-posts";
 import { mediaKeys, mediaStorage, type MediaStorage } from "../media/storage";
 import { describeError, log } from "../observability/log";
 import { decryptSecret } from "../security/secrets";
 import { markTokenRefused } from "./accounts";
 import { graph, GRAPH_VERSION } from "./meta";
 import { SocialNetworkError } from "./network-error";
+
+export { FEED_KEEP, feedPostsOf, type FeedPost } from "./feed-posts";
 
 /**
  * The Social feed (CONTEXT.md: Social feed): an Artist's recent Instagram
@@ -20,7 +23,6 @@ import { SocialNetworkError } from "./network-error";
  * Site on Plus (the Component shows only there).
  */
 
-export const FEED_KEEP = 12;
 /** How wide the copied images are: enough for a three-column grid on a wide screen. */
 const FEED_WIDTH = 640;
 /** One slow answer from Instagram mustn't hold up the job for every other Artist. */
@@ -169,18 +171,6 @@ export async function refreshAllSocialFeeds(db: Db, gateway: InstagramFeedGatewa
   }
   log.info("social.feed_refresh_all", { artists: artists.length, failed });
   return { artists: artists.length, failed };
-}
-
-export type FeedPost = { id: string; caption: string; mediaType: string; permalink: string; postedAt: Date; width: number; height: number };
-
-/** The Artist's copied posts, newest first, for the Social feed Component. */
-export async function feedPostsOf(db: Pick<Db, "select">, artistId: string, limit: number): Promise<FeedPost[]> {
-  return db
-    .select({ id: socialFeedPosts.id, caption: socialFeedPosts.caption, mediaType: socialFeedPosts.mediaType, permalink: socialFeedPosts.permalink, postedAt: socialFeedPosts.postedAt, width: socialFeedPosts.width, height: socialFeedPosts.height })
-    .from(socialFeedPosts)
-    .where(eq(socialFeedPosts.artistId, artistId))
-    .orderBy(desc(socialFeedPosts.postedAt))
-    .limit(limit);
 }
 
 /** A copied post's image, if the post is this Artist's. */
