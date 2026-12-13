@@ -138,8 +138,12 @@ The look of one Site: its design tokens and custom CSS.
 _Avoid_: Skin, style, template
 
 **Billed Site**:
-A Site the Workspace pays for this month: every Site, unless we have marked it free for a period (such as the pilot's free first year). The bill is the billed Sites at the plan's price, with volume discounts.
+A Site the Workspace pays for this month: every Site, unless we have marked it free for a period (such as the pilot's free first year). The bill is each billed Site at its Plan's price, with volume discounts.
 _Avoid_: Seat, licence
+
+**Plan**:
+What one Site is billed at: Standard, or Plus, which adds the shop, social posting, the audio player, analytics and the other Plus features to that Site only. Chosen per Site, so one Workspace can pay for a mix; volume discounts count every billed Site whatever its Plan.
+_Avoid_: Tier, subscription, package
 
 **Saved theme**:
 A Theme a Workspace has kept for reuse. Starting a Site from it copies it, so later changes to the Saved theme never alter existing Sites.
