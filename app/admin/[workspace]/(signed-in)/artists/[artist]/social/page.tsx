@@ -240,7 +240,7 @@ export default async function SocialAccountsScreen({ params, searchParams }: Pro
                             ) : (
                               <span>{target.status === "waiting" ? "Scheduled" : `Cancelled${target.failure ? `: ${target.failure}` : ""}`}</span>
                             )}
-                            {target.status === "sent" && target.network !== "instagram" ? (
+                            {target.status === "sent" && target.network === "facebook" ? (
                               <span className="text-muted-foreground">{`${target.visits.toLocaleString("en-GB")} ${target.visits === 1 ? "visit" : "visits"} to the Site from this post`}</span>
                             ) : null}
                           </li>

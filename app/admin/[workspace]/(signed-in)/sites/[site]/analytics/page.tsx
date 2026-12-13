@@ -167,7 +167,7 @@ export default async function SiteAnalyticsScreen({ params, searchParams }: Prop
               head="Network"
               valueHead="Visits"
               rows={report.socialVisits.map((v) => ({ name: NETWORK_NAMES[v.network], views: v.visits }))}
-              empty="No visits from Social post links in these days. Instagram captions carry no link, so visits from Instagram show under Where visitors came from."
+              empty="No visits from Social post links in these days. Only Facebook posts carry a link: Instagram and TikTok visits show under Where visitors came from."
             />
           </SectionCard>
         </div>
