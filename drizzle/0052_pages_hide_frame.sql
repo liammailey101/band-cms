@@ -1,1 +1,0 @@
-ALTER TABLE "pages" ADD COLUMN "hide_frame" boolean DEFAULT false NOT NULL;
