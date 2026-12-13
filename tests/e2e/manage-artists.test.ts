@@ -49,7 +49,7 @@ describe("Workspace owner adds Artists and Sites", () => {
     const created = await post("/midnight-mango/artists", { name: `E2E Template ${run}` });
     const artistPath = created.headers.location as string;
     const screen = (await send(adminHost, artistPath, { cookie })).body;
-    for (const [template, name] of [["photo-hero", "Photo hero"], ["release-spotlight", "Release spotlight"], ["dark-stage", "Dark stage"], ["live-film", "Live film"]]) {
+    for (const [template, name] of [["photo-hero", "Photo hero"], ["release-spotlight", "Release spotlight"], ["dark-stage", "Dark stage"], ["live-film", "Live film"], ["sidebar", "Sidebar"]]) {
       expect(screen).toContain(name);
       const subdomain = `e2e-${run}-${template}`;
       expect((await post(`${artistPath}/sites`, { name, subdomain, template })).headers.location).toBe(artistPath);

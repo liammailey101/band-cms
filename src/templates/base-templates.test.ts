@@ -8,7 +8,7 @@ import { BASE_TEMPLATES, componentsOf, findBaseTemplate } from "./base-templates
 
 describe("Base templates", () => {
   it("lists the templates, and nothing for an unknown or blank choice", () => {
-    expect(BASE_TEMPLATES.map((t) => t.id)).toEqual(expect.arrayContaining(["photo-hero", "release-spotlight", "dark-stage", "heritage", "book-us", "live-film"]));
+    expect(BASE_TEMPLATES.map((t) => t.id)).toEqual(expect.arrayContaining(["photo-hero", "release-spotlight", "dark-stage", "heritage", "book-us", "live-film", "sidebar"]));
     expect(new Set(BASE_TEMPLATES.map((t) => t.id)).size).toBe(BASE_TEMPLATES.length);
     expect(findBaseTemplate("photo-hero")?.name).toBe("Photo hero");
     expect(findBaseTemplate("")).toBeNull();
