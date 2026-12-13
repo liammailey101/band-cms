@@ -9,6 +9,7 @@ import { isPlan, type Plan } from "./pricing";
 import { planHasPlus } from "./plus-check";
 import { countdownFeature } from "../sites/countdown-feature";
 import { linkInBioFeature } from "../sites/link-in-bio";
+import { SOCIAL_POSTING } from "../social/plus-feature";
 
 /**
  * A Site's Plan (CONTEXT.md: Plan), and the one place that says whether a
@@ -37,7 +38,7 @@ export type PlusFeature = {
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** Every Plus feature. Each Plus feature's ticket adds itself here. */
-export const PLUS_FEATURES: PlusFeature[] = [linkInBioFeature, countdownFeature];
+export const PLUS_FEATURES: PlusFeature[] = [SOCIAL_POSTING, linkInBioFeature, countdownFeature];
 
 /** Start or stop each Plus feature for a Site that has just moved to `plan`. */
 export async function changePlusFeatures(tx: Tx, siteId: string, plan: Plan, features: readonly PlusFeature[] = PLUS_FEATURES) {

@@ -34,5 +34,7 @@ function describe(email: Email): { what: string; from: string } {
       return { what: "Fan club invitation from a friend", from: email.artistName };
     case "enquiry":
       return { what: `Enquiry from the ${email.formName} form`, from: email.siteName };
+    case "social-post-failed":
+      return { what: `Social post about "${email.itemTitle}" not sent to ${email.networks.join(", ")}`, from: email.artistName };
   }
 }

@@ -15,6 +15,7 @@
     "test:watch": "vitest",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "jobs:bandsintown": "tsx --env-file-if-exists=.env scripts/sync-bandsintown.ts",
+    "jobs:social": "tsx --env-file-if-exists=.env scripts/send-social-posts.ts",
     "billing:setup": "tsx --env-file-if-exists=.env scripts/billing-setup.ts",
     "billing:free-site": "tsx --env-file-if-exists=.env scripts/billing-free-site.ts",
     "build:undertones": "tsx --env-file-if-exists=.env scripts/build-undertones.ts",

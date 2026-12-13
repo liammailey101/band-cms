@@ -210,8 +210,10 @@ export async function handleBillingEvent(db: Db, event: BillingEvent) {
  * Mark a Site free until a time (such as the pilot's free first year), or
  * billed as usual again with null, and optionally set its Plan (the pilot's
  * Sites are on Plus for free). For us to run (npm run billing:free-site), never Workspaces.
+ * Only onto Plus: moving a Site back to Standard goes through setSitePlan
+ * (src/billing/plan.ts), which stops its Plus features first.
  */
-export async function setSiteFreeUntil(db: Db, subdomain: string, until: Date | null, plan?: Plan) {
+export async function setSiteFreeUntil(db: Db, subdomain: string, until: Date | null, plan?: Extract<Plan, "plus">) {
   const updated = await db
     .update(sites)
     .set({ freeUntil: until, ...(plan ? { plan } : {}) })

@@ -393,6 +393,13 @@
       "when": 1797193169383,
       "tag": "0055_social_post_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797194115699,
+      "tag": "0056_pages_hide_frame",
+      "breakpoints": true
     }
   ]
 }
