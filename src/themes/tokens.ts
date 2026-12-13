@@ -36,6 +36,8 @@ const tokensSchema = z
     buttonStyle: z.enum(["solid", "outline"]),
     /** Headings as typed, or in capitals. */
     headingCase: z.enum(["as-typed", "uppercase"]).default("as-typed"),
+    /** Headings bold, or in the heading font's regular weight (for fonts that are already heavy, such as Anton). */
+    headingWeight: z.enum(["bold", "regular"]).default("bold"),
     /** The widest the Site's content column grows, in px. */
     contentWidth: z.coerce.number().int().min(640).max(1600).default(1200),
   })
@@ -60,6 +62,7 @@ export const DEFAULT_TOKENS: ThemeTokens = {
   radius: 6,
   buttonStyle: "solid",
   headingCase: "as-typed",
+  headingWeight: "bold",
   contentWidth: 1200,
 };
 
@@ -169,6 +172,7 @@ export function themeCss(t: ThemeTokens) {
     ...SPACE_STEPS.map((m, i): [string, string] => [`--bc-space-${i + 1}`, `${t.spacing * m}px`]),
     ["--bc-radius", `${t.radius}px`],
     ["--bc-heading-case", t.headingCase === "uppercase" ? "uppercase" : "none"],
+    ["--bc-heading-weight", t.headingWeight === "regular" ? "400" : "700"],
     ["--bc-content-width", `${t.contentWidth}px`],
     ["--bc-button-background", outline ? "transparent" : "var(--bc-color-primary)"],
     ["--bc-button-text", outline ? "var(--bc-color-primary)" : "var(--bc-color-on-primary)"],
