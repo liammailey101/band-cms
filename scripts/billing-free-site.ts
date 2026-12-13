@@ -1,5 +1,8 @@
 import { setSiteFreeUntil } from "../src/billing/billing";
+import { eq } from "drizzle-orm";
+import { changePlusFeatures } from "../src/billing/plan";
 import { isPlan } from "../src/billing/pricing";
+import { sites } from "../src/db/schema";
 import { createDb } from "../src/db/client";
 
 /**
@@ -18,6 +21,11 @@ const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set");
 const db = createDb(url);
 await setSiteFreeUntil(db, subdomain, date, plan);
+if (plan) {
+  // Start (or stop) the Plus features, as the owner's Billing screen does, such as the Link-in-bio page.
+  const [site] = await db.select({ id: sites.id }).from(sites).where(eq(sites.subdomain, subdomain));
+  await db.transaction((tx) => changePlusFeatures(tx, site.id, plan));
+}
 await db.$client.end();
 console.log(date ? "%s is free until %s" : "%s is billed as usual", subdomain, until);
 if (plan) console.log("%s is on %s", subdomain, plan);

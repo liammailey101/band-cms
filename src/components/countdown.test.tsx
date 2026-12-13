@@ -8,7 +8,7 @@ const now = (value: string) => ({ now: parseSiteDateTime(value)!.getTime() });
 
 describe("the Countdown Component", () => {
   it("renders the time left on the server, for screen readers to the minute and never as a live region", () => {
-    const html = renderToStaticMarkup(<Countdown {...settings} data={now("2027-03-26T10:59")} media={() => null} slots={[]} />);
+    const html = renderToStaticMarkup(<Countdown {...settings} data={now("2027-03-26T10:59")} />);
     // The clocks go forward in between: 2 days, 1 hour and 1 minute pass.
     expect(html).toContain('<p class="c-countdown__label">Out in</p>');
     expect(html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toContain("2 days 00 hours 01 minute 00 seconds 2 days and 1 minute left");
@@ -19,10 +19,10 @@ describe("the Countdown Component", () => {
   });
 
   it("shows its message, or nothing, once the time has come", () => {
-    expect(renderToStaticMarkup(<Countdown {...settings} data={now("2027-03-28T12:00")} media={() => null} slots={[]} />)).toContain(
+    expect(renderToStaticMarkup(<Countdown {...settings} data={now("2027-03-28T12:00")} />)).toContain(
       '<p class="c-countdown__message">Out now</p>',
     );
-    expect(renderToStaticMarkup(<Countdown {...settings} after="hide" data={now("2027-03-28T12:01")} media={() => null} slots={[]} />)).toBe("");
+    expect(renderToStaticMarkup(<Countdown {...settings} after="hide" data={now("2027-03-28T12:01")} />)).toBe("");
   });
 
   it("refuses a time the UK clocks skip", () => {

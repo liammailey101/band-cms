@@ -12,6 +12,9 @@ import { createNewsPost, publishNewsPost } from "../content/news";
 import { createRelease, publishRelease, type ReleaseDraftInput } from "../content/releases";
 import { createDetailLayout, createPage, openSiteFrame, publishPage, updatePageSettings } from "../page-builder/page-builder";
 import { ensureLinkInBioPage } from "./link-in-bio";
+import { eq } from "drizzle-orm";
+import { setSitePlan, whatStopsOnStandard } from "../billing/plan";
+import { artists, pages } from "../db/schema";
 import { resolveSitePath } from "./resolve-path";
 
 const db = useTestDb({ beforeEach, afterAll });
@@ -98,7 +101,7 @@ describe("the Link-in-bio page", () => {
     await givenPublishable(db, "news", artist.id, post.id);
     await publishNewsPost(db, owner, artist.id, post.id, { now: new Date("2026-12-01T12:00:00Z") });
 
-    const pageId = await db.transaction((tx) => ensureLinkInBioPage(tx, site));
+    const pageId = await db.transaction((tx) => ensureLinkInBioPage(tx, site.id));
     expect(pageId).not.toBeNull();
     const html = await visit(site, "/links");
     expect(html).not.toContain("c-header");
@@ -113,13 +116,25 @@ describe("the Link-in-bio page", () => {
     expect(html).toContain('href="https://www.instagram.com/theundertones"');
 
     // Never made twice, nor over a Page a Designer has put at /links.
-    expect(await db.transaction((tx) => ensureLinkInBioPage(tx, site))).toBeNull();
+    expect(await db.transaction((tx) => ensureLinkInBioPage(tx, site.id))).toBeNull();
   });
 
   it("is not made where a Page already uses /links, even only in its Draft", async () => {
     const { owner, site } = await givenSite();
     const page = await createPage(db, owner, site.id, { title: "Elsewhere", slug: "elsewhere" });
     await updatePageSettings(db, owner, page.id, { title: "Elsewhere", slug: "links", seoTitle: "", seoDescription: "" });
-    expect(await db.transaction((tx) => ensureLinkInBioPage(tx, site))).toBeNull();
+    expect(await db.transaction((tx) => ensureLinkInBioPage(tx, site.id))).toBeNull();
+  });
+
+  it("is made when a Site is put on Plus, and stays an ordinary Page back on Standard", async () => {
+    const { artist, site } = await givenSite();
+    const workspaceId = (await db.select({ workspaceId: artists.workspaceId }).from(artists).where(eq(artists.id, artist.id)))[0].workspaceId;
+    await setSitePlan(db, workspaceId, site.id, "plus", null);
+    expect(await whatStopsOnStandard(db, site.id)).toEqual([]);
+    await setSitePlan(db, workspaceId, site.id, "standard", null);
+    await setSitePlan(db, workspaceId, site.id, "plus", null);
+    const made = await db.select({ path: pages.path, hideFrame: pages.hideFrame, live: pages.publishedAt }).from(pages).where(eq(pages.siteId, site.id));
+    expect(made.filter((page) => page.path === "/links")).toEqual([{ path: "/links", hideFrame: true, live: expect.any(Date) }]);
+    expect(await visit(site, "/links")).toContain("c-link-list");
   });
 });

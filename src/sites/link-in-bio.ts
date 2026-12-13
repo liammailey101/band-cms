@@ -1,6 +1,7 @@
 import { and, eq, or, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { pages, type PageDraft } from "../db/schema";
+import { pages, sites, type PageDraft } from "../db/schema";
+import type { PlusFeature } from "../billing/plan";
 import { log } from "../observability/log";
 import { insertLiveComponents } from "../page-builder/page-builder";
 import { componentsOf } from "../templates/base-templates";
@@ -16,9 +17,10 @@ export const LINK_IN_BIO_PATH = "/links";
  * themselves is never overwritten or added twice). Run when a Site is put on Plus. Returns the new
  * Page's id, or null when it already had one there.
  */
-export async function ensureLinkInBioPage(tx: Tx, site: { id: string; artistId: string }): Promise<string | null> {
+export async function ensureLinkInBioPage(tx: Tx, siteId: string): Promise<string | null> {
   // The same lock that keeps two Pages from taking one address (src/page-builder/page-builder.ts).
-  await tx.execute(sql`select id from sites where id = ${site.id} for update`);
+  const [site] = await tx.select({ id: sites.id, artistId: sites.artistId }).from(sites).where(eq(sites.id, siteId)).for("update");
+  if (!site) return null;
   const [taken] = await tx
     .select({ id: pages.id })
     .from(pages)
@@ -41,3 +43,15 @@ export async function ensureLinkInBioPage(tx: Tx, site: { id: string; artistId: 
   log.info("page.link_in_bio.created", { artistId: site.artistId, siteId: site.id, pageId: created.id });
   return created.id;
 }
+
+/**
+ * The Link-in-bio page as a Plus feature: made when a Site is put on Plus. Moving back to Standard
+ * stops nothing, since the Page stays as an ordinary Page.
+ */
+export const linkInBioFeature: PlusFeature = {
+  name: "Link-in-bio page",
+  whatStops: async () => [],
+  async start(tx, siteId) {
+    await ensureLinkInBioPage(tx, siteId);
+  },
+};

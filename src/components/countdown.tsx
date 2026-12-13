@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { siteHasPlus } from "../billing/plus-check";
 import { parseSiteDateTime } from "../content/dates";
 import { CountdownClock } from "./countdown-clock";
 import { COUNTDOWN_UNITS, unitsDownTo } from "./countdown-time";
@@ -64,7 +65,7 @@ export const countdownComponent = defineComponent<CountdownProps, CountdownData>
   // The time left is worked out on every view, not kept with the cached Page.
   perVisitor: true,
   async load(_, context) {
-    return { now: context.now.getTime() };
+    return (await siteHasPlus(context.db, context.siteId)) ? { now: context.now.getTime() } : null;
   },
   classNames: [
     { selector: ".c-countdown", description: "Countdown: the whole countdown" },
