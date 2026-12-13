@@ -122,7 +122,12 @@ export function HeroVhs({ src, rows, motion }: { src: string; rows: number; moti
       if (disposed) return;
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
+      try {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
+      } catch {
+        // Media served from another origin without CORS can't be drawn: show the plain picture.
+        return giveUp();
+      }
       for (const [key, value] of [
         [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
         [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
@@ -164,6 +169,8 @@ export function HeroVhs({ src, rows, motion }: { src: string; rows: number; moti
       banner?.setAttribute("data-vhs", "on");
       resume();
     };
+    // Same origin today (/_media); asked for with CORS so media on a CDN later can still be drawn.
+    image.crossOrigin = "anonymous";
     image.src = src;
     return () => {
       disposed = true;
