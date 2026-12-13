@@ -1,3 +1,5 @@
+import { siteDateTimeValue } from "../../content/dates";
+import type { SocialNetwork } from "../../db/schema";
 import type { SocialPanel } from "../../social/posts";
 import { NETWORK_NAMES } from "../../social/posts";
 import { SOCIAL_NETWORKS_FIELD, SOCIAL_SEND_AT_FIELD, SOCIAL_SITE_FIELD, socialTextField } from "../social-fields";
@@ -19,7 +21,9 @@ export function firstNetworkId(panel: SocialPanel, idPrefix: string) {
  * pressed, the text for each, and which of the Artist's Sites to link to.
  * Save draft ignores it.
  */
-export function SocialPostFields({ panel, idPrefix, intro, sendAtError }: { panel: SocialPanel; idPrefix: string; intro?: string; sendAtError?: string | null }) {
+type Values = { texts?: Partial<Record<SocialNetwork, string>>; siteId?: string | null; sendAt?: Date | null };
+
+export function SocialPostFields({ panel, idPrefix, intro, sendAtError, values = {} }: { panel: SocialPanel; idPrefix: string; intro?: string; sendAtError?: string | null; values?: Values }) {
   // Ids are `<idPrefix>-<field name>`, so the error summary links to them (src/admin/components/form-checks.tsx).
   const id = (name: string) => `${idPrefix}-${name}`;
   return (
@@ -53,7 +57,14 @@ export function SocialPostFields({ panel, idPrefix, intro, sendAtError }: { pane
               <p id={id(`${socialTextField(account.network)}-hint`)} className="text-sm text-muted-foreground">
                 {`Up to ${account.limit.toLocaleString("en-GB")} characters.`}
               </p>
-              <Textarea id={id(socialTextField(account.network))} name={socialTextField(account.network)} rows={3} maxLength={account.limit} aria-describedby={id(`${socialTextField(account.network)}-hint`)} />
+              <Textarea
+                id={id(socialTextField(account.network))}
+                name={socialTextField(account.network)}
+                rows={3}
+                maxLength={account.limit}
+                defaultValue={values.texts?.[account.network] ?? ""}
+                aria-describedby={id(`${socialTextField(account.network)}-hint`)}
+              />
             </div>
           )}
         </div>
@@ -61,7 +72,7 @@ export function SocialPostFields({ panel, idPrefix, intro, sendAtError }: { pane
       {panel.sites.length > 1 ? (
         <div className={FIELD_GROUP}>
           <Label htmlFor={id(SOCIAL_SITE_FIELD)}>Link to the item on</Label>
-          <NativeSelect id={id(SOCIAL_SITE_FIELD)} name={SOCIAL_SITE_FIELD} defaultValue={panel.mainSiteId ?? ""}>
+          <NativeSelect id={id(SOCIAL_SITE_FIELD)} name={SOCIAL_SITE_FIELD} defaultValue={values.siteId ?? panel.mainSiteId ?? ""}>
             {panel.sites.map((site) => (
               <NativeSelectOption key={site.id} value={site.id}>
                 {site.id === panel.mainSiteId ? `${site.name} (Main Site)` : site.name}
@@ -84,6 +95,7 @@ export function SocialPostFields({ panel, idPrefix, intro, sendAtError }: { pane
           id={id(SOCIAL_SEND_AT_FIELD)}
           name={SOCIAL_SEND_AT_FIELD}
           type="datetime-local"
+          defaultValue={values.sendAt ? siteDateTimeValue(values.sendAt) : ""}
           aria-describedby={sendAtError ? `${id(`${SOCIAL_SEND_AT_FIELD}-error`)} ${id(`${SOCIAL_SEND_AT_FIELD}-hint`)}` : id(`${SOCIAL_SEND_AT_FIELD}-hint`)}
           aria-invalid={sendAtError ? true : undefined}
         />

@@ -83,6 +83,11 @@ export async function socialPanelFor(db: Db, actor: Actor, artistId: string, con
     if (error instanceof WorkspaceError) return null;
     throw error;
   }
+  return socialPanelOf(db, artistId, contentType, itemId, options);
+}
+
+/** The panel, for a Staff member already checked: null when the Artist has no Plus Main Site or no Social account. */
+export async function socialPanelOf(db: Db, artistId: string, contentType: PostableType, itemId: string, options: { hasImage?: boolean; again?: boolean } = {}): Promise<SocialPanel | null> {
   if (!(await socialPostingAvailable(db, artistId))) return null;
   const rows = await db.select().from(socialAccounts).where(eq(socialAccounts.artistId, artistId));
   if (rows.length === 0) return null;
@@ -142,8 +147,10 @@ export type SendResult = { postId: string; sendAt: Date; scheduled: boolean; sen
  * come (UK time on screen), as often as Staff like (Post again). Sent now,
  * it goes before this returns; scheduled, the job route sends it
  * (sendDueSocialPosts). Either way it is in the Artist's social log.
+ * `createdBy` is who set it up, when that isn't the actor (a contributor's
+ * post sent on Approval): failure emails go to them.
  */
-export async function sendSocialPost(db: Db, actor: Actor, artistId: string, input: SendInput, deps: SendDeps, options: Options = {}): Promise<SendResult> {
+export async function sendSocialPost(db: Db, actor: Actor, artistId: string, input: SendInput, deps: SendDeps, options: Options & { createdBy?: string | null } = {}): Promise<SendResult> {
   await requireOnArtist(db, actor, artistId, "manage-social");
   if (!(await socialPostingAvailable(db, artistId))) throw new WorkspaceError("social-needs-plus");
   const now = options.now ?? new Date();
@@ -169,7 +176,7 @@ export async function sendSocialPost(db: Db, actor: Actor, artistId: string, inp
   const postId = await db.transaction(async (tx) => {
     const [post] = await tx
       .insert(socialPosts)
-      .values({ artistId, contentType: item.contentType, itemId: item.id, itemTitle: item.title, siteId: site?.id ?? null, link, sendAt, createdBy: actor.id, createdAt: now })
+      .values({ artistId, contentType: item.contentType, itemId: item.id, itemTitle: item.title, siteId: site?.id ?? null, link, sendAt, createdBy: options.createdBy === undefined ? actor.id : options.createdBy, createdAt: now })
       .returning({ id: socialPosts.id });
     await tx.insert(socialPostTargets).values(
       usable.map((account) => ({ postId: post.id, network: account.network, text: textForNetwork(account.network, input.texts?.[account.network]?.trim() || drafted), imageId: item.imageId, imageUrl })),

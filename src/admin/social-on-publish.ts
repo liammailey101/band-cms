@@ -5,6 +5,7 @@ import { devMailer } from "../email/dev-mailer";
 import { log } from "../observability/log";
 import type { PostableType } from "../social/compose";
 import { sendSocialPost, type SendInput } from "../social/posts";
+import { requestSocialPost } from "../social/requests";
 import type { SocialNetwork } from "../db/schema";
 import { field } from "./request-context";
 import { socialPublisher } from "../social/publisher";
@@ -58,4 +59,20 @@ function sendAtFrom(typed: string) {
   const sendAt = parseSiteDateTime(typed);
   if (!sendAt) throw new WorkspaceError("social-send-at-invalid", SOCIAL_SEND_AT_FIELD);
   return sendAt;
+}
+
+/**
+ * Just after Save and submit for approval: keep the Social post the
+ * contributor set up with the Draft (src/social/requests.ts), or drop an
+ * earlier one when nothing is ticked. A time that can't be read refuses it.
+ */
+export async function requestOnSubmit(input: ItemActionInput, contentType: PostableType) {
+  const networks = input.form.getAll(SOCIAL_NETWORKS_FIELD).map(String);
+  const chosen = networks.length ? socialPostInput(input.form, contentType, input.itemId, input.origin) : null;
+  await requestSocialPost(getDb(), input.signedIn.staff, input.artistId, contentType, input.itemId, {
+    networks,
+    texts: chosen?.texts ?? {},
+    siteId: chosen?.siteId ?? null,
+    sendAt: chosen?.sendAt ?? null,
+  });
 }

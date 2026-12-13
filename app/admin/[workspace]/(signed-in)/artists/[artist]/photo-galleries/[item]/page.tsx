@@ -5,6 +5,8 @@ import { ApprovalNotice, itemNotice } from "@/admin/components/approval-controls
 import { ContentSaveBar } from "@/admin/components/content-save-bar";
 import { SOCIAL_NOTICES, SocialPostFields } from "@/admin/components/social-post-fields";
 import { socialPanelFor } from "@/social/posts";
+import { socialRequestPanelFor } from "@/social/requests";
+import { SOCIAL_SEND_AT_FIELD } from "@/admin/social-fields";
 import { roleAllows } from "@/admin/permissions";
 import { approvalOf } from "@/content/approvals";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
@@ -55,6 +57,7 @@ export default async function PhotoGalleryScreen({ params, searchParams }: Props
   const notice = (query.social && SOCIAL_NOTICES[query.social]) || itemNotice(query);
   const canPublish = roleAllows(artist.access, "publish-content");
   const socialPanel = canPublish ? await socialPanelFor(db, staff, artist.id, "photo-gallery", gallery.id, { hasImage: Boolean(gallery.draft.cover ?? gallery.draft.photos[0]?.media) }) : null;
+  const socialRequest = canPublish ? null : await socialRequestPanelFor(db, staff, artist.id, "photo-gallery", gallery.id, { hasImage: Boolean(gallery.draft.cover ?? gallery.draft.photos[0]?.media) });
   const published = gallery.status !== "draft";
 
   return (
@@ -84,6 +87,15 @@ export default async function PhotoGalleryScreen({ params, searchParams }: Props
           />
 
           {socialPanel ? <SocialPostFields panel={socialPanel} idPrefix="gallery" /> : null}
+          {socialRequest ? (
+            <SocialPostFields
+              panel={socialRequest.panel}
+              idPrefix="gallery"
+              intro="Sent when Staff approve this, or at the time you give if that is later."
+              values={socialRequest.request ?? undefined}
+              sendAtError={problems.find((p) => p.field === SOCIAL_SEND_AT_FIELD)?.message ?? null}
+            />
+          ) : null}
           <ContentSaveBar base={base} access={artist.access} approval={approval} />
         </form>
       </FormChecks>

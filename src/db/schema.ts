@@ -1478,3 +1478,33 @@ export const socialPostTargets = pgTable(
   },
   (t) => [primaryKey({ columns: [t.postId, t.network] })],
 );
+
+/**
+ * A Social post an Artist contributor set up with a Draft that needs
+ * Approval (src/social/requests.ts): it waits with the item's Approval and is
+ * sent (or scheduled) when owners or Editors approve it; sending the Draft
+ * back drops it, and it goes with the Approval otherwise.
+ */
+export const socialPostRequests = pgTable(
+  "social_post_requests",
+  {
+    /** The Approval it waits with: gone with it, when the item is published, deleted or its Draft changes. */
+    approvalId: uuid("approval_id")
+      .primaryKey()
+      .references(() => approvals.id, { onDelete: "cascade" }),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    contentType: text("content_type").$type<ContentType>().notNull(),
+    itemId: uuid("item_id").notNull(),
+    networks: socialNetwork("networks").array().notNull(),
+    /** Text per network as the contributor left it; empty ones are drafted from the item when it goes. */
+    texts: jsonb("texts").$type<Partial<Record<SocialNetwork, string>>>().notNull().default({}),
+    siteId: uuid("site_id").references(() => sites.id, { onDelete: "set null" }),
+    /** When to post it; null for as soon as it is approved. */
+    sendAt: timestamp("send_at", { withTimezone: true }),
+    requestedBy: uuid("requested_by").references(() => staff.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("social_post_requests_artist").on(t.artistId), index("social_post_requests_item").on(t.itemId)],
+);

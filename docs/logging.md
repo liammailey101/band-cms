@@ -174,6 +174,10 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `social.schedule_changed`, `social.cancelled` | `artistId`, `postId` (and `sendAt` when changed) |
 | `social.waits_for_item` | `artistId`, `postId`, `sendAt`: a scheduled post's item now goes live later, so the post waits for it |
 | `social.post_crashed`, `social.delivery_crashed` (error) | `artistId`/`postId`, `network`, with the error: something unexpected went wrong sending; that network (or post) is marked failed and the run carries on |
+| `social.requested` | `artistId`, `contentType`, `itemId`, `networks`: an Artist contributor set up a Social post with a Draft submitted for Approval |
+| `social.request_sent` | `artistId`, `contentType`, `itemId`, `postId`: the item was approved, so its Social post was sent or scheduled |
+| `social.request_refused` | `artistId`, `contentType`, `itemId`, `code`: the item was approved, but its Social post could not go (social posting no longer available, networks gone) |
+| `social.request_failed` (error) | `artistId`, `contentType`, `itemId`, with the error: the item was approved but its Social post crashed |
 | `social.due_sent` | `posts`, `sent`, `failed`: one run of the scheduled posts job |
 | `social.post_on_publish_failed` (error) | `artistId`, `contentType`, `itemId`, `networks`, with the error: posting after Save and publish crashed; the item was still published |
 | `secrets.dev_key` (warn) | `SECRETS_KEY` is not set, so local development's fixed key encrypts stored API keys |
