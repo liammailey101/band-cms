@@ -38,6 +38,21 @@ describe("Billing", () => {
     expect((await send(adminHost, "/midnight-mango/billing/interval", { form: { interval: "year" }, cookie, origin: "https://evil.example" })).status).toBe(403);
   });
 
+  it("puts a Site on Plus, and asks before moving it back to Standard", async () => {
+    const page = await send(adminHost, "/midnight-mango/billing", { cookie });
+    expect(page.body).toContain("£17.00 on Plus");
+    const siteId = /name="site" value="([^"]+)"/.exec(page.body)![1];
+    expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "plus" })).headers.location).toBe("/midnight-mango/billing?plan=1#sites");
+    expect((await send(adminHost, "/midnight-mango/billing", { cookie })).body).toContain("Plus: 1 Site at £17.00 per month");
+    expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "standard" })).headers.location).toBe(`/midnight-mango/billing/sites/${siteId}/standard`);
+    const confirm = await send(adminHost, `/midnight-mango/billing/sites/${siteId}/standard`, { cookie });
+    expect(confirm.status).toBe(200);
+    expect(confirm.body).toContain("nothing is deleted");
+    expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "standard", confirm: "1" })).headers.location).toBe("/midnight-mango/billing?plan=1#sites");
+    expect((await send(adminHost, `/midnight-mango/billing/sites/${siteId}/standard`, { cookie })).status).toBe(404);
+    expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "gold" })).headers.location).toBe("/midnight-mango/billing?error=plan-invalid&field=plan#sites");
+  });
+
   it("keeps the screen from people who aren't signed in", async () => {
     const page = await send(adminHost, "/midnight-mango/billing");
     expect(page.status).not.toBe(200);

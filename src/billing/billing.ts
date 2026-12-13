@@ -4,12 +4,12 @@ import type { Db } from "../db/client";
 import { artists, billingAccounts, sites, workspaces } from "../db/schema";
 import { log } from "../observability/log";
 import { stripeGateway, type BillingEvent, type BillingGateway } from "./gateway";
-import { isBillingInterval, quote } from "./pricing";
+import { discountFor, isBillingInterval, quote, type BilledSites, type Plan } from "./pricing";
 
 /**
- * Billing a Workspace (CONTEXT.md: Billed Site) through Stripe. The bill
- * is the Workspace's billed Sites (those not marked free for now) at the
- * price src/billing/pricing.ts gives. Owners add payment details on a
+ * Billing a Workspace (CONTEXT.md: Billed Site, Plan) through Stripe. The
+ * bill is the Workspace's billed Sites (those not marked free for now), each
+ * at its Plan's price, as src/billing/pricing.ts gives it. Owners add payment details on a
  * Stripe Checkout page; after that, Stripe's subscription quantity follows
  * the billed Sites, both when Sites come and go and once a day (so free
  * periods that end are billed). Only Workspace owners reach these, by route.
@@ -20,14 +20,23 @@ type Options = { now?: Date };
 /** Where a Site counts towards the bill at this time. */
 const billed = (now: Date) => or(isNull(sites.freeUntil), lte(sites.freeUntil, now));
 
-async function countBilled(db: Pick<Db, "select">, workspaceId: string, now: Date) {
+async function countBilled(db: Pick<Db, "select">, workspaceId: string, now: Date): Promise<BilledSites> {
   const [row] = await db
-    .select({ count: sql<number>`count(*)::int` })
+    .select({
+      standard: sql<number>`(count(*) filter (where ${sites.plan} = 'standard'))::int`,
+      plus: sql<number>`(count(*) filter (where ${sites.plan} = 'plus'))::int`,
+    })
     .from(sites)
     .innerJoin(artists, eq(sites.artistId, artists.id))
     .where(and(eq(artists.workspaceId, workspaceId), billed(now)));
-  return row.count;
+  return row;
 }
+
+/** What Stripe bills for these Sites. */
+const linesFor = (billedSites: BilledSites) => {
+  const quantity = billedSites.standard + billedSites.plus;
+  return { quantity, plusQuantity: billedSites.plus, discountPercent: discountFor(quantity) };
+};
 
 /** Create or change the Workspace's billing record. */
 async function saveAccount(db: Pick<Db, "insert">, workspaceId: string, values: Partial<Omit<typeof billingAccounts.$inferInsert, "workspaceId">>) {
@@ -45,12 +54,12 @@ async function accountOf(db: Pick<Db, "select">, workspaceId: string) {
   return row ?? null;
 }
 
-/** The billing screen: every Site with any free period, how many are billed, the price, and the payment set-up. */
+/** The billing screen: every Site with its Plan and any free period, how many are billed, the price, and the payment set-up. */
 export async function billingForOwner(db: Db, workspaceId: string, options: Options = {}) {
   const now = options.now ?? new Date();
   const [listed, account, billedSites] = await Promise.all([
     db
-      .select({ id: sites.id, name: sites.name, subdomain: sites.subdomain, artistName: artists.name, freeUntil: sites.freeUntil })
+      .select({ id: sites.id, name: sites.name, subdomain: sites.subdomain, artistName: artists.name, freeUntil: sites.freeUntil, plan: sites.plan })
       .from(sites)
       .innerJoin(artists, eq(sites.artistId, artists.id))
       .where(eq(artists.workspaceId, workspaceId))
@@ -61,7 +70,7 @@ export async function billingForOwner(db: Db, workspaceId: string, options: Opti
   const interval = account?.interval ?? "month";
   return {
     sites: listed.map((site) => ({ ...site, freeUntil: site.freeUntil && site.freeUntil > now ? site.freeUntil : null })),
-    billedSites,
+    billedSites: billedSites.standard + billedSites.plus,
     quote: quote(billedSites, interval),
     account: { interval, status: account?.status ?? null, hasPaymentDetails: Boolean(account?.stripeSubscriptionId) },
   };
@@ -73,18 +82,18 @@ export async function startCheckout(db: Db, workspaceId: string, gateway: Billin
   const account = await accountOf(db, workspaceId);
   if (account?.stripeSubscriptionId && !ENDED.includes(account.status)) throw new WorkspaceError("billing-already-set-up");
   const interval = account?.interval ?? "month";
-  const quantity = await countBilled(db, workspaceId, now);
-  const priced = quote(quantity, interval);
-  if (priced.kind === "custom") throw new WorkspaceError("billing-custom");
-  if (quantity === 0) throw new WorkspaceError("billing-nothing-to-pay");
+  const billedSites = await countBilled(db, workspaceId, now);
+  const lines = linesFor(billedSites);
+  if (quote(billedSites, interval).kind === "custom") throw new WorkspaceError("billing-custom");
+  if (lines.quantity === 0) throw new WorkspaceError("billing-nothing-to-pay");
   let customerId = account?.stripeCustomerId ?? null;
   if (!customerId) {
     const [workspace] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, workspaceId));
     customerId = await gateway.createCustomer({ name: workspace.name, workspaceId });
     await saveAccount(db, workspaceId, { stripeCustomerId: customerId });
   }
-  log.info("billing.checkout_started", { workspaceId, interval, quantity });
-  return gateway.checkoutUrl({ customerId, workspaceId, interval, quantity, ...urls });
+  log.info("billing.checkout_started", { workspaceId, interval, quantity: lines.quantity, plusQuantity: lines.plusQuantity });
+  return gateway.checkoutUrl({ customerId, workspaceId, interval, ...lines, ...urls });
 }
 
 /** Stripe's billing portal, for changing payment details and seeing invoices. */
@@ -101,33 +110,35 @@ export async function openBillingPortal(db: Db, workspaceId: string, gateway: Bi
  */
 export async function chooseBillingInterval(db: Db, workspaceId: string, interval: string, gateway: BillingGateway | null) {
   if (!isBillingInterval(interval)) throw new WorkspaceError("billing-interval-invalid", "interval");
-  await saveAccount(db, workspaceId, { interval, quantity: null });
+  await saveAccount(db, workspaceId, { interval, quantity: null, plusQuantity: null });
   log.info("billing.interval_chosen", { workspaceId, interval });
   await syncBillingAfterChange(db, workspaceId, gateway);
 }
 
 /**
- * Bring the Workspace's Stripe subscription in step with its billed Sites
- * and interval. Does nothing before payment details are added, when nothing
+ * Bring the Workspace's Stripe subscription in step with its billed Sites,
+ * their Plans and the interval. Does nothing before payment details are added, when nothing
  * changed, or above the automatically priced Sites (logged, for us to agree a price).
  */
 export async function syncBilling(db: Db, workspaceId: string, gateway: BillingGateway | null, options: Options = {}) {
   const now = options.now ?? new Date();
   const account = await accountOf(db, workspaceId);
   if (!account?.stripeSubscriptionId || ENDED.includes(account.status) || !gateway) return;
-  const quantity = await countBilled(db, workspaceId, now);
-  if (quote(quantity, account.interval).kind === "custom") {
+  const billedSites = await countBilled(db, workspaceId, now);
+  const { quantity, plusQuantity, discountPercent } = linesFor(billedSites);
+  if (quote(billedSites, account.interval).kind === "custom") {
     log.warn("billing.custom_needed", { workspaceId, sites: quantity });
     return;
   }
-  if (account.quantity === quantity) return;
-  await gateway.setSubscription({ subscriptionId: account.stripeSubscriptionId, interval: account.interval, quantity });
-  await db.update(billingAccounts).set({ quantity, updatedAt: now }).where(eq(billingAccounts.workspaceId, workspaceId));
-  log.info("billing.synced", { workspaceId, interval: account.interval, quantity, previous: account.quantity });
+  // Subscriptions from before Plans have no Plus add-on, so a missing count means none.
+  if (account.quantity === quantity && (account.plusQuantity ?? 0) === plusQuantity) return;
+  await gateway.setSubscription({ subscriptionId: account.stripeSubscriptionId, interval: account.interval, quantity, plusQuantity, discountPercent });
+  await db.update(billingAccounts).set({ quantity, plusQuantity, updatedAt: now }).where(eq(billingAccounts.workspaceId, workspaceId));
+  log.info("billing.synced", { workspaceId, interval: account.interval, quantity, plusQuantity, previous: account.quantity, previousPlus: account.plusQuantity });
 }
 
 /**
- * After a Site is added or removed: sync, but never fail the change itself.
+ * After a Site is added or removed, or changes Plan: sync, but never fail the change itself.
  * A sync that fails is logged and caught up by the daily run.
  */
 export async function syncBillingAfterChange(db: Db, workspaceId: string, gateway: BillingGateway | null = stripeGateway()) {
@@ -173,7 +184,7 @@ export async function handleBillingEvent(db: Db, event: BillingEvent) {
     if (account?.stripeSubscriptionId && !ENDED.includes(account.status)) {
       log.warn("billing.second_subscription", { workspaceId: event.workspaceId });
     }
-    await saveAccount(db, event.workspaceId, { stripeCustomerId: event.customerId, stripeSubscriptionId: event.subscriptionId, status: "incomplete", quantity: null });
+    await saveAccount(db, event.workspaceId, { stripeCustomerId: event.customerId, stripeSubscriptionId: event.subscriptionId, status: "incomplete", quantity: null, plusQuantity: null });
     log.info("billing.subscribed", { workspaceId: event.workspaceId });
     return;
   }
@@ -187,7 +198,7 @@ export async function handleBillingEvent(db: Db, event: BillingEvent) {
     // Arrived before the Checkout: the customer is ours, the subscription not yet linked.
     changed = await db
       .update(billingAccounts)
-      .set({ ...values, stripeSubscriptionId: event.subscriptionId, quantity: null })
+      .set({ ...values, stripeSubscriptionId: event.subscriptionId, quantity: null, plusQuantity: null })
       .where(and(eq(billingAccounts.stripeCustomerId, event.customerId), or(isNull(billingAccounts.stripeSubscriptionId), inArray(billingAccounts.status, ["canceled", "incomplete_expired"]))))
       .returning({ workspaceId: billingAccounts.workspaceId });
   }
@@ -197,12 +208,17 @@ export async function handleBillingEvent(db: Db, event: BillingEvent) {
 
 /**
  * Mark a Site free until a time (such as the pilot's free first year), or
- * billed as usual again with null. For us to run (npm run billing:free-site), never Workspaces.
+ * billed as usual again with null, and optionally set its Plan (the pilot's
+ * Sites are on Plus for free). For us to run (npm run billing:free-site), never Workspaces.
  */
-export async function setSiteFreeUntil(db: Db, subdomain: string, until: Date | null) {
-  const updated = await db.update(sites).set({ freeUntil: until }).where(eq(sites.subdomain, subdomain)).returning({ id: sites.id, artistId: sites.artistId });
+export async function setSiteFreeUntil(db: Db, subdomain: string, until: Date | null, plan?: Plan) {
+  const updated = await db
+    .update(sites)
+    .set({ freeUntil: until, ...(plan ? { plan } : {}) })
+    .where(eq(sites.subdomain, subdomain))
+    .returning({ id: sites.id, artistId: sites.artistId });
   if (updated.length === 0) throw new Error(`No Site has the address ${subdomain}`);
   const [owner] = await db.select({ workspaceId: artists.workspaceId }).from(artists).where(eq(artists.id, updated[0].artistId));
-  log.info("billing.site_free", { siteId: updated[0].id, until: until?.toISOString() ?? null });
+  log.info("billing.site_free", { siteId: updated[0].id, until: until?.toISOString() ?? null, plan: plan ?? null });
   await syncBillingAfterChange(db, owner.workspaceId);
 }

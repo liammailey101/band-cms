@@ -12,12 +12,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { billingForOwner } from "@/billing/billing";
 import { stripeGateway } from "@/billing/gateway";
-import { BASE_PENCE_PER_SITE_MONTH, BILLING_INTERVALS, formatPounds, MAX_PRICED_SITES, VOLUME_DISCOUNTS } from "@/billing/pricing";
+import { BILLING_INTERVALS, formatPounds, MAX_PRICED_SITES, PLAN_NAMES, PLAN_PENCE_PER_SITE_MONTH, PLANS, VOLUME_DISCOUNTS } from "@/billing/pricing";
+import { NativeSelect, NativeSelectOption } from "@/admin/ui/native-select";
 import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string }>;
-  searchParams: Promise<{ error?: string; field?: string; problems?: string; added?: string; interval?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; problems?: string; added?: string; interval?: string; plan?: string }>;
 };
 
 export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
@@ -57,6 +58,7 @@ export default async function BillingScreen({ params, searchParams }: Props) {
       <PageHeader title="Billing">{status ? `Payment: ${status}.` : "No payment details yet."}</PageHeader>
       {query.added ? <Notice className="mb-6">Thanks. Your payment details are saved; Stripe will email each invoice.</Notice> : null}
       {query.interval ? <Notice className="mb-6">Billing period saved.</Notice> : null}
+      {query.plan ? <Notice className="mb-6">Plan saved. The bill changes from today.</Notice> : null}
       {!configured ? <Notice className="mb-6">Billing isn&apos;t switched on yet, so nothing is charged. You can still see what your Sites will cost.</Notice> : null}
       <FormChecks idPrefix="billing" problems={problems}>
 
@@ -68,8 +70,14 @@ export default async function BillingScreen({ params, searchParams }: Props) {
               <dl className="grid max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-sm">
                 <dt>Billed Sites</dt>
                 <dd className="text-right font-medium">{bill.quote.sites}</dd>
-                <dt>{`Price per Site, per ${per}`}</dt>
-                <dd className="text-right font-medium">{formatPounds(bill.quote.perSitePence)}</dd>
+                {bill.quote.lines
+                  .filter((line) => line.sites > 0)
+                  .map((line) => (
+                    <div key={line.plan} className="contents">
+                      <dt>{`${PLAN_NAMES[line.plan]}: ${line.sites} ${line.sites === 1 ? "Site" : "Sites"} at ${formatPounds(line.perSitePence)} per ${per}`}</dt>
+                      <dd className="text-right font-medium">{formatPounds(line.totalPence)}</dd>
+                    </div>
+                  ))}
                 {bill.quote.discountPercent > 0 ? (
                   <>
                     <dt>Volume discount</dt>
@@ -81,10 +89,10 @@ export default async function BillingScreen({ params, searchParams }: Props) {
               </dl>
             )}
             <p className="max-w-prose text-sm text-muted-foreground">
-              {`${formatPounds(BASE_PENCE_PER_SITE_MONTH)} per Site a month, ex-VAT. ${VOLUME_DISCOUNTS.slice()
+              {`${formatPounds(PLAN_PENCE_PER_SITE_MONTH.standard)} per Site a month on Standard, ${formatPounds(PLAN_PENCE_PER_SITE_MONTH.plus)} on Plus (social posting, the audio player, Site analytics and more), ex-VAT. Each Site has its own Plan. ${VOLUME_DISCOUNTS.slice()
                 .reverse()
                 .map((tier) => `${tier.percent}% off every Site from ${tier.fromSites} Sites`)
-                .join(", ")}. Paying yearly gives two months free. Adding or removing a Site changes the bill from that day: the difference is charged or credited on your next invoice.`}
+                .join(", ")}, counting every Plan. Paying yearly gives two months free. Adding or removing a Site, or changing its Plan, changes the bill from that day: the difference is charged or credited on your next invoice.`}
             </p>
           </SectionCard>
 
@@ -134,6 +142,7 @@ export default async function BillingScreen({ params, searchParams }: Props) {
             <p className="text-sm text-muted-foreground">Payments are taken by Stripe; we never see your card details.</p>
           </SectionCard>
 
+          <div id="sites" className="scroll-mt-6">
           <SectionCard title="Sites">
             {bill.sites.length === 0 ? (
               <p className="text-sm text-muted-foreground">No Sites yet, so nothing to pay.</p>
@@ -144,6 +153,7 @@ export default async function BillingScreen({ params, searchParams }: Props) {
                     <TableHead scope="col">Site</TableHead>
                     <TableHead scope="col">Artist</TableHead>
                     <TableHead scope="col">Billing</TableHead>
+                    <TableHead scope="col">Plan</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -152,12 +162,29 @@ export default async function BillingScreen({ params, searchParams }: Props) {
                       <TableCell className="font-medium">{site.name}</TableCell>
                       <TableCell>{site.artistName}</TableCell>
                       <TableCell>{site.freeUntil ? <Badge variant="muted">{`Free until ${day(site.freeUntil)}`}</Badge> : "Billed"}</TableCell>
+                      <TableCell>
+                        <form method="post" action={`${base}/plan`} className="flex items-center gap-2">
+                          <input type="hidden" name="site" value={site.id} />
+                          <Label htmlFor={`plan-${site.id}`} className="sr-only">{`Plan for ${site.name}`}</Label>
+                          <NativeSelect id={`plan-${site.id}`} name="plan" defaultValue={site.plan}>
+                            {PLANS.map((plan) => (
+                              <NativeSelectOption key={plan} value={plan}>
+                                {PLAN_NAMES[plan]}
+                              </NativeSelectOption>
+                            ))}
+                          </NativeSelect>
+                          <Button type="submit" variant="secondary" size="sm" aria-label={`Save Plan for ${site.name}`}>
+                            Save
+                          </Button>
+                        </form>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             )}
           </SectionCard>
+          </div>
         </div>
       </FormChecks>
     </>
