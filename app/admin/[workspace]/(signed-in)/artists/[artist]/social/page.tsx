@@ -18,6 +18,7 @@ import { SOCIAL_NETWORKS_FIELD } from "@/admin/social-fields";
 import { offeredMetaPages, socialAccountsForStaff } from "@/social/accounts";
 import { NETWORK_NAMES as POST_NETWORK_NAMES, socialLogFor } from "@/social/posts";
 import { metaGateway } from "@/social/meta";
+import { tiktokGateway } from "@/social/tiktok";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
@@ -34,11 +35,18 @@ const POSTED_NOTICES: Record<string, string> = {
   failed: "A social network refused the post. The social log below says why, and we've emailed you.",
 };
 
+const CONNECTED_NOTICES: Record<string, string> = {
+  both: "Connected the Facebook Page and its Instagram account.",
+  facebook: "Connected the Facebook Page. It has no Instagram account linked, so Instagram isn't connected.",
+  tiktok: "Connected the TikTok account.",
+};
+
 const NETWORK_NAMES: Record<SocialNetwork, string> = { facebook: "Facebook Page", instagram: "Instagram", tiktok: "TikTok" };
 
 /**
  * The Artist's Social accounts (CONTEXT.md: Social account): connect its
  * Facebook Page and Instagram account through Facebook's own sign-in, and
+ * its TikTok account through TikTok's, and
  * disconnect them. For owners and Editors, when the Main Site is on Plus.
  */
 export default async function SocialAccountsScreen({ params, searchParams }: Props) {
@@ -49,6 +57,7 @@ export default async function SocialAccountsScreen({ params, searchParams }: Pro
   const { artist, available, accounts } = await socialAccountsForStaff(db, staff, artistId).catch(notFoundOnRefusal);
   const base = adminPath(slug, `/artists/${artist.id}/social`);
   const configured = metaGateway() !== null;
+  const tiktokConfigured = tiktokGateway() !== null;
   const pages = query.pick
     ? await offeredMetaPages(db, staff, artist.id, query.pick).catch((error) => {
         if (error instanceof WorkspaceError) return null;
@@ -59,6 +68,7 @@ export default async function SocialAccountsScreen({ params, searchParams }: Pro
   const pageError = problems.find((problem) => problem.field === "page")?.message ?? null;
   const socialLog = await socialLogFor(db, staff, artist.id);
   const meta = accounts.filter((account) => account.network === "facebook" || account.network === "instagram");
+  const tiktok = accounts.find((account) => account.network === "tiktok") ?? null;
 
   return (
     <>
@@ -67,7 +77,7 @@ export default async function SocialAccountsScreen({ params, searchParams }: Pro
       </PageHeader>
       <FormChecks idPrefix="social" problems={problems}>
         {query.connected ? (
-          <Notice className="mb-6">{query.connected === "both" ? "Connected the Facebook Page and its Instagram account." : "Connected the Facebook Page. It has no Instagram account linked, so Instagram isn't connected."}</Notice>
+          <Notice className="mb-6">{CONNECTED_NOTICES[query.connected] ?? CONNECTED_NOTICES.facebook}</Notice>
         ) : null}
         {query.defaults ? <Notice className="mb-6">Default networks saved.</Notice> : null}
         {query.posted ? <Notice className="mb-6">{POSTED_NOTICES[query.posted] ?? POSTED_NOTICES.sent}</Notice> : null}
@@ -75,7 +85,7 @@ export default async function SocialAccountsScreen({ params, searchParams }: Pro
         {query.cancelled ? <Notice className="mb-6">Scheduled Social post cancelled. Nothing will be posted.</Notice> : null}
         {query.disconnected ? <Notice className="mb-6">Disconnected. Nothing more will be posted there.</Notice> : null}
         {!available ? <Notice className="mb-6">Social posting needs {artist.name}&apos;s Main Site to be on the Plus Plan. A Workspace owner can change it under Billing.</Notice> : null}
-        {available && !configured ? <Notice className="mb-6">Social posting isn&apos;t switched on yet.</Notice> : null}
+        {available && !configured && !tiktokConfigured ? <Notice className="mb-6">Social posting isn&apos;t switched on yet.</Notice> : null}
 
         <div className="grid gap-6">
           {pages ? (
@@ -139,6 +149,36 @@ export default async function SocialAccountsScreen({ params, searchParams }: Pro
                 </form>
               ) : null}
             </div>
+          </SectionCard>
+
+          <SectionCard title="TikTok">
+            {tiktok ? (
+              <p className="flex flex-wrap items-center gap-2 text-sm">
+                <span>{tiktok.name}</span>
+                {tiktok.needsReconnect ? <Badge variant="destructive">Needs connecting again</Badge> : null}
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">Not connected.</p>
+            )}
+            <p className="max-w-prose text-sm text-muted-foreground">
+              TikTok takes photos and videos, so items with an image or an uploaded video can be posted there. You&apos;ll sign in to TikTok as the band and allow Band CMS. Until TikTok has reviewed Band CMS, posts can only go to a private account, seen by its owner only.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <form method="post" action={`${base}/tiktok/connect`}>
+                <Button type="submit" disabled={!available || !tiktokConfigured}>
+                  {tiktok ? "Connect TikTok again" : "Connect TikTok"}
+                </Button>
+              </form>
+              {tiktok ? (
+                <form method="post" action={`${base}/disconnect`}>
+                  <input type="hidden" name="network" value="tiktok" />
+                  <Button type="submit" variant="destructive-outline">
+                    Disconnect TikTok
+                  </Button>
+                </form>
+              ) : null}
+            </div>
+            {available && !tiktokConfigured ? <p className="text-sm text-muted-foreground">Posting to TikTok isn&apos;t switched on yet.</p> : null}
           </SectionCard>
 
           {accounts.length > 0 ? (

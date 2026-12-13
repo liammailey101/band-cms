@@ -16,7 +16,7 @@ import { diskStorage, type MediaStorage } from "../media/storage";
 import { encryptSecret } from "../security/secrets";
 import { socialFeedImageResponse } from "../sites/social-feed-route";
 import { feedImageOf, feedPostsOf, FEED_KEEP, refreshAllSocialFeeds, refreshSocialFeed, type InstagramFeedGateway, type InstagramPost } from "./feed";
-import { MetaError } from "./meta";
+import { SocialNetworkError } from "./network-error";
 
 const db = useTestDb({ beforeEach, afterAll });
 const now = new Date("2026-12-13T12:00:00Z");
@@ -40,17 +40,17 @@ function igPost(n: number, extra: Partial<InstagramPost> = {}): InstagramPost {
   };
 }
 
-function fakeGateway(posts: InstagramPost[] | MetaError): InstagramFeedGateway & { fetched: string[] } {
+function fakeGateway(posts: InstagramPost[] | SocialNetworkError): InstagramFeedGateway & { fetched: string[] } {
   const fetched: string[] = [];
   return {
     fetched,
     async recentPosts() {
-      if (posts instanceof MetaError) throw posts;
+      if (posts instanceof SocialNetworkError) throw posts;
       return posts;
     },
     async fetchImage(url) {
       fetched.push(url);
-      if (url.includes("broken")) throw new MetaError("unavailable", "404");
+      if (url.includes("broken")) throw new SocialNetworkError("unavailable", "404");
       return jpeg;
     },
   };
@@ -125,7 +125,7 @@ describe("copying an Artist's Instagram posts", () => {
 
   it("marks both Meta networks for reconnecting when Instagram refuses the token, and the job carries on with other Artists", async () => {
     const { artist } = await given();
-    const result = await refreshAllSocialFeeds(db, fakeGateway(new MetaError("auth", "expired")), { now, storage });
+    const result = await refreshAllSocialFeeds(db, fakeGateway(new SocialNetworkError("auth", "expired")), { now, storage });
     expect(result).toEqual({ artists: 1, failed: 1 });
     const [account] = await db.select().from(socialAccounts).where(eq(socialAccounts.artistId, artist.id));
     expect(account.needsReconnectSince).not.toBeNull();

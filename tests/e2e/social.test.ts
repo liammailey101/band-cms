@@ -40,11 +40,14 @@ describe("Social accounts", () => {
     const page = await send(adminHost, `${firstArtist}/social`, { cookie });
     expect(page.status).toBe(200);
     expect(page.body).toContain("Facebook and Instagram");
+    expect(page.body).toContain("Connect TikTok");
+    expect((await post(`${firstArtist}/social/tiktok/connect`)).headers.location).toMatch(/\/social\?error=social-/);
     expect((await post(`${firstArtist}/social/meta/connect`)).headers.location).toMatch(/\/social\?error=social-/);
   });
 
   it("refuses a callback for a connection it never started", async () => {
     expect((await send(adminHost, "/_social/meta/callback?state=made-up&code=x")).status).toBe(404);
+    expect((await send(adminHost, "/_social/tiktok/callback?state=made-up&code=x")).status).toBe(404);
   });
 
   it("offers a Social post when publishing, once the Main Site is on Plus and an account is connected", async () => {

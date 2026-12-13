@@ -7,7 +7,7 @@ import { approvals, sites, socialAccounts, socialPostRequests, type SocialNetwor
 import { log } from "../observability/log";
 import { socialPostingAvailable } from "./availability";
 import type { PostableType } from "./compose";
-import { sendSocialPost, SOCIAL_NETWORK_ORDER, socialPanelOf, type SendDeps, type SendResult } from "./posts";
+import { sendSocialPost, SOCIAL_NETWORK_ORDER, socialPanelOf, type SendDeps, type SendResult, type SocialPanel } from "./posts";
 
 /**
  * A Social post an Artist contributor sets up with a Draft that needs
@@ -30,15 +30,22 @@ export type SocialRequest = { networks: SocialNetwork[]; texts: Partial<Record<S
 export async function socialRequestPanelFor(db: Db, actor: Actor, artistId: string, contentType: PostableType, itemId: string, options: { hasImage?: boolean } = {}) {
   const access = await accessToArtist(db, actor, artistId);
   if (!roleAllows(access, "edit-content") || roleAllows(access, "publish-content")) return null;
-  const panel = await socialPanelOf(db, artistId, contentType, itemId, options);
-  if (!panel) return null;
+  // TikTok isn't offered to contributors (see requestSocialPost), so its creator info isn't read either.
+  const full = await socialPanelOf(db, artistId, contentType, itemId, { ...options, tiktok: null });
+  const panel = full && { ...full, accounts: full.accounts.filter((a) => a.network !== "tiktok"), tiktok: null };
+  if (!panel || panel.accounts.length === 0) return null;
   const [row] = await db.select().from(socialPostRequests).where(and(eq(socialPostRequests.contentType, contentType), eq(socialPostRequests.itemId, itemId)));
   if (!row) return { panel, request: null };
   const request: SocialRequest = { networks: row.networks, texts: row.texts, siteId: row.siteId, sendAt: row.sendAt };
   return {
-    panel: { ...panel, accounts: panel.accounts.map((a) => ({ ...a, ticked: a.blocked === null && request.networks.includes(a.network) })) },
+    panel: contributorPanel(panel, request),
     request,
   };
+}
+
+/** The panel with the networks the contributor asked for last time ticked. */
+function contributorPanel(panel: SocialPanel, request: SocialRequest): SocialPanel {
+  return { ...panel, accounts: panel.accounts.map((a) => ({ ...a, ticked: a.blocked === null && request.networks.includes(a.network) })) };
 }
 
 /**
@@ -55,7 +62,8 @@ export async function requestSocialPost(db: Db, actor: Actor, artistId: string, 
     .where(and(eq(approvals.artistId, artistId), eq(approvals.contentType, contentType), eq(approvals.itemId, itemId), eq(approvals.status, "pending")));
   if (!approval) throw new WorkspaceError("approval-not-found");
   const connected = await db.select({ network: socialAccounts.network }).from(socialAccounts).where(eq(socialAccounts.artistId, artistId));
-  const networks = SOCIAL_NETWORK_ORDER.filter((n) => input.networks.includes(n) && connected.some((c) => c.network === n));
+  // TikTok wants its poster's own choices and consent each time, so contributors can't set it up for someone else to send.
+  const networks = SOCIAL_NETWORK_ORDER.filter((n) => n !== "tiktok" && input.networks.includes(n) && connected.some((c) => c.network === n));
   if (networks.length === 0) {
     await db.delete(socialPostRequests).where(eq(socialPostRequests.approvalId, approval.id));
     return;
