@@ -1,287 +1,9 @@
 {
-  "id": "bbb1f0ef-0133-4549-a7bf-cfafd885c003",
+  "id": "1a5b6bab-5b69-4aef-ac34-83a18b5f75f6",
   "prevId": "eea9de32-9625-458d-beda-4d4d3b46f21e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.analytics_days": {
-      "name": "analytics_days",
-      "schema": "",
-      "columns": {
-        "site_id": {
-          "name": "site_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "page_views": {
-          "name": "page_views",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "visitors": {
-          "name": "visitors",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "analytics_days_site_id_sites_id_fk": {
-          "name": "analytics_days_site_id_sites_id_fk",
-          "tableFrom": "analytics_days",
-          "tableTo": "sites",
-          "columnsFrom": [
-            "site_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "analytics_days_site_id_day_pk": {
-          "name": "analytics_days_site_id_day_pk",
-          "columns": [
-            "site_id",
-            "day"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.analytics_pages": {
-      "name": "analytics_pages",
-      "schema": "",
-      "columns": {
-        "site_id": {
-          "name": "site_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "path": {
-          "name": "path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "views": {
-          "name": "views",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "analytics_pages_site_id_sites_id_fk": {
-          "name": "analytics_pages_site_id_sites_id_fk",
-          "tableFrom": "analytics_pages",
-          "tableTo": "sites",
-          "columnsFrom": [
-            "site_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "analytics_pages_site_id_day_path_pk": {
-          "name": "analytics_pages_site_id_day_path_pk",
-          "columns": [
-            "site_id",
-            "day",
-            "path"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.analytics_referrers": {
-      "name": "analytics_referrers",
-      "schema": "",
-      "columns": {
-        "site_id": {
-          "name": "site_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "views": {
-          "name": "views",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "analytics_referrers_site_id_sites_id_fk": {
-          "name": "analytics_referrers_site_id_sites_id_fk",
-          "tableFrom": "analytics_referrers",
-          "tableTo": "sites",
-          "columnsFrom": [
-            "site_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "analytics_referrers_site_id_day_source_pk": {
-          "name": "analytics_referrers_site_id_day_source_pk",
-          "columns": [
-            "site_id",
-            "day",
-            "source"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.analytics_salts": {
-      "name": "analytics_salts",
-      "schema": "",
-      "columns": {
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "salt": {
-          "name": "salt",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.analytics_visitors": {
-      "name": "analytics_visitors",
-      "schema": "",
-      "columns": {
-        "site_id": {
-          "name": "site_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "visitor_hash": {
-          "name": "visitor_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "analytics_visitors_day": {
-          "name": "analytics_visitors_day",
-          "columns": [
-            {
-              "expression": "day",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "analytics_visitors_site_id_sites_id_fk": {
-          "name": "analytics_visitors_site_id_sites_id_fk",
-          "tableFrom": "analytics_visitors",
-          "tableTo": "sites",
-          "columnsFrom": [
-            "site_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "analytics_visitors_site_id_day_visitor_hash_pk": {
-          "name": "analytics_visitors_site_id_day_visitor_hash_pk",
-          "columns": [
-            "site_id",
-            "day",
-            "visitor_hash"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.approvals": {
       "name": "approvals",
       "schema": "",
@@ -4027,6 +3749,18 @@
           "notNull": true,
           "default": false
         },
+        "takeover_starts_at": {
+          "name": "takeover_starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "takeover_ends_at": {
+          "name": "takeover_ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "published_at": {
           "name": "published_at",
           "type": "timestamp with time zone",
@@ -4139,7 +3873,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "pages_takeover_times": {
+          "name": "pages_takeover_times",
+          "value": "(\"pages\".\"takeover_starts_at\" is null and \"pages\".\"takeover_ends_at\" is null) or (\"pages\".\"takeover_starts_at\" is not null and \"pages\".\"takeover_ends_at\" > \"pages\".\"takeover_starts_at\")"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.photo_galleries": {
