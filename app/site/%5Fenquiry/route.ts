@@ -1,3 +1,4 @@
+import { clientIp } from "@/security/client-ip";
 import { getDb } from "@/db/client";
 import { devMailer } from "@/email/dev-mailer";
 import { safeReturnPath } from "@/fans/fan-sign-in";
@@ -24,15 +25,6 @@ function adminOriginFor(request: Request) {
   return url.origin;
 }
 
-/**
- * Who sent the request, as the hosting's proxy says: its own x-real-ip, else
- * the last x-forwarded-for entry (the one the nearest proxy added; earlier
- * entries come from the sender and can be made up).
- */
-function senderOf(request: Request) {
-  return request.headers.get("x-real-ip")?.trim() || request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unknown";
-}
-
 /** Take an enquiry from an Enquiry form Component on this Site, then go back to the page it was on. */
 export async function POST(request: Request) {
   return withRequestLog("site.enquiry", request, {}, async () => {
@@ -40,7 +32,7 @@ export async function POST(request: Request) {
     const site = await siteOfRequest(request);
     if (!site) return new Response("Not found", { status: 404 });
     const form = await request.formData();
-    const result = await submitEnquiry(getDb(), devMailer(), { site, form, sender: senderOf(request), adminOrigin: adminOriginFor(request) });
+    const result = await submitEnquiry(getDb(), devMailer(), { site, form, sender: clientIp(request.headers), adminOrigin: adminOriginFor(request) });
     return seeOther(backWith(String(form.get(ENQUIRY_FORM_NAMES.returnPath) ?? "/"), result));
   });
 }

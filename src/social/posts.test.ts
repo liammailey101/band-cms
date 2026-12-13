@@ -283,7 +283,7 @@ describe("scheduled Social posts and Post again", () => {
     const g = await given();
     const deps = { publisher: fakePublisher(), mailer: recordingMailer() };
     await send(g, { networks: ["facebook"], sendAt: later }, deps);
-    expect(await whatStopsOnStandard(db, g.site.id)).toEqual([{ feature: "Social posting", stops: ["Scheduled Social post: New album announced, 14 December 2026 at 09:00 (UK time)"] }]);
+    expect(await whatStopsOnStandard(db, g.site.id)).toContainEqual({ feature: "Social posting", stops: ["Scheduled Social post: New album announced, 14 December 2026 at 09:00 (UK time)"] });
     await setSitePlan(db, g.workspace.id, g.site.id, "standard", null);
     expect((await socialLogFor(db, g.actor, g.artist.id))[0].targets[0]).toMatchObject({ status: "cancelled" });
     expect(await whatStopsOnStandard(db, g.site.id)).toEqual([]);

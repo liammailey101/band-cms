@@ -3,7 +3,8 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace, givenPublishable } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
-import { artistRoles } from "../db/schema";
+import { eq } from "drizzle-orm";
+import { artistRoles, sites } from "../db/schema";
 import type { ComponentContext } from "../components/definition";
 import { loadPageData } from "../components/page-data";
 import { PageView } from "../components/page-view";
@@ -112,6 +113,14 @@ describe("privacy, cookie and accessibility pages", () => {
     const privacy = (await visit(site, "/privacy"))!.html;
     expect(privacy).toContain("Spotify: Plays music on this Site. The player sets cookies. It loads only if you allow cookies.");
     expect(privacy).toContain("Apple Music (Apple): Plays music on this Site. The player sets cookies. It loads only if you allow cookies.");
+  });
+
+  it("say visits are counted without cookies on Plus Sites only (Site analytics)", async () => {
+    const { site } = await givenArtistSite();
+    expect((await visit(site, "/privacy"))?.html).not.toContain("We count visits to this Site ourselves");
+    await db.update(sites).set({ plan: "plus" }).where(eq(sites.id, site.id));
+    expect((await visit(site, "/privacy"))?.html).toContain("We count visits to this Site ourselves, without cookies");
+    expect((await visit(site, "/cookies"))?.html).toContain("This Site counts visits without cookies");
   });
 
   it("give way to a Page of the Site's own at the same address", async () => {

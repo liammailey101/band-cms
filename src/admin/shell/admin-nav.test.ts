@@ -13,7 +13,7 @@ describe("the admin sidebar", () => {
     const groups = adminNav({ path: "/mm", slug: "mm", isOwner: true, approves: true, artist: artist({ role: "owner", approval: true }) });
     expect(labels(groups)).toEqual([
       [null, ["Overview"]],
-      ["Site", ["Pages", "Theme", "Privacy and cookies", "Redirects", "Media library"]],
+      ["Site", ["Pages", "Theme", "Privacy and cookies", "Redirects", "Analytics", "Media library"]],
       ["Content", ["News", "Gigs", "Releases", "Photo galleries", "Video galleries", "Songs", "Import", "Bandsintown", "Profile", "Line-up", "Press quotes"]],
       ["Fan club", ["Fans", "Fan stories", "Presale codes", "Mailing list"]],
       ["Social", ["Social accounts"]],
@@ -25,7 +25,7 @@ describe("the admin sidebar", () => {
 
   it("shows each role only what it may open", () => {
     const designer = adminNav({ path: "/mm", slug: "mm", isOwner: false, approves: false, artist: artist({ role: "designer", approval: true }) });
-    expect(labels(designer)).toEqual([[null, ["Overview"]], ["Site", ["Pages", "Theme", "Privacy and cookies", "Redirects", "Media library"]]]);
+    expect(labels(designer)).toEqual([[null, ["Overview"]], ["Site", ["Pages", "Theme", "Privacy and cookies", "Redirects", "Analytics", "Media library"]]]);
     const contributor = adminNav({ path: "/mm", slug: "mm", isOwner: false, approves: false, artist: artist({ role: "contributor", approval: true }) });
     expect(labels(contributor)).toEqual([
       [null, ["Overview"]],
@@ -36,6 +36,7 @@ describe("the admin sidebar", () => {
     expect(labels(editor).at(-4)).toEqual(["Fan club", ["Fans", "Fan stories", "Presale codes", "Mailing list"]]);
     expect(labels(editor).at(-3)).toEqual(["Social", ["Social accounts"]]);
     expect(labels(editor).at(-2)).toEqual(["Inbox", ["Enquiries"]]);
+    expect(labels(editor)[1]).toEqual(["Site", ["Analytics", "Media library"]]);
   });
 
   it("marks the section a screen belongs to: an item under Gigs, the Theme over Pages, a Page's builder under Pages", () => {
