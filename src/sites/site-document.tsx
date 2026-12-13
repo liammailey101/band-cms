@@ -56,7 +56,7 @@ export async function SiteDocument({ requested, here }: { requested: RequestedPa
           {siteStylesheet(theme)}
         </style>
       )}
-      <PageView page={requested.page} media={media} data={requested.data} banner={banner} after={requested.isPreview ? null : <CookieSettingsLink />} hooks={requested.hooks} />
+      <PageView page={requested.page} media={media} data={requested.data} banner={banner} after={requested.isPreview ? null : <CookieSettingsLink withLegalLinks={requested.page.hideFrame ?? false} />} hooks={requested.hooks} />
     </>
   );
 }

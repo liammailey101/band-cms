@@ -4,6 +4,8 @@ import {
   BadgeCheckIcon,
   CalendarDaysIcon,
   ClapperboardIcon,
+  ListIcon,
+  TimerIcon,
   CodeIcon,
   Disc3Icon,
   DownloadIcon,
@@ -81,6 +83,8 @@ export const ICONS: [prefix: string, icon: LucideIcon][] = [
   ["search-", SearchIcon],
   ["social-", Share2Icon],
   ["legal-", ScaleIcon],
+  ["link-list", ListIcon],
+  ["countdown", TimerIcon],
 ];
 
 export function componentIcon(type: string): LucideIcon {
