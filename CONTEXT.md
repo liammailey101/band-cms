@@ -154,7 +154,7 @@ A ready-made set of Pages and a Theme that a new Site starts from, built only fr
 _Avoid_: Theme (a Theme is only the look), starter, layout
 
 **Design brief**:
-What a Designer gives the AI site creator to start a design for one Site: text ideas, images, and reference sites (a pasted link, which Band CMS screenshots itself, or uploaded screenshots), each image and reference with the Designer's note on what they like about it or should take from it. References are inspiration only; nothing is copied from them.
+What a Designer gives the AI site creator to start a design for one Site: text ideas, images, and reference sites (a pasted link, which Band CMS screenshots itself, or uploaded screenshots), each image and reference with the Designer's note on what they like about it or should take from it. References are inspiration only; nothing is copied from them. Images are inspiration only too unless the Designer marks one "use on the Site", which puts it in the Artist's media library for the creator to place (needing alt text before publishing like any other).
 _Avoid_: Prompt, mood board, requirements
 
 **Sample content**:
