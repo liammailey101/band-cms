@@ -153,6 +153,22 @@ _Avoid_: Splash page, launch page, landing page (as separate features)
 A ready-made set of Pages and a Theme that a new Site starts from, built only from Components so it stays fully editable.
 _Avoid_: Theme (a Theme is only the look), starter, layout
 
+**Design brief**:
+What a Designer gives the AI site creator to start a design for one Site: text ideas, images, and reference sites (a pasted link, which Band CMS screenshots itself, or uploaded screenshots), each image and reference with the Designer's note on what they like about it or should take from it. References are inspiration only; nothing is copied from them. Images are inspiration only too unless the Designer marks one "use on the Site", which puts it in the Artist's media library for the creator to place (needing alt text before publishing like any other).
+_Avoid_: Prompt, mood board, requirements
+
+**Design direction**:
+One of three different looks the AI site creator first offers for a Design brief, each a Base template with Theme settings, shown as a home page preview. The Designer picks one, or asks for a mix of them, before the creator builds out every Page.
+_Avoid_: Option, variant, concept
+
+**Design session**:
+One Site's work with the AI site creator: its Design brief, the Design directions offered, and every step since, each step being one suggestion from the Designer (typed, optionally aimed at a clicked part of the preview, or an upload) and the change the creator made to the Site's Drafts in answer. Any step can be undone, back to any earlier point. Nothing in it is live until the Designer publishes.
+_Avoid_: Chat, conversation, AI job
+
+**Sample content**:
+Obviously fake items (lorem ipsum text, grey placeholder pictures) that fill a Component with nothing to show, such as a news list on a Site whose Artist has no news yet, in previews only. Never saved as the Artist's Content, never shown on a live Site, and gone once real Content exists.
+_Avoid_: Placeholder Content, dummy data, demo content
+
 **Theme**:
 The look of one Site: its design tokens and custom CSS.
 _Avoid_: Skin, style, template
@@ -162,7 +178,7 @@ A Site the Workspace pays for this month: every Site, unless we have marked it f
 _Avoid_: Seat, licence
 
 **Plan**:
-What one Site is billed at: Standard, or Plus, which adds social posting, the audio player, analytics and the other Plus features to that Site only. Chosen per Site, so one Workspace can pay for a mix; volume discounts count every billed Site whatever its Plan. Moving a Site back to Standard stops its Plus features but deletes nothing (past Site analytics are kept, booked Home takeovers are cancelled), after Staff see what will stop.
+What one Site is billed at: Standard; Plus, which adds social posting, the audio player, analytics and the other Plus features to that Site only; or Pro, which is everything in Plus with a monthly allowance of AI site creator steps (not carried over, usable whether or not the Site bought the AI site creator) and priority support. Chosen per Site, so one Workspace can pay for a mix; volume discounts count every billed Site whatever its Plan. Moving a Site back to Standard stops its Plus features but deletes nothing (past Site analytics are kept, booked Home takeovers are cancelled), after Staff see what will stop.
 _Avoid_: Tier, subscription, package
 
 **Saved theme**:
