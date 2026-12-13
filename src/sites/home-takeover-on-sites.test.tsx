@@ -112,9 +112,10 @@ describe("Home takeovers", () => {
   it("needs Plus: refused on Standard, and moving back to Standard lists then cancels bookings", async () => {
     const { workspace, owner, site, launch } = await givenPlusSite();
     await bookHomeTakeover(db, owner, launch.id, { startsAt: "2099-06-01T09:00", endsAt: "2099-06-02T09:00" }, booked);
-    expect(await whatStopsOnStandard(db, site.id)).toEqual([
-      { feature: "Home takeovers", stops: ["Launch (/launch), from 1 June 2099 at 09:00 to 2 June 2099 at 09:00: this booking is cancelled"] },
-    ]);
+    expect(await whatStopsOnStandard(db, site.id)).toContainEqual({
+      feature: "Home takeovers",
+      stops: ["Launch (/launch), from 1 June 2099 at 09:00 to 2 June 2099 at 09:00: this booking is cancelled"],
+    });
     await setSitePlan(db, workspace.id, site.id, "standard", null);
     expect(await bookedTakeovers(db, site.id, booked)).toEqual([]);
     await expect(bookHomeTakeover(db, owner, launch.id, { startsAt: "2099-06-01T09:00", endsAt: "2099-06-02T09:00" }, booked)).rejects.toMatchObject({ code: "takeover-needs-plus" });

@@ -21,6 +21,7 @@ import {
   RefreshCwIcon,
   ShieldCheckIcon,
   SignpostIcon,
+  ChartColumnIcon,
   TicketIcon,
   UserCogIcon,
   UserRoundIcon,
@@ -67,6 +68,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   approvals: CircleCheckIcon,
   staff: UserCogIcon,
   billing: CreditCardIcon,
+  analytics: ChartColumnIcon,
 };
 
 const THEME_NAMES: Record<ThemePreference, string> = { light: "Light", dark: "Dark", system: "System" };
