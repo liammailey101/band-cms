@@ -130,7 +130,8 @@ describe("the Link-in-bio page", () => {
     const { artist, site } = await givenSite();
     const workspaceId = (await db.select({ workspaceId: artists.workspaceId }).from(artists).where(eq(artists.id, artist.id)))[0].workspaceId;
     await setSitePlan(db, workspaceId, site.id, "plus", null);
-    expect(await whatStopsOnStandard(db, site.id)).toEqual([]);
+    // Nothing of the Link-in-bio page stops (other Plus features, such as Site analytics, may be listed).
+    expect((await whatStopsOnStandard(db, site.id)).map((entry) => entry.feature)).not.toContain("Link-in-bio page");
     await setSitePlan(db, workspaceId, site.id, "standard", null);
     await setSitePlan(db, workspaceId, site.id, "plus", null);
     const made = await db.select({ path: pages.path, hideFrame: pages.hideFrame, live: pages.publishedAt }).from(pages).where(eq(pages.siteId, site.id));

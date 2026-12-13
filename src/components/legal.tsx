@@ -49,6 +49,14 @@ function Privacy({ info }: { info: SiteLegalInfo }) {
           When you visit, our hosting keeps server logs of requests (such as the page asked for and when) for a short time, to keep the Site
           working and secure. This is in our legitimate interests.
         </li>
+        {info.analytics ? (
+          <li>
+            We count visits to this Site ourselves, without cookies and without storing anything on your device: which pages are viewed, which
+            website sent you here, and how many people visit each day. To tell visitors apart for one day only, we mix your IP address and browser
+            details with a random value that is replaced every day, and delete that mix when the day ends; we keep only the daily totals, which
+            cannot identify you. This is in our legitimate interests, to see how the Site is used.
+          </li>
+        ) : null}
         {info.fanClub ? (
           <li>
             If you join the fan club, we keep your email address, member number, when you joined and signed in, and whether you agreed to emails
@@ -105,6 +113,7 @@ function Cookies({ info, consent, path }: Data) {
   return (
     <>
       <p>Cookies are small files a site keeps on your device. This Site uses only the cookies it needs to work, unless you allow others.</p>
+      {info.analytics ? <p>This Site counts visits without cookies (see the privacy notice).</p> : null}
       <h2>Cookies this Site needs</h2>
       <ul>
         <li>{`bc_consent: remembers your cookie choice, for ${Math.round(CONSENT_DAYS / 30.4)} months.`}</li>

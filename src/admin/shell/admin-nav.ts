@@ -31,7 +31,8 @@ export type NavIcon =
   | "stories"
   | "approvals"
   | "staff"
-  | "billing";
+  | "billing"
+  | "analytics";
 
 /** The Artist the admin is working on, with its Sites, and the Site in view if any. */
 export type NavArtist = { id: string; name: string; access: ArtistAccess; sites: { id: string; name: string }[]; siteId: string | null };
@@ -47,7 +48,7 @@ type NavInput = {
 
 /**
  * The sidebar's groups for one screen: Overview; the current Artist's Site
- * (Pages, Theme, Privacy and cookies, Redirects, Media library), Content, Fan club and Inbox (Enquiries); and the Workspace (Approvals,
+ * (Pages, Theme, Privacy and cookies, Redirects, Analytics, Media library), Content, Fan club and Inbox (Enquiries); and the Workspace (Approvals,
  * Staff and roles, Billing). Each Staff member sees only what their role allows.
  */
 export function adminNav({ path, slug, isOwner, approves, artist }: NavInput): NavGroup[] {
@@ -62,6 +63,7 @@ export function adminNav({ path, slug, isOwner, approves, artist }: NavInput): N
       draft.push({ group: "Site", label: "Privacy and cookies", href: `${base}/sites/${site.id}/legal`, icon: "legal" });
       draft.push({ group: "Site", label: "Redirects", href: `${base}/sites/${site.id}/redirects`, icon: "redirects" });
     }
+    if (site && roleAllows(artist.access, "view-analytics")) draft.push({ group: "Site", label: "Analytics", href: `${base}/sites/${site.id}/analytics`, icon: "analytics" });
     if (roleAllows(artist.access, "use-media")) draft.push({ group: "Site", label: "Media library", href: `${at}/media`, icon: "media" });
     if (roleAllows(artist.access, "edit-content")) {
       draft.push(

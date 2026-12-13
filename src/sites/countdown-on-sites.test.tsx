@@ -38,6 +38,6 @@ describe("the Countdown on Sites", () => {
     expect(await visit(site, "/launch")).not.toContain("c-countdown");
     await setSitePlan(db, workspace.id, site.id, "plus", null);
     expect(await visit(site, "/launch")).toContain("2 days and 1 minute left");
-    expect(await whatStopsOnStandard(db, site.id)).toEqual([{ feature: "Countdown", stops: ["The Countdown on Launch (/launch)"] }]);
+    expect(await whatStopsOnStandard(db, site.id)).toContainEqual({ feature: "Countdown", stops: ["The Countdown on Launch (/launch)"] });
   });
 });

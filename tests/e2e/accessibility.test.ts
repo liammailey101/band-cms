@@ -593,6 +593,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Theme with refused CSS", () => `/midnight-mango${sitePath}/theme?error=css-syntax&field=customCss&detail=3`],
     ["Privacy and cookies", () => `/midnight-mango${sitePath}/legal?saved=1`],
     ["Redirects", () => `/midnight-mango${sitePath}/redirects?saved=1`],
+    ["Site analytics", () => `/midnight-mango${sitePath}/analytics`],
     ["Mailing list", () => `/midnight-mango/artists/${undertonesId}/mailing-list`],
     ["Enquiries", () => `/midnight-mango/artists/${undertonesId}/enquiries?deleted=1`],
     ["Import from a spreadsheet", () => `/midnight-mango/artists/${undertonesId}/import`],

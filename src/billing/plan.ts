@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { SITE_ANALYTICS_FEATURE } from "../analytics/plus-feature";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
 import { artists, sites } from "../db/schema";
@@ -40,7 +41,7 @@ export type PlusFeature = {
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** Every Plus feature. Each Plus feature's ticket adds itself here. */
-export const PLUS_FEATURES: PlusFeature[] = [SOCIAL_POSTING, linkInBioFeature, countdownFeature, homeTakeoverFeature, audioPlayerFeature];
+export const PLUS_FEATURES: PlusFeature[] = [SOCIAL_POSTING, linkInBioFeature, countdownFeature, homeTakeoverFeature, SITE_ANALYTICS_FEATURE, audioPlayerFeature];
 
 /** Start or stop each Plus feature for a Site that has just moved to `plan`. */
 export async function changePlusFeatures(tx: Tx, siteId: string, plan: Plan, features: readonly PlusFeature[] = PLUS_FEATURES) {
