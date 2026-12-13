@@ -86,7 +86,8 @@ export function undertonesHome(images: { homeHero: string }): ComponentSpec[] {
   return [
     {
       type: "hero-banner",
-      props: { image: images.homeHero, heading: "The Undertones", headingLevel: "1", hideHeading: true, height: "photo", effect: "vhs", fade: true, showSocial: true, featureNews: true, featuredLeaveOut: "live review, club" },
+      // As the old home page: the VHS effect never stops (LL chose this on Dec 13, knowing it fails WCAG 2.2.2; less-motion visitors still get the still photo).
+      props: { image: images.homeHero, heading: "The Undertones", headingLevel: "1", hideHeading: true, height: "photo", effect: "vhs", effectMotion: "forever", fade: true, showSocial: true, featureNews: true, featuredLeaveOut: "live review, club" },
     },
     // Up to five boxes under a News heading, leaving out the post over the hero (shown first on phones instead); no All news link, as before.
     {

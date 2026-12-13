@@ -112,11 +112,8 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-hero-banner__icons__item` | Hero banner: one social icon |
 | `.c-hero-banner__icons__link` | Hero banner: one social icon's link (a circle) |
 | `.c-hero-banner__icons__icon` | Hero banner: the icon itself (coloured with currentColor) |
-| `.c-hero-banner--vhs, .c-hero-banner__vhs` | Hero banner: with the VHS effect, and the effect's layers over the picture |
-| `.c-hero-banner__vhs-filters` | Hero banner VHS effect: the hidden SVG holding its colour fringe filters |
-| `.c-hero-banner__scanlines, .c-hero-banner__noise` | Hero banner VHS effect: the scanlines and the tape noise |
-| `.c-hero-banner__snow` | Hero banner VHS effect: the snow that clears as it tunes in |
-| `.c-hero-banner__tear` | Hero banner VHS effect: strips of the picture that tear sideways in a jolt (--1 to --6) |
+| `.c-hero-banner--vhs` | Hero banner: with the VHS effect ([data-vhs] is on once it draws, off when it can't) |
+| `.c-hero-banner__vhs` | Hero banner VHS effect: the moving picture drawn over the still one |
 | `.c-hero-banner__featured-row` | Hero banner: the Page-width row holding the featured News post over the bottom of the picture (tablets and wider) |
 | `.c-hero-banner__featured` | Hero banner: the featured News post (two thirds of the row) |
 | `.c-hero-banner__featured-date` | Hero banner: the featured post's date |

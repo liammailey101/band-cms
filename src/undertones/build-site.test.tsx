@@ -159,7 +159,7 @@ describe("building the Undertones Site's design", { timeout: 20_000 }, () => {
     expect(home).toContain('<h3 class="c-video-picks__title">Teenage Kicks</h3>');
     expect(home).toContain('<h2 class="c-hero-banner__featured-title"><a href="/news/big-news">Big news</a></h2>');
     expect(home).toMatch(/<section class="c-news-latest c-news-latest--boxes"><h2 class="c-news-latest__heading">News<\/h2><div class="c-news-latest__boxes"><ul class="c-news-latest__column c-news-latest__column--featured">[\s\S]*Big news[\s\S]*Older news/);
-    expect(home).toContain('<section class="c-hero-banner c-hero-banner--photo c-hero-banner--vhs c-hero-banner--fade" style="--c-hero-banner-fringe:url(#');
+    expect(home).toContain('<section class="c-hero-banner c-hero-banner--photo c-hero-banner--vhs c-hero-banner--fade">');
     expect(home).toContain('<h1 class="bc-visually-hidden">The Undertones</h1>');
     expect(home).toContain(`/_media/${first.images.homeHero}/`);
 
