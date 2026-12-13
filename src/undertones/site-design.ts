@@ -24,6 +24,8 @@ export const UNDERTONES_TOKENS: ThemeTokens = {
   radius: 4,
   buttonStyle: "solid",
   headingCase: "uppercase",
+  // Anton is heavy already: the old site set it at its regular weight.
+  headingWeight: "regular",
   contentWidth: 1152,
 };
 

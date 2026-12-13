@@ -104,6 +104,8 @@ describe("Theme CSS", () => {
     );
     // Same as the text: headings simply take the colour around them, as before.
     expect(themeCss(DEFAULT_TOKENS)).not.toContain("--bc-heading-ink");
+    expect(themeCss(DEFAULT_TOKENS)).toContain("--bc-heading-weight: 700;");
+    expect(themeCss({ ...DEFAULT_TOKENS, headingWeight: "regular" })).toContain("--bc-heading-weight: 400;");
     expect(css).toContain(`--bc-font-heading: "Playfair Display", serif;`);
   });
 

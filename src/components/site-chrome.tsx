@@ -275,7 +275,7 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
 }
 .c-header__name {
   font-family: var(--bc-font-heading);
-  font-weight: 700;
+  font-weight: var(--bc-heading-weight);
 }
 .c-header__toggle {
   min-height: 44px;

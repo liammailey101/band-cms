@@ -143,7 +143,7 @@ export const membershipCardComponent = defineComponent<CardProps, CardData>({
 }
 .c-membership-card__artist {
   font-family: var(--bc-font-heading);
-  font-weight: 700;
+  font-weight: var(--bc-heading-weight);
 }
 .c-membership-card__number strong {
   font-size: 2em;

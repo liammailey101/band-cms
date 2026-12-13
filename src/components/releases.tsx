@@ -461,7 +461,7 @@ export const releaseLatestComponent = defineComponent<LatestProps, ListedRelease
 }
 .c-release-latest__title {
   font-family: var(--bc-font-heading);
-  font-weight: 700;
+  font-weight: var(--bc-heading-weight);
 }
 .c-release-latest__meta {
   margin-block-end: var(--bc-space-2);

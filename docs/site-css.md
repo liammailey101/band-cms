@@ -35,6 +35,7 @@ Component CSS and custom CSS read the Theme only through these custom properties
 | `--bc-font-heading`, `--bc-font-body` | Font stacks |
 | `--bc-space-1` … `--bc-space-6` | Spacing: 1, 2, 3, 4, 6 and 8 times the spacing step |
 | `--bc-radius` | Corner radius |
+| `--bc-heading-weight` | `700` or `400`: headings bold or in the heading font's regular weight |
 | `--bc-heading-case` | `uppercase` or `none`: headings in capitals or as typed |
 | `--bc-content-width` | The widest the content column grows (1200px unless the Theme says otherwise) |
 | `--bc-button-background`, `--bc-button-text`, `--bc-button-border` | Set by the button style (solid or outline) |

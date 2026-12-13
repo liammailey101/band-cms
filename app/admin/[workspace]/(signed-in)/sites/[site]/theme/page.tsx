@@ -53,6 +53,10 @@ const HEADING_CASES = [
   { value: "as-typed", label: "As typed" },
   { value: "uppercase", label: "All capitals" },
 ];
+const HEADING_WEIGHTS = [
+  { value: "bold", label: "Bold" },
+  { value: "regular", label: "Regular (for heavy fonts such as Anton)" },
+];
 
 const COLOURS: { name: TokenName; label: string; hint: string }[] = [
   { name: "background", label: "Page background", hint: "Behind everything." },
@@ -135,6 +139,15 @@ export default async function ThemeScreen({ params, searchParams }: Props) {
                 options={HEADING_CASES}
                 defaultValue={values.headingCase}
                 error={errorOn("headingCase")}
+                summarised
+              />
+              <SelectField
+                id="theme-headingWeight"
+                name="headingWeight"
+                label="Heading weight"
+                options={HEADING_WEIGHTS}
+                defaultValue={values.headingWeight}
+                error={errorOn("headingWeight")}
                 summarised
               />
             </div>
