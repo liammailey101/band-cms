@@ -61,6 +61,22 @@ describe("Site analytics", () => {
     await send(adminHost, "/midnight-mango/billing/plan", { method: "POST", form: { site: siteId, plan: "plus" }, cookie });
   });
 
+  it("counts a ticket click the browser pings from the Site's own page, and lists the Site on the Workspace screen", async () => {
+    // A browser's ping: a POST naming the page it came from, with no cookies.
+    const ping = (from: string) =>
+      send(siteHost, "/_count/ticket-click", { method: "POST", form: { ping: "PING" }, headers: { "ping-from": from, "ping-to": "https://tickets.example/", "user-agent": FIREFOX } });
+    const clicks = async () => Number(/Ticket clicks<\/th><td[^>]*>([\d,]+)<\/td>/.exec((await screen()).body)![1].replace(/,/g, ""));
+    const before = await clicks();
+    expect((await ping(`http://${siteHost}/gigs`)).status).toBe(204);
+    expect((await ping("https://evil.example/")).status).toBe(204);
+    await settle();
+    expect(await clicks()).toBe(before + 1);
+
+    const workspace = await send(adminHost, "/midnight-mango/analytics?days=7&sort=ticket-click", { cookie });
+    expect(workspace.status).toBe(200);
+    expect(workspace.body).toContain(`${analyticsPath}?days=7`);
+  });
+
   it("leaves out bots and prefetches", async () => {
     const before = await screen();
     await send(siteHost, "/", { headers: { "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" } });
