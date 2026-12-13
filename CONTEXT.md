@@ -141,6 +141,10 @@ _Avoid_: Music player, jukebox, playlist widget
 What visitors do on a Plus Site, counted by Band CMS without cookies: page views, visitors, where they came from, and actions such as Fan club joins, mailing list sign-ups, ticket and Listen clicks and visits from Social posts. Seen per Site and across the Workspace.
 _Avoid_: Stats, tracking, Google Analytics
 
+**Link-in-bio page**:
+The Page an Artist links to from its Instagram and TikTok bios: an ordinary Page at /links that every Plus Site is given, built from Components that keep themselves up to date (latest Release, next Gigs, newest news, social links), which Designers can change like any Page and may show without the Site frame.
+_Avoid_: Linktree, bio link, landing page
+
 **Base template**:
 A ready-made set of Pages and a Theme that a new Site starts from, built only from Components so it stays fully editable.
 _Avoid_: Theme (a Theme is only the look), starter, layout
