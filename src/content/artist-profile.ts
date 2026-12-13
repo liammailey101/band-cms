@@ -64,6 +64,7 @@ const SOCIAL_SITES: [RegExp, string][] = [
   [/(^|\.)music\.apple\.com$/, "Apple Music"],
   [/(^|\.)bandcamp\.com$/, "Bandcamp"],
   [/(^|\.)soundcloud\.com$/, "SoundCloud"],
+  [/(^|\.)(bandsintown\.com|bnds\.us)$/, "Bandsintown"],
   [/(^|\.)threads\.(net|com)$/, "Threads"],
   [/(^|\.)bsky\.app$/, "Bluesky"],
   [/(^|\.)deezer\.com$/, "Deezer"],

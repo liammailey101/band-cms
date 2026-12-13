@@ -1,5 +1,5 @@
 {
-  "id": "ffc33720-04d4-4989-a3f7-47615c0c8378",
+  "id": "ef09da8d-c784-4391-a70e-76d1b4b20d7c",
   "prevId": "42771a9b-c1ac-4f58-9c4f-9ff19a15208f",
   "version": "7",
   "dialect": "postgresql",
@@ -827,12 +827,6 @@
         },
         "quantity": {
           "name": "quantity",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "plus_quantity": {
-          "name": "plus_quantity",
           "type": "integer",
           "primaryKey": false,
           "notNull": false
@@ -3050,6 +3044,13 @@
           "notNull": true,
           "default": "'[]'::jsonb"
         },
+        "web_copy": {
+          "name": "web_copy",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "content_hash": {
           "name": "content_hash",
           "type": "text",
@@ -4875,14 +4876,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "plan": {
-          "name": "plan",
-          "type": "site_plan",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'standard'"
-        },
         "redirects": {
           "name": "redirects",
           "type": "text",
@@ -5735,14 +5728,6 @@
         "live",
         "compilation",
         "other"
-      ]
-    },
-    "public.site_plan": {
-      "name": "site_plan",
-      "schema": "public",
-      "values": [
-        "standard",
-        "plus"
       ]
     }
   },
