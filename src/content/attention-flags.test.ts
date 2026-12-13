@@ -15,7 +15,7 @@ import { componentRegistry, mediaIdsOf } from "../components/registry";
 import { GIG_RULES, NEWS_RULES, PHOTO_GALLERY_RULES, RELEASE_RULES, SONG_RULES, VIDEO_GALLERY_RULES } from "./publish-rules";
 
 /** The rules each ATTENTION_RULES_VERSION was worked out under. */
-const RULES_FINGERPRINTS: Record<number, string> = { 1: "8e75ec39535b5d13" };
+const RULES_FINGERPRINTS: Record<number, string> = { 1: "8e75ec39535b5d13", 2: "0856fc536d69cf39" };
 
 function rulesFingerprint() {
   const rules = [GIG_RULES, NEWS_RULES, PHOTO_GALLERY_RULES, RELEASE_RULES, SONG_RULES, VIDEO_GALLERY_RULES, pageRules(componentRegistry)];
@@ -40,7 +40,7 @@ async function givenOwner() {
   return { workspace, artist, owner };
 }
 
-const gigInput = { slug: "", date: "2027-01-09", time: "", venue: "Ulster Hall", city: "Belfast", country: "UK", ticketUrl: "https://tickets.example", status: "on-sale", supportActs: "", setList: "", galleryUrl: "" };
+const gigInput = { slug: "", date: "2099-01-09", time: "", venue: "Ulster Hall", city: "Belfast", country: "UK", ticketUrl: "https://tickets.example", status: "on-sale", supportActs: "", setList: "", galleryUrl: "" };
 
 describe("stored Needs attention (#155)", () => {
   it("names the rules it was worked out under: when this fails, bump ATTENTION_RULES_VERSION and add its fingerprint", () => {

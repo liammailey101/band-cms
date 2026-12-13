@@ -23,7 +23,7 @@ afterAll(async () => {
   if (artistPath) await send(adminHost, `${artistPath}/remove/confirm`, { method: "POST", cookie });
 });
 
-const gig = { slug: "", date: "2027-01-09", time: "", venue: `Rules Hall ${run}`, city: "Belfast", country: "UK", status: "on-sale", ticketUrl: "https://tickets.example.com", supportActs: "", setList: "", galleryUrl: "" };
+const gig = { slug: "", date: "2099-01-09", time: "", venue: `Rules Hall ${run}`, city: "Belfast", country: "UK", status: "on-sale", ticketUrl: "https://tickets.example.com", supportActs: "", setList: "", galleryUrl: "" };
 
 describe("publish rules", () => {
   it("refuse to publish a News post with every problem in the summary", async () => {
