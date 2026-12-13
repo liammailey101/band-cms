@@ -351,6 +351,13 @@
       "when": 1797112834852,
       "tag": "0049_attention_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797189863998,
+      "tag": "0050_pages_hide_frame",
+      "breakpoints": true
     }
   ]
 }

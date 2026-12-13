@@ -303,7 +303,7 @@ export async function loadPreviewPage(db: Db, actor: Actor, pageId: string): Pro
 }
 
 function asPage(draft: PageDraft): PublishedPage {
-  return { title: draft.title, seoTitle: draft.seoTitle, seoDescription: draft.seoDescription, hideFromSearch: draft.hideFromSearch ?? false, components: placedComponents(draft) };
+  return { title: draft.title, seoTitle: draft.seoTitle, seoDescription: draft.seoDescription, hideFromSearch: draft.hideFromSearch ?? false, hideFrame: draft.hideFrame ?? false, components: placedComponents(draft) };
 }
 
 /**
@@ -338,7 +338,7 @@ export async function updatePageSettings(
   db: Db,
   actor: Actor,
   pageId: string,
-  input: { title: string; slug: string; seoTitle: string; seoDescription: string; hideFromSearch?: boolean },
+  input: { title: string; slug: string; seoTitle: string; seoDescription: string; hideFromSearch?: boolean; hideFrame?: boolean },
 ) {
   await changeDraft(db, actor, pageId, "settings", async (draft, { row, tx }) => {
     if (row.isFrame) throw new WorkspaceError("frame-has-no-settings");
@@ -355,7 +355,8 @@ export async function updatePageSettings(
       seoDescription: () => need(CHECKS.seoDescription(input.seoDescription), "seoDescription") || null,
     });
     const { slug: path, ...rest } = fields;
-    return { ...draft, ...rest, path, hideFromSearch: input.hideFromSearch ?? false };
+    // Detail layouts always show in the Site frame.
+    return { ...draft, ...rest, path, hideFromSearch: input.hideFromSearch ?? false, hideFrame: !row.detailOf && (input.hideFrame ?? false) };
   });
 }
 
@@ -514,6 +515,7 @@ export async function publishPage(db: Db, actor: Actor, pageId: string, options:
         seoTitle: draft.seoTitle,
         seoDescription: draft.seoDescription,
         hideFromSearch: draft.hideFromSearch ?? false,
+        hideFrame: draft.hideFrame ?? false,
         publishedAt: new Date(),
         draft: null,
       })
@@ -704,6 +706,7 @@ function snapshotOf(row: PageRow, components: LiveComponent[]): PageDraft {
     seoTitle: row.seoTitle,
     seoDescription: row.seoDescription,
     hideFromSearch: row.hideFromSearch,
+    hideFrame: row.hideFrame,
     components: live.map((c, i) => ({
       id: ids[i],
       type: c.type,

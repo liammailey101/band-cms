@@ -152,6 +152,8 @@ export type PageDraft = {
   seoDescription: string | null;
   /** Ask search engines not to list the Page (a robots noindex). Missing in Drafts saved before it existed. */
   hideFromSearch?: boolean;
+  /** Show the Page without the Site frame, such as a Link-in-bio page. Missing in Drafts saved before it existed. */
+  hideFrame?: boolean;
   /**
    * Every Component on the Page, in order. One inside a layout Component
    * (CONTEXT.md: Layout Component) names it as `parent`, and which of its
@@ -188,6 +190,11 @@ export const pages = pgTable(
     seoDescription: text("seo_description"),
     /** The live Page asks search engines not to list it (a robots noindex), such as a press kit or search results. */
     hideFromSearch: boolean("hide_from_search").notNull().default(false),
+    /**
+     * The live Page shows without the Site frame (no header, footer or announcement bar), such as a
+     * Link-in-bio page; the skip link, cookie banner and links to the Legal pages still show.
+     */
+    hideFrame: boolean("hide_frame").notNull().default(false),
     /** Null while the Page is unpublished. */
     publishedAt: timestamp("published_at", { withTimezone: true }),
     /**
