@@ -3,12 +3,13 @@ import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
 import { analyticsSalts, artistRoles, type ArtistRole } from "../db/schema";
-import { recordPageView } from "./counting";
+import { dropKeptSalt, recordPageView } from "./counting";
 import { readDayRange, siteAnalytics } from "./reports";
 
 const db = useTestDb({ beforeEach, afterAll });
 beforeEach(async () => {
   await db.delete(analyticsSalts);
+  dropKeptSalt();
 });
 
 const now = new Date("2026-12-10T15:00:00Z");

@@ -2,7 +2,8 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import { getDb } from "../db/client";
 import { log } from "../observability/log";
-import { isPersonViewing, recordPageView, visitorIp } from "./counting";
+import { clientIp } from "../security/client-ip";
+import { isPersonViewing, recordPageView } from "./counting";
 import { countsVisits } from "./plus";
 
 /**
@@ -18,7 +19,7 @@ export async function countPageView(page: { siteId: string; isPreview: boolean }
   const view = {
     siteId: page.siteId,
     path,
-    ip: visitorIp(request),
+    ip: clientIp(request),
     userAgent: request.get("user-agent") ?? "",
     referrer: request.get("referer"),
     host: request.get("host") ?? "",

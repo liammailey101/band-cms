@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { platformDomain, send } from "./http";
 import { adminHost, signInAs } from "./outbox";
 
-/** Site analytics (#189) against the real app: a person's page view is counted, a bot's and a preview's are not. */
+/** Site analytics (#189) against the real app: a person's page view is counted, a bot's and a prefetch's are not (previews are skipped in src/analytics/count-page-view.ts). */
 const siteHost = `undertones.${platformDomain}`;
 const FIREFOX = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0";
 let cookie = "";

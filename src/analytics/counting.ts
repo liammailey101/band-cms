@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { lt, sql } from "drizzle-orm";
+import { eq, gt, lt, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { analyticsDays, analyticsPages, analyticsReferrers, analyticsSalts, analyticsVisitors } from "../db/schema";
 import { isoSiteDate } from "../content/dates";
@@ -38,11 +38,6 @@ export function isPersonViewing(headers: Pick<Headers, "get">) {
   return headers.get("next-router-prefetch") === null;
 }
 
-/** The visitor's IP address: X-Real-IP, else the last X-Forwarded-For entry (the one the nearest proxy added, which a visitor can't fake). */
-export function visitorIp(headers: Pick<Headers, "get">) {
-  return headers.get("x-real-ip")?.trim() || headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unknown";
-}
-
 /** The visitor's hash for one Site on the day `salt` belongs to. Never stored past that day. */
 export function visitorHash(salt: string, view: Pick<PageView, "siteId" | "ip" | "userAgent">) {
   return createHash("sha256").update(`${salt}\n${view.siteId}\n${view.ip}\n${view.userAgent}`).digest("base64url");
@@ -67,22 +62,30 @@ export function referrerSource(referrer: string | null, host: string) {
 /** Longest address kept; longer ones are cut, so a stray link can't store much. */
 const LONGEST_PATH = 300;
 
+/** The salt this server last used, so most views read none from the database. */
+let kept: { day: string; salt: string } | null = null;
+
 /**
- * Today's salt, made on the day's first view. Making one also deletes earlier days' salts and visitor
- * hashes: by then their totals are in analytics_days for good.
+ * The salt for `day`, made on the day's first view. Null when the day is already over (a view counted
+ * just after midnight, after the next day's salt was made and this one deleted), so it isn't counted
+ * under a new salt and its visitor twice. The first time this server sees a day, earlier days' salts
+ * and visitor hashes are deleted: by then their totals are in analytics_days for good.
  */
-async function saltFor(db: Db, day: string) {
-  const made = await db
-    .insert(analyticsSalts)
-    .values({ day, salt: randomBytes(32).toString("base64url") })
-    .onConflictDoNothing()
-    .returning({ salt: analyticsSalts.salt });
-  if (made[0]) {
-    await forgetEarlierDays(db, day);
-    return made[0].salt;
-  }
-  const [kept] = await db.select({ salt: analyticsSalts.salt }).from(analyticsSalts).where(sql`${analyticsSalts.day} = ${day}`);
-  return kept.salt;
+async function saltFor(db: Db, day: string): Promise<string | null> {
+  if (kept?.day === day) return kept.salt;
+  const [later] = await db.select({ day: analyticsSalts.day }).from(analyticsSalts).where(gt(analyticsSalts.day, day)).limit(1);
+  if (later) return null;
+  await db.insert(analyticsSalts).values({ day, salt: randomBytes(32).toString("base64url") }).onConflictDoNothing();
+  const [row] = await db.select({ salt: analyticsSalts.salt }).from(analyticsSalts).where(eq(analyticsSalts.day, day));
+  if (!row) return null;
+  await forgetEarlierDays(db, day);
+  kept = { day, salt: row.salt };
+  return row.salt;
+}
+
+/** Forget the salt this server holds, as a restart would (for tests, which empty the database between them). */
+export function dropKeptSalt() {
+  kept = null;
 }
 
 /** Delete every salt and visitor hash from before `today` (a UK date): only daily totals outlive their day. */
@@ -91,10 +94,16 @@ export async function forgetEarlierDays(db: Db, today: string) {
   await db.delete(analyticsSalts).where(lt(analyticsSalts.day, today));
 }
 
+/** The daily sweep (/_jobs/analytics-sweep): forget yesterday's salt and visitor hashes even if no Site has a view today. */
+export async function sweepAnalytics(db: Db, now: Date) {
+  await forgetEarlierDays(db, isoSiteDate(now));
+}
+
 /** Count one page view on its Site's totals for the UK day of `now`. The caller has checked the Site has Plus and the viewer is a person. */
 export async function recordPageView(db: Db, view: PageView, now: Date) {
   const day = isoSiteDate(now);
   const salt = await saltFor(db, day);
+  if (!salt) return;
   const path = (view.path || "/").slice(0, LONGEST_PATH);
   const source = referrerSource(view.referrer, view.host);
   await db.transaction(async (tx) => {

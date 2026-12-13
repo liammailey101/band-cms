@@ -22,7 +22,7 @@ export const RANGE_PRESETS = [
 const LONGEST_RANGE_DAYS = 731;
 
 /** How many rows the top Pages and other-website lists show. */
-const TOP = 20;
+const TOP_ROWS = 20;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -98,14 +98,14 @@ export async function siteAnalytics(db: Db, actor: Actor, siteId: string, range:
       .where(and(eq(analyticsPages.siteId, site.id), between(analyticsPages.day, range.from, range.to)))
       .groupBy(analyticsPages.path)
       .orderBy(desc(views), analyticsPages.path)
-      .limit(TOP),
+      .limit(TOP_ROWS),
     db
       .select({ source: analyticsReferrers.source, views })
       .from(analyticsReferrers)
       .where(and(eq(analyticsReferrers.siteId, site.id), between(analyticsReferrers.day, range.from, range.to)))
       .groupBy(analyticsReferrers.source)
       .orderBy(desc(views), analyticsReferrers.source)
-      .limit(TOP),
+      .limit(TOP_ROWS),
     countsVisits(db, site.id, now),
   ]);
   const byDay = new Map(dayRows.map((row) => [row.day, row]));

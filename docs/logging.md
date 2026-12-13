@@ -57,6 +57,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `admin.theme_chosen` | info | `method`, `path`, `status`, `durationMs` | A browser chose the admin's Light, Dark or System theme |
 | `job.bandsintown_sync` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the Bandsintown sync (404 without the right `CRON_SECRET`) |
 | `job.billing_sync` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the daily billing run (404 without the right `CRON_SECRET`) |
+| `job.analytics_sweep` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the daily Site analytics sweep, which deletes yesterday's salt and visitor hashes (404 without the right `CRON_SECRET`) |
 | `billing.webhook` | info | `method`, `path`, `status`, `durationMs` | Stripe called the webhook (404 when Stripe isn't set up, 400 for a bad signature) |
 | `site.mailing_list` | info | `method`, `path`, `status`, `durationMs` | A visitor posted the Mailing list sign-up form |
 | `site.enquiry` | info | `method`, `path`, `status`, `durationMs` | A visitor posted an Enquiry form |
@@ -156,6 +157,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `billing.site_free` | `siteId`, `until` (ISO time, or null when billed again) |
 | `secrets.dev_key` (warn) | `SECRETS_KEY` is not set, so local development's fixed key encrypts stored API keys |
 | `site.consent.chosen` | `siteId`, `artistId`, `choice` (`all` or `essential`). Never anything about the visitor. |
+| `analytics.count_failed` (error) | `siteId`, with the error: a page view could not be counted (the page was already served). Never the visitor's IP address or browser. |
 | `site.legal_saved` | `artistId`, `siteId`, `staffId`: a Site's legal settings (who runs it, contact) were saved |
 | `site.redirects_saved` | `artistId`, `siteId`, `staffId`, `count`: a Designer saved a Site's redirects |
 | `theme.saved` | `artistId`, `siteId`, `version`, `change` (`tokens`, `custom_css`, `restored`, `saved_theme`), and `restoredFrom` for a restore or `savedThemeId` for a Saved theme copied in |

@@ -7,7 +7,7 @@ import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
-import { Input } from "@/admin/ui/input";
+import { WhenInput } from "@/admin/components/when-input";
 import { Label } from "@/admin/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
@@ -21,14 +21,14 @@ type Props = {
 
 export const metadata: Metadata = { title: "Analytics" };
 
-const number = (value: number) => value.toLocaleString("en-GB");
+const formatCount = (value: number) => value.toLocaleString("en-GB");
 const dayLabel = (day: string, style: "short" | "long" = "short") => formatSiteDate(new Date(`${day}T12:00:00Z`), style);
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Total({ label, value }: { label: string; value: number }) {
   return (
     <div className="grid gap-1 rounded-lg border bg-card p-4">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-3xl font-semibold tabular-nums">{number(value)}</dd>
+      <dd className="text-3xl font-semibold tabular-nums">{formatCount(value)}</dd>
     </div>
   );
 }
@@ -50,7 +50,7 @@ function CountTable({ caption, head, rows, empty }: { caption: string; head: str
         {rows.map((row) => (
           <TableRow key={row.name}>
             <TableCell className="break-all">{row.name}</TableCell>
-            <TableCell className="text-right tabular-nums">{number(row.views)}</TableCell>
+            <TableCell className="text-right tabular-nums">{formatCount(row.views)}</TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -66,7 +66,8 @@ function CountTable({ caption, head, rows, empty }: { caption: string; head: str
 export default async function SiteAnalyticsScreen({ params, searchParams }: Props) {
   const { workspace: slug, site: siteId } = await params;
   const now = new Date();
-  const range = readDayRange(await searchParams, now);
+  const query = await searchParams;
+  const range = readDayRange(query, now);
   const { staff } = await requireStaff(slug);
   const report = await siteAnalytics(getDb(), staff, siteId, range, now).catch(notFoundOnRefusal);
   const { site, totals, days } = report;
@@ -76,7 +77,7 @@ export default async function SiteAnalyticsScreen({ params, searchParams }: Prop
   const summary =
     totals.visitors === 0
       ? `Bar chart of visitors per day, ${between}: no visitors.`
-      : `Bar chart of visitors per day, ${between}: ${number(totals.visitors)} in all, most on ${dayLabel(busiest.day, "long")} (${number(busiest.visitors)}). The table "Each day" below gives every day's numbers.`;
+      : `Bar chart of visitors per day, ${between}: ${formatCount(totals.visitors)} in all, most on ${dayLabel(busiest.day, "long")} (${formatCount(busiest.visitors)}). The table "Each day" below gives every day's numbers.`;
 
   return (
     <>
@@ -90,21 +91,26 @@ export default async function SiteAnalyticsScreen({ params, searchParams }: Prop
           </Notice>
         )}
 
-        <form method="get" action={path} className="flex flex-wrap items-end gap-4" aria-label="Date range">
+        <form method="get" action={path} className="flex flex-wrap items-start gap-4" aria-label="Date range">
           <div className="grid gap-2">
             <Label htmlFor="analytics-from">From</Label>
-            <Input id="analytics-from" name="from" type="date" defaultValue={range.from} max={range.to} className="w-auto" />
+            <WhenInput id="analytics-from" name="from" type="date" defaultValue={range.from} />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="analytics-to">To</Label>
-            <Input id="analytics-to" name="to" type="date" defaultValue={range.to} className="w-auto" />
+            <WhenInput id="analytics-to" name="to" type="date" defaultValue={range.to} />
           </div>
-          <Button type="submit" variant="outline">
+          <Button type="submit" variant="outline" className="mt-7">
             Show
           </Button>
-          <nav aria-label="Quick ranges" className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+          <nav aria-label="Quick ranges" className="mt-9 flex flex-wrap gap-x-4 gap-y-2 text-sm">
             {RANGE_PRESETS.map((preset) => (
-              <Link key={preset.days} href={`${path}?days=${preset.days}`} className="underline underline-offset-4">
+              <Link
+                key={preset.days}
+                href={`${path}?days=${preset.days}`}
+                aria-current={query.days === String(preset.days) || (!query.days && !query.from && preset.days === 28) ? "page" : undefined}
+                className="underline underline-offset-4 aria-[current=page]:font-semibold aria-[current=page]:no-underline"
+              >
                 {preset.label}
               </Link>
             ))}
@@ -112,8 +118,8 @@ export default async function SiteAnalyticsScreen({ params, searchParams }: Prop
         </form>
 
         <dl className="grid gap-4 sm:grid-cols-2">
-          <Stat label="Visitors" value={totals.visitors} />
-          <Stat label="Page views" value={totals.pageViews} />
+          <Total label="Visitors" value={totals.visitors} />
+          <Total label="Page views" value={totals.pageViews} />
         </dl>
         <p className="max-w-prose text-sm text-muted-foreground">
           Counted without cookies. A visitor is counted once a day: someone who comes back on another day is counted again, so Visitors adds up
@@ -143,8 +149,8 @@ export default async function SiteAnalyticsScreen({ params, searchParams }: Prop
                     <TableHead scope="row" className="font-normal">
                       <time dateTime={day.day}>{dayLabel(day.day, "long")}</time>
                     </TableHead>
-                    <TableCell className="text-right tabular-nums">{number(day.visitors)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{number(day.pageViews)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatCount(day.visitors)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatCount(day.pageViews)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

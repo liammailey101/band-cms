@@ -9,7 +9,7 @@ const WIDTH = 720;
 const HEIGHT = 200;
 const LEFT = 40;
 const BOTTOM = 24;
-const TOP = 8;
+const TOP_MARGIN = 8;
 const GAP = 2;
 
 /**
@@ -20,20 +20,20 @@ const GAP = 2;
 export function DailyBarChart({ days, summary, label }: { days: { day: string; value: number; dayLabel: string }[]; summary: string; label: string }) {
   const top = niceCeiling(Math.max(0, ...days.map((d) => d.value)));
   const plotWidth = WIDTH - LEFT;
-  const plotHeight = HEIGHT - TOP - BOTTOM;
+  const plotHeight = HEIGHT - TOP_MARGIN - BOTTOM;
   const slot = plotWidth / Math.max(days.length, 1);
   const barWidth = Math.max(slot - GAP, 1);
   const radius = Math.min(4, barWidth / 2);
-  const y = (value: number) => TOP + plotHeight - (value / top) * plotHeight;
+  const y = (value: number) => TOP_MARGIN + plotHeight - (value / top) * plotHeight;
   const ticks = [0, top / 2, top];
 
   return (
-    <figure className="grid gap-2">
+    <div>
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="h-auto w-full" role="img" aria-label={summary}>
         {ticks.map((tick) => (
           <g key={tick} aria-hidden="true">
             <line x1={LEFT} x2={WIDTH} y1={y(tick)} y2={y(tick)} className="stroke-border" strokeWidth={1} />
-            <text x={LEFT - 6} y={y(tick)} dy="0.35em" textAnchor="end" className="fill-muted-foreground text-[11px]">
+            <text x={LEFT - 6} y={y(tick)} dy="0.35em" textAnchor="end" className="fill-muted-foreground text-[13px]">
               {Number.isInteger(tick) ? tick.toLocaleString("en-GB") : ""}
             </text>
           </g>
@@ -45,7 +45,7 @@ export function DailyBarChart({ days, summary, label }: { days: { day: string; v
             <g key={d.day}>
               <title>{`${d.dayLabel}: ${d.value.toLocaleString("en-GB")} ${label}`}</title>
               {/* A taller, invisible target than the bar itself, so short bars are easy to hover. */}
-              <rect x={x} y={TOP} width={barWidth} height={plotHeight} fill="transparent" />
+              <rect x={x} y={TOP_MARGIN} width={barWidth} height={plotHeight} fill="transparent" />
               {d.value > 0 ? (
                 <path
                   d={`M${x},${y(0)} V${y(d.value) + Math.min(radius, height)} q0,${-Math.min(radius, height)} ${radius},${-Math.min(radius, height)} H${x + barWidth - radius} q${radius},0 ${radius},${Math.min(radius, height)} V${y(0)} Z`}
@@ -56,7 +56,7 @@ export function DailyBarChart({ days, summary, label }: { days: { day: string; v
           );
         })}
         {days.length > 0 ? (
-          <g aria-hidden="true" className="fill-muted-foreground text-[11px]">
+          <g aria-hidden="true" className="fill-muted-foreground text-[13px]">
             <text x={LEFT} y={HEIGHT - 6}>
               {days[0].dayLabel}
             </text>
@@ -66,6 +66,6 @@ export function DailyBarChart({ days, summary, label }: { days: { day: string; v
           </g>
         ) : null}
       </svg>
-    </figure>
+    </div>
   );
 }

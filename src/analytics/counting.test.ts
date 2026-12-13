@@ -2,12 +2,13 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenSite } from "../../tests/fixtures";
 import { analyticsDays, analyticsPages, analyticsReferrers, analyticsSalts, analyticsVisitors } from "../db/schema";
-import { isPersonViewing, recordPageView, referrerSource, visitorHash, visitorIp, type PageView } from "./counting";
+import { isPersonViewing, recordPageView, referrerSource, dropKeptSalt, sweepAnalytics, visitorHash, type PageView } from "./counting";
 
 const db = useTestDb({ beforeEach, afterAll });
 // Salts belong to no Workspace, so emptying the database leaves them: start each test without.
 beforeEach(async () => {
   await db.delete(analyticsSalts);
+  dropKeptSalt();
 });
 
 const FIREFOX = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0";
@@ -40,10 +41,6 @@ describe("who is counted", () => {
     expect(isPersonViewing(headers({ "user-agent": FIREFOX, ...extra }))).toBe(false);
   });
 
-  it("takes the IP address the nearest proxy saw", () => {
-    expect(visitorIp(headers({ "x-forwarded-for": "6.6.6.6, 203.0.113.9" }))).toBe("203.0.113.9");
-    expect(visitorIp(headers({ "x-real-ip": "198.51.100.1", "x-forwarded-for": "6.6.6.6" }))).toBe("198.51.100.1");
-  });
 });
 
 describe("where a view came from", () => {
@@ -146,6 +143,30 @@ describe("recordPageView", () => {
     expect((await db.select({ day: analyticsSalts.day }).from(analyticsSalts)).map((s) => s.day)).toEqual(["2026-12-11"]);
     expect((await db.select({ day: analyticsVisitors.day }).from(analyticsVisitors)).map((v) => v.day)).toEqual(["2026-12-11"]);
     expect(await db.select().from(analyticsDays)).toHaveLength(2);
+  });
+
+  it("doesn't count a view from a day that is over, after the next day's salt was made", async () => {
+    const { view } = await aSite();
+    await recordPageView(db, view(), morning);
+    await recordPageView(db, view(), nextDay);
+    dropKeptSalt(); // another server, still finishing yesterday's view
+    await recordPageView(db, view({ ip: "198.51.100.1" }), evening);
+
+    const days = await db.select({ day: analyticsDays.day, visitors: analyticsDays.visitors }).from(analyticsDays);
+    expect(days.sort((a, b) => a.day.localeCompare(b.day))).toEqual([
+      { day: "2026-12-10", visitors: 1 },
+      { day: "2026-12-11", visitors: 1 },
+    ]);
+    expect((await db.select({ day: analyticsSalts.day }).from(analyticsSalts)).map((s) => s.day)).toEqual(["2026-12-11"]);
+  });
+
+  it("forgets yesterday's hashes in the daily sweep, even when no one visits today", async () => {
+    const { view } = await aSite();
+    await recordPageView(db, view(), morning);
+    await sweepAnalytics(db, nextDay);
+    expect(await db.select().from(analyticsSalts)).toEqual([]);
+    expect(await db.select().from(analyticsVisitors)).toEqual([]);
+    expect(await db.select().from(analyticsDays)).toHaveLength(1);
   });
 
   it("uses UK days: just after midnight in summer is the next day", async () => {
