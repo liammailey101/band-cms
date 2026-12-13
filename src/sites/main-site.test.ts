@@ -86,6 +86,7 @@ describe("An item's public address on a Site", () => {
       { siteId: site.id, path: "/tour-dates/reviews/{slug}", title: "Live review", detailOf: "news", detailTag: "live review", publishedAt: live },
       { siteId: site.id, path: "/songs/{slug}", title: "Song", detailOf: "song", publishedAt: live },
       { siteId: site.id, path: "/gigs/{slug}", title: "Gig", detailOf: "gig", publishedAt: null },
+      { siteId: site.id, path: "/releases/{year}/{month}/{slug}", title: "Release", detailOf: "release", publishedAt: live },
     ]);
     return site;
   }
@@ -105,10 +106,18 @@ describe("An item's public address on a Site", () => {
     );
   });
 
+  it("dates a day by its own year and month", async () => {
+    const site = await siteWithLayouts();
+
+    expect(await itemAddressOnSite(db, site, { contentType: "release", slug: "hypnotised", date: "1980-04-01" }, ORIGIN)).toBe(
+      "https://undertones.bandcms.localhost/releases/1980/04/hypnotised",
+    );
+  });
+
   it("is none when the Site has no live Detail layout for the item", async () => {
     const site = await siteWithLayouts();
 
     expect(await itemAddressOnSite(db, site, { contentType: "gig", slug: "derry-1979", date: new Date() }, ORIGIN)).toBeNull();
-    expect(await itemAddressOnSite(db, site, { contentType: "release", slug: "hypnotised", date: new Date() }, ORIGIN)).toBeNull();
+    expect(await itemAddressOnSite(db, site, { contentType: "photo-gallery", slug: "derry", date: new Date() }, ORIGIN)).toBeNull();
   });
 });

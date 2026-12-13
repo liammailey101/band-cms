@@ -112,7 +112,7 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
           <p className="text-sm text-muted-foreground">
             {isMain
               ? `This is ${site.artistName}'s Main Site. Social posts link to items here unless a post says otherwise.`
-              : `${site.artistName}'s Main Site is ${mainSite?.name}. Social posts link to items there unless a post says otherwise.`}
+              : `${site.artistName}'s Main Site is ${mainSite?.name ?? "another Site"}. Social posts link to items there unless a post says otherwise.`}
           </p>
           {isMain ? null : (
             <form method="post" action={adminPath(slug, `/sites/${site.id}/main`)}>

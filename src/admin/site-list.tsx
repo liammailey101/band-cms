@@ -6,7 +6,7 @@ import { Badge } from "./ui/badge";
 type Props = {
   adminOrigin: string;
   /** `isMain` marks the Artist's Main Site. */
-  sites: { id: string; name: string; subdomain: string; isMain?: boolean }[];
+  sites: { id: string; name: string; subdomain: string; isMain: boolean }[];
   /** The admin address of a Site (its Pages; its Theme is under `/theme`), for those who may design it. */
   designHref?: (siteId: string) => string;
 };
