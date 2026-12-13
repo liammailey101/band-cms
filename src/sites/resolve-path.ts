@@ -120,6 +120,14 @@ export type PathRefusal = { refused: "not-found" } | { refused: "preview"; reaso
 /** An old address: where it moved to (sent on permanently). */
 export type PathRedirect = { redirect: string };
 
+/** The URL patterns a Site's live Detail layouts give its items: one main pattern a Content type, and any for one tag. */
+export function detailRoutesOf(layouts: readonly { pattern: string; detailOf: ContentType; detailTag: string | null }[]): Pick<ResolvedPath, "detailPatterns" | "taggedDetailPatterns"> {
+  return {
+    detailPatterns: Object.fromEntries(layouts.filter((l) => !l.detailTag).map((l) => [l.detailOf, l.pattern])),
+    taggedDetailPatterns: layouts.flatMap((l) => (l.detailTag ? [{ contentType: l.detailOf, tag: l.detailTag, pattern: l.pattern }] : [])),
+  };
+}
+
 /**
  * Find what a Site shows at an address, in this order: a Page at exactly
  * that address; page N of a Page's lists (`<address>/page/N`); an item of a
@@ -131,9 +139,8 @@ export type PathRedirect = { redirect: string };
  */
 export async function resolveSitePath(db: Db, site: Site, segments: string[], now: Date): Promise<ResolvedPath | PathRefusal | PathRedirect> {
   const [layouts, frame] = await Promise.all([loadDetailLayouts(db, site.id), loadPublishedFrame(db, site.id)]);
-  const detailPatterns = Object.fromEntries(layouts.filter((l) => !l.detailTag).map((l) => [l.detailOf, l.pattern])) as ResolvedPath["detailPatterns"];
-  const taggedDetailPatterns = layouts.flatMap((l) => (l.detailTag ? [{ contentType: l.detailOf, tag: l.detailTag, pattern: l.pattern }] : []));
-  const routes = { detailPatterns, taggedDetailPatterns };
+  const routes = detailRoutesOf(layouts);
+  const { taggedDetailPatterns } = routes;
   /** A live item's address on this Site, if it has one. */
   async function itemAddress(contentType: ContentType, slug: string) {
     const found = await DETAIL_ITEMS[contentType].find(db, site.artistId, { slug }, now);
