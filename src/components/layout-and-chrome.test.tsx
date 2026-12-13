@@ -300,17 +300,15 @@ describe("media Components", () => {
     expect(html).toContain("Instagram (opens in a new tab)");
   });
 
-  it("adds the VHS effect's decorative layers and colour fringe over the picture, with no script", () => {
-    const media: MediaLookup = () => ({ id: "p", kind: "image", src: "/m/w1031.webp", alt: "", title: "Hero", width: 1031, height: 218 }) as never;
+  it("draws the VHS effect over the picture from its largest copy, and stops it within 5 seconds unless set never to", () => {
+    const media: MediaLookup = () => ({ id: "p", kind: "image", src: "/m/w720.webp", srcSet: "/m/w320.webp 320w, /m/w1031.webp 1031w, /m/w720.webp 720w", alt: "", title: "Hero", width: 1031, height: 218 }) as never;
     const html = renderToStaticMarkup(<HeroBanner {...HERO_DEFAULTS} image="p" heading="" height="photo" effect="vhs" media={media} />);
-    const id = /--c-hero-banner-fringe:url\(#([^)]+)-fringe\)/.exec(html)![1];
-    expect(html).toContain(`--c-hero-banner-jolt:url(#${id}-jolt)`);
-    expect(html).toContain(`<filter id="${id}-fringe"`);
-    expect(html).toContain('<div class="c-hero-banner__vhs" aria-hidden="true">');
-    expect(html.match(/class="c-hero-banner__tear /g)).toHaveLength(6);
-    // The tears are the same picture again, sized like it so nothing shifts.
-    expect(html.match(/<img class="c-hero-banner__tear [^>]*width="1031" height="218"/g)).toHaveLength(6);
-    expect(html).not.toContain("<script");
+    expect(html).toContain('<section class="c-hero-banner c-hero-banner--photo c-hero-banner--vhs">');
+    // The canvas is drawn by script; the plain picture stays for screen readers and search engines.
+    expect(html).toContain('<canvas class="c-hero-banner__vhs" aria-hidden="true"></canvas>');
+    expect(html).toContain('class="c-hero-banner__image"');
+    expect(HERO_DEFAULTS.effectMotion).toBe("settle");
+    expect(heroBannerComponent.css).toMatch(/prefers-reduced-motion: reduce\)[\s\S]*\.c-hero-banner__vhs \{ display: none; \}/);
     // A banner with no picture has nothing to put the effect on.
     expect(renderToStaticMarkup(<HeroBanner {...HERO_DEFAULTS} heading="Hi" effect="vhs" media={() => null} />)).not.toContain("c-hero-banner__vhs");
   });

@@ -1,4 +1,5 @@
-import { Fragment, useId, type CSSProperties } from "react";
+import { Fragment } from "react";
+import { HeroVhs } from "./hero-vhs";
 import { z } from "zod";
 import type { ArtistLink } from "../db/schema";
 import { PlayerConsent, playerConsent, playerConsentClassNames, playerConsentCss, type PlayerConsentData } from "./player-consent";
@@ -31,6 +32,7 @@ const heroSchema = z.object({
   buttonLink: optionalLink,
   height: z.enum(["short", "medium", "tall", "photo"]),
   effect: z.enum(["none", "vhs"]).default("none"),
+  effectMotion: z.enum(["settle", "forever"]).default("settle"),
   fade: z.boolean().default(false),
   showSocial: z.boolean().default(false),
   featureNews: z.boolean().default(false),
@@ -60,66 +62,16 @@ function FeaturedNews({ post }: { post: ListedPost }) {
   );
 }
 
-/** Tape noise: SVG turbulence, as fine grain (noise) or coarse snow, drawn twice the banner's size so moving it shows fresh grain. */
-function NoiseLayer({ id, className, frequency }: { id: string; className: string; frequency: number }) {
-  return (
-    <svg className={className} focusable="false">
-      <filter id={id}>
-        <feTurbulence type="fractalNoise" baseFrequency={frequency} numOctaves={3} stitchTiles="stitch" />
-        <feColorMatrix type="saturate" values="0" />
-      </filter>
-      <rect width="100%" height="100%" filter={`url(#${id})`} />
-    </svg>
-  );
-}
-
-/**
- * One colour fringe: red moved right and blue left by `shift` (a share of
- * the picture's width, so it looks the same at every screen size), green in place.
- */
-function FringeFilter({ id, shift }: { id: string; shift: number }) {
-  return (
-    <filter id={id} x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" colorInterpolationFilters="sRGB">
-      <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red" />
-      <feOffset in="red" dx={shift} result="redShifted" />
-      <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="green" />
-      <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="blue" />
-      <feOffset in="blue" dx={-shift} result="blueShifted" />
-      <feBlend in="redShifted" in2="green" mode="screen" result="redGreen" />
-      <feBlend in="redGreen" in2="blueShifted" mode="screen" />
-    </filter>
-  );
+/** The largest copy of the picture, for the VHS effect to draw from. */
+function largestSource(picture: { src: string; srcSet?: string }) {
+  const sizes = (picture.srcSet ?? "").split(",").flatMap((entry) => {
+    const [url, width] = entry.trim().split(/\s+/);
+    return url && width?.endsWith("w") ? [{ url, width: Number.parseInt(width, 10) }] : [];
+  });
+  return sizes.sort((a, b) => b.width - a.width)[0]?.url ?? picture.src;
 }
 
 const NO_DATA: HeroData = { links: [], featured: null };
-
-/** How many strips of the picture tear sideways in a jolt. */
-const TEARS = 6;
-
-/**
- * The VHS effect's layers over the picture, all decorative and made of CSS
- * and SVG only (no script): tape snow that clears as it "tunes in", noise,
- * scanlines, and strips of the picture that tear sideways in two jolts. The
- * colour fringe is an SVG filter the picture itself uses. Everything that
- * moves stops within 5 seconds (WCAG 2.2.2), leaving the fringe and scanlines.
- */
-function VhsLayers({ id, src }: { id: string; src: { src: string; srcSet?: string; focus?: string | null; width: number | null; height: number | null } }) {
-  return (
-    <div className="c-hero-banner__vhs" aria-hidden="true">
-      <svg className="c-hero-banner__vhs-filters" width="0" height="0" focusable="false">
-        <FringeFilter id={`${id}-fringe`} shift={0.0013} />
-        <FringeFilter id={`${id}-jolt`} shift={0.0055} />
-      </svg>
-      {Array.from({ length: TEARS }, (_, i) => (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img key={i} className={`c-hero-banner__tear c-hero-banner__tear--${i + 1}`} src={src.src} srcSet={src.srcSet} style={focusStyle(src)} sizes="100vw" alt="" width={src.width ?? undefined} height={src.height ?? undefined} decoding="async" />
-      ))}
-      <div className="c-hero-banner__scanlines" />
-      <NoiseLayer id={`${id}-noise`} className="c-hero-banner__noise" frequency={0.85} />
-      <NoiseLayer id={`${id}-snow`} className="c-hero-banner__snow" frequency={0.5} />
-    </div>
-  );
-}
 
 /**
  * A big picture across the Page with a heading, a line of text and a button
@@ -127,12 +79,10 @@ function VhsLayers({ id, src }: { id: string; src: { src: string; srcSet?: strin
  * effect, a fade into the Page below, and the Artist's social icons down its
  * right edge.
  */
-export function HeroBanner({ image, heading, headingLevel, hideHeading, text, buttonLabel, buttonLink, height, effect, fade, showSocial, media, data = NO_DATA }: HeroProps & {
+export function HeroBanner({ image, heading, headingLevel, hideHeading, text, buttonLabel, buttonLink, height, effect, effectMotion, fade, showSocial, media, data = NO_DATA }: HeroProps & {
   media: MediaLookup;
   data?: HeroData;
 }) {
-  // Stable between renders, and unique on the Page, so two banners' filters stay apart.
-  const id = useId();
   const found = media(image);
   const picture = found?.kind === "image" ? found : null;
   const target = buttonLabel && buttonLink ? linkTarget(buttonLink) : null;
@@ -141,9 +91,8 @@ export function HeroBanner({ image, heading, headingLevel, hideHeading, text, bu
   const hasVhs = effect === "vhs" && picture !== null;
   const shownHeading = hideHeading ? "" : heading;
   const classes = ["c-hero-banner", `c-hero-banner--${height}`, hasVhs ? "c-hero-banner--vhs" : "", fade ? "c-hero-banner--fade" : ""].filter(Boolean).join(" ");
-  const filters = hasVhs ? ({ "--c-hero-banner-fringe": `url(#${id}-fringe)`, "--c-hero-banner-jolt": `url(#${id}-jolt)` } as CSSProperties) : undefined;
   return (
-    <section className={classes} style={filters}>
+    <section className={classes}>
       {picture ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -159,7 +108,7 @@ export function HeroBanner({ image, heading, headingLevel, hideHeading, text, bu
           fetchPriority="high"
         />
       ) : null}
-      {hasVhs ? <VhsLayers id={id} src={picture} /> : null}
+      {hasVhs ? <HeroVhs src={largestSource(picture)} rows={picture.height ?? 400} motion={effectMotion} /> : null}
       {fade ? <div className="c-hero-banner__fade" aria-hidden="true" /> : null}
       {heading && hideHeading ? <Heading className="bc-visually-hidden">{heading}</Heading> : null}
       {shownHeading || text || target ? (
@@ -188,7 +137,7 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
   name: "Hero banner",
   description: "A big picture across the Page, with a heading, a line of text and a button over it; can keep the picture's own shape, add a VHS effect, fade into the Page and show social icons.",
   schema: heroSchema,
-  defaults: { image: "", heading: "", headingLevel: "1", hideHeading: false, text: "", buttonLabel: "", buttonLink: "", height: "medium", effect: "none", fade: false, showSocial: false, featureNews: false, featuredPost: "", featuredLeaveOut: "" },
+  defaults: { image: "", heading: "", headingLevel: "1", hideHeading: false, text: "", buttonLabel: "", buttonLink: "", height: "medium", effect: "none", effectMotion: "settle", fade: false, showSocial: false, featureNews: false, featuredPost: "", featuredLeaveOut: "" },
   fields: [
     { name: "image", label: "Image", kind: "media", accept: "image", hint: "Its alt text comes from the media library." },
     { name: "heading", label: "Heading", kind: "text" },
@@ -224,9 +173,19 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
       kind: "select",
       options: [
         { value: "none", label: "None" },
-        { value: "vhs", label: "VHS tape: tunes in with snow, jolts twice, then settles with scanlines and a colour fringe" },
+        { value: "vhs", label: "VHS tape: tunes in from snow, then scanlines, a colour fringe, tape noise and the odd jolt" },
       ],
-      hint: "The movement stops within 5 seconds. Visitors who ask their device for less motion see the picture still.",
+      hint: "Visitors who ask their device for less motion, or whose browser can't draw it, see the picture still.",
+    },
+    {
+      name: "effectMotion",
+      label: "Effect movement",
+      kind: "select",
+      options: [
+        { value: "settle", label: "Stops within 5 seconds" },
+        { value: "forever", label: "Never stops" },
+      ],
+      hint: "Never stops fails WCAG 2.2 AA (2.2.2 Pause, Stop, Hide): there is no way to pause it.",
     },
     { name: "fade", label: "Fade the bottom of the picture into the Page", kind: "checkbox" },
     { name: "showSocial", label: "Show the Artist's social icons down the right edge", kind: "checkbox", hint: "The social links from the Artist's profile. They open in a new tab." },
@@ -262,11 +221,8 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
     { selector: ".c-hero-banner__icons__item", description: "Hero banner: one social icon" },
     { selector: ".c-hero-banner__icons__link", description: "Hero banner: one social icon's link (a circle)" },
     { selector: ".c-hero-banner__icons__icon", description: "Hero banner: the icon itself (coloured with currentColor)" },
-    { selector: ".c-hero-banner--vhs, .c-hero-banner__vhs", description: "Hero banner: with the VHS effect, and the effect's layers over the picture" },
-    { selector: ".c-hero-banner__vhs-filters", description: "Hero banner VHS effect: the hidden SVG holding its colour fringe filters" },
-    { selector: ".c-hero-banner__scanlines, .c-hero-banner__noise", description: "Hero banner VHS effect: the scanlines and the tape noise" },
-    { selector: ".c-hero-banner__snow", description: "Hero banner VHS effect: the snow that clears as it tunes in" },
-    { selector: ".c-hero-banner__tear", description: "Hero banner VHS effect: strips of the picture that tear sideways in a jolt (--1 to --6)" },
+    { selector: ".c-hero-banner--vhs", description: "Hero banner: with the VHS effect ([data-vhs] is on once it draws, off when it can't)" },
+    { selector: ".c-hero-banner__vhs", description: "Hero banner VHS effect: the moving picture drawn over the still one" },
   ],
   css: `/* A label set not to be a heading still looks like one. */
 p.c-hero-banner__heading {
@@ -420,86 +376,22 @@ p.c-hero-banner__heading {
     flex-direction: column;
   }
 }
-.c-hero-banner--vhs .c-hero-banner__image, .c-hero-banner__tear {
-  /* Just larger than the banner, so the fringe's coloured edges stay out of sight. */
-  transform: scale(1.006);
-}
-.c-hero-banner--vhs .c-hero-banner__image {
-  filter: var(--c-hero-banner-fringe);
-  animation: c-hero-banner-jolt 5s step-end 1;
-}
-.c-hero-banner__vhs, .c-hero-banner__vhs > * {
+.c-hero-banner__vhs {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
 }
-.c-hero-banner__vhs {
-  overflow: hidden;
+/* While the effect tunes in from snow the screen starts black, like a TV switching on: the still picture shows after 2 s if it never draws, at once if it can't. */
+.c-hero-banner--vhs:not([data-vhs="off"]) .c-hero-banner__image {
+  animation: c-hero-banner-wait 2s;
 }
-.c-hero-banner__vhs-filters {
-  width: 0;
-  height: 0;
-}
-.c-hero-banner__tear {
-  object-fit: cover;
-  opacity: 0;
-  filter: var(--c-hero-banner-jolt);
-  animation: c-hero-banner-tear 5s step-end 1;
-}
-.c-hero-banner__tear--1 { clip-path: inset(6% 0 85% 0); --c-hero-banner-tear: -2.1%; }
-.c-hero-banner__tear--2 { clip-path: inset(21% 0 72% 0); --c-hero-banner-tear: 1.6%; }
-.c-hero-banner__tear--3 { clip-path: inset(38% 0 52% 0); --c-hero-banner-tear: -1.2%; }
-.c-hero-banner__tear--4 { clip-path: inset(55% 0 37% 0); --c-hero-banner-tear: 2.1%; }
-.c-hero-banner__tear--5 { clip-path: inset(70% 0 24% 0); --c-hero-banner-tear: -1.7%; }
-.c-hero-banner__tear--6 { clip-path: inset(84% 0 7% 0); --c-hero-banner-tear: 0.9%; }
-.c-hero-banner__scanlines {
-  background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--bc-color-background) 7%, transparent) 0 1px, transparent 1px 2px);
-}
-.c-hero-banner__vhs > .c-hero-banner__noise, .c-hero-banner__vhs > .c-hero-banner__snow {
-  width: 200%;
-  height: 200%;
-}
-.c-hero-banner__noise {
-  mix-blend-mode: overlay;
-  opacity: 0.12;
-  animation: c-hero-banner-noise 0.4s steps(1) 12, c-hero-banner-settle 5s step-end forwards;
-}
-.c-hero-banner__snow {
-  background: var(--bc-color-background);
-  animation: c-hero-banner-noise 0.2s steps(1) 7, c-hero-banner-tune 1.25s ease-in forwards;
-}
-@keyframes c-hero-banner-tune {
-  0%, 12% { opacity: 1; }
-  100% { opacity: 0; visibility: hidden; }
-}
-@keyframes c-hero-banner-settle {
-  to { visibility: hidden; }
-}
-@keyframes c-hero-banner-noise {
-  0% { transform: translate(0, 0); }
-  25% { transform: translate(-23%, -31%); }
-  50% { transform: translate(-41%, -9%); }
-  75% { transform: translate(-12%, -44%); }
-}
-/* Two jolts of about 1/6 s, at 2.4 s and 4.3 s: then the picture settles. */
-@keyframes c-hero-banner-jolt {
-  0% { filter: var(--c-hero-banner-fringe); }
-  48% { filter: var(--c-hero-banner-jolt); }
-  51.4% { filter: var(--c-hero-banner-fringe); }
-  86% { filter: var(--c-hero-banner-jolt); }
-  89.4% { filter: var(--c-hero-banner-fringe); }
-}
-@keyframes c-hero-banner-tear {
-  0% { opacity: 0; transform: scale(1.006); }
-  48% { opacity: 1; transform: translateX(var(--c-hero-banner-tear)) scale(1.006); }
-  51.4% { opacity: 0; transform: scale(1.006); }
-  86% { opacity: 1; transform: translateX(calc(var(--c-hero-banner-tear) * -0.7)) scale(1.006); }
-  89.4% { opacity: 0; transform: scale(1.006); }
+@keyframes c-hero-banner-wait {
+  from, to { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .c-hero-banner--vhs .c-hero-banner__image { filter: none; transform: none; animation: none; }
+  .c-hero-banner--vhs .c-hero-banner__image { animation: none; }
   .c-hero-banner__vhs { display: none; }
 }`,
   render: HeroBanner,
