@@ -61,20 +61,31 @@ describe("Site analytics", () => {
     await send(adminHost, "/midnight-mango/billing/plan", { method: "POST", form: { site: siteId, plan: "plus" }, cookie });
   });
 
-  it("counts a ticket click the browser pings from the Site's own page, and lists the Site on the Workspace screen", async () => {
-    // A browser's ping: a POST naming the page it came from, with no cookies.
-    const ping = (from: string) =>
-      send(siteHost, "/_count/ticket-click", { method: "POST", form: { ping: "PING" }, headers: { "ping-from": from, "ping-to": "https://tickets.example/", "user-agent": FIREFOX } });
-    const clicks = async () => Number(/Ticket clicks<\/th><td[^>]*>([\d,]+)<\/td>/.exec((await screen()).body)![1].replace(/,/g, ""));
-    const before = await clicks();
-    expect((await ping(`http://${siteHost}/gigs`)).status).toBe(204);
-    expect((await ping("https://evil.example/")).status).toBe(204);
+  it("counts ticket and Listen clicks the browser pings from the Site's own page, once per visitor and link", async () => {
+    // As a browser pings from an HTTPS page to another site: Ping-To and Sec-Fetch-Site, no Ping-From.
+    const run = Date.now().toString(36);
+    const ping = (action: string, extra: Record<string, string> = {}) =>
+      send(siteHost, `/_count/${action}`, {
+        method: "POST",
+        form: { ping: "PING" },
+        headers: { "ping-to": `https://tickets.example/${run}`, "sec-fetch-site": "same-origin", "user-agent": FIREFOX, "x-real-ip": "203.0.113.88", ...extra },
+      });
+    const count = async (label: string) => Number(new RegExp(`${label}</th><td[^>]*>([\\d,]+)</td>`).exec((await screen()).body)![1].replace(/,/g, ""));
+    const [tickets, listens] = [await count("Ticket clicks"), await count("Listen clicks")];
+    expect((await ping("ticket-click")).status).toBe(204);
+    await ping("ticket-click"); // the same visitor and link again
+    await ping("listen-click");
+    await ping("ticket-click", { "sec-fetch-site": "cross-site", "x-real-ip": "203.0.113.89" });
+    await ping("ticket-click", { "ping-from": "https://evil.example/", "x-real-ip": "203.0.113.90" });
+    expect((await ping("page-view")).status).toBe(204);
     await settle();
-    expect(await clicks()).toBe(before + 1);
+    expect(await count("Ticket clicks")).toBe(tickets + 1);
+    expect(await count("Listen clicks")).toBe(listens + 1);
 
     const workspace = await send(adminHost, "/midnight-mango/analytics?days=7&sort=ticket-click", { cookie });
     expect(workspace.status).toBe(200);
     expect(workspace.body).toContain(`${analyticsPath}?days=7`);
+    expect(workspace.body).toContain('aria-sort="descending"');
   });
 
   it("leaves out bots and prefetches", async () => {

@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenSite } from "../../tests/fixtures";
 import { analyticsActions, analyticsDays, analyticsPages, analyticsReferrers, analyticsSalts, analyticsSocialVisits, analyticsVisitors, socialPosts } from "../db/schema";
-import { isPersonViewing, recordAction, recordPageView, referrerSource, dropKeptSalt, sweepAnalytics, visitorHash, type PageView } from "./counting";
+import { isPersonViewing, recordAction, recordClick, recordPageView, referrerSource, dropKeptSalt, sweepAnalytics, visitorHash, type PageView } from "./counting";
 
 const db = useTestDb({ beforeEach, afterAll });
 // Salts belong to no Workspace, so emptying the database leaves them: start each test without.
@@ -198,9 +198,9 @@ describe("actions and Social post visits (#190)", () => {
       (await db.insert(socialPosts).values({ artistId, contentType: "news", itemId: site.id, itemTitle: "Hello", sendAt: now }).returning())[0].id;
     const ours = await post(site.artistId);
     const theirs = await post(other.artistId);
-    const view = (social: PageView["social"]) => recordPageView(db, { siteId: site.id, path: "/news/hello", ip: "203.0.113.9", userAgent: FIREFOX, referrer: null, host: "undertones.example.com", social }, now);
+    const view = (social: PageView["social"], ip = "203.0.113.9") => recordPageView(db, { siteId: site.id, path: "/news/hello", ip, userAgent: FIREFOX, referrer: null, host: "undertones.example.com", social }, now);
     await view({ network: "facebook", postId: ours });
-    await view({ network: "facebook", postId: ours });
+    await view({ network: "facebook", postId: ours }, "198.51.100.1");
     await view({ network: "tiktok", postId: ours });
     await view({ network: "facebook", postId: theirs });
 
@@ -211,5 +211,30 @@ describe("actions and Social post visits (#190)", () => {
     ]);
     // Each is still a page view too.
     expect((await db.select().from(analyticsDays))[0].pageViews).toBe(4);
+  });
+
+  it("counts a ticket or Listen click once a day per visitor and link", async () => {
+    const site = await givenSite(db, { subdomain: "undertones" });
+    const click = (ip: string, target: string) => ({ siteId: site.id, ip, userAgent: FIREFOX, target });
+    await recordClick(db, click("203.0.113.9", "https://tickets.example/a"), "ticket-click", now);
+    await recordClick(db, click("203.0.113.9", "https://tickets.example/a"), "ticket-click", now);
+    await recordClick(db, click("203.0.113.9", "https://tickets.example/b"), "ticket-click", now);
+    await recordClick(db, click("198.51.100.1", "https://tickets.example/a"), "ticket-click", now);
+    await recordClick(db, click("203.0.113.9", "https://tickets.example/a"), "ticket-click", new Date("2026-12-11T09:00:00Z"));
+    const rows = await db.select({ day: analyticsActions.day, count: analyticsActions.count }).from(analyticsActions);
+    expect(rows.sort((a, b) => a.day.localeCompare(b.day))).toEqual([
+      { day: "2026-12-10", count: 3 },
+      { day: "2026-12-11", count: 1 },
+    ]);
+  });
+
+  it("counts a visitor reloading a page from a Social post's link once for the post, though each is a page view", async () => {
+    const site = await givenSite(db, { subdomain: "undertones" });
+    const [post] = await db.insert(socialPosts).values({ artistId: site.artistId, contentType: "news", itemId: site.id, itemTitle: "Hello", sendAt: now }).returning();
+    const view = () => recordPageView(db, { siteId: site.id, path: "/", ip: "203.0.113.9", userAgent: FIREFOX, referrer: null, host: "x", social: { network: "facebook", postId: post.id } }, now);
+    await view();
+    await view();
+    expect((await db.select().from(analyticsSocialVisits))[0].visits).toBe(1);
+    expect((await db.select().from(analyticsDays))[0]).toMatchObject({ pageViews: 2, visitors: 1 });
   });
 });

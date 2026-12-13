@@ -3,7 +3,7 @@ import type { Db } from "../db/client";
 import { sites } from "../db/schema";
 import type { Plan } from "./pricing";
 
-/** Whether a Plan includes the Plus features (CONTEXT.md: Plan). Components import it from here; everything else through src/billing/plan.ts, which also holds the Plus features. */
+/** Whether a Plan includes the Plus features (CONTEXT.md: Plan). Components, and code that src/billing/plan.ts itself imports (the Plus features, Site analytics counting), import it from here to avoid an import cycle; everything else through src/billing/plan.ts, which also holds the Plus features. */
 export const planHasPlus = (plan: Plan) => plan === "plus";
 
 /** Whether the Site is on the Plus Plan; false for a Site that doesn't exist. */

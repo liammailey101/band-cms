@@ -127,7 +127,10 @@ export async function recordPageView(db: Db, view: PageView, now: Date) {
       .insert(analyticsPages)
       .values({ siteId: view.siteId, day, path, views: 1 })
       .onConflictDoUpdate({ target: [analyticsPages.siteId, analyticsPages.day, analyticsPages.path], set: { views: sql`${analyticsPages.views} + 1` } });
-    if (view.social) await recordSocialVisit(tx, view.siteId, day, view.social);
+    // A visit from a Social post counts once a day per visitor, post and network, however often they reload.
+    if (view.social && (await firstToday(tx, view.siteId, day, salt, view, `social\n${view.social.network}\n${view.social.postId}`))) {
+      await recordSocialVisit(tx, view.siteId, day, view.social);
+    }
     if (source) {
       await tx
         .insert(analyticsReferrers)
@@ -147,6 +150,30 @@ async function recordSocialVisit(tx: Tx, siteId: string, day: string, social: { 
     from social_posts p join sites s on s.artist_id = p.artist_id
     where p.id = ${social.postId} and s.id = ${siteId}
     on conflict (site_id, day, post_id, network) do update set visits = ${analyticsSocialVisits.visits} + 1`);
+}
+
+/**
+ * Whether this is the first time today this visitor did `what` on the Site. Kept as another salted
+ * hash beside the day's visitor hashes, and deleted with them when the day is over.
+ */
+async function firstToday(tx: Pick<Db, "insert">, siteId: string, day: string, salt: string, who: Pick<PageView, "siteId" | "ip" | "userAgent">, what: string) {
+  const key = createHash("sha256").update(`${visitorHash(salt, who)}\n${what}`).digest("base64url");
+  const fresh = await tx.insert(analyticsVisitors).values({ siteId, day, visitorHash: `${what.split("\n")[0]}:${key}` }).onConflictDoNothing().returning({ day: analyticsVisitors.day });
+  return fresh.length > 0;
+}
+
+/** What the server knows about a click a browser reported (a `ping`): who, and the link they followed. */
+export type Click = Pick<PageView, "siteId" | "ip" | "userAgent"> & { target: string };
+
+/**
+ * Count a ticket or Listen click, once a day per visitor and link, so reloading and clicking again
+ * (or replaying the ping) doesn't add up. The caller has checked the Site has Plus and the browser is a person's.
+ */
+export async function recordClick(db: Db, click: Click, action: AnalyticsAction, now: Date) {
+  const day = isoSiteDate(now);
+  const salt = await saltFor(db, day);
+  if (!salt) return;
+  if (await firstToday(db, click.siteId, day, salt, click, `click\n${action}\n${click.target.slice(0, 2000)}`)) await recordAction(db, click.siteId, action, now);
 }
 
 /** Count one action on its Site's totals for the UK day of `now`. The caller has checked the Site has Plus. */

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ACTION_LABELS, ANALYTICS_ACTIONS } from "@/analytics/actions";
-import { readDayRange, readWorkspaceSort, workspaceAnalytics, type WorkspaceSiteRow, type WorkspaceSort } from "@/analytics/reports";
+import { RANGE_PRESETS, readDayRange, readWorkspaceSort, totalFor, workspaceAnalytics, type WorkspaceSort } from "@/analytics/reports";
 import { AnalyticsRangeForm } from "@/admin/components/analytics-range";
 import { PageHeader } from "@/admin/components/page-header";
 import { adminPath, requireOwner } from "@/admin/request-context";
@@ -20,12 +20,12 @@ export const metadata: Metadata = { title: "Workspace analytics" };
 const formatCount = (value: number) => value.toLocaleString("en-GB");
 const dayLabel = (day: string) => formatSiteDate(new Date(`${day}T12:00:00Z`), "long");
 
-type Column = { sort: WorkspaceSort; label: string; value: (row: Omit<WorkspaceSiteRow, "id" | "name" | "artistName">) => number };
-const COLUMNS: Column[] = [
-  { sort: "visitors", label: "Visitors", value: (row) => row.visitors },
-  { sort: "pageViews", label: "Page views", value: (row) => row.pageViews },
-  ...ANALYTICS_ACTIONS.map((action) => ({ sort: action, label: ACTION_LABELS[action], value: (row: Omit<WorkspaceSiteRow, "id" | "name" | "artistName">) => row.actions[action] })),
-  { sort: "socialVisits", label: "Visits from Social posts", value: (row) => row.socialVisits },
+/** The number columns, in order. */
+const COLUMNS: { sort: Exclude<WorkspaceSort, "site">; label: string }[] = [
+  { sort: "visitors", label: "Visitors" },
+  { sort: "pageViews", label: "Page views" },
+  ...ANALYTICS_ACTIONS.map((action) => ({ sort: action, label: ACTION_LABELS[action] })),
+  { sort: "socialVisits", label: "Visits from Social posts" },
 ];
 
 /**
@@ -40,7 +40,8 @@ export default async function WorkspaceAnalyticsScreen({ params, searchParams }:
   const { staff } = await requireOwner(slug);
   const { rows, totals } = await workspaceAnalytics(getDb(), staff, range, sort).catch(notFoundOnRefusal);
   const path = adminPath(slug, "/analytics");
-  const rangeQuery: Record<string, string> = query.from && query.to ? { from: range.from, to: range.to } : { days: query.days ?? "28" };
+  const preset = RANGE_PRESETS.find((p) => String(p.days) === query.days);
+  const rangeQuery: Record<string, string> = query.from && query.to ? { from: range.from, to: range.to } : { days: String(preset?.days ?? 28) };
 
   /** A column heading that sorts by it: most first, or the other way when it is already sorted most first. */
   function SortHeading({ by, label, numeric }: { by: WorkspaceSort; label: string; numeric: boolean }) {
@@ -89,7 +90,7 @@ export default async function WorkspaceAnalyticsScreen({ params, searchParams }:
                   </TableHead>
                   {COLUMNS.map((column) => (
                     <TableCell key={column.sort} className="text-right tabular-nums">
-                      {formatCount(column.value(row))}
+                      {formatCount(totalFor(row, column.sort))}
                     </TableCell>
                   ))}
                 </TableRow>
@@ -100,7 +101,7 @@ export default async function WorkspaceAnalyticsScreen({ params, searchParams }:
                 <TableHead scope="row">{`All ${rows.length} Plus ${rows.length === 1 ? "Site" : "Sites"}`}</TableHead>
                 {COLUMNS.map((column) => (
                   <TableCell key={column.sort} className="text-right font-semibold tabular-nums">
-                    {formatCount(column.value(totals))}
+                    {formatCount(totalFor(totals, column.sort))}
                   </TableCell>
                 ))}
               </TableRow>

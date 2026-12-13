@@ -155,22 +155,25 @@ async function socialVisitsByNetwork(db: Db, siteId: string, range: DayRange) {
 export const WORKSPACE_SORTS = ["site", "visitors", "pageViews", "socialVisits", ...ANALYTICS_ACTIONS] as const;
 export type WorkspaceSort = (typeof WORKSPACE_SORTS)[number];
 
+/** How the Workspace analytics screen sorts its Sites. */
+export type WorkspaceSortChoice = { by: WorkspaceSort; descending: boolean };
+
+/** Totals over a range: one Site's, or all of them added up. */
+export type AnalyticsTotals = { visitors: number; pageViews: number; socialVisits: number; actions: Record<AnalyticsAction, number> };
+
 /** One Plus Site's totals over a range, on the Workspace analytics screen. */
-export type WorkspaceSiteRow = {
-  id: string;
-  name: string;
-  artistName: string;
-  visitors: number;
-  pageViews: number;
-  socialVisits: number;
-  actions: Record<AnalyticsAction, number>;
-};
+export type WorkspaceSiteRow = AnalyticsTotals & { id: string; name: string; artistName: string };
+
+/** One total, by the column that shows it. */
+export function totalFor(totals: AnalyticsTotals, column: Exclude<WorkspaceSort, "site">) {
+  return column === "visitors" || column === "pageViews" || column === "socialVisits" ? totals[column] : totals.actions[column];
+}
 
 /**
  * Every Plus Site of the Workspace side by side over `range`, sorted, with their totals (#190). Owners
  * only: it covers every Artist.
  */
-export async function workspaceAnalytics(db: Db, actor: Actor, range: DayRange, sort: { by: WorkspaceSort; descending: boolean }) {
+export async function workspaceAnalytics(db: Db, actor: Actor, range: DayRange, sort: WorkspaceSortChoice) {
   if (!actor.isOwner) throw new WorkspaceError("not-permitted");
   const all = await db
     .select({ id: sites.id, name: sites.name, artistName: artists.name, plan: sites.plan })
@@ -197,27 +200,27 @@ export async function workspaceAnalytics(db: Db, actor: Actor, range: DayRange, 
           .groupBy(analyticsSocialVisits.siteId),
     actionCounts(db, ids, range),
   ]);
+  const daysBySite = new Map(dayTotals.map((row) => [row.siteId, row]));
+  const socialBySite = new Map(social.map((row) => [row.siteId, row.visits]));
   const rows: WorkspaceSiteRow[] = plus.map((site) => {
-    const day = dayTotals.find((row) => row.siteId === site.id);
+    const day = daysBySite.get(site.id);
     return {
       id: site.id,
       name: site.name,
       artistName: site.artistName,
       visitors: day?.visitors ?? 0,
       pageViews: day?.pageViews ?? 0,
-      socialVisits: social.find((row) => row.siteId === site.id)?.visits ?? 0,
+      socialVisits: socialBySite.get(site.id) ?? 0,
       actions: actions.get(site.id) ?? noActions(),
     };
   });
-  const value = (row: WorkspaceSiteRow) =>
-    sort.by === "site" ? 0 : sort.by === "visitors" || sort.by === "pageViews" || sort.by === "socialVisits" ? row[sort.by] : row.actions[sort.by];
   rows.sort((a, b) => {
     const byName = `${a.name} ${a.artistName}`.localeCompare(`${b.name} ${b.artistName}`, "en-GB");
-    const primary = sort.by === "site" ? byName : value(a) - value(b);
+    const primary = sort.by === "site" ? byName : totalFor(a, sort.by) - totalFor(b, sort.by);
     // Equal totals go by name, A to Z, whichever way the column is sorted.
     return (sort.descending ? -primary : primary) || byName;
   });
-  const totals = rows.reduce(
+  const totals = rows.reduce<AnalyticsTotals>(
     (sum, row) => ({
       visitors: sum.visitors + row.visitors,
       pageViews: sum.pageViews + row.pageViews,
@@ -230,7 +233,7 @@ export async function workspaceAnalytics(db: Db, actor: Actor, range: DayRange, 
 }
 
 /** The sort a Workspace screen's query asks for: most visitors first unless it says otherwise. */
-export function readWorkspaceSort(query: { sort?: string; dir?: string }): { by: WorkspaceSort; descending: boolean } {
+export function readWorkspaceSort(query: { sort?: string; dir?: string }): WorkspaceSortChoice {
   const by = (WORKSPACE_SORTS as readonly string[]).includes(query.sort ?? "") ? (query.sort as WorkspaceSort) : "visitors";
   return { by, descending: query.dir ? query.dir !== "asc" : by !== "site" };
 }
