@@ -10,6 +10,8 @@ import { PageView } from "../components/page-view";
 import { addComponent, createPage, createPreviewLink, editablePage, openSiteFrame, publishPage, updateComponent, updatePageSettings } from "../page-builder/page-builder";
 import { bookedTakeovers, bookHomeTakeover, cancelHomeTakeover } from "./home-takeover";
 import { nextScheduledChange } from "./page-cache";
+import { eq } from "drizzle-orm";
+import { sites } from "../db/schema";
 import { resolveSitePath } from "./resolve-path";
 
 const db = useTestDb({ beforeEach, afterAll });
@@ -132,5 +134,24 @@ describe("Home takeovers", () => {
     expect(await noteAt(launch.id)).toContain("Visitors see this Page at the home address during that time.");
     const other = await givenTextPage(owner, site.id, "Other", "other", "Other");
     expect(await noteAt(other.id)).toBeNull();
+  });
+
+  it("keeps to GMT in winter and refuses a time the clocks skip", async () => {
+    const { owner, site, launch } = await givenPlusSite();
+    await bookHomeTakeover(db, owner, launch.id, { startsAt: "2027-12-01T09:00", endsAt: "2027-12-01T17:00" }, booked);
+    expect(await homeAt(site, utc("2027-12-01T08:59:59Z"))).toContain("Usual home");
+    expect(await homeAt(site, utc("2027-12-01T09:00:00Z"))).toContain("New album");
+    expect(await homeAt(site, utc("2027-12-01T17:00:00Z"))).toContain("Usual home");
+    // Clocks go forward at 01:00 on 28 March 2027: 01:30 never happens.
+    await expect(bookHomeTakeover(db, owner, launch.id, { startsAt: "2027-03-28T01:30", endsAt: "2027-03-28T12:00" }, booked)).rejects.toMatchObject({
+      problems: [{ field: "takeoverStartsAt", code: "takeover-start-invalid" }],
+    });
+  });
+
+  it("shows the usual home Page on a Site no longer on Plus, whatever is booked", async () => {
+    const { owner, site, launch } = await givenPlusSite();
+    await bookHomeTakeover(db, owner, launch.id, { startsAt: "2027-06-01T09:00", endsAt: "2027-06-02T09:00" }, booked);
+    await db.update(sites).set({ plan: "standard" }).where(eq(sites.id, site.id));
+    expect(await homeAt(site, utc("2027-06-01T12:00:00Z"))).toContain("Usual home");
   });
 });

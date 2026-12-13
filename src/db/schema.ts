@@ -225,6 +225,11 @@ export const pages = pgTable(
   (t) => [
     uniqueIndex("pages_site_path_unique").on(t.siteId, t.path),
     uniqueIndex("pages_site_frame_unique").on(t.siteId).where(sql`${t.isFrame}`),
+    // A Home takeover booking has both times, ending after it starts, or neither.
+    check(
+      "pages_takeover_times",
+      sql`(${t.takeoverStartsAt} is null and ${t.takeoverEndsAt} is null) or (${t.takeoverStartsAt} is not null and ${t.takeoverEndsAt} > ${t.takeoverStartsAt})`,
+    ),
     // One Detail layout per Content type (and tag) per Site.
     uniqueIndex("pages_site_detail_unique")
       .on(t.siteId, t.detailOf, sql`coalesce(${t.detailTag}, '')`)

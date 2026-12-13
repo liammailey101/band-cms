@@ -63,7 +63,6 @@ export function takeoverEdgesQuery(artistId: string, now: Date) {
 export async function bookHomeTakeover(db: Db, actor: Actor, pageId: string, input: { startsAt: string; endsAt: string }, now = new Date()) {
   const page = await editablePage(db, actor, pageId);
   if (page.isHome || page.detailOf || page.isFrame) throw new WorkspaceError("takeover-not-allowed");
-  if (!(await siteHasPlus(db, page.site.id))) throw new WorkspaceError("takeover-needs-plus");
   const { startsAt, endsAt } = checkFields({
     startsAt: () => parseSiteDateTime(input.startsAt) ?? fail("takeover-start-invalid", "takeoverStartsAt"),
     endsAt: () => parseSiteDateTime(input.endsAt) ?? fail("takeover-end-invalid", "takeoverEndsAt"),
@@ -72,7 +71,9 @@ export async function bookHomeTakeover(db: Db, actor: Actor, pageId: string, inp
   if (endsAt <= now) throw new WorkspaceError("takeover-ended", "takeoverEndsAt");
   await db.transaction(async (tx) => {
     // One booking at a time per Site, so two can't both pass the overlap check.
+    // The same lock a Plan change takes, so a Site moved to Standard meanwhile is refused.
     await tx.select({ id: sites.id }).from(sites).where(eq(sites.id, page.site.id)).for("update");
+    if (!(await siteHasPlus(tx, page.site.id))) throw new WorkspaceError("takeover-needs-plus");
     const [clash] = await tx
       .select({ id: pages.id })
       .from(pages)
@@ -87,9 +88,11 @@ export async function bookHomeTakeover(db: Db, actor: Actor, pageId: string, inp
 /** Cancel a Page's Home takeover booking, if it has one. */
 export async function cancelHomeTakeover(db: Db, actor: Actor, pageId: string) {
   const page = await editablePage(db, actor, pageId);
-  await db.update(pages).set({ takeoverStartsAt: null, takeoverEndsAt: null }).where(eq(pages.id, pageId));
+  await db.update(pages).set(NO_BOOKING).where(eq(pages.id, pageId));
   log.info("page.takeover.cancelled", { artistId: page.site.artistId, siteId: page.site.id, pageId });
 }
+
+const NO_BOOKING = { takeoverStartsAt: null, takeoverEndsAt: null };
 
 function fail(code: "takeover-start-invalid" | "takeover-end-invalid", field: string): never {
   throw new WorkspaceError(code, field);
@@ -104,7 +107,7 @@ export const homeTakeoverFeature: PlusFeature = {
   async stop(tx, siteId) {
     const cancelled = await tx
       .update(pages)
-      .set({ takeoverStartsAt: null, takeoverEndsAt: null })
+      .set(NO_BOOKING)
       .where(and(eq(pages.siteId, siteId), isNotNull(pages.takeoverStartsAt)))
       .returning({ id: pages.id });
     if (cancelled.length > 0) log.info("page.takeover.cancelled_on_standard", { siteId, pages: cancelled.length });

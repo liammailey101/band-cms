@@ -186,7 +186,10 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
   const takeover = path === "/" ? await takeoverPathAt(db, site.id, now) : null;
   const takenOver = takeover ? await loadPublishedPage(db, site.id, takeover) : null;
   if (takeover && takenOver) {
-    return { page: withSiteFrame(frame, takenOver), isPreview: false, basePath: takeover, pageNumber: 1, detail: null, ...routes, hooks: pageHooks(takeover, null), served: { kind: "page" } };
+    // The takeover's own title shows, but whether search engines list the home address stays the home Page's.
+    const home = await loadPublishedPage(db, site.id, "/");
+    const shown = { ...takenOver, hideFromSearch: home?.hideFromSearch ?? false };
+    return { page: withSiteFrame(frame, shown), isPreview: false, basePath: takeover, pageNumber: 1, detail: null, ...routes, hooks: pageHooks(takeover, null), served: { kind: "page" } };
   }
   const exact = await loadPublishedPage(db, site.id, path);
   if (exact) return { page: withSiteFrame(frame, exact), isPreview: false, basePath: path, pageNumber: 1, detail: null, ...routes, hooks: pageHooks(path, null), served: { kind: "page" } };

@@ -57,6 +57,7 @@ let enquiryPageUrl = "";
 let videoPicksPageUrl = "";
 let plusSiteId = "";
 let launchBuilder = "";
+let launchPreviewUrl = "";
 const templateSubdomain = (template: string) => `a11y-${template}-${Date.now().toString(36)}`.slice(0, 63);
 const templateSites = { "photo-hero": templateSubdomain("photo-hero"), "release-spotlight": templateSubdomain("release-spotlight"), "dark-stage": templateSubdomain("dark-stage") };
 
@@ -127,6 +128,8 @@ beforeAll(async () => {
   await send(adminHost, `${launchBuilder}/publish`, { method: "POST", cookie: ownerCookie });
   // Booked as a Home takeover far ahead, so the Plus Site's home Page is unchanged today.
   await send(adminHost, `${launchBuilder}/takeover`, { form: { takeoverStartsAt: "2099-01-01T09:00", takeoverEndsAt: "2099-01-02T09:00" }, cookie: ownerCookie });
+  const launchPreview = await send(adminHost, `${launchBuilder}/preview`, { method: "POST", cookie: ownerCookie });
+  launchPreviewUrl = `${baseUrl.protocol}//${templateSites["photo-hero"]}.${platformDomain}${port}${new URL(launchPreview.headers.location as string).pathname}`;
   // A Saved theme, so the Theme screen lists one.
   await send(adminHost, `/midnight-mango${sitePath}/theme/saved`, { form: { name: "A11y saved theme", replace: "on" }, cookie: ownerCookie });
   const created = await send(adminHost, `/midnight-mango${sitePath}/pages`, {
@@ -697,6 +700,13 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     expect(await violations(page, admin(`/midnight-mango/approvals?error=note-missing&field=note&approval=${approvalId}`))).toEqual([]);
     expect(await page.locator(`[data-error-summary] a[href="#note-${approvalId}"]`).count()).toBe(1);
     expect(await page.getAttribute(`#note-${approvalId}`, "aria-invalid")).toBe("true");
+    await page.close();
+  });
+
+  it("Site preview of a Page booked as a Home takeover, saying so", async () => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, launchPreviewUrl)).toEqual([]);
+    expect(await page.locator(".bc-preview-note").textContent()).toContain("Home takeover booked");
     await page.close();
   });
 

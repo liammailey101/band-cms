@@ -1,5 +1,5 @@
 {
-  "id": "6cede144-53d2-402b-b331-64d3dfc91791",
+  "id": "93f8a667-35ff-49d4-8156-31de53a6e119",
   "prevId": "5fde97e5-8c60-40bd-b32a-dbe0fa7fd400",
   "version": "7",
   "dialect": "postgresql",
@@ -3847,7 +3847,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "pages_takeover_times": {
+          "name": "pages_takeover_times",
+          "value": "(\"pages\".\"takeover_starts_at\" is null and \"pages\".\"takeover_ends_at\" is null) or (\"pages\".\"takeover_starts_at\" is not null and \"pages\".\"takeover_ends_at\" > \"pages\".\"takeover_starts_at\")"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.photo_galleries": {

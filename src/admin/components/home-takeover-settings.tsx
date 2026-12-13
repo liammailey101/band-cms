@@ -2,7 +2,9 @@ import Link from "next/link";
 import { siteDateTimeValue } from "@/content/dates";
 import { describeTakeover, type BookedTakeover } from "@/sites/home-takeover";
 import { Button } from "../ui/button";
-import { Field } from "./field";
+import { Label } from "../ui/label";
+import { FIELD_GROUP } from "./field";
+import { WhenInput } from "./when-input";
 import { Notice } from "./notice";
 
 /**
@@ -74,24 +76,8 @@ export function HomeTakeoverSettings({
           </p>
           {own && !isPublished ? <p className="text-sm font-medium text-warning">This Page isn&apos;t published yet: publish it before the takeover starts.</p> : null}
           <form method="post" action={action} noValidate className="grid gap-3">
-            <Field
-              id="page-takeoverStartsAt"
-              label="Starts"
-              name="takeoverStartsAt"
-              type="datetime-local"
-              summarised
-              defaultValue={own ? siteDateTimeValue(own.startsAt) : ""}
-              error={errorOn("takeoverStartsAt")}
-            />
-            <Field
-              id="page-takeoverEndsAt"
-              label="Ends"
-              name="takeoverEndsAt"
-              type="datetime-local"
-              summarised
-              defaultValue={own ? siteDateTimeValue(own.endsAt) : ""}
-              error={errorOn("takeoverEndsAt")}
-            />
+            <WhenField id="page-takeoverStartsAt" name="takeoverStartsAt" label="Starts (UK time)" defaultValue={own ? siteDateTimeValue(own.startsAt) : ""} error={errorOn("takeoverStartsAt")} />
+            <WhenField id="page-takeoverEndsAt" name="takeoverEndsAt" label="Ends (UK time)" defaultValue={own ? siteDateTimeValue(own.endsAt) : ""} error={errorOn("takeoverEndsAt")} />
             <Button type="submit" variant="secondary" className="justify-self-start">
               {own ? "Change booking" : "Book takeover"}
             </Button>
@@ -99,7 +85,7 @@ export function HomeTakeoverSettings({
           {own ? (
             <form method="post" action={action}>
               <input type="hidden" name="cancel" value="1" />
-              <Button type="submit" variant="destructive-outline" size="sm">
+              <Button type="submit" variant="outline" size="sm">
                 Cancel booking
               </Button>
             </form>
@@ -113,5 +99,27 @@ export function HomeTakeoverSettings({
         </>
       )}
     </section>
+  );
+}
+
+/** A date-and-time box with the takeover hint read out with it, and its problem above it. */
+function WhenField({ id, name, label, defaultValue, error }: { id: string; name: string; label: string; defaultValue: string; error: string | null }) {
+  return (
+    <div data-invalid={error ? "" : undefined} className={FIELD_GROUP}>
+      <Label htmlFor={id}>{label}</Label>
+      {error ? (
+        <p id={`${id}-error`} className="text-sm font-medium text-destructive">
+          {error}
+        </p>
+      ) : null}
+      <WhenInput
+        id={id}
+        name={name}
+        type="datetime-local"
+        defaultValue={defaultValue}
+        aria-describedby={error ? `${id}-error takeover-hint` : "takeover-hint"}
+        aria-invalid={error ? true : undefined}
+      />
+    </div>
   );
 }

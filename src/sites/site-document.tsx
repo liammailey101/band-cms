@@ -30,7 +30,9 @@ export async function SiteDocument({ requested, here }: { requested: RequestedPa
     !requested.isPreview && requested.consent === null ? (
       <ConsentBanner returnPath={here} />
     ) : requested.isPreview && requested.previewNote ? (
-      <p className="bc-preview-note">{requested.previewNote}</p>
+      <aside className="bc-preview-note" aria-label="About this preview">
+        <p>{requested.previewNote}</p>
+      </aside>
     ) : null;
   const { cacheVersion, siteId, artistId } = requested;
   const now = new Date();
