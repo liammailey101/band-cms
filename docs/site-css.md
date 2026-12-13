@@ -12,7 +12,7 @@ A later layer always wins over an earlier one, whatever the selectors' specifici
 
 | Layer | Holds | From |
 |---|---|---|
-| `reset` | Box sizing, plain-element defaults, shared `bc-` classes (`.bc-button`, `.bc-pager`, `.bc-list-summary`, `.bc-skip-link`, `.bc-consent`, `.bc-cookie-settings`, `.bc-legal-links`), reduced motion | `src/themes/stylesheet.ts`, `src/components/paging.tsx`, `src/components/consent-banner.tsx` |
+| `reset` | Box sizing, plain-element defaults, shared `bc-` classes (`.bc-button`, `.bc-pager`, `.bc-list-summary`, `.bc-skip-link`, `.bc-consent`, `.bc-cookie-settings`, `.bc-legal-links`, `.bc-preview-note`), reduced motion | `src/themes/stylesheet.ts`, `src/components/paging.tsx`, `src/components/consent-banner.tsx` |
 | `components` | Each Component's base CSS | the `css` of each definition in the Component library |
 | `theme` | The Site's design tokens as custom properties on `:root`; those made from other tokens (button colours) again on `.bc-page` (see "Styling one Page or part of a Site") | the Site's Theme (`src/themes/tokens.ts`) |
 | `custom` | The Site's own custom CSS | the Site's Theme (see below) |
@@ -59,6 +59,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.bc-consent__choices` | The cookie banner's two buttons |
 | `.bc-cookie-settings` | The Cookie settings link after every Page, to change the cookie choice |
 | `.bc-legal-links`, `.bc-legal-links__items` | After a Page shown without the Site frame: links to the privacy notice, accessibility statement and cookie settings |
+| `.bc-preview-note` | In private previews only: which Home takeovers are booked for the home Page or this Page |
 | `.c-section` | Section: the whole band |
 | `.c-section--none, .c-section--surface, .c-section--primary` | Section: its background |
 | `.c-section--content, .c-section--wide, .c-section--full` | Section: how wide its contents go |
