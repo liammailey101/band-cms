@@ -9,13 +9,14 @@ const labels = (groups: ReturnType<typeof adminNav>) => groups.map((g) => [g.lab
 const current = (groups: ReturnType<typeof adminNav>) => groups.flatMap((g) => g.items).filter((i) => i.current).map((i) => i.label);
 
 describe("the admin sidebar", () => {
-  it("shows an owner everything, grouped as Site, Content, Fan club, Inbox and Workspace", () => {
+  it("shows an owner everything, grouped as Site, Content, Fan club, Social, Inbox and Workspace", () => {
     const groups = adminNav({ path: "/mm", slug: "mm", isOwner: true, approves: true, artist: artist({ role: "owner", approval: true }) });
     expect(labels(groups)).toEqual([
       [null, ["Overview"]],
       ["Site", ["Pages", "Theme", "Privacy and cookies", "Redirects", "Analytics", "Media library"]],
       ["Content", ["News", "Gigs", "Releases", "Photo galleries", "Video galleries", "Songs", "Import", "Bandsintown", "Profile", "Line-up", "Press quotes"]],
       ["Fan club", ["Fans", "Fan stories", "Presale codes", "Mailing list"]],
+      ["Social", ["Social accounts"]],
       ["Inbox", ["Enquiries"]],
       ["Workspace", ["Approvals", "Staff and roles", "Billing"]],
     ]);
@@ -32,7 +33,8 @@ describe("the admin sidebar", () => {
       ["Content", ["News", "Gigs", "Releases", "Photo galleries", "Video galleries", "Songs", "Import"]],
     ]);
     const editor = adminNav({ path: "/mm", slug: "mm", isOwner: false, approves: true, artist: artist({ role: "editor", approval: true }) });
-    expect(labels(editor).at(-3)).toEqual(["Fan club", ["Fans", "Fan stories", "Presale codes", "Mailing list"]]);
+    expect(labels(editor).at(-4)).toEqual(["Fan club", ["Fans", "Fan stories", "Presale codes", "Mailing list"]]);
+    expect(labels(editor).at(-3)).toEqual(["Social", ["Social accounts"]]);
     expect(labels(editor).at(-2)).toEqual(["Inbox", ["Enquiries"]]);
     expect(labels(editor)[1]).toEqual(["Site", ["Analytics", "Media library"]]);
   });

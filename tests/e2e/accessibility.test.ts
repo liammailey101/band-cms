@@ -594,6 +594,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Search", () => "/midnight-mango/search?q=the"],
     ["Search, nothing found", () => "/midnight-mango/search?q=zzqqxx"],
     ["Billing with an error", () => "/midnight-mango/billing?error=billing-not-configured"],
+    ["Social accounts", () => `/midnight-mango/artists/${undertonesId}/social?error=social-connection-refused`],
   ])("admin screen: %s", async (_, path) => {
     const page = await signedIn.newPage();
     expect(await violations(page, admin(path()))).toEqual([]);

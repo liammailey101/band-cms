@@ -74,6 +74,7 @@ const NOT_SHOWN_ON_SITES = [
   "approvals", "artist_roles", "bandsintown_connections", "content_imports", "custom_css_attempts", "enquiries", "enquiry_attempts",
   "fan_data_requests", "fan_invites", "fan_sign_in_links", "fan_story_photos", "fans", "mailing_sign_up_attempts", "media_item_tags",
   "media_tag_suggestions", "media_tags", "preview_links", "attention_flags", "attention_dirty", "attention_checks",
+  "social_accounts", "social_connections", "social_posts", "social_post_requests",
   // Site analytics change on every view and are never shown on Sites: a cache trigger would empty the page cache each time.
   "analytics_visitors", "analytics_days", "analytics_pages", "analytics_referrers",
 ];

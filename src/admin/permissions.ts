@@ -20,10 +20,11 @@ import { WorkspaceError } from "./workspace-error";
  * - "manage-presale-codes": add, change and delete presale codes for the Artist's Fans (owners and Editors only);
  * - "view-enquiries": read and delete what visitors sent with enquiry forms (personal data: owners and Editors only);
  * - "manage-gig-sync": connect the Artist's Bandsintown, whose Gigs then go live by themselves (owners and Editors only);
+ * - "manage-social": connect and disconnect the Artist's Social accounts and set its default networks (owners and Editors only);
  * - "view-analytics": see the Site analytics of the Artist's Sites (owners, Editors and Designers).
  * Workspace owners may do everything to every Artist in their Workspace.
  */
-export type ArtistAction = "edit-content" | "publish-content" | "edit-live-content" | "approve-content" | "edit-design" | "use-media" | "manage-tags" | "view-fans" | "delete-fans" | "manage-presale-codes" | "manage-mailing-list" | "view-enquiries" | "manage-gig-sync" | "view-analytics";
+export type ArtistAction = "edit-content" | "publish-content" | "edit-live-content" | "approve-content" | "edit-design" | "use-media" | "manage-tags" | "view-fans" | "delete-fans" | "manage-presale-codes" | "manage-mailing-list" | "view-enquiries" | "manage-gig-sync" | "manage-social" | "view-analytics";
 
 /**
  * How one Staff member relates to one Artist. `approval` is the Artist's
@@ -34,7 +35,7 @@ export type ArtistAccess = { role: "owner" | ArtistRole; approval: boolean };
 
 /** "use-media" belongs to every role: Content and Pages both show media. */
 const ROLE_ALLOWS: Record<ArtistRole, readonly ArtistAction[]> = {
-  editor: ["edit-content", "publish-content", "edit-live-content", "approve-content", "use-media", "manage-tags", "view-fans", "delete-fans", "manage-presale-codes", "manage-mailing-list", "view-enquiries", "manage-gig-sync", "view-analytics"],
+  editor: ["edit-content", "publish-content", "edit-live-content", "approve-content", "use-media", "manage-tags", "view-fans", "delete-fans", "manage-presale-codes", "manage-mailing-list", "view-enquiries", "manage-gig-sync", "manage-social", "view-analytics"],
   designer: ["edit-design", "use-media", "manage-tags", "view-analytics"],
   contributor: ["edit-content", "use-media"],
 };

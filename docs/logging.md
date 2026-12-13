@@ -56,6 +56,9 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `admin.json.handled` | info | `method`, `path`, `status`, `durationMs` | A Staff request sent by script and answered in JSON, such as one file of a drag-and-drop upload (`status` 422 when refused) |
 | `admin.theme_chosen` | info | `method`, `path`, `status`, `durationMs` | A browser chose the admin's Light, Dark or System theme |
 | `job.bandsintown_sync` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the Bandsintown sync (404 without the right `CRON_SECRET`) |
+| `job.social_posts` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the scheduled Social posts job (404 without the right `CRON_SECRET`) |
+| `social.meta_callback` | info | `method`, `path`, `status`, `durationMs` | Facebook sent Staff back from connecting; passed on to their Workspace's address (404 for a connection we don't know) |
+| `social.meta_return` | info | `method`, `path`, `status`, `durationMs` | Staff arrived back at their Workspace from Facebook; the Pages they manage are collected |
 | `job.billing_sync` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the daily billing run (404 without the right `CRON_SECRET`) |
 | `job.analytics_sweep` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the daily Site analytics sweep, which deletes yesterday's salt and visitor hashes (404 without the right `CRON_SECRET`) |
 | `billing.webhook` | info | `method`, `path`, `status`, `durationMs` | Stripe called the webhook (404 when Stripe isn't set up, 400 for a bad signature) |
@@ -158,6 +161,26 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `billing.sync_failed` (error) | `workspaceId`, with the error: Stripe couldn't be updated (the Site change itself still happened; the daily run retries) |
 | `billing.sync_all` | `workspaces`, `failed`: one daily run finished |
 | `billing.site_free` | `siteId`, `until` (ISO time, or null when billed again) |
+| `social.connect_started` | `artistId`, `provider` (`meta`): Staff pressed Connect on the Social accounts screen |
+| `social.connect_failed` (warn) | `artistId`, `provider`, `reason` (`auth`, `unavailable`, `refused`), `detail` (Meta's message). Never a token. |
+| `social.pages_received` | `artistId`, `pages`: how many Facebook Pages the person manages |
+| `social.connected` | `artistId`, `networks` (`facebook`, `instagram`) |
+| `social.disconnected` | `artistId`, `networks` |
+| `social.needs_reconnect` (warn) | `artistId`, `network`: the network refused the stored token, so Staff must connect again |
+| `social.defaults_set` | `artistId`, `networks`: the Artist's default networks for a new Social post |
+| `social.scheduled` | `artistId`, `postId`, `contentType`, `sendAt`, `networks` |
+| `social.posted` | `artistId`, `postId`, `contentType`, `sent`, `failed` (networks) |
+| `social.post_failed` (warn) | `artistId`, `postId`, `network`, `reason`, `detail` (the network's own words, also shown in the social log) |
+| `social.post_cancelled` | `artistId`, `postId`, `reason`: a scheduled post whose item was unpublished, or whose Artist's Main Site left Plus, before it went |
+| `social.schedule_changed`, `social.cancelled` | `artistId`, `postId` (and `sendAt` when changed) |
+| `social.waits_for_item` | `artistId`, `postId`, `sendAt`: a scheduled post's item now goes live later, so the post waits for it |
+| `social.post_crashed`, `social.delivery_crashed` (error) | `artistId`/`postId`, `network`, with the error: something unexpected went wrong sending; that network (or post) is marked failed and the run carries on |
+| `social.requested` | `artistId`, `contentType`, `itemId`, `networks`: an Artist contributor set up a Social post with a Draft submitted for Approval |
+| `social.request_sent` | `artistId`, `contentType`, `itemId`, `postId`: the item was approved, so its Social post was sent or scheduled |
+| `social.request_refused` | `artistId`, `contentType`, `itemId`, `code`: the item was approved, but its Social post could not go (social posting no longer available, networks gone) |
+| `social.request_failed` (error) | `artistId`, `contentType`, `itemId`, with the error: the item was approved but its Social post crashed |
+| `social.due_sent` | `posts`, `sent`, `failed`: one run of the scheduled posts job |
+| `social.post_on_publish_failed` (error) | `artistId`, `contentType`, `itemId`, `networks`, with the error: posting after Save and publish crashed; the item was still published |
 | `secrets.dev_key` (warn) | `SECRETS_KEY` is not set, so local development's fixed key encrypts stored API keys |
 | `site.consent.chosen` | `siteId`, `artistId`, `choice` (`all` or `essential`). Never anything about the visitor. |
 | `analytics.count_failed` (error) | `siteId`, with the error: a page view could not be counted (the page was already served). Never the visitor's IP address or browser. |
