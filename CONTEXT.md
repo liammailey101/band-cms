@@ -162,7 +162,7 @@ A Site the Workspace pays for this month: every Site, unless we have marked it f
 _Avoid_: Seat, licence
 
 **Plan**:
-What one Site is billed at: Standard, or Plus, which adds social posting, the audio player, analytics and the other Plus features to that Site only. Chosen per Site, so one Workspace can pay for a mix; volume discounts count every billed Site whatever its Plan.
+What one Site is billed at: Standard, or Plus, which adds social posting, the audio player, analytics and the other Plus features to that Site only. Chosen per Site, so one Workspace can pay for a mix; volume discounts count every billed Site whatever its Plan. Moving a Site back to Standard stops its Plus features but deletes nothing (past Site analytics are kept, booked Home takeovers are cancelled), after Staff see what will stop.
 _Avoid_: Tier, subscription, package
 
 **Saved theme**:
