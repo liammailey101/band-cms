@@ -106,6 +106,10 @@ _Avoid_: Policy pages, terms
 One website with its own address, belonging to an Artist. An Artist can have several, such as a main site and a tour microsite.
 _Avoid_: Website, microsite (as a separate concept), project
 
+**Main Site**:
+The one Site an Artist marks as its main website. Social posts link to items there unless Staff pick another of the Artist's Sites.
+_Avoid_: Primary site, home site
+
 **Page**:
 A single addressable page of a Site, made of an ordered stack of components. Its settings can keep it out of search engines (noindex) while visitors can still open it. A Site's live Page at /not-found is its Page not found: shown, in the Site frame, with a 404 at any address with nothing there.
 
@@ -156,7 +160,7 @@ An Artist's Instagram account, Facebook Page or TikTok account, connected by Sta
 _Avoid_: Channel, profile, integration
 
 **Social post**:
-A post about one live Content item, sent from Band CMS to some of the Artist's Social accounts, now or at a set time, with its text editable per network. Made when the item is published (the networks pre-ticked from the Artist's defaults) or later with Post again, as often as Staff like. Waits for Approval when the item does.
+A post about one live Content item, sent from Band CMS to some of the Artist's Social accounts, now or at a set time, with its text editable per network. Made when the item is published (the networks pre-ticked from the Artist's defaults) or later with Post again, as often as Staff like. It links to the item on the Artist's Main Site, or another of its Sites Staff pick. Waits for Approval when the item does.
 _Avoid_: Share, tweet, cross-post
 
 ### Content
