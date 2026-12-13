@@ -153,6 +153,10 @@ _Avoid_: Splash page, launch page, landing page (as separate features)
 A ready-made set of Pages and a Theme that a new Site starts from, built only from Components so it stays fully editable.
 _Avoid_: Theme (a Theme is only the look), starter, layout
 
+**Sample content**:
+Obviously fake items (lorem ipsum text, grey placeholder pictures) that fill a Component with nothing to show, such as a news list on a Site whose Artist has no news yet, in previews only. Never saved as the Artist's Content, never shown on a live Site, and gone once real Content exists.
+_Avoid_: Placeholder Content, dummy data, demo content
+
 **Theme**:
 The look of one Site: its design tokens and custom CSS.
 _Avoid_: Skin, style, template
