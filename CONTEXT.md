@@ -157,6 +157,10 @@ _Avoid_: Theme (a Theme is only the look), starter, layout
 What a Designer gives the AI site creator to start a design for one Site: text ideas, images, and reference sites (a pasted link, which Band CMS screenshots itself, or uploaded screenshots), each image and reference with the Designer's note on what they like about it or should take from it. References are inspiration only; nothing is copied from them. Images are inspiration only too unless the Designer marks one "use on the Site", which puts it in the Artist's media library for the creator to place (needing alt text before publishing like any other).
 _Avoid_: Prompt, mood board, requirements
 
+**Design direction**:
+One of three different looks the AI site creator first offers for a Design brief, each a Base template with Theme settings, shown as a home page preview. The Designer picks one, or asks for a mix of them, before the creator builds out every Page.
+_Avoid_: Option, variant, concept
+
 **Sample content**:
 Obviously fake items (lorem ipsum text, grey placeholder pictures) that fill a Component with nothing to show, such as a news list on a Site whose Artist has no news yet, in previews only. Never saved as the Artist's Content, never shown on a live Site, and gone once real Content exists.
 _Avoid_: Placeholder Content, dummy data, demo content
