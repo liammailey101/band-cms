@@ -20,7 +20,7 @@ async function problemsOf<Draft>(artistId: string, rules: PublishRules<Draft>, d
 
 const news = (input: Partial<NewsPostDraft>): NewsPostDraft => ({ slug: "a", title: "A", summary: "", body: [], coverImage: null, tags: [], ...input });
 const gig = (input: Partial<GigDraft>): GigDraft => ({
-  slug: "a", date: "2027-01-09", time: null, venue: "Ulster Hall", city: "Belfast", country: "UK", ticketUrl: null, status: "sold-out", supportActs: [], setList: [], galleryUrl: null, ...input,
+  slug: "a", date: "2099-01-09", time: null, venue: "Ulster Hall", city: "Belfast", country: "UK", ticketUrl: null, status: "sold-out", supportActs: [], setList: [], galleryUrl: null, ...input,
 });
 const release = (input: Partial<ReleaseDraft>): ReleaseDraft => ({
   slug: "a", title: "A", type: "album", releaseDate: "1979-05-13", label: "", artwork: null, tracks: [], streamingLinks: {}, buyLinks: [], smartLink: null, preSaveLink: null, story: [], credits: "", personnel: [], ...input,
@@ -56,6 +56,11 @@ describe("what each Content type needs to be published (#121)", () => {
       ["ticketUrl", "gig-ticket-link-missing"],
     ]);
     expect(await problemsOf(artistId, GIG_RULES, gig({ status: "on-sale", ticketUrl: "https://tickets.example" }))).toEqual([]);
+  });
+
+  it("Gigs: a past Gig needs no ticket link, whatever its status says", async () => {
+    const artistId = await givenArtistId();
+    expect(await problemsOf(artistId, GIG_RULES, gig({ date: "1979-03-02", status: "on-sale" }))).toEqual([]);
   });
 
   it("Releases: artwork, described and tagged, and at least one track", async () => {
@@ -106,7 +111,7 @@ describe("Needs attention (#121)", () => {
     const workspace = await givenWorkspace(db);
     const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
     const editor = await givenStaff(db, { workspaceId: workspace.id, email: "editor@x.test", isOwner: true });
-    const gigInput = { slug: "", date: "2027-01-09", time: "", venue: "Ulster Hall", city: "Belfast", country: "UK", ticketUrl: "https://tickets.example", status: "on-sale", supportActs: "", setList: "", galleryUrl: "" };
+    const gigInput = { slug: "", date: "2099-01-09", time: "", venue: "Ulster Hall", city: "Belfast", country: "UK", ticketUrl: "https://tickets.example", status: "on-sale", supportActs: "", setList: "", galleryUrl: "" };
     const fine = await createGig(db, editor, artist.id, gigInput);
     const moved = await createGig(db, editor, artist.id, { ...gigInput, slug: "moved", venue: "Harp Bar" });
     const draftOnly = await createGig(db, editor, artist.id, { ...gigInput, slug: "draft", ticketUrl: "" });

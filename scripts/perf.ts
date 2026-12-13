@@ -20,6 +20,7 @@ import { buildUndertonesSite } from "../src/undertones/build-site";
  * loads. Run `npm run build` first.
  *
  *   npm run perf -- [--site undertones] [--runs 10] [--out docs/performance.md] [--label "after #149"]   (--out adds the table to the file)
+ *   (In PowerShell, which drops the `--`, run `npx tsx --env-file-if-exists=.env scripts/perf.ts --site undertones ...` instead.)
  *   npm run perf -- --seed        (first, on an empty throwaway database whose name ends in _perf: adds Undertones-sized Content)
  *
  * It signs in as the Workspace's owner through the email outbox (a temporary folder, removed after).
@@ -101,7 +102,8 @@ async function main() {
   const outbox = await mkdtemp(path.join(tmpdir(), "bandcms-perf-"));
   let queryLines = 0;
   // Every query is "slow" here, so each is logged once (as a warning: LOG_LEVEL must let warnings through).
-  const server = spawn(path.join("node_modules", ".bin", "next"), ["start", "-p", args.port!], {
+  // Next's own script run through Node: node_modules/.bin/next is a shell shim that Windows can't spawn.
+  const server = spawn(process.execPath, [path.join("node_modules", "next", "dist", "bin", "next"), "start", "-p", args.port!], {
     env: { ...process.env, SLOW_QUERY_MS: "0", LOG_LEVEL: "warn", EMAIL_OUTBOX_DIR: outbox, NODE_ENV: "production" },
     stdio: ["ignore", "pipe", "pipe"],
   });
