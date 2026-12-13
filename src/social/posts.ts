@@ -1,23 +1,24 @@
 import { and, asc, desc, eq, inArray, isNull, lte } from "drizzle-orm";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { siteAddress } from "../admin/paths";
-import { SOCIAL_NETWORKS_FIELD, socialTextField } from "../admin/social-fields";
+import { SOCIAL_NETWORKS_FIELD, socialTextField, TIKTOK_PRIVACY_FIELD } from "../admin/social-fields";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
-import { artists, sites, socialAccounts, socialPosts, socialPostTargets, staff, workspaces, type SocialNetwork } from "../db/schema";
+import { artists, media, sites, socialAccounts, socialPosts, socialPostTargets, staff, workspaces, type SocialNetwork, type TikTokChoices } from "../db/schema";
 import type { Mailer } from "../email/mailer";
 import { SOCIAL_JPEG } from "../media/media";
+import { mediaKeys, mediaStorage, type MediaStorage } from "../media/storage";
 import { log } from "../observability/log";
 import { platformDomain } from "../routing/platform-domain";
-import { decryptSecret } from "../security/secrets";
 import { itemAddressOnSite } from "../sites/item-address";
 import { mainSiteOf } from "../sites/main-site";
-import { markTokenRefused } from "./accounts";
+import { markTokenRefused, usableToken } from "./accounts";
 import { socialPostingAvailable } from "./availability";
 import { isPostableType, postableItem, type PostableItem, type PostableType } from "./compose";
-import { MetaError } from "./meta";
+import { SocialNetworkError } from "./network-error";
 import { NEEDS_IMAGE, TEXT_LIMITS, type SocialPublisher } from "./publisher";
+import { tiktokChoicesProblem, tiktokGateway, type CreatorInfo, type TikTokGateway } from "./tiktok";
 
 /**
  * Social posts (CONTEXT.md: Social post): a live Content item sent to some
@@ -60,12 +61,19 @@ export type SocialPanelAccount = {
   limit: number;
 };
 
+/** What TikTok's rules need on the panel: the account as TikTok says it is now, and whether a video goes (else a photo). */
+export type TikTokPanel = { creator: CreatorInfo; video: boolean };
+
 export type SocialPanel = {
   accounts: SocialPanelAccount[];
   sites: { id: string; name: string }[];
   mainSiteId: string | null;
   hasImage: boolean;
+  /** Null when TikTok isn't connected or can't be posted to now (its account says why). */
+  tiktok: TikTokPanel | null;
 };
+
+type PanelOptions = Options & { hasImage?: boolean; hasVideo?: boolean; again?: boolean; tiktok?: TikTokGateway | null };
 
 /**
  * The Social post panel on a Content item's publish screen, or null when it
@@ -75,8 +83,10 @@ export type SocialPanel = {
  * publishing changes doesn't post again.
  * `hasImage` is whether the item's Draft has an image (its live copy's, if not given).
  * `again` is for Post again on a live item: the defaults are ticked then too.
+ * TikTok is never ticked for Staff: its rules want the poster to choose it,
+ * with its own choices, each time; its creator info is read here, as they require.
  */
-export async function socialPanelFor(db: Db, actor: Actor, artistId: string, contentType: PostableType, itemId: string, options: Options & { hasImage?: boolean; again?: boolean } = {}): Promise<SocialPanel | null> {
+export async function socialPanelFor(db: Db, actor: Actor, artistId: string, contentType: PostableType, itemId: string, options: PanelOptions = {}): Promise<SocialPanel | null> {
   try {
     await requireOnArtist(db, actor, artistId, "manage-social");
   } catch (error) {
@@ -87,7 +97,7 @@ export async function socialPanelFor(db: Db, actor: Actor, artistId: string, con
 }
 
 /** The panel, for a Staff member already checked: null when the Artist has no Plus Main Site or no Social account. */
-export async function socialPanelOf(db: Db, artistId: string, contentType: PostableType, itemId: string, options: { hasImage?: boolean; again?: boolean } = {}): Promise<SocialPanel | null> {
+export async function socialPanelOf(db: Db, artistId: string, contentType: PostableType, itemId: string, options: PanelOptions = {}): Promise<SocialPanel | null> {
   if (!(await socialPostingAvailable(db, artistId))) return null;
   const rows = await db.select().from(socialAccounts).where(eq(socialAccounts.artistId, artistId));
   if (rows.length === 0) return null;
@@ -97,18 +107,43 @@ export async function socialPanelOf(db: Db, artistId: string, contentType: Posta
     mainSiteOf(db, artistId),
   ]);
   const hasImage = options.hasImage ?? Boolean(published?.imageId);
+  const hasVideo = options.hasVideo ?? Boolean(published?.videoId);
+  const tiktokRow = rows.find((row) => row.network === "tiktok" && row.needsReconnectSince === null && (hasImage || hasVideo));
+  const tiktok = tiktokRow ? await tiktokCreator(db, tiktokRow, options.tiktok === undefined ? tiktokGateway() : options.tiktok, options.now) : null;
   const accounts = rows
     .sort((a, b) => NETWORK_ORDER.indexOf(a.network) - NETWORK_ORDER.indexOf(b.network))
     .map((row): SocialPanelAccount => {
       const blocked =
         row.needsReconnectSince !== null
           ? "Connect it again on the Social accounts screen before posting."
-          : NEEDS_IMAGE[row.network] && !hasImage
-            ? `${NETWORK_NAMES[row.network]} needs an image: add one to this item to post there.`
-            : null;
-      return { network: row.network, name: row.name, ticked: row.postByDefault && blocked === null && (options.again === true || !published), blocked, limit: TEXT_LIMITS[row.network] };
+          : row.network === "tiktok" && !hasImage && !hasVideo
+            ? "TikTok takes photos and videos: add an image to this item (or upload a video to a Video gallery) to post there."
+            : NEEDS_IMAGE[row.network] && !hasImage
+              ? `${NETWORK_NAMES[row.network]} needs an image: add one to this item to post there.`
+              : row.network === "tiktok" && tiktok && "problem" in tiktok
+                ? tiktok.problem
+                : null;
+      const ticked = row.network !== "tiktok" && row.postByDefault && blocked === null && (options.again === true || !published);
+      return { network: row.network, name: row.network === "tiktok" && tiktok && "creator" in tiktok ? `${row.name}, ${tiktok.creator.nickname}` : row.name, ticked, blocked, limit: TEXT_LIMITS[row.network] };
     });
-  return { accounts, sites: artistSites, mainSiteId: main?.id ?? null, hasImage };
+  return { accounts, sites: artistSites, mainSiteId: main?.id ?? null, hasImage, tiktok: tiktok && "creator" in tiktok ? { creator: tiktok.creator, video: hasVideo } : null };
+}
+
+/** TikTok's creator info for the panel, or why TikTok can't be posted to now. A refused token marks the account for connecting again. */
+async function tiktokCreator(db: Db, account: typeof socialAccounts.$inferSelect, gateway: TikTokGateway | null, now?: Date): Promise<{ creator: CreatorInfo } | { problem: string }> {
+  if (!gateway) return { problem: "Posting to TikTok isn't switched on yet." };
+  try {
+    const token = await usableToken(db, account, gateway, { now });
+    return { creator: await gateway.creatorInfo(token) };
+  } catch (error) {
+    if (!(error instanceof SocialNetworkError)) throw error;
+    log.warn("social.tiktok_creator_failed", { artistId: account.artistId, reason: error.reason, detail: error.message });
+    if (error.reason === "auth") {
+      await markTokenRefused(db, account.artistId, "tiktok");
+      return { problem: "Connect it again on the Social accounts screen before posting." };
+    }
+    return { problem: error.reason === "unavailable" ? "TikTok couldn't be reached. Try again in a few minutes." : `TikTok won't take a post from this account now: ${error.message}` };
+  }
 }
 
 /** Set which of the Artist's Social accounts are ticked for a new Social post. */
@@ -136,9 +171,12 @@ export type SendInput = {
   sendAt?: Date | null;
   /** The admin's own origin, which Site addresses are made from (same scheme and port). */
   adminOrigin: string;
+  /** What the poster chose for TikTok, as its rules require; needed when TikTok is ticked. */
+  tiktok?: TikTokChoices | null;
 };
 
-export type SendDeps = { publisher: SocialPublisher; mailer: Mailer };
+/** `tiktok` refreshes TikTok tokens (they last a day); `storage` reads uploaded videos for TikTok. */
+export type SendDeps = { publisher: SocialPublisher; mailer: Mailer; tiktok?: TikTokGateway | null; storage?: MediaStorage };
 
 export type SendResult = { postId: string; sendAt: Date; scheduled: boolean; sent: SocialNetwork[]; failed: SocialNetwork[] };
 
@@ -167,6 +205,9 @@ export async function sendSocialPost(db: Db, actor: Actor, artistId: string, inp
     : [];
   const usable = accounts.filter((a) => a.needsReconnectSince === null).sort((a, b) => NETWORK_ORDER.indexOf(a.network) - NETWORK_ORDER.indexOf(b.network));
   if (usable.length === 0) throw new WorkspaceError("social-no-networks", SOCIAL_NETWORKS_FIELD);
+  const toTikTok = usable.some((a) => a.network === "tiktok");
+  const tiktokProblem = toTikTok ? tiktokChoicesProblem(input.tiktok ?? null, null) : null;
+  if (tiktokProblem) throw new WorkspaceError(tiktokProblem, TIKTOK_PRIVACY_FIELD);
 
   const site = await linkSite(db, artistId, input.siteId ?? null);
   const link = site ? await itemAddressOnSite(db, site, item.address, input.adminOrigin) : null;
@@ -179,7 +220,14 @@ export async function sendSocialPost(db: Db, actor: Actor, artistId: string, inp
       .values({ artistId, contentType: item.contentType, itemId: item.id, itemTitle: item.title, siteId: site?.id ?? null, link, sendAt, createdBy: options.createdBy === undefined ? actor.id : options.createdBy, createdAt: now })
       .returning({ id: socialPosts.id });
     await tx.insert(socialPostTargets).values(
-      usable.map((account) => ({ postId: post.id, network: account.network, text: textForNetwork(account.network, input.texts?.[account.network]?.trim() || drafted), imageId: item.imageId, imageUrl })),
+      usable.map((account) => ({
+        postId: post.id,
+        network: account.network,
+        text: textForNetwork(account.network, input.texts?.[account.network]?.trim() || drafted),
+        imageId: item.imageId,
+        imageUrl,
+        ...(account.network === "tiktok" ? { videoId: item.videoId, tiktok: input.tiktok ?? null } : {}),
+      })),
     );
     return post.id;
   });
@@ -241,18 +289,26 @@ async function deliverSocialPost(db: Db, postId: string, adminOrigin: string, de
     const where = and(eq(socialPostTargets.postId, post.id), eq(socialPostTargets.network, target.network));
     const account = accounts.find((a) => a.network === target.network);
     try {
-      if (!account) throw new MetaError("refused", `${NETWORK_NAMES[target.network]} was disconnected before the post went.`);
-      if (account.needsReconnectSince) throw new MetaError("refused", `${NETWORK_NAMES[target.network]} needs connecting again.`);
-      if (NEEDS_IMAGE[target.network] && !target.imageUrl) throw new MetaError("refused", `${NETWORK_NAMES[target.network]} needs an image, and this item has none.`);
-      const token = decryptSecret(account.accessTokenEncrypted);
-      if (token === null) throw new MetaError("auth", "The stored token can't be read");
-      const sent = await deps.publisher.publish({ network: target.network, externalId: account.externalId, token, text: target.text, link: target.network === "instagram" ? null : post.link, imageUrl: target.imageUrl });
+      if (!account) throw new SocialNetworkError("refused", `${NETWORK_NAMES[target.network]} was disconnected before the post went.`);
+      if (account.needsReconnectSince) throw new SocialNetworkError("refused", `${NETWORK_NAMES[target.network]} needs connecting again.`);
+      if (NEEDS_IMAGE[target.network] && !target.imageUrl && !target.videoId) throw new SocialNetworkError("refused", `${NETWORK_NAMES[target.network]} needs an image, and this item has none.`);
+      const token = await usableToken(db, account, deps.tiktok === undefined ? tiktokGateway() : deps.tiktok, { now });
+      const sent = await deps.publisher.publish({
+        network: target.network,
+        externalId: account.externalId,
+        token,
+        text: target.text,
+        link: target.network === "instagram" || target.network === "tiktok" ? null : post.link,
+        imageUrl: target.imageUrl,
+        tiktok: target.tiktok,
+        video: target.videoId ? await uploadedVideo(db, post.artistId, target.videoId, deps.storage ?? mediaStorage()) : null,
+      });
       await db.update(socialPostTargets).set({ status: "sent", externalUrl: sent.url, sentAt: new Date() }).where(where);
       result.sent.push(target.network);
     } catch (error) {
       // Anything else that goes wrong fails this network only, so a claimed post never sits as scheduled for good.
-      if (!(error instanceof MetaError)) log.error("social.post_crashed", { artistId: post.artistId, postId: post.id, network: target.network, error });
-      const refusal = error instanceof MetaError ? error : new MetaError("unavailable", "Something went wrong on our side. Try posting it again.");
+      if (!(error instanceof SocialNetworkError)) log.error("social.post_crashed", { artistId: post.artistId, postId: post.id, network: target.network, error });
+      const refusal = error instanceof SocialNetworkError ? error : new SocialNetworkError("unavailable", "Something went wrong on our side. Try posting it again.");
       if (refusal.reason === "auth") await markTokenRefused(db, post.artistId, target.network);
       await db.update(socialPostTargets).set({ status: "failed", failure: refusal.message }).where(where);
       result.failed.push(target.network);
@@ -292,7 +348,14 @@ export async function sendDueSocialPosts(db: Db, adminOrigin: string, deps: Send
   return { posts: due.length, sent, failed };
 }
 
-/** Facebook and Instagram post with one Page token, so a refused token means connecting both again. */
+/** An uploaded video's bytes, for a network that takes the file itself (TikTok). */
+async function uploadedVideo(db: Db, artistId: string, mediaId: string, storage: MediaStorage) {
+  const [row] = await db.select({ contentType: media.contentType }).from(media).where(and(eq(media.id, mediaId), eq(media.artistId, artistId), eq(media.kind, "video")));
+  const bytes = row ? await storage.get(mediaKeys.original(artistId, mediaId)) : null;
+  if (!row || !bytes) throw new SocialNetworkError("refused", "The item's video was deleted before the post went.");
+  return { bytes, contentType: row.contentType };
+}
+
 /** The Site a post links to: the one Staff picked, if it is the Artist's, otherwise the Main Site. */
 async function linkSite(db: Db, artistId: string, siteId: string | null) {
   if (siteId) {

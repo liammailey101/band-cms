@@ -61,6 +61,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `job.social_feed` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the Social feed refresh job (404 without the right `CRON_SECRET`) |
 | `social.meta_callback` | info | `method`, `path`, `status`, `durationMs` | Facebook sent Staff back from connecting; passed on to their Workspace's address (404 for a connection we don't know) |
 | `social.meta_return` | info | `method`, `path`, `status`, `durationMs` | Staff arrived back at their Workspace from Facebook; the Pages they manage are collected |
+| `social.tiktok_callback` | info | `method`, `path`, `status`, `durationMs` | TikTok sent Staff back from connecting; passed on to their Workspace's address (404 for a connection we don't know) |
+| `social.tiktok_return` | info | `method`, `path`, `status`, `durationMs` | Staff arrived back at their Workspace from TikTok; the account they signed in with is connected |
 | `job.billing_sync` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the daily billing run (404 without the right `CRON_SECRET`) |
 | `job.analytics_sweep` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the daily Site analytics sweep, which deletes yesterday's salt and visitor hashes (404 without the right `CRON_SECRET`) |
 | `billing.webhook` | info | `method`, `path`, `status`, `durationMs` | Stripe called the webhook (404 when Stripe isn't set up, 400 for a bad signature) |
@@ -167,12 +169,14 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `billing.sync_failed` (error) | `workspaceId`, with the error: Stripe couldn't be updated (the Site change itself still happened; the daily run retries) |
 | `billing.sync_all` | `workspaces`, `failed`: one daily run finished |
 | `billing.site_free` | `siteId`, `until` (ISO time, or null when billed again) |
-| `social.connect_started` | `artistId`, `provider` (`meta`): Staff pressed Connect on the Social accounts screen |
-| `social.connect_failed` (warn) | `artistId`, `provider`, `reason` (`auth`, `unavailable`, `refused`), `detail` (Meta's message). Never a token. |
+| `social.connect_started` | `artistId`, `provider` (`meta`, `tiktok`): Staff pressed Connect on the Social accounts screen |
+| `social.connect_failed` (warn) | `artistId`, `provider`, `reason` (`auth`, `unavailable`, `refused`), `detail` (the network's message). Never a token. |
 | `social.pages_received` | `artistId`, `pages`: how many Facebook Pages the person manages |
-| `social.connected` | `artistId`, `networks` (`facebook`, `instagram`) |
+| `social.connected` | `artistId`, `networks` (`facebook`, `instagram`, or `tiktok`) |
 | `social.disconnected` | `artistId`, `networks` |
 | `social.needs_reconnect` (warn) | `artistId`, `network`: the network refused the stored token, so Staff must connect again |
+| `social.token_refreshed` | `artistId`, `network` (`tiktok`): a TikTok token that had run out (they last a day) was refreshed before use |
+| `social.tiktok_creator_failed` (warn) | `artistId`, `reason`, `detail` (TikTok's words): TikTok's creator info couldn't be read for the post panel, so TikTok isn't offered there |
 | `social.defaults_set` | `artistId`, `networks`: the Artist's default networks for a new Social post |
 | `social.scheduled` | `artistId`, `postId`, `contentType`, `sendAt`, `networks` |
 | `social.posted` | `artistId`, `postId`, `contentType`, `sent`, `failed` (networks) |

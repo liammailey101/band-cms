@@ -3,7 +3,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
-import { siteHasPlus } from "../billing/plan";
+import { siteHasPlus } from "../billing/plus-check";
 import { parseEmbed, streamingPlayer, type EmbedPlayer } from "../components/embeds";
 import type { Db } from "../db/client";
 import { artists, componentInstances, pages, releases, siteLegal, sites, videoGalleries, workspaces, type MailingListProvider } from "../db/schema";

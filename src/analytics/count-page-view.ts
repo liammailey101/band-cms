@@ -4,7 +4,7 @@ import { getDb } from "../db/client";
 import { log } from "../observability/log";
 import { clientIp } from "../security/client-ip";
 import { isPersonViewing, recordPageView } from "./counting";
-import { siteHasPlus } from "../billing/plan";
+import { siteHasPlus } from "../billing/plus-check";
 
 /**
  * Count a Site page as it is served (Site analytics, #189): a person's browser (not a bot or a

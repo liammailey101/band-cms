@@ -1410,6 +1410,8 @@ export const socialAccounts = pgTable(
     /** What Staff know it by: the Page's name or the @handle. */
     name: text("name").notNull(),
     accessTokenEncrypted: text("access_token_encrypted").notNull(),
+    /** TikTok only: the token that gets a new access token when it runs out (a day), itself good for a year; encrypted. */
+    refreshTokenEncrypted: text("refresh_token_encrypted"),
     /** When the token stops working; null for tokens that don't expire by time (Facebook Page tokens). */
     tokenExpiresAt: timestamp("token_expires_at", { withTimezone: true }),
     /** Set when the network refused the token, so Staff must connect again. */
@@ -1475,6 +1477,20 @@ export const socialPosts = pgTable(
 export const socialPostStatus = pgEnum("social_post_status", ["waiting", "sent", "failed", "cancelled"]);
 export type SocialPostStatus = (typeof socialPostStatus.enumValues)[number];
 
+/** What a TikTok post's poster chose, as TikTok requires them to (src/social/tiktok.ts). */
+export type TikTokChoices = {
+  /** One of the privacy levels TikTok offered the account, such as PUBLIC_TO_EVERYONE or SELF_ONLY. */
+  privacyLevel: string;
+  allowComment: boolean;
+  /** Videos only. */
+  allowDuet: boolean;
+  allowStitch: boolean;
+  /** Commercial content: promotes the band itself ("Promotional content"). */
+  yourBrand: boolean;
+  /** Commercial content: a paid partnership with someone else ("Paid partnership"). */
+  brandedContent: boolean;
+};
+
 /** One network a Social post goes to, with its own text and what came of it. */
 export const socialPostTargets = pgTable(
   "social_post_targets",
@@ -1488,6 +1504,10 @@ export const socialPostTargets = pgTable(
     imageId: uuid("image_id").references(() => media.id, { onDelete: "set null" }),
     /** Where the network fetches the image from: the image as a JPEG on the linked Site. */
     imageUrl: text("image_url"),
+    /** TikTok only: the uploaded video sent instead of the image (a Video gallery's first upload); null for none. */
+    videoId: uuid("video_id").references(() => media.id, { onDelete: "set null" }),
+    /** TikTok only: the choices TikTok asks the poster to make (src/social/tiktok.ts). */
+    tiktok: jsonb("tiktok").$type<TikTokChoices>(),
     status: socialPostStatus("status").notNull().default("waiting"),
     /** The live post on the network, once sent. */
     externalUrl: text("external_url"),

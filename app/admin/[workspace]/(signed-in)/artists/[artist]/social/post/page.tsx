@@ -5,7 +5,7 @@ import { PageHeader } from "@/admin/components/page-header";
 import { firstNetworkId, SocialPostFields } from "@/admin/components/social-post-fields";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { adminPath, requireStaff } from "@/admin/request-context";
-import { SOCIAL_NETWORKS_FIELD, SOCIAL_SEND_AT_FIELD } from "@/admin/social-fields";
+import { SOCIAL_NETWORKS_FIELD, SOCIAL_SEND_AT_FIELD, TIKTOK_DISCLOSE_FIELD, TIKTOK_PRIVACY_FIELD } from "@/admin/social-fields";
 import { Button } from "@/admin/ui/button";
 import { CONTENT_TYPES } from "@/admin/content-types";
 import { getDb } from "@/db/client";
@@ -39,6 +39,7 @@ export default async function PostAgainScreen({ params, searchParams }: Props) {
   if (!item || !panel) notFound();
   const problems = problemsFromQuery(query).map((p) => (p.field === SOCIAL_NETWORKS_FIELD ? { ...p, id: firstNetworkId(panel, "post") } : p));
   const sendAtError = problems.find((p) => p.field === SOCIAL_SEND_AT_FIELD)?.message ?? null;
+  const tiktokErrors = Object.fromEntries(problems.filter((p) => p.field === TIKTOK_PRIVACY_FIELD || p.field === TIKTOK_DISCLOSE_FIELD).map((p) => [p.field, p.message]));
   const itemPath = adminPath(slug, `/artists/${artistId}/${CONTENT_TYPES[type].section}/${item.id}`);
 
   return (
@@ -48,7 +49,7 @@ export default async function PostAgainScreen({ params, searchParams }: Props) {
       </PageHeader>
       <FormChecks idPrefix="post" problems={problems}>
         <form method="post" action={adminPath(slug, `/artists/${artistId}/social/post/send?type=${type}&item=${item.id}`)} noValidate className="grid max-w-3xl gap-4">
-          <SocialPostFields panel={panel} idPrefix="post" intro="Posted when you press Post, or at the time you give." sendAtError={sendAtError} />
+          <SocialPostFields panel={panel} idPrefix="post" intro="Posted when you press Post, or at the time you give." sendAtError={sendAtError} tiktokErrors={tiktokErrors} />
           <Button type="submit" className="justify-self-start">
             Post
           </Button>

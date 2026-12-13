@@ -6,6 +6,8 @@
  * Tokens never reach logs.
  */
 
+import { SocialNetworkError } from "./network-error";
+
 export const GRAPH_VERSION = "v26.0";
 const GRAPH = `https://graph.facebook.com/${GRAPH_VERSION}`;
 
@@ -22,31 +24,22 @@ export type MetaGateway = {
   pagesFor(input: { code: string; redirectUri: string }): Promise<MetaPage[]>;
 };
 
-/** Meta refused or failed: `auth` means the token or code is no good (Staff must connect again). */
-export class MetaError extends Error {
-  constructor(
-    readonly reason: "auth" | "unavailable" | "refused",
-    message: string,
-  ) {
-    super(message);
-  }
-}
 
 type Fetch = typeof fetch;
 
-/** Read Meta's answer, turning its error shape into a MetaError (code 190 is an expired or revoked token). */
+/** Read Meta's answer, turning its error shape into a SocialNetworkError (code 190 is an expired or revoked token). */
 export async function graph<T>(fetcher: Fetch, url: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetcher(url, init);
   } catch (error) {
-    throw new MetaError("unavailable", error instanceof Error ? error.message : "network error");
+    throw new SocialNetworkError("unavailable", error instanceof Error ? error.message : "network error");
   }
   const body = (await response.json().catch(() => ({}))) as { error?: { code?: number; message?: string } } & T;
   if (response.ok && !body.error) return body;
   const code = body.error?.code;
   const reason = code === 190 || code === 102 || response.status === 401 ? "auth" : response.status >= 500 ? "unavailable" : "refused";
-  throw new MetaError(reason, `Meta ${response.status} ${code ?? ""}: ${body.error?.message ?? "no message"}`.trim());
+  throw new SocialNetworkError(reason, `Meta ${response.status} ${code ?? ""}: ${body.error?.message ?? "no message"}`.trim());
 }
 
 export function makeMetaGateway(appId: string, appSecret: string, fetcher: Fetch = fetch): MetaGateway {

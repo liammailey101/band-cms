@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { siteHasPlus } from "../billing/plus-check";
 import { formatSiteDate } from "../content/dates";
-import { feedPostsOf, FEED_KEEP, type FeedPost } from "../social/feed";
+import { feedPostsOf, FEED_KEEP, type FeedPost } from "../social/feed-posts";
 import { defineComponent } from "./definition";
 
 /**

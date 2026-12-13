@@ -5,11 +5,15 @@ import { isUuid } from "../admin/uuid";
 import type { Db } from "../db/client";
 import { socialAccounts, socialFeedPosts } from "../db/schema";
 import { artistHasPlusSite } from "../billing/plus-check";
+import { FEED_KEEP } from "./feed-posts";
 import { mediaKeys, mediaStorage, type MediaStorage } from "../media/storage";
 import { describeError, log } from "../observability/log";
 import { decryptSecret } from "../security/secrets";
 import { markTokenRefused } from "./accounts";
-import { graph, GRAPH_VERSION, MetaError } from "./meta";
+import { graph, GRAPH_VERSION } from "./meta";
+import { SocialNetworkError } from "./network-error";
+
+export { FEED_KEEP, feedPostsOf, type FeedPost } from "./feed-posts";
 
 /**
  * The Social feed (CONTEXT.md: Social feed): an Artist's recent Instagram
@@ -19,7 +23,6 @@ import { graph, GRAPH_VERSION, MetaError } from "./meta";
  * Site on Plus (the Component shows only there).
  */
 
-export const FEED_KEEP = 12;
 /** How wide the copied images are: enough for a three-column grid on a wide screen. */
 const FEED_WIDTH = 640;
 /** One slow answer from Instagram mustn't hold up the job for every other Artist. */
@@ -29,7 +32,7 @@ const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 export type InstagramPost = { id: string; caption: string; mediaType: string; imageUrl: string | null; permalink: string; postedAt: Date };
 
-/** Reading an Instagram account's recent posts and fetching their images; a fake in tests. Refusals throw MetaError. */
+/** Reading an Instagram account's recent posts and fetching their images; a fake in tests. Refusals throw SocialNetworkError. */
 export type InstagramFeedGateway = {
   recentPosts(input: { igUserId: string; token: string; limit: number }): Promise<InstagramPost[]>;
   fetchImage(url: string): Promise<Uint8Array>;
@@ -57,11 +60,11 @@ export function makeInstagramFeedGateway(fetcher: typeof fetch = fetch): Instagr
       try {
         response = await fetcher(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       } catch (error) {
-        throw new MetaError("unavailable", error instanceof Error ? error.message : "network error");
+        throw new SocialNetworkError("unavailable", error instanceof Error ? error.message : "network error");
       }
-      if (!response.ok) throw new MetaError("unavailable", `Instagram image ${response.status}`);
+      if (!response.ok) throw new SocialNetworkError("unavailable", `Instagram image ${response.status}`);
       const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.length > MAX_IMAGE_BYTES) throw new MetaError("refused", `Instagram image of ${bytes.length} bytes is too big`);
+      if (bytes.length > MAX_IMAGE_BYTES) throw new SocialNetworkError("refused", `Instagram image of ${bytes.length} bytes is too big`);
       return bytes;
     },
   };
@@ -95,13 +98,13 @@ export async function refreshSocialFeed(db: Db, artistId: string, gateway: Insta
     .where(and(eq(socialAccounts.artistId, artistId), eq(socialAccounts.network, "instagram"), isNull(socialAccounts.needsReconnectSince)));
   if (!account || !(await artistHasPlusSite(db, artistId))) return { added: 0, removed: 0 };
   const token = decryptSecret(account.accessTokenEncrypted);
-  if (token === null) throw new MetaError("auth", "The stored token can't be read");
+  if (token === null) throw new SocialNetworkError("auth", "The stored token can't be read");
 
   let posts: InstagramPost[];
   try {
     posts = (await gateway.recentPosts({ igUserId: account.externalId, token, limit: FEED_KEEP })).slice(0, FEED_KEEP);
   } catch (error) {
-    if (error instanceof MetaError && error.reason === "auth") {
+    if (error instanceof SocialNetworkError && error.reason === "auth") {
       await markTokenRefused(db, artistId, "instagram");
     }
     throw error;
@@ -168,18 +171,6 @@ export async function refreshAllSocialFeeds(db: Db, gateway: InstagramFeedGatewa
   }
   log.info("social.feed_refresh_all", { artists: artists.length, failed });
   return { artists: artists.length, failed };
-}
-
-export type FeedPost = { id: string; caption: string; mediaType: string; permalink: string; postedAt: Date; width: number; height: number };
-
-/** The Artist's copied posts, newest first, for the Social feed Component. */
-export async function feedPostsOf(db: Pick<Db, "select">, artistId: string, limit: number): Promise<FeedPost[]> {
-  return db
-    .select({ id: socialFeedPosts.id, caption: socialFeedPosts.caption, mediaType: socialFeedPosts.mediaType, permalink: socialFeedPosts.permalink, postedAt: socialFeedPosts.postedAt, width: socialFeedPosts.width, height: socialFeedPosts.height })
-    .from(socialFeedPosts)
-    .where(eq(socialFeedPosts.artistId, artistId))
-    .orderBy(desc(socialFeedPosts.postedAt))
-    .limit(limit);
 }
 
 /** A copied post's image, if the post is this Artist's. */
