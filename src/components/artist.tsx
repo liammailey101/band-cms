@@ -8,7 +8,9 @@ import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
 import { focusStyle, mediaUrl, resolveMedia, type MediaLookup, type ResolvedMedia } from "./media";
+import { HeroVideo } from "./hero-video";
 import { RichTextBlocks, underHeading } from "./rich-text";
+import { LINK_HINT, linkTarget, optionalLinkSchema } from "./site-links";
 
 /**
  * Artist Components: the bio, a hero banner, the Line-up member grid, press
@@ -138,20 +140,47 @@ export const artistBioComponent = defineComponent<BioProps, BioData>({
 
 /* ---------- Hero ---------- */
 
-const heroSchema = z.object({ showName: z.boolean(), showShortBio: z.boolean() });
+const heroSchema = z.object({
+  showName: z.boolean(),
+  showShortBio: z.boolean(),
+  video: z.union([z.uuid(), z.literal("")]).default(""),
+  buttonLabel: z.string().trim().max(60).default(""),
+  buttonLink: optionalLinkSchema.default(""),
+});
 type HeroProps = z.infer<typeof heroSchema>;
 type HeroData = { name: string; shortBio: string; image: ResolvedMedia | null } | null;
 
-/** A banner of the Artist's first hero image, with its name as the Page's main heading. */
-export function ArtistHero({ showName, showShortBio, data }: HeroProps & { data: HeroData }) {
+/**
+ * A banner of the Artist's first hero image, with its name as the Page's main
+ * heading, the short bio and a button. With a video chosen, the video loops
+ * over the image, muted, once the browser's script runs (src/components/hero-video.tsx);
+ * the image is its still, so without one the video isn't shown.
+ */
+export function ArtistHero({ showName, showShortBio, video, buttonLabel, buttonLink, media, data }: HeroProps & { media: MediaLookup; data: HeroData }) {
+  const found = media(video);
+  const clip = found?.kind === "video" ? found : null;
   if (!data || (!data.image && !showName)) return null;
+  const target = buttonLabel && buttonLink ? linkTarget(buttonLink) : null;
+  const image = data.image ? <Img image={data.image} sizes="100vw" className="c-artist-hero__image" eager /> : null;
   return (
     <section className="c-artist-hero" aria-label={showName ? undefined : data.name}>
-      {data.image ? <Img image={data.image} sizes="100vw" className="c-artist-hero__image" eager /> : null}
-      {showName || (showShortBio && data.shortBio) ? (
+      {clip && image ? (
+        <div className="c-artist-hero__media">
+          {image}
+          <HeroVideo src={clip.src} block="c-artist-hero" />
+        </div>
+      ) : (
+        image
+      )}
+      {showName || (showShortBio && data.shortBio) || target ? (
         <div className="c-artist-hero__text">
           {showName ? <h1>{data.name}</h1> : null}
           {showShortBio && data.shortBio ? <p className="c-artist-hero__bio">{data.shortBio}</p> : null}
+          {target ? (
+            <a href={target.href} className="bc-button c-artist-hero__button">
+              {buttonLabel}
+            </a>
+          ) : null}
         </div>
       ) : null}
     </section>
@@ -161,12 +190,21 @@ export function ArtistHero({ showName, showShortBio, data }: HeroProps & { data:
 export const artistHeroComponent = defineComponent<HeroProps, HeroData>({
   type: "artist-hero",
   name: "Artist hero",
-  description: "The first hero image from the Artist profile, full width, with the Artist's name and short bio.",
+  description: "The first hero image from the Artist profile, full width, with the Artist's name, short bio and a button; optionally a muted looping video over it.",
   schema: heroSchema,
-  defaults: { showName: true, showShortBio: false },
+  defaults: { showName: true, showShortBio: false, video: "", buttonLabel: "", buttonLink: "" },
   fields: [
     { name: "showName", label: "Show the Artist's name as the Page's main heading", kind: "checkbox" },
     { name: "showShortBio", label: "Show the short bio", kind: "checkbox" },
+    { name: "buttonLabel", label: "Button label", kind: "text", hint: "Optional, such as Tour dates or Listen now." },
+    { name: "buttonLink", label: "Button address", kind: "text", hint: LINK_HINT },
+    {
+      name: "video",
+      label: "Background video",
+      kind: "media",
+      accept: "video",
+      hint: "Optional: a short clip from the media library, played on a loop with no sound and a Pause button. Visitors who ask their device for less motion or to save data, or whose browser runs no scripts, see the hero image from the Artist profile instead; without one the video isn't shown. Keep it small: a few seconds, under 10 MB.",
+    },
   ],
   async load(_, context) {
     const profile = await liveArtistProfile(context.db, context.artistId);
@@ -180,6 +218,10 @@ export const artistHeroComponent = defineComponent<HeroProps, HeroData>({
     { selector: ".c-artist-hero__text", description: "Artist hero: the name and short bio" },
     { selector: ".c-artist-hero h1", description: "Artist hero: the Artist's name" },
     { selector: ".c-artist-hero__bio", description: "Artist hero: the short bio" },
+    { selector: ".c-artist-hero__button", description: "Artist hero: its button" },
+    { selector: ".c-artist-hero__media", description: "Artist hero: with a background video, the box holding the image and the video over it" },
+    { selector: ".c-artist-hero__video", description: "Artist hero: the background video ([data-playing] once its first frame shows; until then it is see-through)" },
+    { selector: ".c-artist-hero__pause", description: "Artist hero: the button over the top corner of the video, Pause video or (while paused) Play video" },
   ],
   css: `.c-artist-hero {
   margin-block-end: var(--bc-space-4);
@@ -198,6 +240,52 @@ export const artistHeroComponent = defineComponent<HeroProps, HeroData>({
 }
 .c-artist-hero__bio {
   margin-block-start: var(--bc-space-1);
+}
+.c-artist-hero__button {
+  margin-block-start: var(--bc-space-2);
+}
+.c-artist-hero__media {
+  position: relative;
+}
+/* The video covers the still picture, which shows until its first frame does. */
+.c-artist-hero__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+}
+.c-artist-hero__video[data-playing] {
+  opacity: 1;
+}
+.c-artist-hero__pause {
+  position: absolute;
+  inset-block-start: var(--bc-space-2);
+  inset-inline-end: var(--bc-space-2);
+  z-index: 3;
+  min-height: 44px;
+  padding: var(--bc-space-1) var(--bc-space-2);
+  border: 2px solid var(--bc-color-text);
+  border-radius: var(--bc-radius);
+  background: color-mix(in srgb, var(--bc-color-background) 85%, transparent);
+  color: var(--bc-color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+/* Two rings, so focus shows over any frame of the video. */
+.c-artist-hero__pause:focus-visible {
+  outline: 3px solid var(--bc-color-text);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--bc-color-background);
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-artist-hero__video,
+  .c-artist-hero__pause {
+    display: none;
+  }
 }`,
   render: ArtistHero,
 });
