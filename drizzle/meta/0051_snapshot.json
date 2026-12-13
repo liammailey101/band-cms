@@ -1,6 +1,6 @@
 {
-  "id": "d0aad841-38b3-4da4-b1dc-15e6b6364db5",
-  "prevId": "26997065-3109-4cd2-9c0d-b5ecb63ea645",
+  "id": "ef09da8d-c784-4391-a70e-76d1b4b20d7c",
+  "prevId": "42771a9b-c1ac-4f58-9c4f-9ff19a15208f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -93,9 +93,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "approvals_artist_status": {
           "name": "approvals_artist_status",
@@ -114,50 +114,50 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "approvals_artist_id_artists_id_fk": {
           "name": "approvals_artist_id_artists_id_fk",
           "tableFrom": "approvals",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "approvals_submitted_by_staff_id_fk": {
           "name": "approvals_submitted_by_staff_id_fk",
           "tableFrom": "approvals",
+          "tableTo": "staff",
           "columnsFrom": [
             "submitted_by"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "approvals_decided_by_staff_id_fk": {
           "name": "approvals_decided_by_staff_id_fk",
           "tableFrom": "approvals",
+          "tableTo": "staff",
           "columnsFrom": [
             "decided_by"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -283,41 +283,41 @@
         "artist_profiles_artist_id_artists_id_fk": {
           "name": "artist_profiles_artist_id_artists_id_fk",
           "tableFrom": "artist_profiles",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "artist_profiles_logo_media_id_fk": {
           "name": "artist_profiles_logo_media_id_fk",
           "tableFrom": "artist_profiles",
+          "tableTo": "media",
           "columnsFrom": [
             "logo"
           ],
-          "tableTo": "media",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "artist_profiles_tech_rider_media_id_fk": {
           "name": "artist_profiles_tech_rider_media_id_fk",
           "tableFrom": "artist_profiles",
+          "tableTo": "media",
           "columnsFrom": [
             "tech_rider"
           ],
-          "tableTo": "media",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -369,37 +369,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "artist_roles_staff_id_staff_id_fk": {
           "name": "artist_roles_staff_id_staff_id_fk",
           "tableFrom": "artist_roles",
+          "tableTo": "staff",
           "columnsFrom": [
             "staff_id"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "artist_roles_artist_id_artists_id_fk": {
           "name": "artist_roles_artist_id_artists_id_fk",
           "tableFrom": "artist_roles",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -460,6 +460,12 @@
           "notNull": true,
           "default": 0
         },
+        "main_site_id": {
+          "name": "main_site_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -480,24 +486,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "artists_workspace_id_workspaces_id_fk": {
           "name": "artists_workspace_id_workspaces_id_fk",
           "tableFrom": "artists",
+          "tableTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "artists_main_site_id_sites_id_fk": {
+          "name": "artists_main_site_id_sites_id_fk",
+          "tableFrom": "artists",
+          "tableTo": "sites",
+          "columnsFrom": [
+            "main_site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -586,9 +605,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -647,9 +666,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -740,28 +759,28 @@
         "bandsintown_connections_artist_id_artists_id_fk": {
           "name": "bandsintown_connections_artist_id_artists_id_fk",
           "tableFrom": "bandsintown_connections",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "bandsintown_connections_connected_by_staff_id_fk": {
           "name": "bandsintown_connections_connected_by_staff_id_fk",
           "tableFrom": "bandsintown_connections",
+          "tableTo": "staff",
           "columnsFrom": [
             "connected_by"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -825,15 +844,15 @@
         "billing_accounts_workspace_id_workspaces_id_fk": {
           "name": "billing_accounts_workspace_id_workspaces_id_fk",
           "tableFrom": "billing_accounts",
+          "tableTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -916,24 +935,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "component_instances_page_id_pages_id_fk": {
           "name": "component_instances_page_id_pages_id_fk",
           "tableFrom": "component_instances",
+          "tableTo": "pages",
           "columnsFrom": [
             "page_id"
           ],
-          "tableTo": "pages",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1050,37 +1069,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "content_imports_artist_id_artists_id_fk": {
           "name": "content_imports_artist_id_artists_id_fk",
           "tableFrom": "content_imports",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "content_imports_created_by_staff_id_fk": {
           "name": "content_imports_created_by_staff_id_fk",
           "tableFrom": "content_imports",
+          "tableTo": "staff",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1157,24 +1176,24 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "content_old_slugs_artist_id_artists_id_fk": {
           "name": "content_old_slugs_artist_id_artists_id_fk",
           "tableFrom": "content_old_slugs",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1225,37 +1244,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "custom_css_attempts_site_id_sites_id_fk": {
           "name": "custom_css_attempts_site_id_sites_id_fk",
           "tableFrom": "custom_css_attempts",
+          "tableTo": "sites",
           "columnsFrom": [
             "site_id"
           ],
-          "tableTo": "sites",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "custom_css_attempts_staff_id_staff_id_fk": {
           "name": "custom_css_attempts_staff_id_staff_id_fk",
           "tableFrom": "custom_css_attempts",
+          "tableTo": "staff",
           "columnsFrom": [
             "staff_id"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1352,9 +1371,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "enquiries_site": {
           "name": "enquiries_site",
@@ -1367,37 +1386,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "enquiries_artist_id_artists_id_fk": {
           "name": "enquiries_artist_id_artists_id_fk",
           "tableFrom": "enquiries",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "enquiries_site_id_sites_id_fk": {
           "name": "enquiries_site_id_sites_id_fk",
           "tableFrom": "enquiries",
+          "tableTo": "sites",
           "columnsFrom": [
             "site_id"
           ],
-          "tableTo": "sites",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1461,24 +1480,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "enquiry_attempts_site_id_sites_id_fk": {
           "name": "enquiry_attempts_site_id_sites_id_fk",
           "tableFrom": "enquiry_attempts",
+          "tableTo": "sites",
           "columnsFrom": [
             "site_id"
           ],
-          "tableTo": "sites",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1555,37 +1574,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "fan_data_requests_artist_id_artists_id_fk": {
           "name": "fan_data_requests_artist_id_artists_id_fk",
           "tableFrom": "fan_data_requests",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "fan_data_requests_staff_id_staff_id_fk": {
           "name": "fan_data_requests_staff_id_staff_id_fk",
           "tableFrom": "fan_data_requests",
+          "tableTo": "staff",
           "columnsFrom": [
             "staff_id"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1649,9 +1668,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "fan_invites_fan_created": {
           "name": "fan_invites_fan_created",
@@ -1670,37 +1689,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "fan_invites_artist_id_artists_id_fk": {
           "name": "fan_invites_artist_id_artists_id_fk",
           "tableFrom": "fan_invites",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "fan_invites_fan_id_fans_id_fk": {
           "name": "fan_invites_fan_id_fans_id_fk",
           "tableFrom": "fan_invites",
+          "tableTo": "fans",
           "columnsFrom": [
             "fan_id"
           ],
-          "tableTo": "fans",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1758,34 +1777,34 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "fan_sessions_fan_id_fans_id_fk": {
           "name": "fan_sessions_fan_id_fans_id_fk",
           "tableFrom": "fan_sessions",
+          "tableTo": "fans",
           "columnsFrom": [
             "fan_id"
           ],
-          "tableTo": "fans",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "fan_sessions_token_hash_unique": {
           "name": "fan_sessions_token_hash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1873,9 +1892,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "fan_sign_in_links_site": {
           "name": "fan_sign_in_links_site",
@@ -1888,47 +1907,47 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "fan_sign_in_links_artist_id_artists_id_fk": {
           "name": "fan_sign_in_links_artist_id_artists_id_fk",
           "tableFrom": "fan_sign_in_links",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "fan_sign_in_links_site_id_sites_id_fk": {
           "name": "fan_sign_in_links_site_id_sites_id_fk",
           "tableFrom": "fan_sign_in_links",
+          "tableTo": "sites",
           "columnsFrom": [
             "site_id"
           ],
-          "tableTo": "sites",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "fan_sign_in_links_token_hash_unique": {
           "name": "fan_sign_in_links_token_hash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -2040,9 +2059,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "fan_stories_fan_created": {
           "name": "fan_stories_fan_created",
@@ -2061,76 +2080,76 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "fan_stories_artist_id_artists_id_fk": {
           "name": "fan_stories_artist_id_artists_id_fk",
           "tableFrom": "fan_stories",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "fan_stories_fan_id_fans_id_fk": {
           "name": "fan_stories_fan_id_fans_id_fk",
           "tableFrom": "fan_stories",
+          "tableTo": "fans",
           "columnsFrom": [
             "fan_id"
           ],
-          "tableTo": "fans",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "fan_stories_site_id_sites_id_fk": {
           "name": "fan_stories_site_id_sites_id_fk",
           "tableFrom": "fan_stories",
+          "tableTo": "sites",
           "columnsFrom": [
             "site_id"
           ],
-          "tableTo": "sites",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "fan_stories_gig_id_gigs_id_fk": {
           "name": "fan_stories_gig_id_gigs_id_fk",
           "tableFrom": "fan_stories",
+          "tableTo": "gigs",
           "columnsFrom": [
             "gig_id"
           ],
-          "tableTo": "gigs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "fan_stories_decided_by_staff_id_fk": {
           "name": "fan_stories_decided_by_staff_id_fk",
           "tableFrom": "fan_stories",
+          "tableTo": "staff",
           "columnsFrom": [
             "decided_by"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2219,9 +2238,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "fan_story_photos_artist": {
           "name": "fan_story_photos_artist",
@@ -2234,37 +2253,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "fan_story_photos_story_id_fan_stories_id_fk": {
           "name": "fan_story_photos_story_id_fan_stories_id_fk",
           "tableFrom": "fan_story_photos",
+          "tableTo": "fan_stories",
           "columnsFrom": [
             "story_id"
           ],
-          "tableTo": "fan_stories",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "fan_story_photos_artist_id_artists_id_fk": {
           "name": "fan_story_photos_artist_id_artists_id_fk",
           "tableFrom": "fan_story_photos",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2353,9 +2372,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "fans_artist_member_number": {
           "name": "fans_artist_member_number",
@@ -2374,37 +2393,37 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "fans_artist_id_artists_id_fk": {
           "name": "fans_artist_id_artists_id_fk",
           "tableFrom": "fans",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "fans_invited_by_fan_id_fans_id_fk": {
           "name": "fans_invited_by_fan_id_fans_id_fk",
           "tableFrom": "fans",
+          "tableTo": "fans",
           "columnsFrom": [
             "invited_by_fan_id"
           ],
-          "tableTo": "fans",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2564,9 +2583,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "gigs_artist_bandsintown_unique": {
           "name": "gigs_artist_bandsintown_unique",
@@ -2585,9 +2604,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "gigs_artist_date": {
           "name": "gigs_artist_date",
@@ -2606,37 +2625,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "gigs_artist_id_artists_id_fk": {
           "name": "gigs_artist_id_artists_id_fk",
           "tableFrom": "gigs",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "gigs_created_by_staff_id_fk": {
           "name": "gigs_created_by_staff_id_fk",
           "tableFrom": "gigs",
+          "tableTo": "staff",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2727,37 +2746,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "lineup_members_artist_id_artists_id_fk": {
           "name": "lineup_members_artist_id_artists_id_fk",
           "tableFrom": "lineup_members",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "lineup_members_photo_media_id_fk": {
           "name": "lineup_members_photo_media_id_fk",
           "tableFrom": "lineup_members",
+          "tableTo": "media",
           "columnsFrom": [
             "photo"
           ],
-          "tableTo": "media",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2820,28 +2839,28 @@
         "mailing_lists_artist_id_artists_id_fk": {
           "name": "mailing_lists_artist_id_artists_id_fk",
           "tableFrom": "mailing_lists",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "mailing_lists_connected_by_staff_id_fk": {
           "name": "mailing_lists_connected_by_staff_id_fk",
           "tableFrom": "mailing_lists",
+          "tableTo": "staff",
           "columnsFrom": [
             "connected_by"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2905,24 +2924,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "mailing_sign_up_attempts_artist_id_artists_id_fk": {
           "name": "mailing_sign_up_attempts_artist_id_artists_id_fk",
           "tableFrom": "mailing_sign_up_attempts",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3089,9 +3108,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "media_artist_hash": {
           "name": "media_artist_hash",
@@ -3110,37 +3129,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "media_artist_id_artists_id_fk": {
           "name": "media_artist_id_artists_id_fk",
           "tableFrom": "media",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "media_uploaded_by_staff_id_fk": {
           "name": "media_uploaded_by_staff_id_fk",
           "tableFrom": "media",
+          "tableTo": "staff",
           "columnsFrom": [
             "uploaded_by"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3178,37 +3197,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "media_item_tags_media_id_media_id_fk": {
           "name": "media_item_tags_media_id_media_id_fk",
           "tableFrom": "media_item_tags",
+          "tableTo": "media",
           "columnsFrom": [
             "media_id"
           ],
-          "tableTo": "media",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "media_item_tags_tag_id_media_tags_id_fk": {
           "name": "media_item_tags_tag_id_media_tags_id_fk",
           "tableFrom": "media_item_tags",
+          "tableTo": "media_tags",
           "columnsFrom": [
             "tag_id"
           ],
-          "tableTo": "media_tags",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3286,37 +3305,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "media_tag_suggestions_media_id_media_id_fk": {
           "name": "media_tag_suggestions_media_id_media_id_fk",
           "tableFrom": "media_tag_suggestions",
+          "tableTo": "media",
           "columnsFrom": [
             "media_id"
           ],
-          "tableTo": "media",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "media_tag_suggestions_artist_id_artists_id_fk": {
           "name": "media_tag_suggestions_artist_id_artists_id_fk",
           "tableFrom": "media_tag_suggestions",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3374,24 +3393,24 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "media_tags_artist_id_artists_id_fk": {
           "name": "media_tags_artist_id_artists_id_fk",
           "tableFrom": "media_tags",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3441,24 +3460,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "media_usage_media_id_media_id_fk": {
           "name": "media_usage_media_id_media_id_fk",
           "tableFrom": "media_usage",
+          "tableTo": "media",
           "columnsFrom": [
             "media_id"
           ],
-          "tableTo": "media",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3583,9 +3602,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "news_posts_artist_published": {
           "name": "news_posts_artist_published",
@@ -3604,50 +3623,50 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "news_posts_artist_id_artists_id_fk": {
           "name": "news_posts_artist_id_artists_id_fk",
           "tableFrom": "news_posts",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "news_posts_cover_image_media_id_fk": {
           "name": "news_posts_cover_image_media_id_fk",
           "tableFrom": "news_posts",
+          "tableTo": "media",
           "columnsFrom": [
             "cover_image"
           ],
-          "tableTo": "media",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "news_posts_created_by_staff_id_fk": {
           "name": "news_posts_created_by_staff_id_fk",
           "tableFrom": "news_posts",
+          "tableTo": "staff",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3762,9 +3781,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "pages_site_frame_unique": {
           "name": "pages_site_frame_unique",
@@ -3777,10 +3796,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"pages\".\"is_frame\"",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "pages_site_detail_unique": {
           "name": "pages_site_detail_unique",
@@ -3799,31 +3818,31 @@
             },
             {
               "expression": "coalesce(\"detail_tag\", '')",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"pages\".\"detail_of\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "pages_site_id_sites_id_fk": {
           "name": "pages_site_id_sites_id_fk",
           "tableFrom": "pages",
+          "tableTo": "sites",
           "columnsFrom": [
             "site_id"
           ],
-          "tableTo": "sites",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3937,9 +3956,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "photo_galleries_artist_date": {
           "name": "photo_galleries_artist_date",
@@ -3958,50 +3977,50 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "photo_galleries_artist_id_artists_id_fk": {
           "name": "photo_galleries_artist_id_artists_id_fk",
           "tableFrom": "photo_galleries",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "photo_galleries_cover_media_id_fk": {
           "name": "photo_galleries_cover_media_id_fk",
           "tableFrom": "photo_galleries",
+          "tableTo": "media",
           "columnsFrom": [
             "cover"
           ],
-          "tableTo": "media",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "photo_galleries_created_by_staff_id_fk": {
           "name": "photo_galleries_created_by_staff_id_fk",
           "tableFrom": "photo_galleries",
+          "tableTo": "staff",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4078,24 +4097,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "presale_codes_artist_id_artists_id_fk": {
           "name": "presale_codes_artist_id_artists_id_fk",
           "tableFrom": "presale_codes",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4171,24 +4190,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "press_quotes_artist_id_artists_id_fk": {
           "name": "press_quotes_artist_id_artists_id_fk",
           "tableFrom": "press_quotes",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4252,47 +4271,47 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "preview_links_page_id_pages_id_fk": {
           "name": "preview_links_page_id_pages_id_fk",
           "tableFrom": "preview_links",
+          "tableTo": "pages",
           "columnsFrom": [
             "page_id"
           ],
-          "tableTo": "pages",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "preview_links_created_by_staff_id_fk": {
           "name": "preview_links_created_by_staff_id_fk",
           "tableFrom": "preview_links",
+          "tableTo": "staff",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "preview_links_token_hash_unique": {
           "name": "preview_links_token_hash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -4453,9 +4472,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "releases_artist_date": {
           "name": "releases_artist_date",
@@ -4474,50 +4493,50 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "releases_artist_id_artists_id_fk": {
           "name": "releases_artist_id_artists_id_fk",
           "tableFrom": "releases",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "releases_artwork_media_id_fk": {
           "name": "releases_artwork_media_id_fk",
           "tableFrom": "releases",
+          "tableTo": "media",
           "columnsFrom": [
             "artwork"
           ],
-          "tableTo": "media",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "releases_created_by_staff_id_fk": {
           "name": "releases_created_by_staff_id_fk",
           "tableFrom": "releases",
+          "tableTo": "staff",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4601,56 +4620,56 @@
             },
             {
               "expression": "lower(\"name\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "saved_themes_workspace_id_workspaces_id_fk": {
           "name": "saved_themes_workspace_id_workspaces_id_fk",
           "tableFrom": "saved_themes",
+          "tableTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "saved_themes_saved_from_site_id_sites_id_fk": {
           "name": "saved_themes_saved_from_site_id_sites_id_fk",
           "tableFrom": "saved_themes",
+          "tableTo": "sites",
           "columnsFrom": [
             "saved_from_site_id"
           ],
-          "tableTo": "sites",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "saved_themes_saved_by_staff_id_fk": {
           "name": "saved_themes_saved_by_staff_id_fk",
           "tableFrom": "saved_themes",
+          "tableTo": "staff",
           "columnsFrom": [
             "saved_by"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4714,34 +4733,34 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "sign_in_links_staff_id_staff_id_fk": {
           "name": "sign_in_links_staff_id_staff_id_fk",
           "tableFrom": "sign_in_links",
+          "tableTo": "staff",
           "columnsFrom": [
             "staff_id"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "sign_in_links_token_hash_unique": {
           "name": "sign_in_links_token_hash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -4799,15 +4818,15 @@
         "site_legal_site_id_sites_id_fk": {
           "name": "site_legal_site_id_sites_id_fk",
           "tableFrom": "site_legal",
+          "tableTo": "sites",
           "columnsFrom": [
             "site_id"
           ],
-          "tableTo": "sites",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4884,34 +4903,34 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "sites_artist_id_artists_id_fk": {
           "name": "sites_artist_id_artists_id_fk",
           "tableFrom": "sites",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "sites_subdomain_unique": {
           "name": "sites_subdomain_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "subdomain"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -5012,9 +5031,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "songs_artist_title": {
           "name": "songs_artist_title",
@@ -5033,37 +5052,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "songs_artist_id_artists_id_fk": {
           "name": "songs_artist_id_artists_id_fk",
           "tableFrom": "songs",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "songs_created_by_staff_id_fk": {
           "name": "songs_created_by_staff_id_fk",
           "tableFrom": "songs",
+          "tableTo": "staff",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5148,24 +5167,24 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "staff_workspace_id_workspaces_id_fk": {
           "name": "staff_workspace_id_workspaces_id_fk",
           "tableFrom": "staff",
+          "tableTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5228,34 +5247,34 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "staff_sessions_staff_id_staff_id_fk": {
           "name": "staff_sessions_staff_id_staff_id_fk",
           "tableFrom": "staff_sessions",
+          "tableTo": "staff",
           "columnsFrom": [
             "staff_id"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "staff_sessions_token_hash_unique": {
           "name": "staff_sessions_token_hash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -5330,37 +5349,37 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "theme_versions_site_id_sites_id_fk": {
           "name": "theme_versions_site_id_sites_id_fk",
           "tableFrom": "theme_versions",
+          "tableTo": "sites",
           "columnsFrom": [
             "site_id"
           ],
-          "tableTo": "sites",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "theme_versions_created_by_staff_id_fk": {
           "name": "theme_versions_created_by_staff_id_fk",
           "tableFrom": "theme_versions",
+          "tableTo": "staff",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5474,9 +5493,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "video_galleries_artist_date": {
           "name": "video_galleries_artist_date",
@@ -5495,50 +5514,50 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "video_galleries_artist_id_artists_id_fk": {
           "name": "video_galleries_artist_id_artists_id_fk",
           "tableFrom": "video_galleries",
+          "tableTo": "artists",
           "columnsFrom": [
             "artist_id"
           ],
-          "tableTo": "artists",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "video_galleries_cover_media_id_fk": {
           "name": "video_galleries_cover_media_id_fk",
           "tableFrom": "video_galleries",
+          "tableTo": "media",
           "columnsFrom": [
             "cover"
           ],
-          "tableTo": "media",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "video_galleries_created_by_staff_id_fk": {
           "name": "video_galleries_created_by_staff_id_fk",
           "tableFrom": "video_galleries",
+          "tableTo": "staff",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "staff",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5584,10 +5603,10 @@
       "uniqueConstraints": {
         "workspaces_slug_unique": {
           "name": "workspaces_slug_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "slug"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -5713,10 +5732,10 @@
     }
   },
   "schemas": {},
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

@@ -1,5 +1,5 @@
 {
-  "id": "26997065-3109-4cd2-9c0d-b5ecb63ea645",
+  "id": "42771a9b-c1ac-4f58-9c4f-9ff19a15208f",
   "prevId": "c80d54a0-db42-49ea-bd83-9417689d5146",
   "version": "7",
   "dialect": "postgresql",
@@ -460,6 +460,12 @@
           "notNull": true,
           "default": 0
         },
+        "main_site_id": {
+          "name": "main_site_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -497,6 +503,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "artists_main_site_id_sites_id_fk": {
+          "name": "artists_main_site_id_sites_id_fk",
+          "tableFrom": "artists",
+          "tableTo": "sites",
+          "columnsFrom": [
+            "main_site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -3024,13 +3043,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
-        },
-        "web_copy": {
-          "name": "web_copy",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "content_hash": {
           "name": "content_hash",
