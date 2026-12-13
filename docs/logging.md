@@ -17,7 +17,7 @@ Code: `src/observability/log.ts` (logger, context, redaction), `src/observabilit
 
 ## Never logged
 
-Email addresses, sign-in or session tokens, cookies, passwords, links or form contents. Fields whose names match `token|password|secret|cookie|authorization|email|link` become `"[redacted]"`, and any email address inside a string becomes `[email]`. Query strings are dropped from logged paths, and so is the token in a private preview link (`/_preview/[redacted]`). Log ids, not people.
+Email addresses, sign-in or session tokens, cookies, passwords, links or form contents. Fields whose names match `token|password|secret|cookie|authorization|email|link` become `"[redacted]"`, and any email address inside a string becomes `[email]`. Query strings are dropped from logged paths, and so is the token in a private preview link (`/_preview/[redacted]`, and a design preview's `/_design/[redacted]`). Log ids, not people.
 
 The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the terminal on purpose. It is not part of the structured log, and a real email service replaces it before deployment.
 
@@ -116,14 +116,6 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `media.tags_suggested` | `artistId`, `suggested`, `looked` (counts): the tagging job (`npm run media:suggest-tags`) |
 | `media.describe_skipped` | `mediaId`, `stopReason`: Claude gave no suggestion for a photo (declined) |
 | `media.describe_failed` | `mediaId`, `status`: a request to look at a photo failed; the next run tries it again (warn) |
-| `design.session_started` | `designSessionId`, `artistId`, `siteId`, `model`: a Designer sent a Design brief to the AI site creator |
-| `design.model_called` | `designSessionId`, `model` (the one that answered), `outcome` (`answered`, `refused`, `failed`), `usedInput`, `usedOutput`, `usedCacheRead`, `usedCacheWrite` (token counts), `costEstimateUsd` (null for a model not in the price list), `durationMs`: one call to the creator's model (ADR 0010) |
-| `design.answer_refused` | `designSessionId`, `problem`: the model's design failed the CSS checks and is sent back once |
-| `design.first_design_made` | `designSessionId`, `templateId`, `cssLength` |
-| `design.first_design_failed` | `designSessionId`, `failure` (`refused`, `failed`): no usable design came back (warn) |
-| `design.model_failed` | `model`, `status`, `error`: a request to the model failed (warn) |
-| `design.model_answer_unreadable` | `model`, `stopReason`: the model's answer could not be read as a design (warn) |
-| `design.preview_link_created` | `designSessionId`, `siteId` |
 | `media.tag_suggestions_applied` | `artistId`, `count` |
 | `media.bulk_deleted` | `artistId`, `done`, `refused` (counts). Each deleted item also logs its own `media.deleted`. |
 | `news.created`, `news.draft_saved`, `news.unpublished`, `news.draft_discarded`, `news.deleted` | `artistId`, `newsPostId` |
@@ -232,6 +224,20 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `fan.story.refused` | `artistId`, `siteId`, `fanId` (null when signed out), `problem` (`author-name`, `title`, `body`, `gig`, `photo`, `photo-alt`, `too-many-photos`, `limit`, `signed-out`), `photo` (which photo, 1 to 4, or null) |
 | `fan.story.approved`, `fan.story.declined`, `fan.story.deleted` | `artistId`, `storyId`, `staffId` (who decided); for approved and declined, `from` (the status before: `declined` from `approved` is a take-down) |
 | `presale.code_added`, `presale.code_updated`, `presale.code_deleted` | `artistId`, `presaleCodeId`. Never the code itself. |
+
+### AI site creator
+
+| Event | Fields |
+|---|---|
+| `design.session_started` | `designSessionId`, `artistId`, `siteId`, `model`: a Designer sent a Design brief to the AI site creator |
+| `design.model_called` | `designSessionId`, `model` (the one that answered), `outcome` (`answered`, `refused`, `failed`), `usedInput`, `usedOutput`, `usedCacheRead`, `usedCacheWrite` (token counts), `costEstimateUsd` (null for a model not in the price list), `durationMs`: one call to the creator's model (ADR 0010) |
+| `design.answer_refused` | `designSessionId`, `problem`: the model's design failed the CSS checks and is sent back once |
+| `design.first_design_made` | `designSessionId`, `templateId`, `cssLength` |
+| `design.first_design_failed` | `designSessionId`, `failure` (`refused`, `failed`): no usable design came back (warn) |
+| `design.model_failed` | `model`, `status`, `errorName`: a request to the model failed (warn) |
+| `design.model_answer_unreadable` | `model`, `stopReason`: the model's answer could not be read as a design (warn) |
+| `design.preview_link_created` | `designSessionId`, `siteId` |
+| `design.model_key_rejected` | `model`, `status`: the model service refused Band CMS's key (error) |
 
 Request context fields (request id, Workspace and so on) are added to domain events too.
 

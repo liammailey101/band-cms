@@ -36,8 +36,11 @@ function fakeClient(outcome: { message?: Record<string, unknown>; error?: Error 
 const usage = { input_tokens: 9000, output_tokens: 3000, cache_read_input_tokens: 8000, cache_creation_input_tokens: 0 };
 
 describe("which model the creator uses", () => {
-  it("is Claude Fable 5.2 with a key, a named model when set, and the stand-in with no key needed", () => {
-    expect(chosenDesignModel({ ANTHROPIC_API_KEY: "k" })).toEqual({ kind: "anthropic", model: "claude-fable-5-2" });
+  it("is Claude Fable 5.2 in production, Haiku 5.5 for local trials, a named model when set, and the stand-in with no key needed", () => {
+    expect(chosenDesignModel({ ANTHROPIC_API_KEY: "k", NODE_ENV: "production" })).toEqual({ kind: "anthropic", model: "claude-fable-5-2" });
+    // Local trials stay cheap unless a model is named.
+    expect(chosenDesignModel({ ANTHROPIC_API_KEY: "k", NODE_ENV: "development" })).toEqual({ kind: "anthropic", model: "claude-haiku-5-5" });
+    expect(chosenDesignModel({ ANTHROPIC_API_KEY: "k", AI_DESIGN_MODEL: "claude-fable-5-2" })).toEqual({ kind: "anthropic", model: "claude-fable-5-2" });
     expect(chosenDesignModel({ ANTHROPIC_API_KEY: "k", AI_DESIGN_MODEL: "claude-haiku-5-5" })).toEqual({ kind: "anthropic", model: "claude-haiku-5-5" });
     expect(chosenDesignModel({ AI_DESIGN_MODEL: "stand-in" })).toEqual({ kind: "stand-in" });
   });

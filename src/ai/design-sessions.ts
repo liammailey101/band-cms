@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, gte } from "drizzle-orm";
 import type { Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WORKSPACE_ERROR_MESSAGES, WorkspaceError } from "../admin/workspace-error";
@@ -27,6 +27,11 @@ import { standInDesignModel } from "./stand-in-design-model";
  */
 
 export const DESIGN_BRIEF_MAX_LENGTH = 4000;
+/**
+ * Briefs a Site may send in a day: a safety cap on the model bill (ADR 0010)
+ * until the creator's charge and fair-use allowance (#215) replace it.
+ */
+export const DESIGN_BRIEFS_PER_DAY = 5;
 
 /** The creator's model from the environment, or null when AI is not set up (src/ai/design-model.ts). */
 export function configuredDesignModel(env: Record<string, string | undefined> = process.env): DesignModel | null {
@@ -63,7 +68,7 @@ function checkFirstDesign(answer: FirstDesign): { ok: true; design: FirstDesign 
 }
 
 /** Ask the model, logging what the call used and cost under the Design session. */
-async function ask<T>(designSessionId: string, model: DesignModel, call: () => Promise<DesignModelAnswer<T>>) {
+async function askLogged<T>(designSessionId: string, model: DesignModel, call: () => Promise<DesignModelAnswer<T>>) {
   const started = performance.now();
   const answer = await call();
   const { usage } = answer;
@@ -95,6 +100,10 @@ export async function startDesignSession(db: Db, actor: Actor, siteId: string, i
   if (!brief) throw new WorkspaceError("brief-missing", "brief");
   if (brief.length > DESIGN_BRIEF_MAX_LENGTH) throw new WorkspaceError("brief-too-long", "brief");
 
+  const since = new Date(Date.now() - 24 * 3600_000);
+  const [{ sent }] = await db.select({ sent: count() }).from(designSessions).where(and(eq(designSessions.siteId, siteId), gte(designSessions.createdAt, since)));
+  if (sent >= DESIGN_BRIEFS_PER_DAY) throw new WorkspaceError("design-briefs-used-up");
+
   const [session] = await db.insert(designSessions).values({ siteId, createdBy: actor.id, brief }).returning({ id: designSessions.id });
   log.info("design.session_started", { designSessionId: session.id, artistId: site.artistId, siteId, model: model.name });
 
@@ -106,12 +115,24 @@ export async function startDesignSession(db: Db, actor: Actor, siteId: string, i
     classNames: classNameReference(),
     fonts: DOWNLOADED_FONTS,
   };
-  let answer = await ask(session.id, model, () => model.firstDesign(request));
+  try {
+    await makeFirstDesign(db, session.id, model, request);
+  } catch (error) {
+    // Whatever went wrong, the session says so rather than looking unfinished.
+    await db.update(designSessions).set({ failure: "failed" }).where(eq(designSessions.id, session.id));
+    throw error;
+  }
+  return session.id;
+}
+
+async function makeFirstDesign(db: Db, sessionId: string, model: DesignModel, request: FirstDesignRequest) {
+  const session = { id: sessionId };
+  let answer = await askLogged(session.id, model, () => model.firstDesign(request));
   let checked = answer.ok ? checkFirstDesign(answer.answer) : null;
   if (answer.ok && checked && !checked.ok) {
     log.info("design.answer_refused", { designSessionId: session.id, problem: checked.problem });
     const retry = { answer: answer.answer, problem: checked.problem };
-    answer = await ask(session.id, model, () => model.firstDesign({ ...request, retry }));
+    answer = await askLogged(session.id, model, () => model.firstDesign({ ...request, retry }));
     checked = answer.ok ? checkFirstDesign(answer.answer) : null;
   }
 
@@ -123,7 +144,6 @@ export async function startDesignSession(db: Db, actor: Actor, siteId: string, i
     await db.update(designSessions).set({ failure }).where(eq(designSessions.id, session.id));
     log.warn("design.first_design_failed", { designSessionId: session.id, failure });
   }
-  return session.id;
 }
 
 export type DesignSessionSummary = {

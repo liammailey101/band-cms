@@ -10,7 +10,8 @@ import type { SiteTheme } from "../themes/themes";
 /**
  * What a Design session's private preview link shows on the Site's own
  * host: the design's Base template (its home Page in its Site frame) with
- * the Theme the design gives it, and Sample content in its lists. Nothing
+ * the Theme the design gives it: lists show the Artist's live Content, and
+ * Sample content where there is none yet. Nothing
  * is saved to the Site; the Site's own Pages and Theme are not used.
  */
 

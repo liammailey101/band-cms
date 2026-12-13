@@ -205,7 +205,7 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
     const frame = templatePage({ path: "/", title: "Site frame", components: preview.template.frame });
     return {
       page: withSiteFrame(frame, templatePage(home ?? { path: "/", title: "Home", components: [] }, "Design preview")),
-      previewNote: `A design from Design with AI on the ${preview.template.name} Base template, shown with sample content. Nothing here is on the Site yet.`,
+      previewNote: `A design from Design with AI on the ${preview.template.name} Base template, with sample content wherever the Artist has none yet. Nothing here is on the Site.`,
       theme: preview.theme,
       isPreview: true,
       basePath: `/${DESIGN_PREVIEW_PREFIX}/${token}`,

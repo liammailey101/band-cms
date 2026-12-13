@@ -131,6 +131,24 @@ describe("first design from a text brief", () => {
     expect(await db.select().from(designSessions)).toEqual([]);
   });
 
+  it("caps a Site at 5 briefs a day", async () => {
+    const { designer, site, other } = await givenSite();
+    for (let i = 0; i < 5; i++) await startDesignSession(db, designer, site.id, { brief: "punk" }, standInDesignModel());
+
+    await expect(startDesignSession(db, designer, site.id, { brief: "punk" }, standInDesignModel())).rejects.toMatchObject({ code: "design-briefs-used-up" });
+    await db.update(designSessions).set({ createdAt: new Date(Date.now() - 25 * 3600_000) });
+    await startDesignSession(db, designer, site.id, { brief: "punk" }, standInDesignModel());
+    expect(await designSessionsFor(db, designer, other.id)).toMatchObject({ sessions: [] });
+  });
+
+  it("marks the session failed when asking the model throws", async () => {
+    const { designer, site } = await givenSite();
+    const broken = { name: "broken", firstDesign: async () => Promise.reject(new Error("boom")) };
+
+    await expect(startDesignSession(db, designer, site.id, { brief: "punk" }, broken)).rejects.toThrow("boom");
+    expect((await designSessionsFor(db, designer, site.id)).sessions).toMatchObject([{ design: null, failure: "failed" }]);
+  });
+
   it("is only for owners and the Artist's Designers", async () => {
     const { editor, contributor, site } = await givenSite();
     const outsiderWorkspace = await givenWorkspace(db, { slug: "other" });

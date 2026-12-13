@@ -265,6 +265,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "ai-not-set-up": "Design with AI is not set up yet. Nothing was sent.",
   "brief-missing": "Describe the Site you want: the band, the feel, colours, anything you like.",
   "brief-too-long": "Design briefs must be 4,000 characters or fewer.",
+  "design-briefs-used-up": "This Site has sent 5 Design briefs in the last day, the most for now. Try again tomorrow.",
   "design-not-found": "That design is not on this Site, or no design came back for it.",
 } as const;
 export type WorkspaceErrorCode = keyof typeof WORKSPACE_ERROR_MESSAGES;

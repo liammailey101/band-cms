@@ -708,4 +708,4 @@ The `body` (and so the page background) is outside `.bc-page`; reach it with `bo
 
 ## Fonts
 
-Themes choose from a fixed list of Google Fonts families (`src/themes/fonts.ts`), loaded from `FONT_CSS_ORIGIN` (default Bunny Fonts, which serves the same catalogue without logging visitors). Uploaded fonts come after the media library (#9).
+Themes choose from a fixed list of Google Fonts families (`src/themes/fonts.ts`), loaded from `FONT_CSS_ORIGIN` (default Bunny Fonts, which serves the same catalogue without logging visitors). A library family named in a `font` or `font-family` declaration of the custom CSS (quoted or not) is loaded too, since custom CSS can't import fonts itself: the AI site creator writes fonts this way (ADR 0011). Uploaded fonts come after the media library (#9).

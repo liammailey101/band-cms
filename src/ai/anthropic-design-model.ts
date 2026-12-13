@@ -13,6 +13,8 @@ const FirstDesignAnswer = z.object({
 
 /** Room for a whole Site's CSS with thinking; streamed, so a long answer does not time out. */
 const MAX_TOKENS = 32_000;
+/** Give up before the request's own time limit (maxDuration 300s), so the session is marked failed rather than left unfinished. */
+const TIMEOUT_MS = 270_000;
 
 /** The parts of the SDK client the creator uses, so tests can stand in for it. */
 export type DesignClient = Pick<Anthropic, "beta">;
@@ -40,7 +42,7 @@ export function anthropicDesignModel(model: string, client: DesignClient = new A
               { type: "text", text: firstDesignReference(request), cache_control: { type: "ephemeral" } },
             ],
             messages: [{ role: "user", content: firstDesignBriefMessage(request) }],
-          })
+          }, { timeout: TIMEOUT_MS, maxRetries: 0 })
           .finalMessage();
         const usage: ModelUsage = {
           model: response.model,
@@ -57,7 +59,10 @@ export function anthropicDesignModel(model: string, client: DesignClient = new A
         return { ok: true, answer: response.parsed_output, usage };
       } catch (error) {
         if (!(error instanceof Anthropic.AnthropicError)) throw error;
-        log.warn("design.model_failed", { model, status: error instanceof Anthropic.APIError ? error.status : null, error: error.name });
+        const status = error instanceof Anthropic.APIError ? (error.status ?? null) : null;
+        // A rejected key needs us, not the Designer: an error, so it is noticed.
+        if (error instanceof Anthropic.AuthenticationError) log.error("design.model_key_rejected", { model, status });
+        else log.warn("design.model_failed", { model, status, errorName: error.name });
         return { ok: false, reason: "failed", usage: null };
       }
     },

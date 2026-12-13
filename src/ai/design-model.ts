@@ -56,17 +56,20 @@ export function costEstimateUsd(usage: ModelUsage): number | null {
 
 /** The model in production (ADR 0010). */
 export const PRODUCTION_MODEL = "claude-fable-5-2";
+/** The cheap model local trials use unless AI_DESIGN_MODEL names another (ADR 0010). */
+export const LOCAL_TRIAL_MODEL = "claude-haiku-5-5";
 /** The recorded stand-in's name, as AI_DESIGN_MODEL takes it. */
 export const STAND_IN = "stand-in";
 
 /**
  * Which model the creator uses, from the environment: AI_DESIGN_MODEL names
- * one (such as claude-haiku-5-5 for cheap local trials, or "stand-in" for
- * recorded answers and no key); unset means Claude Fable 5.2. A Claude model
+ * one (such as claude-fable-5-2 to judge design quality, or "stand-in" for
+ * recorded answers and no key); unset means Claude Fable 5.2 in production
+ * and Claude Haiku 5.5 anywhere else, so local trials stay cheap. A Claude model
  * needs ANTHROPIC_API_KEY: without it the creator is not set up (null).
  */
 export function chosenDesignModel(env: Record<string, string | undefined> = process.env): { kind: "stand-in" } | { kind: "anthropic"; model: string } | null {
-  const named = env.AI_DESIGN_MODEL?.trim() || PRODUCTION_MODEL;
+  const named = env.AI_DESIGN_MODEL?.trim() || (env.NODE_ENV === "production" ? PRODUCTION_MODEL : LOCAL_TRIAL_MODEL);
   if (named === STAND_IN) return { kind: "stand-in" };
   if (!env.ANTHROPIC_API_KEY?.trim()) return null;
   return { kind: "anthropic", model: named };
