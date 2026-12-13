@@ -414,6 +414,13 @@
       "when": 1797195940430,
       "tag": "0058_site_analytics",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797196649940,
+      "tag": "0059_social_feed",
+      "breakpoints": true
     }
   ]
 }

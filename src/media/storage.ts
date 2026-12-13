@@ -62,4 +62,6 @@ export const mediaKeys = {
   webCopy: (artistId: string, mediaId: string) => `${artistId}/${mediaId}/${WEB_COPY_FILE}`,
   /** An image as a JPEG for social networks, made on first request (src/media/media.ts). */
   socialJpeg: (artistId: string, mediaId: string) => `${artistId}/${mediaId}/social.jpg`,
+  /** A Social feed post's copied image (src/social/feed.ts), under the post's own id. */
+  feedImage: (artistId: string, feedPostId: string) => `${artistId}/${feedPostId}/feed.webp`,
 };

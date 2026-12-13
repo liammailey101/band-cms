@@ -45,6 +45,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `site.video_thumbnail.not_found` | info | `siteId` (or null), `videoId` | A Site was asked for a video poster that isn't a YouTube video in its Artist's published Video galleries |
 | `site.video_thumbnail.none_on_youtube` | info | `siteId`, `videoId` | YouTube has no still for a video a Site shows (removed or private there); a blank poster is served |
 | `site.video_thumbnail.fetch_failed` | warn | `siteId`, `videoId`, error | Fetching a video's still from YouTube failed or timed out (5s); a blank poster is served, cached 5 minutes |
+| `site.social_feed.not_found` | info | `siteId` (or null) | A Site was asked for a Social feed image that isn't one of its Artist's copied Instagram posts |
 | `component.load_failed` | error | `type`, `position`, error | A Component's data (such as a news list) could not be loaded; it was left off and the rest of the Page shown |
 | `component.render_skipped` | warn | `type`, `position`, `reason` (`type-unknown`, `settings-invalid`), and for invalid settings `setting` and `problem` (the schema's issue code) | A Component on a Page or preview was left out because it is not in the library or its saved settings no longer fit its schema |
 | `theme.custom_css_skipped` | warn (error if the check itself threw) | `reason` (as `theme.custom_css_refused`, or `check-failed`), `line`, Site tags | Saved custom CSS failed its check when the Site was served, so the Site was served without it. Logged once per distinct CSS per server. |
@@ -57,6 +58,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `admin.theme_chosen` | info | `method`, `path`, `status`, `durationMs` | A browser chose the admin's Light, Dark or System theme |
 | `job.bandsintown_sync` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the Bandsintown sync (404 without the right `CRON_SECRET`) |
 | `job.social_posts` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the scheduled Social posts job (404 without the right `CRON_SECRET`) |
+| `job.social_feed` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the Social feed refresh job (404 without the right `CRON_SECRET`) |
 | `social.meta_callback` | info | `method`, `path`, `status`, `durationMs` | Facebook sent Staff back from connecting; passed on to their Workspace's address (404 for a connection we don't know) |
 | `social.meta_return` | info | `method`, `path`, `status`, `durationMs` | Staff arrived back at their Workspace from Facebook; the Pages they manage are collected |
 | `job.billing_sync` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the daily billing run (404 without the right `CRON_SECRET`) |
@@ -185,6 +187,11 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `social.request_failed` (error) | `artistId`, `contentType`, `itemId`, with the error: the item was approved but its Social post crashed |
 | `social.due_sent` | `posts`, `sent`, `failed`: one run of the scheduled posts job |
 | `social.post_on_publish_failed` (error) | `artistId`, `contentType`, `itemId`, `networks`, with the error: posting after Save and publish crashed; the item was still published |
+| `social.feed_refreshed` | `artistId`, `posts` (read from Instagram), `added`, `removed`: one Artist's Social feed copy brought up to date |
+| `social.feed_post_skipped` | `artistId`, `externalId`, `reason` (`no-image`): an Instagram post with no image to copy (a video without a cover) |
+| `social.feed_image_failed` (warn) | `artistId`, `externalId`, with the error: one Instagram image couldn't be fetched or read; the next run tries again |
+| `social.feed_refresh_failed` (warn) | `artistId`, with the error: one Artist's refresh failed (a refused token also logs `social.needs_reconnect`) |
+| `social.feed_refresh_all` | `artists`, `failed`: one run of the Social feed job |
 | `secrets.dev_key` (warn) | `SECRETS_KEY` is not set, so local development's fixed key encrypts stored API keys |
 | `site.consent.chosen` | `siteId`, `artistId`, `choice` (`all` or `essential`). Never anything about the visitor. |
 | `analytics.count_failed` (error) | `siteId`, with the error: a page view could not be counted (the page was already served). Never the visitor's IP address or browser. |
