@@ -1,10 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import sharp from "sharp";
 import { getDb } from "@/db/client";
-import { socialAccounts } from "@/db/schema";
+import { componentInstances, pages, socialAccounts, socialFeedPosts } from "@/db/schema";
+import { mediaKeys, mediaStorage } from "@/media/storage";
 import { encryptSecret } from "@/security/secrets";
-import { adminOrigin, inBrowser } from "./browser";
-import { send } from "./http";
+import { adminOrigin, inBrowser, siteOrigin } from "./browser";
+import { get, platformDomain, send } from "./http";
 import { uploadReadyPhoto } from "./media";
 import { adminHost, signInAs } from "./outbox";
 
@@ -87,6 +90,33 @@ describe("Social accounts", () => {
     });
     expect((await post(`${scheduledPath}/cancel`)).headers.location).toBe(`${artistPath}/social?cancelled=1#social-log`);
     expect((await send(adminHost, scheduledPath, { cookie })).status).toBe(404);
+
+    // The Social feed: a copied Instagram post (copying needs Instagram; see src/social/feed.test.tsx) shown on the live home Page.
+    const db = getDb();
+    const [feedPost] = await db
+      .insert(socialFeedPosts)
+      .values({ artistId, externalId: `e2e-${run}`, caption: "Soundcheck at the Ulster Hall", mediaType: "IMAGE", permalink: "https://www.instagram.com/p/e2e/", postedAt: new Date(), width: 640, height: 640, fetchedAt: new Date() })
+      .returning();
+    await mediaStorage().put(mediaKeys.feedImage(artistId, feedPost.id), new Uint8Array(await sharp({ create: { width: 640, height: 640, channels: 3, background: "#369" } }).webp().toBuffer()));
+    const [home] = await db.select().from(pages).where(and(eq(pages.siteId, siteId), eq(pages.path, "/")));
+    await db.insert(componentInstances).values({ pageId: home.id, position: 900, type: "social-feed", props: { heading: "On Instagram", layout: "grid", count: 6 } });
+    const siteHost = `social-${run}.${platformDomain}`;
+    const live = await get(siteHost, "/");
+    expect(live.body).toContain('alt="Instagram post: Soundcheck at the Ulster Hall (opens Instagram)"');
+    const image = await get(siteHost, `/_social-feed/${feedPost.id}`);
+    expect(image.status).toBe(200);
+    expect(image.headers["content-type"]).toBe("image/webp");
+    await inBrowser(cookie, async (page) => {
+      await page.goto(`${siteOrigin(siteHost)}/`);
+      await page.waitForLoadState("networkidle");
+      const axe = await new AxeBuilder({ page }).include(".c-social-feed").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      expect(axe.violations.map((v) => v.id)).toEqual([]);
+    });
+
+    // Moving to Standard lists the feed among what stops; afterwards visitors no longer see it.
+    const confirm = (await post("/midnight-mango/billing/plan", { site: siteId, plan: "standard" })).headers.location as string;
+    expect((await send(adminHost, confirm, { cookie })).body).toContain("Social feed on the Page");
     await post("/midnight-mango/billing/plan", { site: siteId, plan: "standard", confirm: "1" });
+    expect((await get(siteHost, "/")).body).not.toContain("c-social-feed");
   });
 });

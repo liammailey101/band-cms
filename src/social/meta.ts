@@ -35,7 +35,7 @@ export class MetaError extends Error {
 type Fetch = typeof fetch;
 
 /** Read Meta's answer, turning its error shape into a MetaError (code 190 is an expired or revoked token). */
-async function graph<T>(fetcher: Fetch, url: string, init?: RequestInit): Promise<T> {
+export async function graph<T>(fetcher: Fetch, url: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetcher(url, init);

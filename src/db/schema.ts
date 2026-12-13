@@ -1508,3 +1508,30 @@ export const socialPostRequests = pgTable(
   },
   (t) => [index("social_post_requests_artist").on(t.artistId), index("social_post_requests_item").on(t.itemId)],
 );
+
+/**
+ * One of an Artist's recent Instagram posts, copied for the Social feed
+ * Component (CONTEXT.md: Social feed, src/social/feed.ts): its image is
+ * stored as WebP and served by the Site, so nothing loads from Instagram.
+ * Refreshed every few hours; only the newest few are kept.
+ */
+export const socialFeedPosts = pgTable(
+  "social_feed_posts",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    /** Instagram's id for the post. */
+    externalId: text("external_id").notNull(),
+    caption: text("caption").notNull().default(""),
+    /** IMAGE, VIDEO or CAROUSEL_ALBUM, as Instagram says; a video shows as its cover image. */
+    mediaType: text("media_type").notNull(),
+    permalink: text("permalink").notNull(),
+    postedAt: timestamp("posted_at", { withTimezone: true }).notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("social_feed_posts_artist_external").on(t.artistId, t.externalId), index("social_feed_posts_artist_posted").on(t.artistId, t.postedAt)],
+);

@@ -1,8 +1,8 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { PlusFeature } from "../billing/plan";
 import { formatSiteDateTime } from "../content/dates";
 import type { Db } from "../db/client";
-import { sites, socialPosts, socialPostTargets } from "../db/schema";
+import { componentInstances, pages, sites, socialPosts, socialPostTargets } from "../db/schema";
 import { mainSiteOf } from "../sites/main-site";
 
 /**
@@ -38,5 +38,24 @@ export const SOCIAL_POSTING: PlusFeature = {
       .update(socialPostTargets)
       .set({ status: "cancelled", failure: "The Artist's Main Site moved to the Standard Plan." })
       .where(and(inArray(socialPostTargets.postId, posts.map((p) => p.id)), eq(socialPostTargets.status, "waiting")));
+  },
+};
+
+/**
+ * The Social feed as a Plus feature: on a Standard Site the Component shows
+ * nothing (src/components/social-feed.tsx), so moving to Standard lists the
+ * live Pages that show one. Nothing is deleted or changed: the Component
+ * shows the feed again if the Site goes back to Plus.
+ */
+export const SOCIAL_FEED: PlusFeature = {
+  name: "Social feed",
+  async whatStops(db, siteId) {
+    const rows = await db
+      .selectDistinct({ title: pages.title, path: pages.path })
+      .from(componentInstances)
+      .innerJoin(pages, eq(pages.id, componentInstances.pageId))
+      .where(and(eq(pages.siteId, siteId), eq(componentInstances.type, "social-feed"), isNotNull(pages.publishedAt)))
+      .orderBy(pages.path);
+    return rows.map((page) => `Social feed on the Page ${page.title} (${page.path})`);
   },
 };
