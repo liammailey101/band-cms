@@ -1,4 +1,4 @@
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
@@ -9,6 +9,7 @@ import { setStaffRoles } from "../admin/staff";
 import { lineupMembers, newsPosts, photoGalleries, releases, videoGalleries } from "../db/schema";
 import { findMedia, uploadMedia } from "./media";
 import { tagsOfMedia } from "./media-tags";
+import { describerFromLooks, handOutPhotos } from "./hand-describer";
 import { diskStorage, type MediaStorage } from "./storage";
 import { applyTagSuggestions, groupByFirstTag, listTagSuggestions, suggestMediaTags, type PhotoDescriber } from "./tag-suggestions";
 
@@ -102,6 +103,34 @@ describe("suggesting tags for untagged media", () => {
     expect(again).toEqual({ suggested: 6, looked: 0 });
     expect(seen.filter((id) => id === stage.id)).toHaveLength(1);
     expect((await listTagSuggestions(db, editor, artist.id)).find((one) => one.item.id === stage.id)?.tags).toContain("backstage");
+  });
+
+  it("hands the photos out to be looked at by hand, then takes back what was seen", async () => {
+    const { editor, artist, stage, loose, clip } = await givenLibrary();
+    const dir = await mkdtemp(path.join(tmpdir(), "bandcms-look-"));
+    const handOut = handOutPhotos(dir);
+    expect(await suggestMediaTags(db, artist.id, { describer: handOut, storage })).toEqual({ suggested: 6, looked: 0 });
+    // One small copy per photo (not the video), named by its id, with what is known about it.
+    expect((await readdir(dir)).sort()).toEqual(handOut.handedOut().map((one) => `${one.mediaId}.webp`).sort());
+    expect(handOut.handedOut()).toHaveLength(5);
+    expect(handOut.handedOut().some((one) => one.mediaId === clip.id)).toBe(false);
+    const forStage = handOut.handedOut().find((one) => one.mediaId === stage.id)!;
+    expect(forStage.context).toEqual(["live", "1979"]);
+    expect(forStage.knownTags).toContain("on stage");
+
+    // Looked at one so far: that one is taken, the others wait for the next run.
+    const looks = describerFromLooks({ [stage.id]: { tags: ["On Stage", "Feargal"], altText: "A singer at a microphone" } });
+    expect(await suggestMediaTags(db, artist.id, { describer: looks, storage })).toEqual({ suggested: 6, looked: 1 });
+    const byId = new Map((await listTagSuggestions(db, editor, artist.id)).map((one) => [one.item.id, one]));
+    // Only known tags are kept: a name is dropped.
+    expect(byId.get(stage.id)?.tags).toEqual(["live", "1979", "on stage"]);
+    expect(byId.get(stage.id)?.altText).toBe("A singer at a microphone");
+    const later = describerFromLooks({ [loose.id]: { tags: ["poster"], altText: "A gig poster" } });
+    expect(await suggestMediaTags(db, artist.id, { describer: later, storage })).toEqual({ suggested: 6, looked: 1 });
+  });
+
+  it("refuses a looks file that isn't tags and alt text by photo id", () => {
+    expect(() => describerFromLooks({ "not-an-id": { tags: "promo" } })).toThrow();
   });
 
   it("saves nothing until applied, then tags the chosen items and fills in missing alt text", async () => {
