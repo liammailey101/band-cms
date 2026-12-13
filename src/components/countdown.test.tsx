@@ -9,8 +9,8 @@ const now = (value: string) => ({ now: parseSiteDateTime(value)!.getTime() });
 describe("the Countdown Component", () => {
   it("renders the time left on the server, for screen readers to the minute and never as a live region", () => {
     const html = renderToStaticMarkup(<Countdown {...settings} data={now("2027-03-26T10:59")} />);
-    // The clocks go forward in between: 2 days, 1 hour and 1 minute pass.
-    expect(html).toContain('<p class="c-countdown__label">Out in</p>');
+    // The clocks go forward in between: 2 days and 1 minute pass.
+    expect(html).toMatch(/<section class="c-countdown" aria-labelledby="([^"]+)"><p class="c-countdown__label" id="\1">Out in<\/p>/);
     expect(html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toContain("2 days 00 hours 01 minute 00 seconds 2 days and 1 minute left");
     expect(html).not.toContain("aria-live");
     expect(html).not.toContain('role="timer"');

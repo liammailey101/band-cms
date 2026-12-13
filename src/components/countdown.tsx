@@ -96,7 +96,6 @@ export const countdownComponent = defineComponent<CountdownProps, CountdownData>
 }
 .c-countdown__label {
   font-weight: 700;
-  text-transform: uppercase;
 }
 .c-countdown__units {
   display: flex;

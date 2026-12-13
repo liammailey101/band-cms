@@ -43,7 +43,7 @@ export function timeLeft(target: number, now: number, units: readonly CountdownU
 
 /** "1 day", "3 hours". */
 export function unitText(unit: CountdownUnit, value: number) {
-  return `${value} ${UNIT_NAMES[unit][value === 1 ? 0 : 1]}`;
+  return `${value} ${unitName(unit, value)}`;
 }
 
 /** The unit's name for a number shown on its own, such as "days" under "12". */

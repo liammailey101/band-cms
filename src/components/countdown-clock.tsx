@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { spokenTimeLeft, timeLeft, unitName, type CountdownUnit } from "./countdown-time";
 
 export type CountdownClockProps = {
@@ -24,6 +24,7 @@ export function CountdownClock({ target, serverNow, units, label, after, afterMe
   const [calm, setCalm] = useState(false);
   const [paused, setPaused] = useState(false);
   const [enhanced, setEnhanced] = useState(false);
+  const labelId = useId();
   const shown = calm && units.length > 1 ? units.filter((unit) => unit !== "seconds") : units;
   const ticks = shown.includes("seconds") ? 1000 : 60_000;
 
@@ -51,14 +52,18 @@ export function CountdownClock({ target, serverNow, units, label, after, afterMe
   if (!left) {
     if (after === "hide" || !afterMessage) return null;
     return (
-      <section className="c-countdown c-countdown--over" aria-label={label || "Countdown"}>
+      <section className="c-countdown c-countdown--over" aria-label="Countdown">
         <p className="c-countdown__message">{afterMessage}</p>
       </section>
     );
   }
   return (
-    <section className="c-countdown" aria-label={label ? undefined : "Countdown"}>
-      {label ? <p className="c-countdown__label">{label}</p> : null}
+    <section className="c-countdown" {...(label ? { "aria-labelledby": labelId } : { "aria-label": "Countdown" })}>
+      {label ? (
+        <p className="c-countdown__label" id={labelId}>
+          {label}
+        </p>
+      ) : null}
       <p className="c-countdown__clock">
         <span className="c-countdown__units" aria-hidden="true">
           {left.map(({ unit, value }, i) => (

@@ -41,7 +41,10 @@ export const PLUS_FEATURES: PlusFeature[] = [linkInBioFeature, countdownFeature]
 
 /** Start or stop each Plus feature for a Site that has just moved to `plan`. */
 export async function changePlusFeatures(tx: Tx, siteId: string, plan: Plan, features: readonly PlusFeature[] = PLUS_FEATURES) {
-  for (const feature of features) await (planHasPlus(plan) ? feature.start : feature.stop)?.(tx, siteId);
+  for (const feature of features) {
+    if (planHasPlus(plan)) await feature.start?.(tx, siteId);
+    else await feature.stop?.(tx, siteId);
+  }
 }
 
 /** What will stop if the Site moves back to Standard, feature by feature (features it doesn't use left out). */

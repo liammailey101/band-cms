@@ -154,6 +154,7 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
           preview.detailTag,
           taggedDetailPatterns.filter((t) => t.contentType === preview.detailOf).map((t) => t.tag),
         ) : null;
+    // A frame preview shows the frame even when the home Page is set to go without it.
     const page = preview.isFrame
       ? withSiteFrame(preview.page, { ...((await loadPublishedPage(db, site.id, "/")) ?? { title: preview.page.title, components: [] }), hideFrame: false })
       : withSiteFrame(frame, preview.page);
