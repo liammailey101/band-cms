@@ -94,6 +94,10 @@ Editors start a Video gallery from **Video galleries** on the admin home, then p
 
 Editors fill in the **Profile** (short and long bio, genre, logo, hero images, social and supporter links, and the press kit: press photos, tech rider, booking contact), the **Line-up** (members with role, photo and bio, current or past, put in order by dragging or Move up and Move down) and **Press quotes**. These are live on every Site as soon as they are saved, and their images need alt text first. Designers show them with the **Artist hero**, **Artist bio**, **Line-up**, **Press quotes** and **Artist links** Components; an **EPK** is a Page that adds **Press photos**, **Tech rider** and **Booking contact**.
 
+## Get help
+
+Every admin screen links to **Get help** (`src/support/help.ts`): a Staff member's question, emailed to `SUPPORT_EMAIL` with their Workspace, the Site they pick (pre-chosen from the screen they came from), its Plan and a link to that screen; replies go to the Staff member. Requests about a Site on a Plan in `PRIORITY_PLANS` (Pro) say PRIORITY in the subject and promise a reply within 1 working day; others within 3. Each request is kept in `help_requests` (so a failed email loses nothing), and each Staff member may send 5 an hour.
+
 ## Logs and errors
 
 The server logs one JSON event per line, each tagged with a request id (also returned as `x-request-id`) and the Workspace, Artist and Site involved. Event names, fields and settings (`LOG_LEVEL`, `SLOW_QUERY_MS`, `SENTRY_DSN`) are in `docs/logging.md`. Without `SENTRY_DSN`, errors are only logged and nothing leaves your machine.

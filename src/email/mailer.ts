@@ -28,8 +28,26 @@ export type EnquiryEmail = {
 /** To the Staff member who sent a Social post that a network refused; `link` opens the Artist's social log. */
 export type SocialPostFailedEmail = { kind: "social-post-failed"; to: string; artistName: string; itemTitle: string; networks: string[]; link: string };
 
+/**
+ * A Get help request from a Staff member, to Band CMS support; replies go to
+ * the Staff member. `subject` starts "PRIORITY" for a Pro Site. `link` is the
+ * admin page they asked from.
+ */
+export type HelpRequestEmail = {
+  kind: "help-request";
+  to: string;
+  replyTo: string;
+  subject: string;
+  staffName: string;
+  workspaceName: string;
+  siteName: string;
+  plan: string;
+  message: string;
+  link: string;
+};
+
 /** Every email the platform sends. */
-export type Email = AdminEmail | FanEmail | EnquiryEmail | SocialPostFailedEmail;
+export type Email = AdminEmail | FanEmail | EnquiryEmail | SocialPostFailedEmail | HelpRequestEmail;
 
 /** Sends the platform's emails. Swapped for a real email service when deployed. */
 export type Mailer = { send(email: Email): Promise<void> };
