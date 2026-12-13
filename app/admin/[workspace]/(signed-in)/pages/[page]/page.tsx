@@ -487,6 +487,24 @@ export default async function PageBuilder({ params, searchParams }: Props) {
                     </p>
                   </div>
                 )}
+                {page.detailOf ? null : (
+                  <div className="grid gap-1">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        id="page-hide-frame"
+                        name="hideFrame"
+                        className="size-4 accent-primary"
+                        defaultChecked={draft.hideFrame ?? false}
+                        aria-describedby="page-hide-frame-hint"
+                      />
+                      <Label htmlFor="page-hide-frame">Show without the Site frame</Label>
+                    </div>
+                    <p id="page-hide-frame-hint" className="text-sm text-muted-foreground">
+                      Leaves out the header, footer and announcement bar, so the Page looks like an app on a phone, such as your Link-in-bio page. Links to your privacy notice, accessibility statement and cookie settings still show.
+                    </p>
+                  </div>
+                )}
                 <Button type="submit" variant="secondary" className="justify-self-start">
                   Save settings
                 </Button>

@@ -16,7 +16,9 @@ import {
   openSiteFrame,
   publishPage,
   updateComponent,
+  updatePageSettings,
 } from "../page-builder/page-builder";
+import { CookieSettingsLink } from "../components/consent-banner";
 import { createNewsPost, publishNewsPost } from "../content/news";
 import { resolveSitePath } from "./resolve-path";
 
@@ -119,5 +121,25 @@ describe("the Site frame on Sites", () => {
     const preview = await visit(site, `/_preview/${token}`);
     expect(preview).toContain("Coming soon");
     expect(preview).toContain('<main id="main" class="c-page-content" tabindex="-1"></main>');
+  });
+
+  it("shows a Page set to go without the frame on its own, with links to the Legal pages after it", async () => {
+    const { owner, site, page } = await givenSite();
+    const frame = await openSiteFrame(db, owner, site.id);
+    await publishPage(db, owner, frame.id);
+    await updatePageSettings(db, owner, page.id, { title: "Tour", slug: "tour", seoTitle: "", seoDescription: "", hideFrame: true });
+    // Only once it is published.
+    expect(await visit(site, "/tour")).toContain("c-header");
+    const token = await createPreviewLink(db, owner, page.id, { now });
+    expect(await visit(site, `/_preview/${token}`)).not.toContain("c-header");
+
+    await publishPage(db, owner, page.id);
+    expect(await visit(site, "/tour")).toBe('<a class="bc-skip-link" href="#main">Skip to content</a><main id="main" class="c-page-content" tabindex="-1"><div class="c-rich-text"><p>Tour dates</p></div></main>');
+    const legal = renderToStaticMarkup(<CookieSettingsLink withLegalLinks />);
+    for (const address of ["/privacy", "/accessibility", "/cookies"]) expect(legal).toContain(`href="${address}"`);
+
+    // A preview of the frame still shows it, around the frameless home Page too.
+    const frameToken = await createPreviewLink(db, owner, frame.id, { now });
+    expect(await visit(site, `/_preview/${frameToken}`)).toContain("c-header");
   });
 });

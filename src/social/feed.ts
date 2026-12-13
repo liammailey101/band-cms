@@ -4,7 +4,7 @@ import { and, desc, eq, isNull, notInArray } from "drizzle-orm";
 import { isUuid } from "../admin/uuid";
 import type { Db } from "../db/client";
 import { socialAccounts, socialFeedPosts } from "../db/schema";
-import { artistHasPlusSite } from "../billing/plan";
+import { artistHasPlusSite } from "../billing/plus-check";
 import { mediaKeys, mediaStorage, type MediaStorage } from "../media/storage";
 import { describeError, log } from "../observability/log";
 import { decryptSecret } from "../security/secrets";

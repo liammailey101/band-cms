@@ -1,4 +1,4 @@
-import { siteHasPlus } from "../billing/plan";
+import { siteHasPlus } from "../billing/plus-check";
 import { getDb, type Db } from "../db/client";
 import type { MediaStorage } from "../media/storage";
 import { log } from "../observability/log";
