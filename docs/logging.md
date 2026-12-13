@@ -95,6 +95,9 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `page.draft_saved` | `artistId`, `siteId`, `pageId`, `change` (`settings`, `component_added`, `component_changed`, `component_moved`, `component_removed`); for Component changes also `componentId` and `type`, `direction` (`up`, `down`) or `position` (the place dragged to, from 0) for moves, `parentId` and `slot` when added inside a layout Component, and `removedInside` (how many went with it) when a layout Component is removed |
 | `page.published` | `artistId`, `siteId`, `pageId`, `path`, `components` (how many) |
 | `page.link_in_bio.created` | `artistId`, `siteId`, `pageId`: a Site put on Plus was given its Link-in-bio page at /links |
+| `page.takeover.booked` | `artistId`, `siteId`, `pageId`, `startsAt`, `endsAt`: a Page booked (or rebooked) as a Home takeover |
+| `page.takeover.cancelled` | `artistId`, `siteId`, `pageId`: a Designer cancelled a Page's Home takeover booking |
+| `page.takeover.cancelled_on_standard` | `siteId`, `pages` (how many): moving the Site back to Standard cancelled its bookings |
 | `page.draft_discarded` | `artistId`, `siteId`, `pageId` |
 | `page.preview_link_created` | `artistId`, `siteId`, `pageId` |
 | `media.uploaded` | `artistId`, `mediaId`, `kind`, `size` (bytes), `variants` (how many resized copies) |

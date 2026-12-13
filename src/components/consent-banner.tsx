@@ -88,6 +88,13 @@ export const CONSENT_CSS = `.bc-consent {
   padding: 0;
   list-style: none;
 }
+.bc-preview-note {
+  padding: var(--bc-space-2) var(--bc-space-3);
+  background: var(--bc-color-surface);
+  color: var(--bc-color-text);
+  border-block-end: 1px solid var(--bc-color-muted-text);
+  font-size: 0.875rem;
+}
 .bc-legal-links__items a {
   display: inline-block;
   padding-block: var(--bc-space-1);

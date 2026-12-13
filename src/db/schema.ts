@@ -206,6 +206,13 @@ export const pages = pgTable(
      * Link-in-bio page; the skip link, cookie banner and links to the Legal pages still show.
      */
     hideFrame: boolean("hide_frame").notNull().default(false),
+    /**
+     * A booked Home takeover (CONTEXT.md: Home takeover): from this time until `takeoverEndsAt` the live
+     * Page shows at the Site's home address instead of the home Page, while the Site is on Plus. Both
+     * set or neither; booked straight away, not through the Draft. Bookings on one Site never overlap.
+     */
+    takeoverStartsAt: timestamp("takeover_starts_at", { withTimezone: true }),
+    takeoverEndsAt: timestamp("takeover_ends_at", { withTimezone: true }),
     /** Null while the Page is unpublished. */
     publishedAt: timestamp("published_at", { withTimezone: true }),
     /**
@@ -224,6 +231,11 @@ export const pages = pgTable(
   (t) => [
     uniqueIndex("pages_site_path_unique").on(t.siteId, t.path),
     uniqueIndex("pages_site_frame_unique").on(t.siteId).where(sql`${t.isFrame}`),
+    // A Home takeover booking has both times, ending after it starts, or neither.
+    check(
+      "pages_takeover_times",
+      sql`(${t.takeoverStartsAt} is null and ${t.takeoverEndsAt} is null) or (${t.takeoverStartsAt} is not null and ${t.takeoverEndsAt} > ${t.takeoverStartsAt})`,
+    ),
     // One Detail layout per Content type (and tag) per Site.
     uniqueIndex("pages_site_detail_unique")
       .on(t.siteId, t.detailOf, sql`coalesce(${t.detailTag}, '')`)
