@@ -146,6 +146,8 @@ describe("the Artist profile", () => {
     expect(socialLinkLabel("https://open.spotify.com/artist/1")).toBe("Spotify");
     expect(socialLinkLabel("https://www.facebook.com/band")).toBe("Facebook");
     expect(socialLinkLabel("https://band.bandcamp.com")).toBe("Bandcamp");
+    expect(socialLinkLabel("https://www.bandsintown.com/a/1234-the-undertones")).toBe("Bandsintown");
+    expect(socialLinkLabel("https://bnds.us/abc123")).toBe("Bandsintown");
     expect(socialLinkLabel("https://www.example.com/x")).toBe("example.com");
   });
 });
