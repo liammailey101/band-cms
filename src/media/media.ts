@@ -13,6 +13,7 @@ import { checkFieldsAsync, need } from "../admin/forms/problems";
 import { searchWhere } from "../db/like";
 import { log } from "../observability/log";
 import { storeImageVariants } from "./image-variants";
+import { makeWebCopy, WEB_COPY_FILE, type AudioEncoder } from "./audio-copy";
 import { inspectUpload } from "./inspect";
 import { checkMediaTags, setMediaTags, tagsOfMedia, type TagInput } from "./media-tags";
 import { normaliseTag } from "./tag-names";
@@ -25,7 +26,7 @@ import { mediaKeys, mediaStorage, type MediaStorage } from "./storage";
  * copies are ever served. Other files are kept and served as uploaded.
  */
 
-type Options = { storage?: MediaStorage };
+type Options = { storage?: MediaStorage; audioEncoder?: AudioEncoder };
 /** Upload and edit options: tags to give the item. Photos and videos need one when tags are given; programs that add media (such as the Undertones build) may leave them out. */
 type TagOptions = { tags?: TagInput; altText?: string };
 export type MediaItem = typeof media.$inferSelect;
@@ -54,6 +55,7 @@ export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, f
     if (inspected.kind === "image") {
       variants = await storeImageVariants(storage, artistId, id, bytes, inspected.width!, () => new WorkspaceError("media-unsupported", "file"));
     }
+    const webCopy = await storeWebCopy(storage, artistId, id, inspected.contentType, bytes, options.audioEncoder);
     const item = await db.transaction(async (tx) => {
       const [row] = await tx
         .insert(media)
@@ -68,6 +70,7 @@ export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, f
           width: inspected.width ?? null,
           height: inspected.height ?? null,
           variants,
+          webCopy,
           contentHash: hashOf(bytes),
           altText: inspected.kind === "image" ? checkedAltText(options.altText, filename) : null,
           uploadedBy: actor.id,
@@ -82,6 +85,13 @@ export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, f
     await storage.deleteFolder(mediaKeys.folder(artistId, id));
     throw error;
   }
+}
+
+/** Stores the web-friendly copy of a WAV or FLAC upload (src/media/audio-copy.ts); whether there now is one. */
+async function storeWebCopy(storage: MediaStorage, artistId: string, mediaId: string, contentType: string, bytes: Uint8Array, encoder?: AudioEncoder) {
+  const copy = await makeWebCopy(contentType, bytes, encoder, { artistId, mediaId });
+  if (copy) await storage.put(mediaKeys.webCopy(artistId, mediaId), copy);
+  return copy !== null;
 }
 
 /** A file sent to the library, checked: its bytes and what they turned out to be. */
@@ -136,6 +146,7 @@ export async function replaceMediaFile(db: Db, actor: Actor, artistId: string, m
   await storage.put(mediaKeys.original(item.artistId, item.id), bytes);
   const variants =
     inspected.kind === "image" ? await storeImageVariants(storage, item.artistId, item.id, bytes, inspected.width!, () => new WorkspaceError("media-unsupported", "file")) : [];
+  const webCopy = await storeWebCopy(storage, item.artistId, item.id, inspected.contentType, bytes, options.audioEncoder);
   const [replaced] = await db
     .update(media)
     .set({
@@ -145,6 +156,7 @@ export async function replaceMediaFile(db: Db, actor: Actor, artistId: string, m
       width: inspected.width ?? null,
       height: inspected.height ?? null,
       variants,
+      webCopy,
       contentHash: hashOf(bytes),
       fileVersion: sql`${media.fileVersion} + 1`,
     })
@@ -392,7 +404,8 @@ export async function loadArtistMedia(db: Pick<Db, "select">, artistId: string, 
 
 /**
  * One stored file of a media item, if the item belongs to this Artist: a
- * resized copy (`w640.webp`) of an image, or the original of anything else.
+ * resized copy (`w640.webp`) of an image, the MP3 copy (`web.mp3`) of a WAV or
+ * FLAC, or the original of anything.
  */
 export async function readMediaFile(db: Db, artistId: string, mediaId: string, file: string, options: Options = {}) {
   if (!isUuid(mediaId) || !isUuid(artistId)) return null;
@@ -404,6 +417,10 @@ export async function readMediaFile(db: Db, artistId: string, mediaId: string, f
     if (!width || !item.variants.includes(Number(width))) return null;
     const bytes = await storage.get(mediaKeys.variant(item.artistId, item.id, Number(width)));
     return bytes && { bytes, contentType: "image/webp", item };
+  }
+  if (file === WEB_COPY_FILE && item.webCopy) {
+    const bytes = await storage.get(mediaKeys.webCopy(item.artistId, item.id));
+    return bytes && { bytes, contentType: "audio/mpeg", item };
   }
   if (file !== "original") return null;
   const bytes = await storage.get(mediaKeys.original(item.artistId, item.id));

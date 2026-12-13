@@ -40,7 +40,7 @@ export default async function ReleaseScreen({ params, searchParams }: Props) {
   const release = await editableRelease(db, staff, artist.id, releaseId).catch(notFoundOnRefusal);
   const attention = (await releasesNeedingAttention.among(db, artist.id, [release.id])).get(release.id);
   const approval = await approvalOf(db, "release", release.id);
-  const media = await mediaPickerOptions(db, staff, slug, artist.id, release.draft.artwork ? [release.draft.artwork] : []);
+  const media = await mediaPickerOptions(db, staff, slug, artist.id, [release.draft.artwork, ...release.draft.tracks.map((track) => track.audio?.media)].filter((id): id is string => !!id));
   const list = adminPath(slug, `/artists/${artist.id}/releases`);
   const base = `${list}/${release.id}`;
   const problems = problemsFromQuery(query);

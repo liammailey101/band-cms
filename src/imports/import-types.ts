@@ -50,6 +50,45 @@ function image(media: MediaByName, name: string, field: string) {
   return found.id;
 }
 
+/** An audio file named in the row, as its media id: by file name or title in the library. */
+function audio(media: MediaByName, name: string, field: string) {
+  const found = media.get(name.trim().toLowerCase());
+  if (!found || found.kind !== "audio") throw new WorkspaceError("import-audio-missing", field);
+  return found.id;
+}
+
+const TRACK_LENGTH_TEXT = /^(?:\d{1,2}:)?\d{1,2}:\d{2}$/;
+const CLIP_WORDS = new Set(["clip", "preview", "sample"]);
+const FULL_WORDS = new Set(["full", "whole", "whole track", "full track"]);
+
+const AUDIO_FILE_NAME = /\.(?:mp3|m4a|wav|flac)$/i;
+
+/**
+ * One track as "Title | 2:27 | file.mp3 | clip": after the title, in any
+ * order, a length, an audio file's name in the library, and clip (or full).
+ * Read from the end, so a title may itself hold "|". A part that looks like
+ * an audio file's name but is not in the library is refused.
+ */
+function importTrack(media: MediaByName, line: string) {
+  const parts = line.split("|").map((part) => part.trim());
+  const track = { title: "", length: "", lyrics: "", audio: "", audioPart: "full" };
+  while (parts.length > 1) {
+    const part = parts[parts.length - 1]!;
+    const word = part.toLowerCase();
+    const found = media.get(word);
+    if (!part) {
+      // An empty part, such as a trailing "|", says nothing.
+    } else if (TRACK_LENGTH_TEXT.test(part) && !track.length) track.length = part;
+    else if (CLIP_WORDS.has(word)) track.audioPart = "clip";
+    else if (FULL_WORDS.has(word)) track.audioPart = "full";
+    else if (!track.audio && (found?.kind === "audio" || AUDIO_FILE_NAME.test(part))) track.audio = audio(media, part, "tracks");
+    else break;
+    parts.pop();
+  }
+  track.title = parts.join(" | ");
+  return track;
+}
+
 /** A label or stored value from a list of choices, matched loosely; "" when empty, the text itself when it matches none (so the checks refuse it). */
 function choice(labels: Record<string, string>, text: string, fallback: string) {
   const wanted = text.trim().toLowerCase().replace(/[\s_]+/g, "-");
@@ -127,7 +166,12 @@ const release: Definition<Parameters<typeof createRelease>[3]> = {
     { key: "releaseDate", label: "Release date", required: true, aliases: ["date", "released", "year"] },
     { key: "label", label: "Label", aliases: ["record label"] },
     { key: "artwork", label: "Artwork", hint: "Its file name in the media library.", aliases: ["cover", "image", "sleeve"] },
-    { key: "tracks", label: "Tracks", hint: "Separated by semicolons or line breaks, each optionally with its length: Teenage Kicks | 2:27.", aliases: ["tracklist", "track list", "songs"] },
+    {
+      key: "tracks",
+      label: "Tracks",
+      hint: "Separated by semicolons or line breaks, each optionally with its length and an audio file's name in the media library, then clip if the audio is only a clip: Teenage Kicks | 2:27 | teenage-kicks.mp3.",
+      aliases: ["tracklist", "track list", "songs"],
+    },
     ...STREAMING_SERVICES.map((service) => ({ key: `stream-${service}`, label: STREAMING_SERVICE_LABELS[service], aliases: [service] })),
     { key: "buyLinks", label: "Buy links", hint: "Separated by line breaks, each as Shop name | https://….", aliases: ["buy", "shop links"] },
     { key: "smartLink", label: "Smart link", aliases: ["smartlink", "linkfire"] },
@@ -144,10 +188,7 @@ const release: Definition<Parameters<typeof createRelease>[3]> = {
     releaseDate: importDate(v.releaseDate, { yearMeans: "first-of-january" }),
     label: v.label,
     artwork: image(media, v.artwork, "artwork"),
-    tracks: listOf(v.tracks).map((line) => {
-      const split = line.lastIndexOf("|");
-      return split < 0 ? { title: line, length: "", lyrics: "" } : { title: line.slice(0, split).trim(), length: line.slice(split + 1).trim(), lyrics: "" };
-    }),
+    tracks: listOf(v.tracks).map((line) => importTrack(media, line)),
     streamingLinks: Object.fromEntries(STREAMING_SERVICES.map((service) => [service, v[`stream-${service}`] ?? ""])),
     buyLinks: v.buyLinks,
     smartLink: v.smartLink,

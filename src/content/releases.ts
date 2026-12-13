@@ -18,6 +18,8 @@ import {
   type ReleasePerson,
   type ReleaseTrack,
   type ReleaseType,
+  TRACK_AUDIO_PARTS,
+  type TrackAudioPart,
   type StreamingService,
 } from "../db/schema";
 import { requireOnArtist, type Actor } from "../admin/permissions";
@@ -26,6 +28,7 @@ import { WorkspaceError } from "../admin/workspace-error";
 import { draftEngine, editStatusOf, type EditStatus } from "./draft-engine";
 import { artistImage } from "./artist-image";
 import { linesOf } from "./fields";
+import { loadArtistMedia } from "../media/media";
 import { withSlug } from "./slugs";
 
 /**
@@ -39,7 +42,8 @@ import { withSlug } from "./slugs";
 
 export type ReleaseRow = typeof releases.$inferSelect;
 
-export type ReleaseTrackInput = { title: string; length: string; lyrics: string };
+/** `audio` is a media id of the Artist's audio, or "" for none; `audioPart` is "full" or "clip" (whole track when anything else). */
+export type ReleaseTrackInput = { title: string; length: string; lyrics: string; audio?: string; audioPart?: string };
 
 export type ReleaseDraftInput = {
   title: string;
@@ -154,7 +158,7 @@ export async function releaseFieldsFromInput(db: Pick<Db, "select">, artistId: s
     releaseDate: () => need(CHECKS.requiredDate(input.releaseDate), "releaseDate", RELEASE_MESSAGES),
     label: () => need(CHECKS.optionalName(input.label), "label"),
     artwork: () => artistImage(db, artistId, input.artwork, "artwork"),
-    tracks: () => tracksFromInput(input.tracks),
+    tracks: () => tracksFromInput(db, artistId, input.tracks),
     streamingLinks: () => streamingLinksFromInput(input.streamingLinks),
     buyLinks: () => buyLinksFromText(input.buyLinks),
     smartLink: () => need(CHECKS.link(input.smartLink), "smartLink", RELEASE_MESSAGES),
@@ -171,15 +175,24 @@ export async function releaseFieldsFromInput(db: Pick<Db, "select">, artistId: s
   return withSlug(fields);
 }
 
-function tracksFromInput(rows: ReleaseTrackInput[]): ReleaseTrack[] {
+async function tracksFromInput(db: Pick<Db, "select">, artistId: string, rows: ReleaseTrackInput[]): Promise<ReleaseTrack[]> {
   const tracks = rows
-    .map((row) => ({ title: row.title.trim(), length: row.length.trim(), lyrics: row.lyrics.replace(/\r\n?/g, "\n").trim() }))
-    .filter((row) => row.title || row.length || row.lyrics);
+    .map((row) => ({
+      title: row.title.trim(),
+      length: row.length.trim(),
+      lyrics: row.lyrics.replace(/\r\n?/g, "\n").trim(),
+      audio: (row.audio ?? "").trim().toLowerCase(),
+      part: (TRACK_AUDIO_PARTS as readonly string[]).includes(row.audioPart ?? "") ? (row.audioPart as TrackAudioPart) : "full",
+    }))
+    .filter((row) => row.title || row.length || row.lyrics || row.audio);
   const invalid =
     tracks.length > MAX_TRACKS ||
     tracks.some((t) => !t.title || t.title.length > 200 || (t.length && !TRACK_LENGTH.test(t.length)) || t.lyrics.length > 20_000);
   if (invalid) throw new WorkspaceError("release-track-invalid", "tracks");
-  return tracks.map((t) => ({ title: t.title, length: t.length || null, lyrics: t.lyrics }));
+  // Only the Artist's own audio: anything else would never play on its Sites.
+  const library = await loadArtistMedia(db, artistId, tracks.map((t) => t.audio).filter(Boolean));
+  if (tracks.some((t) => t.audio && library.get(t.audio)?.kind !== "audio")) throw new WorkspaceError("release-track-audio-invalid", "tracks");
+  return tracks.map((t) => ({ title: t.title, length: t.length || null, lyrics: t.lyrics, ...(t.audio ? { audio: { media: t.audio, part: t.part } } : {}) }));
 }
 
 function streamingLinksFromInput(input: Partial<Record<StreamingService, string>>) {

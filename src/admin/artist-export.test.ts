@@ -74,6 +74,22 @@ describe("exportArtist", () => {
     expect(json("content/news-posts.json")[0]).not.toHaveProperty("artistId");
   });
 
+  it("keeps each release track's link to its audio file, whose original is in the archive (#184)", async () => {
+    const owner = await givenStaff(db, { workspaceId, email: "owner@example.com", isOwner: true });
+    const artist = await givenArtist(db, { workspaceId, name: "The Undertones" });
+    const kicks = await uploadMedia(db, owner, artist.id, new File([new TextEncoder().encode("ID3\x04\x00 kicks")], "Teenage Kicks.mp3"), { storage });
+    const audio = { media: kicks.id, part: "clip" as const };
+    await db.insert(releases).values({ artistId: artist.id, slug: "single", title: "Teenage Kicks", releaseDate: "1978-09-01", tracks: [{ title: "Teenage Kicks", length: "2:27", lyrics: "", audio }] });
+
+    const files = readZip(await streamBytes((await exportArtist(db, owner, artist.id, { storage })).stream));
+    const json = (name: string) => JSON.parse(files.get(name)!.toString("utf8"));
+    expect(json("content/releases.json")[0].tracks).toEqual([{ title: "Teenage Kicks", length: "2:27", lyrics: "", audio }]);
+    const [file] = json("media.json");
+    expect(file).toMatchObject({ id: kicks.id, kind: "audio", file: `media/${kicks.id}/Teenage Kicks.mp3` });
+    expect(file).not.toHaveProperty("webCopy");
+    expect(files.get(file.file)?.toString()).toBe("ID3\x04\x00 kicks");
+  });
+
   it("is for Workspace owners only", async () => {
     const editor = await givenStaff(db, { workspaceId, email: "editor@example.com" });
     const artist = await givenArtist(db, { workspaceId, name: "The Undertones" });

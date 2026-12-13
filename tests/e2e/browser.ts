@@ -7,6 +7,11 @@ export function adminOrigin() {
   return `${baseUrl.protocol}//${adminHost}${baseUrl.port ? `:${baseUrl.port}` : ""}`;
 }
 
+/** A Site's address, as a browser reaches it. */
+export function siteOrigin(host: string) {
+  return `${baseUrl.protocol}//${host}${baseUrl.port ? `:${baseUrl.port}` : ""}`;
+}
+
 /** Run `steps` in a browser page signed in with `cookie` (from signInAs). */
 export async function inBrowser(cookie: string, steps: (page: Page) => Promise<void>) {
   const browser = await chromium.launch({

@@ -57,4 +57,6 @@ export const mediaKeys = {
   folder: (artistId: string, mediaId: string) => `${artistId}/${mediaId}`,
   original: (artistId: string, mediaId: string) => `${artistId}/${mediaId}/original`,
   variant: (artistId: string, mediaId: string, width: number) => `${artistId}/${mediaId}/w${width}.webp`,
+  /** The MP3 copy of a WAV or FLAC (src/media/audio-copy.ts). */
+  webCopy: (artistId: string, mediaId: string) => `${artistId}/${mediaId}/web.mp3`,
 };

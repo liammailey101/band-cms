@@ -13,7 +13,7 @@ export type ResolvedMedia = {
   alt: string | null;
   width: number | null;
   height: number | null;
-  /** The largest copy (images) or the file itself. */
+  /** The largest copy (images), the web copy (WAV and FLAC audio) or the file itself. */
   src: string;
   /** Images: every resized copy, for the browser to choose from. */
   srcSet: string;
@@ -58,6 +58,8 @@ export function resolveMedia(item: {
   width: number | null;
   height: number | null;
   variants: number[];
+  /** Audio: a web-friendly MP3 copy is stored, which Sites play instead of a WAV or FLAC original. */
+  webCopy?: boolean;
   caption?: string;
   credit?: string;
   fileVersion?: number;
@@ -73,7 +75,7 @@ export function resolveMedia(item: {
     alt: image ? (item.decorative ? "" : item.altText) : item.title,
     width: item.width,
     height: item.height,
-    src: image ? mediaUrl(item.id, `w${largest}.webp`, item.fileVersion) : mediaUrl(item.id, "original", item.fileVersion),
+    src: image ? mediaUrl(item.id, `w${largest}.webp`, item.fileVersion) : mediaUrl(item.id, item.webCopy ? "web.mp3" : "original", item.fileVersion),
     srcSet: image ? item.variants.map((w) => `${mediaUrl(item.id, `w${w}.webp`, item.fileVersion)} ${w}w`).join(", ") : "",
     caption: image ? (item.caption ?? "") : "",
     credit: image ? (item.credit ?? "") : "",

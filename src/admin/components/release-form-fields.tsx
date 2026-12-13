@@ -17,7 +17,7 @@ export function ReleaseFormFields({ draft, problems, media }: Props) {
   return (
     <>
       <SettingsFields idPrefix="release" fields={RELEASE_FIELDS.about} values={values} problems={problems} media={media} />
-      <TrackListEditor idPrefix="release" tracks={draft?.tracks ?? []} error={problems.find((p) => p.field === "tracks")?.message} />
+      <TrackListEditor idPrefix="release" tracks={draft?.tracks ?? []} media={media} error={problems.find((p) => p.field === "tracks")?.message} />
       <fieldset className="grid gap-4">
         <legend className="mb-1 text-base font-semibold">Listen and buy</legend>
         <SettingsFields idPrefix="release" fields={RELEASE_FIELDS.links} values={values} problems={problems} />

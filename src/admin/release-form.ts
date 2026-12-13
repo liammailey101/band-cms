@@ -58,7 +58,7 @@ export function releaseFormValues(draft: ReleaseDraft | null): Record<string, st
 /** The posted Release form, as the Release functions take it. Track rows arrive in order as repeated fields. */
 export function releaseInput(form: FormData): ReleaseDraftInput {
   const all = (name: string) => form.getAll(name).map((value) => (typeof value === "string" ? value : ""));
-  const [titles, lengths, lyrics] = [all("trackTitle"), all("trackLength"), all("trackLyrics")];
+  const [titles, lengths, lyrics, audio, audioParts] = [all("trackTitle"), all("trackLength"), all("trackLyrics"), all("trackAudio"), all("trackAudioPart")];
   return {
     title: field(form, "title"),
     slug: field(form, "slug"),
@@ -66,7 +66,7 @@ export function releaseInput(form: FormData): ReleaseDraftInput {
     releaseDate: field(form, "releaseDate"),
     label: field(form, "label"),
     artwork: field(form, "artwork"),
-    tracks: titles.map((title, i) => ({ title, length: lengths[i] ?? "", lyrics: lyrics[i] ?? "" })),
+    tracks: titles.map((title, i) => ({ title, length: lengths[i] ?? "", lyrics: lyrics[i] ?? "", audio: audio[i] ?? "", audioPart: audioParts[i] ?? "" })),
     streamingLinks: Object.fromEntries(STREAMING_SERVICES.map((service) => [service, field(form, `stream-${service}`)])),
     buyLinks: field(form, "buyLinks"),
     smartLink: field(form, "smartLink"),

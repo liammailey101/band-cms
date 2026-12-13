@@ -27,7 +27,7 @@ export function mediaSummary(libraryPath: string, item: MediaItem): MediaSummary
     credit: item.credit,
     needsAltText: needsAltText(item),
     thumbnail: mediaThumbnail(libraryPath, item),
-    preview: item.kind === "image" ? (large ? `${files}/w${large}.webp?v=${item.fileVersion}` : null) : item.kind === "file" ? null : `${files}/original?v=${item.fileVersion}`,
+    preview: item.kind === "image" ? (large ? `${files}/w${large}.webp?v=${item.fileVersion}` : null) : item.kind === "file" ? null : `${files}/${item.webCopy ? "web.mp3" : "original"}?v=${item.fileVersion}`,
     href: `${libraryPath}/${item.id}`,
   };
 }

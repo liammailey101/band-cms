@@ -1,0 +1,1 @@
+ALTER TABLE "media" ADD COLUMN "web_copy" boolean DEFAULT false NOT NULL;

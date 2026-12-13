@@ -353,6 +353,8 @@ export const media = pgTable(
     credit: text("credit").notNull().default(""),
     /** Resized widths stored as WebP (images only), smallest first. */
     variants: jsonb("variants").$type<number[]>().notNull().default([]),
+    /** Audio only: true when a web-friendly MP3 copy (`web.mp3`) of a WAV or FLAC original is stored; Sites play that copy. */
+    webCopy: boolean("web_copy").notNull().default(false),
     /** SHA-256 of the original, to warn about uploading the same file twice. Null for items stored before it was kept. */
     contentHash: text("content_hash"),
     /** Bumped when the file is replaced, so Sites' addresses change and no cached copy of the old file is shown. */
@@ -542,12 +544,21 @@ export type ReleaseType = (typeof releaseType.enumValues)[number];
 export const STREAMING_SERVICES = ["spotify", "apple-music", "youtube-music", "amazon-music", "tidal", "deezer", "bandcamp", "soundcloud"] as const;
 export type StreamingService = (typeof STREAMING_SERVICES)[number];
 
+/** Whether a track's audio is the whole track or a short clip of it. */
+export const TRACK_AUDIO_PARTS = ["full", "clip"] as const;
+export type TrackAudioPart = (typeof TRACK_AUDIO_PARTS)[number];
+
+/** An audio file of the Artist's media library that plays a track (CONTEXT.md: Audio player). */
+export type TrackAudio = { media: string; part: TrackAudioPart };
+
 export type ReleaseTrack = {
   title: string;
   /** "3:45", or null when not given. */
   length: string | null;
   /** Plain text, lines kept; "" when none. */
   lyrics: string;
+  /** The audio that plays it; absent or null when none (tracks saved before #184 have none). */
+  audio?: TrackAudio | null;
 };
 
 /** A labelled https link, such as where to buy the vinyl. */

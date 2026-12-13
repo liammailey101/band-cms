@@ -148,6 +148,45 @@ describe("importing Gigs from a spreadsheet", () => {
   });
 });
 
+describe("importing Releases with track audio (#184)", () => {
+  it("links tracks to audio files named after the title, with clip where said", async () => {
+    const { owner, artist } = await given();
+    const [kicks] = await db
+      .insert(media)
+      .values([
+        { artistId: artist.id, kind: "audio", title: "Teenage Kicks master", filename: "teenage-kicks.wav", contentType: "audio/wav", size: 1 },
+        { artistId: artist.id, kind: "image", title: "Sleeve", filename: "sleeve.mp3", contentType: "image/jpeg", size: 1 },
+      ])
+      .returning();
+    const run = async (text: string) => {
+      const { id } = await uploadImport(db, owner, artist.id, { contentType: "release", fileName: "x.csv", bytes: csv(text) });
+      const found = await findImport(db, owner, artist.id, id);
+      const columns = Object.fromEntries(Object.entries(found.columns).map(([key, index]) => [`column-${key}`, String(index)]));
+      await chooseColumns(db, owner, artist.id, id, form(columns));
+      return runImport(db, owner, artist.id, id);
+    };
+
+    expect(
+      await run(
+        'Title,Year,Tracks\nSingle,1978,"Teenage Kicks | 2:27 | Teenage-Kicks.wav | clip; True Confessions | teenage kicks master; Smarter Than U | Live | 2:00"\nBad,1979,Here Comes The Summer | summer.mp3\nImage,1979,Wrong | sleeve.mp3',
+      ),
+    ).toMatchObject({
+      created: 1,
+      failed: [
+        { row: 3, problem: expect.stringMatching(/^Tracks: Name each track's audio file/) },
+        { row: 4, problem: expect.stringMatching(/^Tracks: Name each track's audio file/) },
+      ],
+    });
+    const [single] = await db.select().from(releases);
+    expect(single.draft?.tracks).toEqual([
+      { title: "Teenage Kicks", length: "2:27", lyrics: "", audio: { media: kicks.id, part: "clip" } },
+      { title: "True Confessions", length: null, lyrics: "", audio: { media: kicks.id, part: "full" } },
+      // Parts that read as nothing else stay in the title, as before.
+      { title: "Smarter Than U | Live", length: "2:00", lyrics: "" },
+    ]);
+  });
+});
+
 describe("importing every Content type", () => {
   it("has an import for every Content type, each guessing its own labels", () => {
     for (const [type, definition] of Object.entries(IMPORT_TYPES)) {
