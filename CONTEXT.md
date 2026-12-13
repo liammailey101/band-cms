@@ -106,6 +106,10 @@ _Avoid_: Policy pages, terms
 One website with its own address, belonging to an Artist. An Artist can have several, such as a main site and a tour microsite.
 _Avoid_: Website, microsite (as a separate concept), project
 
+**Main Site**:
+The one Site an Artist marks as its main website. Social posts link to items there unless Staff pick another of the Artist's Sites.
+_Avoid_: Primary site, home site
+
 **Page**:
 A single addressable page of a Site, made of an ordered stack of components. Its settings can keep it out of search engines (noindex) while visitors can still open it. A Site's live Page at /not-found is its Page not found: shown, in the Site frame, with a 404 at any address with nothing there.
 
@@ -129,6 +133,22 @@ _Avoid_: Layout (that is the Detail layout), master page, chrome, template
 Searching one Artist's published Content from one of its Sites; each result links to the item's address on that Site, through its Detail layout.
 _Avoid_: Global search, find
 
+**Audio player**:
+A player on a Plus Site that keeps playing while a visitor moves between its Pages. It plays only audio the Artist uploaded to its media library (whole tracks or clips, attached to Release tracks), never another service's player, and never starts by itself.
+_Avoid_: Music player, jukebox, playlist widget
+
+**Site analytics**:
+What visitors do on a Plus Site, counted by Band CMS without cookies: page views, visitors, where they came from, and actions such as Fan club joins, mailing list sign-ups, ticket and Listen clicks and visits from Social posts. Seen per Site and across the Workspace.
+_Avoid_: Stats, tracking, Google Analytics
+
+**Link-in-bio page**:
+The Page an Artist links to from its Instagram and TikTok bios: an ordinary Page at /links that every Plus Site is given, built from Components that keep themselves up to date (latest Release, next Gigs, newest news, social links), which Designers can change like any Page and may show without the Site frame.
+_Avoid_: Linktree, bio link, landing page
+
+**Home takeover**:
+A Page of a Plus Site that Designers set to show at the Site's home address from a start time to an end time, such as a launch page with a countdown and an "Enter site" link; the usual home Page returns by itself when it ends. It is also how a Site has a splash page.
+_Avoid_: Splash page, launch page, landing page (as separate features)
+
 **Base template**:
 A ready-made set of Pages and a Theme that a new Site starts from, built only from Components so it stays fully editable.
 _Avoid_: Theme (a Theme is only the look), starter, layout
@@ -138,12 +158,30 @@ The look of one Site: its design tokens and custom CSS.
 _Avoid_: Skin, style, template
 
 **Billed Site**:
-A Site the Workspace pays for this month: every Site, unless we have marked it free for a period (such as the pilot's free first year). The bill is the billed Sites at the plan's price, with volume discounts.
+A Site the Workspace pays for this month: every Site, unless we have marked it free for a period (such as the pilot's free first year). The bill is each billed Site at its Plan's price, with volume discounts.
 _Avoid_: Seat, licence
+
+**Plan**:
+What one Site is billed at: Standard, or Plus, which adds social posting, the audio player, analytics and the other Plus features to that Site only. Chosen per Site, so one Workspace can pay for a mix; volume discounts count every billed Site whatever its Plan. Moving a Site back to Standard stops its Plus features but deletes nothing (past Site analytics are kept, booked Home takeovers are cancelled), after Staff see what will stop.
+_Avoid_: Tier, subscription, package
 
 **Saved theme**:
 A Theme a Workspace has kept for reuse. Starting a Site from it copies it, so later changes to the Saved theme never alter existing Sites.
 _Avoid_: Shared theme, master theme
+
+### Social media
+
+**Social account**:
+An Artist's Instagram account, Facebook Page or TikTok account, connected by Staff through the network's own sign-in so nobody at Band CMS handles the band's passwords. Band CMS never connects to X; an X profile can still be one of the Artist's social links.
+_Avoid_: Channel, profile, integration
+
+**Social post**:
+A post about one live Content item, sent from Band CMS to some of the Artist's Social accounts, now or at a set time, with its text editable per network. Made when the item is published (the networks pre-ticked from the Artist's defaults) or later with Post again, as often as Staff like. It links to the item on the Artist's Main Site, or another of its Sites Staff pick. Waits for Approval when the item does. Only for an Artist whose Main Site is on the Plus Plan.
+_Avoid_: Share, tweet, cross-post
+
+**Social feed**:
+An Artist's recent Instagram posts shown on its Sites by the Social feed Component, copied and served by the Site so nothing loads from Instagram and visitors are not tracked.
+_Avoid_: Instagram widget, embed
 
 ### Content
 
