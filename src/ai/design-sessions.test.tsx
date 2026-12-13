@@ -12,7 +12,7 @@ import { PageView } from "../components/page-view";
 import { designSessions } from "../db/schema";
 import { loggablePath, setLogSink } from "../observability/log";
 import { resolveSitePath } from "../sites/resolve-path";
-import { findBaseTemplate } from "../templates/base-templates";
+import { BASE_TEMPLATES, findBaseTemplate } from "../templates/base-templates";
 import { loadSiteTheme } from "../themes/themes";
 import { loadDesignPreview } from "./design-preview";
 import { createDesignPreviewLink, designSessionsFor, startDesignSession } from "./design-sessions";
@@ -80,7 +80,7 @@ describe("first design from a text brief", () => {
 
     const [request] = model.requests;
     expect(request).toMatchObject({ artistName: "The Undertones", siteName: "Main", brief: "Folk, warm and wooden." });
-    expect(request.templates.map((t) => t.id)).toEqual(["photo-hero", "release-spotlight", "dark-stage"]);
+    expect(request.templates.map((t) => t.id)).toEqual(BASE_TEMPLATES.map((t) => t.id));
     expect(request.classNames).toContain(".c-header: ");
     expect(request.classNames).toContain('[data-page="/tour-dates/reviews"]');
     expect(request.fonts).toContain("Abril Fatface");
