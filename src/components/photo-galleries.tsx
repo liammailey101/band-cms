@@ -11,6 +11,7 @@ import { GalleryLightbox } from "./gallery-lightbox";
 import { galleryOrderField, galleryOrderSchema } from "./list-filter";
 import { focusStyle, resolveMedia, type ResolvedMedia } from "./media";
 import { Pager, pageWindow, type PagedData } from "./paging";
+import { loadListMedia, samplePhotoGalleries, showSamples } from "../content/sample-content";
 
 /**
  * Photo gallery Components: the photo gallery itself (grid, masonry,
@@ -491,10 +492,11 @@ export const photoGalleryListComponent = defineComponent<ListProps, ListData>({
   ],
   async load({ pageSize, order, hideEmpty, previews }, context) {
     const { offset, limit } = pageWindow(0, pageSize, context.pageNumber);
-    const found = await liveGalleries(context.db, context.artistId, { limit, offset, order, withPhotos: hideEmpty });
-    const images = await loadArtistMedia(
-      context.db,
-      context.artistId,
+    const live = await liveGalleries(context.db, context.artistId, { limit, offset, order, withPhotos: hideEmpty });
+    const samples = (await showSamples(context, "photo-gallery", live.total)) ? samplePhotoGalleries(pageSize, context.now) : null;
+    const found = samples ? { galleries: samples, total: samples.length } : live;
+    const images = await loadListMedia(
+      context,
       found.galleries.flatMap((g) => [g.coverMedia, ...g.previewMedia.slice(0, previews)]).filter((id): id is string => !!id),
     );
     const image = (id: string | null) => {

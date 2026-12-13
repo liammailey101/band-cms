@@ -15,6 +15,7 @@ import { videoPosterClassNames, videoPosterCss } from "./video-posters";
 import { galleryOrderField, galleryOrderSchema } from "./list-filter";
 import { Pager, pageWindow, type PagedData } from "./paging";
 import { PlayerConsent, playerConsent, playerConsentClassNames, playerConsentCss, type PlayerConsentData } from "./player-consent";
+import { loadListMedia, sampleVideoGalleries, showSamples } from "../content/sample-content";
 
 /**
  * Video gallery Components: the video gallery itself (players in a list or
@@ -384,10 +385,11 @@ export const videoGalleryListComponent = defineComponent<ListProps, ListData>({
   ],
   async load({ pageSize, order, hideEmpty, previews }, context) {
     const { offset, limit } = pageWindow(0, pageSize, context.pageNumber);
-    const found = await liveVideoGalleries(context.db, context.artistId, { limit, offset, order, withVideos: hideEmpty });
-    const covers = await loadArtistMedia(
-      context.db,
-      context.artistId,
+    const live = await liveVideoGalleries(context.db, context.artistId, { limit, offset, order, withVideos: hideEmpty });
+    const samples = (await showSamples(context, "video-gallery", live.total)) ? sampleVideoGalleries(pageSize, context.now) : null;
+    const found = samples ? { galleries: samples, total: samples.length } : live;
+    const covers = await loadListMedia(
+      context,
       found.galleries.map((g) => g.cover).filter((id): id is string => !!id),
     );
     const pattern = context.detailPatterns["video-gallery"];

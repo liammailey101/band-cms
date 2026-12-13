@@ -12,6 +12,7 @@ import { leadingColumns } from "./leading-columns";
 import { listPageNumber, listPagingParts, listShowingFields, listShowingSchema, LIST_SHOWING_DEFAULTS, pagingFields, pagingSchema, pageWindow, type PagedData } from "./paging";
 import { moreLinkSchema } from "./site-links";
 import { RichTextBlocks } from "./rich-text";
+import { loadListMedia, sampleNewsPosts, showSamples } from "../content/sample-content";
 
 /**
  * News Components: the paged news list and latest news strip, which list
@@ -60,11 +61,7 @@ async function postFeaturedOnPage(context: ComponentContext) {
 
 /** Posts ready to list: each with its address on this Site and its cover image, if it has them. */
 async function listed(posts: SiteNewsPost[], context: ComponentContext): Promise<ListedPost[]> {
-  const covers = await loadArtistMedia(
-    context.db,
-    context.artistId,
-    posts.map((p) => p.coverImage).filter((id): id is string => !!id),
-  );
+  const covers = await loadListMedia(context, posts.map((p) => p.coverImage).filter((id): id is string => !!id));
   return posts.map((post) => {
     const cover = post.coverImage ? covers.get(post.coverImage) : undefined;
     return {
@@ -329,7 +326,9 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
   async load({ pageSize, tag, leaveOut, pageParam }, context) {
     const pageNumber = listPageNumber(context, pageParam);
     const { offset, limit } = pageWindow(0, pageSize, pageNumber);
-    const { posts, total } = await liveNews(context.db, context.artistId, { now: context.now, tag: tag || undefined, leaveOut: leftOutTags(leaveOut), limit, offset });
+    const found = await liveNews(context.db, context.artistId, { now: context.now, tag: tag || undefined, leaveOut: leftOutTags(leaveOut), limit, offset });
+    const samples = (await showSamples(context, "news", found.total)) ? sampleNewsPosts(pageSize, context.now) : null;
+    const { posts, total } = samples ? { posts: samples, total: samples.length } : found;
     const { pageCount } = pageWindow(total, pageSize, pageNumber);
     return { posts: await listed(posts, context), total, paging: { pageNumber, pageCount, ...(pageParam ? { param: pageParam } : {}) }, basePath: context.basePath };
   },
@@ -566,7 +565,8 @@ export const newsLatestComponent = defineComponent<NewsLatestProps, NewsLatestDa
       leaveOutPost: featured?.id,
       limit: count,
     });
-    return { posts: await listed(posts, context), featured };
+    const shown = !featured && (await showSamples(context, "news", posts.length)) ? sampleNewsPosts(count, context.now) : posts;
+    return { posts: await listed(shown, context), featured };
   },
   classNames: [
     { selector: ".c-news-latest", description: "The whole strip" },

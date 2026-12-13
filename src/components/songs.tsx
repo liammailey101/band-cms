@@ -10,6 +10,7 @@ import { Pager, pageWindow, type PagedData } from "./paging";
 import { RichTextBlocks, underHeading } from "./rich-text";
 import type { MediaLookup } from "./media";
 import { SongLyricsDialog } from "./song-lyrics-dialog";
+import { sampleSongs, showSamples } from "../content/sample-content";
 
 /**
  * Song Components: the song list, A to Z, and the parts of the song Detail
@@ -170,7 +171,9 @@ export const songListComponent = defineComponent<ListProps, ListData>({
   ],
   async load({ pageSize, linkSongs, openLyrics }, context) {
     const { offset, limit } = pageWindow(0, pageSize, context.pageNumber);
-    const found = await liveSongs(context.db, context.artistId, { limit, offset });
+    const live = await liveSongs(context.db, context.artistId, { limit, offset });
+    const samples = (await showSamples(context, "song", live.total)) ? sampleSongs(pageSize) : null;
+    const found = samples ? { songs: samples, total: samples.length } : live;
     const { pageCount } = pageWindow(found.total, pageSize, context.pageNumber);
     const lyrics = openLyrics ? await liveSongLyrics(context.db, context.artistId, found.songs.filter((s) => s.hasLyrics).map((s) => s.id)) : new Map<string, string>();
     return {
