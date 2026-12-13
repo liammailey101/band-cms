@@ -225,7 +225,7 @@ Something an Artist sells in its shop, such as a T-shirt, a vinyl LP or a poster
 _Avoid_: Merch item, item, listing
 
 **Order**:
-One buyer's purchase of Products from one Site of an Artist. It records the Site it came from, and stock is taken from the Artist's single count, so two Sites never sell the same last one.
+One buyer's purchase of Products from one Site of an Artist. It records the Site it came from, and stock is taken from the Artist's single count, so two Sites never sell the same last one. Anyone can buy without being a Fan; a signed-in Fan's Orders also show on their account.
 _Avoid_: Sale, purchase, transaction
 
 **Payout account**:
