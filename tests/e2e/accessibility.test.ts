@@ -4,6 +4,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from "playwrig
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { baseUrl, platformDomain, send } from "./http";
 import { adminHost, latestLinkFor, signInAs } from "./outbox";
+import { BASE_TEMPLATES } from "@/templates/base-templates";
 
 /**
  * WCAG 2.2 AA checks (docs/adr/0006-wcag-2-2-aa-for-all-ui.md) of every admin screen and a Site Page,
@@ -59,7 +60,7 @@ let plusSiteId = "";
 let launchBuilder = "";
 let launchPreviewUrl = "";
 const templateSubdomain = (template: string) => `a11y-${template}-${Date.now().toString(36)}`.slice(0, 63);
-const templateSites = { "photo-hero": templateSubdomain("photo-hero"), "release-spotlight": templateSubdomain("release-spotlight"), "dark-stage": templateSubdomain("dark-stage") };
+const templateSites: Record<string, string> = Object.fromEntries(BASE_TEMPLATES.map((template) => [template.id, templateSubdomain(template.id)]));
 
 async function violations(page: Page, url: string) {
   const res = await page.goto(url);
@@ -957,10 +958,10 @@ describe("accessibility (WCAG 2.2 AA)", () => {
   });
 
   it.each([
-    ...Object.keys(templateSites).flatMap((template) => ["/", "/news", "/gigs", "/releases", "/photos", "/videos", "/about", "/search"].map((path) => [template, path] as const)),
+    ...BASE_TEMPLATES.flatMap((template) => template.pages.map((page) => [template.id, page.path] as const)),
   ])("Base template %s, Page %s", async (template, path) => {
     const page = await signedOut.newPage();
-    expect(await violations(page, `${baseUrl.protocol}//${templateSites[template as keyof typeof templateSites]}.${platformDomain}${port}${path}`)).toEqual([]);
+    expect(await violations(page, `${baseUrl.protocol}//${templateSites[template]}.${platformDomain}${port}${path}`)).toEqual([]);
     await page.close();
   });
 
