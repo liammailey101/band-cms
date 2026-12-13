@@ -25,13 +25,13 @@ describe("Billing", () => {
     expect(page.status).toBe(200);
     expect(page.body).toContain("Billing isn&#x27;t switched on yet");
     expect(page.body).toContain("plus VAT");
-    expect(page.body).toContain("£12.00 per Site a month, ex-VAT");
+    expect(page.body).toContain("£12.00 per Site a month on Standard");
     expect(page.body).toContain("The Undertones");
   });
 
   it("saves the billing period and refuses to start Checkout without Stripe", async () => {
     expect((await post("/midnight-mango/billing/interval", { interval: "year" })).headers.location).toBe("/midnight-mango/billing?interval=1");
-    expect((await send(adminHost, "/midnight-mango/billing", { cookie })).body).toContain("Price per Site, per year");
+    expect((await send(adminHost, "/midnight-mango/billing", { cookie })).body).toContain("Total per year, plus VAT");
     expect((await post("/midnight-mango/billing/interval", { interval: "fortnight" })).headers.location).toBe("/midnight-mango/billing?error=billing-interval-invalid&field=interval");
     expect((await post("/midnight-mango/billing/interval", { interval: "month" })).headers.location).toBe("/midnight-mango/billing?interval=1");
     expect((await post("/midnight-mango/billing/checkout")).headers.location).toBe("/midnight-mango/billing?error=billing-not-configured");
