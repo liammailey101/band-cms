@@ -228,6 +228,10 @@ _Avoid_: Merch item, item, listing
 One buyer's purchase of Products from one Site of an Artist. It records the Site it came from, and stock is taken from the Artist's single count, so two Sites never sell the same last one. Anyone can buy without being a Fan; a signed-in Fan's Orders also show on their account.
 _Avoid_: Sale, purchase, transaction
 
+**Connected store**:
+An Artist's existing Shopify store, linked so its Plus Sites show that store's products with the shop Components and send buyers to Shopify's own checkout. An Artist sells through the built-in shop or a Connected store. Any other store (such as tmstor.es) can only be linked to.
+_Avoid_: External shop, integration
+
 **Payout account**:
 The Stripe account that receives an Artist's shop money: the Workspace's own, by default, or the Artist's. Its holder is the seller of every Order: they refund, absorb chargebacks and handle VAT; Band CMS never holds the money.
 _Avoid_: Merchant account, bank account
