@@ -425,6 +425,15 @@ const TOUR_POSTER: BaseTemplate = {
 .c-header__toggle {
   color: inherit;
 }
+/* The full-screen phone menu stays black, so its paper-coloured links still show. */
+.c-header__nav--full-screen [aria-expanded="true"] + .c-header__links {
+  background: var(--bc-color-text);
+}
+/* Focus rings in the paper colour on the black bands (the link red would be too dark). */
+.c-header :focus-visible,
+.c-footer :focus-visible {
+  outline-color: currentColor;
+}
 .c-header__link {
   font-family: var(--bc-font-heading);
   font-size: 1.125rem;
@@ -452,6 +461,7 @@ const TOUR_POSTER: BaseTemplate = {
   font-size: clamp(3.5rem, 15vw, 11rem);
   line-height: 0.9;
   letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
 }
 .c-artist-hero__bio {
   max-width: 40rem;
@@ -480,8 +490,9 @@ ${ONE_COLUMN_CSS}
   line-height: 1.15;
   text-transform: uppercase;
 }
+/* The link red, which stays readable on the surface colour too. */
 .c-gig-upcoming__date {
-  color: var(--bc-color-primary);
+  color: var(--bc-color-link);
 }
 .c-gig-next {
   background: var(--bc-color-primary);
@@ -570,8 +581,8 @@ const BOLD_BRAND: BaseTemplate = {
   padding-block: var(--bc-space-3);
 }
 .c-header__logo {
-  max-height: none;
-  height: clamp(3.5rem, 9vw, 6rem);
+  max-height: clamp(3.5rem, 9vw, 6rem);
+  height: auto;
 }
 .c-header__name {
   font-size: clamp(1.75rem, 5vw, 3rem);
@@ -610,6 +621,7 @@ h2 {
   font-size: clamp(3rem, 11vw, 8rem);
   letter-spacing: -0.05em;
   line-height: 0.9;
+  overflow-wrap: anywhere;
 }
 .c-artist-hero__bio {
   max-width: 40rem;
@@ -640,6 +652,11 @@ ${ONE_COLUMN_CSS}
 }
 .c-section--primary .c-release-latest__button {
   color: var(--bc-color-primary);
+}
+/* Focus rings in white on the blue blocks and black footer (the link blue would vanish). */
+.c-section--primary :focus-visible,
+.c-footer :focus-visible {
+  outline-color: currentColor;
 }
 .c-release-latest__artwork {
   border-radius: var(--bc-radius);
@@ -744,12 +761,43 @@ h1, h2 {
 h2 {
   font-size: clamp(1.75rem, 4vw, 2.5rem);
 }
+/* The home Page opens with the photo and short bio, set in the column like a magazine's lead picture.
+   The masthead already shows the name, so the Page's main heading is there for screen readers only. */
+.c-artist-hero {
+  width: calc(100% - 2 * var(--bc-space-3));
+  max-width: calc(var(--bc-content-width) - 2 * var(--bc-space-3));
+  margin: var(--bc-space-5) auto 0;
+}
+.c-artist-hero__image {
+  aspect-ratio: 16 / 9;
+  height: auto;
+  max-height: none;
+  object-fit: cover;
+}
+.c-artist-hero__text {
+  max-width: 40rem;
+  margin: var(--bc-space-3) auto 0;
+  padding: 0;
+  text-align: center;
+}
+.c-artist-hero h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.c-artist-hero__bio {
+  font-size: 1.25rem;
+  font-style: italic;
+}
 ${ONE_COLUMN_CSS}
 .c-hero-banner__heading {
   font-size: clamp(2.5rem, 6vw, 3.75rem);
 }
 /* Each part of the home Page set apart by white space and a hairline rule. */
-.c-news-list,
+.c-news-latest,
 .c-gig-upcoming,
 .c-release-latest,
 .c-mailing-list {
@@ -766,6 +814,7 @@ ${ONE_COLUMN_CSS}
   border-block-start: 1px solid var(--bc-color-text);
   padding-block-start: var(--bc-space-4);
 }
+.c-news-latest__heading,
 .c-gig-upcoming__heading,
 .c-mailing-list__heading,
 .c-release-latest__heading {
@@ -774,10 +823,16 @@ ${ONE_COLUMN_CSS}
   text-transform: uppercase;
   letter-spacing: 0.14em;
 }
-.c-news-list__title {
+/* Posts sit on the white page, not in boxes. */
+.c-news-latest__item {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.c-news-latest__title {
+  font-size: 1.5rem;
   line-height: 1.2;
 }
-.c-news-list__date,
 .c-news-latest__date {
   font-size: 0.875rem;
   text-transform: uppercase;
@@ -801,7 +856,8 @@ ${ONE_COLUMN_CSS}
       path: "/",
       title: "Home",
       components: [
-        { type: "news-list", props: { heading: "", layout: "rows", pageSize: 6, showAuthor: true, showSummary: true } },
+        { type: "artist-hero", props: { showName: true, showShortBio: true } },
+        { type: "news-latest", props: { heading: "News", count: 4, layout: "boxes", moreLink: "/news", showAuthor: true } },
         { type: "gig-upcoming", props: { heading: "Live", limit: 5, layout: "line", moreLink: "/gigs", moreLabel: "All gigs" } },
         { type: "release-latest", props: { heading: "Latest release", includeUpcoming: true } },
         { type: "mailing-list", props: { heading: "The newsletter", intro: "Occasional letters with news, music and dates." } },

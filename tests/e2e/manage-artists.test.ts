@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { get, platformDomain, send } from "./http";
 import { adminHost, signInAs } from "./outbox";
 import { readZip } from "../zip";
+import { BASE_TEMPLATES } from "@/templates/base-templates";
 
 /** A Workspace owner manages Artists and Sites against the real app on the seeded database. */
 const ownerEmail = "owner@midnightmango.test";
@@ -49,7 +50,7 @@ describe("Workspace owner adds Artists and Sites", () => {
     const created = await post("/midnight-mango/artists", { name: `E2E Template ${run}` });
     const artistPath = created.headers.location as string;
     const screen = (await send(adminHost, artistPath, { cookie })).body;
-    for (const [template, name] of [["photo-hero", "Photo hero"], ["release-spotlight", "Release spotlight"], ["dark-stage", "Dark stage"]]) {
+    for (const { id: template, name } of BASE_TEMPLATES) {
       expect(screen).toContain(name);
       const subdomain = `e2e-${run}-${template}`;
       expect((await post(`${artistPath}/sites`, { name, subdomain, template })).headers.location).toBe(artistPath);
