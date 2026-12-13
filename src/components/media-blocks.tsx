@@ -324,7 +324,8 @@ p.c-hero-banner__heading {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: linear-gradient(to top, var(--bc-color-background) 0%, color-mix(in srgb, var(--bc-color-background) 40%, transparent) 30%, transparent 60%);
+  /* Fades into the Page content below it. */
+  background: linear-gradient(to top, var(--bc-color-content-background) 0%, color-mix(in srgb, var(--bc-color-content-background) 40%, transparent) 30%, transparent 60%);
   pointer-events: none;
 }
 .c-hero-banner__featured-row {

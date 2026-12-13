@@ -9,6 +9,8 @@ import type { ContentType } from "../db/schema";
 
 export const UNDERTONES_TOKENS: ThemeTokens = {
   background: "#0b0b0c",
+  // The old site's main was pure black; header and footer just off it.
+  contentBackground: "#000000",
   surface: "#16161a",
   text: "#d4d4d0",
   headingText: "#f5f5f4",
@@ -55,6 +57,8 @@ export const UNDERTONES_FRAME: ComponentSpec[] = [
       shopNewTab: true,
       searchLink: "/search",
       phoneMenu: "full-screen",
+      // As the old site: logo at the far left, menu at the far right.
+      width: "full",
       showLogo: true,
       showName: false,
     },

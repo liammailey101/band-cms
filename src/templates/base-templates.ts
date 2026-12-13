@@ -135,6 +135,7 @@ const PHOTO_HERO: BaseTemplate = {
     tokens: {
       ...DEFAULT_TOKENS,
       background: "#ffffff",
+      contentBackground: "#ffffff",
       surface: "#f4f4f5",
       text: "#18181b",
       headingText: "#18181b",
@@ -223,6 +224,7 @@ const RELEASE_SPOTLIGHT: BaseTemplate = {
     tokens: {
       ...DEFAULT_TOKENS,
       background: "#fbf8f3",
+      contentBackground: "#fbf8f3",
       surface: "#f1ebe1",
       text: "#1f1b16",
       headingText: "#1f1b16",
@@ -304,6 +306,7 @@ const DARK_STAGE: BaseTemplate = {
     tokens: {
       ...DEFAULT_TOKENS,
       background: "#0b0b0d",
+      contentBackground: "#0b0b0d",
       surface: "#18181c",
       text: "#f5f5f4",
       headingText: "#f5f5f4",

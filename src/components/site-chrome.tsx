@@ -137,12 +137,13 @@ const headerSchema = z.object({
   shopNewTab: z.boolean().default(false),
   searchLink: optionalLink.default(""),
   phoneMenu: z.enum(["list", "full-screen"]).default("list"),
+  width: z.enum(["content", "full"]).default("content"),
 });
 type HeaderProps = z.infer<typeof headerSchema>;
 type HeaderData = { name: string; logo: ResolvedMedia | null; basePath: string };
 
 /** The Site header: the Artist's logo or name linking home, and the main navigation, with a shop link-out if set. */
-export function Header({ navigation, shopLabel, shopLink, shopNewTab, searchLink, phoneMenu, showLogo, showName, data }: HeaderProps & { data: HeaderData }) {
+export function Header({ navigation, shopLabel, shopLink, shopNewTab, searchLink, phoneMenu, width, showLogo, showName, data }: HeaderProps & { data: HeaderData }) {
   const logo = showLogo ? data.logo : null;
   const links: MenuLink[] = (parseLinkLines(navigation) ?? []).map((link) => ({
     label: link.label,
@@ -155,7 +156,7 @@ export function Header({ navigation, shopLabel, shopLink, shopNewTab, searchLink
   const search = searchLink ? linkTarget(searchLink) : null;
   if (search) links.push({ label: "Search", href: search.href, current: isCurrent({ label: "Search", ...search }, data.basePath), shop: false, search: true });
   return (
-    <header className="c-header">
+    <header className={width === "full" ? "c-header c-header--full" : "c-header"}>
       <div className="c-header__inner">
         <a href="/" className="c-header__brand">
           {logo ? (
@@ -183,7 +184,7 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
   name: "Header",
   description: "The Artist's logo or name and the main navigation, folding into a menu button on phones. Site frame only.",
   schema: headerSchema,
-  defaults: { navigation: "Home | /", shopLabel: "", shopLink: "", shopNewTab: false, searchLink: "", phoneMenu: "list", showLogo: true, showName: true },
+  defaults: { navigation: "Home | /", shopLabel: "", shopLink: "", shopNewTab: false, searchLink: "", phoneMenu: "list", width: "content", showLogo: true, showName: true },
   fields: [
     { name: "navigation", label: "Navigation", kind: "textarea", hint: LINK_LINES_HINT },
     { name: "shopLabel", label: "Shop link label", kind: "text", hint: "Optional, such as Shop. Shown last, picked out from the other links." },
@@ -199,6 +200,15 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
         { value: "full-screen", label: "A full-screen menu" },
       ],
     },
+    {
+      name: "width",
+      label: "Width",
+      kind: "select",
+      options: [
+        { value: "content", label: "In line with the content" },
+        { value: "full", label: "Across the whole screen: logo at the far left, menu at the far right" },
+      ],
+    },
     { name: "showLogo", label: "Show the logo from the Artist profile", kind: "checkbox" },
     { name: "showName", label: "Show the Artist's name", kind: "checkbox", hint: "Shown anyway when there is no logo." },
   ],
@@ -210,6 +220,7 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
   },
   classNames: [
     { selector: ".c-header", description: "Header: the whole header" },
+    { selector: ".c-header--full", description: "Header: when it is set to go across the whole screen" },
     { selector: ".c-header__inner", description: "Header: its contents, side by side on wide screens" },
     { selector: ".c-header__brand", description: "Header: the logo and name, linking home" },
     { selector: ".c-header__logo", description: "Header: the logo" },
@@ -238,6 +249,18 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
   max-width: var(--bc-content-width);
   margin-inline: auto;
   padding: var(--bc-space-2) var(--bc-space-3);
+}
+.c-header--full .c-header__inner {
+  max-width: none;
+}
+/* When the links don't fit beside the logo, they wrap under it but stay at the right. */
+.c-header__nav {
+  margin-inline-start: auto;
+}
+@media (min-width: 48em) {
+  .c-header__links {
+    justify-content: flex-end;
+  }
 }
 .c-header__brand {
   display: inline-flex;

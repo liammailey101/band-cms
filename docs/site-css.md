@@ -26,6 +26,7 @@ Component CSS and custom CSS read the Theme only through these custom properties
 | Property | Token |
 |---|---|
 | `--bc-color-background`, `--bc-color-surface` | Page and panel backgrounds |
+| `--bc-color-content-background` | Behind each Page's own content (the Page content Component, between header and footer); the page background in Themes saved before it existed |
 | `--bc-color-text`, `--bc-color-muted-text` | Text and quiet text |
 | `--bc-color-heading` | The heading colour (the text colour in Themes saved before it existed) |
 | `--bc-heading-ink` | What headings are coloured with: set only when the heading colour differs from the text. A box in another colour sets it to `currentColor` so its headings match its text |
@@ -38,7 +39,7 @@ Component CSS and custom CSS read the Theme only through these custom properties
 | `--bc-content-width` | The widest the content column grows (1200px unless the Theme says otherwise) |
 | `--bc-button-background`, `--bc-button-text`, `--bc-button-border` | Set by the button style (solid or outline) |
 
-Saving a Theme is refused when a text colour falls below WCAG AA contrast (4.5:1) against its background (ADR 0006): text on both backgrounds, quiet text, links, text on the main colour, and the main colour itself for outline buttons.
+Saving a Theme is refused when a text colour falls below WCAG AA contrast (4.5:1) against its background (ADR 0006): text on the page, content and panel backgrounds, quiet text, links, text on the main colour, and the main colour itself for outline buttons.
 
 ## Class names (public contract)
 
@@ -70,6 +71,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-divider` | Divider: the line |
 | `.c-divider--content, .c-divider--wide, .c-divider--full` | Divider: its width |
 | `.c-header` | Header: the whole header |
+| `.c-header--full` | Header: when it is set to go across the whole screen |
 | `.c-header__inner` | Header: its contents, side by side on wide screens |
 | `.c-header__brand` | Header: the logo and name, linking home |
 | `.c-header__logo` | Header: the logo |
