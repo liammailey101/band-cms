@@ -13,7 +13,7 @@ import { Label } from "@/admin/ui/label";
 import { Textarea } from "@/admin/ui/textarea";
 import { PLAN_NAMES, isPlan } from "@/billing/pricing";
 import { getDb } from "@/db/client";
-import { HELP_MESSAGE_MAX, hasPrioritySupport, replyPromise, sitesForHelp } from "@/support/help";
+import { HELP_MESSAGE_MAX, hasPrioritySupport, ownAdminPath, replyPromise, sitesForHelp } from "@/support/help";
 
 type Props = {
   params: Promise<{ workspace: string }>;
@@ -34,7 +34,7 @@ export default async function HelpPage({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const db = getDb();
   // The screen asked from: only an admin path in this Workspace.
-  const from = query.from?.startsWith(`/${slug}`) && !query.from.startsWith("//") ? query.from.slice(0, 500) : adminPath(slug);
+  const from = ownAdminPath(slug, query.from ?? "") || adminPath(slug);
   const [sites, context] = await Promise.all([sitesForHelp(db, staff), shellContext(db, staff, slug, from)]);
   const chosen = query.site ?? context.artist?.siteId ?? (sites.length === 1 ? sites[0].id : "");
   const messageError = problems.find((p) => p.field === "message")?.message;

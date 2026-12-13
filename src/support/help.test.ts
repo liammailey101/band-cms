@@ -5,7 +5,7 @@ import { givenSite, givenStaff } from "../../tests/fixtures";
 import { artists, helpRequests, workspaces } from "../db/schema";
 import type { Email, HelpRequestEmail, Mailer } from "../email/mailer";
 import { WorkspaceError } from "../admin/workspace-error";
-import { HELP_REQUESTS_PER_HOUR, hasPrioritySupport, replyPromise, sendHelpRequest, supportAddress } from "./help";
+import { HELP_REQUESTS_PER_HOUR, hasPrioritySupport, ownAdminPath, replyPromise, sendHelpRequest, supportAddress } from "./help";
 
 const db = useTestDb({ beforeEach, afterAll });
 
@@ -66,6 +66,13 @@ describe("Get help", () => {
     const { mailer, sent } = recordingMailer();
     await sendHelpRequest(db, mailer, base(g, { siteId: "", page: "https://evil.test/x" }));
     expect(sent[0]).toMatchObject({ siteName: "No one Site", plan: "None", link: `https://admin.bandcms.test/${g.workspace.slug}` });
+  });
+
+  it("links only to this Workspace's own admin paths", () => {
+    expect(ownAdminPath("mm", "/mm")).toBe("/mm");
+    expect(ownAdminPath("mm", "/mm/staff?x=1")).toBe("/mm/staff?x=1");
+    expect(ownAdminPath("mm", "/mm-other/staff")).toBe("");
+    expect(ownAdminPath("mm", "//evil.test/mm")).toBe("");
   });
 
   it("refuses an empty or overlong message and a Site the Staff member can't see", async () => {

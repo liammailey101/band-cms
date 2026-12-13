@@ -36,6 +36,12 @@ export function supportAddress(env: Record<string, string | undefined> = process
   return "support@bandcms.localhost";
 }
 
+/** `path` if it is an admin path in this Workspace (cut to 500 characters), else "": the only screens a request may link to. */
+export function ownAdminPath(slug: string, path: string) {
+  const own = path === `/${slug}` || path.startsWith(`/${slug}/`) || path.startsWith(`/${slug}?`);
+  return own ? path.slice(0, 500) : "";
+}
+
 /** The Sites a Staff member may ask about: those of the Artists they work on, with each one's Plan. */
 export async function sitesForHelp(db: Db, actor: Actor) {
   const visible = await listVisibleArtists(db, actor);
@@ -88,7 +94,7 @@ export async function sendHelpRequest(db: Db, mailer: Mailer, input: HelpInput):
   }
 
   // Only admin paths in this Workspace: anything else is left out rather than linked.
-  const page = input.page.startsWith(`/${input.workspace.slug}`) && !input.page.startsWith("//") ? input.page.slice(0, 500) : "";
+  const page = ownAdminPath(input.workspace.slug, input.page);
   const priority = hasPrioritySupport(site?.plan ?? null);
   const [row] = await db
     .insert(helpRequests)
