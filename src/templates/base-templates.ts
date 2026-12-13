@@ -79,6 +79,20 @@ const ONE_COLUMN_CSS = `/* Everything lines up in one content-width column (a Th
   padding-inline: max(var(--bc-space-3), calc((100% - var(--bc-content-width)) / 2 + var(--bc-space-3)));
 }`;
 
+/** The Artist hero's name, bio and button laid over the foot of its picture, on a fade dark enough to read over any photo. */
+const NAME_OVER_PHOTO_CSS = `.c-artist-hero__text {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  max-width: none;
+  margin: 0;
+  padding: var(--bc-space-6) max(var(--bc-space-3), calc((100% - var(--bc-content-width)) / 2 + var(--bc-space-3))) var(--bc-space-4);
+  /* At least 75% black behind every line of text (WCAG 1.4.3 over any photo), fading out only above it. */
+  background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.75) calc(100% - var(--bc-space-6)), rgb(0 0 0 / 0));
+  color: #ffffff;
+  --bc-heading-ink: currentColor;
+}`;
+
 /** The frame every R1 template starts with: header with the main navigation, the Page content, footer with the legal pages. */
 const FRAME: ComponentSpec[] = [
   { type: "header", props: { navigation: NAVIGATION } },
@@ -159,18 +173,7 @@ const PHOTO_HERO: BaseTemplate = {
   height: min(80vh, 52rem);
   max-height: none;
 }
-.c-artist-hero__text {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0;
-  max-width: none;
-  margin: 0;
-  padding: var(--bc-space-6) max(var(--bc-space-3), calc((100% - var(--bc-content-width)) / 2 + var(--bc-space-3))) var(--bc-space-4);
-  /* At least 75% black behind every line of text (WCAG 1.4.3 over any photo), fading out only above it. */
-  background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.75) calc(100% - var(--bc-space-6)), rgb(0 0 0 / 0));
-  color: #ffffff;
-  --bc-heading-ink: currentColor;
-}
+${NAME_OVER_PHOTO_CSS}
 .c-artist-hero:not(:has(.c-artist-hero__image)) .c-artist-hero__text {
   position: static;
   background: #18181b;
@@ -398,7 +401,7 @@ const LIVE_FILM: BaseTemplate = {
   id: "live-film",
   name: "Live film",
   description:
-    "A short, muted video loops across the whole first screen with the Artist's name and a Tour dates button over it (with a Pause button, and the hero photo for visitors who ask for less motion). Then the next show, latest release and news. Near-black with an amber accent.",
+    "The whole first screen is the Artist's hero photo, or a short muted video looping over it once you pick one on the Artist hero (with a Pause button; the photo stays for visitors who ask for less motion), with the name and a Tour dates button over it. Then the next show, latest release and news. Near-black with an amber accent.",
   theme: {
     tokens: {
       ...DEFAULT_TOKENS,
@@ -431,23 +434,8 @@ const LIVE_FILM: BaseTemplate = {
 .c-artist-hero__media .c-artist-hero__image {
   height: 100%;
 }
-.c-artist-hero__media:not(:has(.c-artist-hero__image)) .c-artist-hero__video {
-  height: 100%;
-  max-height: none;
-}
-.c-artist-hero__text {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0;
-  max-width: none;
-  margin: 0;
-  padding: var(--bc-space-6) max(var(--bc-space-3), calc((100% - var(--bc-content-width)) / 2 + var(--bc-space-3))) var(--bc-space-5);
-  /* At least 75% black behind every line of text (WCAG 1.4.3 over any frame), fading out only above it. */
-  background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.75) calc(100% - var(--bc-space-6)), rgb(0 0 0 / 0));
-  color: #ffffff;
-  --bc-heading-ink: currentColor;
-}
-.c-artist-hero:not(:has(.c-artist-hero__image, .c-artist-hero__media)) .c-artist-hero__text {
+${NAME_OVER_PHOTO_CSS}
+.c-artist-hero:not(:has(.c-artist-hero__image)) .c-artist-hero__text {
   position: static;
 }
 .c-artist-hero h1 {

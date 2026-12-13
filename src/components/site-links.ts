@@ -67,4 +67,5 @@ export const optionalLinkSchema = z
   .trim()
   .refine((text) => text === "" || linkTarget(text) !== null, "Use an address on this Site or a full https:// address.");
 
+/** The hint under such a setting. */
 export const LINK_HINT = "An address on this Site such as /tour, or a full https:// address such as your existing online shop.";

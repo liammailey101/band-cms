@@ -20,7 +20,6 @@ const linkLines = z
   .string()
   .max(4000)
   .refine((text) => parseLinkLines(text) !== null, "Each line needs a label, a | and an address.");
-const optionalLink = optionalLinkSchema;
 
 /* ---------- Social icons ---------- */
 
@@ -127,12 +126,12 @@ export const socialIconsComponent = defineComponent<SocialProps, SocialData>({
 const headerSchema = z.object({
   navigation: linkLines,
   shopLabel: z.string().trim().max(60),
-  shopLink: optionalLink,
+  shopLink: optionalLinkSchema,
   showLogo: z.boolean(),
   showName: z.boolean(),
   // Added later: settings saved before them take these defaults.
   shopNewTab: z.boolean().default(false),
-  searchLink: optionalLink.default(""),
+  searchLink: optionalLinkSchema.default(""),
   phoneMenu: z.enum(["list", "full-screen"]).default("list"),
   width: z.enum(["content", "full"]).default("content"),
 });
@@ -469,7 +468,7 @@ export const footerComponent = defineComponent<FooterProps, FooterData>({
 const announcementSchema = z.object({
   message: z.string().trim().max(200),
   linkLabel: z.string().trim().max(60),
-  link: optionalLink,
+  link: optionalLinkSchema,
   // Added later: settings saved before it take this default.
   dismissable: z.boolean().default(false),
 });

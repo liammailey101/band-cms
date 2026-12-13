@@ -153,17 +153,18 @@ type HeroData = { name: string; shortBio: string; image: ResolvedMedia | null } 
 /**
  * A banner of the Artist's first hero image, with its name as the Page's main
  * heading, the short bio and a button. With a video chosen, the video loops
- * over the image, muted, once the browser's script runs (src/components/hero-video.tsx).
+ * over the image, muted, once the browser's script runs (src/components/hero-video.tsx);
+ * the image is its still, so without one the video isn't shown.
  */
 export function ArtistHero({ showName, showShortBio, video, buttonLabel, buttonLink, media, data }: HeroProps & { media: MediaLookup; data: HeroData }) {
   const found = media(video);
   const clip = found?.kind === "video" ? found : null;
-  if (!data || (!data.image && !clip && !showName)) return null;
+  if (!data || (!data.image && !showName)) return null;
   const target = buttonLabel && buttonLink ? linkTarget(buttonLink) : null;
   const image = data.image ? <Img image={data.image} sizes="100vw" className="c-artist-hero__image" eager /> : null;
   return (
     <section className="c-artist-hero" aria-label={showName ? undefined : data.name}>
-      {clip ? (
+      {clip && image ? (
         <div className="c-artist-hero__media">
           {image}
           <HeroVideo src={clip.src} block="c-artist-hero" />
@@ -202,7 +203,7 @@ export const artistHeroComponent = defineComponent<HeroProps, HeroData>({
       label: "Background video",
       kind: "media",
       accept: "video",
-      hint: "Optional: a short clip from the media library, played on a loop with no sound and a Pause button. Visitors who ask their device for less motion or to save data, or whose browser runs no scripts, see the hero image from the Artist profile instead, so set one. Keep it small: a few seconds, under 10 MB.",
+      hint: "Optional: a short clip from the media library, played on a loop with no sound and a Pause button. Visitors who ask their device for less motion or to save data, or whose browser runs no scripts, see the hero image from the Artist profile instead; without one the video isn't shown. Keep it small: a few seconds, under 10 MB.",
     },
   ],
   async load(_, context) {
@@ -219,8 +220,8 @@ export const artistHeroComponent = defineComponent<HeroProps, HeroData>({
     { selector: ".c-artist-hero__bio", description: "Artist hero: the short bio" },
     { selector: ".c-artist-hero__button", description: "Artist hero: its button" },
     { selector: ".c-artist-hero__media", description: "Artist hero: with a background video, the box holding the image and the video over it" },
-    { selector: ".c-artist-hero__video", description: "Artist hero: the background video ([data-playing] once its first frame shows)" },
-    { selector: ".c-artist-hero__pause", description: "Artist hero: the Pause video button over the top corner of the video ([aria-pressed=true] while paused)" },
+    { selector: ".c-artist-hero__video", description: "Artist hero: the background video ([data-playing] once its first frame shows; until then it is see-through)" },
+    { selector: ".c-artist-hero__pause", description: "Artist hero: the button over the top corner of the video, Pause video or (while paused) Play video" },
   ],
   css: `.c-artist-hero {
   margin-block-end: var(--bc-space-4);
@@ -258,12 +259,6 @@ export const artistHeroComponent = defineComponent<HeroProps, HeroData>({
 .c-artist-hero__video[data-playing] {
   opacity: 1;
 }
-/* With no hero image, the video sets the size. */
-.c-artist-hero__media:not(:has(.c-artist-hero__image)) .c-artist-hero__video {
-  position: static;
-  display: block;
-  max-height: 80vh;
-}
 .c-artist-hero__pause {
   position: absolute;
   inset-block-start: var(--bc-space-2);
@@ -280,9 +275,11 @@ export const artistHeroComponent = defineComponent<HeroProps, HeroData>({
   font-weight: 700;
   cursor: pointer;
 }
-.c-artist-hero__pause[aria-pressed="true"] {
-  background: var(--bc-color-text);
-  color: var(--bc-color-background);
+/* Two rings, so focus shows over any frame of the video. */
+.c-artist-hero__pause:focus-visible {
+  outline: 3px solid var(--bc-color-text);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--bc-color-background);
 }
 @media (prefers-reduced-motion: reduce) {
   .c-artist-hero__video,

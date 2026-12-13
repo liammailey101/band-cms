@@ -48,9 +48,9 @@ describe("the Artist hero", () => {
     expect(render({})).not.toContain("c-artist-hero__media");
   });
 
-  it("still shows with a video but no hero photo", () => {
-    expect(render({ video: clip.id, showName: false, data: { ...data, image: null } })).toContain('<section class="c-artist-hero" aria-label="The Undertones"><div class="c-artist-hero__media">');
-    expect(render({ showName: false, data: { ...data, image: null } })).toBe("");
+  it("shows no video without a hero photo to be its still", () => {
+    expect(render({ video: clip.id, data: { ...data, image: null } })).not.toContain("c-artist-hero__media");
+    expect(render({ video: clip.id, showName: false, data: { ...data, image: null } })).toBe("");
   });
 
   it("hides the video for visitors who ask for less motion, even once it has started", () => {
