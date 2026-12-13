@@ -142,7 +142,7 @@ A Site the Workspace pays for this month: every Site, unless we have marked it f
 _Avoid_: Seat, licence
 
 **Plan**:
-What one Site is billed at: Standard, or Plus, which adds the shop, social posting, the audio player, analytics and the other Plus features to that Site only. Chosen per Site, so one Workspace can pay for a mix; volume discounts count every billed Site whatever its Plan.
+What one Site is billed at: Standard, or Plus, which adds social posting, the audio player, analytics and the other Plus features to that Site only. Chosen per Site, so one Workspace can pay for a mix; volume discounts count every billed Site whatever its Plan.
 _Avoid_: Tier, subscription, package
 
 **Saved theme**:
@@ -220,18 +220,6 @@ _Avoid_: Moderation, review
 
 ### Shop
 
-**Product**:
-Something an Artist sells in its shop, such as a T-shirt, a vinyl LP or a poster, with its variants and one stock count per variant. Like Content it belongs to the Artist, but only that Artist's Sites on the Plus Plan show and sell it.
-_Avoid_: Merch item, item, listing
-
-**Order**:
-One buyer's purchase of Products from one Site of an Artist. It records the Site it came from, and stock is taken from the Artist's single count, so two Sites never sell the same last one. Anyone can buy without being a Fan; a signed-in Fan's Orders also show on their account.
-_Avoid_: Sale, purchase, transaction
-
-**Connected store**:
-An Artist's existing Shopify store, linked so its Plus Sites show that store's products with the shop Components and send buyers to Shopify's own checkout. An Artist sells through the built-in shop or a Connected store. Any other store (such as tmstor.es) can only be linked to.
-_Avoid_: External shop, integration
-
 **Payout account**:
-The Stripe account that receives an Artist's shop money: the Workspace's own, by default, or the Artist's. Its holder is the seller of every Order: they refund, absorb chargebacks and handle VAT; Band CMS never holds the money.
+The Stripe account that receives an Artist's shop money: the Workspace's own, by default, or the Artist's.
 _Avoid_: Merchant account, bank account
