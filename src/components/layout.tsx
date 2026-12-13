@@ -289,6 +289,7 @@ export const pageContentComponent = defineComponent<PageContentProps>({
   classNames: [{ selector: ".c-page-content", description: "Page content: each Page's own Components (the main landmark)" }],
   css: `.c-page-content {
   display: block;
+  background: var(--bc-color-content-background);
   min-height: 50vh;
 }
 .c-page-content:focus {

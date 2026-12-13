@@ -17,6 +17,8 @@ const font = z.string().refine((id) => findFont(id) !== null);
 const tokensSchema = z
   .object({
     background: hex,
+    /** Behind each Page's own content, between header and footer; Themes saved before it existed use the page background. */
+    contentBackground: hex.optional(),
     surface: hex,
     text: hex,
     /** Heading colour; Themes saved before it existed use the text colour. */
@@ -37,13 +39,14 @@ const tokensSchema = z
     /** The widest the Site's content column grows, in px. */
     contentWidth: z.coerce.number().int().min(640).max(1600).default(1200),
   })
-  .transform((t) => ({ ...t, headingText: t.headingText ?? t.text }));
+  .transform((t) => ({ ...t, contentBackground: t.contentBackground ?? t.background, headingText: t.headingText ?? t.text }));
 
 export type ThemeTokens = z.output<typeof tokensSchema>;
 export type TokenName = keyof ThemeTokens;
 
 export const DEFAULT_TOKENS: ThemeTokens = {
   background: "#ffffff",
+  contentBackground: "#ffffff",
   surface: "#f5f5f4",
   text: "#1c1917",
   headingText: "#1c1917",
@@ -73,14 +76,12 @@ export type TokenProblem = { field?: TokenName; code: "theme-invalid" | "theme-c
 const AA_TEXT = 4.5;
 function contrastChecks(t: ThemeTokens): [TokenName, string, string][] {
   // Text, quiet text, links (and focus outlines, which use the link colour)
-  // may sit on the page or on a panel; outlined buttons show the main colour
-  // as text there too.
-  const onBothBackgrounds: TokenName[] = ["text", "headingText", "mutedText", "link", ...(isOutline(t) ? ["primary" as const] : [])];
+  // may sit on the page, on the content background or on a panel; outlined
+  // buttons show the main colour as text there too.
+  const onBackgrounds: TokenName[] = ["text", "headingText", "mutedText", "link", ...(isOutline(t) ? ["primary" as const] : [])];
+  const backgrounds = [...new Set([t.background, t.contentBackground, t.surface])];
   return [
-    ...onBothBackgrounds.flatMap((name): [TokenName, string, string][] => [
-      [name, t[name] as string, t.background],
-      [name, t[name] as string, t.surface],
-    ]),
+    ...onBackgrounds.flatMap((name) => backgrounds.map((background): [TokenName, string, string] => [name, t[name] as string, background])),
     ["onPrimary", t.onPrimary, t.primary],
   ];
 }
@@ -153,6 +154,7 @@ export function themeCss(t: ThemeTokens) {
   const outline = isOutline(t);
   const properties: [string, string][] = [
     ["--bc-color-background", t.background],
+    ["--bc-color-content-background", t.contentBackground],
     ["--bc-color-surface", t.surface],
     ["--bc-color-text", t.text],
     ["--bc-color-heading", t.headingText],

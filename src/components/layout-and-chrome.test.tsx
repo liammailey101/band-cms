@@ -112,7 +112,7 @@ describe("links Designers type", () => {
 
 describe("Site chrome", () => {
   const data = { name: "The Undertones", logo: null, basePath: "/tour" };
-  const later = { shopNewTab: false, searchLink: "", phoneMenu: "list" } as const;
+  const later = { shopNewTab: false, searchLink: "", phoneMenu: "list", width: "content" } as const;
 
   it("shows the header's navigation with the current Page marked and the shop link-out last", () => {
     const html = renderToStaticMarkup(
@@ -127,6 +127,13 @@ describe("Site chrome", () => {
     expect(html).not.toContain("c-header__toggle");
   });
 
+  it("can go across the whole screen, logo at the far left and menu at the far right", () => {
+    const html = (width: "content" | "full") => renderToStaticMarkup(<Header navigation="Tour | /tour" shopLabel="" shopLink="" showLogo showName {...later} width={width} data={data} />);
+    expect(html("full")).toContain('<header class="c-header c-header--full">');
+    expect(html("content")).toContain('<header class="c-header">');
+    expect(headerComponent.css).toMatch(/\.c-header--full \.c-header__inner \{\s*max-width: none;/);
+  });
+
   it("can open the shop in a new tab (saying so), end with a search link, and cover phones with a full-screen menu", () => {
     const html = renderToStaticMarkup(
       <Header
@@ -136,6 +143,7 @@ describe("Site chrome", () => {
         shopNewTab
         searchLink="/search"
         phoneMenu="full-screen"
+        width="content"
         showLogo
         showName
         data={{ ...data, basePath: "/search" }}

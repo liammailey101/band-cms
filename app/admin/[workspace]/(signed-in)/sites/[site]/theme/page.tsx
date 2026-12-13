@@ -56,13 +56,14 @@ const HEADING_CASES = [
 
 const COLOURS: { name: TokenName; label: string; hint: string }[] = [
   { name: "background", label: "Page background", hint: "Behind everything." },
+  { name: "contentBackground", label: "Content background", hint: "Behind each Page's own content, between the header and footer. Often the same as the page background." },
   { name: "surface", label: "Panel background", hint: "Cards and boxed areas." },
-  { name: "text", label: "Text", hint: "Must be readable on both backgrounds." },
-  { name: "headingText", label: "Headings", hint: "Often the same as Text, or a little brighter. Must be readable on both backgrounds." },
-  { name: "mutedText", label: "Quiet text", hint: "Dates and captions. Must be readable on both backgrounds." },
+  { name: "text", label: "Text", hint: "Must be readable on every background." },
+  { name: "headingText", label: "Headings", hint: "Often the same as Text, or a little brighter. Must be readable on every background." },
+  { name: "mutedText", label: "Quiet text", hint: "Dates and captions. Must be readable on every background." },
   { name: "primary", label: "Main colour", hint: "Buttons and highlights." },
   { name: "onPrimary", label: "Text on main colour", hint: "Button labels." },
-  { name: "link", label: "Links", hint: "Also used for focus outlines. Must be readable on both backgrounds." },
+  { name: "link", label: "Links", hint: "Also used for focus outlines. Must be readable on every background." },
 ];
 
 /**

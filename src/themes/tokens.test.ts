@@ -58,9 +58,23 @@ describe("design tokens", () => {
     });
   });
 
-  it("reads Themes saved before heading colour, heading letters and content width existed", () => {
-    const { headingText: _h, headingCase: _c, contentWidth: _w, ...older } = { ...DEFAULT_TOKENS, text: "#222222" };
-    expect(parseTokens(older)).toEqual({ ok: true, tokens: { ...DEFAULT_TOKENS, text: "#222222", headingText: "#222222", headingCase: "as-typed", contentWidth: 1200 } });
+  it("reads Themes saved before heading colour, heading letters, content width and content background existed", () => {
+    const { headingText: _h, headingCase: _c, contentWidth: _w, contentBackground: _b, ...older } = { ...DEFAULT_TOKENS, text: "#222222", background: "#fafafa" };
+    expect(parseTokens(older)).toEqual({
+      ok: true,
+      tokens: { ...DEFAULT_TOKENS, text: "#222222", background: "#fafafa", contentBackground: "#fafafa", headingText: "#222222", headingCase: "as-typed", contentWidth: 1200 },
+    });
+  });
+
+  it("checks text against the content background too", () => {
+    const base = tokensToForm(DEFAULT_TOKENS);
+    expect(tokensFromForm(form({ ...base, contentBackground: "#333333" }))).toEqual({
+      ok: false,
+      problems: ["text", "headingText", "mutedText", "link"].map((field) => ({ field, code: "theme-contrast" })),
+    });
+    const dark = { ...DEFAULT_TOKENS, background: "#0b0b0c", contentBackground: "#000000", surface: "#16161a", text: "#d4d4d0", headingText: "#f5f5f4", mutedText: "#a3a3a0", link: "#f2b705" };
+    expect(parseTokens(dark)).toEqual({ ok: true, tokens: dark });
+    expect(themeCss(dark)).toContain("--bc-color-content-background: #000000;");
   });
 
   it("checks the heading colour for contrast and the content width for range", () => {
