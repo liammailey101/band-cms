@@ -6,6 +6,7 @@ import { FormProblems, type FormProblem } from "../admin/forms/problems";
 import { isUuid } from "../admin/uuid";
 import { CHECKS, type CheckResult } from "../admin/forms/rules";
 import { imageIdsIn } from "../components/rich-text";
+import { isoSiteDate } from "./dates";
 import { refreshAttention, type AttentionKind, type PublishedProblems } from "./attention-flags";
 
 /**
@@ -44,7 +45,9 @@ export const GIG_RULES: PublishRules<GigDraft> = {
     ...(!d.venue.trim() ? [missing("venue", "gig-venue-missing")] : []),
     ...(!d.city.trim() ? [missing("city", "gig-city-missing")] : []),
     ...(!d.country.trim() ? [missing("country", "gig-country-missing")] : []),
-    ...(d.status === "on-sale" && !d.ticketUrl ? [missing("ticketUrl", "gig-ticket-link-missing")] : []),
+    // A Gig already played sells no tickets, so an old "On sale" status asks for nothing. (A stored
+    // Needs attention flag from before the date stays until the Gig changes or the rules version moves.)
+    ...(d.status === "on-sale" && !d.ticketUrl && d.date >= isoSiteDate(new Date()) ? [missing("ticketUrl", "gig-ticket-link-missing")] : []),
   ],
   media: () => [],
 };
