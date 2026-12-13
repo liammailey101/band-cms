@@ -878,9 +878,9 @@ const SIDEBAR: BaseTemplate = {
       radius: 2,
       buttonStyle: "solid",
     },
-    customCss: `/* Sidebar: from 64em the header becomes a column fixed down the left, and the Page moves over beside it. */
+    customCss: `/* Sidebar: from 64em the header becomes a column fixed down the left, and the Page moves over beside it (not on Pages shown without the Site frame). */
 @media (min-width: 64em) {
-  body {
+  body:has(.c-header) {
     padding-inline-start: 16rem;
   }
   .c-header {
@@ -909,17 +909,18 @@ const SIDEBAR: BaseTemplate = {
     justify-content: flex-start;
     gap: 0;
   }
-  .c-header__link {
+  /* Plain links only: the shop button and the search icon keep their own looks. */
+  .c-header__item:not(.c-header__item--shop, .c-header__item--search) .c-header__link {
     display: block;
     padding: var(--bc-space-1) 0 var(--bc-space-1) var(--bc-space-2);
     border-inline-start: 3px solid transparent;
     font-size: 1.125rem;
     text-decoration: none;
   }
-  .c-header__link:hover {
+  .c-header__item:not(.c-header__item--shop, .c-header__item--search) .c-header__link:hover {
     text-decoration: underline;
   }
-  .c-header__link[aria-current="page"] {
+  .c-header__item:not(.c-header__item--shop, .c-header__item--search) .c-header__link[aria-current="page"] {
     border-inline-start-color: var(--bc-color-primary);
     color: var(--bc-color-text);
   }
