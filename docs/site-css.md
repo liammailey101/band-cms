@@ -460,6 +460,10 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-release-tracklist__lyrics` | Release tracklist: a track's lyrics, opened by the visitor |
 | `.c-release-tracklist--numbered` | Release tracklist: set to show each track's number |
 | `.c-release-tracklist__number` | Release tracklist: a track's number |
+| `.c-release-tracklist__audio` | Release tracklist: a track's play button, clip note and time played |
+| `.c-release-tracklist__play` | Release tracklist: a track's play/pause button ([data-playing] while it plays) |
+| `.c-release-tracklist__clip` | Release tracklist: the Clip note on tracks whose audio is a clip |
+| `.c-release-tracklist__progress` | Release tracklist: time played of the track loaded |
 | `.c-release-story` | Release story (Detail layout): the whole text |
 | `.c-release-story h2` | Release story: its heading, and headings in the text |
 | `.c-release-credits` | Release credits (Detail layout): the whole block |

@@ -379,6 +379,13 @@
       "when": 1797192363616,
       "tag": "0053_site_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797193282821,
+      "tag": "0054_pages_hide_frame",
+      "breakpoints": true
     }
   ]
 }

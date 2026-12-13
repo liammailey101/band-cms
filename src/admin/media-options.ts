@@ -5,6 +5,7 @@ import { MAX_BULK_ITEMS } from "./bulk-limits";
 import type { MediaBrowsePage, MediaPickerOptions, MediaSummary } from "./media-summary";
 import { requireOnArtist, type Actor } from "./permissions";
 import { adminPath } from "./paths";
+import { playedFile } from "../components/media";
 import { isUuid } from "./uuid";
 
 /** How many items the media browser shows at a time. */
@@ -27,7 +28,7 @@ export function mediaSummary(libraryPath: string, item: MediaItem): MediaSummary
     credit: item.credit,
     needsAltText: needsAltText(item),
     thumbnail: mediaThumbnail(libraryPath, item),
-    preview: item.kind === "image" ? (large ? `${files}/w${large}.webp?v=${item.fileVersion}` : null) : item.kind === "file" ? null : `${files}/original?v=${item.fileVersion}`,
+    preview: item.kind === "image" ? (large ? `${files}/w${large}.webp?v=${item.fileVersion}` : null) : item.kind === "file" ? null : `${files}/${playedFile(item)}?v=${item.fileVersion}`,
     href: `${libraryPath}/${item.id}`,
   };
 }

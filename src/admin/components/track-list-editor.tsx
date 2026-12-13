@@ -6,28 +6,41 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
 import { useReorderableRows } from "./use-reorderable-rows";
+import type { MediaPickerOptions } from "../media-summary";
+import type { ReleaseTrack, TrackAudioPart } from "@/db/schema";
+import { MediaField } from "./media-field";
 
-type Track = { title: string; length: string | null; lyrics: string };
-type Row = { key: number; title: string; length: string; lyrics: string };
+type Row = { key: number; title: string; length: string; lyrics: string; audio: string; part: TrackAudioPart };
 
 type Props = {
   idPrefix: string;
-  tracks: Track[];
+  tracks: ReleaseTrack[];
+  /** The audio files already chosen, and where the media browser finds others; no audio fields without it. */
+  media?: MediaPickerOptions;
   /** The message to read out when the tracklist was refused; the first title gets focus. */
   error?: string;
 };
 
 /**
  * The tracklist of the Release form: one row per track, posted in order as
- * repeated `trackTitle`, `trackLength` and `trackLyrics` fields. Tracks are
+ * repeated `trackTitle`, `trackLength`, `trackLyrics`, `trackAudio` (a media
+ * id or "") and `trackAudioPart` fields. Tracks are
  * reordered by dragging a row's handle, or (WCAG 2.5.7, and for keyboard
  * users) with its Move up and Move down buttons; each move is read out.
  * Without JavaScript the rows still post as they are.
  */
-export function TrackListEditor({ idPrefix, tracks, error }: Props) {
+export function TrackListEditor({ idPrefix, tracks, media, error }: Props) {
   const nextKey = useRef(tracks.length + 1);
   const { rows, setRows, announcement, setAnnouncement, remove, listRef, fallbackRef, moveButton, dragHandle, dropTarget } = useReorderableRows<Row>(
-    () => (tracks.length ? tracks : [{ title: "", length: null, lyrics: "" }]).map((t, i) => ({ key: i, title: t.title, length: t.length ?? "", lyrics: t.lyrics })),
+    () =>
+      (tracks.length ? tracks : [{ title: "", length: null, lyrics: "" }]).map((t: ReleaseTrack, i) => ({
+        key: i,
+        title: t.title,
+        length: t.length ?? "",
+        lyrics: t.lyrics,
+        audio: t.audio?.media ?? "",
+        part: t.audio?.part ?? "full",
+      })),
     (row) => row.title || "Untitled track",
   );
   const errorId = `${idPrefix}-tracks-error`;
@@ -37,7 +50,7 @@ export function TrackListEditor({ idPrefix, tracks, error }: Props) {
   }
 
   function add() {
-    setRows([...rows, { key: nextKey.current++, title: "", length: "", lyrics: "" }]);
+    setRows([...rows, { key: nextKey.current++, title: "", length: "", lyrics: "", audio: "", part: "full" }]);
     setAnnouncement(`Track ${rows.length + 1} added.`);
   }
 
@@ -112,6 +125,50 @@ export function TrackListEditor({ idPrefix, tracks, error }: Props) {
                   </Button>
                 </div>
               </div>
+              {media ? (
+                <div className="flex flex-wrap items-start gap-4">
+                  <div className="grid min-w-56 flex-1 gap-1">
+                    <span id={`${id}-audio-label`} className="text-sm font-medium">{`Audio for track ${index + 1}`}</span>
+                    <MediaField
+                      id={`${id}-audio`}
+                      labelId={`${id}-audio-label`}
+                      name="trackAudio"
+                      accept="audio"
+                      initial={media.chosen.find((item) => item.id === row.audio && item.kind === "audio") ?? null}
+                      browse={media.browse}
+                      upload={media.upload}
+                      onChange={(chosen) => update(index, { audio: chosen ?? "" })}
+                    />
+                  </div>
+                  {row.audio ? (
+                    <fieldset className="grid gap-1">
+                      <legend className="text-sm font-medium">
+                        It plays<span className="sr-only">{` (track ${index + 1})`}</span>
+                      </legend>
+                      {(["full", "clip"] as const).map((part) => (
+                        <label key={part} className="flex items-center gap-2 text-sm">
+                          <input
+                            type="radio"
+                            className="size-4 accent-primary"
+                            name={`${id}-part`}
+                            checked={row.part === part}
+                            onChange={() => update(index, { part })}
+                          />
+                          {part === "full" ? "The whole track" : "A clip"}
+                        </label>
+                      ))}
+                      <input type="hidden" name="trackAudioPart" value={row.part} />
+                    </fieldset>
+                  ) : (
+                    <input type="hidden" name="trackAudioPart" value={row.part} />
+                  )}
+                </div>
+              ) : (
+                <>
+                  <input type="hidden" name="trackAudio" value={row.audio} />
+                  <input type="hidden" name="trackAudioPart" value={row.part} />
+                </>
+              )}
               <details>
                 <summary className="cursor-pointer text-sm">
                   {row.lyrics ? "Lyrics (added)" : "Lyrics"}

@@ -1,6 +1,7 @@
 import {
   siApplemusic,
   siBandcamp,
+  siBandsintown,
   siBluesky,
   siBuymeacoffee,
   siDeezer,
@@ -33,6 +34,7 @@ const BRAND_ICONS: [RegExp, string][] = [
   [/(^|\.)(youtube\.com|youtu\.be)$/, siYoutube.path],
   [/(^|\.)spotify\.com$/, siSpotify.path],
   [/(^|\.)bandcamp\.com$/, siBandcamp.path],
+  [/(^|\.)(bandsintown\.com|bnds\.us)$/, siBandsintown.path],
   [/(^|\.)soundcloud\.com$/, siSoundcloud.path],
   [/(^|\.)music\.apple\.com$/, siApplemusic.path],
   [/(^|\.)deezer\.com$/, siDeezer.path],

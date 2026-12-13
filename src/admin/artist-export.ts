@@ -21,7 +21,7 @@ const FORMAT = 1;
 type Options = { storage?: MediaStorage };
 
 /** Our own bookkeeping, meaningless outside this Workspace: left out of the export. */
-const INTERNAL = new Set(["artistId", "createdBy", "uploadedBy"]);
+const INTERNAL = new Set(["artistId", "createdBy", "uploadedBy", "webCopy"]);
 
 function withoutInternal<Row extends Record<string, unknown>>(row: Row) {
   return Object.fromEntries(Object.entries(row).filter(([key]) => !INTERNAL.has(key)));
@@ -50,7 +50,9 @@ const README = `This archive holds an Artist's Content, exported from Band CMS.
 artist.json            The Artist and its Sites.
 content/*.json         Every Content type: news posts, gigs, releases, photo and video galleries, songs,
                        the profile, the Line-up and press quotes. Drafts not yet live are in each
-                       item's "draft" field. Media is referred to by id.
+                       item's "draft" field. Media is referred to by id: a release track's
+                       "audio" names the audio file that plays it ("media") and whether that is
+                       the whole track or a clip ("part").
 media.json             Every media file's details (title, alt text, size), with "file": where its
                        bytes are in this archive.
 media/<id>/<name>      The original of every media file, as uploaded.
