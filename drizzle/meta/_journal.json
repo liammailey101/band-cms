@@ -407,13 +407,6 @@
       "when": 1797195047077,
       "tag": "0057_page_home_takeovers",
       "breakpoints": true
-    },
-    {
-      "idx": 58,
-      "version": "7",
-      "when": 1797195947564,
-      "tag": "0058_social_feed",
-      "breakpoints": true
     }
   ]
 }
