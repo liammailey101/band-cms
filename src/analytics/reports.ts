@@ -7,7 +7,7 @@ import { isoSiteDate } from "../content/dates";
 import type { Db } from "../db/client";
 import { analyticsActions, analyticsDays, analyticsPages, analyticsReferrers, analyticsSocialVisits, artists, sites, type SocialNetwork } from "../db/schema";
 import { ANALYTICS_ACTIONS, isAnalyticsAction, type AnalyticsAction } from "./actions";
-import { planHasPlus, siteHasPlus } from "../billing/plan";
+import { planHasPlus, siteHasPlus } from "../billing/plus-check";
 
 /** A span of whole UK days, both ends included, as "2026-12-10" dates. */
 export type DayRange = { from: string; to: string };
