@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sampleVideoGalleries, showSamples } from "../content/sample-content";
 import { formatSiteDate, middayOf } from "../content/dates";
 import { fillUrlPattern } from "../content/url-pattern";
 import { CAPTIONS_CONTENT_TYPE } from "../content/video-galleries";
@@ -384,7 +385,9 @@ export const videoGalleryListComponent = defineComponent<ListProps, ListData>({
   ],
   async load({ pageSize, order, hideEmpty, previews }, context) {
     const { offset, limit } = pageWindow(0, pageSize, context.pageNumber);
-    const found = await liveVideoGalleries(context.db, context.artistId, { limit, offset, order, withVideos: hideEmpty });
+    const live = await liveVideoGalleries(context.db, context.artistId, { limit, offset, order, withVideos: hideEmpty });
+    const samples = (await showSamples(context, "video-gallery", live.total)) ? sampleVideoGalleries(pageSize, context.now) : null;
+    const found = samples ? { galleries: samples, total: samples.length } : live;
     const covers = await loadArtistMedia(
       context.db,
       context.artistId,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MOST_SAMPLES, sampleReleases, showSamples } from "../content/sample-content";
 import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
 import { parseReleaseTypeLines, RELEASE_TYPE_GROUPS, RELEASE_TYPE_LABELS, releaseTypeName, STREAMING_SERVICE_LABELS } from "../content/release-names";
 import { discography, latestRelease, nextRelease, type SiteRelease } from "../content/releases-public";
@@ -294,7 +295,8 @@ export const releaseDiscographyComponent = defineComponent<DiscographyProps, Dis
   ],
   async load({ type, showTypeFilter }, context) {
     const chosen = !type && showTypeFilter ? typeFilterFrom(context.query) : null;
-    const all = await discography(context.db, context.artistId, type ? { type } : {});
+    const found = await discography(context.db, context.artistId, type ? { type } : {});
+    const all = (await showSamples(context, "release", found.length)) ? sampleReleases(MOST_SAMPLES, context.now) : found;
     const types = RELEASE_TYPES.filter((t) => all.some((r) => r.type === t));
     return {
       releases: await listed(chosen ? all.filter((r) => r.type === chosen) : all, context),
@@ -433,7 +435,8 @@ export const releaseLatestComponent = defineComponent<LatestProps, ListedRelease
   ],
   async load({ includeUpcoming }, context) {
     const day = today(context);
-    const release = (includeUpcoming ? await nextRelease(context.db, context.artistId, day) : null) ?? (await latestRelease(context.db, context.artistId, day));
+    const found = (includeUpcoming ? await nextRelease(context.db, context.artistId, day) : null) ?? (await latestRelease(context.db, context.artistId, day));
+    const release = found ?? ((await showSamples(context, "release", 0)) ? sampleReleases(1, context.now)[0]! : null);
     return release ? (await listed([release], context))[0] : null;
   },
   classNames: [

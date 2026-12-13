@@ -1,3 +1,4 @@
+import { isSampleImage, sampleMediaRow, samplePicture } from "../content/sample-content";
 import sharp from "sharp";
 import { createHash, randomUUID } from "node:crypto";
 import { countRows, fetchPage, limited, type PageRequest } from "@/db/paging";
@@ -401,7 +402,9 @@ export async function deleteUnusedMedia(db: Db, actor: Actor, artistId: string, 
 export async function loadArtistMedia(db: Pick<Db, "select">, artistId: string, ids: string[]) {
   const wanted = [...new Set(ids.filter(isUuid))];
   const rows = wanted.length ? await db.select().from(media).where(and(eq(media.artistId, artistId), inArray(media.id, wanted))) : [];
-  return new Map(rows.map((row) => [row.id, row]));
+  // Sample content's made-up pictures (only previews ever ask for them).
+  const samples = wanted.filter(isSampleImage).map((id) => sampleMediaRow(id, artistId));
+  return new Map([...rows, ...samples].map((row) => [row.id, row]));
 }
 
 /**
@@ -411,6 +414,10 @@ export async function loadArtistMedia(db: Pick<Db, "select">, artistId: string, 
  */
 export async function readMediaFile(db: Db, artistId: string, mediaId: string, file: string, options: Options = {}) {
   if (!isUuid(mediaId) || !isUuid(artistId)) return null;
+  if (isSampleImage(mediaId)) {
+    const bytes = await samplePicture(Number(/^w(\d{1,5})\.webp$/.exec(file)?.[1]));
+    return bytes && { bytes, contentType: "image/webp", item: sampleMediaRow(mediaId, artistId) };
+  }
   const [item] = await db.select().from(media).where(and(eq(media.id, mediaId), eq(media.artistId, artistId)));
   if (!item) return null;
   const width = /^w(\d{1,5})\.webp$/.exec(file)?.[1];

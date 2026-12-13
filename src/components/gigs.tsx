@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sampleGigs, showSamples } from "../content/sample-content";
 import { artistNameOf } from "../content/artist-profile";
 import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
 import { GIG_STATUS_LABELS, gigName, gigPlace } from "../content/gig-names";
@@ -315,9 +316,15 @@ export const gigUpcomingComponent = defineComponent<GigUpcomingProps, GigUpcomin
   ],
   async load({ limit, paged, pageParam }, context) {
     const day = today(context);
-    if (!paged) return { gigs: listed(await upcomingGigs(context.db, context.artistId, day, limit), context), basePath: context.basePath };
+    if (!paged) {
+      const found = await upcomingGigs(context.db, context.artistId, day, limit);
+      const shown = (await showSamples(context, "gig", found.length)) ? sampleGigs(limit, context.now) : found;
+      return { gigs: listed(shown, context), basePath: context.basePath };
+    }
     const pageNumber = listPageNumber(context, pageParam);
-    const found = await upcomingGigsPage(context.db, context.artistId, day, pageWindow(0, limit, pageNumber));
+    const page = await upcomingGigsPage(context.db, context.artistId, day, pageWindow(0, limit, pageNumber));
+    const samples = (await showSamples(context, "gig", page.total)) ? sampleGigs(limit, context.now) : null;
+    const found = samples ? { gigs: samples, total: samples.length } : page;
     const { pageCount } = pageWindow(found.total, limit, pageNumber);
     return {
       gigs: listed(found.gigs, context),
@@ -369,7 +376,10 @@ export const gigNextComponent = defineComponent<GigNextProps, ListedGig | null>(
   schema: gigNextSchema,
   defaults: { heading: "Next gig" },
   fields: [{ name: "heading", label: "Label", kind: "text", hint: "Optional, such as Next gig." }],
-  load: async (_, context) => listed(await upcomingGigs(context.db, context.artistId, today(context), 1, { goingAhead: true }), context)[0] ?? null,
+  async load(_, context) {
+    const found = await upcomingGigs(context.db, context.artistId, today(context), 1, { goingAhead: true });
+    return listed((await showSamples(context, "gig", found.length)) ? sampleGigs(1, context.now) : found, context)[0] ?? null;
+  },
   classNames: [
     { selector: ".c-gig-next", description: "Next gig banner: the whole banner" },
     { selector: ".c-gig-next__heading", description: "Next gig banner: its label" },
@@ -507,10 +517,12 @@ export const gigArchiveComponent = defineComponent<GigArchiveProps, GigArchiveDa
     const filter = showFilters ? archiveFilterFrom(context.query) : { year: null, venue: "", query: "" };
     const pageNumber = listPageNumber(context, pageParam);
     const { offset, limit } = pageWindow(0, pageSize, pageNumber);
-    const [found, years] = await Promise.all([
+    const [past, years] = await Promise.all([
       pastGigs(context.db, context.artistId, today(context), { year: filter.year ?? undefined, venue: filter.venue || undefined, limit, offset }),
       showFilters ? pastGigYears(context.db, context.artistId, today(context)) : Promise.resolve([]),
     ]);
+    const samples = (await showSamples(context, "gig", past.total)) ? sampleGigs(pageSize, context.now, "past") : null;
+    const found = samples ? { gigs: samples, total: samples.length } : past;
     const { pageCount } = pageWindow(found.total, pageSize, pageNumber);
     return {
       gigs: listed(found.gigs, context),

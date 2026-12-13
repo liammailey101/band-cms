@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { samplePhotoGalleries, showSamples } from "../content/sample-content";
 import { z } from "zod";
 import { middayOf } from "../content/dates";
 import { liveGalleries, liveGallery, type SitePhotoGallery } from "../content/photo-galleries-public";
@@ -491,7 +492,9 @@ export const photoGalleryListComponent = defineComponent<ListProps, ListData>({
   ],
   async load({ pageSize, order, hideEmpty, previews }, context) {
     const { offset, limit } = pageWindow(0, pageSize, context.pageNumber);
-    const found = await liveGalleries(context.db, context.artistId, { limit, offset, order, withPhotos: hideEmpty });
+    const live = await liveGalleries(context.db, context.artistId, { limit, offset, order, withPhotos: hideEmpty });
+    const samples = (await showSamples(context, "photo-gallery", live.total)) ? samplePhotoGalleries(pageSize, context.now) : null;
+    const found = samples ? { galleries: samples, total: samples.length } : live;
     const images = await loadArtistMedia(
       context.db,
       context.artistId,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sampleNewsPosts, showSamples } from "../content/sample-content";
 import { formatSiteDate, isoSiteDate } from "../content/dates";
 import { liveNews, liveNewsPost, type SiteNewsPost } from "../content/news-public";
 import { fillUrlPattern } from "../content/url-pattern";
@@ -329,7 +330,9 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
   async load({ pageSize, tag, leaveOut, pageParam }, context) {
     const pageNumber = listPageNumber(context, pageParam);
     const { offset, limit } = pageWindow(0, pageSize, pageNumber);
-    const { posts, total } = await liveNews(context.db, context.artistId, { now: context.now, tag: tag || undefined, leaveOut: leftOutTags(leaveOut), limit, offset });
+    const found = await liveNews(context.db, context.artistId, { now: context.now, tag: tag || undefined, leaveOut: leftOutTags(leaveOut), limit, offset });
+    const samples = (await showSamples(context, "news", found.total)) ? sampleNewsPosts(pageSize, context.now) : null;
+    const { posts, total } = samples ? { posts: samples, total: samples.length } : found;
     const { pageCount } = pageWindow(total, pageSize, pageNumber);
     return { posts: await listed(posts, context), total, paging: { pageNumber, pageCount, ...(pageParam ? { param: pageParam } : {}) }, basePath: context.basePath };
   },
@@ -566,7 +569,8 @@ export const newsLatestComponent = defineComponent<NewsLatestProps, NewsLatestDa
       leaveOutPost: featured?.id,
       limit: count,
     });
-    return { posts: await listed(posts, context), featured };
+    const shown = !featured && (await showSamples(context, "news", posts.length)) ? sampleNewsPosts(count, context.now) : posts;
+    return { posts: await listed(shown, context), featured };
   },
   classNames: [
     { selector: ".c-news-latest", description: "The whole strip" },
