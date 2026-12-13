@@ -11,7 +11,6 @@ const Suggestion = z.object({
   altText: z.string(),
 });
 
-
 /**
  * Looks at photos with Claude. Credentials come from the environment (`ant auth login`, or
  * ANTHROPIC_API_KEY). A photo Claude declines to describe gets no tags from it; a failed request

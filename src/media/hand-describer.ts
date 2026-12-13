@@ -28,18 +28,21 @@ export function handOutPhotos(dir: string): PhotoDescriber & { handedOut(): Hand
 /** A looks file: what was seen in each photo, by its media id. */
 const Looks = z.record(
   z.string().refine(isUuid, "a media id"),
-  z.object({ tags: z.array(z.string()), altText: z.string().nullable() }),
+  z.object({ tags: z.array(z.string()), altText: z.string().nullish() }),
 );
 
 /**
- * Takes back what was seen by hand. A photo missing from the looks wasn't looked at yet (null), so a
- * later run with more looks picks it up. Tags are still kept only where they match known tags.
+ * Takes back what was seen by hand. A photo missing from the looks, or with neither tags nor alt text
+ * (a placeholder), wasn't looked at yet (null), so a later run with more looks picks it up. Tags are
+ * still kept only where they match known tags.
  */
 export function describerFromLooks(looks: unknown): PhotoDescriber {
   const seen = Looks.parse(looks);
   return {
     async describe({ mediaId }) {
-      return seen[mediaId] ?? null;
+      const look = seen[mediaId];
+      if (!look || (look.tags.length === 0 && !look.altText?.trim())) return null;
+      return { tags: look.tags, altText: look.altText ?? null };
     },
   };
 }

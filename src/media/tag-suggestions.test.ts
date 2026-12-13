@@ -7,9 +7,9 @@ import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { setStaffRoles } from "../admin/staff";
 import { lineupMembers, newsPosts, photoGalleries, releases, videoGalleries } from "../db/schema";
+import { describerFromLooks, handOutPhotos } from "./hand-describer";
 import { findMedia, uploadMedia } from "./media";
 import { tagsOfMedia } from "./media-tags";
-import { describerFromLooks, handOutPhotos } from "./hand-describer";
 import { diskStorage, type MediaStorage } from "./storage";
 import { applyTagSuggestions, groupByFirstTag, listTagSuggestions, suggestMediaTags, type PhotoDescriber } from "./tag-suggestions";
 
@@ -125,7 +125,10 @@ describe("suggesting tags for untagged media", () => {
     // Only known tags are kept: a name is dropped.
     expect(byId.get(stage.id)?.tags).toEqual(["live", "1979", "on stage"]);
     expect(byId.get(stage.id)?.altText).toBe("A singer at a microphone");
-    const later = describerFromLooks({ [loose.id]: { tags: ["poster"], altText: "A gig poster" } });
+    // A placeholder with nothing in it isn't a look: the photo still waits.
+    const placeholder = describerFromLooks({ [loose.id]: { tags: [], altText: null } });
+    expect(await suggestMediaTags(db, artist.id, { describer: placeholder, storage })).toEqual({ suggested: 6, looked: 0 });
+    const later = describerFromLooks({ [loose.id]: { tags: ["poster"] } });
     expect(await suggestMediaTags(db, artist.id, { describer: later, storage })).toEqual({ suggested: 6, looked: 1 });
   });
 

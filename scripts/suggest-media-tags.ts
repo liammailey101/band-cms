@@ -22,6 +22,8 @@ import { LOOKING_INSTRUCTIONS, suggestMediaTags } from "../src/media/tag-suggest
  *                       { "<media id>": { "tags": [...], "altText": "..." }, ... }
  *   --looks <file>      takes that looks file back; photos not in it wait for a later run.
  *
+ * Apply suggestions only after looking: an applied photo isn't looked at again.
+ *
  *   npm run media:suggest-tags -- [--site undertones] [--look | --hand-out <dir> | --looks <file>]
  */
 
@@ -47,10 +49,12 @@ try {
   const result = await suggestMediaTags(db, site.artistId, { storage: mediaStorage(), describer });
   console.log("Suggested tags for %d items; looked at %d photos.", result.suggested, result.looked);
   if (handOut && handOutDir) {
-    await writeFile(path.join(handOutDir, "photos.json"), JSON.stringify(handOut.handedOut(), null, 2));
+    const photos = handOut.handedOut();
+    const knownTags = photos[0]?.knownTags ?? [];
+    await writeFile(path.join(handOutDir, "photos.json"), JSON.stringify({ knownTags, photos: photos.map(({ mediaId, context }) => ({ mediaId, context })) }, null, 2));
     await writeFile(
       path.join(handOutDir, "INSTRUCTIONS.md"),
-      `${LOOKING_INSTRUCTIONS}\n\nFor each photo in photos.json, look at <mediaId>.webp and add an entry to a looks file:\n{ "<mediaId>": { "tags": ["..."], "altText": "..." } }\nUse only tags from that photo's knownTags. Then run: npm run media:suggest-tags -- --looks <looks file>\n`,
+      `${LOOKING_INSTRUCTIONS}\n\nFor each photo in photos.json, look at <mediaId>.webp and add an entry to a looks file:\n{ "<mediaId>": { "tags": ["..."], "altText": "..." } }\nUse only tags from knownTags in photos.json; "context" is what is already known from where the photo is used. Then run: npm run media:suggest-tags -- --looks <looks file> (an absolute path: npm runs from the repo folder).\nDon't apply suggestions on the review screen until the photos are looked at: an applied photo isn't looked at again.\n`,
     );
     console.log("Handed out %d photos to %s.", handOut.handedOut().length, handOutDir);
   }
