@@ -21,6 +21,9 @@ import { approvalQueue } from "@/content/approvals";
 import { fanStoryQueue } from "@/fans/fan-stories";
 import { formatSiteDateTime } from "@/content/dates";
 import { getDb } from "@/db/client";
+import type { SocialNetwork } from "@/db/schema";
+import { NETWORK_NAMES } from "@/social/posts";
+import { socialRequestsFor } from "@/social/requests";
 
 type Props = {
   params: Promise<{ workspace: string }>;
@@ -37,6 +40,18 @@ export async function generateMetadata({ searchParams }: Pick<Props, "searchPara
  * Editors of the Artist). Each is approved (it goes live) or sent back with a note.
  * Fan stories waiting for Approval follow, each approved (it shows on Sites) or declined.
  */
+const APPROVED_SOCIAL: Record<string, string> = {
+  sent: "Its Social post went out: see the Artist's social log.",
+  scheduled: "Its Social post is scheduled.",
+  failed: "A social network refused its Social post: the Artist's social log says why, and we've emailed you.",
+  "not-sent": "Its Social post wasn't sent: social posting isn't available for it now (check the Artist's Social accounts). Post again from the item when it is.",
+};
+
+function socialRequestWords(request: { networks: readonly SocialNetwork[]; sendAt: Date | null }) {
+  const networks = request.networks.map((n) => NETWORK_NAMES[n]).join(" and ");
+  return request.sendAt ? `Social post to ${networks} with it, at ${formatSiteDateTime(request.sendAt)} (UK time) or when approved if later.` : `Social post to ${networks} with it, when approved.`;
+}
+
 export default async function ApprovalsScreen({ params, searchParams }: Props) {
   const { workspace: slug } = await params;
   const query = await searchParams;
@@ -47,6 +62,7 @@ export default async function ApprovalsScreen({ params, searchParams }: Props) {
     approvalQueue(db, staff, { filter, page: await pageRequestFor(db, staff.id, "approvals", query) }),
     fanStoryQueue(db, staff, await pageRequestFor(db, staff.id, "approval-stories", { page: query.storiesPage })),
   ]);
+  const socialRequests = await socialRequestsFor(db, queue.items.map((item) => item.id));
   // A note's problem links to that Approval's note box.
   const problems = problemsFromQuery(query).map((problem) => (problem.field === "note" && query.approval ? { ...problem, id: `note-${query.approval}` } : problem));
   const noteError = problems.find((problem) => problem.field === "note")?.message ?? null;
@@ -54,7 +70,7 @@ export default async function ApprovalsScreen({ params, searchParams }: Props) {
   return (
     <>
       <PageHeader title="Approvals" />
-      {query.approved ? <Notice className="mb-6">Approved. It is live on every Site of the Artist.</Notice> : null}
+      {query.approved ? <Notice className="mb-6">{`Approved. It is live on every Site of the Artist.${query.social && Object.hasOwn(APPROVED_SOCIAL, query.social) ? ` ${APPROVED_SOCIAL[query.social]}` : ""}`}</Notice> : null}
       {query.sentBack ? <Notice className="mb-6">Sent back with your note. It stays a Draft until it is submitted again.</Notice> : null}
       {query.storyApproved ? <Notice className="mb-6">Fan story approved. It shows on every Site of the Artist with the Fan stories Component.</Notice> : null}
       {query.storyDeclined ? <Notice className="mb-6">Fan story declined. It won&apos;t show on any Site.</Notice> : null}
@@ -87,6 +103,11 @@ export default async function ApprovalsScreen({ params, searchParams }: Props) {
                         <p className="text-sm text-muted-foreground">
                           {`${type.item} for ${item.artistName}. ${item.live ? "Changes to a live item" : "New, not live yet"}. Submitted ${formatSiteDateTime(item.submittedAt)} (UK time)${item.submitterEmail ? ` by ${item.submitterEmail}` : ""}.`}
                         </p>
+                        {socialRequests.get(item.id) ? (
+                          <p className="text-sm">
+                            {socialRequestWords(socialRequests.get(item.id)!)}
+                          </p>
+                        ) : null}
                       </CardHeader>
                       <CardContent className="grid gap-4">
                         <form method="post" action={`${base}/approve`}>

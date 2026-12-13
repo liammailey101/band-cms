@@ -7,6 +7,7 @@ import { syncBillingAfterChange } from "./billing";
 import type { BillingGateway } from "./gateway";
 import { audioPlayerFeature } from "./audio-player-feature";
 import { isPlan, type Plan } from "./pricing";
+import { SOCIAL_POSTING } from "../social/plus-feature";
 
 /**
  * A Site's Plan (CONTEXT.md: Plan), and the one place that says whether a
@@ -38,7 +39,7 @@ export type PlusFeature = {
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** Every Plus feature. Each Plus feature's ticket adds itself here. */
-export const PLUS_FEATURES: PlusFeature[] = [audioPlayerFeature];
+export const PLUS_FEATURES: PlusFeature[] = [SOCIAL_POSTING, audioPlayerFeature];
 
 /** What will stop if the Site moves back to Standard, feature by feature (features it doesn't use left out). */
 export async function whatStopsOnStandard(db: Db, siteId: string, features: readonly PlusFeature[] = PLUS_FEATURES) {

@@ -3,6 +3,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ApprovalNotice, itemNotice } from "@/admin/components/approval-controls";
 import { ContentSaveBar } from "@/admin/components/content-save-bar";
+import { SOCIAL_NOTICES, SocialPostFields } from "@/admin/components/social-post-fields";
+import { socialPanelFor } from "@/social/posts";
+import { socialRequestPanelFor } from "@/social/requests";
+import { SOCIAL_SEND_AT_FIELD } from "@/admin/social-fields";
 import { roleAllows } from "@/admin/permissions";
 import { approvalOf } from "@/content/approvals";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
@@ -46,7 +50,7 @@ const BANDSINTOWN_NOTICES = {
 
 type Props = {
   params: Promise<{ workspace: string; artist: string; item: string }>;
-  searchParams: Promise<{ error?: string; field?: string; problems?: string; saved?: string; published?: string; submitted?: string; unpublished?: string; discarded?: string; bandsintown?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; problems?: string; saved?: string; published?: string; submitted?: string; unpublished?: string; discarded?: string; social?: string; bandsintown?: string }>;
 };
 
 export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
@@ -67,8 +71,10 @@ export default async function GigScreen({ params, searchParams }: Props) {
   const list = adminPath(slug, `/artists/${artist.id}/gigs`);
   const base = `${list}/${gig.id}`;
   const problems = problemsFromQuery(query);
-  const notice = query.bandsintown ? BANDSINTOWN_NOTICES[query.bandsintown as keyof typeof BANDSINTOWN_NOTICES] ?? null : itemNotice(query);
+  const notice = query.bandsintown ? BANDSINTOWN_NOTICES[query.bandsintown as keyof typeof BANDSINTOWN_NOTICES] ?? null : (query.social && SOCIAL_NOTICES[query.social]) || itemNotice(query);
   const canPublish = roleAllows(artist.access, "publish-content");
+  const socialPanel = canPublish ? await socialPanelFor(db, staff, artist.id, "gig", gig.id, { hasImage: false }) : null;
+  const socialRequest = canPublish ? null : await socialRequestPanelFor(db, staff, artist.id, "gig", gig.id, { hasImage: false });
   const published = gig.status !== "draft";
 
   return (
@@ -121,6 +127,16 @@ export default async function GigScreen({ params, searchParams }: Props) {
 
         <form method="post" action={`${base}/save`} noValidate className="grid max-w-3xl gap-4">
           <SettingsFields idPrefix="gig" fields={GIG_FIELDS} values={gigFormValues(gig.draft)} problems={problems} />
+          {socialPanel ? <SocialPostFields panel={socialPanel} idPrefix="gig" /> : null}
+          {socialRequest ? (
+            <SocialPostFields
+              panel={socialRequest.panel}
+              idPrefix="gig"
+              intro="Sent when Staff approve this, or at the time you give if that is later."
+              values={socialRequest.request ?? undefined}
+              sendAtError={problems.find((p) => p.field === SOCIAL_SEND_AT_FIELD)?.message ?? null}
+            />
+          ) : null}
           <ContentSaveBar base={base} access={artist.access} approval={approval} />
         </form>
       </FormChecks>
@@ -133,6 +149,11 @@ export default async function GigScreen({ params, searchParams }: Props) {
                 Discard unpublished changes
               </Button>
             </form>
+          ) : null}
+          {published && socialPanel ? (
+            <Button asChild variant="outline">
+              <Link href={adminPath(slug, `/artists/${artist.id}/social/post?type=gig&item=${gig.id}`)}>Post again…</Link>
+            </Button>
           ) : null}
           {published && canPublish ? (
             <form method="post" action={`${base}/unpublish`}>

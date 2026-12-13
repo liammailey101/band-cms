@@ -1368,3 +1368,143 @@ export const attentionChecks = pgTable(
   },
   (t) => [primaryKey({ columns: [t.artistId, t.sourceKind] })],
 );
+
+/** The networks Band CMS posts to (CONTEXT.md: Social account). Never X. */
+export const socialNetwork = pgEnum("social_network", ["facebook", "instagram", "tiktok"]);
+export type SocialNetwork = (typeof socialNetwork.enumValues)[number];
+
+/**
+ * An Artist's connected Social account (src/social/accounts.ts): its
+ * Facebook Page, Instagram professional account or TikTok account, with the
+ * token Band CMS posts with, stored encrypted (src/security/secrets.ts).
+ * One per network per Artist.
+ */
+export const socialAccounts = pgTable(
+  "social_accounts",
+  {
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    network: socialNetwork("network").notNull(),
+    /** The network's id for the account: the Page id, Instagram user id or TikTok open id. */
+    externalId: text("external_id").notNull(),
+    /** What Staff know it by: the Page's name or the @handle. */
+    name: text("name").notNull(),
+    accessTokenEncrypted: text("access_token_encrypted").notNull(),
+    /** When the token stops working; null for tokens that don't expire by time (Facebook Page tokens). */
+    tokenExpiresAt: timestamp("token_expires_at", { withTimezone: true }),
+    /** Set when the network refused the token, so Staff must connect again. */
+    needsReconnectSince: timestamp("needs_reconnect_since", { withTimezone: true }),
+    connectedBy: uuid("connected_by").references(() => staff.id, { onDelete: "set null" }),
+    connectedAt: timestamp("connected_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Whether the publish screen ticks this account for a new Social post (the Artist's default networks). */
+    postByDefault: boolean("post_by_default").notNull().default(true),
+  },
+  (t) => [primaryKey({ columns: [t.artistId, t.network] })],
+);
+
+/**
+ * A Social account connection under way (src/social/accounts.ts): made when
+ * Staff press Connect, keyed by a hash of the OAuth state, holding what the
+ * network sent back (encrypted) until Staff pick which account is the Artist's.
+ * Gone after an hour.
+ */
+export const socialConnections = pgTable("social_connections", {
+  stateHash: text("state_hash").primaryKey(),
+  artistId: uuid("artist_id")
+    .notNull()
+    .references(() => artists.id, { onDelete: "cascade" }),
+  staffId: uuid("staff_id")
+    .notNull()
+    .references(() => staff.id, { onDelete: "cascade" }),
+  /** "meta" covers Facebook and Instagram together. */
+  provider: text("provider").notNull(),
+  /** The accounts the network offered, as encrypted JSON, once Staff come back from it. */
+  offeredEncrypted: text("offered_encrypted"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (t) => [index("social_connections_artist").on(t.artistId), index("social_connections_staff").on(t.staffId)]);
+
+/**
+ * A Social post (CONTEXT.md: Social post, src/social/posts.ts): one live
+ * Content item sent to some of the Artist's Social accounts, linking to it
+ * on one of the Artist's Sites. Each network it goes to is a target.
+ */
+export const socialPosts = pgTable(
+  "social_posts",
+  {
+    id: id(),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    contentType: text("content_type").$type<ContentType>().notNull(),
+    itemId: uuid("item_id").notNull(),
+    /** What the item was called when posted, for the social log (the item may be deleted later). */
+    itemTitle: text("item_title").notNull(),
+    /** The Site the post links to; the link itself is kept as sent. */
+    siteId: uuid("site_id").references(() => sites.id, { onDelete: "set null" }),
+    link: text("link"),
+    /** When it goes (or went); later than its creation when scheduled. */
+    sendAt: timestamp("send_at", { withTimezone: true }).notNull(),
+    /** When a run took it to send, so two runs never send it twice; null until then. */
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("social_posts_artist").on(t.artistId, t.createdAt), index("social_posts_due").on(t.sendAt).where(sql`${t.claimedAt} is null`)],
+);
+
+export const socialPostStatus = pgEnum("social_post_status", ["waiting", "sent", "failed", "cancelled"]);
+export type SocialPostStatus = (typeof socialPostStatus.enumValues)[number];
+
+/** One network a Social post goes to, with its own text and what came of it. */
+export const socialPostTargets = pgTable(
+  "social_post_targets",
+  {
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => socialPosts.id, { onDelete: "cascade" }),
+    network: socialNetwork("network").notNull(),
+    text: text("text").notNull(),
+    /** The image sent with it, from the media library; null for none. */
+    imageId: uuid("image_id").references(() => media.id, { onDelete: "set null" }),
+    /** Where the network fetches the image from: the image as a JPEG on the linked Site. */
+    imageUrl: text("image_url"),
+    status: socialPostStatus("status").notNull().default("waiting"),
+    /** The live post on the network, once sent. */
+    externalUrl: text("external_url"),
+    /** Why the network refused it, in its own words, for Staff. */
+    failure: text("failure"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.postId, t.network] })],
+);
+
+/**
+ * A Social post an Artist contributor set up with a Draft that needs
+ * Approval (src/social/requests.ts): it waits with the item's Approval and is
+ * sent (or scheduled) when owners or Editors approve it; sending the Draft
+ * back drops it, and it goes with the Approval otherwise.
+ */
+export const socialPostRequests = pgTable(
+  "social_post_requests",
+  {
+    /** The Approval it waits with: gone with it, when the item is published, deleted or its Draft changes. */
+    approvalId: uuid("approval_id")
+      .primaryKey()
+      .references(() => approvals.id, { onDelete: "cascade" }),
+    artistId: uuid("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    contentType: text("content_type").$type<ContentType>().notNull(),
+    itemId: uuid("item_id").notNull(),
+    networks: socialNetwork("networks").array().notNull(),
+    /** Text per network as the contributor left it; empty ones are drafted from the item when it goes. */
+    texts: jsonb("texts").$type<Partial<Record<SocialNetwork, string>>>().notNull().default({}),
+    siteId: uuid("site_id").references(() => sites.id, { onDelete: "set null" }),
+    /** When to post it; null for as soon as it is approved. */
+    sendAt: timestamp("send_at", { withTimezone: true }),
+    requestedBy: uuid("requested_by").references(() => staff.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("social_post_requests_artist").on(t.artistId), index("social_post_requests_item").on(t.itemId)],
+);
