@@ -1,5 +1,4 @@
 import { and, eq } from "drizzle-orm";
-import type { Db } from "../db/client";
 import { componentInstances, pages } from "../db/schema";
 import type { PlusFeature } from "./plan";
 
@@ -11,7 +10,7 @@ import type { PlusFeature } from "./plan";
 export const audioPlayerFeature: PlusFeature = {
   name: "Audio player",
   async whatStops(db, siteId) {
-    const [placed] = await (db as Pick<Db, "select">)
+    const [placed] = await db
       .select({ id: componentInstances.id })
       .from(componentInstances)
       .innerJoin(pages, eq(pages.id, componentInstances.pageId))

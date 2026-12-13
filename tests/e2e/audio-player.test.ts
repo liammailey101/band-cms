@@ -88,6 +88,8 @@ describe("the Audio player", () => {
       expect(await page.evaluate(() => (window as unknown as { stayedHere?: boolean }).stayedHere)).toBe(true);
       await player.getByRole("button", { name: "Pause True Confessions (clip)" }).waitFor();
       expect(await page.evaluate(() => document.activeElement?.id)).toBe("main");
+      const playingAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      expect(playingAxe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
 
       await player.getByRole("button", { name: "Previous track" }).click();
       await player.getByRole("button", { name: /^(Play|Pause) Teenage Kicks$/ }).waitFor();

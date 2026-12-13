@@ -22,18 +22,22 @@ export function parsePickedTracks(text: string) {
 }
 
 const schema = z.object({
-  heading: z.string().trim().max(200),
+  label: z.string().trim().max(200),
   source: z.enum(["latest", "release", "picked"]),
   release: z.union([z.uuid(), z.literal("")]),
   picked: z
     .string()
     .max(20_000)
-    .refine((text) => parsePickedTracks(text) !== null, "Put each track on its own line as the Release's URL name | the track's title, such as the-undertones | Teenage Kicks."),
+    .refine((text) => parsePickedTracks(text) !== null, "Put each track on its own line as the Release's URL name | the track's title, such as teenage-kicks-ep | Teenage Kicks."),
   showVolume: z.boolean(),
 });
 type Props = z.infer<typeof schema>;
 
-/** The tracks with audio the player offers: null when there are none (it then shows nothing). */
+/**
+ * The tracks with audio the player offers (perhaps none: it then shows only
+ * what tracklist play buttons send it), or null on a Standard Site, where it
+ * is not shown at all.
+ */
 type Data = QueueTrack[] | null;
 
 async function playable(context: ComponentContext, items: { release: SiteRelease; title?: string }[]) {
@@ -52,9 +56,9 @@ export const audioPlayerComponent = defineComponent<Props, Data>({
   description: "Plays the Artist's uploaded audio and keeps playing as visitors move between Pages. Release play buttons send their tracks to it. Plus Sites only.",
   frame: "once",
   schema,
-  defaults: { heading: "Audio player", source: "latest", release: "", picked: "", showVolume: true },
+  defaults: { label: "Audio player", source: "latest", release: "", picked: "", showVolume: true },
   fields: [
-    { name: "heading", label: "Name read to screen reader users", kind: "text", hint: "Such as Listen to the new album. Not shown." },
+    { name: "label", label: "Name read to screen reader users", kind: "text", hint: "Such as Listen to the new album. Not shown." },
     {
       name: "source",
       label: "What it offers",
@@ -70,7 +74,7 @@ export const audioPlayerComponent = defineComponent<Props, Data>({
       name: "picked",
       label: "Picked tracks",
       kind: "textarea",
-      hint: "One per line, in the order to play: the Release's URL name | the track's title, such as the-undertones | Teenage Kicks. Only tracks with audio play.",
+      hint: "One per line, in the order to play: the Release's URL name | the track's title, such as teenage-kicks-ep | Teenage Kicks. Only tracks with audio play.",
     },
     { name: "showVolume", label: "Show a volume slider", kind: "checkbox", hint: "Phones and tablets set the volume with their own buttons." },
   ],
@@ -85,7 +89,7 @@ export const audioPlayerComponent = defineComponent<Props, Data>({
       const chosen = source === "release" ? (release ? await liveReleaseById(context.db, context.artistId, release) : null) : await latestRelease(context.db, context.artistId, isoSiteDate(context.now));
       tracks = chosen ? await playable(context, [{ release: chosen }]) : [];
     }
-    return tracks.length ? tracks : null;
+    return tracks;
   },
   classNames: [
     { selector: ".c-audio-player", description: "Audio player: the whole player ([data-playing] while it plays)" },
@@ -102,9 +106,6 @@ export const audioPlayerComponent = defineComponent<Props, Data>({
     { selector: ".c-audio-player__volume", description: "Audio player: the volume slider and its icon" },
   ],
   css: `.c-audio-player {
-  position: sticky;
-  bottom: 0;
-  z-index: 10;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -179,5 +180,5 @@ export const audioPlayerComponent = defineComponent<Props, Data>({
   font-variant-numeric: tabular-nums;
   color: var(--bc-color-muted-text);
 }`,
-  render: ({ heading, showVolume, data }) => (data ? <AudioPlayer tracks={data} heading={heading} showVolume={showVolume} /> : null),
+  render: ({ label, showVolume, data }) => (data ? <AudioPlayer tracks={data} label={label} showVolume={showVolume} /> : null),
 });

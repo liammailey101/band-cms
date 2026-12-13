@@ -33,7 +33,8 @@ export function useKeepPlayingAcrossPages(active: boolean) {
       const href = followInPlace(link, window.location);
       if (!href) return;
       event.preventDefault();
-      moved.current = true;
+      // A link to the Page already shown changes nothing to move focus for.
+      moved.current = href.split("#")[0] !== `${window.location.pathname}${window.location.search}`;
       router.push(href);
     }
     document.addEventListener("click", onClick);

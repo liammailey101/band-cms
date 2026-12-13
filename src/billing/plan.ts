@@ -5,8 +5,8 @@ import { artists, sites } from "../db/schema";
 import { log } from "../observability/log";
 import { syncBillingAfterChange } from "./billing";
 import type { BillingGateway } from "./gateway";
-import { isPlan, type Plan } from "./pricing";
 import { audioPlayerFeature } from "./audio-player-feature";
+import { isPlan, type Plan } from "./pricing";
 
 /**
  * A Site's Plan (CONTEXT.md: Plan), and the one place that says whether a

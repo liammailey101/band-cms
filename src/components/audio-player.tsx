@@ -7,7 +7,8 @@ import { useKeepPlayingAcrossPages } from "./keep-playing";
 type Props = {
   /** What the player offers before a visitor chooses anything: a Release's tracks, or a hand-picked list. */
   tracks: QueueTrack[];
-  heading: string;
+  /** The player's name for screen readers (its region's label). */
+  label: string;
   showVolume: boolean;
 };
 
@@ -21,7 +22,7 @@ const noSubscription = () => () => {};
  * between the Site's Pages. Nothing plays until the visitor presses play
  * (WCAG 1.4.2). It needs JavaScript, so it shows only once that has run.
  */
-export function AudioPlayer({ tracks, heading, showVolume }: Props) {
+export function AudioPlayer({ tracks, label, showVolume }: Props) {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const queue = ready ? siteAudioQueue() : null;
@@ -32,14 +33,15 @@ export function AudioPlayer({ tracks, heading, showVolume }: Props) {
 
   const loaded = state.index >= 0;
   const shown = state.tracks[loaded ? state.index : 0] ?? tracks[0];
+  // Nothing offered and nothing sent yet: nothing to show, though it still keeps whatever is pressed playing.
   if (!shown) return null;
   const name = `${shown.title}${shown.clip ? " (clip)" : ""}`;
   const atLast = !loaded || state.index >= state.tracks.length - 1;
   const max = Math.max(state.duration, 0);
 
   return (
-    <section className="c-audio-player" aria-label={heading || "Audio player"} data-playing={state.playing ? "" : undefined}>
-      <div className="c-audio-player__now">
+    <section className="c-audio-player" aria-label={label || "Audio player"} data-playing={state.playing ? "" : undefined}>
+      <div className="c-audio-player__now" aria-live="polite">
         <p className="c-audio-player__title">{name}</p>
         <p className="c-audio-player__release">{shown.release}</p>
       </div>

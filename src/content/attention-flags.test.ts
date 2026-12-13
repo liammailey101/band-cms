@@ -15,7 +15,7 @@ import { componentRegistry, mediaIdsOf } from "../components/registry";
 import { GIG_RULES, NEWS_RULES, PHOTO_GALLERY_RULES, RELEASE_RULES, SONG_RULES, VIDEO_GALLERY_RULES } from "./publish-rules";
 
 /** The rules each ATTENTION_RULES_VERSION was worked out under. */
-const RULES_FINGERPRINTS: Record<number, string> = { 1: "8e75ec39535b5d13", 2: "0856fc536d69cf39", 3: "5f07e5b5ba6e7a32", 4: "e406a097e2282e99", 5: "e821b9399f5d9e9a", 6: "ea4ac9a810694e42" };
+const RULES_FINGERPRINTS: Record<number, string> = { 1: "8e75ec39535b5d13", 2: "0856fc536d69cf39", 3: "5f07e5b5ba6e7a32", 4: "e406a097e2282e99", 5: "e821b9399f5d9e9a", 6: "4af948e84eb3df73" };
 
 function rulesFingerprint() {
   const rules = [GIG_RULES, NEWS_RULES, PHOTO_GALLERY_RULES, RELEASE_RULES, SONG_RULES, VIDEO_GALLERY_RULES, pageRules(componentRegistry)];

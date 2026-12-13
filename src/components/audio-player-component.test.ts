@@ -57,7 +57,7 @@ describe("the Audio player Component", () => {
     expect(await audioPlayerComponent.load!(settings({ source: "release", release: ep.id }), context)).toEqual([
       { src: `/_media/${kicks.id}/web.mp3`, title: "Teenage Kicks", release: "Teenage Kicks EP", clip: false },
     ]);
-    expect(await audioPlayerComponent.load!(settings({ source: "release", release: "" }), context)).toBeNull();
+    expect(await audioPlayerComponent.load!(settings({ source: "release", release: "" }), context)).toEqual([]);
     expect(
       await audioPlayerComponent.load!(settings({ source: "picked", picked: "summer | here comes the summer\nunreleased | Secret\nteenage-kicks | Smarter Than U\nteenage-kicks | Teenage Kicks" }), context),
     ).toMatchObject([{ title: "Here Comes the Summer" }, { title: "Teenage Kicks" }]);
