@@ -50,6 +50,7 @@ import { enquiryFormComponent } from "./enquiry-form";
 import { fanClubComponent } from "./fan-club";
 import { fanStoriesComponent } from "./fan-stories";
 import { fanInviteComponent, membershipCardComponent, presaleCodesComponent } from "./fan-member-area";
+import { audioPlayerComponent } from "./audio-player-component";
 
 /** A set of Component types, by stored type name. */
 export class ComponentRegistry {
@@ -100,6 +101,7 @@ export const componentRegistry = new ComponentRegistry([
   membershipCardComponent,
   presaleCodesComponent,
   fanInviteComponent,
+  audioPlayerComponent,
   fanStoriesComponent,
   searchBoxComponent,
   legalPageComponent,
