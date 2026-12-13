@@ -87,7 +87,9 @@ describe("the Audio player", () => {
       // The same page, not a new one: the audio carried on.
       expect(await page.evaluate(() => (window as unknown as { stayedHere?: boolean }).stayedHere)).toBe(true);
       await player.getByRole("button", { name: "Pause True Confessions (clip)" }).waitFor();
-      expect(await page.evaluate(() => document.activeElement?.id)).toBe("main");
+      await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("main");
+      // The new Page's title, as a new page load would give (read out by screen readers).
+      await expect.poll(() => page.title()).toBe("about");
       const playingAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
       expect(playingAxe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
 

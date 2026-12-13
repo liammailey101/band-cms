@@ -44,9 +44,17 @@ export function useKeepPlayingAcrossPages(active: boolean) {
   // After moving in place: to the new Page's main content, as on a new page load (focus would otherwise stay on a link that is gone).
   useEffect(() => {
     if (!moved.current) return;
-    moved.current = false;
-    // After the new Page has been put in place.
-    const frame = requestAnimationFrame(() => document.getElementById("main")?.focus({ preventScroll: true }));
+    // The new Page's content may be put in place a little after the address changes, replacing the element
+    // focused: keep focus on the main content for the next few frames, unless the visitor moves it.
+    let frames = 0;
+    let frame = 0;
+    const settle = () => {
+      const main = document.getElementById("main");
+      if (main && (document.activeElement === document.body || document.activeElement === null || frames === 0)) main.focus({ preventScroll: true });
+      if (++frames < 30) frame = requestAnimationFrame(settle);
+      else moved.current = false;
+    };
+    frame = requestAnimationFrame(settle);
     return () => cancelAnimationFrame(frame);
   }, [pathname, search]);
 }
