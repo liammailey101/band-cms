@@ -1,3 +1,0 @@
-ALTER TABLE "pages" ADD COLUMN "takeover_starts_at" timestamp with time zone;--> statement-breakpoint
-ALTER TABLE "pages" ADD COLUMN "takeover_ends_at" timestamp with time zone;--> statement-breakpoint
-ALTER TABLE "pages" ADD CONSTRAINT "pages_takeover_times" CHECK (("pages"."takeover_starts_at" is null and "pages"."takeover_ends_at" is null) or ("pages"."takeover_starts_at" is not null and "pages"."takeover_ends_at" > "pages"."takeover_starts_at"));
