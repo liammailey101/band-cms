@@ -1671,3 +1671,39 @@ export const analyticsSocialVisits = pgTable(
   },
   (t) => [primaryKey({ columns: [t.siteId, t.day, t.postId, t.network] }), index("analytics_social_visits_post").on(t.postId)],
 );
+
+/** The first design the AI site creator made from a Design brief (#207): a Base template, and the whole look as CSS for it (ADR 0011). */
+export type FirstDesign = {
+  /** A Base template id (src/templates/base-templates.ts). */
+  templateId: string;
+  /** Written against the published class names (docs/site-css.md); shown after the template's own custom CSS. */
+  css: string;
+  /** The creator's few words on the design, for the Designer. */
+  summary: string;
+};
+
+/**
+ * One Site's work with the AI site creator (CONTEXT.md: Design session): its
+ * Design brief and what the creator made of it. Nothing in it is live: a
+ * private preview link shows the design with Sample content.
+ */
+export const designSessions = pgTable(
+  "design_sessions",
+  {
+    id: id(),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    brief: text("brief").notNull(),
+    /** Null until the creator answers, and when it gave no usable design (see `failure`). */
+    design: jsonb("design").$type<FirstDesign>(),
+    /** Why no design came back: "refused" (the model declined) or "failed" (no usable answer). */
+    failure: text("failure"),
+    /** The private preview link (hashed); a new one replaces the last. */
+    previewTokenHash: text("preview_token_hash").unique(),
+    previewExpiresAt: timestamp("preview_expires_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("design_sessions_site").on(t.siteId)],
+);

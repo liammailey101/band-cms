@@ -39,7 +39,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `site.page.not_found` | info | `path`, `durationMs`, Site tags, and `reason: "page-number"` for a page number past every list's end | The Site exists but nothing is at the path: no Page, no page of a Page's lists, no live item under a Detail layout's URL pattern; or a page number past every list's end |
 | `site.detail.served` | info | `path`, `contentType` (`news`, `gig`, `release`, `photo-gallery`, `video-gallery`, `song`), `itemId`, `durationMs`, Site tags | A Content item was shown through the Site's Detail layout |
 | `site.preview.served` | info | `pageId`, `durationMs`, Site tags | A private preview link showed a Page's Draft |
-| `site.preview.refused` | info | `reason` (`unknown`, `expired`, `other-site`), `durationMs`, Site tags | A preview link showed nothing. `unknown` also covers links ended by publishing or discarding. |
+| `site.design_preview.served` | info | `designSessionId`, `durationMs`, Site tags | A Design session's private preview link showed its design (`/_design/<token>`) |
+| `site.preview.refused` | info | `reason` (`unknown`, `expired`, `other-site`), `durationMs`, Site tags | A preview link (a Page's or a design's) showed nothing. `unknown` also covers links ended by publishing or discarding. |
 | `site.old_address.redirected` | info | `path`, `to`, `durationMs`, Site tags | An old address was sent on permanently (308): a Content item's URL name from before it changed, or one of the Site's redirects |
 | `site.media.not_found` | info | `siteId` (or null), `mediaId` | A Site was asked for media that isn't its Artist's, doesn't exist, or isn't served (such as an image's original) |
 | `site.video_thumbnail.not_found` | info | `siteId` (or null), `videoId` | A Site was asked for a video poster that isn't a YouTube video in its Artist's published Video galleries |
@@ -115,6 +116,14 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `media.tags_suggested` | `artistId`, `suggested`, `looked` (counts): the tagging job (`npm run media:suggest-tags`) |
 | `media.describe_skipped` | `mediaId`, `stopReason`: Claude gave no suggestion for a photo (declined) |
 | `media.describe_failed` | `mediaId`, `status`: a request to look at a photo failed; the next run tries it again (warn) |
+| `design.session_started` | `designSessionId`, `artistId`, `siteId`, `model`: a Designer sent a Design brief to the AI site creator |
+| `design.model_called` | `designSessionId`, `model` (the one that answered), `outcome` (`answered`, `refused`, `failed`), `usedInput`, `usedOutput`, `usedCacheRead`, `usedCacheWrite` (token counts), `costEstimateUsd` (null for a model not in the price list), `durationMs`: one call to the creator's model (ADR 0010) |
+| `design.answer_refused` | `designSessionId`, `problem`: the model's design failed the CSS checks and is sent back once |
+| `design.first_design_made` | `designSessionId`, `templateId`, `cssLength` |
+| `design.first_design_failed` | `designSessionId`, `failure` (`refused`, `failed`): no usable design came back (warn) |
+| `design.model_failed` | `model`, `status`, `error`: a request to the model failed (warn) |
+| `design.model_answer_unreadable` | `model`, `stopReason`: the model's answer could not be read as a design (warn) |
+| `design.preview_link_created` | `designSessionId`, `siteId` |
 | `media.tag_suggestions_applied` | `artistId`, `count` |
 | `media.bulk_deleted` | `artistId`, `done`, `refused` (counts). Each deleted item also logs its own `media.deleted`. |
 | `news.created`, `news.draft_saved`, `news.unpublished`, `news.draft_discarded`, `news.deleted` | `artistId`, `newsPostId` |

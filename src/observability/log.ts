@@ -154,8 +154,9 @@ function scrub(value: unknown, key = ""): unknown {
 /**
  * A request path fit to log: no query string, and no secret path segments.
  * A Site's private preview links carry their token in the path
- * (`/_preview/<token>`, see src/sites/current-site.ts), so it is replaced.
+ * (`/_preview/<token>` and design previews' `/_design/<token>`, see
+ * src/sites/resolve-path.ts), so it is replaced.
  */
 export function loggablePath(path: string) {
-  return path.split("?")[0].replace(/(^|\/)_preview\/[^/]*/, "$1_preview/[redacted]");
+  return path.split("?")[0].replace(/(^|\/)(_preview|_design)\/[^/]*/, "$1$2/[redacted]");
 }

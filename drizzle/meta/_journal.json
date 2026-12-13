@@ -435,6 +435,13 @@
       "when": 1797199076407,
       "tag": "0061_site_analytics_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797204271748,
+      "tag": "0062_design_sessions",
+      "breakpoints": true
     }
   ]
 }

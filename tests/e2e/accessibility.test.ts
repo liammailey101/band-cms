@@ -503,6 +503,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Page builder with a Page settings error", () => `/midnight-mango${builderPath}?error=path-taken&field=slug`],
     ["Site Pages with a field error", () => `/midnight-mango${sitePath}?error=path-invalid&field=slug`],
     ["Theme", () => `/midnight-mango${sitePath}/theme?saved=1`],
+    ["Design with AI", () => `/midnight-mango${sitePath}/design`],
+    ["Design with AI with a brief error", () => `/midnight-mango${sitePath}/design?error=brief-missing&field=brief`],
     ["Media library", () => `/midnight-mango/artists/${undertonesId}/media?uploaded=1`],
     ["Media library with an error", () => `/midnight-mango/artists/${undertonesId}/media?error=media-unsupported&field=file`],
     ["Media library search", () => `/midnight-mango/artists/${undertonesId}/media?q=nothing-matches`],
