@@ -3,7 +3,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
-import { countsVisits } from "../analytics/plus";
+import { siteHasPlus } from "../billing/plan";
 import { parseEmbed, streamingPlayer, type EmbedPlayer } from "../components/embeds";
 import type { Db } from "../db/client";
 import { artists, componentInstances, pages, releases, siteLegal, sites, videoGalleries, workspaces, type MailingListProvider } from "../db/schema";
@@ -137,7 +137,7 @@ export async function legalForSite(db: Db, site: { id: string; artistId: string 
       .leftJoin(siteLegal, eq(siteLegal.siteId, sites.id))
       .where(eq(sites.id, site.id)),
     detectServices(db, site),
-    countsVisits(db, site.id, new Date()),
+    siteHasPlus(db, site.id),
   ]);
   return {
     siteName: row?.siteName ?? "",

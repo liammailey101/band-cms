@@ -4,7 +4,7 @@ import { getDb } from "../db/client";
 import { log } from "../observability/log";
 import { clientIp } from "../security/client-ip";
 import { isPersonViewing, recordPageView } from "./counting";
-import { countsVisits } from "./plus";
+import { siteHasPlus } from "../billing/plan";
 
 /**
  * Count a Site page as it is served (Site analytics, #189): a person's browser (not a bot or a
@@ -27,7 +27,7 @@ export async function countPageView(page: { siteId: string; isPreview: boolean }
   after(async () => {
     try {
       const db = getDb();
-      if (await countsVisits(db, view.siteId, now)) await recordPageView(db, view, now);
+      if (await siteHasPlus(db, view.siteId)) await recordPageView(db, view, now);
     } catch (error) {
       log.error("analytics.count_failed", error, { siteId: view.siteId });
     }

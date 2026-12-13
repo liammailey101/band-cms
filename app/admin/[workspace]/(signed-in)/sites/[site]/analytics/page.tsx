@@ -69,7 +69,7 @@ export default async function SiteAnalyticsScreen({ params, searchParams }: Prop
   const query = await searchParams;
   const range = readDayRange(query, now);
   const { staff } = await requireStaff(slug);
-  const report = await siteAnalytics(getDb(), staff, siteId, range, now).catch(notFoundOnRefusal);
+  const report = await siteAnalytics(getDb(), staff, siteId, range).catch(notFoundOnRefusal);
   const { site, totals, days } = report;
   const path = adminPath(slug, `/sites/${site.id}/analytics`);
   const busiest = days.reduce((best, day) => (day.visitors > best.visitors ? day : best), days[0]);

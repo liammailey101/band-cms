@@ -5,7 +5,7 @@ import { WorkspaceError } from "../admin/workspace-error";
 import { isoSiteDate } from "../content/dates";
 import type { Db } from "../db/client";
 import { analyticsDays, analyticsPages, analyticsReferrers, artists, sites } from "../db/schema";
-import { countsVisits } from "./plus";
+import { siteHasPlus } from "../billing/plan";
 
 /** A span of whole UK days, both ends included, as "2026-12-10" dates. */
 export type DayRange = { from: string; to: string };
@@ -76,7 +76,7 @@ export type SiteAnalytics = {
 };
 
 /** A Site's analytics over `range`, for Staff who may see them (owners, Editors and Designers of its Artist). */
-export async function siteAnalytics(db: Db, actor: Actor, siteId: string, range: DayRange, now: Date): Promise<SiteAnalytics> {
+export async function siteAnalytics(db: Db, actor: Actor, siteId: string, range: DayRange): Promise<SiteAnalytics> {
   if (!isUuid(siteId)) throw new WorkspaceError("site-not-found");
   const [site] = await db
     .select({ id: sites.id, name: sites.name, artistId: sites.artistId, artistName: artists.name })
@@ -106,7 +106,7 @@ export async function siteAnalytics(db: Db, actor: Actor, siteId: string, range:
       .groupBy(analyticsReferrers.source)
       .orderBy(desc(views), analyticsReferrers.source)
       .limit(TOP_ROWS),
-    countsVisits(db, site.id, now),
+    siteHasPlus(db, site.id),
   ]);
   const byDay = new Map(dayRows.map((row) => [row.day, row]));
   const days = daysOf(range).map((day) => ({ day, pageViews: byDay.get(day)?.pageViews ?? 0, visitors: byDay.get(day)?.visitors ?? 0 }));

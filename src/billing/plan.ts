@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { SITE_ANALYTICS_FEATURE } from "../analytics/plus-feature";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
 import { artists, sites } from "../db/schema";
@@ -37,7 +38,7 @@ export type PlusFeature = {
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** Every Plus feature. Each Plus feature's ticket adds itself here. */
-export const PLUS_FEATURES: PlusFeature[] = [];
+export const PLUS_FEATURES: PlusFeature[] = [SITE_ANALYTICS_FEATURE];
 
 /** What will stop if the Site moves back to Standard, feature by feature (features it doesn't use left out). */
 export async function whatStopsOnStandard(db: Db, siteId: string, features: readonly PlusFeature[] = PLUS_FEATURES) {

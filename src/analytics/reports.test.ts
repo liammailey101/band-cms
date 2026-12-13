@@ -2,7 +2,9 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
-import { analyticsSalts, artistRoles, type ArtistRole } from "../db/schema";
+import { eq } from "drizzle-orm";
+import { whatStopsOnStandard } from "../billing/plan";
+import { analyticsSalts, artistRoles, sites, type ArtistRole } from "../db/schema";
 import { dropKeptSalt, recordPageView } from "./counting";
 import { readDayRange, siteAnalytics } from "./reports";
 
@@ -57,7 +59,7 @@ describe("siteAnalytics", () => {
     await view("/news", new Date("2026-12-10T09:00:00Z"), { ip: "198.51.100.1", referrer: "https://www.instagram.com/" });
     await view("/", new Date("2026-11-01T09:00:00Z"));
 
-    const report = await siteAnalytics(db, owner, site.id, { from: "2026-12-07", to: "2026-12-10" }, now);
+    const report = await siteAnalytics(db, owner, site.id, { from: "2026-12-07", to: "2026-12-10" });
 
     expect(report.days).toEqual([
       { day: "2026-12-07", pageViews: 0, visitors: 0 },
@@ -73,15 +75,24 @@ describe("siteAnalytics", () => {
     expect(report.referrers).toEqual([{ source: "instagram.com", views: 2 }]);
   });
 
+  it("says whether visits are counted now: only while the Site has Plus, which lists it in what stops on Standard", async () => {
+    const { site, owner } = await aSite();
+    const range = { from: "2026-12-10", to: "2026-12-10" };
+    expect((await siteAnalytics(db, owner, site.id, range)).counting).toBe(false);
+    await db.update(sites).set({ plan: "plus" }).where(eq(sites.id, site.id));
+    expect((await siteAnalytics(db, owner, site.id, range)).counting).toBe(true);
+    expect(await whatStopsOnStandard(db, site.id)).toContainEqual({ feature: "Site analytics", stops: [expect.stringContaining("stop being counted")] });
+  });
+
   it("is for owners, Editors and Designers, not contributors nor other Workspaces", async () => {
     const { site, withRole } = await aSite();
     const range = { from: "2026-12-10", to: "2026-12-10" };
-    await expect(siteAnalytics(db, await withRole("editor"), site.id, range, now)).resolves.toBeTruthy();
-    await expect(siteAnalytics(db, await withRole("designer"), site.id, range, now)).resolves.toBeTruthy();
-    await expect(siteAnalytics(db, await withRole("contributor"), site.id, range, now)).rejects.toThrow();
+    await expect(siteAnalytics(db, await withRole("editor"), site.id, range)).resolves.toBeTruthy();
+    await expect(siteAnalytics(db, await withRole("designer"), site.id, range)).resolves.toBeTruthy();
+    await expect(siteAnalytics(db, await withRole("contributor"), site.id, range)).rejects.toThrow();
 
     const other = await givenWorkspace(db);
     const stranger = await givenStaff(db, { workspaceId: other.id, email: "owner@other.test", isOwner: true });
-    await expect(siteAnalytics(db, stranger, site.id, range, now)).rejects.toMatchObject({ code: "site-not-found" });
+    await expect(siteAnalytics(db, stranger, site.id, range)).rejects.toMatchObject({ code: "site-not-found" });
   });
 });
