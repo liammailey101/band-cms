@@ -387,6 +387,370 @@ ${ONE_COLUMN_CSS}`,
   detailLayouts: DETAIL_LAYOUTS,
 };
 
+/** Cream paper, as a faint fractal-noise grain drawn by the browser (no file to load). */
+const PAPER_GRAIN = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.32 0 0 0 0 0.18 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E")`;
+
+/**
+ * Heritage: for folk, roots and trad acts. Cream paper with a fine grain,
+ * an ornate serif set like letterpress, and the Artist's photo and the
+ * Line-up in mounted frames; gigs lead, then the record, words from the
+ * press and news.
+ */
+const HERITAGE: BaseTemplate = {
+  id: "heritage",
+  name: "Heritage",
+  description: "For folk, roots and trad acts: cream paper, an ornate letterpress serif and framed portraits, with the gigs coming up, the latest record and what the press say.",
+  theme: {
+    tokens: {
+      ...DEFAULT_TOKENS,
+      background: "#efe4cc",
+      contentBackground: "#f5edda",
+      surface: "#ebdfc3",
+      text: "#2b2116",
+      headingText: "#3a2416",
+      mutedText: "#5b4a36",
+      primary: "#6e2a1c",
+      onPrimary: "#fbf5e6",
+      link: "#7a2e1d",
+      headingFont: "playfair-display",
+      bodyFont: "libre-baskerville",
+      spacing: 8,
+      radius: 0,
+      buttonStyle: "outline",
+    },
+    customCss: `/* Heritage: cream paper, letterpress headings and framed portraits. */
+.c-page-content,
+.c-header,
+.c-footer {
+  background-image: ${PAPER_GRAIN};
+}
+.c-header {
+  border-block-end: 3px double var(--bc-color-text);
+}
+.c-footer {
+  border-block-start: 3px double var(--bc-color-text);
+}
+/* Letterpress: small capitals, widely spaced, with a light edge as if pressed into the paper. */
+h1, h2 {
+  font-variant-caps: small-caps;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.55);
+}
+h2 {
+  text-align: center;
+}
+/* A fleuron under each section heading (decorative only: nothing is read out). */
+h2::after {
+  content: "\\2766" / "";
+  display: block;
+  margin-block-start: var(--bc-space-1);
+  font-size: 1.25rem;
+  color: var(--bc-color-primary);
+}
+.c-header__name {
+  font-variant-caps: small-caps;
+  letter-spacing: 0.08em;
+}
+/* The Artist's photo as a mounted portrait: a cream mount, a thin rule and a soft shadow. */
+.c-artist-hero {
+  padding: var(--bc-space-6) var(--bc-space-3) var(--bc-space-4);
+  text-align: center;
+}
+.c-artist-hero__image {
+  width: min(34rem, 100%);
+  height: auto;
+  max-height: none;
+  aspect-ratio: 4 / 5;
+  margin-inline: auto;
+  padding: var(--bc-space-2);
+  border: 1px solid #8a6a43;
+  outline: var(--bc-space-1) solid #fbf5e6;
+  outline-offset: 0;
+  background: #fbf5e6;
+  box-shadow: 0 0 0 calc(var(--bc-space-1) + 1px) #8a6a43, 0 1.25rem 2.5rem rgb(58 36 22 / 0.3);
+}
+.c-artist-hero__text {
+  max-width: 40rem;
+  margin: var(--bc-space-4) auto 0;
+}
+.c-artist-hero h1 {
+  font-size: clamp(2.5rem, 7vw, 5rem);
+  line-height: 1.05;
+}
+.c-artist-hero__bio {
+  font-size: 1.125rem;
+  font-style: italic;
+}
+.c-lineup-grid__items {
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+}
+.c-lineup-grid__photo {
+  padding: var(--bc-space-1);
+  border: 1px solid #8a6a43;
+  background: #fbf5e6;
+  box-shadow: 0 0.5rem 1.25rem rgb(58 36 22 / 0.25);
+}
+.c-lineup-grid__member,
+.c-lineup-grid__name {
+  text-align: center;
+}
+.c-press-quotes blockquote {
+  font-family: var(--bc-font-heading);
+  font-size: 1.375rem;
+  font-style: italic;
+}
+.c-release-latest__title {
+  font-size: clamp(1.75rem, 4vw, 2.75rem);
+  line-height: 1.1;
+}
+.c-release-latest__artwork {
+  padding: var(--bc-space-1);
+  border: 1px solid #8a6a43;
+  background: #fbf5e6;
+}
+${ONE_COLUMN_CSS}
+.c-hero-banner--medium {
+  background: transparent;
+}`,
+  },
+  frame: FRAME,
+  pages: [
+    {
+      path: "/",
+      title: "Home",
+      components: [
+        { type: "artist-hero", props: { showName: true, showShortBio: true } },
+        { type: "gig-upcoming", props: { heading: "Coming up", limit: 6, moreLink: "/gigs", moreLabel: "All gigs" } },
+        { type: "release-latest", props: { heading: "The latest record", includeUpcoming: true } },
+        { type: "press-quotes", props: { heading: "What they say", limit: 3 } },
+        { type: "news-latest", props: { heading: "News from the road", moreLink: "/news" } },
+        { type: "mailing-list", props: { heading: "Letters home", intro: "News of new songs and gigs near you, now and then." } },
+      ],
+    },
+    ...INNER_PAGES,
+  ],
+  detailLayouts: DETAIL_LAYOUTS,
+};
+
+const BOOK_US_NAVIGATION = ["Home | /", "Set list | /set-list", "Reviews | /reviews", "Videos | /videos", "Photos | /photos", "Gigs | /gigs", "About | /about", "Price me a gig | /book"].join("\n");
+
+/** The booking form's questions: what a function band needs to price a gig. */
+const BOOKING_QUESTIONS = [
+  "Your name | text | required",
+  "Your email | reply email",
+  "Phone | phone",
+  "Type of event | choice: Wedding, Party or celebration, Corporate event, Festival, Other | required",
+  "Date of the event | date | required",
+  "Venue and town | text | required",
+  "Number of guests | number",
+  "Anything else we should know | long text",
+].join("\n");
+
+const gigType = (heading: string, text: string): ComponentSpec => ({
+  type: "rich-text",
+  props: { width: "content", blocks: [{ type: "heading", level: 3, text: heading }, { type: "paragraph", text }] },
+});
+
+/**
+ * Book us: for function, tribute and wedding bands, whose Site is there to
+ * win bookings. A "Price me a gig" button under the Artist's photo, the
+ * kinds of event they play, reviews, videos and the set list, and a booking
+ * Enquiry form at /book.
+ */
+const BOOK_US: BaseTemplate = {
+  id: "book-us",
+  name: "Book us",
+  description: "For function, tribute and wedding bands: a Price me a gig button under the photo, the events you play, reviews, videos, the set list and a booking form. Bright and friendly.",
+  theme: {
+    tokens: {
+      ...DEFAULT_TOKENS,
+      background: "#ffffff",
+      contentBackground: "#ffffff",
+      surface: "#fdf2f6",
+      text: "#1c1a29",
+      headingText: "#1c1a29",
+      mutedText: "#4f4a63",
+      primary: "#a3174f",
+      onPrimary: "#ffffff",
+      link: "#a3174f",
+      headingFont: "poppins",
+      bodyFont: "inter",
+      spacing: 8,
+      radius: 12,
+      buttonStyle: "solid",
+    },
+    customCss: `/* Book us: everything points at the Price me a gig button. */
+.c-header__item:last-child .c-header__link {
+  padding: var(--bc-space-1) var(--bc-space-2);
+  border-radius: 999px;
+  background: var(--bc-color-primary);
+  color: var(--bc-color-on-primary);
+  text-decoration: none;
+}
+.c-artist-hero {
+  margin-block-end: 0;
+}
+.c-artist-hero__image {
+  height: min(70vh, 40rem);
+  max-height: none;
+}
+.c-artist-hero__text {
+  max-width: var(--bc-content-width);
+  margin: 0 auto;
+  padding: var(--bc-space-4) var(--bc-space-3) 0;
+  text-align: center;
+}
+.c-artist-hero h1 {
+  font-size: clamp(2.25rem, 6vw, 4.5rem);
+  line-height: 1.05;
+}
+.c-artist-hero__bio {
+  font-size: 1.25rem;
+}
+/* The call to action right under the photo reads as part of the hero. */
+.c-artist-hero + .c-call-to-action {
+  margin-block-start: 0;
+}
+.c-artist-hero + .c-call-to-action .c-call-to-action__inner {
+  border: 0;
+  background: none;
+  text-align: center;
+}
+.c-call-to-action__action {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--bc-space-2) var(--bc-space-3);
+}
+.c-call-to-action__button {
+  padding: var(--bc-space-2) var(--bc-space-4);
+  border-radius: 999px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.c-section .c-columns--3 {
+  padding-inline: var(--bc-space-3);
+}
+.c-columns--3 .c-rich-text {
+  max-width: none;
+  height: 100%;
+  padding: var(--bc-space-3);
+  border-radius: var(--bc-radius);
+  background: var(--bc-color-surface);
+}
+.c-press-quotes {
+  max-width: var(--bc-content-width);
+}
+.c-press-quotes__items {
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+}
+.c-press-quotes__item {
+  padding: var(--bc-space-3);
+  border-radius: var(--bc-radius);
+  background: var(--bc-color-surface);
+}
+.c-press-quotes blockquote::before {
+  content: "\\201C" / "";
+  display: block;
+  height: 2.25rem;
+  font-family: var(--bc-font-heading);
+  font-size: 4rem;
+  line-height: 1;
+  color: var(--bc-color-primary);
+}
+.c-press-quotes blockquote {
+  padding: 0;
+  border: 0;
+  font-size: 1.125rem;
+}
+.c-lineup-grid__items {
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+}
+.c-enquiry-form {
+  max-width: 44rem;
+}
+${ONE_COLUMN_CSS}`,
+  },
+  frame: [
+    { type: "header", props: { navigation: BOOK_US_NAVIGATION } },
+    { type: "page-content" },
+    { type: "footer", props: { links: FOOTER_LINKS } },
+  ],
+  pages: [
+    {
+      path: "/",
+      title: "Home",
+      components: [
+        { type: "artist-hero", props: { showName: true, showShortBio: true } },
+        {
+          type: "call-to-action",
+          props: { frame: "none", label: "Price me a gig", link: "/book", secondLabel: "Hear the set list", secondLink: "/set-list" },
+        },
+        {
+          type: "section",
+          props: { heading: "What we play for", width: "wide" },
+          slots: [
+            [
+              {
+                type: "columns",
+                props: { count: "3", widths: "equal" },
+                slots: [
+                  [gigType("Weddings", "From the first dance to the last song of the night, with a DJ playlist between sets.")],
+                  [gigType("Parties and corporate events", "Birthdays, anniversaries, Christmas parties and awards nights, with a set to fit the crowd.")],
+                  [gigType("Festivals and venues", "Full shows for festivals, theatres and clubs, with our own sound and lights if you need them.")],
+                ],
+              },
+            ],
+          ],
+        },
+        { type: "press-quotes", props: { heading: "What our clients say", limit: 3 } },
+        { type: "video-picks", props: { heading: "See us live", count: 3, moreLink: "/videos" } },
+        { type: "lineup-grid", props: { heading: "Meet the band" } },
+        {
+          type: "call-to-action",
+          props: { frame: "box", heading: "Is your date free?", text: "Tell us the date and venue and we'll come back with a price.", label: "Price me a gig", link: "/book" },
+        },
+      ],
+    },
+    {
+      path: "/book",
+      title: "Price me a gig",
+      components: [
+        titleBand("Price me a gig", "Tell us about your event and we'll send you a price and check we're free."),
+        {
+          type: "enquiry-form",
+          props: {
+            heading: "",
+            formName: "Booking",
+            // Kept under Enquiries until an owner adds the address to email them to.
+            inboxOnly: true,
+            fields: BOOKING_QUESTIONS,
+            submitLabel: "Send my enquiry",
+            thanks: "Thanks, we've got your enquiry. We'll email you a price soon.",
+          },
+        },
+      ],
+    },
+    {
+      path: "/set-list",
+      title: "Set list",
+      components: [
+        titleBand("Set list", "A taste of what we play. Ask for a favourite when you book."),
+        { type: "song-list", props: { heading: "", layout: "letters", showWriters: true, linkSongs: "with-lyrics" } },
+      ],
+    },
+    { path: "/reviews", title: "Reviews", components: [titleBand("Reviews"), { type: "press-quotes", props: { heading: "", limit: 50 } }] },
+    ...INNER_PAGES.filter((page) => page.path !== "/news" && page.path !== "/releases").map((page) =>
+      page.path === "/gigs" ? { ...page, components: [titleBand("Gigs", "Our public gigs. Private bookings aren't listed."), { type: "gig-upcoming" }] } : page,
+    ),
+  ],
+  detailLayouts: {
+    ...DETAIL_LAYOUTS,
+    song: { path: "/set-list/{slug}", title: "Song", components: [{ type: "song-header" }, { type: "song-notes" }, { type: "song-lyrics" }] },
+  },
+};
+
 /**
  * Tour poster: a gig poster. The name huge and stacked in tall condensed
  * capitals over a black and white photo, the tour dates straight after in
@@ -869,7 +1233,7 @@ ${ONE_COLUMN_CSS}
 };
 
 /** Every Base template, in the order owners see them. */
-export const BASE_TEMPLATES: readonly BaseTemplate[] = [PHOTO_HERO, RELEASE_SPOTLIGHT, DARK_STAGE, TOUR_POSTER, BOLD_BRAND, MINIMAL_EDITORIAL];
+export const BASE_TEMPLATES: readonly BaseTemplate[] = [PHOTO_HERO, RELEASE_SPOTLIGHT, DARK_STAGE, TOUR_POSTER, BOLD_BRAND, MINIMAL_EDITORIAL, HERITAGE, BOOK_US];
 
 /** The template with this id, or null for "blank" or an unknown id. */
 export function findBaseTemplate(id: string) {
