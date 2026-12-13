@@ -6,6 +6,9 @@ import { log } from "../observability/log";
 import { syncBillingAfterChange } from "./billing";
 import type { BillingGateway } from "./gateway";
 import { isPlan, type Plan } from "./pricing";
+import { planHasPlus } from "./plus-check";
+import { countdownFeature } from "../sites/countdown-feature";
+import { linkInBioFeature } from "../sites/link-in-bio";
 import { SOCIAL_POSTING } from "../social/plus-feature";
 
 /**
@@ -14,13 +17,8 @@ import { SOCIAL_POSTING } from "../social/plus-feature";
  * with a plan it already loaded) and never reads the Plan itself.
  */
 
-export const planHasPlus = (plan: Plan) => plan === "plus";
-
-/** Whether the Site is on the Plus Plan; false for a Site that doesn't exist. */
-export async function siteHasPlus(db: Pick<Db, "select">, siteId: string) {
-  const [site] = await db.select({ plan: sites.plan }).from(sites).where(eq(sites.id, siteId));
-  return site ? planHasPlus(site.plan) : false;
-}
+// The check itself lives apart, so Components can ask it without loading the Plus features (which load the Page builder).
+export { planHasPlus, siteHasPlus } from "./plus-check";
 
 /**
  * A Plus feature, for moving a Site back to Standard: `whatStops` says, in
@@ -33,12 +31,22 @@ export type PlusFeature = {
   whatStops(db: Db, siteId: string): Promise<string[]>;
   /** Run in the transaction that moves the Site to Standard. */
   stop?(tx: Tx, siteId: string): Promise<void>;
+  /** Run in the transaction that puts the Site on Plus, such as giving it a Page the feature needs. */
+  start?(tx: Tx, siteId: string): Promise<void>;
 };
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** Every Plus feature. Each Plus feature's ticket adds itself here. */
-export const PLUS_FEATURES: PlusFeature[] = [SOCIAL_POSTING];
+export const PLUS_FEATURES: PlusFeature[] = [SOCIAL_POSTING, linkInBioFeature, countdownFeature];
+
+/** Start or stop each Plus feature for a Site that has just moved to `plan`. */
+export async function changePlusFeatures(tx: Tx, siteId: string, plan: Plan, features: readonly PlusFeature[] = PLUS_FEATURES) {
+  for (const feature of features) {
+    if (planHasPlus(plan)) await feature.start?.(tx, siteId);
+    else await feature.stop?.(tx, siteId);
+  }
+}
 
 /** What will stop if the Site moves back to Standard, feature by feature (features it doesn't use left out). */
 export async function whatStopsOnStandard(db: Db, siteId: string, features: readonly PlusFeature[] = PLUS_FEATURES) {
@@ -74,8 +82,8 @@ export async function setSitePlan(
   const site = await siteForPlan(db, workspaceId, siteId);
   if (site.plan === plan) return;
   await db.transaction(async (tx) => {
-    if (!planHasPlus(plan)) for (const feature of features) await feature.stop?.(tx, siteId);
     await tx.update(sites).set({ plan }).where(eq(sites.id, siteId));
+    await changePlusFeatures(tx, siteId, plan, features);
   });
   log.info("billing.site_plan", { siteId, plan, previous: site.plan });
   await syncBillingAfterChange(db, workspaceId, gateway);

@@ -1,5 +1,5 @@
 import { CONSENT_PATH } from "../sites/consent";
-import { LEGAL_PATHS } from "../sites/legal-documents";
+import { LEGAL_PATHS, LEGAL_TITLES } from "../sites/legal-documents";
 
 /**
  * The cookie banner, shown on every Page of a Site until the visitor
@@ -32,7 +32,25 @@ export function ConsentBanner({ returnPath }: { returnPath: string }) {
 }
 
 /** After every Page: the way back to the cookie choice, so withdrawing consent is as easy as giving it. */
-export function CookieSettingsLink() {
+export function CookieSettingsLink({ withLegalLinks = false }: { withLegalLinks?: boolean }) {
+  if (withLegalLinks) {
+    // A Page without the Site frame has no footer, so the Legal pages are linked here instead.
+    return (
+      <nav className="bc-cookie-settings bc-legal-links" aria-label="Legal">
+        <ul className="bc-legal-links__items">
+          <li>
+            <a href={LEGAL_PATHS.privacy}>{LEGAL_TITLES.privacy}</a>
+          </li>
+          <li>
+            <a href={LEGAL_PATHS.accessibility}>{LEGAL_TITLES.accessibility}</a>
+          </li>
+          <li>
+            <a href={LEGAL_PATHS.cookies}>Cookie settings</a>
+          </li>
+        </ul>
+      </nav>
+    );
+  }
   return (
     <p className="bc-cookie-settings">
       <a href={LEGAL_PATHS.cookies}>Cookie settings</a>
@@ -61,4 +79,16 @@ export const CONSENT_CSS = `.bc-consent {
   padding: var(--bc-space-2) var(--bc-space-3);
   font-size: 0.875rem;
   text-align: center;
+}
+.bc-legal-links__items {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--bc-space-1) var(--bc-space-3);
+  padding: 0;
+  list-style: none;
+}
+.bc-legal-links__items a {
+  display: inline-block;
+  padding-block: var(--bc-space-1);
 }`;

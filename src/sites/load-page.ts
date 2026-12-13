@@ -21,6 +21,8 @@ export type PublishedPage = {
   seoDescription?: string | null;
   /** Search engines are asked not to list it. */
   hideFromSearch?: boolean;
+  /** Shown without the Site frame (src/sites/site-frame.ts). */
+  hideFrame?: boolean;
   components: PlacedComponent[];
 };
 
@@ -37,7 +39,7 @@ export async function loadPublishedPage(db: Db, siteId: string, path: string): P
       and(eq(pages.siteId, siteId), eq(pages.path, path), isNotNull(pages.publishedAt), isNull(pages.detailOf), eq(pages.isFrame, false)),
     );
   if (!page) return null;
-  return { title: page.title, seoTitle: page.seoTitle, seoDescription: page.seoDescription, hideFromSearch: page.hideFromSearch, components: await loadComponents(db, page.id) };
+  return { title: page.title, seoTitle: page.seoTitle, seoDescription: page.seoDescription, hideFromSearch: page.hideFromSearch, hideFrame: page.hideFrame, components: await loadComponents(db, page.id) };
 }
 
 /** The Site's published Detail layouts: which Content type (and tag) each shows and its URL pattern; tagged ones first, by tag. */
