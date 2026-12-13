@@ -55,6 +55,7 @@ let importPath = "";
 let importedPath = "";
 let enquiryPageUrl = "";
 let videoPicksPageUrl = "";
+let plusSiteId = "";
 const templateSubdomain = (template: string) => `a11y-${template}-${Date.now().toString(36)}`.slice(0, 63);
 const templateSites = { "photo-hero": templateSubdomain("photo-hero"), "release-spotlight": templateSubdomain("release-spotlight"), "dark-stage": templateSubdomain("dark-stage") };
 
@@ -112,6 +113,17 @@ beforeAll(async () => {
   for (const [template, subdomain] of Object.entries(templateSites)) {
     await send(adminHost, `/midnight-mango/artists/${undertonesId}/sites`, { form: { name: `Zz A11y ${template}`, subdomain, template }, cookie: ownerCookie });
   }
+  // The Photo hero Site on Plus: it gets its Link-in-bio page; and a Page with a Countdown.
+  const billingPage = (await send(adminHost, "/midnight-mango/billing", { cookie: ownerCookie })).body;
+  plusSiteId = /Zz A11y photo-hero<\/td>[\s\S]*?name="site" value="([0-9a-f-]{36})"/.exec(billingPage)![1];
+  await send(adminHost, "/midnight-mango/billing/plan", { form: { site: plusSiteId, plan: "plus" }, cookie: ownerCookie });
+  const launchBuilder = (await send(adminHost, `/midnight-mango/sites/${plusSiteId}/pages`, { form: { title: "Launch", slug: "launch" }, cookie: ownerCookie })).headers.location as string;
+  const countdown = /#c-([0-9a-f-]{36})$/.exec((await send(adminHost, `${launchBuilder}/components`, { form: { type: "countdown" }, cookie: ownerCookie })).headers.location as string)![1];
+  await send(adminHost, `${launchBuilder}/components/${countdown}`, {
+    form: { date: "2099-01-01", time: "12:00", label: "Out in", units: "seconds", after: "message", afterMessage: "Out now" },
+    cookie: ownerCookie,
+  });
+  await send(adminHost, `${launchBuilder}/publish`, { method: "POST", cookie: ownerCookie });
   // A Saved theme, so the Theme screen lists one.
   await send(adminHost, `/midnight-mango${sitePath}/theme/saved`, { form: { name: "A11y saved theme", replace: "on" }, cookie: ownerCookie });
   const created = await send(adminHost, `/midnight-mango${sitePath}/pages`, {
@@ -421,6 +433,7 @@ afterAll(async () => {
     }
   }
   if (framePath) await send(adminHost, `/midnight-mango${framePath}/discard`, { method: "POST", cookie: ownerCookie });
+  if (plusSiteId) await send(adminHost, "/midnight-mango/billing/plan", { form: { site: plusSiteId, plan: "standard", confirm: "1" }, cookie: ownerCookie });
   if (inviteeId) {
     await send(adminHost, `/midnight-mango/staff/${inviteeId}/remove`, { method: "POST", cookie: ownerCookie });
   }
@@ -932,6 +945,17 @@ describe("accessibility (WCAG 2.2 AA)", () => {
   ])("Base template %s, Page %s", async (template, path) => {
     const page = await signedOut.newPage();
     expect(await violations(page, `${baseUrl.protocol}//${templateSites[template as keyof typeof templateSites]}.${platformDomain}${port}${path}`)).toEqual([]);
+    await page.close();
+  });
+
+  it.each([
+    ["Link-in-bio page", "/links"],
+    ["Page with a Countdown", "/launch"],
+  ])("Plus Site's %s", async (_, path) => {
+    const page = await signedOut.newPage();
+    const url = `${baseUrl.protocol}//${templateSites["photo-hero"]}.${platformDomain}${port}${path}`;
+    expect(await violations(page, url)).toEqual([]);
+    expect(await page.locator(path === "/links" ? ".c-link-list" : ".c-countdown__pause").count()).toBe(1);
     await page.close();
   });
 
