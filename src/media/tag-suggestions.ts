@@ -30,6 +30,12 @@ const MAX_SEEN_TAGS = 3;
 /** The longest suggested alt text kept (the limit alt text is moving to, #120). */
 export const MAX_SUGGESTED_ALT = 250;
 
+/** What whoever looks at a photo is asked for: by Claude over the API, or by hand (hand-describer.ts). */
+export const LOOKING_INSTRUCTIONS = `You help tag a band's photo archive so staff can find photos later.
+Look at the photo and give:
+- tags: up to 3 tags from the known list for what kind of photo it is (for example on stage, backstage, crowd, promo, studio). Use only tags from the known list. Never name or guess who anyone is.
+- altText: one plain sentence (under 250 characters) saying what the photo shows, for people who can't see it. Describe people by what they are doing ("a singer at a microphone"), never by who they might be. Don't start with "Image of" or "Photo of".`;
+
 /**
  * Looks at one photo and suggests tags from `knownTags` and alt text. No tags and no alt text when it
  * declines to; null when it couldn't look (a failed request), so a later run tries again.
