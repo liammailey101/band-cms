@@ -220,6 +220,14 @@ _Avoid_: Moderation, review
 
 ### Shop
 
+**Product**:
+Something an Artist sells in its shop, such as a T-shirt, a vinyl LP or a poster, with its variants and one stock count per variant. Like Content it belongs to the Artist, but only that Artist's Sites on the Plus Plan show and sell it.
+_Avoid_: Merch item, item, listing
+
+**Order**:
+One buyer's purchase of Products from one Site of an Artist. It records the Site it came from, and stock is taken from the Artist's single count, so two Sites never sell the same last one.
+_Avoid_: Sale, purchase, transaction
+
 **Payout account**:
 The Stripe account that receives an Artist's shop money: the Workspace's own, by default, or the Artist's.
 _Avoid_: Merchant account, bank account
