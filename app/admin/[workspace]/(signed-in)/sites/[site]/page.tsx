@@ -23,6 +23,8 @@ import { contentType } from "@/db/schema";
 import { listSitePages, pagesNeedingAttention, TAGGED_DETAIL_TYPES, siteForDesign } from "@/page-builder/page-builder";
 import { NeedsAttentionBadge } from "@/admin/components/needs-attention";
 import { platformDomain } from "@/routing/platform-domain";
+import { mainSiteOf } from "@/sites/main-site";
+import { Notice } from "@/admin/components/notice";
 
 type Props = {
   params: Promise<{ workspace: string; site: string }>;
@@ -58,6 +60,8 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
     tagged: all.filter((page) => page.detailOf === type && page.detailTag),
   }));
   const address = siteAddress(adminOrigin(await headers()), site.subdomain, platformDomain());
+  const mainSite = await mainSiteOf(db, site.artistId);
+  const isMain = mainSite?.id === site.id;
 
   return (
     <>
@@ -102,6 +106,22 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
         </Table>
         {pages.total === 0 && isFiltered(filter) ? <p className="mt-4 text-muted-foreground">No Pages match these filters.</p> : null}
         <ListPager workspace={slug} path={`/sites/${site.id}`} query={filter} list="pages" paged={pages} noun={["Page", "Pages"]} />
+
+        <SectionCard title="Main Site" className="mt-10 max-w-xl">
+          {query.main ? <Notice>{`${site.name} is now ${site.artistName}'s Main Site.`}</Notice> : null}
+          <p className="text-sm text-muted-foreground">
+            {isMain
+              ? `This is ${site.artistName}'s Main Site. Social posts link to items here unless a post says otherwise.`
+              : `${site.artistName}'s Main Site is ${mainSite?.name}. Social posts link to items there unless a post says otherwise.`}
+          </p>
+          {isMain ? null : (
+            <form method="post" action={adminPath(slug, `/sites/${site.id}/main`)}>
+              <Button type="submit" variant="secondary">
+                Make this the Main Site
+              </Button>
+            </form>
+          )}
+        </SectionCard>
 
         <SectionCard title="Site frame" className="mt-10 max-w-xl">
           <p className="text-sm text-muted-foreground">

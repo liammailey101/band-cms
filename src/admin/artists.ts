@@ -11,6 +11,7 @@ import { isUuid } from "./uuid";
 import { WorkspaceError } from "./workspace-error";
 import { templateChoice } from "../templates/base-templates";
 import { applyBaseTemplate } from "../templates/apply-base-template";
+import { mainSiteIds } from "../sites/main-site";
 
 
 /** Labels that can never be a Site's free address: they belong to the platform itself. */
@@ -23,7 +24,8 @@ export type ArtistWithSites = {
   /** Whether Artist contributors may sign in for this Artist, and whether their Drafts need Approval. */
   contributorsEnabled: boolean;
   contributorApproval: boolean;
-  sites: { id: string; name: string; subdomain: string }[];
+  /** By name; `isMain` marks the Artist's Main Site (src/sites/main-site.ts). */
+  sites: { id: string; name: string; subdomain: string; isMain: boolean }[];
 };
 
 const ARTIST_FIELDS = {
@@ -51,21 +53,25 @@ export async function listArtistsWithSites(
   );
 }
 
-/** Each Artist with its Sites, by Site name. */
+/** Each Artist with its Sites, by Site name, marking each Artist's Main Site. */
 async function withSites(db: Db, found: Omit<ArtistWithSites, "sites">[]): Promise<ArtistWithSites[]> {
   if (found.length === 0) return [];
 
-  const artistSites = await db
-    .select({ id: sites.id, artistId: sites.artistId, name: sites.name, subdomain: sites.subdomain })
-    .from(sites)
-    .where(inArray(sites.artistId, found.map((a) => a.id)))
-    .orderBy(asc(sites.name));
+  const artistIds = found.map((a) => a.id);
+  const [artistSites, mainSites] = await Promise.all([
+    db
+      .select({ id: sites.id, artistId: sites.artistId, name: sites.name, subdomain: sites.subdomain })
+      .from(sites)
+      .where(inArray(sites.artistId, artistIds))
+      .orderBy(asc(sites.name)),
+    mainSiteIds(db, artistIds),
+  ]);
 
   return found.map((artist) => ({
     ...artist,
     sites: artistSites
       .filter((s) => s.artistId === artist.id)
-      .map(({ id, name, subdomain }) => ({ id, name, subdomain })),
+      .map(({ id, name, subdomain }) => ({ id, name, subdomain, isMain: mainSites.get(artist.id) === id })),
   }));
 }
 
@@ -81,12 +87,8 @@ export async function findArtist(
     .from(artists)
     .where(and(eq(artists.id, artistId), eq(artists.workspaceId, workspaceId)));
   if (!artist) return null;
-  const artistSites = await db
-    .select({ id: sites.id, name: sites.name, subdomain: sites.subdomain })
-    .from(sites)
-    .where(eq(sites.artistId, artist.id))
-    .orderBy(asc(sites.name));
-  return { ...artist, sites: artistSites };
+  const [withTheirSites] = await withSites(db, [artist]);
+  return withTheirSites;
 }
 
 export async function createArtist(db: Db, workspaceId: string, input: { name: string }) {
