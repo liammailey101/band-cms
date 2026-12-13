@@ -1,5 +1,6 @@
 import type { MediaKind } from "../db/schema";
 import type { CSSProperties } from "react";
+import { WEB_COPY_FILE } from "../media/web-copy";
 
 /**
  * Media as a Component sees it when rendering: already checked to belong to
@@ -13,7 +14,7 @@ export type ResolvedMedia = {
   alt: string | null;
   width: number | null;
   height: number | null;
-  /** The largest copy (images) or the file itself. */
+  /** The largest copy (images), the web copy (WAV and FLAC audio) or the file itself. */
   src: string;
   /** Images: every resized copy, for the browser to choose from. */
   srcSet: string;
@@ -49,6 +50,11 @@ export function videoThumbnailUrl(youtubeId: string) {
   return `/_video-thumbnail/${youtubeId}`;
 }
 
+/** The stored file Sites play of an audio or video item: the web copy where there is one (src/media/audio-copy.ts), else the original. */
+export function playedFile(item: { webCopy?: boolean }) {
+  return item.webCopy ? WEB_COPY_FILE : "original";
+}
+
 export function resolveMedia(item: {
   id: string;
   kind: MediaKind;
@@ -58,6 +64,8 @@ export function resolveMedia(item: {
   width: number | null;
   height: number | null;
   variants: number[];
+  /** Audio: a web-friendly MP3 copy is stored, which Sites play instead of a WAV or FLAC original. */
+  webCopy?: boolean;
   caption?: string;
   credit?: string;
   fileVersion?: number;
@@ -73,7 +81,7 @@ export function resolveMedia(item: {
     alt: image ? (item.decorative ? "" : item.altText) : item.title,
     width: item.width,
     height: item.height,
-    src: image ? mediaUrl(item.id, `w${largest}.webp`, item.fileVersion) : mediaUrl(item.id, "original", item.fileVersion),
+    src: image ? mediaUrl(item.id, `w${largest}.webp`, item.fileVersion) : mediaUrl(item.id, playedFile(item), item.fileVersion),
     srcSet: image ? item.variants.map((w) => `${mediaUrl(item.id, `w${w}.webp`, item.fileVersion)} ${w}w`).join(", ") : "",
     caption: image ? (item.caption ?? "") : "",
     credit: image ? (item.credit ?? "") : "",

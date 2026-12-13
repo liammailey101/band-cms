@@ -16,6 +16,8 @@ import { brandIconPath } from "./brand-icons";
 import { streamingPlayer } from "./embeds";
 import { PlayerConsent, playerConsent, playerConsentClassNames, playerConsentCss, type PlayerConsentData } from "./player-consent";
 import { ReleasePlayers, type ReleasePlayer } from "./release-players";
+import { TrackPlayButton } from "./track-play-button";
+import type { QueueTrack } from "./audio-queue";
 
 /**
  * Release Components: the discography grid and latest release banner, which
@@ -825,16 +827,21 @@ const tracklistSchema = z.object({
   showNumbers: z.boolean().default(false),
   showLengths: z.boolean().default(true),
   linkSongs: z.enum(["always", "with-lyrics"]).default("always"),
+  showPlay: z.boolean().default(true),
 });
 type TracklistProps = z.infer<typeof tracklistSchema>;
 
-/** A track with the address of its Song's page on this Site (src/content/song-titles.ts), or null when it has none. */
-type LinkedTrack = ReleaseTrack & { songHref: string | null };
+/**
+ * A track with the address of its Song's page on this Site (src/content/song-titles.ts), or null when it has none,
+ * and what plays it (#184), or null when it has no audio the Site can play.
+ */
+type LinkedTrack = ReleaseTrack & { songHref: string | null; play: QueueTrack | null };
 type TracklistData = LinkedTrack[] | null;
 
 /** The tracklist in running order, each with its length, linking to its Song's page where it has one, and its lyrics to open where given. */
-export function ReleaseTracklist({ heading, showLyrics, showNumbers, showLengths, data }: TracklistProps & { data: TracklistData }) {
+export function ReleaseTracklist({ heading, showLyrics, showNumbers, showLengths, showPlay, data }: TracklistProps & { data: TracklistData }) {
   if (!data || data.length === 0) return null;
+  const queue = showPlay ? data.flatMap((track) => (track.play ? [track.play] : [])) : [];
   return (
     <section className={`c-release-tracklist${showNumbers ? " c-release-tracklist--numbered" : ""}`} aria-label={heading ? undefined : "Tracklist"}>
       {heading ? <h2>{heading}</h2> : null}
@@ -847,6 +854,7 @@ export function ReleaseTracklist({ heading, showLyrics, showNumbers, showLengths
                 {i + 1}
               </span>
             ) : null}
+            {track.play && queue.length ? <TrackPlayButton tracks={queue} index={queue.indexOf(track.play)} /> : null}
             <span className="c-release-tracklist__title">{track.songHref ? <a href={track.songHref}>{track.title}</a> : track.title}</span>
             {showLengths && track.length ? (
               <span className="c-release-tracklist__length">
@@ -875,12 +883,13 @@ export const releaseTracklistComponent = defineComponent<TracklistProps, Trackli
   description: "The tracks in running order, with lengths and lyrics; each links to its Song's page when the Site has a Song layout.",
   detailOf: "release",
   schema: tracklistSchema,
-  defaults: { heading: "Tracklist", showLyrics: true, showNumbers: false, showLengths: true, linkSongs: "always" },
+  defaults: { heading: "Tracklist", showLyrics: true, showNumbers: false, showLengths: true, linkSongs: "always", showPlay: true },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
     { name: "showLyrics", label: "Show lyrics (visitors open them one track at a time)", kind: "checkbox" },
     { name: "showNumbers", label: "Show each track's number in a column of its own", kind: "checkbox" },
     { name: "showLengths", label: "Show each track's length", kind: "checkbox" },
+    { name: "showPlay", label: "Show a play button on tracks with audio", kind: "checkbox", hint: "Tracks play their audio file from the media library, chosen on the Release." },
     {
       name: "linkSongs",
       label: "Link tracks to their Songs",
@@ -891,15 +900,18 @@ export const releaseTracklistComponent = defineComponent<TracklistProps, Trackli
       ],
     },
   ],
-  async load({ linkSongs }, context) {
+  async load({ linkSongs, showPlay }, context) {
     const release = shownRelease(context);
     if (!release) return null;
     // Without a Song layout there is nowhere to link, so the Songs are not looked up.
     const songs = context.detailPatterns.song ? await songsForTitles(context.db, context.artistId, release.tracks.map((t) => t.title)) : new Map();
+    const audio = showPlay ? await loadArtistMedia(context.db, context.artistId, release.tracks.flatMap((t) => (t.audio ? [t.audio.media] : []))) : new Map();
     const tracks = release.tracks.map((track) => {
       const song = songs.get(track.title);
       const linked = song && (linkSongs === "always" || song.hasLyrics);
-      return { ...track, songHref: linked ? songHref(context, song.slug) : null };
+      const file = track.audio ? audio.get(track.audio.media) : undefined;
+      const play = track.audio && file?.kind === "audio" ? { src: resolveMedia(file).src, title: track.title, release: release.title, clip: track.audio.part === "clip" } : null;
+      return { ...track, songHref: linked ? songHref(context, song.slug) : null, play };
     });
     return tracks;
   },
@@ -913,6 +925,10 @@ export const releaseTracklistComponent = defineComponent<TracklistProps, Trackli
     { selector: ".c-release-tracklist__lyrics", description: "Release tracklist: a track's lyrics, opened by the visitor" },
     { selector: ".c-release-tracklist--numbered", description: "Release tracklist: set to show each track's number" },
     { selector: ".c-release-tracklist__number", description: "Release tracklist: a track's number" },
+    { selector: ".c-release-tracklist__audio", description: "Release tracklist: a track's play button, clip note and time played" },
+    { selector: ".c-release-tracklist__play", description: "Release tracklist: a track's play/pause button ([data-playing] while it plays)" },
+    { selector: ".c-release-tracklist__clip", description: "Release tracklist: the Clip note on tracks whose audio is a clip" },
+    { selector: ".c-release-tracklist__progress", description: "Release tracklist: time played of the track loaded" },
   ],
   css: `.c-release-tracklist {
   max-width: 70ch;
@@ -947,6 +963,31 @@ export const releaseTracklistComponent = defineComponent<TracklistProps, Trackli
 }
 .c-release-tracklist__length {
   margin-inline-start: var(--bc-space-2);
+  color: var(--bc-color-muted-text);
+}
+.c-release-tracklist__audio {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bc-space-1);
+  margin-inline-end: var(--bc-space-2);
+  vertical-align: middle;
+}
+.c-release-tracklist__play {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--bc-button-border);
+  border-radius: 50%;
+  background: var(--bc-button-background);
+  color: var(--bc-button-text);
+  cursor: pointer;
+}
+.c-release-tracklist__clip,
+.c-release-tracklist__progress {
+  font-size: 0.875em;
+  font-variant-numeric: tabular-nums;
   color: var(--bc-color-muted-text);
 }
 .c-release-tracklist__lyrics summary {

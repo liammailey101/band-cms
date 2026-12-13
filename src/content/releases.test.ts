@@ -182,6 +182,34 @@ describe("Releases", () => {
   });
 });
 
+describe("track audio (#184)", () => {
+  const mp3 = (name: string) => new File([new TextEncoder().encode("ID3\x04\x00 not really an mp3")], name, { type: "audio/mpeg" });
+
+  it("links a track to the Artist's own audio, whole or a clip, and lists the Release as using it", async () => {
+    const { editor, artist, otherArtist } = await givenTeam();
+    const storage = diskStorage(await mkdtemp(path.join(tmpdir(), "bandcms-releases-")));
+    const kicks = await uploadMedia(db, editor, artist.id, mp3("teenage-kicks.mp3"), { storage });
+    const foreign = await uploadMedia(db, editor, otherArtist.id, mp3("other.mp3"), { storage });
+    const bytes = await sharp({ create: { width: 50, height: 50, channels: 3, background: "#cc2244" } }).png().toBuffer();
+    const sleeve = await uploadMedia(db, editor, artist.id, new File([new Uint8Array(bytes)], "sleeve.png"), { storage, tags: { names: ["live"], createSimilar: true } });
+    const track = (audio: string, audioPart = "full") => ({ title: "Teenage Kicks", length: "2:27", lyrics: "", audio, audioPart });
+
+    for (const wrong of [foreign.id, sleeve.id, "not-an-id"]) {
+      await expect(createRelease(db, editor, artist.id, form({ tracks: [track(wrong)] }))).rejects.toMatchObject({ code: "release-track-audio-invalid", field: "tracks" });
+    }
+    const release = await createRelease(db, editor, artist.id, form({ tracks: [track(kicks.id.toUpperCase(), "clip"), track("", "clip"), { ...track(kicks.id, "anything"), title: "Again" }] }));
+    expect((await editableRelease(db, editor, artist.id, release.id)).draft.tracks).toEqual([
+      { title: "Teenage Kicks", length: "2:27", lyrics: "", audio: { media: kicks.id, part: "clip" } },
+      { title: "Teenage Kicks", length: "2:27", lyrics: "" },
+      { title: "Again", length: "2:27", lyrics: "", audio: { media: kicks.id, part: "full" } },
+    ]);
+    expect((await mediaWithUsage(db, editor, artist.id, kicks.id)).content).toEqual([{ type: "release", id: release.id, title: "The Undertones" }]);
+
+    // A row with only audio is not left out as empty: it needs a title.
+    await expect(saveReleaseDraft(db, editor, artist.id, release.id, form({ tracks: [{ ...track(kicks.id), title: "", length: "" }] }))).rejects.toMatchObject({ code: "release-track-invalid" });
+  });
+});
+
 describe("Releases on Sites", () => {
   it("list published Releases of the Artist only, newest first, with the latest out and the next to come", async () => {
     const { editor, artist, otherArtist } = await givenTeam();

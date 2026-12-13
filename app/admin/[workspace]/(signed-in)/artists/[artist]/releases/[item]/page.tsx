@@ -18,7 +18,7 @@ import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { formatSiteDay } from "@/content/dates";
 import { RELEASE_TYPE_LABELS } from "@/content/release-names";
-import { editableRelease, releasesArtist, releasesNeedingAttention } from "@/content/releases";
+import { editableRelease, releaseMediaIds, releasesArtist, releasesNeedingAttention } from "@/content/releases";
 import { getDb } from "@/db/client";
 
 type Props = {
@@ -40,7 +40,7 @@ export default async function ReleaseScreen({ params, searchParams }: Props) {
   const release = await editableRelease(db, staff, artist.id, releaseId).catch(notFoundOnRefusal);
   const attention = (await releasesNeedingAttention.among(db, artist.id, [release.id])).get(release.id);
   const approval = await approvalOf(db, "release", release.id);
-  const media = await mediaPickerOptions(db, staff, slug, artist.id, release.draft.artwork ? [release.draft.artwork] : []);
+  const media = await mediaPickerOptions(db, staff, slug, artist.id, releaseMediaIds(release.draft));
   const list = adminPath(slug, `/artists/${artist.id}/releases`);
   const base = `${list}/${release.id}`;
   const problems = problemsFromQuery(query);
