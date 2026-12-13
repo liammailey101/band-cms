@@ -50,6 +50,9 @@ const columns = {
 
 const live = (artistId: string) => and(eq(releases.artistId, artistId), isNotNull(releases.publishedAt));
 
+/** Which of the Artist's rows its Sites show, for anything that must agree with them (such as Sample content). */
+export const liveReleasesWhere = live;
+
 function asSiteRelease(row: { [K in keyof typeof columns]: unknown }): SiteRelease {
   return row as SiteRelease;
 }
