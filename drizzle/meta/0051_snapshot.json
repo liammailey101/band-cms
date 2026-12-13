@@ -1,6 +1,6 @@
 {
-  "id": "5fde97e5-8c60-40bd-b32a-dbe0fa7fd400",
-  "prevId": "2f3816e2-82f8-40e1-be5c-435113f641df",
+  "id": "ffc33720-04d4-4989-a3f7-47615c0c8378",
+  "prevId": "42771a9b-c1ac-4f58-9c4f-9ff19a15208f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -460,6 +460,12 @@
           "notNull": true,
           "default": 0
         },
+        "main_site_id": {
+          "name": "main_site_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -497,6 +503,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "artists_main_site_id_sites_id_fk": {
+          "name": "artists_main_site_id_sites_id_fk",
+          "tableFrom": "artists",
+          "tableTo": "sites",
+          "columnsFrom": [
+            "main_site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -3711,13 +3730,6 @@
         },
         "hide_from_search": {
           "name": "hide_from_search",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "hide_frame": {
-          "name": "hide_frame",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
