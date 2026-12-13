@@ -137,26 +137,31 @@ export function TrackListEditor({ idPrefix, tracks, media, error }: Props) {
                       initial={media.chosen.find((item) => item.id === row.audio && item.kind === "audio") ?? null}
                       browse={media.browse}
                       upload={media.upload}
+                      onChange={(chosen) => update(index, { audio: chosen ?? "" })}
                     />
                   </div>
-                  <fieldset className="grid gap-1">
-                    <legend className="text-sm font-medium">
-                      It plays<span className="sr-only">{` (track ${index + 1})`}</span>
-                    </legend>
-                    {(["full", "clip"] as const).map((part) => (
-                      <label key={part} className="flex items-center gap-2 text-sm">
-                        <input
-                          type="radio"
-                          className="size-4 accent-primary"
-                          name={`${id}-part`}
-                          checked={row.part === part}
-                          onChange={() => update(index, { part })}
-                        />
-                        {part === "full" ? "The whole track" : "A clip"}
-                      </label>
-                    ))}
+                  {row.audio ? (
+                    <fieldset className="grid gap-1">
+                      <legend className="text-sm font-medium">
+                        It plays<span className="sr-only">{` (track ${index + 1})`}</span>
+                      </legend>
+                      {(["full", "clip"] as const).map((part) => (
+                        <label key={part} className="flex items-center gap-2 text-sm">
+                          <input
+                            type="radio"
+                            className="size-4 accent-primary"
+                            name={`${id}-part`}
+                            checked={row.part === part}
+                            onChange={() => update(index, { part })}
+                          />
+                          {part === "full" ? "The whole track" : "A clip"}
+                        </label>
+                      ))}
+                      <input type="hidden" name="trackAudioPart" value={row.part} />
+                    </fieldset>
+                  ) : (
                     <input type="hidden" name="trackAudioPart" value={row.part} />
-                  </fieldset>
+                  )}
                 </div>
               ) : (
                 <>

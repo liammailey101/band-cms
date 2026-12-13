@@ -75,6 +75,13 @@ describe("the Site's audio queue", () => {
     expect(audio.src).toBe(tracks[2]!.src);
   });
 
+  it("knows which track is loaded when one file is on two tracks", () => {
+    const { queue } = given();
+    const twice = [tracks[0]!, { ...tracks[0]!, title: "A (again)" }];
+    queue.playFrom(twice, 1);
+    expect([queue.isLoaded(twice, 0), queue.isLoaded(twice, 1), queue.isLoaded(tracks, 1)]).toEqual([false, true, false]);
+  });
+
   it("keeps what is loaded when another list is offered", () => {
     const { queue } = given();
     queue.playFrom(tracks, 2);

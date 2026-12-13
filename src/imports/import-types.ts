@@ -5,7 +5,7 @@ import { createGig, gigFieldsFromInput, publishGig } from "../content/gigs";
 import { createNewsPostFrom, newsFieldsFromInput, publishNewsPost } from "../content/news";
 import { createPhotoGalleryFrom, galleryFieldsFromInput, publishPhotoGallery } from "../content/photo-galleries";
 import { RELEASE_TYPE_LABELS, STREAMING_SERVICE_LABELS } from "../content/release-names";
-import { createRelease, publishRelease, releaseFieldsFromInput } from "../content/releases";
+import { createRelease, publishRelease, releaseFieldsFromInput, TRACK_LENGTH } from "../content/releases";
 import { createSong, publishSong, songFieldsFromInput } from "../content/songs";
 import { createVideoGalleryFrom, publishVideoGallery, videoGalleryFieldsFromInput } from "../content/video-galleries";
 import type { Db } from "../db/client";
@@ -57,7 +57,6 @@ function audio(media: MediaByName, name: string, field: string) {
   return found.id;
 }
 
-const TRACK_LENGTH_TEXT = /^(?:\d{1,2}:)?\d{1,2}:\d{2}$/;
 const CLIP_WORDS = new Set(["clip", "preview", "sample"]);
 const FULL_WORDS = new Set(["full", "whole", "whole track", "full track"]);
 
@@ -78,7 +77,7 @@ function importTrack(media: MediaByName, line: string) {
     const found = media.get(word);
     if (!part) {
       // An empty part, such as a trailing "|", says nothing.
-    } else if (TRACK_LENGTH_TEXT.test(part) && !track.length) track.length = part;
+    } else if (TRACK_LENGTH.test(part) && !track.length) track.length = part;
     else if (CLIP_WORDS.has(word)) track.audioPart = "clip";
     else if (FULL_WORDS.has(word)) track.audioPart = "full";
     else if (!track.audio && (found?.kind === "audio" || AUDIO_FILE_NAME.test(part))) track.audio = audio(media, part, "tracks");

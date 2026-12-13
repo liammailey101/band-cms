@@ -26,7 +26,7 @@ export function TrackPlayButton({ tracks, index }: Props) {
   const state = useSyncExternalStore(queue?.subscribe ?? noSubscription, queue?.getState ?? (() => EMPTY_QUEUE), () => EMPTY_QUEUE);
   if (!queue) return null;
   const track = tracks[index]!;
-  const current = state.index >= 0 && state.tracks[state.index]?.src === track.src;
+  const current = queue.isLoaded(tracks, index);
   const playing = current && state.playing;
   const action = playing ? "Pause" : "Play";
   return (

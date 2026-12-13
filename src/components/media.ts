@@ -1,5 +1,6 @@
 import type { MediaKind } from "../db/schema";
 import type { CSSProperties } from "react";
+import { WEB_COPY_FILE } from "../media/web-copy";
 
 /**
  * Media as a Component sees it when rendering: already checked to belong to
@@ -49,6 +50,11 @@ export function videoThumbnailUrl(youtubeId: string) {
   return `/_video-thumbnail/${youtubeId}`;
 }
 
+/** The stored file Sites play of an audio or video item: the web copy where there is one (src/media/audio-copy.ts), else the original. */
+export function playedFile(item: { webCopy?: boolean }) {
+  return item.webCopy ? WEB_COPY_FILE : "original";
+}
+
 export function resolveMedia(item: {
   id: string;
   kind: MediaKind;
@@ -75,7 +81,7 @@ export function resolveMedia(item: {
     alt: image ? (item.decorative ? "" : item.altText) : item.title,
     width: item.width,
     height: item.height,
-    src: image ? mediaUrl(item.id, `w${largest}.webp`, item.fileVersion) : mediaUrl(item.id, item.webCopy ? "web.mp3" : "original", item.fileVersion),
+    src: image ? mediaUrl(item.id, `w${largest}.webp`, item.fileVersion) : mediaUrl(item.id, playedFile(item), item.fileVersion),
     srcSet: image ? item.variants.map((w) => `${mediaUrl(item.id, `w${w}.webp`, item.fileVersion)} ${w}w`).join(", ") : "",
     caption: image ? (item.caption ?? "") : "",
     credit: image ? (item.credit ?? "") : "",

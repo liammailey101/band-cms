@@ -67,7 +67,7 @@ export type ReleaseDraftInput = {
 };
 
 const MAX_TRACKS = 100;
-const TRACK_LENGTH = /^(?:\d{1,2}:)?[0-5]?\d:[0-5]\d$/;
+export const TRACK_LENGTH = /^(?:\d{1,2}:)?[0-5]?\d:[0-5]\d$/;
 
 const engine = draftEngine<ReleaseRow, ReleaseDraft>({
   contentType: "release",
@@ -141,6 +141,11 @@ export const unpublishRelease = engine.unpublish;
 export const discardReleaseDraft = engine.discard;
 /** Delete a Release for good, from every Site. */
 export const deleteRelease = engine.remove;
+
+/** The media a Release's Draft uses: its artwork and its tracks' audio, for the form's media fields. */
+export function releaseMediaIds(draft: Pick<ReleaseDraft, "artwork" | "tracks">) {
+  return [draft.artwork, ...draft.tracks.map((track) => track.audio?.media)].filter((id): id is string => !!id);
+}
 
 /** The Artist whose discography this is, for those who may manage it. */
 export const releasesArtist = contentArtist;

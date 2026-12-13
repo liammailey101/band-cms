@@ -77,6 +77,10 @@ export function createAudioQueue(makeAudio: () => AudioLike) {
 
   return {
     getState: () => state,
+    /** Whether track `index` of `tracks` is the one loaded (the same file may be on two tracks: only the one pressed is). */
+    isLoaded(tracks: readonly QueueTrack[], index: number) {
+      return index === state.index && sameTracks(tracks, state.tracks);
+    },
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => listeners.delete(listener);

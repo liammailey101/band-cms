@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { log } from "../observability/log";
+import { describeError, log } from "../observability/log";
 
 /**
  * Web-friendly copies of uploaded audio (#184). WAV and FLAC originals are
@@ -19,8 +19,7 @@ export function needsWebCopy(contentType: string) {
   return contentType === "audio/wav" || contentType === "audio/flac";
 }
 
-/** The copy's file name in storage and in Site addresses. */
-export const WEB_COPY_FILE = "web.mp3";
+export { WEB_COPY_FILE } from "./web-copy";
 
 /** 192 kbit/s stereo MP3: near enough to the original for listening on a Site, about a seventh of a WAV's size. */
 const BITRATE = "192k";
@@ -65,7 +64,7 @@ export const ffmpegEncoder: AudioEncoder = async (bytes) => {
  * be made. A failed copy does not refuse the upload: Sites then play the
  * original, which every current browser can, only larger.
  */
-export async function makeWebCopy(contentType: string, bytes: Uint8Array, encoder: AudioEncoder = ffmpegEncoder, context: Record<string, unknown> = {}) {
+export async function makeWebCopy(contentType: string, bytes: Uint8Array, encoder: AudioEncoder = ffmpegEncoder, context: { artistId: string; mediaId: string }) {
   if (!needsWebCopy(contentType)) return null;
   const started = Date.now();
   try {
@@ -73,7 +72,7 @@ export async function makeWebCopy(contentType: string, bytes: Uint8Array, encode
     log.info("media.audio_copy.made", { ...context, size: bytes.length, copySize: copy.length, durationMs: Date.now() - started });
     return copy;
   } catch (error) {
-    log.warn("media.audio_copy.failed", { ...context, error: error instanceof Error ? error.message : String(error) });
+    log.warn("media.audio_copy.failed", { ...context, error: describeError(error) });
     return null;
   }
 }

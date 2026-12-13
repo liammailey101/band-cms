@@ -1,5 +1,6 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { WEB_COPY_FILE } from "./web-copy";
 
 /**
  * Where media bytes live. Release 1 runs locally, so the only driver is a
@@ -58,5 +59,5 @@ export const mediaKeys = {
   original: (artistId: string, mediaId: string) => `${artistId}/${mediaId}/original`,
   variant: (artistId: string, mediaId: string, width: number) => `${artistId}/${mediaId}/w${width}.webp`,
   /** The MP3 copy of a WAV or FLAC (src/media/audio-copy.ts). */
-  webCopy: (artistId: string, mediaId: string) => `${artistId}/${mediaId}/web.mp3`,
+  webCopy: (artistId: string, mediaId: string) => `${artistId}/${mediaId}/${WEB_COPY_FILE}`,
 };
