@@ -1,5 +1,5 @@
 {
-  "id": "2f3816e2-82f8-40e1-be5c-435113f641df",
+  "id": "42771a9b-c1ac-4f58-9c4f-9ff19a15208f",
   "prevId": "c80d54a0-db42-49ea-bd83-9417689d5146",
   "version": "7",
   "dialect": "postgresql",
@@ -460,6 +460,12 @@
           "notNull": true,
           "default": 0
         },
+        "main_site_id": {
+          "name": "main_site_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -497,6 +503,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "artists_main_site_id_sites_id_fk": {
+          "name": "artists_main_site_id_sites_id_fk",
+          "tableFrom": "artists",
+          "tableTo": "sites",
+          "columnsFrom": [
+            "main_site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -808,12 +827,6 @@
         },
         "quantity": {
           "name": "quantity",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "plus_quantity": {
-          "name": "plus_quantity",
           "type": "integer",
           "primaryKey": false,
           "notNull": false
@@ -4856,14 +4869,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "plan": {
-          "name": "plan",
-          "type": "site_plan",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'standard'"
-        },
         "redirects": {
           "name": "redirects",
           "type": "text",
@@ -5716,14 +5721,6 @@
         "live",
         "compilation",
         "other"
-      ]
-    },
-    "public.site_plan": {
-      "name": "site_plan",
-      "schema": "public",
-      "values": [
-        "standard",
-        "plus"
       ]
     }
   },
