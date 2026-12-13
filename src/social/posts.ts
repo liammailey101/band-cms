@@ -3,7 +3,7 @@ import { requireOnArtist, type Actor } from "../admin/permissions";
 import { siteAddress } from "../admin/paths";
 import { SOCIAL_NETWORKS_FIELD, socialTextField, TIKTOK_PRIVACY_FIELD } from "../admin/social-fields";
 import { isUuid } from "../admin/uuid";
-import { WorkspaceError, type WorkspaceErrorCode } from "../admin/workspace-error";
+import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
 import { artists, media, sites, socialAccounts, socialPosts, socialPostTargets, staff, workspaces, type SocialNetwork, type TikTokChoices } from "../db/schema";
 import type { Mailer } from "../email/mailer";
@@ -207,7 +207,7 @@ export async function sendSocialPost(db: Db, actor: Actor, artistId: string, inp
   if (usable.length === 0) throw new WorkspaceError("social-no-networks", SOCIAL_NETWORKS_FIELD);
   const toTikTok = usable.some((a) => a.network === "tiktok");
   const tiktokProblem = toTikTok ? tiktokChoicesProblem(input.tiktok ?? null, null) : null;
-  if (tiktokProblem) throw new WorkspaceError(tiktokProblem as WorkspaceErrorCode, TIKTOK_PRIVACY_FIELD);
+  if (tiktokProblem) throw new WorkspaceError(tiktokProblem, TIKTOK_PRIVACY_FIELD);
 
   const site = await linkSite(db, artistId, input.siteId ?? null);
   const link = site ? await itemAddressOnSite(db, site, item.address, input.adminOrigin) : null;

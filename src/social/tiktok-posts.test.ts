@@ -11,7 +11,7 @@ import { setSitePlan } from "../billing/plan";
 import { newsPosts, socialAccounts, socialPostTargets, videoGalleries, type TikTokChoices } from "../db/schema";
 import { mediaKeys, diskStorage, type MediaStorage } from "../media/storage";
 import { decryptSecret, encryptSecret } from "../security/secrets";
-import { finishTikTokConnection, startTikTokConnection } from "./accounts";
+import { finishTikTokConnection, startTikTokConnection, usableToken } from "./accounts";
 import { SocialNetworkError } from "./network-error";
 import { sendSocialPost, socialPanelFor } from "./posts";
 import { makeSocialPublisher, type PublishInput, type SocialPublisher } from "./publisher";
@@ -182,6 +182,18 @@ describe("posting to TikTok", () => {
     expect(publisher.sent[0].token).toBe("at-2");
     const [account] = await db.select().from(socialAccounts);
     expect(decryptSecret(account.refreshTokenEncrypted!)).toBe("rt-2");
+  });
+
+  it("uses the token another request just refreshed, instead of asking the band to connect again", async () => {
+    await given({ tokenExpiresAt: new Date(now.getTime() - 1000) });
+    const [stale] = await db.select().from(socialAccounts);
+    expect(await usableToken(db, stale, fakeTikTok(), { now })).toBe("at-2");
+    // A second request read the account before the first stored its new pair; TikTok refuses the old refresh token.
+    const refused = fakeTikTok({ refresh: async () => { throw new SocialNetworkError("auth", "invalid_grant"); } });
+    expect(await usableToken(db, stale, refused, { now })).toBe("at-2");
+    // Without anyone else's refresh, the refusal stands.
+    const [current] = await db.select().from(socialAccounts);
+    await expect(usableToken(db, { ...current, tokenExpiresAt: new Date(0) }, refused, { now })).rejects.toMatchObject({ reason: "auth" });
   });
 
   it("uploads a Video gallery's uploaded video, never allowing what the account switched off", async () => {

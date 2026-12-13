@@ -35,8 +35,24 @@ export function firstNetworkId(panel: SocialPanel, idPrefix: string) {
  * Save draft ignores it.
  */
 type Values = { texts?: Partial<Record<SocialNetwork, string>>; siteId?: string | null; sendAt?: Date | null };
+/** Messages for TikTok's choices, by field (TIKTOK_PRIVACY_FIELD, TIKTOK_DISCLOSE_FIELD). */
+type TikTokErrors = Partial<Record<string, string>>;
 
-export function SocialPostFields({ panel, idPrefix, intro, sendAtError, values = {} }: { panel: SocialPanel; idPrefix: string; intro?: string; sendAtError?: string | null; values?: Values }) {
+export function SocialPostFields({
+  panel,
+  idPrefix,
+  intro,
+  sendAtError,
+  tiktokErrors = {},
+  values = {},
+}: {
+  panel: SocialPanel;
+  idPrefix: string;
+  intro?: string;
+  sendAtError?: string | null;
+  tiktokErrors?: TikTokErrors;
+  values?: Values;
+}) {
   // Ids are `<idPrefix>-<field name>`, so the error summary links to them (src/admin/components/form-checks.tsx).
   const id = (name: string) => `${idPrefix}-${name}`;
   return (
@@ -78,7 +94,7 @@ export function SocialPostFields({ panel, idPrefix, intro, sendAtError, values =
                 defaultValue={values.texts?.[account.network] ?? ""}
                 aria-describedby={id(`${socialTextField(account.network)}-hint`)}
               />
-              {account.network === "tiktok" && panel.tiktok ? <TikTokChoicesFields tiktok={panel.tiktok} id={id} /> : null}
+              {account.network === "tiktok" && panel.tiktok ? <TikTokChoicesFields tiktok={panel.tiktok} id={id} errors={tiktokErrors} /> : null}
             </div>
           )}
         </div>
@@ -124,18 +140,36 @@ export function SocialPostFields({ panel, idPrefix, intro, sendAtError, values =
  * never one the account has switched off), and whether it is commercial
  * content, with TikTok's own wording for the labels and the agreement.
  */
-function TikTokChoicesFields({ tiktok, id }: { tiktok: TikTokPanel; id: (name: string) => string }) {
+function TikTokChoicesFields({ tiktok, id, errors }: { tiktok: TikTokPanel; id: (name: string) => string; errors: TikTokErrors }) {
   const { creator, video } = tiktok;
+  const describedBy = (name: string, hint: boolean) => [errors[name] ? id(`${name}-error`) : null, hint ? id(`${name}-hint`) : null].filter(Boolean).join(" ") || undefined;
+  const errorFor = (name: string) =>
+    errors[name] ? (
+      <p id={id(`${name}-error`)} className="text-sm font-medium text-destructive">
+        {errors[name]}
+      </p>
+    ) : null;
   const check = (name: string, label: string, disabled = false, hint?: string) => (
-    <div className="flex items-start gap-2">
-      <input type="checkbox" id={id(name)} name={name} disabled={disabled} aria-describedby={hint ? id(`${name}-hint`) : undefined} className="mt-0.5 size-4 accent-primary" />
-      <div className="grid gap-0.5">
-        <Label htmlFor={id(name)}>{label}</Label>
-        {hint ? (
-          <p id={id(`${name}-hint`)} className="text-sm text-muted-foreground">
-            {hint}
-          </p>
-        ) : null}
+    <div data-invalid={errors[name] ? "" : undefined} className="grid gap-1 data-[invalid]:border-l-4 data-[invalid]:border-destructive data-[invalid]:pl-3">
+      {errorFor(name)}
+      <div className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          id={id(name)}
+          name={name}
+          disabled={disabled}
+          aria-describedby={describedBy(name, Boolean(hint))}
+          aria-invalid={errors[name] ? true : undefined}
+          className="mt-0.5 size-4 accent-primary"
+        />
+        <div className="grid gap-0.5">
+          <Label htmlFor={id(name)}>{label}</Label>
+          {hint ? (
+            <p id={id(`${name}-hint`)} className="text-sm text-muted-foreground">
+              {hint}
+            </p>
+          ) : null}
+        </div>
       </div>
     </div>
   );
@@ -143,9 +177,16 @@ function TikTokChoicesFields({ tiktok, id }: { tiktok: TikTokPanel; id: (name: s
   return (
     <div className="grid gap-4 rounded-md border p-3">
       <p className="text-sm">{`Posts to TikTok as ${creator.nickname} (@${creator.username}), ${video ? "with the item's uploaded video" : "with the item's image as a photo post"}. TikTok takes a few minutes to process a post before it shows on the profile.`}</p>
-      <div className={FIELD_GROUP}>
+      <div data-invalid={errors[TIKTOK_PRIVACY_FIELD] ? "" : undefined} className={FIELD_GROUP}>
         <Label htmlFor={id(TIKTOK_PRIVACY_FIELD)}>Who can see the TikTok post</Label>
-        <NativeSelect id={id(TIKTOK_PRIVACY_FIELD)} name={TIKTOK_PRIVACY_FIELD} defaultValue="">
+        {errorFor(TIKTOK_PRIVACY_FIELD)}
+        <NativeSelect
+          id={id(TIKTOK_PRIVACY_FIELD)}
+          name={TIKTOK_PRIVACY_FIELD}
+          defaultValue=""
+          aria-describedby={describedBy(TIKTOK_PRIVACY_FIELD, false)}
+          aria-invalid={errors[TIKTOK_PRIVACY_FIELD] ? true : undefined}
+        >
           <NativeSelectOption value="" disabled>
             Choose who can see it
           </NativeSelectOption>

@@ -28,6 +28,12 @@ describe("the TikTok choices on the Social post panel", () => {
     expect(html).toContain("labelled ‘Paid partnership’");
   });
 
+  it("shows a refused choice's message at its field", () => {
+    const html = renderToStaticMarkup(<SocialPostFields panel={panel(false)} idPrefix="post" tiktokErrors={{ tiktokPrivacy: "Choose who can see the TikTok post." }} />);
+    expect(html).toContain('<p id="post-tiktokPrivacy-error" class="text-sm font-medium text-destructive">Choose who can see the TikTok post.</p>');
+    expect(html).toMatch(/<select[^>]*aria-describedby="post-tiktokPrivacy-error" aria-invalid="true"/);
+  });
+
   it("offers Duet and Stitch for a video", () => {
     const html = renderToStaticMarkup(<SocialPostFields panel={panel(true)} idPrefix="news" />);
     expect(html).toContain('name="tiktokDuet"');

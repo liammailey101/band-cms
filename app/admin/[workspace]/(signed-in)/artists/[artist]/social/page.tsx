@@ -230,7 +230,7 @@ export default async function SocialAccountsScreen({ params, searchParams }: Pro
                                   {`Posted (view on ${POST_NETWORK_NAMES[target.network]})`}
                                 </a>
                               ) : (
-                                <span>Posted</span>
+                                <span>{target.network === "tiktok" ? "Posted. TikTok shows it on the profile once it has processed it." : "Posted"}</span>
                               )
                             ) : target.status === "failed" ? (
                               <>

@@ -1,3 +1,4 @@
+import type { WorkspaceErrorCode } from "../admin/workspace-error";
 import type { TikTokChoices } from "../db/schema";
 import { SocialNetworkError } from "./network-error";
 
@@ -207,9 +208,9 @@ export function tiktokGateway(): TikTokGateway | null {
 
 /**
  * Check a poster's choices against TikTok's rules and the account as it is
- * now; a WorkspaceError-style code for the first thing wrong, or null.
+ * now: the WorkspaceError code for the first thing wrong, or null.
  */
-export function tiktokChoicesProblem(choices: TikTokChoices | null, creator: CreatorInfo | null): string | null {
+export function tiktokChoicesProblem(choices: TikTokChoices | null, creator: CreatorInfo | null): WorkspaceErrorCode | null {
   if (!choices || !choices.privacyLevel) return "social-tiktok-privacy-missing";
   if (creator && !creator.privacyLevels.includes(choices.privacyLevel)) return "social-tiktok-privacy-missing";
   if (choices.brandedContent && choices.privacyLevel === "SELF_ONLY") return "social-tiktok-branded-private";

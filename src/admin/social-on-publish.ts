@@ -46,12 +46,15 @@ async function send(input: ItemActionInput, contentType: PostableType, networks:
     if (error instanceof WorkspaceError) {
       if (error.code === "social-item-not-live") return "not-live";
       if (error.code === "social-send-at-invalid") return "bad-time";
-      return error.code.startsWith("social-tiktok-") ? "tiktok-choices" : "not-sent";
+      return TIKTOK_CHOICE_CODES.has(error.code) ? "tiktok-choices" : "not-sent";
     }
     log.error("social.post_on_publish_failed", { artistId: input.artistId, contentType, itemId: input.itemId, networks, error });
     return "not-sent";
   }
 }
+
+/** Refusals that mean the poster left a TikTok choice out, rather than TikTok being unavailable. */
+const TIKTOK_CHOICE_CODES = new Set<string>(["social-tiktok-privacy-missing", "social-tiktok-branded-private", "social-tiktok-disclosure-missing"]);
 
 /** The real network and mail senders. */
 export const socialDeps = () => ({ publisher: socialPublisher(), mailer: devMailer(), tiktok: tiktokGateway() });

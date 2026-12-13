@@ -222,7 +222,7 @@ const REFRESH_AHEAD_MS = 5 * 60 * 1000;
  * SocialNetworkError `auth` when it can't be read or refreshed, so the
  * account is marked for connecting again by the caller.
  */
-export async function usableToken(db: Pick<Db, "update">, account: typeof socialAccounts.$inferSelect, tiktok: TikTokGateway | null, options: Options = {}) {
+export async function usableToken(db: Pick<Db, "update" | "select">, account: typeof socialAccounts.$inferSelect, tiktok: TikTokGateway | null, options: Options = {}) {
   const now = options.now ?? new Date();
   const token = decryptSecret(account.accessTokenEncrypted);
   if (token === null) throw new SocialNetworkError("auth", "The stored token can't be read");
@@ -230,13 +230,34 @@ export async function usableToken(db: Pick<Db, "update">, account: typeof social
   const refreshToken = account.refreshTokenEncrypted ? decryptSecret(account.refreshTokenEncrypted) : null;
   if (refreshToken === null) throw new SocialNetworkError("auth", "TikTok needs connecting again");
   if (!tiktok) throw new SocialNetworkError("unavailable", "Posting to TikTok isn't switched on");
-  const fresh = await tiktok.refresh(refreshToken);
-  await db
+  // Two requests may refresh at once (a screen showing the post panel and the job): TikTok may then
+  // refuse the second refresh token, and only one may store its pair. The loser uses the winner's.
+  const stored = and(eq(socialAccounts.artistId, account.artistId), eq(socialAccounts.network, "tiktok"), eq(socialAccounts.refreshTokenEncrypted, account.refreshTokenEncrypted!));
+  let fresh: Awaited<ReturnType<TikTokGateway["refresh"]>>;
+  try {
+    fresh = await tiktok.refresh(refreshToken);
+  } catch (error) {
+    const winner = error instanceof SocialNetworkError && error.reason === "auth" ? await refreshedMeanwhile(db, account) : null;
+    if (winner) return winner;
+    throw error;
+  }
+  const [saved] = await db
     .update(socialAccounts)
     .set({ accessTokenEncrypted: encryptSecret(fresh.accessToken), refreshTokenEncrypted: encryptSecret(fresh.refreshToken), tokenExpiresAt: fresh.expiresAt })
-    .where(and(eq(socialAccounts.artistId, account.artistId), eq(socialAccounts.network, "tiktok")));
+    .where(stored)
+    .returning({ artistId: socialAccounts.artistId });
+  if (!saved) return (await refreshedMeanwhile(db, account)) ?? fresh.accessToken;
   log.info("social.token_refreshed", { artistId: account.artistId, network: "tiktok" });
   return fresh.accessToken;
+}
+
+/** The access token another request stored after refreshing this account's, or null when nobody did. */
+async function refreshedMeanwhile(db: Pick<Db, "select">, account: typeof socialAccounts.$inferSelect) {
+  const [current] = await db
+    .select({ access: socialAccounts.accessTokenEncrypted, refresh: socialAccounts.refreshTokenEncrypted })
+    .from(socialAccounts)
+    .where(and(eq(socialAccounts.artistId, account.artistId), eq(socialAccounts.network, "tiktok")));
+  return current && current.refresh !== account.refreshTokenEncrypted ? decryptSecret(current.access) : null;
 }
 
 /** Forget one of the Artist's Social accounts and its token. Facebook and Instagram go together, as one Meta connection. */

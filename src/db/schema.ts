@@ -1477,7 +1477,6 @@ export const socialPosts = pgTable(
 export const socialPostStatus = pgEnum("social_post_status", ["waiting", "sent", "failed", "cancelled"]);
 export type SocialPostStatus = (typeof socialPostStatus.enumValues)[number];
 
-/** One network a Social post goes to, with its own text and what came of it. */
 /** What a TikTok post's poster chose, as TikTok requires them to (src/social/tiktok.ts). */
 export type TikTokChoices = {
   /** One of the privacy levels TikTok offered the account, such as PUBLIC_TO_EVERYONE or SELF_ONLY. */
@@ -1492,6 +1491,7 @@ export type TikTokChoices = {
   brandedContent: boolean;
 };
 
+/** One network a Social post goes to, with its own text and what came of it. */
 export const socialPostTargets = pgTable(
   "social_post_targets",
   {

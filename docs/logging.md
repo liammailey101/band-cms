@@ -172,7 +172,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `social.connect_started` | `artistId`, `provider` (`meta`, `tiktok`): Staff pressed Connect on the Social accounts screen |
 | `social.connect_failed` (warn) | `artistId`, `provider`, `reason` (`auth`, `unavailable`, `refused`), `detail` (the network's message). Never a token. |
 | `social.pages_received` | `artistId`, `pages`: how many Facebook Pages the person manages |
-| `social.connected` | `artistId`, `networks` (`facebook`, `instagram`) |
+| `social.connected` | `artistId`, `networks` (`facebook`, `instagram`, or `tiktok`) |
 | `social.disconnected` | `artistId`, `networks` |
 | `social.needs_reconnect` (warn) | `artistId`, `network`: the network refused the stored token, so Staff must connect again |
 | `social.token_refreshed` | `artistId`, `network` (`tiktok`): a TikTok token that had run out (they last a day) was refreshed before use |
