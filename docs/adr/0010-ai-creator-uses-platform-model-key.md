@@ -1,0 +1,5 @@
+# The AI site creator runs on Band CMS's own model key, behind a swappable interface
+
+The AI site creator calls Anthropic's Claude models with one key that Band CMS owns, starting with Claude Fable 5.2 (top of the Design Arena website rankings in December 2026). The one-off AI fee and the Pro allowance pay for it. The code reaches the model only through one small interface, so another provider can replace it later. Automated tests and CI use a stand-in that returns recorded answers and need no key; local trials default to a cheap model (Claude Haiku 5.5) and switch to the production model only to judge design quality, under a hard monthly spend limit set in the provider's console.
+
+We chose this over each Workspace pasting its own AI key (as it does for Mailchimp) because a bring-your-own key is a hurdle for management companies and makes a £149 charge hard to justify, and over design-specific tools (Google Stitch, Figma's agent, Canva) because they produce free HTML, Figma layers or images rather than Theme and Component settings, and most have no API a SaaS can call. The cost is that Band CMS carries the model bill and must cap usage per Site.
