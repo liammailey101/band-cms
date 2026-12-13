@@ -160,7 +160,7 @@ An Artist's Instagram account, Facebook Page or TikTok account, connected by Sta
 _Avoid_: Channel, profile, integration
 
 **Social post**:
-A post about one live Content item, sent from Band CMS to some of the Artist's Social accounts, now or at a set time, with its text editable per network. Made when the item is published (the networks pre-ticked from the Artist's defaults) or later with Post again, as often as Staff like. It links to the item on the Artist's Main Site, or another of its Sites Staff pick. Waits for Approval when the item does.
+A post about one live Content item, sent from Band CMS to some of the Artist's Social accounts, now or at a set time, with its text editable per network. Made when the item is published (the networks pre-ticked from the Artist's defaults) or later with Post again, as often as Staff like. It links to the item on the Artist's Main Site, or another of its Sites Staff pick. Waits for Approval when the item does. Only for an Artist whose Main Site is on the Plus Plan.
 _Avoid_: Share, tweet, cross-post
 
 ### Content
