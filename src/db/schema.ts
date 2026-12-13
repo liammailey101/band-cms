@@ -96,6 +96,12 @@ export const artists = pgTable("artists", {
   contributorApproval: boolean("contributor_approval").notNull().default(true),
   /** The member number given to this Artist's newest Fan; the next Fan gets one more. */
   lastMemberNumber: integer("last_member_number").notNull().default(0),
+  /**
+   * The Site the Artist chose as its Main Site (CONTEXT.md: Main Site). Null
+   * until one is chosen, or once the chosen Site is deleted: the Artist's
+   * oldest Site is its Main Site then (src/sites/main-site.ts).
+   */
+  mainSiteId: uuid("main_site_id").references((): AnyPgColumn => sites.id, { onDelete: "set null" }),
   createdAt: createdAt(),
 }, (t) => [index("artists_workspace").on(t.workspaceId)]);
 
