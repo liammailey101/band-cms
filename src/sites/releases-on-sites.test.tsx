@@ -108,7 +108,7 @@ describe("releases on Sites", () => {
     await givenPageWith(owner, site.id, "soon", "release-latest", { heading: "", includeUpcoming: "on" });
 
     const latest = (await visit(site, "/latest")).html;
-    expect(latest).toContain('href="https://smart.example/h">Listen<span class="bc-visually-hidden"> to Hypnotised</span>');
+    expect(latest).toContain('href="https://smart.example/h" ping="/_count/listen-click">Listen<span class="bc-visually-hidden"> to Hypnotised</span>');
 
     const links = (await visit(site, "/listen")).html;
     expect(links).toContain('class="bc-button c-release-links__main" href="https://smart.example/h"');

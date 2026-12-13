@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState, type ReactNode } from "react";
 import type { StreamingPlayer } from "./embeds";
+import { clickPing } from "../analytics/actions";
 
 export type ReleasePlayer = StreamingPlayer & { service: string; name: string; link: string; icon: string };
 
@@ -47,7 +48,7 @@ export function ReleasePlayers({ label, title, players, consentBox }: Props) {
                   <span className="bc-visually-hidden">{`: play ${title}`}</span>
                 </button>
               ) : (
-                <a className="c-release-links__player-button" href={player.link}>
+                <a className="c-release-links__player-button" href={player.link} ping={clickPing("listen-click")}>
                   {contents}
                   <span className="bc-visually-hidden">{`: ${title}`}</span>
                 </a>

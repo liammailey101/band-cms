@@ -49,7 +49,7 @@ export default async function SitePage({ params, searchParams }: Props) {
   // A query the visitor brought (such as ?page=2) goes with them, unless the new address sets its own.
   if ("redirect" in requested) permanentRedirect(search && !requested.redirect.includes("?") ? `${requested.redirect}?${search}` : requested.redirect);
   const address = `/${(path ?? []).map(encodeURIComponent).join("/")}`;
-  await countPageView(requested, address);
+  await countPageView(requested, address, search);
   const here = `${address}${search ? `?${search}` : ""}`;
   return <SiteDocument requested={requested} here={here} />;
 }

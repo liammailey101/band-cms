@@ -1,8 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenSite } from "../../tests/fixtures";
-import { analyticsDays, analyticsPages, analyticsReferrers, analyticsSalts, analyticsVisitors } from "../db/schema";
-import { isPersonViewing, recordPageView, referrerSource, dropKeptSalt, sweepAnalytics, visitorHash, type PageView } from "./counting";
+import { analyticsActions, analyticsDays, analyticsPages, analyticsReferrers, analyticsSalts, analyticsSocialVisits, analyticsVisitors, socialPosts } from "../db/schema";
+import { isPersonViewing, recordAction, recordPageView, referrerSource, dropKeptSalt, sweepAnalytics, visitorHash, type PageView } from "./counting";
 
 const db = useTestDb({ beforeEach, afterAll });
 // Salts belong to no Workspace, so emptying the database leaves them: start each test without.
@@ -173,5 +173,43 @@ describe("recordPageView", () => {
     const { view } = await aSite();
     await recordPageView(db, view(), new Date("2026-07-01T23:30:00Z"));
     expect((await db.select({ day: analyticsDays.day }).from(analyticsDays))[0].day).toBe("2026-07-02");
+  });
+});
+
+describe("actions and Social post visits (#190)", () => {
+  const now = new Date("2026-12-10T09:00:00Z");
+
+  it("adds up each action per Site and UK day", async () => {
+    const site = await givenSite(db, { subdomain: "undertones" });
+    await recordAction(db, site.id, "ticket-click", now);
+    await recordAction(db, site.id, "ticket-click", now);
+    await recordAction(db, site.id, "enquiry", new Date("2026-12-11T09:00:00Z"));
+    const rows = await db.select({ day: analyticsActions.day, action: analyticsActions.action, count: analyticsActions.count }).from(analyticsActions);
+    expect(rows.sort((a, b) => a.day.localeCompare(b.day))).toEqual([
+      { day: "2026-12-10", action: "ticket-click", count: 2 },
+      { day: "2026-12-11", action: "enquiry", count: 1 },
+    ]);
+  });
+
+  it("counts a visit from a Social post's link per post and network, only for the Site's own Artist's posts", async () => {
+    const site = await givenSite(db, { subdomain: "undertones" });
+    const other = await givenSite(db, { subdomain: "other" });
+    const post = async (artistId: string) =>
+      (await db.insert(socialPosts).values({ artistId, contentType: "news", itemId: site.id, itemTitle: "Hello", sendAt: now }).returning())[0].id;
+    const ours = await post(site.artistId);
+    const theirs = await post(other.artistId);
+    const view = (social: PageView["social"]) => recordPageView(db, { siteId: site.id, path: "/news/hello", ip: "203.0.113.9", userAgent: FIREFOX, referrer: null, host: "undertones.example.com", social }, now);
+    await view({ network: "facebook", postId: ours });
+    await view({ network: "facebook", postId: ours });
+    await view({ network: "tiktok", postId: ours });
+    await view({ network: "facebook", postId: theirs });
+
+    const visits = await db.select({ postId: analyticsSocialVisits.postId, network: analyticsSocialVisits.network, visits: analyticsSocialVisits.visits }).from(analyticsSocialVisits);
+    expect(visits.sort((a, b) => a.network.localeCompare(b.network))).toEqual([
+      { postId: ours, network: "facebook", visits: 2 },
+      { postId: ours, network: "tiktok", visits: 1 },
+    ]);
+    // Each is still a page view too.
+    expect((await db.select().from(analyticsDays))[0].pageViews).toBe(4);
   });
 });

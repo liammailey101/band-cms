@@ -64,6 +64,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `billing.webhook` | info | `method`, `path`, `status`, `durationMs` | Stripe called the webhook (404 when Stripe isn't set up, 400 for a bad signature) |
 | `site.mailing_list` | info | `method`, `path`, `status`, `durationMs` | A visitor posted the Mailing list sign-up form |
 | `site.enquiry` | info | `method`, `path`, `status`, `durationMs` | A visitor posted an Enquiry form |
+| `site.count` | info | `method`, `path`, `status`, `durationMs` | A browser reported a ticket or Listen click (`ping`) for Site analytics; always 204 |
 | `site.consent` | info | `method`, `path`, `status`, `durationMs` | A visitor's cookie choice was posted (banner, player or cookie page) |
 | `site.fan.sign_in`, `site.fan.confirm`, `site.fan.sign_out`, `site.fan.invite`, `site.fan.story` | info | `method`, `path`, `status`, `durationMs` | A Fan club form on a Site: asking for a sign-in link, using it, signing out, inviting a friend, sending a Fan story |
 | `site.fan_story_photo.not_found` | info | `siteId` (or null), `photoId` | A Site was asked for a Fan story photo that isn't its Artist's, isn't approved, or doesn't exist |
@@ -187,7 +188,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `social.post_on_publish_failed` (error) | `artistId`, `contentType`, `itemId`, `networks`, with the error: posting after Save and publish crashed; the item was still published |
 | `secrets.dev_key` (warn) | `SECRETS_KEY` is not set, so local development's fixed key encrypts stored API keys |
 | `site.consent.chosen` | `siteId`, `artistId`, `choice` (`all` or `essential`). Never anything about the visitor. |
-| `analytics.count_failed` (error) | `siteId`, with the error: a page view could not be counted (the page was already served). Never the visitor's IP address or browser. |
+| `analytics.count_failed` (error) | `siteId`, and `action` for an action (#190), with the error: a page view or action could not be counted (the page was already served, the action already done). Never the visitor's IP address or browser. |
 | `site.legal_saved` | `artistId`, `siteId`, `staffId`: a Site's legal settings (who runs it, contact) were saved |
 | `site.redirects_saved` | `artistId`, `siteId`, `staffId`, `count`: a Designer saved a Site's redirects |
 | `theme.saved` | `artistId`, `siteId`, `version`, `change` (`tokens`, `custom_css`, `restored`, `saved_theme`), and `restoredFrom` for a restore or `savedThemeId` for a Saved theme copied in |

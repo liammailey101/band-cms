@@ -76,7 +76,7 @@ const NOT_SHOWN_ON_SITES = [
   "media_tag_suggestions", "media_tags", "preview_links", "attention_flags", "attention_dirty", "attention_checks",
   "social_accounts", "social_connections", "social_posts", "social_post_requests",
   // Site analytics change on every view and are never shown on Sites: a cache trigger would empty the page cache each time.
-  "analytics_visitors", "analytics_days", "analytics_pages", "analytics_referrers",
+  "analytics_visitors", "analytics_days", "analytics_pages", "analytics_referrers", "analytics_actions", "analytics_social_visits",
 ];
 
 describe("tables Site pages read (#152)", () => {

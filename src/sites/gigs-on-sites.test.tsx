@@ -80,7 +80,7 @@ describe("gigs on Sites", () => {
     expect(html.indexOf("Ulster Hall")).toBeLessThan(html.indexOf("Olympia"));
     expect(html).not.toContain("Yesterday Hall");
     expect(html).toContain("Sold out");
-    expect(html).toContain('href="https://t.example/o">Tickets<span class="bc-visually-hidden"> for Olympia, Dublin, Monday 1 February 2027</span>');
+    expect(html).toContain('href="https://t.example/o" ping="/_count/ticket-click">Tickets<span class="bc-visually-hidden"> for Olympia, Dublin, Monday 1 February 2027</span>');
     expect((await visit(site, "/next")).html).toContain("Ulster Hall, Belfast");
   });
 
@@ -181,7 +181,7 @@ describe("gigs on Sites", () => {
     const { html } = await visit(site, "/shows");
     expect(html).toContain('<ul class="c-gig-upcoming__items c-gig-upcoming__items--line">');
     expect(html).toMatch(/<time dateTime="2027-01-01" class="c-gig-upcoming__date">1 Jan 2027<\/time><span class="c-gig-upcoming__dash" aria-hidden="true"> — <\/span><span class="c-gig-upcoming__where">Ulster Hall, Belfast, UK<\/span>/);
-    expect(html).toContain('<a class="c-gig-upcoming__tickets" href="https://t.example/u">Tickets');
+    expect(html).toContain('<a class="c-gig-upcoming__tickets" href="https://t.example/u" ping="/_count/ticket-click">Tickets');
     expect(html).toContain('<span class="c-gig-upcoming__where">Vicar Street, Dublin, Ireland</span><span class="c-gig-upcoming__status c-gig-upcoming__status--sold-out"> (sold out)</span>');
     expect(html).toContain('<p class="bc-pager__summary">Page 1 of 2 · 27 shows</p>');
     expect(html.indexOf("bc-pager")).toBeLessThan(html.indexOf("c-gig-upcoming__items"));

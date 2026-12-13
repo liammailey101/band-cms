@@ -1,3 +1,4 @@
+import { clickPing, type ClickAction } from "../analytics/actions";
 import { z } from "zod";
 import { liveArtistProfile } from "../content/artist-profile";
 import { isoSiteDate, middayOf, formatSiteDay } from "../content/dates";
@@ -37,7 +38,8 @@ const linkListSchema = z.object({
 type LinkListProps = z.infer<typeof linkListSchema>;
 
 /** One link of the list: what it says, and a smaller line under it saying what it is. */
-export type ListLink = { label: string; detail: string; href: string };
+/** `count`: the click Site analytics counts when it is followed (#190). */
+export type ListLink = { label: string; detail: string; href: string; count?: ClickAction };
 type LinkListData = { name: string; links: ListLink[]; social: ArtistLink[] };
 
 export function LinkList({ heading, headingLevel, intro, links, showSocial, data }: LinkListProps & { data: LinkListData }) {
@@ -54,7 +56,7 @@ export function LinkList({ heading, headingLevel, intro, links, showSocial, data
         <ul className="c-link-list__items">
           {all.map((link, i) => (
             <li key={i}>
-              <a className="c-link-list__link" href={link.href}>
+              <a className="c-link-list__link" href={link.href} ping={link.count ? clickPing(link.count) : undefined}>
                 <span className="c-link-list__label">{link.label}</span>
                 {link.detail ? <span className="c-link-list__detail">{link.detail}</span> : null}
               </a>
@@ -105,14 +107,15 @@ export const linkListComponent = defineComponent<LinkListProps, LinkListData>({
       const upcoming = release.releaseDate > day;
       const releasePattern = context.detailPatterns.release;
       const page = releasePattern ? fillUrlPattern(releasePattern, { slug: release.slug, date: middayOf(release.releaseDate) }) : null;
-      const href = (upcoming ? release.preSaveLink : listenLink(release)) ?? page;
-      if (href) links.push({ label: release.title, detail: upcoming ? `Pre-save, out ${formatSiteDay(release.releaseDate)}` : "Listen now", href });
+      const listen = upcoming ? null : listenLink(release);
+      const href = (upcoming ? release.preSaveLink : listen) ?? page;
+      if (href) links.push({ label: release.title, detail: upcoming ? `Pre-save, out ${formatSiteDay(release.releaseDate)}` : "Listen now", href, count: listen ? "listen-click" : undefined });
     }
     const gigPattern = context.detailPatterns.gig;
     for (const gig of gigs) {
       const page = gigPattern ? fillUrlPattern(gigPattern, { slug: gig.slug, date: middayOf(gig.date) }) : null;
       const href = gig.ticketUrl ?? page;
-      if (href) links.push({ label: gigName(gig), detail: `${formatSiteDay(gig.date)}${gig.ticketUrl ? ", tickets" : ""}`, href });
+      if (href) links.push({ label: gigName(gig), detail: `${formatSiteDay(gig.date)}${gig.ticketUrl ? ", tickets" : ""}`, href, count: gig.ticketUrl ? "ticket-click" : undefined });
     }
     for (const post of news) {
       const pattern = detailPatternFor(context, "news", post.tags);

@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { eq, gt, lt, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { analyticsDays, analyticsPages, analyticsReferrers, analyticsSalts, analyticsVisitors } from "../db/schema";
+import { analyticsActions, analyticsDays, analyticsPages, analyticsReferrers, analyticsSalts, analyticsSocialVisits, analyticsVisitors, type SocialNetwork } from "../db/schema";
+import type { AnalyticsAction } from "./actions";
 import { isoSiteDate } from "../content/dates";
 
 /**
@@ -23,6 +24,8 @@ export type PageView = {
   referrer: string | null;
   /** The Site's own host name, so moving between its pages isn't counted as arriving from elsewhere. */
   host: string;
+  /** The Social post and network the visitor followed a link from, if the address says so (src/analytics/actions.ts). */
+  social?: { network: SocialNetwork; postId: string } | null;
 };
 
 /** Browsers that aren't people: crawlers, link previews, monitors, scripts and headless browsers. */
@@ -124,6 +127,7 @@ export async function recordPageView(db: Db, view: PageView, now: Date) {
       .insert(analyticsPages)
       .values({ siteId: view.siteId, day, path, views: 1 })
       .onConflictDoUpdate({ target: [analyticsPages.siteId, analyticsPages.day, analyticsPages.path], set: { views: sql`${analyticsPages.views} + 1` } });
+    if (view.social) await recordSocialVisit(tx, view.siteId, day, view.social);
     if (source) {
       await tx
         .insert(analyticsReferrers)
@@ -131,4 +135,24 @@ export async function recordPageView(db: Db, view: PageView, now: Date) {
         .onConflictDoUpdate({ target: [analyticsReferrers.siteId, analyticsReferrers.day, analyticsReferrers.source], set: { views: sql`${analyticsReferrers.views} + 1` } });
     }
   });
+}
+
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/** Count a visit from a Social post's link, if the post is one of the Site's Artist's (a made-up or other Artist's id counts nothing). */
+async function recordSocialVisit(tx: Tx, siteId: string, day: string, social: { network: SocialNetwork; postId: string }) {
+  await tx.execute(sql`
+    insert into ${analyticsSocialVisits} (site_id, day, post_id, network, visits)
+    select ${siteId}, ${day}, p.id, ${social.network}, 1
+    from social_posts p join sites s on s.artist_id = p.artist_id
+    where p.id = ${social.postId} and s.id = ${siteId}
+    on conflict (site_id, day, post_id, network) do update set visits = ${analyticsSocialVisits.visits} + 1`);
+}
+
+/** Count one action on its Site's totals for the UK day of `now`. The caller has checked the Site has Plus. */
+export async function recordAction(db: Db, siteId: string, action: AnalyticsAction, now: Date) {
+  await db
+    .insert(analyticsActions)
+    .values({ siteId, day: isoSiteDate(now), action, count: 1 })
+    .onConflictDoUpdate({ target: [analyticsActions.siteId, analyticsActions.day, analyticsActions.action], set: { count: sql`${analyticsActions.count} + 1` } });
 }

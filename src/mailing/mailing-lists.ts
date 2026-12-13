@@ -8,6 +8,7 @@ import { isEmailAddress } from "../fans/fan-sign-in";
 import { log } from "../observability/log";
 import { decryptSecret, encryptSecret } from "../security/secrets";
 import { PROVIDERS, ProviderError, type Fetch, type MailingList } from "./providers";
+import { countAction } from "../analytics/count-action";
 
 /**
  * An Artist's mailing list: Staff connect the Artist's Mailchimp or Kit
@@ -149,6 +150,7 @@ export async function signUpToMailingList(db: Db, site: { id: string; artistId: 
   const result = await PROVIDERS[row.provider].signUp(key, row.listId, email, fetcherOf(options));
   if (result.ok) {
     log.info("mailing_list.signed_up", fields);
+    await countAction(db, site.id, "mailing-list-sign-up", options.now ?? new Date());
     return "sent";
   }
   const logged = { ...fields, reason: result.reason, status: result.status, detail: result.detail };

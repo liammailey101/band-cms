@@ -1,11 +1,13 @@
-import { and, between, desc, eq, sql } from "drizzle-orm";
+import { and, between, desc, eq, inArray, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { requireOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import { isoSiteDate } from "../content/dates";
 import type { Db } from "../db/client";
-import { analyticsDays, analyticsPages, analyticsReferrers, artists, sites } from "../db/schema";
-import { siteHasPlus } from "../billing/plan";
+import { analyticsActions, analyticsDays, analyticsPages, analyticsReferrers, analyticsSocialVisits, artists, sites, type SocialNetwork } from "../db/schema";
+import { ANALYTICS_ACTIONS, isAnalyticsAction, type AnalyticsAction } from "./actions";
+import { planHasPlus, siteHasPlus } from "../billing/plan";
 
 /** A span of whole UK days, both ends included, as "2026-12-10" dates. */
 export type DayRange = { from: string; to: string };
@@ -73,6 +75,10 @@ export type SiteAnalytics = {
   days: { day: string; pageViews: number; visitors: number }[];
   pages: { path: string; views: number }[];
   referrers: { source: string; views: number }[];
+  /** How many times visitors did each action in the range (0 for none). */
+  actions: Record<AnalyticsAction, number>;
+  /** Visits from Social post links in the range, per network (networks with none left out). */
+  socialVisits: { network: SocialNetwork; visits: number }[];
 };
 
 /** A Site's analytics over `range`, for Staff who may see them (owners, Editors and Designers of its Artist). */
@@ -108,8 +114,123 @@ export async function siteAnalytics(db: Db, actor: Actor, siteId: string, range:
       .limit(TOP_ROWS),
     siteHasPlus(db, site.id),
   ]);
+  const [actions, socialVisits] = await Promise.all([actionCounts(db, [site.id], range), socialVisitsByNetwork(db, site.id, range)]);
   const byDay = new Map(dayRows.map((row) => [row.day, row]));
   const days = daysOf(range).map((day) => ({ day, pageViews: byDay.get(day)?.pageViews ?? 0, visitors: byDay.get(day)?.visitors ?? 0 }));
   const totals = days.reduce((sum, day) => ({ pageViews: sum.pageViews + day.pageViews, visitors: sum.visitors + day.visitors }), { pageViews: 0, visitors: 0 });
-  return { site, range, counting, totals, days, pages, referrers };
+  return { site, range, counting, totals, days, pages, referrers, actions: actions.get(site.id) ?? noActions(), socialVisits };
+}
+
+const noActions = () => Object.fromEntries(ANALYTICS_ACTIONS.map((action) => [action, 0])) as Record<AnalyticsAction, number>;
+
+/** Each Site's action counts over the range. */
+async function actionCounts(db: Db, siteIds: string[], range: DayRange) {
+  const counts = new Map<string, Record<AnalyticsAction, number>>();
+  if (siteIds.length === 0) return counts;
+  const rows = await db
+    .select({ siteId: analyticsActions.siteId, action: analyticsActions.action, count: sql<number>`sum(${analyticsActions.count})::int` })
+    .from(analyticsActions)
+    .where(and(inArray(analyticsActions.siteId, siteIds), between(analyticsActions.day, range.from, range.to)))
+    .groupBy(analyticsActions.siteId, analyticsActions.action);
+  for (const row of rows) {
+    if (!isAnalyticsAction(row.action)) continue;
+    const site = counts.get(row.siteId) ?? noActions();
+    site[row.action] = row.count;
+    counts.set(row.siteId, site);
+  }
+  return counts;
+}
+
+async function socialVisitsByNetwork(db: Db, siteId: string, range: DayRange) {
+  const visits = sql<number>`sum(${analyticsSocialVisits.visits})::int`;
+  return db
+    .select({ network: analyticsSocialVisits.network, visits })
+    .from(analyticsSocialVisits)
+    .where(and(eq(analyticsSocialVisits.siteId, siteId), between(analyticsSocialVisits.day, range.from, range.to)))
+    .groupBy(analyticsSocialVisits.network)
+    .orderBy(desc(visits), analyticsSocialVisits.network);
+}
+
+/** What the Workspace analytics screen sorts its Sites by: a total, or the Site's name. */
+export const WORKSPACE_SORTS = ["site", "visitors", "pageViews", "socialVisits", ...ANALYTICS_ACTIONS] as const;
+export type WorkspaceSort = (typeof WORKSPACE_SORTS)[number];
+
+/** One Plus Site's totals over a range, on the Workspace analytics screen. */
+export type WorkspaceSiteRow = {
+  id: string;
+  name: string;
+  artistName: string;
+  visitors: number;
+  pageViews: number;
+  socialVisits: number;
+  actions: Record<AnalyticsAction, number>;
+};
+
+/**
+ * Every Plus Site of the Workspace side by side over `range`, sorted, with their totals (#190). Owners
+ * only: it covers every Artist.
+ */
+export async function workspaceAnalytics(db: Db, actor: Actor, range: DayRange, sort: { by: WorkspaceSort; descending: boolean }) {
+  if (!actor.isOwner) throw new WorkspaceError("not-permitted");
+  const all = await db
+    .select({ id: sites.id, name: sites.name, artistName: artists.name, plan: sites.plan })
+    .from(sites)
+    .innerJoin(artists, eq(artists.id, sites.artistId))
+    .where(eq(artists.workspaceId, actor.workspaceId));
+  const plus = all.filter((site) => planHasPlus(site.plan));
+  const ids = plus.map((site) => site.id);
+  const inRange = (day: AnyPgColumn) => between(day, range.from, range.to);
+  const [dayTotals, social, actions] = await Promise.all([
+    ids.length === 0
+      ? []
+      : db
+          .select({ siteId: analyticsDays.siteId, visitors: sql<number>`sum(${analyticsDays.visitors})::int`, pageViews: sql<number>`sum(${analyticsDays.pageViews})::int` })
+          .from(analyticsDays)
+          .where(and(inArray(analyticsDays.siteId, ids), inRange(analyticsDays.day)))
+          .groupBy(analyticsDays.siteId),
+    ids.length === 0
+      ? []
+      : db
+          .select({ siteId: analyticsSocialVisits.siteId, visits: sql<number>`sum(${analyticsSocialVisits.visits})::int` })
+          .from(analyticsSocialVisits)
+          .where(and(inArray(analyticsSocialVisits.siteId, ids), inRange(analyticsSocialVisits.day)))
+          .groupBy(analyticsSocialVisits.siteId),
+    actionCounts(db, ids, range),
+  ]);
+  const rows: WorkspaceSiteRow[] = plus.map((site) => {
+    const day = dayTotals.find((row) => row.siteId === site.id);
+    return {
+      id: site.id,
+      name: site.name,
+      artistName: site.artistName,
+      visitors: day?.visitors ?? 0,
+      pageViews: day?.pageViews ?? 0,
+      socialVisits: social.find((row) => row.siteId === site.id)?.visits ?? 0,
+      actions: actions.get(site.id) ?? noActions(),
+    };
+  });
+  const value = (row: WorkspaceSiteRow) =>
+    sort.by === "site" ? 0 : sort.by === "visitors" || sort.by === "pageViews" || sort.by === "socialVisits" ? row[sort.by] : row.actions[sort.by];
+  rows.sort((a, b) => {
+    const byName = `${a.name} ${a.artistName}`.localeCompare(`${b.name} ${b.artistName}`, "en-GB");
+    const primary = sort.by === "site" ? byName : value(a) - value(b);
+    // Equal totals go by name, A to Z, whichever way the column is sorted.
+    return (sort.descending ? -primary : primary) || byName;
+  });
+  const totals = rows.reduce(
+    (sum, row) => ({
+      visitors: sum.visitors + row.visitors,
+      pageViews: sum.pageViews + row.pageViews,
+      socialVisits: sum.socialVisits + row.socialVisits,
+      actions: Object.fromEntries(ANALYTICS_ACTIONS.map((action) => [action, sum.actions[action] + row.actions[action]])) as Record<AnalyticsAction, number>,
+    }),
+    { visitors: 0, pageViews: 0, socialVisits: 0, actions: noActions() },
+  );
+  return { range, rows, totals };
+}
+
+/** The sort a Workspace screen's query asks for: most visitors first unless it says otherwise. */
+export function readWorkspaceSort(query: { sort?: string; dir?: string }): { by: WorkspaceSort; descending: boolean } {
+  const by = (WORKSPACE_SORTS as readonly string[]).includes(query.sort ?? "") ? (query.sort as WorkspaceSort) : "visitors";
+  return { by, descending: query.dir ? query.dir !== "asc" : by !== "site" };
 }

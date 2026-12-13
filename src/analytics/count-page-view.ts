@@ -5,13 +5,15 @@ import { log } from "../observability/log";
 import { clientIp } from "../security/client-ip";
 import { isPersonViewing, recordPageView } from "./counting";
 import { siteHasPlus } from "../billing/plan";
+import { socialSource } from "./actions";
 
 /**
  * Count a Site page as it is served (Site analytics, #189): a person's browser (not a bot or a
  * prefetch) opening a live page of a Plus Site. Staff previews and pages not found are never counted.
+ * A visit from a Social post's link (`?bc_social=`) is also counted against that post and network.
  * The count is written after the response is sent, so it never slows the page or breaks it.
  */
-export async function countPageView(page: { siteId: string; isPreview: boolean }, path: string) {
+export async function countPageView(page: { siteId: string; isPreview: boolean }, path: string, search = "") {
   if (page.isPreview) return;
   const request = await headers();
   if (!isPersonViewing(request)) return;
@@ -23,6 +25,7 @@ export async function countPageView(page: { siteId: string; isPreview: boolean }
     userAgent: request.get("user-agent") ?? "",
     referrer: request.get("referer"),
     host: request.get("host") ?? "",
+    social: socialSource(search),
   };
   after(async () => {
     try {

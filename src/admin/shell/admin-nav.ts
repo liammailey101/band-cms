@@ -49,7 +49,7 @@ type NavInput = {
 /**
  * The sidebar's groups for one screen: Overview; the current Artist's Site
  * (Pages, Theme, Privacy and cookies, Redirects, Analytics, Media library), Content, Fan club and Inbox (Enquiries); and the Workspace (Approvals,
- * Staff and roles, Billing). Each Staff member sees only what their role allows.
+ * Staff and roles, Analytics, Billing). Each Staff member sees only what their role allows.
  */
 export function adminNav({ path, slug, isOwner, approves, artist }: NavInput): NavGroup[] {
   const base = `/${slug}`;
@@ -93,6 +93,7 @@ export function adminNav({ path, slug, isOwner, approves, artist }: NavInput): N
   }
   if (approves) draft.push({ group: "Workspace", label: "Approvals", href: `${base}/approvals`, icon: "approvals" });
   if (isOwner) draft.push({ group: "Workspace", label: "Staff and roles", href: `${base}/staff`, icon: "staff" });
+  if (isOwner) draft.push({ group: "Workspace", label: "Analytics", href: `${base}/analytics`, icon: "analytics" });
   if (isOwner) draft.push({ group: "Workspace", label: "Billing", href: `${base}/billing`, icon: "billing" });
 
   // The current item is the longest link the path starts with; Overview only on the home screen itself.
