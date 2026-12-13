@@ -229,5 +229,5 @@ One buyer's purchase of Products from one Site of an Artist. It records the Site
 _Avoid_: Sale, purchase, transaction
 
 **Payout account**:
-The Stripe account that receives an Artist's shop money: the Workspace's own, by default, or the Artist's.
+The Stripe account that receives an Artist's shop money: the Workspace's own, by default, or the Artist's. Its holder is the seller of every Order: they refund, absorb chargebacks and handle VAT; Band CMS never holds the money.
 _Avoid_: Merchant account, bank account
