@@ -8,7 +8,7 @@ import { AnnouncementDismiss } from "./announcement-dismiss";
 import { ANNOUNCEMENT_STORAGE_KEY } from "./announcement-key";
 import { HeaderMenu, type MenuLink } from "./header-menu";
 import { resolveMedia, type ResolvedMedia } from "./media";
-import { isCurrent, linkTarget, LINK_LINES_HINT, parseLinkLines } from "./site-links";
+import { isCurrent, linkTarget, LINK_LINES_HINT, optionalLinkSchema, parseLinkLines } from "./site-links";
 
 /**
  * Site chrome: the header with its navigation, the footer and the
@@ -20,10 +20,7 @@ const linkLines = z
   .string()
   .max(4000)
   .refine((text) => parseLinkLines(text) !== null, "Each line needs a label, a | and an address.");
-const optionalLink = z
-  .string()
-  .trim()
-  .refine((text) => text === "" || linkTarget(text) !== null, "Use an address on this Site or a full https:// address.");
+const optionalLink = optionalLinkSchema;
 
 /* ---------- Social icons ---------- */
 

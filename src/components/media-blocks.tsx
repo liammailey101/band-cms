@@ -6,7 +6,7 @@ import { PlayerConsent, playerConsent, playerConsentClassNames, playerConsentCss
 import { defineComponent } from "./definition";
 import { parseEmbed } from "./embeds";
 import { focusStyle, type MediaLookup } from "./media";
-import { linkTarget } from "./site-links";
+import { LINK_HINT, linkTarget, optionalLinkSchema } from "./site-links";
 import { artistLinks, SocialIconList } from "./site-chrome";
 import { featuredNewsPost, type ListedPost } from "./news";
 import { leaveOutTagsField, leaveOutTagsSchema } from "./list-filter";
@@ -14,11 +14,8 @@ import { formatSiteDate, isoSiteDate } from "../content/dates";
 
 /** General media Components: hero banner, button and embedded player. */
 
-const optionalLink = z
-  .string()
-  .trim()
-  .refine((text) => text === "" || linkTarget(text) !== null, "Use an address on this Site or a full https:// address.");
-const linkHint = "An address on this Site such as /tour, or a full https:// address such as your existing online shop.";
+const optionalLink = optionalLinkSchema;
+const linkHint = LINK_HINT;
 
 /* ---------- Hero banner ---------- */
 

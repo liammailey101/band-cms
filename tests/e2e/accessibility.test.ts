@@ -59,7 +59,7 @@ let plusSiteId = "";
 let launchBuilder = "";
 let launchPreviewUrl = "";
 const templateSubdomain = (template: string) => `a11y-${template}-${Date.now().toString(36)}`.slice(0, 63);
-const templateSites = { "photo-hero": templateSubdomain("photo-hero"), "release-spotlight": templateSubdomain("release-spotlight"), "dark-stage": templateSubdomain("dark-stage") };
+const templateSites = { "photo-hero": templateSubdomain("photo-hero"), "release-spotlight": templateSubdomain("release-spotlight"), "dark-stage": templateSubdomain("dark-stage"), "live-film": templateSubdomain("live-film") };
 
 async function violations(page: Page, url: string) {
   const res = await page.goto(url);

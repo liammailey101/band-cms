@@ -60,3 +60,11 @@ export const moreLinkSchema = z
   .trim()
   .max(200)
   .refine((v) => v === "" || /^\/(?!\/)/.test(v) || /^https:\/\//.test(v), "A path on the Site, such as /news, or an https address");
+
+/** A setting holding one optional link: empty, an address on the Site, or a secure web address. */
+export const optionalLinkSchema = z
+  .string()
+  .trim()
+  .refine((text) => text === "" || linkTarget(text) !== null, "Use an address on this Site or a full https:// address.");
+
+export const LINK_HINT = "An address on this Site such as /tour, or a full https:// address such as your existing online shop.";

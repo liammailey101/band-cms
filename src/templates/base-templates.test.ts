@@ -6,8 +6,8 @@ import { parseTokens, themeCss } from "../themes/tokens";
 import { BASE_TEMPLATES, componentsOf, findBaseTemplate } from "./base-templates";
 
 describe("Base templates", () => {
-  it("lists the three Release 1 templates, and nothing for an unknown or blank choice", () => {
-    expect(BASE_TEMPLATES.map((t) => t.id)).toEqual(["photo-hero", "release-spotlight", "dark-stage"]);
+  it("lists the Base templates in order, and nothing for an unknown or blank choice", () => {
+    expect(BASE_TEMPLATES.map((t) => t.id)).toEqual(["photo-hero", "release-spotlight", "dark-stage", "live-film"]);
     expect(findBaseTemplate("photo-hero")?.name).toBe("Photo hero");
     expect(findBaseTemplate("")).toBeNull();
     expect(findBaseTemplate("blank")).toBeNull();
