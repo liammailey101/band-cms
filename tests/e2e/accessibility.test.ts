@@ -56,6 +56,8 @@ let importedPath = "";
 let enquiryPageUrl = "";
 let videoPicksPageUrl = "";
 let plusSiteId = "";
+let launchBuilder = "";
+let launchPreviewUrl = "";
 const templateSubdomain = (template: string) => `a11y-${template}-${Date.now().toString(36)}`.slice(0, 63);
 const templateSites = { "photo-hero": templateSubdomain("photo-hero"), "release-spotlight": templateSubdomain("release-spotlight"), "dark-stage": templateSubdomain("dark-stage") };
 
@@ -117,13 +119,17 @@ beforeAll(async () => {
   const billingPage = (await send(adminHost, "/midnight-mango/billing", { cookie: ownerCookie })).body;
   plusSiteId = /Zz A11y photo-hero<\/td>[\s\S]*?name="site" value="([0-9a-f-]{36})"/.exec(billingPage)![1];
   await send(adminHost, "/midnight-mango/billing/plan", { form: { site: plusSiteId, plan: "plus" }, cookie: ownerCookie });
-  const launchBuilder = (await send(adminHost, `/midnight-mango/sites/${plusSiteId}/pages`, { form: { title: "Launch", slug: "launch" }, cookie: ownerCookie })).headers.location as string;
+  launchBuilder = (await send(adminHost, `/midnight-mango/sites/${plusSiteId}/pages`, { form: { title: "Launch", slug: "launch" }, cookie: ownerCookie })).headers.location as string;
   const countdown = /#c-([0-9a-f-]{36})$/.exec((await send(adminHost, `${launchBuilder}/components`, { form: { type: "countdown" }, cookie: ownerCookie })).headers.location as string)![1];
   await send(adminHost, `${launchBuilder}/components/${countdown}`, {
     form: { date: "2099-01-01", time: "12:00", label: "Out in", units: "seconds", after: "message", afterMessage: "Out now" },
     cookie: ownerCookie,
   });
   await send(adminHost, `${launchBuilder}/publish`, { method: "POST", cookie: ownerCookie });
+  // Booked as a Home takeover far ahead, so the Plus Site's home Page is unchanged today.
+  await send(adminHost, `${launchBuilder}/takeover`, { form: { takeoverStartsAt: "2099-01-01T09:00", takeoverEndsAt: "2099-01-02T09:00" }, cookie: ownerCookie });
+  const launchPreview = await send(adminHost, `${launchBuilder}/preview`, { method: "POST", cookie: ownerCookie });
+  launchPreviewUrl = `${baseUrl.protocol}//${templateSites["photo-hero"]}.${platformDomain}${port}${new URL(launchPreview.headers.location as string).pathname}`;
   // A Saved theme, so the Theme screen lists one.
   await send(adminHost, `/midnight-mango${sitePath}/theme/saved`, { form: { name: "A11y saved theme", replace: "on" }, cookie: ownerCookie });
   const created = await send(adminHost, `/midnight-mango${sitePath}/pages`, {
@@ -515,6 +521,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
       () => `/midnight-mango/artists/${undertonesId}/gigs?bulk=publish&done=1&refusedCount=1&refused=${encodeURIComponent('[["A11y Hall","nothing-to-publish"]]')}&bulkError=bulk-too-many`,
     ],
     ["Media library, filtered by alt text, use and year", () => `/midnight-mango/artists/${undertonesId}/media?alt=missing&used=no&year=2026`],
+    ["Page settings with a Home takeover booked", () => `${launchBuilder}?tab=page&takeover=booked`],
+    ["Page settings with a refused Home takeover", () => `${launchBuilder}?error=takeover-end-before-start&field=takeoverEndsAt`],
     ["Media library with an item's side panel open", () => `/midnight-mango/artists/${undertonesId}/media?item=${mediaItemPath.split("/").pop()}&saved=1`],
     ["Media side panel with a refused save", () => `/midnight-mango/artists/${undertonesId}/media?item=${mediaItemPath.split("/").pop()}&error=name-missing&field=title`],
     ["Media item after replacing its file", () => `/midnight-mango${mediaItemPath}?replaced=1`],
@@ -693,6 +701,13 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     expect(await violations(page, admin(`/midnight-mango/approvals?error=note-missing&field=note&approval=${approvalId}`))).toEqual([]);
     expect(await page.locator(`[data-error-summary] a[href="#note-${approvalId}"]`).count()).toBe(1);
     expect(await page.getAttribute(`#note-${approvalId}`, "aria-invalid")).toBe("true");
+    await page.close();
+  });
+
+  it("Site preview of a Page booked as a Home takeover, saying so", async () => {
+    const page = await signedOut.newPage();
+    expect(await violations(page, launchPreviewUrl)).toEqual([]);
+    expect(await page.locator(".bc-preview-note").textContent()).toContain("Home takeover booked");
     await page.close();
   });
 
