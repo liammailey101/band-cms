@@ -82,6 +82,8 @@ describe("siteAnalytics", () => {
     await db.update(sites).set({ plan: "plus" }).where(eq(sites.id, site.id));
     expect((await siteAnalytics(db, owner, site.id, range)).counting).toBe(true);
     expect(await whatStopsOnStandard(db, site.id)).toContainEqual({ feature: "Site analytics", stops: [expect.stringContaining("stop being counted")] });
+    await db.update(sites).set({ plan: "standard" }).where(eq(sites.id, site.id));
+    expect((await whatStopsOnStandard(db, site.id)).map((entry) => entry.feature)).not.toContain("Site analytics");
   });
 
   it("is for owners, Editors and Designers, not contributors nor other Workspaces", async () => {
