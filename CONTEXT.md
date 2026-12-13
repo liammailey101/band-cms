@@ -133,6 +133,10 @@ _Avoid_: Layout (that is the Detail layout), master page, chrome, template
 Searching one Artist's published Content from one of its Sites; each result links to the item's address on that Site, through its Detail layout.
 _Avoid_: Global search, find
 
+**Audio player**:
+A player on a Plus Site that keeps playing while a visitor moves between its Pages. It plays only audio the Artist uploaded to its media library (whole tracks or clips, attached to Release tracks), never another service's player, and never starts by itself.
+_Avoid_: Music player, jukebox, playlist widget
+
 **Base template**:
 A ready-made set of Pages and a Theme that a new Site starts from, built only from Components so it stays fully editable.
 _Avoid_: Theme (a Theme is only the look), starter, layout
