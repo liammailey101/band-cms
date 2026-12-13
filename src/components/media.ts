@@ -55,6 +55,19 @@ export function playedFile(item: { webCopy?: boolean }) {
   return item.webCopy ? WEB_COPY_FILE : "original";
 }
 
+/**
+ * The made-up pictures Sample content shows in previews (CONTEXT.md): fixed
+ * ids no real media item has (random v4 ids never end like these), drawn as a
+ * plain grey picture inline, so no media address ever serves them.
+ */
+export const SAMPLE_PICTURE_IDS = [1, 2, 3].map((n) => `00000000-0000-4000-8000-5a3913e0000${n}`);
+
+export function isSamplePicture(id: string) {
+  return SAMPLE_PICTURE_IDS.includes(id);
+}
+
+const SAMPLE_PICTURE_SRC = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="853"><rect width="100%" height="100%" fill="#9a9a9a"/></svg>')}`;
+
 export function resolveMedia(item: {
   id: string;
   kind: MediaKind;
@@ -81,8 +94,8 @@ export function resolveMedia(item: {
     alt: image ? (item.decorative ? "" : item.altText) : item.title,
     width: item.width,
     height: item.height,
-    src: image ? mediaUrl(item.id, `w${largest}.webp`, item.fileVersion) : mediaUrl(item.id, playedFile(item), item.fileVersion),
-    srcSet: image ? item.variants.map((w) => `${mediaUrl(item.id, `w${w}.webp`, item.fileVersion)} ${w}w`).join(", ") : "",
+    src: isSamplePicture(item.id) ? SAMPLE_PICTURE_SRC : image ? mediaUrl(item.id, `w${largest}.webp`, item.fileVersion) : mediaUrl(item.id, playedFile(item), item.fileVersion),
+    srcSet: image && !isSamplePicture(item.id) ? item.variants.map((w) => `${mediaUrl(item.id, `w${w}.webp`, item.fileVersion)} ${w}w`).join(", ") : "",
     caption: image ? (item.caption ?? "") : "",
     credit: image ? (item.credit ?? "") : "",
     focus: image && item.focalX != null && item.focalY != null ? `${item.focalX}% ${item.focalY}%` : null,

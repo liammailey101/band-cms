@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { sampleNewsPosts, showSamples } from "../content/sample-content";
 import { formatSiteDate, isoSiteDate } from "../content/dates";
 import { liveNews, liveNewsPost, type SiteNewsPost } from "../content/news-public";
 import { fillUrlPattern } from "../content/url-pattern";
@@ -13,6 +12,7 @@ import { leadingColumns } from "./leading-columns";
 import { listPageNumber, listPagingParts, listShowingFields, listShowingSchema, LIST_SHOWING_DEFAULTS, pagingFields, pagingSchema, pageWindow, type PagedData } from "./paging";
 import { moreLinkSchema } from "./site-links";
 import { RichTextBlocks } from "./rich-text";
+import { loadListMedia, sampleNewsPosts, showSamples } from "../content/sample-content";
 
 /**
  * News Components: the paged news list and latest news strip, which list
@@ -61,11 +61,7 @@ async function postFeaturedOnPage(context: ComponentContext) {
 
 /** Posts ready to list: each with its address on this Site and its cover image, if it has them. */
 async function listed(posts: SiteNewsPost[], context: ComponentContext): Promise<ListedPost[]> {
-  const covers = await loadArtistMedia(
-    context.db,
-    context.artistId,
-    posts.map((p) => p.coverImage).filter((id): id is string => !!id),
-  );
+  const covers = await loadListMedia(context, posts.map((p) => p.coverImage).filter((id): id is string => !!id));
   return posts.map((post) => {
     const cover = post.coverImage ? covers.get(post.coverImage) : undefined;
     return {

@@ -1,11 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import sharp from "sharp";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenWorkspace } from "../../tests/fixtures";
 import type { ComponentContext, ComponentDefinition } from "../components/definition";
 import { noMedia } from "../components/media";
-import { gigArchiveComponent, gigNextComponent, gigUpcomingComponent } from "../components/gigs";
+import { gigArchiveComponent, gigNextComponent, gigOnThisDayComponent, gigUpcomingComponent } from "../components/gigs";
 import { newsLatestComponent, newsListComponent } from "../components/news";
 import { photoGalleryListComponent } from "../components/photo-galleries";
 import { releaseDiscographyComponent, releaseLatestComponent } from "../components/releases";
@@ -13,7 +12,8 @@ import { songListComponent } from "../components/songs";
 import { videoGalleryListComponent } from "../components/video-galleries";
 import { gigs, newsPosts } from "../db/schema";
 import { loadArtistMedia, readMediaFile } from "../media/media";
-import { hasLiveContent, MOST_SAMPLES, SAMPLE_IMAGE_IDS, showSamples } from "./sample-content";
+import { SAMPLE_PICTURE_IDS } from "../components/media";
+import { hasLiveContent, MOST_SAMPLES, showSamples } from "./sample-content";
 
 const db = useTestDb({ beforeEach, afterAll });
 const now = new Date("2026-12-13T12:00:00Z");
@@ -48,7 +48,7 @@ describe("Sample content", () => {
   it("fills every list Component in a preview while the Artist has nothing live", async () => {
     const artist = await givenEmptyArtist();
     const preview = contextFor(artist.id, true);
-    for (const component of [newsListComponent, newsLatestComponent, gigUpcomingComponent, gigArchiveComponent, releaseDiscographyComponent, photoGalleryListComponent, videoGalleryListComponent, songListComponent] as ComponentDefinition[]) {
+    for (const component of [newsListComponent, newsLatestComponent, gigUpcomingComponent, gigArchiveComponent, gigOnThisDayComponent, releaseDiscographyComponent, photoGalleryListComponent, videoGalleryListComponent, songListComponent] as ComponentDefinition[]) {
       const { html } = await render(component, preview);
       expect(html, component.type).toMatch(/[Ss]ample/);
     }
@@ -59,7 +59,7 @@ describe("Sample content", () => {
   it("never shows on the live Site", async () => {
     const artist = await givenEmptyArtist();
     const live = contextFor(artist.id, false);
-    for (const component of [newsListComponent, gigUpcomingComponent, releaseDiscographyComponent, photoGalleryListComponent, songListComponent] as ComponentDefinition[]) {
+    for (const component of [newsListComponent, newsLatestComponent, gigUpcomingComponent, gigNextComponent, gigArchiveComponent, gigOnThisDayComponent, releaseDiscographyComponent, releaseLatestComponent, photoGalleryListComponent, videoGalleryListComponent, songListComponent] as ComponentDefinition[]) {
       const { html } = await render(component, live);
       expect(html, component.type).not.toMatch(/[Ss]ample/);
     }
@@ -94,14 +94,27 @@ describe("Sample content", () => {
     expect(data.posts.length).toBe(MOST_SAMPLES);
   });
 
-  it("shows grey sample pictures, described for screen readers, that are never stored", async () => {
+  it("gives way to a real upcoming Gig", async () => {
+    const artist = await givenEmptyArtist();
+    await db.insert(gigs).values({ artistId: artist.id, slug: "soon", date: "2027-01-20", venue: "Ulster Hall", city: "Belfast", country: "UK", status: "on-sale", publishedAt: now });
+    const { html } = await render(gigUpcomingComponent as ComponentDefinition, contextFor(artist.id, true));
+    expect(html).toContain("Ulster Hall");
+    expect(html).not.toContain("(sample)");
+  });
+
+  it("keeps to a discography's chosen kind of Release", async () => {
+    const artist = await givenEmptyArtist();
+    const { data } = await render(releaseDiscographyComponent as ComponentDefinition<Record<string, unknown>, { releases: { type: string }[] }>, contextFor(artist.id, true), { type: "single" });
+    expect(data.releases.length).toBeGreaterThan(0);
+    expect(new Set(data.releases.map((r) => r.type))).toEqual(new Set(["single"]));
+  });
+
+  it("draws grey pictures inline, which no media address serves and Content cannot use", async () => {
     const artist = await givenEmptyArtist();
     const { html } = await render(newsListComponent as ComponentDefinition, contextFor(artist.id, true), { layout: "cards" });
-    expect(html).toContain(`/_media/${SAMPLE_IMAGE_IDS[0]}/`);
-    const found = await loadArtistMedia(db, artist.id, [SAMPLE_IMAGE_IDS[0]!]);
-    expect(found.get(SAMPLE_IMAGE_IDS[0]!)?.altText).toBe("Sample picture");
-    const file = await readMediaFile(db, artist.id, SAMPLE_IMAGE_IDS[0]!, "w640.webp");
-    expect((await sharp(file!.bytes).metadata()).width).toBe(640);
-    expect(await readMediaFile(db, artist.id, SAMPLE_IMAGE_IDS[0]!, "w999.webp")).toBeNull();
+    expect(html).toContain('src="data:image/svg+xml,');
+    expect(html).not.toContain(`/_media/${SAMPLE_PICTURE_IDS[0]}`);
+    expect((await loadArtistMedia(db, artist.id, [SAMPLE_PICTURE_IDS[0]!])).size).toBe(0);
+    expect(await readMediaFile(db, artist.id, SAMPLE_PICTURE_IDS[0]!, "w1280.webp")).toBeNull();
   });
 });

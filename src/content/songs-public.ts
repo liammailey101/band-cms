@@ -25,6 +25,9 @@ const columns = { id: songs.id, slug: songs.slug, title: songs.title, writers: s
 const summary = { id: songs.id, slug: songs.slug, title: songs.title, writers: songs.writers, hasLyrics: sql<boolean>`${songs.lyrics} <> ''` };
 
 const live = (artistId: string) => and(eq(songs.artistId, artistId), isNotNull(songs.publishedAt));
+
+/** Which of the Artist's rows its Sites show, for anything that must agree with them (such as Sample content). */
+export const liveSongsWhere = live;
 const titleOrder = [asc(sql`lower(${songs.title})`), asc(songs.id)];
 
 /** One page of the Artist's published Songs, A to Z by title; and how many there are. */

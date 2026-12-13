@@ -1,5 +1,4 @@
 import type { CSSProperties } from "react";
-import { samplePhotoGalleries, showSamples } from "../content/sample-content";
 import { z } from "zod";
 import { middayOf } from "../content/dates";
 import { liveGalleries, liveGallery, type SitePhotoGallery } from "../content/photo-galleries-public";
@@ -12,6 +11,7 @@ import { GalleryLightbox } from "./gallery-lightbox";
 import { galleryOrderField, galleryOrderSchema } from "./list-filter";
 import { focusStyle, resolveMedia, type ResolvedMedia } from "./media";
 import { Pager, pageWindow, type PagedData } from "./paging";
+import { loadListMedia, samplePhotoGalleries, showSamples } from "../content/sample-content";
 
 /**
  * Photo gallery Components: the photo gallery itself (grid, masonry,
@@ -495,9 +495,8 @@ export const photoGalleryListComponent = defineComponent<ListProps, ListData>({
     const live = await liveGalleries(context.db, context.artistId, { limit, offset, order, withPhotos: hideEmpty });
     const samples = (await showSamples(context, "photo-gallery", live.total)) ? samplePhotoGalleries(pageSize, context.now) : null;
     const found = samples ? { galleries: samples, total: samples.length } : live;
-    const images = await loadArtistMedia(
-      context.db,
-      context.artistId,
+    const images = await loadListMedia(
+      context,
       found.galleries.flatMap((g) => [g.coverMedia, ...g.previewMedia.slice(0, previews)]).filter((id): id is string => !!id),
     );
     const image = (id: string | null) => {

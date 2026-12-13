@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { sampleSongs, showSamples } from "../content/sample-content";
 import { middayOf } from "../content/dates";
 import { RELEASE_TYPE_LABELS } from "../content/release-names";
 import { liveSongLyrics, liveSongs, releasesWithSong, type SiteSong, type SiteSongSummary } from "../content/songs-public";
@@ -11,6 +10,7 @@ import { Pager, pageWindow, type PagedData } from "./paging";
 import { RichTextBlocks, underHeading } from "./rich-text";
 import type { MediaLookup } from "./media";
 import { SongLyricsDialog } from "./song-lyrics-dialog";
+import { sampleSongs, showSamples } from "../content/sample-content";
 
 /**
  * Song Components: the song list, A to Z, and the parts of the song Detail

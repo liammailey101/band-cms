@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { sampleGigs, showSamples } from "../content/sample-content";
 import { artistNameOf } from "../content/artist-profile";
 import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
 import { GIG_STATUS_LABELS, gigName, gigPlace } from "../content/gig-names";
@@ -10,6 +9,7 @@ import { defineComponent } from "./definition";
 import { listPageNumber, listPagingParts, listShowingFields, listShowingSchema, LIST_SHOWING_DEFAULTS, pagingFields, pagingSchema, pageWindow, type PagedData } from "./paging";
 import { moreLinkSchema } from "./site-links";
 import { clickPing } from "../analytics/actions";
+import { sampleGigs, showSamples } from "../content/sample-content";
 
 /**
  * Gig Components: the upcoming gig list, next gig banner, paged gig archive
@@ -650,7 +650,8 @@ export const gigOnThisDayComponent = defineComponent<GigOnThisDayProps, GigOnThi
   ],
   async load({ limit }, context) {
     const day = today(context);
-    const [found, artistName] = await Promise.all([gigsOnThisDay(context.db, context.artistId, day, limit), artistNameOf(context.db, context.artistId)]);
+    const [onThisDay, artistName] = await Promise.all([gigsOnThisDay(context.db, context.artistId, day, limit), artistNameOf(context.db, context.artistId)]);
+    const found = (await showSamples(context, "gig", onThisDay.length)) ? sampleGigs(limit, context.now, "on-this-day") : onThisDay;
     return { gigs: listed(found, context), thisYear: Number(day.slice(0, 4)), artistName };
   },
   classNames: [

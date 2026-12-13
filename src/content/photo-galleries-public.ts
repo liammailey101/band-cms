@@ -43,6 +43,9 @@ const columns = {
 
 const live = (artistId: string) => and(eq(photoGalleries.artistId, artistId), isNotNull(photoGalleries.publishedAt));
 
+/** Which of the Artist's rows its Sites show, for anything that must agree with them (such as Sample content). */
+export const livePhotoGalleriesWhere = live;
+
 /**
  * One page of the Artist's published galleries, newest first or in their
  * hand-set order, with their photo counts, covers (the first photo when none

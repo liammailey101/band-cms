@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { MOST_SAMPLES, sampleReleases, showSamples } from "../content/sample-content";
 import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
 import { parseReleaseTypeLines, RELEASE_TYPE_GROUPS, RELEASE_TYPE_LABELS, releaseTypeName, STREAMING_SERVICE_LABELS } from "../content/release-names";
 import { discography, latestRelease, nextRelease, type SiteRelease } from "../content/releases-public";
@@ -21,6 +20,7 @@ import { TrackPlayButton } from "./track-play-button";
 import { playableTracks } from "../content/track-audio-public";
 import type { QueueTrack } from "./audio-queue";
 import { clickPing } from "../analytics/actions";
+import { loadListMedia, MOST_SAMPLES, sampleReleases, showSamples } from "../content/sample-content";
 
 /**
  * Release Components: the discography grid and latest release banner, which
@@ -40,11 +40,7 @@ function today(context: ComponentContext) {
 
 async function listed(found: SiteRelease[], context: ComponentContext): Promise<ListedRelease[]> {
   const pattern = context.detailPatterns.release;
-  const artwork = await loadArtistMedia(
-    context.db,
-    context.artistId,
-    found.map((r) => r.artwork).filter((id): id is string => !!id),
-  );
+  const artwork = await loadListMedia(context, found.map((r) => r.artwork).filter((id): id is string => !!id));
   const day = today(context);
   return found.map((release) => {
     const image = release.artwork ? artwork.get(release.artwork) : undefined;
@@ -296,7 +292,7 @@ export const releaseDiscographyComponent = defineComponent<DiscographyProps, Dis
   async load({ type, showTypeFilter }, context) {
     const chosen = !type && showTypeFilter ? typeFilterFrom(context.query) : null;
     const found = await discography(context.db, context.artistId, type ? { type } : {});
-    const all = (await showSamples(context, "release", found.length)) ? sampleReleases(MOST_SAMPLES, context.now) : found;
+    const all = (await showSamples(context, "release", found.length)) ? sampleReleases(MOST_SAMPLES, context.now, type || undefined) : found;
     const types = RELEASE_TYPES.filter((t) => all.some((r) => r.type === t));
     return {
       releases: await listed(chosen ? all.filter((r) => r.type === chosen) : all, context),
