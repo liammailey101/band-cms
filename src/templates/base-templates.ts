@@ -387,8 +387,433 @@ ${ONE_COLUMN_CSS}`,
   detailLayouts: DETAIL_LAYOUTS,
 };
 
-/** Every Base template, in the order owners see them. The other five join before Release 3. */
-export const BASE_TEMPLATES: readonly BaseTemplate[] = [PHOTO_HERO, RELEASE_SPOTLIGHT, DARK_STAGE];
+/**
+ * Tour poster: a gig poster. The name huge and stacked in tall condensed
+ * capitals over a black and white photo, the tour dates straight after in
+ * big type, then the latest release and news. Paper, black ink and poster red.
+ */
+const TOUR_POSTER: BaseTemplate = {
+  id: "tour-poster",
+  name: "Tour poster",
+  description: "Like a gig poster: the name huge in tall capitals over a black and white photo, then the tour dates in big type, the latest release and news. Paper colours, black ink and red.",
+  theme: {
+    tokens: {
+      ...DEFAULT_TOKENS,
+      background: "#f2ead8",
+      contentBackground: "#f2ead8",
+      surface: "#e7dcc3",
+      text: "#141414",
+      headingText: "#141414",
+      mutedText: "#4a4336",
+      primary: "#c0261b",
+      onPrimary: "#ffffff",
+      link: "#a11f16",
+      headingFont: "anton",
+      bodyFont: "archivo",
+      spacing: 8,
+      radius: 0,
+      buttonStyle: "solid",
+      headingCase: "uppercase",
+      headingWeight: "regular",
+    },
+    customCss: `/* Tour poster: a black header band, the name stacked huge, then the dates as the poster's list. */
+.c-header {
+  background: var(--bc-color-text);
+  color: var(--bc-color-background);
+}
+.c-header a,
+.c-header__toggle {
+  color: inherit;
+}
+.c-header__link {
+  font-family: var(--bc-font-heading);
+  font-size: 1.125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.c-artist-hero {
+  margin-block-end: 0;
+  background: var(--bc-color-text);
+  color: var(--bc-color-background);
+  text-align: center;
+}
+.c-artist-hero__image {
+  height: min(60vh, 38rem);
+  max-height: none;
+  filter: grayscale(1) contrast(1.15);
+}
+.c-artist-hero__text {
+  max-width: var(--bc-content-width);
+  margin: 0 auto;
+  padding: var(--bc-space-4) var(--bc-space-3) var(--bc-space-5);
+  --bc-heading-ink: currentColor;
+}
+.c-artist-hero h1 {
+  font-size: clamp(3.5rem, 15vw, 11rem);
+  line-height: 0.9;
+  letter-spacing: 0.01em;
+}
+.c-artist-hero__bio {
+  max-width: 40rem;
+  margin-inline: auto;
+  font-size: 1.125rem;
+}
+${ONE_COLUMN_CSS}
+/* The dates: one big line each, ruled off like a poster's list. */
+.c-gig-upcoming {
+  margin-inline: auto;
+  padding-inline: var(--bc-space-3);
+}
+.c-gig-upcoming__heading {
+  font-size: clamp(2.5rem, 7vw, 4.5rem);
+  line-height: 1;
+}
+.c-gig-upcoming__item {
+  border-block-end: 3px solid var(--bc-color-text);
+}
+.c-gig-upcoming__item:first-child {
+  border-block-start: 3px solid var(--bc-color-text);
+}
+.c-gig-upcoming__line {
+  font-family: var(--bc-font-heading);
+  font-size: clamp(1.375rem, 3.2vw, 2.25rem);
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+.c-gig-upcoming__date {
+  color: var(--bc-color-primary);
+}
+.c-gig-next {
+  background: var(--bc-color-primary);
+  color: var(--bc-color-on-primary);
+  --bc-heading-ink: currentColor;
+}
+.c-gig-next a {
+  color: inherit;
+}
+h2 {
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 1;
+}
+h3 {
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+.c-release-latest__title {
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  line-height: 1;
+}
+/* Each inner Page's title as big as a poster's headline, above its own headings. */
+.c-hero-banner__heading {
+  font-size: clamp(3.5rem, 11vw, 7rem);
+  line-height: 0.95;
+}
+.c-footer {
+  background: var(--bc-color-text);
+  color: var(--bc-color-background);
+}
+.c-footer a,
+.c-footer__text {
+  color: inherit;
+}`,
+  },
+  frame: FRAME,
+  pages: [
+    {
+      path: "/",
+      title: "Home",
+      components: [
+        { type: "artist-hero", props: { showName: true, showShortBio: false } },
+        { type: "gig-upcoming", props: { heading: "Tour dates", limit: 12, layout: "line", moreLink: "/gigs", moreLabel: "All gigs" } },
+        { type: "release-latest", props: { heading: "Out now", includeUpcoming: true } },
+        { type: "news-latest", props: { moreLink: "/news" } },
+        { type: "mailing-list", props: { heading: "Never miss a show", intro: "Tour dates and tickets first, straight to your inbox." } },
+      ],
+    },
+    ...INNER_PAGES,
+  ],
+  detailLayouts: DETAIL_LAYOUTS,
+};
+
+/**
+ * Bold brand: the Artist's logo big in the header and flat blocks of strong
+ * colour, like a brand's own site: the release in a blue block, gigs in a
+ * yellow one, then news and a blue sign-up block.
+ */
+const BOLD_BRAND: BaseTemplate = {
+  id: "bold-brand",
+  name: "Bold brand",
+  description: "The logo big at the top, then flat blocks of strong colour: the latest release in electric blue, gigs on yellow, news, and a sign-up block. Chunky grotesque headings.",
+  theme: {
+    tokens: {
+      ...DEFAULT_TOKENS,
+      background: "#ffffff",
+      contentBackground: "#ffffff",
+      surface: "#ffd93d",
+      text: "#111111",
+      headingText: "#111111",
+      mutedText: "#4b4b4b",
+      primary: "#2b2bd9",
+      onPrimary: "#ffffff",
+      link: "#2323b8",
+      headingFont: "space-grotesk",
+      bodyFont: "dm-sans",
+      spacing: 8,
+      radius: 16,
+      buttonStyle: "solid",
+    },
+    customCss: `/* Bold brand: the logo is the star of the header, and each part of the home Page is a flat block of colour. */
+.c-header {
+  background: var(--bc-color-background);
+}
+.c-header__inner {
+  padding-block: var(--bc-space-3);
+}
+.c-header__logo {
+  max-height: none;
+  height: clamp(3.5rem, 9vw, 6rem);
+}
+.c-header__name {
+  font-size: clamp(1.75rem, 5vw, 3rem);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.c-header__link {
+  font-weight: 700;
+  text-decoration: none;
+}
+.c-header__link[aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+h1, h2, h3 {
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+h2 {
+  font-size: clamp(2rem, 5vw, 3.25rem);
+}
+.c-artist-hero {
+  margin-block-end: 0;
+}
+.c-artist-hero__image {
+  height: min(64vh, 40rem);
+  max-height: none;
+}
+.c-artist-hero__text {
+  max-width: var(--bc-content-width);
+  margin: 0 auto;
+  padding: var(--bc-space-5) var(--bc-space-3);
+}
+.c-artist-hero h1 {
+  font-size: clamp(3rem, 11vw, 8rem);
+  letter-spacing: -0.05em;
+  line-height: 0.9;
+}
+.c-artist-hero__bio {
+  max-width: 40rem;
+  font-size: 1.25rem;
+}
+${ONE_COLUMN_CSS}
+/* The colour blocks: each Section fills the width, its contents in the content column. */
+.c-section {
+  padding-block: var(--bc-space-6);
+}
+.c-section__heading,
+.c-hero-banner__heading {
+  font-size: clamp(2.5rem, 7vw, 4.5rem);
+}
+.c-section .c-release-latest,
+.c-section .c-gig-next,
+.c-section .c-gig-upcoming,
+.c-section .c-mailing-list {
+  background: none;
+  color: inherit;
+}
+/* Buttons in the blue blocks turn white, so they still stand out from it. */
+.c-section--primary {
+  --bc-color-muted-text: var(--bc-color-on-primary);
+  --bc-button-background: var(--bc-color-on-primary);
+  --bc-button-text: var(--bc-color-primary);
+  --bc-button-border: var(--bc-color-on-primary);
+}
+.c-section--primary .c-release-latest__button {
+  color: var(--bc-color-primary);
+}
+.c-release-latest__artwork {
+  border-radius: var(--bc-radius);
+}
+.c-release-latest__title {
+  font-size: clamp(2.25rem, 6vw, 4rem);
+  line-height: 1;
+}
+.c-footer {
+  background: var(--bc-color-text);
+  color: #ffffff;
+}
+.c-footer a,
+.c-footer__text {
+  color: inherit;
+}`,
+  },
+  frame: FRAME,
+  pages: [
+    {
+      path: "/",
+      title: "Home",
+      components: [
+        { type: "artist-hero", props: { showName: true, showShortBio: true } },
+        { type: "section", props: { background: "primary", width: "wide" }, slots: [[{ type: "release-latest", props: { heading: "New music", includeUpcoming: true } }]] },
+        { type: "section", props: { heading: "Live", background: "surface", width: "wide" }, slots: [[{ type: "gig-upcoming", props: { heading: "", limit: 6, layout: "line", moreLink: "/gigs", moreLabel: "All gigs" } }]] },
+        { type: "news-latest", props: { moreLink: "/news" } },
+        { type: "mailing-list", props: { heading: "Join the list", intro: "New music, shows and news, first." } },
+      ],
+    },
+    ...INNER_PAGES,
+  ],
+  detailLayouts: DETAIL_LAYOUTS,
+};
+
+/**
+ * Minimal editorial: a magazine page. Lots of white space, serif type, the
+ * Artist's name as a centred wordmark over centred navigation, and the news
+ * leading the home Page, then gigs and the latest release in quiet lists.
+ */
+const MINIMAL_EDITORIAL: BaseTemplate = {
+  id: "minimal-editorial",
+  name: "Minimal editorial",
+  description: "Like a magazine: lots of white space, serif type and the name as a centred wordmark. The news leads, then gigs and the latest release in quiet lists. Black and white.",
+  theme: {
+    tokens: {
+      ...DEFAULT_TOKENS,
+      background: "#ffffff",
+      contentBackground: "#ffffff",
+      surface: "#f5f4f0",
+      text: "#1a1a1a",
+      headingText: "#1a1a1a",
+      mutedText: "#5c5c5c",
+      primary: "#1a1a1a",
+      onPrimary: "#ffffff",
+      link: "#1a1a1a",
+      headingFont: "playfair-display",
+      bodyFont: "lora",
+      spacing: 8,
+      radius: 0,
+      buttonStyle: "outline",
+      headingWeight: "regular",
+      contentWidth: 1040,
+    },
+    customCss: `/* Minimal editorial: a centred wordmark masthead, hairline rules and room to breathe. */
+.c-header {
+  border-block-end: 1px solid var(--bc-color-text);
+  background: var(--bc-color-background);
+}
+.c-header__inner {
+  flex-direction: column;
+  justify-content: center;
+  padding-block: var(--bc-space-5) var(--bc-space-2);
+  text-align: center;
+}
+.c-header__name {
+  font-size: clamp(2.25rem, 7vw, 4.5rem);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+.c-header__nav {
+  margin-inline: auto;
+}
+.c-header__links {
+  justify-content: center;
+}
+.c-header__link {
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  text-decoration: none;
+}
+.c-header__link[aria-current],
+.c-header__link:hover {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+h1, h2 {
+  letter-spacing: 0.01em;
+}
+h2 {
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+}
+${ONE_COLUMN_CSS}
+.c-hero-banner__heading {
+  font-size: clamp(2.5rem, 6vw, 3.75rem);
+}
+/* Each part of the home Page set apart by white space and a hairline rule. */
+.c-news-list,
+.c-gig-upcoming,
+.c-release-latest,
+.c-mailing-list {
+  margin-block: var(--bc-space-6);
+}
+/* The rules line up with the text: each part sits in the content column, less its side space. */
+.c-gig-upcoming,
+.c-release-latest,
+.c-mailing-list {
+  width: calc(100% - 2 * var(--bc-space-3));
+  max-width: calc(var(--bc-content-width) - 2 * var(--bc-space-3));
+  margin-inline: auto;
+  padding-inline: 0;
+  border-block-start: 1px solid var(--bc-color-text);
+  padding-block-start: var(--bc-space-4);
+}
+.c-gig-upcoming__heading,
+.c-mailing-list__heading,
+.c-release-latest__heading {
+  font-size: 0.875rem;
+  font-family: var(--bc-font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+.c-news-list__title {
+  line-height: 1.2;
+}
+.c-news-list__date,
+.c-news-latest__date {
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.c-release-latest {
+  background: none;
+}
+.c-release-latest__title {
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+}
+.c-footer {
+  border-block-start: 1px solid var(--bc-color-text);
+  background: none;
+  text-align: center;
+}`,
+  },
+  frame: [{ type: "header", props: { navigation: NAVIGATION, showLogo: false } }, { type: "page-content" }, { type: "footer", props: { links: FOOTER_LINKS } }],
+  pages: [
+    {
+      path: "/",
+      title: "Home",
+      components: [
+        { type: "news-list", props: { heading: "", layout: "rows", pageSize: 6, showAuthor: true, showSummary: true } },
+        { type: "gig-upcoming", props: { heading: "Live", limit: 5, layout: "line", moreLink: "/gigs", moreLabel: "All gigs" } },
+        { type: "release-latest", props: { heading: "Latest release", includeUpcoming: true } },
+        { type: "mailing-list", props: { heading: "The newsletter", intro: "Occasional letters with news, music and dates." } },
+      ],
+    },
+    ...INNER_PAGES,
+  ],
+  detailLayouts: DETAIL_LAYOUTS,
+};
+
+/** Every Base template, in the order owners see them. */
+export const BASE_TEMPLATES: readonly BaseTemplate[] = [PHOTO_HERO, RELEASE_SPOTLIGHT, DARK_STAGE, TOUR_POSTER, BOLD_BRAND, MINIMAL_EDITORIAL];
 
 /** The template with this id, or null for "blank" or an unknown id. */
 export function findBaseTemplate(id: string) {
