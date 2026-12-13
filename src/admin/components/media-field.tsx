@@ -24,6 +24,8 @@ type Props = {
   describedBy?: string;
   invalid?: boolean;
   autoFocus?: boolean;
+  /** Told the id chosen, or null when removed. */
+  onChange?: (id: string | null) => void;
 };
 
 /**
@@ -31,8 +33,12 @@ type Props = {
  * Change and Remove, or a "Choose photo" button when there is none. Choosing opens the media
  * browser; focus comes back to the button that opened it. Posts the item's id as `name`.
  */
-export function MediaField({ id, labelId, name, accept, initial, browse, upload, format, describedBy, invalid, autoFocus }: Props) {
-  const [chosen, setChosen] = useState<MediaSummary | null>(initial);
+export function MediaField({ id, labelId, name, accept, initial, browse, upload, format, describedBy, invalid, autoFocus, onChange }: Props) {
+  const [chosen, setChosenState] = useState<MediaSummary | null>(initial);
+  function setChosen(item: MediaSummary | null) {
+    setChosenState(item);
+    onChange?.(item?.id ?? null);
+  }
   const [browsing, setBrowsing] = useState(false);
   const chooseButton = useRef<HTMLButtonElement>(null);
   const words = MEDIA_KIND_WORDS[format ?? accept];

@@ -96,6 +96,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "billing-nothing-to-pay": "None of your Sites are billed at the moment, so there's nothing to pay yet.",
   "billing-custom": `With more than ${MAX_PRICED_SITES} Sites we agree a price with you. Get in touch and we'll set it up.`,
   "billing-interval-invalid": "Choose monthly or yearly billing.",
+  "plan-invalid": "Choose Standard or Plus.",
   "saved-theme-name-missing": "Give the Saved theme a name of 80 characters or fewer.",
   "saved-theme-name-taken": "The Workspace already has a Saved theme with that name. Choose another name, or tick Replace to update it.",
   "saved-theme-not-found": "That Saved theme is no longer in this Workspace.",
@@ -164,6 +165,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "release-type-invalid": "Choose a release type from the list.",
   "release-track-invalid":
     "Give every track a title of up to 200 characters, a length such as 3:45 (or none) and lyrics of up to 20,000 characters. Up to 100 tracks.",
+  "release-track-audio-invalid": "Choose each track's audio from this Artist's media library: an MP3, M4A, WAV or FLAC file.",
   "release-link-invalid": "Links must be https addresses.",
   "release-buy-links-invalid": "Put each buy link on its own line as Name | https://address, up to 10.",
   "release-personnel-invalid": "Put each person on their own line as Name | role, up to 100, each 200 characters or fewer.",
@@ -206,6 +208,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "bandsintown-unavailable": "Bandsintown didn't answer just now. Try again in a few minutes.",
   "bandsintown-not-connected": "Connect Bandsintown first.",
   "bandsintown-nothing-pending": "There are no Bandsintown changes waiting for this Gig.",
+  "import-audio-missing": "Name each track's audio file as it is in the media library (its file name or title), after the title and length: Teenage Kicks | 2:27 | teenage-kicks.mp3.",
   "import-image-missing": "No image with that file name or title is in the media library. Upload it first, or check the spelling.",
   "import-file-missing": "Choose a CSV or Excel (.xlsx) file to import.",
   "import-file-unreadable": "That file couldn't be read. Save it as CSV or Excel (.xlsx) and try again.",

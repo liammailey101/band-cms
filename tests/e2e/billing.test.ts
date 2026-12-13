@@ -25,17 +25,32 @@ describe("Billing", () => {
     expect(page.status).toBe(200);
     expect(page.body).toContain("Billing isn&#x27;t switched on yet");
     expect(page.body).toContain("plus VAT");
-    expect(page.body).toContain("£12.00 per Site a month, ex-VAT");
+    expect(page.body).toContain("£12.00 per Site a month on Standard");
     expect(page.body).toContain("The Undertones");
   });
 
   it("saves the billing period and refuses to start Checkout without Stripe", async () => {
     expect((await post("/midnight-mango/billing/interval", { interval: "year" })).headers.location).toBe("/midnight-mango/billing?interval=1");
-    expect((await send(adminHost, "/midnight-mango/billing", { cookie })).body).toContain("Price per Site, per year");
+    expect((await send(adminHost, "/midnight-mango/billing", { cookie })).body).toContain("Total per year, plus VAT");
     expect((await post("/midnight-mango/billing/interval", { interval: "fortnight" })).headers.location).toBe("/midnight-mango/billing?error=billing-interval-invalid&field=interval");
     expect((await post("/midnight-mango/billing/interval", { interval: "month" })).headers.location).toBe("/midnight-mango/billing?interval=1");
     expect((await post("/midnight-mango/billing/checkout")).headers.location).toBe("/midnight-mango/billing?error=billing-not-configured");
     expect((await send(adminHost, "/midnight-mango/billing/interval", { form: { interval: "year" }, cookie, origin: "https://evil.example" })).status).toBe(403);
+  });
+
+  it("puts a Site on Plus, and asks before moving it back to Standard", async () => {
+    const page = await send(adminHost, "/midnight-mango/billing", { cookie });
+    expect(page.body).toContain("£17.00 on Plus");
+    const siteId = /name="site" value="([^"]+)"/.exec(page.body)![1];
+    expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "plus" })).headers.location).toBe("/midnight-mango/billing?plan=1#sites");
+    expect((await send(adminHost, "/midnight-mango/billing", { cookie })).body).toContain("Plus: 1 Site at £17.00 per month");
+    expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "standard" })).headers.location).toBe(`/midnight-mango/billing/sites/${siteId}/standard`);
+    const confirm = await send(adminHost, `/midnight-mango/billing/sites/${siteId}/standard`, { cookie });
+    expect(confirm.status).toBe(200);
+    expect(confirm.body).toContain("nothing is deleted");
+    expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "standard", confirm: "1" })).headers.location).toBe("/midnight-mango/billing?plan=1#sites");
+    expect((await send(adminHost, `/midnight-mango/billing/sites/${siteId}/standard`, { cookie })).status).toBe(404);
+    expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "gold" })).headers.location).toBe("/midnight-mango/billing?error=plan-invalid&field=plan#sites");
   });
 
   it("keeps the screen from people who aren't signed in", async () => {

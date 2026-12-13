@@ -97,6 +97,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `media_tag.renamed`, `media_tag.deleted` | `artistId`, `tagId` |
 | `media_tag.merged` | `artistId`, `tagId` (the tag merged away), `intoTagId` |
 | `media.replaced` | `artistId`, `mediaId`, `size` |
+| `media.audio_copy.made` | `artistId`, `mediaId`, `size`, `copySize` (bytes), `durationMs`: the MP3 copy of a WAV or FLAC upload |
+| `media.audio_copy.failed` | `artistId`, `mediaId`, `error`: no MP3 copy could be made, so Sites play the original (warn) |
 | `media.bulk_tagged` | `artistId`, `action` (`add-tags`, `remove-tags`), `done`, `refused` (counts). Each item also logs `media.updated`. |
 | `media.tags_suggested` | `artistId`, `suggested`, `looked` (counts): the tagging job (`npm run media:suggest-tags`) |
 | `media.describe_skipped` | `mediaId`, `stopReason`: Claude gave no suggestion for a photo (declined) |

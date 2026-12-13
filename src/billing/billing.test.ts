@@ -22,23 +22,24 @@ const now = new Date("2026-12-10T12:00:00Z");
 /** A stand-in for Stripe that remembers what it was asked. */
 function fakeGateway() {
   const calls: string[] = [];
-  const subscriptions = new Map<string, { interval: string; quantity: number }>();
+  const subscriptions = new Map<string, { interval: string; quantity: number; plusQuantity?: number; discountPercent?: number }>();
   const gateway: BillingGateway = {
     async createCustomer({ workspaceId }) {
       calls.push(`customer ${workspaceId}`);
       return "cus_1";
     },
-    async checkoutUrl({ customerId, interval, quantity }) {
-      calls.push(`checkout ${customerId} ${interval} ${quantity}`);
+    async checkoutUrl({ customerId, interval, quantity, plusQuantity, discountPercent }) {
+      calls.push(`checkout ${customerId} ${interval} ${quantity}${plusQuantity ? ` plus ${plusQuantity} at ${discountPercent}% off` : ""}`);
       return "https://checkout.stripe.test/c/1";
     },
     async portalUrl({ customerId }) {
       calls.push(`portal ${customerId}`);
       return "https://billing.stripe.test/p/1";
     },
-    async setSubscription({ subscriptionId, interval, quantity }) {
-      calls.push(`set ${subscriptionId} ${interval} ${quantity}`);
-      subscriptions.set(subscriptionId, { interval, quantity });
+    async setSubscription({ subscriptionId, interval, quantity, plusQuantity, discountPercent }) {
+      calls.push(`set ${subscriptionId} ${interval} ${quantity} plus ${plusQuantity}`);
+      // Plus only shown when there is some, so Standard-only expectations read simply.
+      subscriptions.set(subscriptionId, { interval, quantity, ...(plusQuantity ? { plusQuantity, discountPercent } : {}) });
     },
     parseEvent() {
       throw new Error("not used");
@@ -67,7 +68,7 @@ describe("billing a Workspace", () => {
     expect(bill.billedSites).toBe(2);
     expect(bill.quote).toMatchObject({ kind: "priced", totalPence: 2400, interval: "month" });
     expect(bill.account).toMatchObject({ interval: "month", status: null, hasPaymentDetails: false });
-    expect(bill.sites.map((s) => [s.name, s.freeUntil])).toEqual([["Site 0", null], ["Site 1", null]]);
+    expect(bill.sites.map((s) => [s.name, s.freeUntil, s.plan])).toEqual([["Site 0", null, "standard"], ["Site 1", null, "standard"]]);
   });
 
   it("sends the owner to Stripe to add payment details for the billed Sites, then records the subscription", async () => {
@@ -106,7 +107,7 @@ describe("billing a Workspace", () => {
     const { workspace } = await given(10);
     const { gateway, subscriptions } = fakeGateway();
     await chooseBillingInterval(db, workspace.id, "year", gateway);
-    expect((await billingForOwner(db, workspace.id, { now })).quote).toMatchObject({ interval: "year", perSitePence: 10800, totalPence: 108000 });
+    expect((await billingForOwner(db, workspace.id, { now })).quote).toMatchObject({ interval: "year", totalPence: 108000, lines: [{ plan: "standard", perSitePence: 10800 }, { plan: "plus" }] });
     await subscribe(workspace.id, "year");
     await chooseBillingInterval(db, workspace.id, "month", gateway);
     expect(subscriptions.get("sub_1")).toEqual({ interval: "month", quantity: 10 });

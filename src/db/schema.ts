@@ -106,6 +106,9 @@ export const artists = pgTable("artists", {
 }, (t) => [index("artists_workspace").on(t.workspaceId)]);
 
 /** One website with its own address, belonging to an Artist (CONTEXT.md: Site). */
+/** What a Site is billed at (CONTEXT.md: Plan). */
+export const sitePlan = pgEnum("site_plan", ["standard", "plus"]);
+
 export const sites = pgTable("sites", {
   id: id(),
   artistId: uuid("artist_id")
@@ -118,6 +121,8 @@ export const sites = pgTable("sites", {
   publishedThemeVersion: integer("published_theme_version"),
   /** Not billed until this time (such as the pilot's free first year); null when billed as usual. Set by us, not by the Workspace. */
   freeUntil: timestamp("free_until", { withTimezone: true }),
+  /** The Plan the Site is billed at (CONTEXT.md: Plan); src/billing/plan.ts says whether it has Plus. */
+  plan: sitePlan("plan").notNull().default("standard"),
   /** The Site's redirects, one a line as "old address | where it goes" (src/sites/redirects.ts); checked when saved. */
   redirects: text("redirects").notNull().default(""),
   createdAt: createdAt(),
@@ -359,6 +364,8 @@ export const media = pgTable(
     credit: text("credit").notNull().default(""),
     /** Resized widths stored as WebP (images only), smallest first. */
     variants: jsonb("variants").$type<number[]>().notNull().default([]),
+    /** Audio only: true when a web-friendly MP3 copy (`web.mp3`) of a WAV or FLAC original is stored; Sites play that copy. */
+    webCopy: boolean("web_copy").notNull().default(false),
     /** SHA-256 of the original, to warn about uploading the same file twice. Null for items stored before it was kept. */
     contentHash: text("content_hash"),
     /** Bumped when the file is replaced, so Sites' addresses change and no cached copy of the old file is shown. */
@@ -548,12 +555,21 @@ export type ReleaseType = (typeof releaseType.enumValues)[number];
 export const STREAMING_SERVICES = ["spotify", "apple-music", "youtube-music", "amazon-music", "tidal", "deezer", "bandcamp", "soundcloud"] as const;
 export type StreamingService = (typeof STREAMING_SERVICES)[number];
 
+/** Whether a track's audio is the whole track or a short clip of it. */
+export const TRACK_AUDIO_PARTS = ["full", "clip"] as const;
+export type TrackAudioPart = (typeof TRACK_AUDIO_PARTS)[number];
+
+/** An audio file of the Artist's media library that plays a track (CONTEXT.md: Audio player). */
+export type TrackAudio = { media: string; part: TrackAudioPart };
+
 export type ReleaseTrack = {
   title: string;
   /** "3:45", or null when not given. */
   length: string | null;
   /** Plain text, lines kept; "" when none. */
   lyrics: string;
+  /** The audio that plays it; absent or null when none (tracks saved before #184 have none). */
+  audio?: TrackAudio | null;
 };
 
 /** A labelled https link, such as where to buy the vinyl. */
@@ -1279,8 +1295,10 @@ export const billingAccounts = pgTable("billing_accounts", {
   stripeSubscriptionId: text("stripe_subscription_id"),
   /** Stripe's subscription status (active, past_due, canceled...), or null before payment details are added. */
   status: text("status"),
-  /** The billed Sites last sent to Stripe. */
+  /** The billed Sites (every Plan) last sent to Stripe. */
   quantity: integer("quantity"),
+  /** The billed Plus Sites last sent to Stripe, as the Plus add-on. */
+  plusQuantity: integer("plus_quantity"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
