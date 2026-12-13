@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ApprovalNotice, itemNotice } from "@/admin/components/approval-controls";
 import { ContentSaveBar } from "@/admin/components/content-save-bar";
+import { SOCIAL_NOTICES, SocialPostFields } from "@/admin/components/social-post-fields";
+import { socialPanelFor } from "@/social/posts";
 import { roleAllows } from "@/admin/permissions";
 import { approvalOf } from "@/content/approvals";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
@@ -23,7 +25,7 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string; item: string }>;
-  searchParams: Promise<{ error?: string; field?: string; problems?: string; saved?: string; published?: string; submitted?: string; unpublished?: string; discarded?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; problems?: string; saved?: string; published?: string; submitted?: string; unpublished?: string; discarded?: string; social?: string }>;
 };
 
 export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
@@ -44,8 +46,9 @@ export default async function ReleaseScreen({ params, searchParams }: Props) {
   const list = adminPath(slug, `/artists/${artist.id}/releases`);
   const base = `${list}/${release.id}`;
   const problems = problemsFromQuery(query);
-  const notice = itemNotice(query);
+  const notice = (query.social && SOCIAL_NOTICES[query.social]) || itemNotice(query);
   const canPublish = roleAllows(artist.access, "publish-content");
+  const socialPanel = canPublish ? await socialPanelFor(db, staff, artist.id, "release", release.id, { hasImage: Boolean(release.draft.artwork) }) : null;
   const published = release.status !== "draft";
 
   return (
@@ -61,6 +64,7 @@ export default async function ReleaseScreen({ params, searchParams }: Props) {
       <FormChecks idPrefix="release" problems={problems}>
         <form method="post" action={`${base}/save`} noValidate className="grid max-w-3xl gap-6">
           <ReleaseFormFields draft={release.draft} problems={problems} media={media} />
+          {socialPanel ? <SocialPostFields panel={socialPanel} idPrefix="release" /> : null}
           <ContentSaveBar base={base} access={artist.access} approval={approval} />
         </form>
       </FormChecks>
@@ -73,6 +77,11 @@ export default async function ReleaseScreen({ params, searchParams }: Props) {
                 Discard unpublished changes
               </Button>
             </form>
+          ) : null}
+          {published && socialPanel ? (
+            <Button asChild variant="outline">
+              <Link href={adminPath(slug, `/artists/${artist.id}/social/post?type=release&item=${release.id}`)}>Post again…</Link>
+            </Button>
           ) : null}
           {published && canPublish ? (
             <form method="post" action={`${base}/unpublish`}>

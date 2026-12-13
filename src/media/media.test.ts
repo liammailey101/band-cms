@@ -16,6 +16,7 @@ import {
   loadArtistMedia,
   mediaWithUsage,
   readMediaFile,
+  SOCIAL_JPEG,
   updateMedia,
   uploadMedia,
 } from "./media";
@@ -190,6 +191,16 @@ describe("media on Sites", () => {
     expect(await readMediaFile(db, artist.id, item.id, "original", { storage })).toBeNull();
     expect(await readMediaFile(db, artist.id, item.id, "w9999.webp", { storage })).toBeNull();
     expect(await readMediaFile(db, artist.id, "not-a-uuid", "w640.webp", { storage })).toBeNull();
+  });
+
+  it("serves an image as a JPEG for social networks, at most 1600 wide", async () => {
+    const { editor, artist } = await givenTeam();
+    const item = await uploadMedia(db, editor, artist.id, await photo("wide.jpg", 3000, 1500), { storage });
+    const file = await readMediaFile(db, artist.id, item.id, SOCIAL_JPEG, { storage });
+    expect(file?.contentType).toBe("image/jpeg");
+    const meta = await sharp(Buffer.from(file!.bytes)).metadata();
+    expect(meta.format).toBe("jpeg");
+    expect(meta.width).toBeLessThanOrEqual(1600);
   });
 
   it("resolves media ids used on a Page, for that Artist only", async () => {

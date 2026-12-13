@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ApprovalNotice, itemNotice } from "@/admin/components/approval-controls";
 import { ContentSaveBar } from "@/admin/components/content-save-bar";
+import { SOCIAL_NOTICES, SocialPostFields } from "@/admin/components/social-post-fields";
+import { socialPanelFor } from "@/social/posts";
 import { roleAllows } from "@/admin/permissions";
 import { approvalOf } from "@/content/approvals";
 import { FormChecks } from "@/admin/components/form-checks";
@@ -29,7 +31,7 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string; item: string }>;
-  searchParams: Promise<{ error?: string; field?: string; problems?: string; saved?: string; published?: string; submitted?: string; unpublished?: string; discarded?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; problems?: string; saved?: string; published?: string; submitted?: string; unpublished?: string; discarded?: string; social?: string }>;
 };
 
 export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
@@ -69,8 +71,9 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
   const base = `${list}/${post.id}`;
   const problems = problemsFromQuery(query);
   const goLiveError = problems.find((p) => p.field === "goLiveAt")?.message ?? null;
-  const notice = itemNotice(query);
+  const notice = (query.social && SOCIAL_NOTICES[query.social]) || itemNotice(query);
   const canPublish = roleAllows(artist.access, "publish-content");
+  const socialPanel = canPublish ? await socialPanelFor(db, staff, artist.id, "news", post.id, { hasImage: Boolean(draft.coverImage) }) : null;
 
   return (
     <>
@@ -124,6 +127,7 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
               />
             </div>
           ) : null}
+          {socialPanel ? <SocialPostFields panel={socialPanel} idPrefix="news" /> : null}
           <ContentSaveBar base={base} access={artist.access} approval={approval} />
         </form>
       </FormChecks>
@@ -136,6 +140,11 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
                 Discard unpublished changes
               </Button>
             </form>
+          ) : null}
+          {post.publishedAt && socialPanel ? (
+            <Button asChild variant="outline">
+              <Link href={adminPath(slug, `/artists/${artist.id}/social/post?type=news&item=${post.id}`)}>Post again…</Link>
+            </Button>
           ) : null}
           {post.publishedAt && canPublish ? (
             <form method="post" action={`${base}/unpublish`}>
