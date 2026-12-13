@@ -161,6 +161,10 @@ _Avoid_: Prompt, mood board, requirements
 One of three different looks the AI site creator first offers for a Design brief, each a Base template with Theme settings, shown as a home page preview. The Designer picks one, or asks for a mix of them, before the creator builds out every Page.
 _Avoid_: Option, variant, concept
 
+**Design session**:
+One Site's work with the AI site creator: its Design brief, the Design directions offered, and every step since, each step being one suggestion from the Designer (typed, optionally aimed at a clicked part of the preview, or an upload) and the change the creator made to the Site's Drafts in answer. Any step can be undone, back to any earlier point. Nothing in it is live until the Designer publishes.
+_Avoid_: Chat, conversation, AI job
+
 **Sample content**:
 Obviously fake items (lorem ipsum text, grey placeholder pictures) that fill a Component with nothing to show, such as a news list on a Site whose Artist has no news yet, in previews only. Never saved as the Artist's Content, never shown on a live Site, and gone once real Content exists.
 _Avoid_: Placeholder Content, dummy data, demo content
