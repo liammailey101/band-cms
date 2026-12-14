@@ -34,6 +34,7 @@ async function givenBuiltSite() {
   const workspace = await givenWorkspace(db, { slug: "midnight-mango" });
   const designer = await givenStaff(db, { workspaceId: workspace.id, email: "designer@x.test" });
   const editor = await givenStaff(db, { workspaceId: workspace.id, email: "editor@x.test" });
+  const owner = await givenStaff(db, { workspaceId: workspace.id, email: "owner@x.test", isOwner: true });
   const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
   await setStaffRoles(db, workspace.id, designer.id, { [artist.id]: "designer" });
   await setStaffRoles(db, workspace.id, editor.id, { [artist.id]: "editor" });
@@ -42,7 +43,7 @@ async function givenBuiltSite() {
   await grantCreator(db, site.id);
   const sessionId = await startDesignSession(db, designer, site.id, { brief: "punk" }, standInDesignModel());
   const { session, direction } = await firstDirection(sessionId);
-  return { designer, editor, site, sessionId: session, direction };
+  return { designer, editor, owner, site, sessionId: session, direction };
 }
 
 async function firstDirection(sessionId: string) {
@@ -473,13 +474,23 @@ describe("checking each step for accessibility", () => {
 });
 
 describe("the creator's words", () => {
-  it("starts News posts it writes as Drafts marked as made by AI, and never changes existing ones", async () => {
+  it("never starts News posts for a Designer, who can't add Content: the preview's sample content stands in", async () => {
     const { designer, site, sessionId } = await built();
+    const model = standInDesignModel();
+    expect(await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "Write a news post about the new look", pictures: [] }, model)).toEqual({ number: 1, ok: true });
+    expect(model.requests.steps[0].mayWriteNews).toBe(false);
+    expect(await db.select().from(newsPosts).where(eq(newsPosts.artistId, site.artistId))).toEqual([]);
+    expect((await designStepsFor(db, designer, site.id, sessionId)).steps[0].newsPosts).toEqual([]);
+  });
+
+  it("starts News posts it writes for an owner as Drafts marked as made by AI, and never changes existing ones", async () => {
+    const { owner: designer, site, sessionId } = await built();
     const [existing] = await db.insert(newsPosts).values({ artistId: site.artistId, slug: "tour-dates", title: "Tour dates", draft: null, publishedAt: now }).returning();
     const model = standInDesignModel();
 
     expect(await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "Write a news post about the new look", pictures: [] }, model)).toEqual({ number: 1, ok: true });
 
+    expect(model.requests.steps[0].mayWriteNews).toBe(true);
     expect(model.requests.steps[0].site.artist?.newsTitles).toEqual(["Tour dates"]);
     const posts = await db.select().from(newsPosts).where(eq(newsPosts.artistId, site.artistId));
     const made = posts.find((p) => p.id !== existing.id)!;
@@ -490,7 +501,7 @@ describe("the creator's words", () => {
   });
 
   it("sends News posts it can't use back once, such as too many", async () => {
-    const { designer, site, sessionId } = await built();
+    const { owner: designer, site, sessionId } = await built();
     const css = (await theme(site.id)).customCss;
     const post = { title: "A post", summary: "", body: "Words." };
     const model = standInDesignModel({ steps: [{ reply: "Wrote four.", css, componentChanges: [], newsDrafts: [post, post, post, post] }, { reply: "Wrote one.", css, componentChanges: [], newsDrafts: [post] }] });
@@ -503,8 +514,7 @@ describe("the creator's words", () => {
 
   it("proposes profile text that changes nothing until someone who may edit the profile accepts it", async () => {
     const given = await built();
-    const { designer, site, sessionId } = given;
-    const owner = await givenStaff(db, { workspaceId: designer.workspaceId, email: "owner@x.test", isOwner: true });
+    const { designer, owner, site, sessionId } = given;
     await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "A punchier bio", pictures: [] }, standInDesignModel());
     const profile = async () => (await db.select({ shortBio: artistProfiles.shortBio }).from(artistProfiles).where(eq(artistProfiles.artistId, site.artistId)))[0]?.shortBio ?? "";
     expect(await profile()).toBe("");

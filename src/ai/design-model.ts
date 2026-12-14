@@ -81,6 +81,8 @@ export type RefineRequest = DesignContext & {
   pictures: StepPicture[];
   /** The part of a Page the Designer aimed this suggestion at, if any. */
   aim: Aim | null;
+  /** Whether the step may start News posts as Drafts: only for those who may add Content, never a Designer (LL, Dec 14). */
+  mayWriteNews: boolean;
   retry?: Retry<StepAnswer>;
 };
 

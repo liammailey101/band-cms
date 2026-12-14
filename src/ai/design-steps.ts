@@ -1,5 +1,5 @@
 import { and, asc, count, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
-import type { Actor } from "../admin/permissions";
+import { mayOnArtist, type Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import { componentRegistry, type ComponentRegistry } from "../components/registry";
 import type { Db } from "../db/client";
@@ -261,11 +261,13 @@ export async function takeDesignStep(
     const usable = usableImages(material);
     const { customCss } = await loadSiteTheme(db, siteId, { preview: true });
     const state: SiteState = { customCss, pages: pages.map(({ path, title, draft }) => ({ path, title, components: draft.components })), artist: await artistWordsOf(db, site.artistId) };
+    // Only those who may add Content get News posts started as Drafts; for a Designer, the preview's sample content stands in (LL, Dec 14).
+    const mayWriteNews = await mayOnArtist(db, actor, site.artistId, "edit-content");
     /** The answer checked as a whole: its changes to the Site, then its words (#214). */
     const verify = async (given: StepAnswer) => {
       const changes = checkStep(given, pages, usable);
       if (!changes.ok) return changes;
-      const words = await checkWords(db, site.artistId, given);
+      const words = await checkWords(db, site.artistId, mayWriteNews ? given : { ...given, newsDrafts: [] });
       return words.ok ? { ok: true as const, planned: changes.planned, words: words.words } : words;
     };
     const request: RefineRequest = {
@@ -273,6 +275,7 @@ export async function takeDesignStep(
       site: state,
       earlier: earlier.slice(-EARLIER_STEPS_SENT).map((s) => ({ suggestion: s.suggestion, reply: s.reply ?? "" })),
       suggestion,
+      mayWriteNews,
       pictures,
       aim,
     };

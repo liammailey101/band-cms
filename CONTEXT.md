@@ -162,7 +162,7 @@ One of three different looks the AI site creator first offers for a Design brief
 _Avoid_: Option, variant, concept
 
 **Design session**:
-One Site's work with the AI site creator: its Design brief, the Design directions offered, and every step since, each step being one suggestion from the Designer (typed, optionally aimed at a clicked part of the preview, or an upload) and the change the creator made to the Site's Drafts in answer. If asked for words, the creator may also start new News posts as Drafts (marked as written by AI) and propose Artist profile text, which is saved only when a person who may edit the profile accepts it; it never changes existing Content. Any step can be undone, back to any earlier point. Nothing in it is live until the Designer publishes.
+One Site's work with the AI site creator: its Design brief, the Design directions offered, and every step since, each step being one suggestion from the Designer (typed, optionally aimed at a clicked part of the preview, or an upload) and the change the creator made to the Site's Drafts in answer. If asked for words by someone who may add Content (never a Designer, for whom the preview's Sample content stands in), the creator may also start new News posts as Drafts (marked as written by AI) and propose Artist profile text, which is saved only when a person who may edit the profile accepts it; it never changes existing Content. Any step can be undone, back to any earlier point. Nothing in it is live until the Designer publishes.
 _Avoid_: Chat, conversation, AI job
 
 **Design check**:
