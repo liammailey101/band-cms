@@ -88,6 +88,7 @@ export async function listNewsPosts(db: Db, actor: Actor, artistId: string, opti
         title: row.draft?.title ?? row.title,
         status: newsStatus(row, now),
         publishedAt: row.publishedAt,
+        madeByAi: row.madeByAi,
       }));
     },
   );
@@ -141,6 +142,32 @@ export async function createNewsPostFrom(db: Db, actor: Actor, artistId: string,
   return post;
 }
 
+/**
+ * Start News posts the AI site creator wrote in a Design step (#214): each a
+ * Draft only, marked as made by AI, named clear of the Artist's other posts.
+ * The creator never changes existing posts. The step's own permission
+ * (designing the Site) covers this: nothing goes live until a person who may
+ * publish News does so. Run inside the step's transaction.
+ */
+export async function startAiNewsDrafts(tx: Tx, artistId: string, createdBy: string, posts: NewsPostDraft[]) {
+  if (posts.length === 0) return [];
+  await lockArtistForSlugs(tx, artistId);
+  const rows = await tx.select({ slug: newsPosts.slug, draft: newsPosts.draft }).from(newsPosts).where(eq(newsPosts.artistId, artistId));
+  const used = slugsInUse(rows);
+  const ids: string[] = [];
+  for (const post of posts) {
+    const slug = firstFreeSlug(used, post.slug || slugFromTitle(post.title));
+    used.add(slug);
+    const [created] = await tx
+      .insert(newsPosts)
+      .values({ artistId, slug, title: post.title, draft: { ...post, slug }, createdBy, madeByAi: true })
+      .returning({ id: newsPosts.id });
+    ids.push(created.id);
+    log.info("news.created", { artistId, newsPostId: created.id, madeByAi: true });
+  }
+  return ids;
+}
+
 /** A post as its editor sees it: the Draft if there is one, else the live post. */
 export async function editableNewsPost(db: Db, actor: Actor, artistId: string, postId: string, options: { now?: Date } = {}) {
   await requireOnArtist(db, actor, artistId, "edit-content");
@@ -152,6 +179,7 @@ export async function editableNewsPost(db: Db, actor: Actor, artistId: string, p
     hasDraft: row.draft !== null,
     status: newsStatus(row, options.now ?? new Date()),
     publishedAt: row.publishedAt,
+    madeByAi: row.madeByAi,
   };
 }
 

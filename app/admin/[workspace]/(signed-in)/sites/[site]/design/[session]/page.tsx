@@ -23,7 +23,7 @@ import { aimableParts, aimLabel } from "@/ai/design-aim";
 import { configuredDesignModel } from "@/ai/design-sessions";
 import { designStepsFor, STEP_PICTURES_MAX, STEP_SUGGESTION_MAX_LENGTH, type DesignStepSummary } from "@/ai/design-steps";
 import { formatSiteDateTime } from "@/content/dates";
-import type { DesignCheck } from "@/db/schema";
+import type { DesignCheck, ProfileProposal } from "@/db/schema";
 import { getDb } from "@/db/client";
 import { siteDrafts } from "@/page-builder/page-builder";
 import { platformDomain } from "@/routing/platform-domain";
@@ -31,7 +31,7 @@ import { findBaseTemplate } from "@/templates/base-templates";
 
 type Props = {
   params: Promise<{ workspace: string; site: string; session: string }>;
-  searchParams: Promise<Partial<Record<"error" | "field" | "detail" | "step" | "step-failed" | "undone" | "to" | "checked", string>>>;
+  searchParams: Promise<Partial<Record<"error" | "field" | "detail" | "step" | "step-failed" | "undone" | "to" | "checked" | "profile", string>>>;
 };
 
 export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
@@ -75,7 +75,11 @@ export default async function RefineScreen({ params, searchParams }: Props) {
           : "Nothing to undo."
         : query.checked
           ? CHECKED[query.checked as DesignCheck["state"]] ?? null
-          : null;
+          : query.profile === "accepted"
+            ? "The proposed text is saved to the Artist's profile, live on every Site."
+            : query.profile === "declined"
+              ? "Profile text declined: the profile is as it was."
+              : null;
   const templateName = direction ? (findBaseTemplate(direction.templateId)?.name ?? direction.templateId) : null;
 
   return (
@@ -104,7 +108,7 @@ export default async function RefineScreen({ params, searchParams }: Props) {
           {steps.length === 0 ? <p className="text-sm text-muted-foreground">No steps yet. Say what to change below.</p> : null}
           <ol id="steps" className="grid gap-3">
             {steps.map((step) => (
-              <StepItem key={step.number} step={step} base={base} canGoBack={!working && inPlace.some((s) => s.number > step.number) && step.status === "done" && !step.undone} />
+              <StepItem key={step.number} step={step} base={base} newsBase={adminPath(slug, `/artists/${site.artistId}/news`)} canGoBack={!working && inPlace.some((s) => s.number > step.number) && step.status === "done" && !step.undone} />
             ))}
           </ol>
           {!working && inPlace.length > 0 ? (
@@ -227,7 +231,7 @@ function DesignCheckPanel({ check, base, working, canAsk }: { check: DesignCheck
   );
 }
 
-function StepItem({ step, base, canGoBack }: { step: DesignStepSummary; base: string; canGoBack: boolean }) {
+function StepItem({ step, base, newsBase, canGoBack }: { step: DesignStepSummary; base: string; newsBase: string; canGoBack: boolean }) {
   return (
     <li id={`step-${step.number}`} className="grid gap-2 rounded-md border p-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -251,6 +255,21 @@ function StepItem({ step, base, canGoBack }: { step: DesignStepSummary; base: st
       ) : step.status === "failed" ? (
         <p className="text-sm">{FAILURES[step.failure ?? "failed"]}</p>
       ) : null}
+      {step.newsPosts.length > 0 ? (
+        <div className="text-sm">
+          <p>News posts it wrote, as unpublished Drafts for someone to check and publish (going back to an earlier step leaves them):</p>
+          <ul className="list-disc pl-5">
+            {step.newsPosts.map((post) => (
+              <li key={post.id}>
+                <Link href={`${newsBase}/${post.id}`} className="underline underline-offset-4">
+                  {post.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {step.profileProposal ? <ProfileProposalCard step={step.number} proposal={step.profileProposal} base={base} undone={step.undone} /> : null}
       {canGoBack ? (
         <form method="post" action={`${base}/undo`}>
           <input type="hidden" name="to" value={step.number} />
@@ -260,6 +279,56 @@ function StepItem({ step, base, canGoBack }: { step: DesignStepSummary; base: st
         </form>
       ) : null}
     </li>
+  );
+}
+
+/**
+ * Artist profile text the creator proposed (#214). The profile goes live on
+ * save, so it changes only when someone who may edit it accepts.
+ */
+function ProfileProposalCard({ step, proposal, base, undone }: { step: number; proposal: ProfileProposal; base: string; undone: boolean }) {
+  const parts = [
+    ["Short bio", proposal.shortBio],
+    ["Genre", proposal.genre],
+    ["Long bio", proposal.longBio],
+  ].filter((part): part is [string, string] => part[1] !== null);
+  return (
+    <div className="grid gap-2 rounded-md bg-muted p-3 text-sm">
+      <p className="font-medium">Proposed Artist profile text</p>
+      <dl className="grid gap-1">
+        {parts.map(([label, text]) => (
+          <div key={label}>
+            <dt className="font-medium">{label}</dt>
+            <dd className="whitespace-pre-line">{text}</dd>
+          </div>
+        ))}
+      </dl>
+      {proposal.answer ? (
+        <p>{proposal.answer === "accepted" ? "Accepted: it is on the Artist's profile." : "Declined: the profile was left as it was."}</p>
+      ) : (
+        <>
+          <p>The profile is live on every Site as soon as it is saved, so nothing changes unless someone who may edit it accepts this.</p>
+          <div className="flex flex-wrap gap-2">
+            {undone ? null : (
+              <form method="post" action={`${base}/profile`}>
+                <input type="hidden" name="step" value={step} />
+                <input type="hidden" name="answer" value="accept" />
+                <Button type="submit" size="sm">
+                  Accept and save to the profile<span className="sr-only">{` (from step ${step})`}</span>
+                </Button>
+              </form>
+            )}
+            <form method="post" action={`${base}/profile`}>
+              <input type="hidden" name="step" value={step} />
+              <input type="hidden" name="answer" value="decline" />
+              <Button type="submit" size="sm" variant="outline">
+                Decline<span className="sr-only">{` the profile text from step ${step}`}</span>
+              </Button>
+            </form>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 

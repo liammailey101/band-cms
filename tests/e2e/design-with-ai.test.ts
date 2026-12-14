@@ -18,8 +18,8 @@ const sessionOf = (location: string) => /\?session=([0-9a-f-]{36})/.exec(locatio
 const previewLinks = (body: string) => [...body.matchAll(/<a[^>]*href="(https?:\/\/[^"]+\/_design\/[\w.~-]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&"));
 
 describe("Design with AI", () => {
-  beforeAll(async () => {
-    cookie = await signInAs("midnight-mango", "owner@midnightmango.test");
+  /** A new blank Site of the seeded Artist, for its own Design sessions (each Site may start 5 briefs a day); its admin path. */
+  async function newSite() {
     const home = await send(adminHost, "/midnight-mango", { cookie });
     const artistId = /href="\/midnight-mango\/artists\/([0-9a-f-]{36})\/media"/.exec(home.body)![1];
     const subdomain = `zz-design-${Date.now().toString(36)}`;
@@ -29,7 +29,12 @@ describe("Design with AI", () => {
       cookie,
     });
     const artist = await send(adminHost, `/midnight-mango/artists/${artistId}`, { cookie });
-    sitePath = new RegExp(`Zz Design ${subdomain}[\\s\\S]*?href="(/midnight-mango/sites/[0-9a-f-]{36})"`).exec(artist.body)![1];
+    return new RegExp(`Zz Design ${subdomain}[\\s\\S]*?href="(/midnight-mango/sites/[0-9a-f-]{36})"`).exec(artist.body)![1];
+  }
+
+  beforeAll(async () => {
+    cookie = await signInAs("midnight-mango", "owner@midnightmango.test");
+    sitePath = await newSite();
     designPath = `${sitePath}/design`;
   });
 
@@ -247,4 +252,33 @@ describe("Design with AI", () => {
     expect(await panel()).toContain("Passed");
     expect((await send(adminHost, `${refinePath}/check`, { method: "POST", form: {}, cookie })).headers.location).toBe(`${refinePath}?checked=passed#design-check`);
   }, 240_000);
+
+  it("starts News posts it writes as Drafts marked as written by AI, and saves profile text only once accepted", async () => {
+    const designPath = `${await newSite()}/design`;
+    const made = await send(adminHost, `${designPath}/start`, { form: { brief: "A loud punk band." }, cookie });
+    const sessionId = sessionOf(String(made.headers.location));
+    const screen = await send(adminHost, String(made.headers.location), { cookie });
+    const directionId = new RegExp(`/design/${sessionId}/([0-9a-f-]{36})/build`).exec(screen.body)![1];
+    await send(adminHost, `${designPath}/${sessionId}/${directionId}/build`, { method: "POST", form: { replaceDrafts: "yes" }, cookie });
+    const refinePath = `${designPath}/${sessionId}`;
+    const form = new FormData();
+    const asked = `Write a news post and a punchier bio ${Date.now().toString(36)}`;
+    form.append("suggestion", asked);
+    expect((await send(adminHost, `${refinePath}/step`, { method: "POST", multipart: form, cookie })).headers.location).toBe(`${refinePath}?step=1#step-1`);
+
+    const refine = (await send(adminHost, refinePath, { cookie })).body;
+    const newsLink = /href="(\/midnight-mango\/artists\/[0-9a-f-]{36}\/news\/[0-9a-f-]{36})"/.exec(refine)![1];
+    expect(refine).toContain(`Stand-in news: ${asked}`);
+    expect(refine).toContain("Proposed Artist profile text");
+    const post = (await send(adminHost, newsLink, { cookie })).body;
+    expect(post).toContain("Written by AI");
+    expect(post).toContain("Never published");
+    const profilePath = newsLink.replace(/\/news\/.*$/, "/profile");
+    expect((await send(adminHost, profilePath, { cookie })).body).not.toContain(`Stand-in bio: ${asked}`);
+
+    const accepted = await send(adminHost, `${refinePath}/profile`, { method: "POST", form: { step: "1", answer: "accept" }, cookie });
+    expect(accepted.headers.location).toBe(`${refinePath}?profile=accepted#step-1`);
+    expect((await send(adminHost, profilePath, { cookie })).body).toContain(`Stand-in bio: ${asked}`);
+    expect((await send(adminHost, `${refinePath}/profile`, { method: "POST", form: { step: "1", answer: "decline" }, cookie })).headers.location).toContain("error=profile-proposal-answered");
+  }, 120_000);
 });

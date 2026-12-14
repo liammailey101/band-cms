@@ -120,7 +120,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `media.describe_failed` | `mediaId`, `status`: a request to look at a photo failed; the next run tries it again (warn) |
 | `media.tag_suggestions_applied` | `artistId`, `count` |
 | `media.bulk_deleted` | `artistId`, `done`, `refused` (counts). Each deleted item also logs its own `media.deleted`. |
-| `news.created`, `news.draft_saved`, `news.unpublished`, `news.draft_discarded`, `news.deleted` | `artistId`, `newsPostId` |
+| `news.created`, `news.draft_saved`, `news.unpublished`, `news.draft_discarded`, `news.deleted` | `artistId`, `newsPostId`; `madeByAi: true` on `news.created` for a post the AI site creator started (#214) |
 | `news.published` | `artistId`, `newsPostId`, `scheduled` (whether its time is still to come) |
 | `gig.created`, `gig.draft_saved`, `gig.published`, `gig.unpublished`, `gig.draft_discarded`, `gig.deleted` | `artistId`, `gigId` |
 | `release.created`, `release.draft_saved`, `release.published`, `release.unpublished`, `release.draft_discarded`, `release.deleted` | `artistId`, `releaseId` |
@@ -128,7 +128,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `song.created`, `song.draft_saved`, `song.published`, `song.unpublished`, `song.draft_discarded`, `song.deleted` | `artistId`, `songId` |
 | `videoGallery.created`, `videoGallery.draft_saved`, `videoGallery.published`, `videoGallery.unpublished`, `videoGallery.draft_discarded`, `videoGallery.deleted` | `artistId`, `videoGalleryId` |
 | `gallery_order.saved` | `artistId`, `contentType` (`photo-gallery` or `video-gallery`), `count` (galleries placed; the hand-set order, live at once) |
-| `profile.saved` | `artistId` (the Artist profile, live at once) |
+| `profile.saved` | `artistId` (the Artist profile, live at once), `fields` when only its text was saved (accepting the AI site creator's proposal) |
 | `lineup.member_added`, `lineup.member_updated`, `lineup.member_deleted` | `artistId`, `memberId` (a Line-up member) |
 | `lineup.reordered` | `artistId` |
 | `press.quote_added`, `press.quote_updated`, `press.quote_deleted` | `artistId`, `quoteId` (a press quote) |
@@ -243,7 +243,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `design.mix_failed` | `designSessionId`, `failure` (`refused`, `failed`), `errorName` when the call threw: no usable mix came back (warn) |
 | `design.direction_built` | `designSessionId`, `number`, `templateId`, `themeVersion` (unpublished), `changed`, `made`, `skipped` (Pages given Drafts, Pages added, paths skipped). Not logged when the build stopped to ask before replacing unpublished changes |
 | `design.step_started` | `designSessionId`, `number`, `pictures` (how many sent), `aimed` (aimed at one part of a Page): a Designer sent a suggestion to refine a built Site |
-| `design.step_taken` | `designSessionId`, `number`, `pages` (Drafts changed), `cssChanged`, `check` (`passed`, `failed`, `unchecked`, or `not-run`): the step is in the Drafts and a new unpublished Theme version, checked and fixed |
+| `design.step_taken` | `designSessionId`, `number`, `pages` (Drafts changed), `cssChanged`, `check` (`passed`, `failed`, `unchecked`, or `not-run`), `newsDrafts` (News posts started as Drafts), `profileProposed`: the step is in the Drafts and a new unpublished Theme version, checked and fixed |
+| `design.profile_answered` | `designSessionId`, `number` (the step), `answer` (`accepted`: saved to the live profile; `declined`): a person answered the Artist profile text a step proposed (#214) |
 | `design.step_fixing` | `designSessionId`, `number`, `round`, `failures`: the Design check failed after a step, so the creator is sent the failures to fix (at most 2 rounds) |
 | `design.checked` | `siteId`, `designSessionId`, `pages` (Pages checked, each at two widths), `state` (`passed`, `failed`), `failures`, `rules` (axe rule ids, comma-separated): a Design check ran (#213) |
 | `design.check_failed` | `siteId`, `designSessionId`, `reason` (`no-browser`, `unreachable`): a Design check couldn't run, so publishing waits for Check again (warn) |

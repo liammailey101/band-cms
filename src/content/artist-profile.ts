@@ -218,3 +218,45 @@ export async function saveArtistProfile(db: Db, actor: Actor, artistId: string, 
     .onConflictDoUpdate({ target: artistProfiles.artistId, set: values });
   log.info("profile.saved", { artistId });
 }
+
+/** Profile text to change; a field left out stays as it is. */
+export type ProfileTextInput = { shortBio?: string; longBio?: string; genre?: string };
+
+/** Profile text checked as the profile form checks it: the short bio, the long bio as typed, and the genre. */
+export function profileTextFromInput(input: ProfileTextInput) {
+  return checkFields({
+    shortBio: () => {
+      if (input.shortBio === undefined) return undefined;
+      const shortBio = input.shortBio.trim();
+      if (shortBio.length > 500) throw new WorkspaceError("short-bio-too-long", "shortBio");
+      return shortBio;
+    },
+    longBio: () => {
+      if (input.longBio === undefined) return undefined;
+      if (input.longBio.length > 50_000) throw new WorkspaceError("body-too-long", "longBio");
+      return richTextFromInput(input.longBio, "longBio");
+    },
+    genre: () => {
+      if (input.genre === undefined) return undefined;
+      const genre = input.genre.trim();
+      if (genre.length > 100) throw new WorkspaceError("genre-too-long", "genre");
+      return genre;
+    },
+  });
+}
+
+/**
+ * Save only the profile's text (as when a person accepts what the AI site
+ * creator proposed, #214), live on every Site at once. The rest of the
+ * profile is kept.
+ */
+export async function saveArtistProfileText(db: Db, actor: Actor, artistId: string, input: ProfileTextInput) {
+  await requireOnArtist(db, actor, artistId, "edit-live-content");
+  const checked = profileTextFromInput(input);
+  const values = Object.fromEntries(Object.entries(checked).filter(([, value]) => value !== undefined));
+  await db
+    .insert(artistProfiles)
+    .values({ artistId, ...values, updatedAt: new Date() })
+    .onConflictDoUpdate({ target: artistProfiles.artistId, set: { ...values, updatedAt: new Date() } });
+  log.info("profile.saved", { artistId, fields: Object.keys(values).join(",") });
+}

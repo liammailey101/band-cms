@@ -523,6 +523,8 @@ export const newsPosts = pgTable(
     /** Unpublished changes (CONTEXT.md: Draft), or null when there are none. */
     draft: jsonb("draft").$type<NewsPostDraft>(),
     createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    /** Written by the AI site creator in a Design session (#214): started as a Draft, marked in the admin. */
+    madeByAi: boolean("made_by_ai").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [
@@ -1825,6 +1827,20 @@ export type DesignStepBefore = { customCss: string; pages: { pageId: string; dra
  * the Designer's suggestion, what the creator answered, and what the Site's
  * Drafts held before it, for Undo. Only one step of a session works at a time.
  */
+/**
+ * Artist profile text the creator proposed in a step (#214); null fields are
+ * left as they are. The profile is live on save, so nothing changes until a
+ * person who may edit it accepts.
+ */
+export type ProfileProposal = {
+  shortBio: string | null;
+  /** As typed: paragraphs separated by blank lines, "## " for headings. */
+  longBio: string | null;
+  genre: string | null;
+  answer: "accepted" | "declined" | null;
+  answeredBy: string | null;
+};
+
 /** What a step keeps of its aim (#212): which Component, what it was called, where, and the part pointed at. */
 export type StoredAim = { componentId: string; name: string; path: string; part: string | null };
 
@@ -1843,6 +1859,10 @@ export const designSteps = pgTable(
     fileNames: jsonb("file_names").$type<string[]>().notNull().default([]),
     /** The part of a Page the Designer aimed the suggestion at (#212), if any. */
     aim: jsonb("aim").$type<StoredAim>(),
+    /** News posts the creator started as Drafts in this step (#214). */
+    newsPostIds: jsonb("news_post_ids").$type<string[]>().notNull().default([]),
+    /** Artist profile text the creator proposed, waiting for a person to accept (#214). */
+    profileProposal: jsonb("profile_proposal").$type<ProfileProposal>(),
     /** "working" while the creator thinks, then "done" or "failed". */
     status: text("status").notNull().default("working"),
     /** What the creator says it changed, shown in the chat. */
