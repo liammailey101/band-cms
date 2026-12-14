@@ -11,6 +11,7 @@ import { RichTextBlocks, underHeading } from "./rich-text";
 import type { MediaLookup } from "./media";
 import { SongLyricsDialog } from "./song-lyrics-dialog";
 import { sampleSongs, showSamples } from "../content/sample-content";
+import { isExampleItem } from "../content/example-item";
 
 /**
  * Song Components: the song list, A to Z, and the parts of the song Detail
@@ -449,6 +450,12 @@ export const songLyricsComponent = defineComponent<TextProps, SiteSong | null>({
 /** A Release a Song is on, as the Song's page lists it. */
 type SongRelease = { id: string; title: string; type: ReleaseType; year: string; href: string | null };
 
+/** Sample content: the Releases the made-up Song of a preview is on. */
+const SAMPLE_SONG_RELEASES = (now: Date): SongRelease[] => [
+  { id: "sample-1", title: "Sample release: lorem ipsum", type: "album", year: String(now.getUTCFullYear() - 1), href: null },
+  { id: "sample-2", title: "Sample single: dolor sit amet", type: "single", year: String(now.getUTCFullYear()), href: null },
+];
+
 /** The Releases the Song is on, oldest first, each linking to its page. */
 export function SongReleases({ heading, data }: TextProps & { data: SongRelease[] }) {
   if (data.length === 0) return null;
@@ -478,6 +485,8 @@ export const songReleasesComponent = defineComponent<TextProps, SongRelease[]>({
   async load(_, context) {
     const song = shownSong(context);
     if (!song) return [];
+    // The made-up Song of a preview is on sample Releases.
+    if (isExampleItem(song)) return SAMPLE_SONG_RELEASES(context.now);
     const pattern = context.detailPatterns.release;
     return (await releasesWithSong(context.db, context.artistId, song)).map((release) => ({
       id: release.id,

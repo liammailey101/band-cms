@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { liveArtistProfile } from "../content/artist-profile";
+import { siteArtistProfile } from "../content/sample-artist";
 import type { ArtistLink } from "../db/schema";
 import { loadArtistMedia } from "../media/media";
 import { brandIconPath } from "./brand-icons";
@@ -32,7 +32,7 @@ type SocialData = ArtistLink[];
 
 /** The Artist's social links, supporter links or both, from its live profile. */
 export async function artistLinks(context: ComponentContext, which: SocialProps["which"]) {
-  const profile = await liveArtistProfile(context.db, context.artistId);
+  const profile = await siteArtistProfile(context);
   if (!profile) return [];
   return [...(which !== "supporter" ? profile.socialLinks : []), ...(which !== "social" ? profile.supporterLinks : [])];
 }
@@ -210,7 +210,7 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
   ],
   frame: "once",
   async load(_, context) {
-    const profile = await liveArtistProfile(context.db, context.artistId);
+    const profile = await siteArtistProfile(context);
     const found = profile?.logo ? (await loadArtistMedia(context.db, context.artistId, [profile.logo])).get(profile.logo) : undefined;
     return { name: profile?.name ?? "", logo: found?.kind === "image" ? resolveMedia(found) : null, basePath: context.basePath };
   },
@@ -417,7 +417,7 @@ export const footerComponent = defineComponent<FooterProps, FooterData>({
   ],
   frame: "once",
   async load(props, context) {
-    const profile = await liveArtistProfile(context.db, context.artistId);
+    const profile = await siteArtistProfile(context);
     return {
       social: props.showSocial && profile ? [...profile.socialLinks, ...profile.supporterLinks] : [],
       year: Number(new Intl.DateTimeFormat("en-GB", { year: "numeric", timeZone: "Europe/London" }).format(context.now)),

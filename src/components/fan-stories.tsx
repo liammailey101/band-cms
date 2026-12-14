@@ -8,13 +8,33 @@ import { FAN_STORY_LIMITS, FAN_STORY_PROBLEMS, approvedFanStories, photoFieldNam
 import { defineComponent } from "./definition";
 import { FocusOnLoad } from "./focus-on-load";
 import { Pager, pageWindow, type PagedData } from "./paging";
+import { isSamplePicture, SAMPLE_PICTURE_SRC } from "./media";
 import { linkTarget } from "./site-links";
+import { SAMPLE_PARAGRAPHS, samplePictureId } from "../content/example-item";
 
 /**
  * Fan stories: the Artist's approved Fan stories, newest first and paged,
  * each with its photos and the Gig it is about. Optionally a form where
  * signed-in Fans send their own; it waits for Staff Approval before showing.
+ * Previews with no stories show Sample content (CONTEXT.md) instead.
  */
+
+/** Made-up stories for previews: never stored, never shown live. */
+function sampleStories(now: Date): ListedStory[] {
+  const day = (n: number) => isoSiteDate(new Date(now.getTime() - n * 86_400_000));
+  return [
+    {
+      id: "sample-story-1",
+      authorName: "Sample fan",
+      title: "Sample story: lorem ipsum dolor sit amet",
+      body: SAMPLE_PARAGRAPHS.slice(0, 2).join("\n\n"),
+      approvedOn: day(3),
+      gig: { name: "Sample gig", href: null },
+      photos: [{ id: samplePictureId(0), width: 1280, height: 853, variants: [1280], altText: "Sample photo" }],
+    },
+    { id: "sample-story-2", authorName: "Another sample fan", title: "Another sample story", body: SAMPLE_PARAGRAPHS[2]!, approvedOn: day(10), gig: null, photos: [] },
+  ];
+}
 
 /** Where a Site serves a Fan story photo's resized copies. */
 export function fanStoryPhotoUrl(photoId: string, width: number) {
@@ -48,6 +68,9 @@ const PROBLEMS: Record<FanStoryProblem, { field: string | null; message: string 
 };
 
 function Photo({ photo }: { photo: FanStoryPhoto }) {
+  if (isSamplePicture(photo.id)) {
+    return <img className="c-fan-stories__photo" src={SAMPLE_PICTURE_SRC} width={photo.width} height={photo.height} alt={photo.altText} loading="lazy" decoding="async" />;
+  }
   const largest = photo.variants[photo.variants.length - 1];
   return (
     <img
@@ -223,11 +246,14 @@ export const fanStoriesComponent = defineComponent<Props, Data>({
     const gigPattern = context.detailPatterns.gig;
     const asked = context.query.get("story");
     const notice = asked === "sent" || (FAN_STORY_PROBLEMS as readonly string[]).includes(asked ?? "") ? (asked as "sent" | FanStoryProblem) : null;
+    const samples = total === 0 && context.isPreview === true;
     return {
       total,
       basePath: context.basePath,
       paging: { pageNumber: context.pageNumber, pageCount: pageWindow(total, size, context.pageNumber).pageCount },
-      stories: stories.map(({ approvedAt, gig, ...story }) => ({
+      stories: samples
+        ? sampleStories(context.now)
+        : stories.map(({ approvedAt, gig, ...story }) => ({
         ...story,
         approvedOn: isoSiteDate(approvedAt),
         gig: gig ? { name: gig.name, href: gigPattern ? fillUrlPattern(gigPattern, { slug: gig.slug, date: middayOf(gig.date) }) : null } : null,

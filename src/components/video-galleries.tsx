@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { formatSiteDate, middayOf } from "../content/dates";
+import { formatSiteDate, isoSiteDate, middayOf } from "../content/dates";
 import { fillUrlPattern } from "../content/url-pattern";
 import { CAPTIONS_CONTENT_TYPE } from "../content/video-galleries";
-import { liveVideoGalleries, liveVideoGallery, type SiteVideoGallery } from "../content/video-galleries-public";
+import { exampleVideoGallery, liveVideoGalleries, liveVideoGallery, type SiteVideoGallery } from "../content/video-galleries-public";
 import { EMBED_SOURCE_NAMES as SOURCE_NAMES, embedUrl, watchUrl } from "../content/video-links";
 import type { GalleryVideo } from "../db/schema";
 import { loadArtistMedia } from "../media/media";
@@ -16,6 +16,7 @@ import { galleryOrderField, galleryOrderSchema } from "./list-filter";
 import { Pager, pageWindow, type PagedData } from "./paging";
 import { PlayerConsent, playerConsent, playerConsentClassNames, playerConsentCss, type PlayerConsentData } from "./player-consent";
 import { loadListMedia, sampleVideoGalleries, showSamples } from "../content/sample-content";
+import { isSampleVideo } from "../content/example-item";
 
 /**
  * Video gallery Components: the video gallery itself (players in a list or
@@ -39,7 +40,7 @@ function shownGallery(context: ComponentContext) {
 
 /** One video as the gallery shows it: ready to embed, or an uploaded file with its captions. */
 type ShownVideo = { title: string; description: string; /** "1979-12-10", or "" for none. */ date: string } & (
-  | { kind: "embed"; source: keyof typeof SOURCE_NAMES; embed: string; watch: string; /** The Site's own still of a YouTube video. */ poster: string | null }
+  | { kind: "embed"; source: keyof typeof SOURCE_NAMES; embed: string; watch: string; /** The Site's own still of a YouTube video. */ poster: string | null; /** Sample content in a preview: a grey still, never played. */ sample?: boolean }
   | { kind: "upload"; src: string; captions: string | null }
 );
 type GalleryData = { id: string; title: string; videos: ShownVideo[]; consent: PlayerConsentData } | null;
@@ -57,6 +58,10 @@ const gallerySchema = z.object({
 type GalleryProps = z.infer<typeof gallerySchema>;
 
 function Player({ video, index, consent }: { video: ShownVideo; index: number; consent: PlayerConsentData }) {
+  if (video.kind === "embed" && video.sample) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img className="c-video-gallery__player" src={video.poster ?? ""} alt={`${video.title} (sample video)`} width={480} height={270} loading="lazy" decoding="async" />;
+  }
   if (video.kind === "upload") {
     return (
       <video className="c-video-gallery__player" controls preload="metadata" src={video.src} aria-label={video.title}>
@@ -89,12 +94,18 @@ export function VideoGallery({ heading, layout, showDescriptions, showDates, emp
   const Title = heading ? ("h3" as const) : ("h2" as const);
   const posters = layout === "posters";
   // In posters, YouTube and Vimeo videos play in a pop-up; `data-video` is the place of each in this list.
-  const embeds = data.videos.flatMap((video) => (video.kind === "embed" ? [video] : []));
+  const embeds = data.videos.flatMap((video) => (video.kind === "embed" && !video.sample ? [video] : []));
   const items = (
     <ul className="c-video-gallery__items">
       {data.videos.map((video, i) => (
         <li key={i} className="c-video-gallery__item">
-          {posters && video.kind === "embed" ? (
+          {posters && video.kind === "embed" && video.sample ? (
+            <span className="c-video-gallery__poster">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="c-video-gallery__image" src={video.poster ?? ""} alt={`${video.title} (sample video)`} width={480} height={270} loading="lazy" decoding="async" />
+              <span className="c-video-gallery__play" aria-hidden="true" />
+            </span>
+          ) : posters && video.kind === "embed" ? (
             <a className="c-video-gallery__poster" href={video.watch} data-video={embeds.indexOf(video)}>
               {video.poster ? (
                 // Decorative: the link's text names the video.
@@ -104,7 +115,7 @@ export function VideoGallery({ heading, layout, showDescriptions, showDates, emp
               <span className="c-video-gallery__play" aria-hidden="true" />
               <span className="bc-visually-hidden">{`Play ${video.title} (${SOURCE_NAMES[video.source]} video)`}</span>
             </a>
-          ) : video.kind === "embed" && !data.consent.allowed ? (
+          ) : video.kind === "embed" && !video.sample && !data.consent.allowed ? (
             <Player video={video} index={i} consent={data.consent} />
           ) : (
             <div className="c-video-gallery__frame">
@@ -118,7 +129,7 @@ export function VideoGallery({ heading, layout, showDescriptions, showDates, emp
             </p>
           ) : null}
           {showDescriptions && video.description ? <p className="c-video-gallery__description">{video.description}</p> : null}
-          {video.kind === "embed" && !posters ? (
+          {video.kind === "embed" && !video.sample && !posters ? (
             <p className="c-video-gallery__watch">
               <a href={video.watch}>
                 {`Watch on ${SOURCE_NAMES[video.source]}`}
@@ -176,13 +187,17 @@ export const videoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
     { name: "emptyText", label: "Text when the gallery has no videos yet", kind: "text", hint: "Optional: with none, nothing shows." },
   ],
   async load({ gallery, layout }, context) {
-    const found: SiteVideoGallery | null = gallery ? await liveVideoGallery(context.db, context.artistId, { id: gallery }) : shownGallery(context);
+    const found: SiteVideoGallery | null =
+      (gallery ? await liveVideoGallery(context.db, context.artistId, { id: gallery }) : shownGallery(context)) ??
+      // In a preview, while the Artist has no Video gallery live, Sample content fills it.
+      ((await showSamples(context, "video-gallery", 0)) ? exampleVideoGallery(isoSiteDate(context.now)) : null);
     if (!found) return null;
     const uploads = found.videos.filter((v) => v.source === "upload");
     const media = await loadArtistMedia(context.db, context.artistId, uploads.flatMap((v) => (v.captions ? [v.ref, v.captions] : [v.ref])));
     const videos = found.videos.flatMap((video, i): ShownVideo[] => {
       const title = video.title || `${found.title}: video ${i + 1}`;
       const shown = { title, description: video.description, date: video.date ?? "" };
+      if (isSampleVideo(video)) return [{ ...shown, kind: "embed", source: "youtube", embed: "", watch: "", poster: videoThumbnailUrl(video.ref), sample: true }];
       if (video.source !== "upload") {
         const embedded = { source: video.source, ref: video.ref };
         // A poster's pop-up plays its video at once: the visitor has just asked for it.

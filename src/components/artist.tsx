@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { liveArtistProfile, type ArtistProfile } from "../content/artist-profile";
+import { type ArtistProfile } from "../content/artist-profile";
 import { formatSiteDay } from "../content/dates";
-import { lineupOf } from "../content/lineup";
-import { pressQuotesOf, type PressQuote } from "../content/press";
+import { type PressQuote } from "../content/press";
+import { SAMPLE_FILE_HREF, siteArtistProfile, siteLineup, sitePressQuotes } from "../content/sample-artist";
+import { loadListMedia } from "../content/sample-content";
 import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
@@ -22,7 +23,8 @@ import { LINK_HINT, linkTarget, optionalLinkSchema } from "./site-links";
 
 /** The Artist's described images by id, ready to show; any gone or no longer an image drop out. */
 async function imagesOf(context: ComponentContext, ids: string[]) {
-  const found = await loadArtistMedia(context.db, context.artistId, ids);
+  // In a preview, Sample content's pictures too (src/content/sample-artist.ts).
+  const found = await loadListMedia(context, ids);
   return ids.flatMap((id) => {
     const item = found.get(id);
     return item?.kind === "image" ? [resolveMedia(item)] : [];
@@ -102,7 +104,7 @@ export const artistBioComponent = defineComponent<BioProps, BioData>({
     { name: "showGenre", label: "Show the genre", kind: "checkbox" },
   ],
   async load(_, context) {
-    const profile = await liveArtistProfile(context.db, context.artistId);
+    const profile = await siteArtistProfile(context);
     if (!profile) return null;
     const [logo] = profile.logo ? await imagesOf(context, [profile.logo]) : [];
     return { profile, logo: logo ?? null };
@@ -207,7 +209,7 @@ export const artistHeroComponent = defineComponent<HeroProps, HeroData>({
     },
   ],
   async load(_, context) {
-    const profile = await liveArtistProfile(context.db, context.artistId);
+    const profile = await siteArtistProfile(context);
     if (!profile) return null;
     const [image] = await imagesOf(context, profile.heroImages.slice(0, 1));
     return { name: profile.name, shortBio: profile.shortBio, image: image ?? null };
@@ -345,7 +347,7 @@ export const lineupGridComponent = defineComponent<LineupProps, ShownMember[]>({
     { name: "showBios", label: "Show bios", kind: "checkbox" },
   ],
   async load({ which }, context) {
-    const members = (await lineupOf(context.db, context.artistId)).filter((m) => which === "all" || m.current === (which === "current"));
+    const members = (await siteLineup(context)).filter((m) => which === "all" || m.current === (which === "current"));
     const photos = new Map((await imagesOf(context, members.flatMap((m) => (m.photo ? [m.photo] : [])))).map((p) => [p.id, p]));
     return members.map((m) => ({ id: m.id, name: m.name, role: m.role, bio: m.bio, current: m.current, photo: (m.photo && photos.get(m.photo)) || null }));
   },
@@ -439,7 +441,7 @@ export const pressQuotesComponent = defineComponent<PressProps, PressQuote[]>({
     { name: "limit", label: "How many quotes", kind: "number", hint: "From 1 to 50." },
     { name: "showDates", label: "Show dates", kind: "checkbox" },
   ],
-  load: ({ limit }, context) => pressQuotesOf(context.db, context.artistId, limit),
+  load: ({ limit }, context) => sitePressQuotes(context, limit),
   classNames: [
     { selector: ".c-press-quotes", description: "Press quotes: the whole list" },
     { selector: ".c-press-quotes__heading", description: "Press quotes: its heading" },
@@ -521,7 +523,7 @@ export const artistLinksComponent = defineComponent<LinksProps, LinksData>({
     },
   ],
   async load(_, context) {
-    const profile = await liveArtistProfile(context.db, context.artistId);
+    const profile = await siteArtistProfile(context);
     return profile && { social: profile.socialLinks, supporter: profile.supporterLinks };
   },
   classNames: [
@@ -656,7 +658,7 @@ export const pressPhotosComponent = defineComponent<PressPhotosProps, ResolvedMe
     { name: "emptyText", label: "When there are none", kind: "text", hint: "Optional, such as Press material coming soon. Leave empty to show nothing." },
   ],
   async load(_, context) {
-    const profile = await liveArtistProfile(context.db, context.artistId);
+    const profile = await siteArtistProfile(context);
     return profile ? imagesOf(context, profile.pressPhotos) : [];
   },
   classNames: [
@@ -772,6 +774,8 @@ export const downloadsComponent = defineComponent<DownloadsProps, Download[]>({
   ],
   async load(props, context) {
     const chosen = DOWNLOAD_SLOTS.map((n) => ({ id: props[`file${n}`], label: props[`label${n}`] })).filter((slot) => slot.id);
+    // In a preview, with no files chosen yet, Sample content shows how the list looks.
+    if (chosen.length === 0 && context.isPreview) return [{ href: SAMPLE_FILE_HREF, label: "Sample download (PDF)" }, { href: SAMPLE_FILE_HREF, label: "Sample download (ZIP)" }];
     const found = await loadArtistMedia(context.db, context.artistId, chosen.map((slot) => slot.id));
     return chosen.flatMap((slot) => {
       const file = found.get(slot.id);
@@ -829,8 +833,9 @@ export const techRiderComponent = defineComponent<TechRiderProps, { href: string
   defaults: { label: "" },
   fields: [{ name: "label", label: "Link text", kind: "text", hint: "Optional. Leave empty for Download the tech rider." }],
   async load(_, context) {
-    const profile = await liveArtistProfile(context.db, context.artistId);
+    const profile = await siteArtistProfile(context);
     if (!profile?.techRider) return null;
+    if (profile.techRider === SAMPLE_FILE_HREF) return { href: SAMPLE_FILE_HREF };
     const file = (await loadArtistMedia(context.db, context.artistId, [profile.techRider])).get(profile.techRider);
     return file?.kind === "file" ? { href: mediaUrl(file.id, "original", file.fileVersion) } : null;
   },
@@ -876,7 +881,7 @@ export const bookingContactComponent = defineComponent<BookingProps, ArtistProfi
   schema: bookingSchema,
   defaults: { heading: "Booking" },
   fields: [headingField],
-  load: async (_, context) => (await liveArtistProfile(context.db, context.artistId))?.booking ?? null,
+  load: async (_, context) => (await siteArtistProfile(context))?.booking ?? null,
   classNames: [
     { selector: ".c-booking-contact", description: "Booking contact: the whole block" },
     { selector: ".c-booking-contact__heading", description: "Booking contact: its heading" },

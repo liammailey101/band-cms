@@ -4,6 +4,7 @@ import type { Db } from "../db/client";
 import { songs } from "../db/schema";
 import { discography, type SiteRelease } from "./releases-public";
 import { songKey } from "./song-titles";
+import { EXAMPLE_ITEM_ID } from "./example-item";
 
 /** Songs as Sites show them: published Songs of the Site's own Artist (ADR 0001), by title. */
 
@@ -101,7 +102,7 @@ export async function sampleSong(db: Reader, artistId: string): Promise<SiteSong
   const [row] = await db.select(columns).from(songs).where(live(artistId)).orderBy(...titleOrder).limit(1);
   return (
     (row as SiteSong | undefined) ?? {
-      id: "00000000-0000-0000-0000-000000000000",
+      id: EXAMPLE_ITEM_ID,
       slug: "example-song",
       title: "Example Song",
       writers: "An example writer",

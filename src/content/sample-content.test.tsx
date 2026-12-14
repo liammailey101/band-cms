@@ -6,13 +6,27 @@ import type { ComponentContext, ComponentDefinition } from "../components/defini
 import { noMedia } from "../components/media";
 import { gigArchiveComponent, gigNextComponent, gigOnThisDayComponent, gigUpcomingComponent } from "../components/gigs";
 import { newsLatestComponent, newsListComponent } from "../components/news";
-import { photoGalleryListComponent } from "../components/photo-galleries";
-import { releaseDiscographyComponent, releaseLatestComponent } from "../components/releases";
-import { songListComponent } from "../components/songs";
-import { videoGalleryListComponent } from "../components/video-galleries";
+import { photoGalleryComponent, photoGalleryHeaderComponent, photoGalleryListComponent } from "../components/photo-galleries";
+import { releaseArtworkComponent, releaseDiscographyComponent, releaseLatestComponent, releaseLinksComponent } from "../components/releases";
+import { songListComponent, songReleasesComponent } from "../components/songs";
+import { videoGalleryComponent, videoGalleryHeaderComponent, videoGalleryListComponent } from "../components/video-galleries";
+import { videoPicksComponent } from "../components/video-picks";
+import { newsPostCoverComponent } from "../components/news";
+import { gigGalleryComponent } from "../components/gigs";
+import type { DetailItem } from "../components/definition";
+import { sampleNewsPost } from "./news-public";
+import { sampleGig } from "./gigs-public";
+import { sampleRelease } from "./releases-public";
+import { sampleGallery } from "./photo-galleries-public";
+import { sampleVideoGallery } from "./video-galleries-public";
+import { sampleSong } from "./songs-public";
 import { gigs, newsPosts } from "../db/schema";
 import { loadArtistMedia, readMediaFile } from "../media/media";
 import { SAMPLE_PICTURE_IDS } from "../components/media";
+import { artistBioComponent, artistHeroComponent, artistLinksComponent, bookingContactComponent, downloadsComponent, lineupGridComponent, pressPhotosComponent, pressQuotesComponent, techRiderComponent } from "../components/artist";
+import { socialIconsComponent } from "../components/site-chrome";
+import { linkListComponent } from "../components/link-list";
+import { fanStoriesComponent } from "../components/fan-stories";
 import { hasLiveContent, MOST_SAMPLES, showSamples } from "./sample-content";
 
 const db = useTestDb({ beforeEach, afterAll });
@@ -45,6 +59,62 @@ async function render<P extends Record<string, unknown>, D>(component: Component
 }
 
 describe("Sample content", () => {
+  it("fills the single-item Components in a preview while the Artist has nothing of that type live, never on the live Site", async () => {
+    const artist = await givenEmptyArtist();
+    const single = [photoGalleryComponent, videoGalleryComponent, releaseLinksComponent, videoPicksComponent] as ComponentDefinition[];
+    for (const component of single) {
+      const { html } = await render(component, contextFor(artist.id, true));
+      expect(html, component.type).toMatch(/[Ss]ample/);
+      expect((await render(component, contextFor(artist.id, false))).html, component.type).toBe("");
+    }
+    // Sample videos are grey stills, never a player for a made-up video.
+    const videos = (await render(videoGalleryComponent as ComponentDefinition, contextFor(artist.id, true))).html;
+    expect(videos).not.toContain("<iframe");
+    expect(videos).toContain("data:image/svg+xml");
+    expect((await render(photoGalleryComponent as ComponentDefinition, contextFor(artist.id, true))).html.match(/<img/g)).toHaveLength(6);
+  });
+
+  it("fills the Artist, social, link list and fan story Components in a preview while nothing is filled in, never on the live Site", async () => {
+    const artist = await givenEmptyArtist();
+    const components = [
+      artistBioComponent,
+      artistHeroComponent,
+      artistLinksComponent,
+      bookingContactComponent,
+      downloadsComponent,
+      lineupGridComponent,
+      pressPhotosComponent,
+      pressQuotesComponent,
+      techRiderComponent,
+      socialIconsComponent,
+      linkListComponent,
+      fanStoriesComponent,
+    ] as ComponentDefinition[];
+    for (const component of components) {
+      const preview = (await render(component, contextFor(artist.id, true))).html;
+      const live = (await render(component, contextFor(artist.id, false))).html;
+      expect(preview, component.type).toMatch(/[Ss]ample|lorem|example\.com|instagram\.com|data:image\/svg/);
+      expect(live, component.type).not.toMatch(/[Ss]ample|lorem|example\.com|instagram\.com|data:image\/svg/);
+    }
+  });
+
+  it("gives each Detail layout's made-up item sample pictures and words", async () => {
+    const artist = await givenEmptyArtist();
+    const today = "2026-12-13";
+    const withDetail = (detail: DetailItem) => ({ ...contextFor(artist.id, true), detail });
+    const cases: [ComponentDefinition, DetailItem, RegExp][] = [
+      [newsPostCoverComponent as ComponentDefinition, { type: "news", post: await sampleNewsPost(db, artist.id, now) }, /data:image\/svg/],
+      [releaseArtworkComponent as ComponentDefinition, { type: "release", release: await sampleRelease(db, artist.id, today) }, /data:image\/svg/],
+      [releaseLinksComponent as ComponentDefinition, { type: "release", release: await sampleRelease(db, artist.id, today) }, /Spotify/],
+      [photoGalleryHeaderComponent as ComponentDefinition, { type: "photo-gallery", gallery: await sampleGallery(db, artist.id, today) }, /6 photos/],
+      [photoGalleryComponent as ComponentDefinition, { type: "photo-gallery", gallery: await sampleGallery(db, artist.id, today) }, /Sample caption 1/],
+      [videoGalleryHeaderComponent as ComponentDefinition, { type: "video-gallery", gallery: await sampleVideoGallery(db, artist.id, today) }, /3 videos/],
+      [songReleasesComponent as ComponentDefinition, { type: "song", song: await sampleSong(db, artist.id) }, /Sample release/],
+      [gigGalleryComponent as ComponentDefinition, { type: "gig", gig: await sampleGig(db, artist.id, today) }, /#sample-photos/],
+    ];
+    for (const [component, detail, expected] of cases) expect((await render(component, withDetail(detail))).html, component.type).toMatch(expected);
+  });
+
   it("fills every list Component in a preview while the Artist has nothing live", async () => {
     const artist = await givenEmptyArtist();
     const preview = contextFor(artist.id, true);

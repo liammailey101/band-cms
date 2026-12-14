@@ -1,9 +1,8 @@
 import type { CSSProperties } from "react";
 import { z } from "zod";
-import { middayOf } from "../content/dates";
-import { liveGalleries, liveGallery, type SitePhotoGallery } from "../content/photo-galleries-public";
+import { isoSiteDate, middayOf } from "../content/dates";
+import { examplePhotoGallery, liveGalleries, liveGallery, type SitePhotoGallery } from "../content/photo-galleries-public";
 import { fillUrlPattern } from "../content/url-pattern";
-import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
 import { DateAndCount, GALLERY_HEADER_DEFAULTS, GalleryHeader, GalleryPreviews, galleryHeaderFields, galleryHeaderSchema, galleryListClassNames, galleryListCss, galleryListFields, galleryListSettings, moreThanShown, type GalleryHeaderProps } from "./gallery-parts";
@@ -174,9 +173,12 @@ export const photoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
     { name: "emptyText", label: "Text when the gallery has no photos yet", kind: "text", hint: "Optional: with none, nothing shows." },
   ],
   async load({ gallery }, context) {
-    const found: SitePhotoGallery | null = gallery ? await liveGallery(context.db, context.artistId, { id: gallery }) : shownGallery(context);
+    const found: SitePhotoGallery | null =
+      (gallery ? await liveGallery(context.db, context.artistId, { id: gallery }) : shownGallery(context)) ??
+      // In a preview, while the Artist has no gallery live, Sample content fills it.
+      ((await showSamples(context, "photo-gallery", 0)) ? examplePhotoGallery(isoSiteDate(context.now)) : null);
     if (!found) return null;
-    const media = await loadArtistMedia(context.db, context.artistId, found.photos.map((p) => p.media));
+    const media = await loadListMedia(context, found.photos.map((p) => p.media));
     const photos = found.photos.flatMap((photo) => {
       const item = media.get(photo.media);
       // A photo deleted from the media library (or no longer an image) simply drops out.

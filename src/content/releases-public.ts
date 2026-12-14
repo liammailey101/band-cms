@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gt, inArray, isNotNull, lte } from "drizzle-orm";
 import type { RichTextBlock } from "../components/rich-text";
 import type { Db } from "../db/client";
+import { EXAMPLE_ITEM_ID, SAMPLE_PARAGRAPHS, samplePictureId } from "./example-item";
 import { releases, type ReleaseLink, type ReleasePerson, type ReleaseTrack, type ReleaseType, type StreamingService } from "../db/schema";
 
 /**
@@ -114,23 +115,24 @@ export async function sampleRelease(db: Reader, artistId: string, today: string)
   return (await latestRelease(db, artistId, today)) ?? (await nextRelease(db, artistId, today)) ?? EXAMPLE_RELEASE(today);
 }
 
-const EXAMPLE_RELEASE = (today: string): SiteRelease => ({
-  id: "00000000-0000-0000-0000-000000000000",
+/** The made-up Release previews show while the Artist has none live (Sample content, CONTEXT.md). */
+export const EXAMPLE_RELEASE = (today: string): SiteRelease => ({
+  id: EXAMPLE_ITEM_ID,
   slug: "example-release",
   title: "Example Release",
   type: "album",
   releaseDate: today,
   label: "Example Records",
-  artwork: null,
+  artwork: samplePictureId(1),
   tracks: [
     { title: "First song", length: "3:05", lyrics: "Once a Release is published,\nthe preview shows the latest one here." },
     { title: "Second song", length: "2:41", lyrics: "" },
   ],
-  streamingLinks: {},
-  buyLinks: [],
+  streamingLinks: { spotify: "https://open.spotify.com/", "apple-music": "https://music.apple.com/", bandcamp: "https://bandcamp.com/" },
+  buyLinks: [{ label: "Sample shop", url: "https://example.com/" }],
   smartLink: null,
   preSaveLink: null,
-  story: [{ type: "paragraph", text: "This is how a Release's story will look on this Site." }],
+  story: [{ type: "paragraph", text: "This is how a Release's story will look on this Site." }, ...SAMPLE_PARAGRAPHS.map((text) => ({ type: "paragraph" as const, text }))],
   credits: "Produced by an example producer.",
   personnel: [{ name: "Example Player", role: "guitar" }],
 });

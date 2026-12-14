@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, lt, notInArray, sql
 import type { Db } from "../db/client";
 import { gigs, type GigStatus } from "../db/schema";
 import { containing } from "../db/like";
+import { EXAMPLE_ITEM_ID } from "./example-item";
 
 /**
  * Gigs as Sites show them: published Gigs of the Site's own Artist. Upcoming
@@ -129,7 +130,7 @@ export async function sampleGig(db: Reader, artistId: string, today: string): Pr
   const { gigs: [latest] } = await pastGigs(db, artistId, today, { limit: 1, offset: 0 });
   return (
     latest ?? {
-      id: "00000000-0000-0000-0000-000000000000",
+      id: EXAMPLE_ITEM_ID,
       slug: "example-gig",
       date: today,
       time: "20:00",
@@ -140,7 +141,7 @@ export async function sampleGig(db: Reader, artistId: string, today: string): Pr
       status: "on-sale",
       supportActs: ["Example support act"],
       setList: ["First song", "Second song", "Encore"],
-      galleryUrl: null,
+      galleryUrl: "#sample-photos",
     }
   );
 }
