@@ -28,7 +28,7 @@ import {
   type DesignSessionSummary,
 } from "@/ai/design-sessions";
 import { CREATOR_DAYS, CREATOR_STEP_CAP, CREATOR_STEPS_PER_HOUR, creatorFor, FREE_BRIEFS, STEP_PACK_MONTHS, STEP_PACK_STEPS, stepAllowance, type CreatorStatus, type StepAllowance } from "@/ai/creator-purchase";
-import { STEP_PACK_PENCE } from "@/billing/pricing";
+import { AI_CREATOR_PENCE, formatPounds, STEP_PACK_PENCE } from "@/billing/pricing";
 import { stripeGateway } from "@/billing/gateway";
 import { formatSiteDate, formatSiteDateTime } from "@/content/dates";
 import { getDb } from "@/db/client";
@@ -378,8 +378,10 @@ function DirectionCard({ sessionId, direction, preview, base, built, buildAs }: 
 /** What a direction's build button does: build, send an owner to pay, have a Designer ask the owners, or nothing (payments are off). */
 type BuildAs = "build" | "pay" | "ask" | "none";
 
-const CREATOR_PRICE = "£149";
-const STEP_PACK_PRICE = `£${STEP_PACK_PENCE / 100}`;
+/** Whole-pound prices as screens say them: "£149". */
+const price = (pence: number) => formatPounds(pence).replace(/\.00$/, "");
+const CREATOR_PRICE = price(AI_CREATOR_PENCE);
+const STEP_PACK_PRICE = price(STEP_PACK_PENCE);
 
 /**
  * Paying for Design with AI on this Site (#215): free briefs left, the

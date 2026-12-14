@@ -1,5 +1,5 @@
 {
-  "id": "27850f11-8609-474a-9b59-4aa41f0bde6a",
+  "id": "cdef2578-ae6f-4400-b303-b6a17cc622c9",
   "prevId": "2db556f4-943d-45e7-98e5-7124b85a97a0",
   "version": "7",
   "dialect": "postgresql",
@@ -26,6 +26,14 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "buying": {
+          "name": "buying",
+          "type": "ai_purchase_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'creator'"
         },
         "created_at": {
           "name": "created_at",

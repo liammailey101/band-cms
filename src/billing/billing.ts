@@ -180,7 +180,7 @@ export async function syncAllBilling(db: Db, gateway: BillingGateway | null, opt
 export async function handleBillingEvent(db: Db, event: BillingEvent, options: Options = {}) {
   if (event.type === "ignored") return;
   if (event.type === "payment-completed") {
-    // A one-off payment: the AI site creator (#215). Its 30 days start now. Stripe may send this twice.
+    // A one-off payment: the AI site creator (#215), whose 30 days start now, or a step pack (#217), whose 12 months start now. Stripe may send this twice.
     const paid = await db
       .update(aiPurchases)
       .set({ status: "paid", activeFrom: options.now ?? new Date() })

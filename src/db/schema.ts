@@ -1919,6 +1919,8 @@ export const helpRequests = pgTable(
 );
 
 export const aiPurchaseKind = pgEnum("ai_purchase_kind", ["creator", "steps"]);
+/** What an AI purchase buys: the creator (#215) or a step pack (#217). */
+export type AiPurchaseKind = (typeof aiPurchaseKind.enumValues)[number];
 export const aiPurchaseStatus = pgEnum("ai_purchase_status", ["pending", "paid", "free"]);
 
 /**
@@ -1947,7 +1949,7 @@ export const aiPurchases = pgTable(
   (t) => [index("ai_purchases_site").on(t.siteId)],
 );
 
-/** A Designer asking the Workspace's owners to pay for the AI site creator on a Site (#215): kept so asks can be limited. */
+/** A Designer asking the Workspace's owners to pay for the AI site creator (#215) or a step pack (#217) on a Site: kept so asks can be limited, per kind. */
 export const aiPurchaseAsks = pgTable(
   "ai_purchase_asks",
   {
@@ -1956,6 +1958,7 @@ export const aiPurchaseAsks = pgTable(
       .notNull()
       .references(() => sites.id, { onDelete: "cascade" }),
     askedBy: uuid("asked_by").references(() => staff.id, { onDelete: "set null" }),
+    buying: aiPurchaseKind("buying").notNull().default("creator"),
     createdAt: createdAt(),
   },
   (t) => [index("ai_purchase_asks_site_time").on(t.siteId, t.createdAt)],

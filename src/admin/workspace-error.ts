@@ -277,7 +277,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "creator-ended": "This Site's 30 days with the AI site creator have ended, so it can't build or take steps for now. A Workspace owner can buy a step pack for more steps.",
   "creator-already-bought": "The AI site creator is already paid for on this Site.",
   "creator-payment-waiting": "Someone went to pay for the AI site creator on this Site in the last hour. Wait for Stripe to confirm that payment before paying again.",
-  "creator-asked-recently": "Your Workspace owners were asked about this Site in the last hour. Give them a little time to answer.",
+  "creator-asked-recently": "Your Workspace owners were asked to pay for this on this Site in the last hour. Give them a little time to answer.",
   "owner-only": "Only a Workspace owner can do that.",
   "design-steps-used-up": "This Site has used all 300 steps of its 30 days with the AI site creator, so steps are paused. A Workspace owner can buy a step pack for more.",
   "refine-needs-steps": "Refining a Site as it is, without building it with the AI site creator, needs AI steps: the Pro Plan's 30 a month, or a step pack a Workspace owner buys on the Design with AI screen.",

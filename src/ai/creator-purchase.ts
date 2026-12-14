@@ -4,7 +4,7 @@ import { WorkspaceError, type WorkspaceErrorCode } from "../admin/workspace-erro
 import { customerIdFor } from "../billing/billing";
 import { AI_CREATOR_LOOKUP_KEY, STEP_PACK_LOOKUP_KEY, type BillingGateway } from "../billing/gateway";
 import type { Db } from "../db/client";
-import { aiPurchaseAsks, aiPurchases, designSessions, designSteps, staff, workspaces, type StepSource } from "../db/schema";
+import { aiPurchaseAsks, aiPurchases, designSessions, designSteps, staff, workspaces, type AiPurchaseKind, type StepSource } from "../db/schema";
 import { siteHasPro } from "../billing/plus-check";
 import { PRO_STEPS_PER_MONTH, STEP_PACK_STEPS } from "../billing/pricing";
 import { parseSiteDateTime, siteDateParts } from "../content/dates";
@@ -276,7 +276,7 @@ export async function startStepPackPurchase(db: Db, actor: Actor, siteId: string
 }
 
 /** A pending purchase and the Stripe Checkout page that pays for it. */
-async function checkoutFor(db: Db, actor: Actor, purchase: { siteId: string; kind: "creator" | "steps"; lookupKey: string; now: Date }, gateway: BillingGateway, urls: { successUrl: string; cancelUrl: string }) {
+async function checkoutFor(db: Db, actor: Actor, purchase: { siteId: string; kind: AiPurchaseKind; lookupKey: string; now: Date }, gateway: BillingGateway, urls: { successUrl: string; cancelUrl: string }) {
   const customerId = await customerIdFor(db, actor.workspaceId, gateway);
   // Kept before Stripe is asked, so a payment on the page always has its purchase to mark paid.
   const [row] = await db.insert(aiPurchases).values({ siteId: purchase.siteId, kind: purchase.kind, status: "pending", startedBy: actor.id, createdAt: purchase.now }).returning({ id: aiPurchases.id });
@@ -291,30 +291,27 @@ async function checkoutFor(db: Db, actor: Actor, purchase: { siteId: string; kin
   return { id: row.id, url: made.url };
 }
 
-/** What a Designer asks the owners to pay for: the creator, or a step pack. */
-export type AskToBuy = "creator" | "steps";
-
 /**
  * A Designer asks the Workspace's owners to pay for the creator, or a step
  * pack, on a Site: each owner is emailed a link to the creator screen, where
  * they can pay. Once an hour per Site at most. Returns how many owners were
  * emailed.
  */
-export async function askOwnersToBuy(db: Db, mailer: Mailer, actor: Actor & { name: string }, siteId: string, input: { buying: AskToBuy; link: string; now?: Date }) {
+export async function askOwnersToBuy(db: Db, mailer: Mailer, actor: Actor & { name: string }, siteId: string, input: { buying: AiPurchaseKind; link: string; now?: Date }) {
   // `link` may point at the brief whose direction the Designer wants built.
   const now = input.now ?? new Date();
   const site = await siteForDesign(db, actor, siteId);
   if (input.buying === "creator" && (await windowOf(db, siteId, now))) throw new WorkspaceError("creator-already-bought");
   const owners = await db.transaction(async (tx) => {
-    // One ask at a time per Site, so two Designers asking together send one email each owner.
+    // One ask at a time per Site, so two Designers asking together send one email each owner; once an hour for each thing bought.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`ai-ask:${siteId}`}, 0))`);
     const [recent] = await tx
       .select({ id: aiPurchaseAsks.id })
       .from(aiPurchaseAsks)
-      .where(and(eq(aiPurchaseAsks.siteId, siteId), gt(aiPurchaseAsks.createdAt, new Date(now.getTime() - ASK_AGAIN_AFTER_MS))))
+      .where(and(eq(aiPurchaseAsks.siteId, siteId), eq(aiPurchaseAsks.buying, input.buying), gt(aiPurchaseAsks.createdAt, new Date(now.getTime() - ASK_AGAIN_AFTER_MS))))
       .limit(1);
     if (recent) throw new WorkspaceError("creator-asked-recently");
-    await tx.insert(aiPurchaseAsks).values({ siteId, askedBy: actor.id, createdAt: now });
+    await tx.insert(aiPurchaseAsks).values({ siteId, askedBy: actor.id, buying: input.buying, createdAt: now });
     return tx.select({ email: staff.email }).from(staff).where(and(eq(staff.workspaceId, actor.workspaceId), eq(staff.isOwner, true)));
   });
   const [workspace] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, actor.workspaceId));

@@ -233,7 +233,7 @@ function pausedMessage({ paused, resumesAt, hourCap, pro }: StepAllowance) {
       return `Paused: this Site's 30 days with the AI site creator have ended.${more}`;
     case "not-bought":
     default:
-      return "Paused: Design with AI isn't paid for on this Site. A Workspace owner can pay on the Design with AI screen.";
+      return "Paused: this Site has no AI steps. A Workspace owner can pay for Design with AI, or buy a step pack, on the Design with AI screen.";
   }
 }
 

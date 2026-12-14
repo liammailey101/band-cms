@@ -1,4 +1,4 @@
-import type { EnquiryAnswer } from "../db/schema";
+import type { AiPurchaseKind, EnquiryAnswer } from "../db/schema";
 
 /** Emails the admin sends: a sign-in link, or an invitation to join a Workspace (which also signs in). */
 export type AdminEmail =
@@ -48,7 +48,7 @@ export type HelpRequestEmail = {
 
 /** To a Workspace owner: a Designer asks them to pay for the AI site creator on a Site; `link` opens its Design with AI screen. */
 /** A Designer asks an owner to pay for the AI site creator, or a step pack of AI steps (#217), on a Site. */
-export type AiCreatorAskEmail = { kind: "ai-creator-ask"; buying: "creator" | "steps"; to: string; staffName: string; siteName: string; artistName: string; workspaceName: string; link: string };
+export type AiCreatorAskEmail = { kind: "ai-creator-ask"; buying: AiPurchaseKind; to: string; staffName: string; siteName: string; artistName: string; workspaceName: string; link: string };
 
 /** Every email the platform sends. */
 export type Email = AdminEmail | FanEmail | EnquiryEmail | SocialPostFailedEmail | HelpRequestEmail | AiCreatorAskEmail;

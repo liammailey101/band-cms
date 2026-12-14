@@ -151,8 +151,10 @@ describe("paying for the AI site creator", () => {
 
     await grantCreator(db, site.id, { now });
     await expect(ask(new Date(now.getTime() + 3 * 3600_000))).rejects.toMatchObject({ code: "creator-already-bought" });
-    // Step packs can still be asked for.
-    expect(await askOwnersToBuy(db, mailer, designer, site.id, { buying: "steps", link: "https://admin.test/x", now: new Date(now.getTime() + 3 * 3600_000) })).toBe(2);
+    // Step packs can still be asked for, limited apart from the creator.
+    const steps = (at: Date) => askOwnersToBuy(db, mailer, designer, site.id, { buying: "steps", link: "https://admin.test/x", now: at });
+    expect(await steps(new Date(now.getTime() + 3 * 3600_000))).toBe(2);
+    await expect(steps(new Date(now.getTime() + 3.5 * 3600_000))).rejects.toMatchObject({ code: "creator-asked-recently" });
     expect(sent.at(-1)).toMatchObject({ kind: "ai-creator-ask", buying: "steps" });
   });
 });
