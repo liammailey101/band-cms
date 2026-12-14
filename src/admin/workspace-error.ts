@@ -285,6 +285,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "brief-images-too-many": "Add up to 4 images to a brief.",
   "brief-image-unsupported": "Brief images must be PNG, JPEG, WebP or GIF.",
   "brief-image-too-big": "Each brief image must be 5 MB or smaller.",
+  "aim-not-found": "The part you aimed at is no longer on the Page. Aim again, or clear the aim.",
   "reference-sites-too-many": "Add up to 3 reference sites to a brief.",
   "reference-url-invalid": "Enter each reference site's full address, starting https://, such as https://www.example.com. It must be a site on the public internet.",
   "reference-note-too-long": "Notes on reference sites must be 500 characters or fewer.",

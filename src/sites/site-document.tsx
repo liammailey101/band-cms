@@ -1,5 +1,7 @@
 import { ConsentBanner, CookieSettingsLink } from "../components/consent-banner";
 import { resolveMedia, type MediaLookup } from "../components/media";
+import { AimPicker } from "../components/aim-picker";
+import { platformDomain } from "../routing/platform-domain";
 import { PageView } from "../components/page-view";
 import { mediaIdsOf } from "../components/registry";
 import { imageIdsIn } from "../components/rich-text";
@@ -64,7 +66,16 @@ export async function SiteDocument({ requested, here }: { requested: RequestedPa
           {siteStylesheet(theme)}
         </style>
       )}
-      <PageView page={requested.page} media={media} data={requested.data} banner={banner} after={requested.isPreview ? null : <CookieSettingsLink withLegalLinks={requested.page.hideFrame ?? false} />} hooks={requested.hooks} />
+      <PageView
+        page={requested.page}
+        media={media}
+        data={requested.data}
+        banner={banner}
+        after={requested.isPreview ? null : <CookieSettingsLink withLegalLinks={requested.page.hideFrame ?? false} />}
+        hooks={requested.hooks}
+        aim={requested.aim ?? false}
+      />
+      {requested.aim ? <AimPicker platformDomain={platformDomain()} /> : null}
     </>
   );
 }

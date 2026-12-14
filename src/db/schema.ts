@@ -1792,6 +1792,9 @@ export type DesignStepBefore = { customCss: string; pages: { pageId: string; dra
  * the Designer's suggestion, what the creator answered, and what the Site's
  * Drafts held before it, for Undo. Only one step of a session works at a time.
  */
+/** What a step keeps of its aim (#212): which Component, what it was called, where, and the part pointed at. */
+export type StoredAim = { componentId: string; name: string; path: string; part: string | null };
+
 export const designSteps = pgTable(
   "design_steps",
   {
@@ -1805,6 +1808,8 @@ export const designSteps = pgTable(
     suggestion: text("suggestion").notNull(),
     /** Names of the pictures sent with it; the pictures themselves are not kept. */
     fileNames: jsonb("file_names").$type<string[]>().notNull().default([]),
+    /** The part of a Page the Designer aimed the suggestion at (#212), if any. */
+    aim: jsonb("aim").$type<StoredAim>(),
     /** "working" while the creator thinks, then "done" or "failed". */
     status: text("status").notNull().default("working"),
     /** What the creator says it changed, shown in the chat. */

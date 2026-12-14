@@ -4,12 +4,13 @@ import { WorkspaceError } from "../admin/workspace-error";
 import { componentRegistry, type ComponentRegistry } from "../components/registry";
 import type { Db } from "../db/client";
 import { isUniqueViolation } from "../db/errors";
-import { designSteps, staff, type DesignStepBefore, type PageDraft } from "../db/schema";
+import { designSteps, staff, type DesignStepBefore, type PageDraft, type StoredAim } from "../db/schema";
 import { log } from "../observability/log";
 import { setSiteDrafts, siteDrafts, type SiteDraft } from "../page-builder/page-builder";
 import { checkCustomCss } from "../themes/custom-css";
 import { addThemeVersion, loadSiteTheme } from "../themes/themes";
 import type { DesignModel, RefineRequest, SiteState, StepAnswer, StepPicture } from "./design-model";
+import { aimAt, storedAim, type SentAim } from "./design-aim";
 import { askLogged, briefMaterialOf, contextFor, cssProblem, sessionForDesign, usableImages } from "./design-sessions";
 
 /**
@@ -145,7 +146,7 @@ export async function takeDesignStep(
   actor: Actor,
   siteId: string,
   sessionId: string,
-  input: { suggestion: string; pictures: SentPicture[] },
+  input: { suggestion: string; pictures: SentPicture[]; aim?: SentAim | null },
   model: DesignModel | null,
   options: { now?: Date } = {},
 ) {
@@ -155,6 +156,8 @@ export async function takeDesignStep(
   if (!suggestion) throw new WorkspaceError("step-missing", "suggestion");
   if (suggestion.length > STEP_SUGGESTION_MAX_LENGTH) throw new WorkspaceError("step-too-long", "suggestion");
   const pictures = await picturesFrom(input.pictures);
+  // Checked before the step starts: a part removed by hand since the preview loaded is refused, not guessed at.
+  const aim = input.aim ? aimAt(input.aim, await siteDrafts(db, siteId)) : null;
   const now = options.now ?? new Date();
 
   const step = await db.transaction(async (tx) => {
@@ -168,7 +171,7 @@ export async function takeDesignStep(
     try {
       const [made] = await tx
         .insert(designSteps)
-        .values({ sessionId: session.id, number: last + 1, createdBy: actor.id, suggestion, fileNames: pictures.map((p) => p.name) })
+        .values({ sessionId: session.id, number: last + 1, createdBy: actor.id, suggestion, fileNames: pictures.map((p) => p.name), aim: aim && storedAim(aim) })
         .returning({ id: designSteps.id, number: designSteps.number });
       return made;
     } catch (error) {
@@ -176,7 +179,7 @@ export async function takeDesignStep(
       throw error;
     }
   });
-  log.info("design.step_started", { designSessionId: session.id, number: step.number, pictures: pictures.length });
+  log.info("design.step_started", { designSessionId: session.id, number: step.number, pictures: pictures.length, aimed: aim !== null });
 
   try {
     const earlier = await db
@@ -195,6 +198,7 @@ export async function takeDesignStep(
       earlier: earlier.slice(-EARLIER_STEPS_SENT).map((s) => ({ suggestion: s.suggestion, reply: s.reply ?? "" })),
       suggestion,
       pictures,
+      aim,
     };
     let answer = await askLogged(session.id, model, () => model.refine(request));
     let checked = answer.ok ? checkStep(answer.answer, pages, usable) : null;
@@ -290,6 +294,7 @@ export type DesignStepSummary = {
   number: number;
   suggestion: string;
   fileNames: string[];
+  aim: StoredAim | null;
   status: "working" | "done" | "failed";
   reply: string | null;
   /** "refused": the model declined; "failed": no usable answer; "changed": the CSS was changed by hand meanwhile. */
@@ -312,6 +317,7 @@ export async function designStepsFor(db: Db, actor: Actor, siteId: string, sessi
     number: step.number,
     suggestion: step.suggestion,
     fileNames: step.fileNames,
+    aim: step.aim,
     status: step.status as DesignStepSummary["status"],
     reply: step.reply,
     failure: step.failure as DesignStepSummary["failure"],

@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { beforeAll, describe, expect, it } from "vitest";
-import { send } from "./http";
+import { inBrowser } from "./browser";
+import { baseUrl, send } from "./http";
 import { adminHost, signInAs } from "./outbox";
 
 /**
@@ -156,5 +157,54 @@ describe("Design with AI", () => {
     const offered = await send(adminHost, String(answered.headers.location), { cookie });
     expect(offered.body).toContain("Your screenshots.");
     expect(new Set([...offered.body.matchAll(new RegExp(`/design/${sessionId}/([0-9a-f-]{36})/build`, "g"))].map((m) => m[1])).size).toBe(3);
+  });
+
+  it("aims a suggestion at a part clicked in the preview, or chosen by keyboard, at desktop and phone widths", async () => {
+    const made = await send(adminHost, `${designPath}/start`, { form: { brief: "A loud punk band." }, cookie });
+    const sessionId = sessionOf(String(made.headers.location));
+    const screen = await send(adminHost, String(made.headers.location), { cookie });
+    const directionId = new RegExp(`/design/${sessionId}/([0-9a-f-]{36})/build`).exec(screen.body)![1];
+    await send(adminHost, `${designPath}/${sessionId}/${directionId}/build`, { method: "POST", form: { replaceDrafts: "yes" }, cookie });
+    const refinePath = `${designPath}/${sessionId}`;
+    const port = baseUrl.port ? `:${baseUrl.port}` : "";
+
+    await inBrowser(cookie, async (page) => {
+      await page.goto(`${baseUrl.protocol}//${adminHost}${port}${refinePath}`);
+      const aim = page.getByLabel("Aim at a part (optional)");
+      await expect.poll(() => aim.inputValue()).toBe("");
+      const frame = page.frameLocator("#design-preview-frame");
+      // Clicking a Component in the preview aims at it, and outlines it.
+      const target = frame.locator("[data-bc-aim]").first();
+      await target.click({ position: { x: 5, y: 5 } });
+      await expect.poll(() => aim.inputValue()).not.toBe("");
+      const clicked = await aim.inputValue();
+      expect(await target.getAttribute("data-bc-aim")).toBe(clicked);
+      await expect.poll(() => target.getAttribute("data-bc-aimed")).toBe("");
+      expect(await page.getByRole("status").filter({ hasText: "Aimed at" }).count()).toBe(1);
+
+      // Chosen by keyboard: the preview outlines that one instead; then cleared.
+      const options = await aim.locator("option").evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value).filter(Boolean));
+      const shown = await frame.locator("[data-bc-aim]").evaluateAll((all) => all.map((element) => element.getAttribute("data-bc-aim")));
+      const other = options.find((id) => id !== clicked && shown.includes(id))!;
+      await aim.focus();
+      await aim.selectOption(other);
+      await expect.poll(() => frame.locator(`[data-bc-aim="${other}"]`).getAttribute("data-bc-aimed")).toBe("");
+      expect(await frame.locator("[data-bc-aimed]").count()).toBe(1);
+      await page.getByRole("button", { name: "Clear aim" }).click();
+      expect(await aim.inputValue()).toBe("");
+      await expect.poll(() => frame.locator("[data-bc-aimed]").count()).toBe(0);
+
+      // At phone width too.
+      await page.getByRole("button", { name: "Phone", exact: true }).click();
+      expect((await page.locator("#design-preview-frame").boundingBox())!.width).toBeLessThanOrEqual(392);
+      await frame.locator("[data-bc-aim]").first().click({ position: { x: 5, y: 5 } });
+      await expect.poll(() => aim.inputValue()).not.toBe("");
+
+      // Sent with the suggestion, and listed with the step.
+      await page.getByLabel("What should change?").fill("Make this full width");
+      await page.getByRole("button", { name: "Send" }).click();
+      await page.waitForURL(/\?step=1/);
+      await expect.poll(() => page.getByText(/^Aimed at: /).count()).toBe(1);
+    });
   });
 });
