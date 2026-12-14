@@ -27,6 +27,7 @@ let componentId = "";
 let previewUrl = "";
 let designSessionScreen = "";
 let designPreviewUrl = "";
+let designConfirmScreen = "";
 let mediaItemPath = "";
 let inviteeId = "";
 let newsPostPath = "";
@@ -133,13 +134,17 @@ beforeAll(async () => {
   await send(adminHost, `${launchBuilder}/takeover`, { form: { takeoverStartsAt: "2099-01-01T09:00", takeoverEndsAt: "2099-01-02T09:00" }, cookie: ownerCookie });
   const launchPreview = await send(adminHost, `${launchBuilder}/preview`, { method: "POST", cookie: ownerCookie });
   launchPreviewUrl = `${baseUrl.protocol}//${templateSites["photo-hero"]}.${platformDomain}${port}${new URL(launchPreview.headers.location as string).pathname}`;
-  // Design with AI offers its three directions (stand-in model) and a mix, so the screen lists them.
-  const design = await send(adminHost, `/midnight-mango${sitePath}/design/start`, { form: { brief: "A loud punk band." }, cookie: ownerCookie });
+  // Design with AI offers its three directions (stand-in model) and a mix, so the screen lists them; on a Site of its own, as building changes Drafts.
+  const designSitePath = `/sites/${/Zz A11y dark-stage<\/td>[\s\S]*?name="site" value="([0-9a-f-]{36})"/.exec(billingPage)![1]}`;
+  const design = await send(adminHost, `/midnight-mango${designSitePath}/design/start`, { form: { brief: "A loud punk band." }, cookie: ownerCookie });
   const designSessionId = /\?session=([0-9a-f-]{36})/.exec(design.headers.location as string)![1];
-  const mixed = await send(adminHost, `/midnight-mango${sitePath}/design/${designSessionId}/mix`, { form: { instruction: "Direction 1 with the type of direction 2." }, cookie: ownerCookie });
+  const mixed = await send(adminHost, `/midnight-mango${designSitePath}/design/${designSessionId}/mix`, { form: { instruction: "Direction 1 with the type of direction 2." }, cookie: ownerCookie });
   designSessionScreen = mixed.headers.location as string;
   const designScreen = await send(adminHost, designSessionScreen, { cookie: ownerCookie });
   const designPreview = new URL(/href="(https?:\/\/[^"]+\/_design\/[^"]+)"/.exec(designScreen.body)![1]);
+  const designDirectionIds = [...designScreen.body.matchAll(/\/design\/[0-9a-f-]{36}\/([0-9a-f-]{36})\/build/g)].map((m) => m[1]);
+  await send(adminHost, `/midnight-mango${designSitePath}/design/${designSessionId}/${designDirectionIds[0]}/build`, { method: "POST", form: {}, cookie: ownerCookie });
+  designConfirmScreen = `/midnight-mango${designSitePath}/design?session=${designSessionId}&confirm=${designDirectionIds[1]}`;
   designPreviewUrl = `${baseUrl.protocol}//${designPreview.hostname}${port}${designPreview.pathname}`;
   // A Saved theme, so the Theme screen lists one.
   await send(adminHost, `/midnight-mango${sitePath}/theme/saved`, { form: { name: "A11y saved theme", replace: "on" }, cookie: ownerCookie });
@@ -516,6 +521,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Design with AI", () => `/midnight-mango${sitePath}/design`],
     ["Design with AI with a brief error", () => `/midnight-mango${sitePath}/design?error=brief-missing&field=brief`],
     ["Design with AI with directions and a mix", () => designSessionScreen],
+    ["Design with AI asking before replacing Drafts", () => designConfirmScreen],
     ["Media library", () => `/midnight-mango/artists/${undertonesId}/media?uploaded=1`],
     ["Media library with an error", () => `/midnight-mango/artists/${undertonesId}/media?error=media-unsupported&field=file`],
     ["Media library search", () => `/midnight-mango/artists/${undertonesId}/media?q=nothing-matches`],

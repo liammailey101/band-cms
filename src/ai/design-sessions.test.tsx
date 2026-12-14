@@ -16,7 +16,7 @@ import { resolveSitePath } from "../sites/resolve-path";
 import { BASE_TEMPLATES, findBaseTemplate } from "../templates/base-templates";
 import { loadSiteTheme } from "../themes/themes";
 import { designPreviewToken, loadDesignPreview } from "./design-preview";
-import { buildFromDirection, designSessionsFor, mixDirections, startDesignSession } from "./design-sessions";
+import { buildFromDirection, designSessionsFor, draftsReplacedByBuilding, mixDirections, startDesignSession } from "./design-sessions";
 import { RECORDED_DIRECTIONS } from "./recorded-designs";
 import { standInDesignModel } from "./stand-in-design-model";
 
@@ -56,6 +56,12 @@ beforeEach(() => {
   setLogSink((line) => logged.push(JSON.parse(line)));
 });
 afterEach(() => setLogSink(null));
+
+/** A build's counts, failing the test if it stopped to ask about unpublished changes. */
+function builtCounts(result: Awaited<ReturnType<typeof buildFromDirection>>) {
+  if ("draftsInTheWay" in result) throw new Error(`Build stopped for Drafts on: ${result.draftsInTheWay.join(", ")}`);
+  return result;
+}
 
 describe("three Design directions from a text brief", () => {
   it("stores the brief and the three directions the model offered, without changing the Site", async () => {
@@ -175,7 +181,7 @@ describe("three Design directions from a text brief", () => {
       await expect(startDesignSession(db, actor, site.id, { brief: "punk" }, standInDesignModel())).rejects.toBeInstanceOf(WorkspaceError);
       await expect(designSessionsFor(db, actor, site.id)).rejects.toBeInstanceOf(WorkspaceError);
       await expect(mixDirections(db, actor, site.id, id, { instruction: "1 and 2" }, standInDesignModel())).rejects.toBeInstanceOf(WorkspaceError);
-      await expect(buildFromDirection(db, actor, site.id, id, direction.id)).rejects.toBeInstanceOf(WorkspaceError);
+      await expect(buildFromDirection(db, actor, site.id, id, direction.id, { replaceDrafts: true })).rejects.toBeInstanceOf(WorkspaceError);
     }
   });
 });
@@ -204,6 +210,15 @@ describe("mixing directions", () => {
     expect(await directionsOf(id)).toHaveLength(4);
   });
 
+  it("adds nothing when the model call throws", async () => {
+    const { designer, site } = await givenSite();
+    const id = await startDesignSession(db, designer, site.id, { brief: "punk" }, standInDesignModel());
+    const broken = { ...standInDesignModel(), mix: async () => Promise.reject(new Error("connection reset")) };
+
+    expect(await mixDirections(db, designer, site.id, id, { instruction: "1 and 2" }, broken)).toBeNull();
+    expect(await directionsOf(id)).toHaveLength(3);
+  });
+
   it("asks what to mix, and allows 3 mixes a brief", async () => {
     const { designer, site } = await givenSite();
     const id = await startDesignSession(db, designer, site.id, { brief: "punk" }, standInDesignModel());
@@ -225,7 +240,7 @@ describe("building the Site from a direction", () => {
     const liveHomeBefore = await loadPublishedPage(db, site.id, "/");
     const liveThemeBefore = await loadSiteTheme(db, site.id);
 
-    const built = await buildFromDirection(db, designer, site.id, id, direction.id);
+    const built = builtCounts(await buildFromDirection(db, designer, site.id, id, direction.id, { replaceDrafts: false }));
 
     const rows = await db.select().from(pages).where(eq(pages.siteId, site.id));
     // The blank Site's home Page gets a Draft; every other template Page, the frame and the Detail layouts are made unpublished.
@@ -250,7 +265,7 @@ describe("building the Site from a direction", () => {
     const before = await db.select().from(pages).where(eq(pages.siteId, site.id));
     const [{ published }] = await db.select({ published: sites.publishedThemeVersion }).from(sites).where(eq(sites.id, site.id));
 
-    const built = await buildFromDirection(db, designer, site.id, id, folkDirection.id);
+    const built = builtCounts(await buildFromDirection(db, designer, site.id, id, folkDirection.id, { replaceDrafts: false }));
 
     const after = await db.select().from(pages).where(eq(pages.siteId, site.id));
     expect(after.length).toBe(before.length + built.made);
@@ -263,15 +278,36 @@ describe("building the Site from a direction", () => {
     expect(stillPublished).toBe(published);
   });
 
+  it("asks before replacing unpublished changes on a Page, and replaces them only when told to", async () => {
+    const { designer, site } = await givenSite();
+    const id = await startDesignSession(db, designer, site.id, { brief: "punk" }, standInDesignModel());
+    const [first, second] = await directionsOf(id);
+    builtCounts(await buildFromDirection(db, designer, site.id, id, first.id, { replaceDrafts: false }));
+    const afterFirst = await db.select().from(pages).where(eq(pages.siteId, site.id));
+    const themeAfterFirst = await loadSiteTheme(db, site.id, { preview: true });
+
+    const asked = await buildFromDirection(db, designer, site.id, id, second.id, { replaceDrafts: false });
+
+    expect(asked).toMatchObject({ draftsInTheWay: expect.arrayContaining(["Site frame"]) });
+    expect(await draftsReplacedByBuilding(db, designer, site.id, id, second.id)).toEqual("draftsInTheWay" in asked ? asked.draftsInTheWay : []);
+    expect(await db.select().from(pages).where(eq(pages.siteId, site.id))).toEqual(afterFirst);
+    expect(await loadSiteTheme(db, site.id, { preview: true })).toEqual(themeAfterFirst);
+    expect(await sessionRow(id)).toMatchObject({ builtDirectionId: first.id });
+
+    builtCounts(await buildFromDirection(db, designer, site.id, id, second.id, { replaceDrafts: true }));
+    expect((await loadSiteTheme(db, site.id, { preview: true })).customCss).toContain(second.css);
+    expect(await sessionRow(id)).toMatchObject({ builtDirectionId: second.id });
+  });
+
   it("refuses a direction from another session or Site", async () => {
     const { designer, site, other } = await givenSite();
     const id = await startDesignSession(db, designer, site.id, { brief: "punk" }, standInDesignModel());
     const otherId = await startDesignSession(db, designer, other.id, { brief: "punk" }, standInDesignModel());
     const [theirs] = await directionsOf(otherId);
 
-    await expect(buildFromDirection(db, designer, site.id, id, theirs.id)).rejects.toMatchObject({ code: "design-not-found" });
-    await expect(buildFromDirection(db, designer, site.id, otherId, theirs.id)).rejects.toMatchObject({ code: "design-not-found" });
-    await expect(buildFromDirection(db, designer, site.id, "not-a-uuid", theirs.id)).rejects.toMatchObject({ code: "design-not-found" });
+    await expect(buildFromDirection(db, designer, site.id, id, theirs.id, { replaceDrafts: true })).rejects.toMatchObject({ code: "design-not-found" });
+    await expect(buildFromDirection(db, designer, site.id, otherId, theirs.id, { replaceDrafts: true })).rejects.toMatchObject({ code: "design-not-found" });
+    await expect(buildFromDirection(db, designer, site.id, "not-a-uuid", theirs.id, { replaceDrafts: true })).rejects.toMatchObject({ code: "design-not-found" });
   });
 });
 

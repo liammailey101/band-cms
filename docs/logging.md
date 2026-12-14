@@ -236,8 +236,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `design.directions_offered` | `designSessionId`, `count`, `templates` (Base template ids, comma-separated) |
 | `design.directions_failed` | `designSessionId`, `failure` (`refused`, `failed`): no usable directions came back (warn) |
 | `design.direction_mixed` | `designSessionId`, `number` (the new direction), `templateId` |
-| `design.mix_failed` | `designSessionId`, `failure` (`refused`, `failed`): no usable mix came back (warn) |
-| `design.direction_built` | `designSessionId`, `number`, `templateId`, `themeVersion` (unpublished), `changed`, `made`, `skipped` (Pages given Drafts, Pages added, paths skipped) |
+| `design.mix_failed` | `designSessionId`, `failure` (`refused`, `failed`), `errorName` when the call threw: no usable mix came back (warn) |
+| `design.direction_built` | `designSessionId`, `number`, `templateId`, `themeVersion` (unpublished), `changed`, `made`, `skipped` (Pages given Drafts, Pages added, paths skipped). Not logged when the build stopped to ask before replacing unpublished changes |
 | `design.model_failed` | `model`, `status`, `errorName`: a request to the model failed (warn) |
 | `design.model_answer_unreadable` | `model`, `stopReason`: the model's answer could not be read as a design (warn) |
 | `design.model_key_rejected` | `model`, `status`: the model service refused Band CMS's key (error) |
