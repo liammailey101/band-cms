@@ -234,13 +234,13 @@ export async function takeDesignStep(
     .returning({ number: designSteps.number });
   for (const { number } of cutOff) log.warn("design.step_failed", { designSessionId: session.id, number, failure: "failed", cutOff: true });
   const step = await db.transaction(async (tx) => {
-    // Within the creator's 30 days and fair-use caps (#215), or the Pro Plan's steps this month (#216).
-    const allowance = await requireStepAllowed(tx, siteId, now);
+    // Within the creator's 30 days and fair-use caps (#215), the Pro Plan's steps this month (#216), or a step pack (#217).
+    const taken = await requireStepAllowed(tx, siteId, now);
     const [{ last }] = await tx.select({ last: count() }).from(designSteps).where(eq(designSteps.sessionId, session.id));
     try {
       const [made] = await tx
         .insert(designSteps)
-        .values({ sessionId: session.id, number: last + 1, createdBy: actor.id, suggestion, fileNames: pictures.map((p) => p.name), aim: aim && storedAim(aim), allowance })
+        .values({ sessionId: session.id, number: last + 1, createdBy: actor.id, suggestion, fileNames: pictures.map((p) => p.name), aim: aim && storedAim(aim), ...taken })
         .returning({ id: designSteps.id, number: designSteps.number });
       return made;
     } catch (error) {

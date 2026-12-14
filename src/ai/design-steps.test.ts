@@ -5,7 +5,7 @@ import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
 import { setStaffRoles } from "../admin/staff";
 import { componentRegistry } from "../components/registry";
-import { artistProfiles, designSessions, designSteps, newsPosts, pages, sites } from "../db/schema";
+import { aiPurchases, artistProfiles, designSessions, designSteps, newsPosts, pages, sites } from "../db/schema";
 import { setLogSink } from "../observability/log";
 import { publishPage, siteDrafts } from "../page-builder/page-builder";
 import { loadPublishedPage } from "../sites/load-page";
@@ -17,7 +17,7 @@ import { setSitePlan } from "../billing/plan";
 import { answerProfileProposal, checkDesignAgain, checkStep, designStepsFor, FIX_ROUNDS, takeDesignStep, undoDesignSteps } from "./design-steps";
 import type { A11yFailure, PageChecker, PageToCheck } from "./page-checks";
 import { standInDesignModel } from "./stand-in-design-model";
-import { CREATOR_STEP_CAP, grantCreator } from "./creator-purchase";
+import { CREATOR_STEP_CAP, grantCreator, grantStepPack } from "./creator-purchase";
 
 const db = useTestDb({ beforeEach, afterAll });
 const now = new Date("2026-12-14T12:00:00Z");
@@ -89,7 +89,7 @@ describe("refining a built Site in steps", () => {
     const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Pro Band" });
     await setStaffRoles(db, workspace.id, designer.id, { [artist.id]: "designer" });
     const site = await createSite(db, workspace.id, artist.id, { name: "Pro", subdomain: "pro-band", template: "photo-hero" });
-    await expect(startRefiningSite(db, designer, site.id)).rejects.toMatchObject({ code: "refine-needs-pro" });
+    await expect(startRefiningSite(db, designer, site.id)).rejects.toMatchObject({ code: "refine-needs-steps" });
 
     await setSitePlan(db, workspace.id, site.id, "pro", null);
     const sessionId = await startRefiningSite(db, designer, site.id);
@@ -103,6 +103,21 @@ describe("refining a built Site in steps", () => {
     // It is no Design brief: it doesn't use a free one.
     await startDesignSession(db, designer, site.id, { brief: "one" }, standInDesignModel());
     await startDesignSession(db, designer, site.id, { brief: "two" }, standInDesignModel());
+  });
+
+  it("refines a Site on any Plan as it is with a step pack's steps, keeping which pack each came from (#217)", async () => {
+    const workspace = await givenWorkspace(db, { slug: "pack-workspace" });
+    const designer = await givenStaff(db, { workspaceId: workspace.id, email: "designer@pack.test" });
+    const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Pack Band" });
+    await setStaffRoles(db, workspace.id, designer.id, { [artist.id]: "designer" });
+    const site = await createSite(db, workspace.id, artist.id, { name: "Pack", subdomain: "pack-band", template: "photo-hero" });
+    await grantStepPack(db, site.id);
+    const [pack] = await db.select({ id: aiPurchases.id }).from(aiPurchases);
+
+    const sessionId = await startRefiningSite(db, designer, site.id);
+    await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "Darker header", pictures: [] }, standInDesignModel());
+    expect(await stepsOf(sessionId)).toMatchObject([{ status: "done", allowance: "pack", packId: pack.id }]);
+    expect((await designStepsFor(db, designer, site.id, sessionId)).allowance).toMatchObject({ packs: { left: 24 }, next: "pack" });
   });
 
   it("pauses steps at the creator's fair-use cap (#215)", async () => {

@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { beforeAll, describe, expect, it } from "vitest";
-import { grantCreator } from "@/ai/creator-purchase";
+import { grantCreator, grantStepPack } from "@/ai/creator-purchase";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { designDirections } from "@/db/schema";
@@ -346,5 +346,34 @@ describe("Design with AI", () => {
     expect((await send(adminHost, refinePath, { cookie })).body).toContain("Refining the Site as it is");
     await send(adminHost, `${refinePath}/step`, { form: { suggestion: "Make the header louder" }, cookie });
     expect((await send(adminHost, refinePath, { cookie })).body).toContain("1 of 30 Pro steps used this month");
+  }, 120_000);
+
+  it("refines a Site on any Plan with a step pack's steps; a Designer asks the owners for one (#217)", async () => {
+    const packPath = await newSite({ unpaid: true });
+    const siteId = packPath.split("/").at(-1)!;
+    const design = `${packPath}/design`;
+    const screen = (await send(adminHost, design, { cookie })).body;
+    expect(screen).toContain("25 more AI steps cost £10 plus VAT, on any Plan");
+    expect(screen).not.toContain("Refine the Site as it is");
+
+    const designerEmail = `pack-designer-${Date.now().toString(36)}@example.com`;
+    const home = await send(adminHost, "/midnight-mango", { cookie });
+    const artistId = /href="\/midnight-mango\/artists\/([0-9a-f-]{36})\/media"/.exec(home.body)![1];
+    await send(adminHost, "/midnight-mango/staff/invite", { form: { email: designerEmail, name: "Pat Designer", [`role:${artistId}`]: "designer" }, cookie });
+    const designerCookie = await signInAs("midnight-mango", designerEmail);
+    expect((await send(adminHost, design, { cookie: designerCookie })).body).toContain("Ask your owner for more steps");
+    const asked = await send(adminHost, `${design}/ask`, { method: "POST", form: { buying: "steps" }, cookie: designerCookie });
+    expect(asked.headers.location).toMatch(new RegExp(`^${design}\\?asked=\\d+#creator$`));
+    expect((await emailsTo("owner@midnightmango.test")).filter((e) => e.kind === "ai-creator-ask").at(-1)).toMatchObject({ buying: "steps" });
+    // Buying is for owners only.
+    expect((await send(adminHost, `${design}/steps`, { method: "POST", form: {}, cookie: designerCookie })).status).not.toBe(303);
+
+    // Stripe isn't set up here, so the pack is given.
+    await grantStepPack(getDb(), siteId);
+    expect((await send(adminHost, design, { cookie })).body).toContain("25 steps left in this Site&#x27;s packs");
+    const started = await send(adminHost, `${design}/refine`, { method: "POST", form: {}, cookie });
+    const refinePath = String(started.headers.location);
+    await send(adminHost, `${refinePath}/step`, { form: { suggestion: "Make the header louder" }, cookie });
+    expect((await send(adminHost, refinePath, { cookie })).body).toContain("24 steps left in step packs");
   }, 120_000);
 });

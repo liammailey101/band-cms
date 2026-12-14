@@ -1,6 +1,6 @@
 import Stripe from "stripe";
-import { addOnLookupKey, AI_CREATOR_LOOKUP_KEY, PRICE_LOOKUP_KEYS } from "../src/billing/gateway";
-import { AI_CREATOR_PENCE } from "../src/billing/pricing";
+import { addOnLookupKey, AI_CREATOR_LOOKUP_KEY, PRICE_LOOKUP_KEYS, STEP_PACK_LOOKUP_KEY } from "../src/billing/gateway";
+import { AI_CREATOR_PENCE, STEP_PACK_PENCE } from "../src/billing/pricing";
 import { ADD_ON_PLANS, addOnPence, BILLING_INTERVALS, DISCOUNTS, PLAN_NAMES, stripeTiers } from "../src/billing/pricing";
 
 /**
@@ -17,7 +17,7 @@ const SITE_TAX_CODE = "txcd_10103001";
 const addOnKeys = ADD_ON_PLANS.flatMap((plan) =>
   BILLING_INTERVALS.flatMap((interval) => DISCOUNTS.map((discount) => ({ plan, interval, discount, lookupKey: addOnLookupKey(plan, interval, discount) }))),
 );
-const allKeys = [...Object.values(PRICE_LOOKUP_KEYS), ...addOnKeys.map((p) => p.lookupKey), AI_CREATOR_LOOKUP_KEY];
+const allKeys = [...Object.values(PRICE_LOOKUP_KEYS), ...addOnKeys.map((p) => p.lookupKey), AI_CREATOR_LOOKUP_KEY, STEP_PACK_LOOKUP_KEY];
 // Stripe looks up at most 10 lookup keys at a time.
 const existing: Stripe.Price[] = [];
 for (let i = 0; i < allKeys.length; i += 10) existing.push(...(await stripe.prices.list({ lookup_keys: allKeys.slice(i, i + 10), limit: 10 })).data);
@@ -68,9 +68,15 @@ for (const addOn of ADD_ON_PLANS) {
   }
 }
 
-if (has(AI_CREATOR_LOOKUP_KEY)) console.log("%s: already there", AI_CREATOR_LOOKUP_KEY);
-else {
-  const creatorProduct = (await stripe.products.create({ name: "Band CMS AI site creator", tax_code: SITE_TAX_CODE })).id;
-  await stripe.prices.create({ product: creatorProduct, currency: "gbp", lookup_key: AI_CREATOR_LOOKUP_KEY, unit_amount: AI_CREATOR_PENCE, tax_behavior: "exclusive" });
-  console.log("%s: created", AI_CREATOR_LOOKUP_KEY);
+/** One-off payments: the AI site creator (#215) and step packs (#217), each its own product. */
+for (const { lookupKey, name, pence } of [
+  { lookupKey: AI_CREATOR_LOOKUP_KEY, name: "Band CMS AI site creator", pence: AI_CREATOR_PENCE },
+  { lookupKey: STEP_PACK_LOOKUP_KEY, name: "Band CMS AI steps, pack of 25", pence: STEP_PACK_PENCE },
+]) {
+  if (has(lookupKey)) console.log("%s: already there", lookupKey);
+  else {
+    const product = (await stripe.products.create({ name, tax_code: SITE_TAX_CODE })).id;
+    await stripe.prices.create({ product, currency: "gbp", lookup_key: lookupKey, unit_amount: pence, tax_behavior: "exclusive" });
+    console.log("%s: created", lookupKey);
+  }
 }

@@ -6,10 +6,11 @@ import { setStaffRoles } from "../admin/staff";
 import { handleBillingEvent } from "../billing/billing";
 import { setSitePlan } from "../billing/plan";
 import type { BillingGateway } from "../billing/gateway";
+import { eq } from "drizzle-orm";
 import { aiPurchases, designSessions, designSteps, type StepSource } from "../db/schema";
 import type { Email } from "../email/mailer";
 import {
-  askOwnersToBuyCreator,
+  askOwnersToBuy,
   CREATOR_DAYS,
   CREATOR_STEP_CAP,
   CREATOR_STEPS_PER_HOUR,
@@ -18,10 +19,15 @@ import {
   creatorFor,
   FREE_BRIEFS,
   grantCreator,
+  grantStepPack,
+  packExpiry,
   requireCreatorBought,
   requireFreeBrief,
   requireStepAllowed,
   startCreatorPurchase,
+  startStepPackPurchase,
+  STEP_PACK_MONTHS,
+  STEP_PACK_STEPS,
   stepAllowance,
 } from "./creator-purchase";
 
@@ -134,17 +140,22 @@ describe("paying for the AI site creator", () => {
     const { designer, editor, site } = await given();
     const sent: Email[] = [];
     const mailer = { send: async (email: Email) => void sent.push(email) };
-    const ask = (at: Date, who = designer) => askOwnersToBuyCreator(db, mailer, { ...who, name: who.name }, site.id, { link: "https://admin.test/midnight-mango/sites/x/design", now: at });
+    const ask = (at: Date, who = designer) => askOwnersToBuy(db, mailer, { ...who, name: who.name }, site.id, { buying: "creator", link: "https://admin.test/midnight-mango/sites/x/design", now: at });
 
     expect(await ask(now)).toBe(2);
     expect(sent.map((e) => e.to).sort()).toEqual(["owner2@x.test", "owner@x.test"]);
-    expect(sent[0]).toMatchObject({ kind: "ai-creator-ask", staffName: "Dee Designer", siteName: "Main", artistName: "The Undertones", workspaceName: "Midnight Mango", link: "https://admin.test/midnight-mango/sites/x/design" });
+    expect(sent[0]).toMatchObject({ kind: "ai-creator-ask", buying: "creator", staffName: "Dee Designer", siteName: "Main", artistName: "The Undertones", workspaceName: "Midnight Mango", link: "https://admin.test/midnight-mango/sites/x/design" });
     await expect(ask(new Date(now.getTime() + 30 * 60_000))).rejects.toMatchObject({ code: "creator-asked-recently" });
     expect(await ask(new Date(now.getTime() + 61 * 60_000))).toBe(2);
     await expect(ask(now, editor)).rejects.toBeTruthy();
 
     await grantCreator(db, site.id, { now });
     await expect(ask(new Date(now.getTime() + 3 * 3600_000))).rejects.toMatchObject({ code: "creator-already-bought" });
+    // Step packs can still be asked for, limited apart from the creator.
+    const steps = (at: Date) => askOwnersToBuy(db, mailer, designer, site.id, { buying: "steps", link: "https://admin.test/x", now: at });
+    expect(await steps(new Date(now.getTime() + 3 * 3600_000))).toBe(2);
+    await expect(steps(new Date(now.getTime() + 3.5 * 3600_000))).rejects.toMatchObject({ code: "creator-asked-recently" });
+    expect(sent.at(-1)).toMatchObject({ kind: "ai-creator-ask", buying: "steps" });
   });
 });
 
@@ -199,7 +210,7 @@ describe("the Pro Plan's steps (#216)", () => {
     await setSitePlan(db, workspace.id, site.id, "pro", null);
     const december = new Date("2026-12-14T12:00:00Z");
     expect(await stepAllowance(db, site.id, december)).toMatchObject({ creator: null, pro: { used: 0, cap: 30, resetsAt: new Date("2027-01-01T00:00:00Z") }, next: "pro", paused: null });
-    expect(await requireStepAllowed(db, site.id, december)).toBe("pro");
+    expect(await requireStepAllowed(db, site.id, december)).toEqual({ allowance: "pro", packId: null });
 
     await givenProSteps(site.id, Array.from({ length: 30 }, (_, i) => new Date(december.getTime() - 5 * DAY + i * 3 * 3600_000)));
     expect(await stepAllowance(db, site.id, december)).toMatchObject({ pro: { used: 30 }, next: null, paused: "pro-used-up" });
@@ -221,10 +232,79 @@ describe("the Pro Plan's steps (#216)", () => {
     const { site, workspace } = await given();
     await setSitePlan(db, workspace.id, site.id, "pro", null);
     await grantCreator(db, site.id, { now });
-    expect(await requireStepAllowed(db, site.id, now)).toBe("creator");
+    expect(await requireStepAllowed(db, site.id, now)).toEqual({ allowance: "creator", packId: null });
     await givenSteps(site.id, Array.from({ length: CREATOR_STEP_CAP }, (_, i) => new Date(now.getTime() + i * 60_000)));
     const later = new Date(now.getTime() + 2 * DAY);
     expect(await stepAllowance(db, site.id, later)).toMatchObject({ creator: { used: 300 }, pro: { used: 0 }, next: "pro", paused: null });
-    expect(await requireStepAllowed(db, site.id, later)).toBe("pro");
+    expect(await requireStepAllowed(db, site.id, later)).toEqual({ allowance: "pro", packId: null });
+  });
+});
+
+describe("step packs (#217)", () => {
+  /** Steps taken from a pack at these times (done unless said). */
+  async function givenPackSteps(siteId: string, packId: string, times: Date[], status = "done") {
+    const [session] = await db.insert(designSessions).values({ siteId, brief: "x", refinesSite: true }).returning();
+    await db.insert(designSteps).values(times.map((createdAt, i) => ({ sessionId: session.id, number: i + 1, suggestion: "x", status, createdAt, allowance: "pack" as StepSource, packId })));
+  }
+
+  it("sends an owner to Stripe for 25 steps on any Plan, counted once Stripe says it is paid", async () => {
+    const { owner, designer, site, workspace } = await given();
+    const { gateway, calls } = fakeGateway();
+    expect(STEP_PACK_STEPS).toBe(25);
+    await expect(startStepPackPurchase(db, designer, site.id, gateway, urls)).rejects.toMatchObject({ code: "owner-only" });
+
+    expect(await startStepPackPurchase(db, owner, site.id, gateway, urls, { now })).toBe("https://checkout.stripe.test/c/1");
+    expect(calls).toEqual([`customer ${workspace.id}`, "pay cus_1 bandcms-ai-steps-25 https://admin.test/ok"]);
+    // Not counted, nor shown as the creator's payment, until Stripe says it is paid.
+    expect(await stepAllowance(db, site.id, now)).toMatchObject({ packs: null, paused: "not-bought" });
+    expect((await creatorFor(db, site.id, now)).waitingForPayment).toBe(false);
+    // A second pack may be bought.
+    await startStepPackPurchase(db, owner, site.id, gateway, urls, { now });
+
+    await handleBillingEvent(db, { type: "payment-completed", checkoutId: "cs_1" }, { now });
+    const [pack] = await db.select().from(aiPurchases).where(eq(aiPurchases.checkoutId, "cs_1"));
+    expect(await stepAllowance(db, site.id, now)).toMatchObject({ creator: null, pro: null, packs: { left: 25, expiresAt: packExpiry(now) }, next: "pack", paused: null });
+    expect(await requireStepAllowed(db, site.id, now)).toEqual({ allowance: "pack", packId: pack.id });
+  });
+
+  it("uses packs after the creator's days and the Pro steps, the one expiring soonest first", async () => {
+    const { site, workspace } = await given();
+    await setSitePlan(db, workspace.id, site.id, "pro", null);
+    await grantCreator(db, site.id, { now });
+    await grantStepPack(db, site.id, { now: new Date(now.getTime() - 10 * DAY) });
+    await grantStepPack(db, site.id, { now });
+    const [older, newer] = await db.select({ id: aiPurchases.id }).from(aiPurchases).where(eq(aiPurchases.kind, "steps")).orderBy(aiPurchases.activeFrom);
+    expect(await requireStepAllowed(db, site.id, now)).toMatchObject({ allowance: "creator" });
+
+    await givenSteps(site.id, Array.from({ length: CREATOR_STEP_CAP }, (_, i) => new Date(now.getTime() + i * 60_000)));
+    const later = new Date(now.getTime() + 2 * DAY);
+    expect(await requireStepAllowed(db, site.id, later)).toMatchObject({ allowance: "pro" });
+    const [session] = await db.insert(designSessions).values({ siteId: site.id, brief: "x", refinesSite: true }).returning();
+    await db.insert(designSteps).values(Array.from({ length: PRO_STEPS_PER_MONTH }, (_, i) => ({ sessionId: session.id, number: i + 1, suggestion: "x", status: "done", createdAt: new Date(later.getTime() - 6 * 3600_000 + i * 60_000), allowance: "pro" as StepSource })));
+
+    expect(await requireStepAllowed(db, site.id, later)).toEqual({ allowance: "pack", packId: older.id });
+    // Failed steps give theirs back.
+    await givenPackSteps(site.id, older.id, [new Date(later.getTime() - 3 * 3600_000)], "failed");
+    await givenPackSteps(site.id, older.id, Array.from({ length: 24 }, (_, i) => new Date(later.getTime() - 2 * 3600_000 - i * 60_000)));
+    expect(await stepAllowance(db, site.id, later)).toMatchObject({ packs: { left: 26, expiresAt: packExpiry(new Date(now.getTime() - 10 * DAY)) }, next: "pack" });
+    await givenPackSteps(site.id, older.id, [new Date(later.getTime() - 2 * 3600_000 + 60_000)]);
+    expect(await requireStepAllowed(db, site.id, later)).toEqual({ allowance: "pack", packId: newer.id });
+
+    await givenPackSteps(site.id, newer.id, Array.from({ length: 25 }, (_, i) => new Date(later.getTime() - 90 * 60_000 - i * 60_000)));
+    // On Pro, used-up Pro steps are what to wait for.
+    expect(await stepAllowance(db, site.id, later)).toMatchObject({ packs: { left: 0, expiresAt: null }, next: null, paused: "pro-used-up" });
+    await setSitePlan(db, workspace.id, site.id, "standard", null);
+    expect(await stepAllowance(db, site.id, new Date(now.getTime() + CREATOR_DAYS * DAY))).toMatchObject({ creator: null, pro: null, paused: "packs-used-up" });
+    await expect(requireStepAllowed(db, site.id, new Date(now.getTime() + CREATOR_DAYS * DAY))).rejects.toMatchObject({ code: "pack-steps-used-up" });
+  });
+
+  it("lets unused steps expire 12 months after the pack is paid for", async () => {
+    const { site } = await given();
+    expect(STEP_PACK_MONTHS).toBe(12);
+    expect(packExpiry(new Date("2026-12-14T12:00:00Z"))).toEqual(new Date("2027-12-14T12:00:00Z"));
+    await grantStepPack(db, site.id, { now });
+    const lastMoment = new Date(packExpiry(now).getTime() - 1);
+    expect(await stepAllowance(db, site.id, lastMoment)).toMatchObject({ packs: { left: 25 }, next: "pack" });
+    expect(await stepAllowance(db, site.id, packExpiry(now))).toMatchObject({ packs: null, next: null, paused: "not-bought" });
   });
 });

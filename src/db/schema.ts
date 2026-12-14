@@ -1848,8 +1848,8 @@ export type StoredAim = { componentId: string; name: string; path: string; part:
  * the Designer's suggestion, what the creator answered, and what the Site's
  * Drafts held before it, for Undo. Only one step of a session works at a time.
  */
-/** What a design step is taken from: the creator's 30 days, or the Pro Plan's steps this month (#216). */
-export type StepSource = "creator" | "pro";
+/** What a design step is taken from: the creator's 30 days, the Pro Plan's steps this month (#216), or a step pack (#217). */
+export type StepSource = "creator" | "pro" | "pack";
 
 export const designSteps = pgTable(
   "design_steps",
@@ -1874,6 +1874,8 @@ export const designSteps = pgTable(
     status: text("status").notNull().default("working"),
     /** What the step was taken from (null for steps from before #216: the creator's). */
     allowance: text("allowance").$type<StepSource>(),
+    /** The step pack it was taken from (#217), when `allowance` is "pack". */
+    packId: uuid("pack_id").references((): AnyPgColumn => aiPurchases.id, { onDelete: "set null" }),
     /** What the creator says it changed, shown in the chat. */
     reply: text("reply"),
     /** Why it failed: "refused", "failed", or "changed" (its CSS would have undone a hand edit made meanwhile). */
@@ -1916,7 +1918,9 @@ export const helpRequests = pgTable(
   (t) => [index("help_requests_staff_time").on(t.staffId, t.createdAt), index("help_requests_workspace").on(t.workspaceId)],
 );
 
-export const aiPurchaseKind = pgEnum("ai_purchase_kind", ["creator"]);
+export const aiPurchaseKind = pgEnum("ai_purchase_kind", ["creator", "steps"]);
+/** What an AI purchase buys: the creator (#215) or a step pack (#217). */
+export type AiPurchaseKind = (typeof aiPurchaseKind.enumValues)[number];
 export const aiPurchaseStatus = pgEnum("ai_purchase_status", ["pending", "paid", "free"]);
 
 /**
@@ -1924,7 +1928,8 @@ export const aiPurchaseStatus = pgEnum("ai_purchase_status", ["pending", "paid",
  * from a Design direction and opens 30 days of steps. A Workspace owner pays
  * on a Stripe Checkout page ("pending" until Stripe says it is paid); "free"
  * is one we give, as for the pilot. The 30 days run from `activeFrom`, when
- * it was paid or given.
+ * it was paid or given. A step pack (#217, kind "steps") is bought the same
+ * way: 25 more steps, kept for 12 months from `activeFrom`.
  */
 export const aiPurchases = pgTable(
   "ai_purchases",
@@ -1944,7 +1949,7 @@ export const aiPurchases = pgTable(
   (t) => [index("ai_purchases_site").on(t.siteId)],
 );
 
-/** A Designer asking the Workspace's owners to pay for the AI site creator on a Site (#215): kept so asks can be limited. */
+/** A Designer asking the Workspace's owners to pay for the AI site creator (#215) or a step pack (#217) on a Site: kept so asks can be limited, per kind. */
 export const aiPurchaseAsks = pgTable(
   "ai_purchase_asks",
   {
@@ -1953,6 +1958,7 @@ export const aiPurchaseAsks = pgTable(
       .notNull()
       .references(() => sites.id, { onDelete: "cascade" }),
     askedBy: uuid("asked_by").references(() => staff.id, { onDelete: "set null" }),
+    buying: aiPurchaseKind("buying").notNull().default("creator"),
     createdAt: createdAt(),
   },
   (t) => [index("ai_purchase_asks_site_time").on(t.siteId, t.createdAt)],
