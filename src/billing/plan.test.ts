@@ -15,14 +15,14 @@ function fakeGateway() {
   const calls: string[] = [];
   const gateway: BillingGateway = {
     createCustomer: async () => "cus_1",
-    async checkoutUrl({ quantity, plusQuantity, discountPercent }) {
-      calls.push(`checkout ${quantity} plus ${plusQuantity} at ${discountPercent}%`);
+    async checkoutUrl({ quantity, plusQuantity, proQuantity, discountPercent }) {
+      calls.push(`checkout ${quantity} plus ${plusQuantity}${proQuantity ? ` pro ${proQuantity}` : ""} at ${discountPercent}%`);
       return "https://checkout.stripe.test/c/1";
     },
     paymentUrl: async () => ({ checkoutId: "cs_1", url: "https://checkout.stripe.test/c/1" }),
     portalUrl: async () => "https://billing.stripe.test/p/1",
-    async setSubscription({ interval, quantity, plusQuantity, discountPercent }) {
-      calls.push(`set ${interval} ${quantity} plus ${plusQuantity} at ${discountPercent}%`);
+    async setSubscription({ interval, quantity, plusQuantity, proQuantity, discountPercent }) {
+      calls.push(`set ${interval} ${quantity} plus ${plusQuantity}${proQuantity ? ` pro ${proQuantity}` : ""} at ${discountPercent}%`);
     },
     parseEvent() {
       throw new Error("not used");
@@ -64,6 +64,7 @@ describe("a Site's Plan", () => {
       lines: [
         { plan: "standard", sites: 8, perSitePence: 1080 },
         { plan: "plus", sites: 2, perSitePence: 1530 },
+        { plan: "pro", sites: 0, perSitePence: 1980 },
       ],
       totalPence: 8 * 1080 + 2 * 1530,
     });
@@ -83,6 +84,31 @@ describe("a Site's Plan", () => {
     // Choosing the Plan it already has changes nothing.
     await setSitePlan(db, workspace.id, made[0].id, "standard", gateway);
     expect(calls).toHaveLength(3);
+  });
+
+  it("puts a Site on Pro, with every Plus feature, billed as the Pro add-on (#216)", async () => {
+    const { workspace, sites: made } = await given(3);
+    const { gateway, calls } = fakeGateway();
+    await setSitePlan(db, workspace.id, made[0].id, "pro", gateway);
+    await setSitePlan(db, workspace.id, made[1].id, "plus", gateway);
+    expect(await siteHasPlus(db, made[0].id)).toBe(true);
+    expect((await billingForOwner(db, workspace.id, { now })).quote).toMatchObject({ totalPence: 1200 + 1700 + 2200 });
+    await startCheckout(db, workspace.id, gateway, { successUrl: "x", cancelUrl: "y" }, { now });
+    await subscribe(workspace.id);
+    await setSitePlan(db, workspace.id, made[2].id, "pro", gateway);
+    expect(calls).toEqual(["checkout 3 plus 1 pro 1 at 0%", "set month 3 plus 1 pro 2 at 0%"]);
+  });
+
+  it("keeps the Plus features running between Plus and Pro, and stops them only on Standard", async () => {
+    const { workspace, sites: [site] } = await given(1);
+    const done: string[] = [];
+    const features: PlusFeature[] = [{ name: "Audio player", whatStops: async () => [], start: async () => void done.push("start"), stop: async () => void done.push("stop") }];
+    await setSitePlan(db, workspace.id, site.id, "plus", null, features);
+    await setSitePlan(db, workspace.id, site.id, "pro", null, features);
+    await setSitePlan(db, workspace.id, site.id, "plus", null, features);
+    await setSitePlan(db, workspace.id, site.id, "pro", null, features);
+    await setSitePlan(db, workspace.id, site.id, "standard", null, features);
+    expect(done).toEqual(["start", "stop"]);
   });
 
   it("refuses other Workspaces' Sites and Plans that don't exist", async () => {

@@ -6,14 +6,16 @@ import { SectionCard } from "@/admin/components/section-card";
 import { adminPath, requireOwner } from "@/admin/request-context";
 import { WorkspaceError } from "@/admin/workspace-error";
 import { Button } from "@/admin/ui/button";
-import { siteForPlan, whatStopsOnStandard } from "@/billing/plan";
+import { planHasPlus, siteForPlan, whatStopsOnStandard } from "@/billing/plan";
+import { PRO_STEPS_PER_MONTH } from "@/ai/creator-purchase";
+import { PLAN_NAMES } from "@/billing/pricing";
 import { getDb } from "@/db/client";
 
 type Props = { params: Promise<{ workspace: string; site: string }> };
 
 export const metadata: Metadata = { title: "Move to Standard" };
 
-/** Before a Site leaves Plus: what will stop, then confirm. Nothing is deleted (CONTEXT.md: Plan). Workspace owners only. */
+/** Before a Site leaves Plus or Pro: what will stop, then confirm. Nothing is deleted (CONTEXT.md: Plan). Workspace owners only. */
 export default async function MoveToStandardScreen({ params }: Props) {
   const { workspace: slug, site: siteId } = await params;
   const { workspace } = await requireOwner(slug);
@@ -22,16 +24,19 @@ export default async function MoveToStandardScreen({ params }: Props) {
     if (error instanceof WorkspaceError) notFound();
     throw error;
   });
-  if (site.plan !== "plus") notFound();
-  const stops = await whatStopsOnStandard(db, site.id);
+  if (!planHasPlus(site.plan)) notFound();
+  const features = await whatStopsOnStandard(db, site.id);
+  // Pro's own extras stop too (#216); the steps already taken stay in the Site's history.
+  const stops = site.plan === "pro" ? [{ feature: "Pro", stops: [`${PRO_STEPS_PER_MONTH} AI site creator steps a month`, "Priority support"] }, ...features] : features;
+  const planName = PLAN_NAMES[site.plan];
   const billing = adminPath(slug, "/billing");
 
   return (
     <>
-      <PageHeader title={`Move ${site.name} to Standard`}>{`${site.artistName}. Plus features stop on this Site; nothing is deleted, and they come back if you return to Plus.`}</PageHeader>
+      <PageHeader title={`Move ${site.name} to Standard`}>{`${site.artistName}. ${planName} features stop on this Site; nothing is deleted, and they come back if you return to ${planName}.`}</PageHeader>
       <SectionCard title="What will stop">
         {stops.length === 0 ? (
-          <p className="text-sm">This Site isn&apos;t using any Plus features at the moment, so nothing visitors see will change.</p>
+          <p className="text-sm">{`This Site isn't using any ${planName} features at the moment, so nothing visitors see will change.`}</p>
         ) : (
           <ul className="grid gap-3 text-sm">
             {stops.map((entry) => (
@@ -54,7 +59,7 @@ export default async function MoveToStandardScreen({ params }: Props) {
             <Button type="submit">Move to Standard</Button>
           </form>
           <Button asChild variant="ghost">
-            <Link href={`${billing}#sites`}>Keep Plus</Link>
+            <Link href={`${billing}#sites`}>{`Keep ${planName}`}</Link>
           </Button>
         </div>
       </SectionCard>

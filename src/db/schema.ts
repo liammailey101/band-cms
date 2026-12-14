@@ -107,7 +107,7 @@ export const artists = pgTable("artists", {
 
 /** One website with its own address, belonging to an Artist (CONTEXT.md: Site). */
 /** What a Site is billed at (CONTEXT.md: Plan). */
-export const sitePlan = pgEnum("site_plan", ["standard", "plus"]);
+export const sitePlan = pgEnum("site_plan", ["standard", "plus", "pro"]);
 
 export const sites = pgTable("sites", {
   id: id(),
@@ -1353,6 +1353,8 @@ export const billingAccounts = pgTable("billing_accounts", {
   quantity: integer("quantity"),
   /** The billed Plus Sites last sent to Stripe, as the Plus add-on. */
   plusQuantity: integer("plus_quantity"),
+  /** The billed Pro Sites last sent to Stripe, as the Pro add-on. */
+  proQuantity: integer("pro_quantity"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -1741,6 +1743,8 @@ export const designSessions = pgTable(
     /** The direction the Site's Drafts were last built from, and when. */
     builtDirectionId: uuid("built_direction_id"),
     builtAt: timestamp("built_at", { withTimezone: true }),
+    /** A session that refines the Site as it already is, with no brief or directions (on the Pro Plan, #216). */
+    refinesSite: boolean("refines_site").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [index("design_sessions_site").on(t.siteId)],
@@ -1864,6 +1868,8 @@ export const designSteps = pgTable(
     /** Artist profile text the creator proposed, waiting for a person to accept (#214). */
     profileProposal: jsonb("profile_proposal").$type<ProfileProposal>(),
     /** "working" while the creator thinks, then "done" or "failed". */
+    /** What the step was taken from: "creator" (its 30 days) or "pro" (the Pro Plan's month); null for steps from before #216, the creator's. */
+    allowance: text("allowance").$type<"creator" | "pro">(),
     status: text("status").notNull().default("working"),
     /** What the creator says it changed, shown in the chat. */
     reply: text("reply"),

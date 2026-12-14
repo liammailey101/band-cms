@@ -22,7 +22,7 @@ import { pictureFieldOf, withPlacedImages } from "./placed-images";
 import { checkDesign, type DesignCheckRun } from "./design-checks";
 import { designCustomCss } from "./design-preview";
 import { standInDesignModel } from "./stand-in-design-model";
-import { requireCreatorBought, requireFreeBrief } from "./creator-purchase";
+import { requireCreatorBought, requireFreeBrief, stepAllowance } from "./creator-purchase";
 
 /**
  * The AI site creator's Design sessions (CONTEXT.md: Design session). A
@@ -195,7 +195,7 @@ export async function startDesignSession(
   const [{ sent }] = await db
     .select({ sent: count() })
     .from(designSessions)
-    .where(and(eq(designSessions.siteId, siteId), gte(designSessions.createdAt, since)));
+    .where(and(eq(designSessions.siteId, siteId), gte(designSessions.createdAt, since), eq(designSessions.refinesSite, false)));
   if (sent >= DESIGN_BRIEFS_PER_DAY) throw new WorkspaceError("design-briefs-used-up");
   await requireFreeBrief(db, siteId, new Date());
 
@@ -494,10 +494,30 @@ export type DesignSessionSummary = {
   failure: "refused" | "failed" | null;
   builtDirectionId: string | null;
   builtAt: Date | null;
+  /** Refines the Site as it is, with no brief or directions (#216). */
+  refinesSite: boolean;
   mixesLeft: number;
   createdAt: Date;
   createdBy: string | null;
 };
+
+/** What a session that refines the Site as it is keeps as its brief. */
+export const REFINE_SITE_BRIEF = "Refine the Site as it is.";
+
+/**
+ * Start refining the Site as it already is, with no brief or directions:
+ * for a Site with steps to take but nothing built by the creator, such as one
+ * on the Pro Plan (#216). Each step then works on the Site's Drafts as usual.
+ * Returns the session's id.
+ */
+export async function startRefiningSite(db: Db, actor: Actor, siteId: string, options: { now?: Date } = {}) {
+  const site = await siteForDesign(db, actor, siteId);
+  const allowance = await stepAllowance(db, siteId, options.now ?? new Date());
+  if (!allowance.next) throw new WorkspaceError(allowance.paused === "hourly" ? "design-steps-hourly" : allowance.pro ? "pro-steps-used-up" : "creator-not-bought");
+  const [session] = await db.insert(designSessions).values({ siteId, createdBy: actor.id, brief: REFINE_SITE_BRIEF, refinesSite: true }).returning({ id: designSessions.id });
+  log.info("design.refine_started", { designSessionId: session.id, siteId, artistId: site.artistId });
+  return session.id;
+}
 
 /** A Site's Design sessions for its Designers, newest first, with their directions. */
 export async function designSessionsFor(db: Db, actor: Actor, siteId: string, options: { limit?: number } = {}) {
@@ -509,6 +529,7 @@ export async function designSessionsFor(db: Db, actor: Actor, siteId: string, op
       failure: designSessions.failure,
       builtDirectionId: designSessions.builtDirectionId,
       builtAt: designSessions.builtAt,
+      refinesSite: designSessions.refinesSite,
       createdAt: designSessions.createdAt,
       createdBy: staff.name,
     })

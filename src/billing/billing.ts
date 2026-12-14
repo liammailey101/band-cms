@@ -25,6 +25,7 @@ async function countBilled(db: Pick<Db, "select">, workspaceId: string, now: Dat
     .select({
       standard: sql<number>`(count(*) filter (where ${sites.plan} = 'standard'))::int`,
       plus: sql<number>`(count(*) filter (where ${sites.plan} = 'plus'))::int`,
+      pro: sql<number>`(count(*) filter (where ${sites.plan} = 'pro'))::int`,
     })
     .from(sites)
     .innerJoin(artists, eq(sites.artistId, artists.id))
@@ -34,8 +35,8 @@ async function countBilled(db: Pick<Db, "select">, workspaceId: string, now: Dat
 
 /** What Stripe bills for these Sites. */
 const linesFor = (billedSites: BilledSites) => {
-  const quantity = billedSites.standard + billedSites.plus;
-  return { quantity, plusQuantity: billedSites.plus, discountPercent: discountFor(quantity) };
+  const quantity = billedSites.standard + billedSites.plus + billedSites.pro;
+  return { quantity, plusQuantity: billedSites.plus, proQuantity: billedSites.pro, discountPercent: discountFor(quantity) };
 };
 
 /** Create or change the Workspace's billing record. */
@@ -115,7 +116,7 @@ export async function openBillingPortal(db: Db, workspaceId: string, gateway: Bi
  */
 export async function chooseBillingInterval(db: Db, workspaceId: string, interval: string, gateway: BillingGateway | null) {
   if (!isBillingInterval(interval)) throw new WorkspaceError("billing-interval-invalid", "interval");
-  await saveAccount(db, workspaceId, { interval, quantity: null, plusQuantity: null });
+  await saveAccount(db, workspaceId, { interval, quantity: null, plusQuantity: null, proQuantity: null });
   log.info("billing.interval_chosen", { workspaceId, interval });
   await syncBillingAfterChange(db, workspaceId, gateway);
 }
@@ -130,16 +131,16 @@ export async function syncBilling(db: Db, workspaceId: string, gateway: BillingG
   const account = await accountOf(db, workspaceId);
   if (!account?.stripeSubscriptionId || ENDED.includes(account.status) || !gateway) return;
   const billedSites = await countBilled(db, workspaceId, now);
-  const { quantity, plusQuantity, discountPercent } = linesFor(billedSites);
+  const { quantity, plusQuantity, proQuantity, discountPercent } = linesFor(billedSites);
   if (quote(billedSites, account.interval).kind === "custom") {
     log.warn("billing.custom_needed", { workspaceId, sites: quantity });
     return;
   }
-  // Subscriptions from before Plans have no Plus add-on, so a missing count means none.
-  if (account.quantity === quantity && (account.plusQuantity ?? 0) === plusQuantity) return;
-  await gateway.setSubscription({ subscriptionId: account.stripeSubscriptionId, interval: account.interval, quantity, plusQuantity, discountPercent });
-  await db.update(billingAccounts).set({ quantity, plusQuantity, updatedAt: now }).where(eq(billingAccounts.workspaceId, workspaceId));
-  log.info("billing.synced", { workspaceId, interval: account.interval, quantity, plusQuantity, previous: account.quantity, previousPlus: account.plusQuantity });
+  // Subscriptions from before Plans have no add-ons, so a missing count means none.
+  if (account.quantity === quantity && (account.plusQuantity ?? 0) === plusQuantity && (account.proQuantity ?? 0) === proQuantity) return;
+  await gateway.setSubscription({ subscriptionId: account.stripeSubscriptionId, interval: account.interval, quantity, plusQuantity, proQuantity, discountPercent });
+  await db.update(billingAccounts).set({ quantity, plusQuantity, proQuantity, updatedAt: now }).where(eq(billingAccounts.workspaceId, workspaceId));
+  log.info("billing.synced", { workspaceId, interval: account.interval, quantity, plusQuantity, proQuantity, previous: account.quantity, previousPlus: account.plusQuantity, previousPro: account.proQuantity });
 }
 
 /**
@@ -203,7 +204,7 @@ export async function handleBillingEvent(db: Db, event: BillingEvent, options: O
     if (account?.stripeSubscriptionId && !ENDED.includes(account.status)) {
       log.warn("billing.second_subscription", { workspaceId: event.workspaceId });
     }
-    await saveAccount(db, event.workspaceId, { stripeCustomerId: event.customerId, stripeSubscriptionId: event.subscriptionId, status: "incomplete", quantity: null, plusQuantity: null });
+    await saveAccount(db, event.workspaceId, { stripeCustomerId: event.customerId, stripeSubscriptionId: event.subscriptionId, status: "incomplete", quantity: null, plusQuantity: null, proQuantity: null });
     log.info("billing.subscribed", { workspaceId: event.workspaceId });
     return;
   }
@@ -217,7 +218,7 @@ export async function handleBillingEvent(db: Db, event: BillingEvent, options: O
     // Arrived before the Checkout: the customer is ours, the subscription not yet linked.
     changed = await db
       .update(billingAccounts)
-      .set({ ...values, stripeSubscriptionId: event.subscriptionId, quantity: null, plusQuantity: null })
+      .set({ ...values, stripeSubscriptionId: event.subscriptionId, quantity: null, plusQuantity: null, proQuantity: null })
       .where(and(eq(billingAccounts.stripeCustomerId, event.customerId), or(isNull(billingAccounts.stripeSubscriptionId), inArray(billingAccounts.status, ["canceled", "incomplete_expired"]))))
       .returning({ workspaceId: billingAccounts.workspaceId });
   }
@@ -228,11 +229,11 @@ export async function handleBillingEvent(db: Db, event: BillingEvent, options: O
 /**
  * Mark a Site free until a time (such as the pilot's free first year), or
  * billed as usual again with null, and optionally set its Plan (the pilot's
- * Sites are on Plus for free). For us to run (npm run billing:free-site), never Workspaces.
- * Only onto Plus: moving a Site back to Standard goes through setSitePlan
+ * Sites are on Plus, then Pro, for free). For us to run (npm run billing:free-site), never Workspaces.
+ * Only onto Plus or Pro: moving a Site back to Standard goes through setSitePlan
  * (src/billing/plan.ts), which stops its Plus features first.
  */
-export async function setSiteFreeUntil(db: Db, subdomain: string, until: Date | null, plan?: Extract<Plan, "plus">) {
+export async function setSiteFreeUntil(db: Db, subdomain: string, until: Date | null, plan?: Extract<Plan, "plus" | "pro">) {
   const updated = await db
     .update(sites)
     .set({ freeUntil: until, ...(plan ? { plan } : {}) })

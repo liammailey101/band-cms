@@ -12,7 +12,8 @@ import { loadPublishedPage } from "../sites/load-page";
 import { resolveSitePath } from "../sites/resolve-path";
 import { addThemeVersion, loadSiteTheme, publishTheme, themeForDesign } from "../themes/themes";
 import { designDraftsToken } from "./design-preview";
-import { buildFromDirection, startDesignSession } from "./design-sessions";
+import { buildFromDirection, startDesignSession, startRefiningSite } from "./design-sessions";
+import { setSitePlan } from "../billing/plan";
 import { answerProfileProposal, checkDesignAgain, checkStep, designStepsFor, FIX_ROUNDS, takeDesignStep, undoDesignSteps } from "./design-steps";
 import type { A11yFailure, PageChecker, PageToCheck } from "./page-checks";
 import { standInDesignModel } from "./stand-in-design-model";
@@ -82,6 +83,26 @@ describe("refining a built Site in steps", () => {
     await expect(designStepsFor(db, editor, site.id, sessionId)).rejects.toBeTruthy();
   });
 
+  it("refines a Pro Site as it is with the Pro Plan's steps, without the creator (#216)", async () => {
+    const workspace = await givenWorkspace(db, { slug: "pro-workspace" });
+    const designer = await givenStaff(db, { workspaceId: workspace.id, email: "designer@pro.test" });
+    const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Pro Band" });
+    await setStaffRoles(db, workspace.id, designer.id, { [artist.id]: "designer" });
+    const site = await createSite(db, workspace.id, artist.id, { name: "Pro", subdomain: "pro-band", template: "photo-hero" });
+    await expect(startRefiningSite(db, designer, site.id)).rejects.toMatchObject({ code: "creator-not-bought" });
+
+    await setSitePlan(db, workspace.id, site.id, "pro", null);
+    const sessionId = await startRefiningSite(db, designer, site.id);
+    const { number } = await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "Darker header", pictures: [] }, standInDesignModel());
+    expect(number).toBe(1);
+    expect(await stepsOf(sessionId)).toMatchObject([{ status: "done", allowance: "pro" }]);
+    const { allowance } = await designStepsFor(db, designer, site.id, sessionId);
+    expect(allowance).toMatchObject({ creator: null, pro: { used: 1, cap: 30 }, next: "pro" });
+    // It is no Design brief: it doesn't use a free one.
+    await startDesignSession(db, designer, site.id, { brief: "one" }, standInDesignModel());
+    await startDesignSession(db, designer, site.id, { brief: "two" }, standInDesignModel());
+  });
+
   it("pauses steps at the creator's fair-use cap (#215)", async () => {
     const { designer, site, sessionId } = await built();
     const [other] = await db.insert(designSessions).values({ siteId: site.id, brief: "old" }).returning();
@@ -110,7 +131,7 @@ describe("refining a built Site in steps", () => {
     expect(still).toBe(published);
     const { steps, allowance } = await designStepsFor(db, designer, site.id, sessionId);
     expect(steps).toMatchObject([{ number: 1, suggestion: "Darker header, louder words", status: "done", reply: "Darkened the header and renamed it.", undone: false }]);
-    expect(allowance).toMatchObject({ used: 1, cap: 300, paused: null });
+    expect(allowance).toMatchObject({ creator: { used: 1, cap: 300 }, pro: null, next: "creator", paused: null });
     expect(logged.map((l) => l.event)).toEqual(expect.arrayContaining(["design.step_started", "design.model_called", "design.step_taken"]));
   });
 
@@ -184,7 +205,7 @@ describe("refining a built Site in steps", () => {
     expect((await theme(site.id)).customCss).toBe(cssBefore);
     expect(await siteDrafts(db, site.id)).toEqual(draftsBefore);
     expect(await stepsOf(sessionId)).toMatchObject([{ status: "failed", failure: "failed" }]);
-    expect((await designStepsFor(db, designer, site.id, sessionId)).allowance.used).toBe(0);
+    expect((await designStepsFor(db, designer, site.id, sessionId)).allowance.creator?.used).toBe(0);
   });
 
   it("undoes the last step, or goes back to any earlier point", async () => {
@@ -208,7 +229,7 @@ describe("refining a built Site in steps", () => {
     expect(await siteDrafts(db, site.id)).toEqual(draftsBuilt);
     const { steps, allowance } = await designStepsFor(db, designer, site.id, sessionId);
     expect(steps.map((s) => s.undone)).toEqual([true, true, true]);
-    expect(allowance.used).toBe(3);
+    expect(allowance.creator?.used).toBe(3);
     expect(await undoDesignSteps(db, designer, site.id, sessionId, 0)).toBe(0);
   });
 

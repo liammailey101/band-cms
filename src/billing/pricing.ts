@@ -1,6 +1,6 @@
 /**
  * What a Workspace pays (CONTEXT.md: Billed Site, Plan): each billed Site
- * at its Plan's price a month, ex-VAT, Standard £12 or Plus £17. Every Site
+ * at its Plan's price a month, ex-VAT, Standard £12, Plus £17 or Pro £22. Every Site
  * costs 10% less once there are 10 billed Sites, 20% less from 50, counting
  * every billed Site whatever its Plan (volume pricing: the rate applies to
  * all of them); above 150 the price is agreed by hand. Paying yearly costs
@@ -11,10 +11,13 @@ export const BILLING_INTERVALS = ["month", "year"] as const;
 export type BillingInterval = (typeof BILLING_INTERVALS)[number];
 export const isBillingInterval = (value: string): value is BillingInterval => (BILLING_INTERVALS as readonly string[]).includes(value);
 
-export const PLANS = ["standard", "plus"] as const;
+export const PLANS = ["standard", "plus", "pro"] as const;
 export type Plan = (typeof PLANS)[number];
 export const isPlan = (value: string): value is Plan => (PLANS as readonly string[]).includes(value);
-export const PLAN_NAMES: Record<Plan, string> = { standard: "Standard", plus: "Plus" };
+export const PLAN_NAMES: Record<Plan, string> = { standard: "Standard", plus: "Plus", pro: "Pro" };
+/** The Plans billed as an add-on on top of the Standard price (src/billing/gateway.ts). */
+export const ADD_ON_PLANS = ["plus", "pro"] as const satisfies readonly Plan[];
+export type AddOnPlan = (typeof ADD_ON_PLANS)[number];
 
 /** Billed Sites on each Plan. */
 export type BilledSites = Record<Plan, number>;
@@ -26,7 +29,7 @@ export type Quote =
   | { kind: "custom"; sites: number; interval: BillingInterval };
 
 /** A Site a month on each Plan, before discounts. */
-export const PLAN_PENCE_PER_SITE_MONTH: Record<Plan, number> = { standard: 1200, plus: 1700 };
+export const PLAN_PENCE_PER_SITE_MONTH: Record<Plan, number> = { standard: 1200, plus: 1700, pro: 2200 };
 /** The most Sites priced automatically; more and the price is agreed with us. */
 export const MAX_PRICED_SITES = 150;
 
@@ -40,7 +43,7 @@ export const VOLUME_DISCOUNTS = [
 /** A year costs this many months. */
 const MONTHS_PAID_PER_YEAR = 10;
 
-const totalSites = (billed: BilledSites) => billed.standard + billed.plus;
+const totalSites = (billed: BilledSites) => PLANS.reduce((sum, plan) => sum + billed[plan], 0);
 
 /** The volume discount for this many billed Sites, all Plans together. */
 export const discountFor = (sites: number) => VOLUME_DISCOUNTS.find((tier) => sites >= tier.fromSites)?.percent ?? 0;
@@ -64,9 +67,9 @@ export function quote(billed: BilledSites, interval: BillingInterval): Quote {
 }
 
 /**
- * Stripe bills this in two parts: every billed Site on the Standard price,
- * volume-tiered (so the tier counts all Plans), and each Plus Site again on
- * the Plus add-on, the difference between the Plans at the same discount
+ * Stripe bills this in parts: every billed Site on the Standard price,
+ * volume-tiered (so the tier counts all Plans), and each Plus or Pro Site
+ * again on its Plan's add-on, the difference from Standard at the same discount
  * (one Stripe price per discount, as its quantity alone can't pick the tier).
  */
 export function stripeTiers(interval: BillingInterval): { up_to: number | "inf"; unit_amount: number }[] {
@@ -81,9 +84,9 @@ export function stripeTiers(interval: BillingInterval): { up_to: number | "inf";
 /** Every discount a bill can have, none first. */
 export const DISCOUNTS: readonly number[] = [0, ...[...VOLUME_DISCOUNTS].reverse().map((tier) => tier.percent)];
 
-/** The Plus add-on for one Plus Site at a discount: what Plus costs over Standard. */
-export const plusAddOnPence = (interval: BillingInterval, discountPercent: number) =>
-  sitePence(PLAN_PENCE_PER_SITE_MONTH.plus - PLAN_PENCE_PER_SITE_MONTH.standard, interval, discountPercent);
+/** A Plan's add-on for one Site at a discount: what the Plan costs over Standard. */
+export const addOnPence = (plan: AddOnPlan, interval: BillingInterval, discountPercent: number) =>
+  sitePence(PLAN_PENCE_PER_SITE_MONTH[plan] - PLAN_PENCE_PER_SITE_MONTH.standard, interval, discountPercent);
 
 /** Pence as pounds, for screens: "£1,080.00". */
 export function formatPounds(pence: number) {

@@ -21,7 +21,7 @@ import { SOCIAL_FEED, SOCIAL_POSTING } from "../social/plus-feature";
  */
 
 // The check itself lives apart, so Components can ask it without loading the Plus features (which load the Page builder).
-export { artistHasPlusSite, planHasPlus, siteHasPlus } from "./plus-check";
+export { artistHasPlusSite, planHasPlus, planHasPro, siteHasPlus } from "./plus-check";
 
 /**
  * A Plus feature, for moving a Site back to Standard: `whatStops` says, in
@@ -70,7 +70,8 @@ export async function siteForPlan(db: Pick<Db, "select">, workspaceId: string, s
 
 /**
  * Put one of the Workspace's Sites on a Plan (owners only, by route), then
- * bring Stripe in step. Moving to Standard stops each Plus feature first;
+ * bring Stripe in step. Moving to Standard stops each Plus feature first
+ * (Pro has every Plus feature, so moving between Plus and Pro stops none);
  * the screen shows `whatStopsOnStandard` before the owner confirms.
  */
 export async function setSitePlan(
@@ -86,7 +87,8 @@ export async function setSitePlan(
   if (site.plan === plan) return;
   await db.transaction(async (tx) => {
     await tx.update(sites).set({ plan }).where(eq(sites.id, siteId));
-    await changePlusFeatures(tx, siteId, plan, features);
+    // Between Plus and Pro the Plus features carry on; Pro's own steps follow the Plan as it is (src/ai/creator-purchase.ts).
+    if (planHasPlus(site.plan) !== planHasPlus(plan)) await changePlusFeatures(tx, siteId, plan, features);
   });
   log.info("billing.site_plan", { siteId, plan, previous: site.plan });
   await syncBillingAfterChange(db, workspaceId, gateway);

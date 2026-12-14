@@ -1,8 +1,8 @@
 import Stripe from "stripe";
-import type { BillingInterval } from "./pricing";
+import { ADD_ON_PLANS, type AddOnPlan, type BillingInterval } from "./pricing";
 
-/** What a subscription bills: every billed Site, and the Plus Sites again as the Plus add-on at the volume discount. */
-export type SubscriptionLines = { interval: BillingInterval; quantity: number; plusQuantity: number; discountPercent: number };
+/** What a subscription bills: every billed Site, and the Plus and Pro Sites again as their Plan's add-on at the volume discount. */
+export type SubscriptionLines = { interval: BillingInterval; quantity: number; plusQuantity: number; proQuantity: number; discountPercent: number };
 
 /**
  * What billing needs from Stripe, so the rest of the app (and its tests)
@@ -33,9 +33,10 @@ export type BillingEvent =
 export const PRICE_LOOKUP_KEYS: Record<BillingInterval, string> = { month: "bandcms-site-month", year: "bandcms-site-year" };
 /** The AI site creator, £149 once per Site (#215). */
 export const AI_CREATOR_LOOKUP_KEY = "bandcms-ai-creator";
-/** The Plus add-on, one price per interval and discount (src/billing/pricing.ts: plusAddOnPence). */
-export const plusLookupKey = (interval: BillingInterval, discountPercent: number) => `bandcms-plus-${interval}-d${discountPercent}`;
-const isPlusLookupKey = (key: string | null | undefined) => Boolean(key?.startsWith("bandcms-plus-"));
+/** A Plan's add-on (Plus or Pro), one price per interval and discount (src/billing/pricing.ts: addOnPence). */
+export const addOnLookupKey = (plan: AddOnPlan, interval: BillingInterval, discountPercent: number) => `bandcms-${plan}-${interval}-d${discountPercent}`;
+/** The add-on Plan a price is for, or null for the Standard price. */
+const addOnOfLookupKey = (key: string | null | undefined): AddOnPlan | null => ADD_ON_PLANS.find((plan) => key?.startsWith(`bandcms-${plan}-`)) ?? null;
 
 const intervalOfLookupKey = (key: string | null | undefined): BillingInterval | null =>
   key === PRICE_LOOKUP_KEYS.month ? "month" : key === PRICE_LOOKUP_KEYS.year ? "year" : null;
@@ -62,10 +63,13 @@ export function makeStripeGateway(stripe: Stripe): BillingGateway {
     prices.set(lookupKey, id);
     return id;
   }
-  /** The subscription's lines as Checkout takes them: the Plus add-on only when there are Plus Sites. */
-  async function lineItems({ interval, quantity, plusQuantity, discountPercent }: SubscriptionLines) {
-    const lines = [{ price: await priceId(PRICE_LOOKUP_KEYS[interval]), quantity }];
-    if (plusQuantity > 0) lines.push({ price: await priceId(plusLookupKey(interval, discountPercent)), quantity: plusQuantity });
+  /** The subscription's lines as Checkout takes them: each add-on only when there are Sites on its Plan. */
+  async function lineItems({ interval, quantity, plusQuantity, proQuantity, discountPercent }: SubscriptionLines) {
+    const lines: { price: string; quantity: number; addOn: AddOnPlan | null }[] = [{ price: await priceId(PRICE_LOOKUP_KEYS[interval]), quantity, addOn: null }];
+    const addOnQuantity: Record<AddOnPlan, number> = { plus: plusQuantity, pro: proQuantity };
+    for (const plan of ADD_ON_PLANS) {
+      if (addOnQuantity[plan] > 0) lines.push({ price: await priceId(addOnLookupKey(plan, interval, discountPercent)), quantity: addOnQuantity[plan], addOn: plan });
+    }
     return lines;
   }
   return {
@@ -78,7 +82,7 @@ export function makeStripeGateway(stripe: Stripe): BillingGateway {
         mode: "subscription",
         customer: customerId,
         client_reference_id: workspaceId,
-        line_items: await lineItems(lines),
+        line_items: (await lineItems(lines)).map(({ price, quantity }) => ({ price, quantity })),
         subscription_data: { metadata: { workspaceId } },
         // VAT by Stripe Tax (LL, Dec 10): prices are ex-VAT; Stripe adds UK VAT, or none under the reverse charge
         // for overseas businesses that give a VAT number. Needs an address, and Stripe Tax switched on in the account.
@@ -115,12 +119,13 @@ export function makeStripeGateway(stripe: Stripe): BillingGateway {
     },
     async setSubscription({ subscriptionId, ...lines }) {
       const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-      const plusItem = subscription.items.data.find((item) => isPlusLookupKey(item.price.lookup_key));
-      const siteItem = subscription.items.data.find((item) => item !== plusItem);
-      const [sitesLine, plusLine] = await lineItems(lines);
-      const items: Stripe.SubscriptionUpdateParams.Item[] = [{ id: siteItem?.id, ...sitesLine }];
-      if (plusLine) items.push({ id: plusItem?.id, ...plusLine });
-      else if (plusItem) items.push({ id: plusItem.id, deleted: true });
+      const itemFor = (addOn: AddOnPlan | null) => subscription.items.data.find((item) => addOnOfLookupKey(item.price.lookup_key) === addOn);
+      const wanted = await lineItems(lines);
+      const items: Stripe.SubscriptionUpdateParams.Item[] = wanted.map(({ price, quantity, addOn }) => ({ id: itemFor(addOn)?.id, price, quantity }));
+      for (const plan of ADD_ON_PLANS) {
+        const item = itemFor(plan);
+        if (item && !wanted.some((line) => line.addOn === plan)) items.push({ id: item.id, deleted: true });
+      }
       await stripe.subscriptions.update(subscriptionId, { items, proration_behavior: "create_prorations" });
     },
     parseEvent(body, signature) {
@@ -140,7 +145,7 @@ export function makeStripeGateway(stripe: Stripe): BillingGateway {
       if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted" || event.type === "customer.subscription.created") {
         const subscription = event.data.object;
         const customerId = typeof subscription.customer === "string" ? subscription.customer : (subscription.customer?.id ?? null);
-        const siteItem = subscription.items.data.find((item) => !isPlusLookupKey(item.price.lookup_key));
+        const siteItem = subscription.items.data.find((item) => addOnOfLookupKey(item.price.lookup_key) === null);
         return { type: "subscription-changed", subscriptionId: subscription.id, customerId, status: subscription.status, interval: intervalOfLookupKey(siteItem?.price.lookup_key) };
       }
       return { type: "ignored" };

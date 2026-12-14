@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { billingForOwner } from "@/billing/billing";
 import { stripeGateway } from "@/billing/gateway";
+import { PRO_STEPS_PER_MONTH } from "@/ai/creator-purchase";
 import { BILLING_INTERVALS, formatPounds, MAX_PRICED_SITES, PLAN_NAMES, PLAN_PENCE_PER_SITE_MONTH, PLANS, VOLUME_DISCOUNTS } from "@/billing/pricing";
 import { NativeSelect, NativeSelectOption } from "@/admin/ui/native-select";
 import { getDb } from "@/db/client";
@@ -89,7 +90,7 @@ export default async function BillingScreen({ params, searchParams }: Props) {
               </dl>
             )}
             <p className="max-w-prose text-sm text-muted-foreground">
-              {`${formatPounds(PLAN_PENCE_PER_SITE_MONTH.standard)} per Site a month on Standard, ${formatPounds(PLAN_PENCE_PER_SITE_MONTH.plus)} on Plus (social posting, the audio player, Site analytics and more), ex-VAT. Each Site has its own Plan. ${VOLUME_DISCOUNTS.slice()
+              {`${formatPounds(PLAN_PENCE_PER_SITE_MONTH.standard)} per Site a month on Standard, ${formatPounds(PLAN_PENCE_PER_SITE_MONTH.plus)} on Plus (social posting, the audio player, Site analytics and more), ${formatPounds(PLAN_PENCE_PER_SITE_MONTH.pro)} on Pro (everything in Plus, ${PRO_STEPS_PER_MONTH} AI site creator steps a month and priority support), ex-VAT. Each Site has its own Plan. ${VOLUME_DISCOUNTS.slice()
                 .reverse()
                 .map((tier) => `${tier.percent}% off every Site from ${tier.fromSites} Sites`)
                 .join(", ")}, counting every Plan. Paying yearly gives two months free. Adding or removing a Site, or changing its Plan, changes the bill from that day: the difference is charged or credited on your next invoice.`}

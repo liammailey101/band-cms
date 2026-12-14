@@ -28,7 +28,7 @@ describe("the Stripe gateway", () => {
       return new Response(JSON.stringify(answer(String(url))), { status: 200, headers: { "content-type": "application/json" } });
     }) as typeof fetch;
     const gateway = makeStripeGateway(new Stripe("sk_test_x", { httpClient: Stripe.createFetchHttpClient(fetchFn), maxNetworkRetries: 0 }));
-    const url = await gateway.checkoutUrl({ customerId: "cus_1", workspaceId: "ws-1", interval: "month", quantity: 3, plusQuantity: 0, discountPercent: 0, successUrl: "https://a.test/ok", cancelUrl: "https://a.test/no" });
+    const url = await gateway.checkoutUrl({ customerId: "cus_1", workspaceId: "ws-1", interval: "month", quantity: 3, plusQuantity: 0, proQuantity: 0, discountPercent: 0, successUrl: "https://a.test/ok", cancelUrl: "https://a.test/no" });
     expect(url).toBe("https://checkout.stripe.test/c/1");
     const checkout = new URLSearchParams(sent.find((call) => call.url.includes("/v1/checkout/sessions"))!.body);
     expect(checkout.get("automatic_tax[enabled]")).toBe("true");
@@ -38,7 +38,7 @@ describe("the Stripe gateway", () => {
     expect(checkout.get("line_items[0][quantity]")).toBe("3");
   });
 
-  it("bills Plus Sites again as the Plus add-on at the volume discount, and drops the add-on when none are left", async () => {
+  it("bills Plus and Pro Sites again as their Plan's add-on at the volume discount, and drops an add-on when none are left", async () => {
     const sent: { url: string; method: string; body: string }[] = [];
     const answer = (url: string) => {
       if (url.includes("/v1/prices")) {
@@ -55,15 +55,19 @@ describe("the Stripe gateway", () => {
     }) as typeof fetch;
     const gateway = makeStripeGateway(new Stripe("sk_test_x", { httpClient: Stripe.createFetchHttpClient(fetchFn), maxNetworkRetries: 0 }));
 
-    await gateway.checkoutUrl({ customerId: "cus_1", workspaceId: "ws-1", interval: "month", quantity: 12, plusQuantity: 2, discountPercent: 10, successUrl: "https://a.test/ok", cancelUrl: "https://a.test/no" });
+    await gateway.checkoutUrl({ customerId: "cus_1", workspaceId: "ws-1", interval: "month", quantity: 12, plusQuantity: 2, proQuantity: 1, discountPercent: 10, successUrl: "https://a.test/ok", cancelUrl: "https://a.test/no" });
     const checkout = new URLSearchParams(sent.find((call) => call.url.includes("/v1/checkout/sessions"))!.body);
     expect([checkout.get("line_items[0][price]"), checkout.get("line_items[0][quantity]")]).toEqual(["price_bandcms-site-month", "12"]);
     expect([checkout.get("line_items[1][price]"), checkout.get("line_items[1][quantity]")]).toEqual(["price_bandcms-plus-month-d10", "2"]);
+    expect([checkout.get("line_items[2][price]"), checkout.get("line_items[2][quantity]")]).toEqual(["price_bandcms-pro-month-d10", "1"]);
+    expect(checkout.get("line_items[0][addOn]")).toBeNull();
 
-    await gateway.setSubscription({ subscriptionId: "sub_1", interval: "month", quantity: 3, plusQuantity: 0, discountPercent: 0 });
+    await gateway.setSubscription({ subscriptionId: "sub_1", interval: "month", quantity: 3, plusQuantity: 0, proQuantity: 1, discountPercent: 0 });
     const update = new URLSearchParams(sent.filter((call) => call.url.endsWith("/v1/subscriptions/sub_1") && call.method === "POST").at(-1)!.body);
     expect([update.get("items[0][id]"), update.get("items[0][quantity]")]).toEqual(["si_sites", "3"]);
-    expect([update.get("items[1][id]"), update.get("items[1][deleted]")]).toEqual(["si_plus", "true"]);
+    // Pro is new on the subscription, so it has no item yet; Plus has none left, so its item goes.
+    expect([update.get("items[1][id]"), update.get("items[1][price]"), update.get("items[1][quantity]")]).toEqual([null, "price_bandcms-pro-month-d0", "1"]);
+    expect([update.get("items[2][id]"), update.get("items[2][deleted]")]).toEqual(["si_plus", "true"]);
   });
 
   it("takes a one-off payment, such as the AI site creator, on a Checkout page with VAT added", async () => {

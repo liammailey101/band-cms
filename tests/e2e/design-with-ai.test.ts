@@ -331,4 +331,20 @@ describe("Design with AI", () => {
     // Paying is for owners only.
     expect((await send(adminHost, `${design}/buy`, { method: "POST", form: {}, cookie: designerCookie })).status).not.toBe(303);
   }, 120_000);
+
+  it("refines a Pro Site as it is with its 30 AI steps a month, without the creator (#216)", async () => {
+    const proPath = await newSite({ unpaid: true });
+    const siteId = proPath.split("/").at(-1)!;
+    const design = `${proPath}/design`;
+    expect((await send(adminHost, design, { cookie })).body).not.toContain("Refine the Site as it is");
+    await send(adminHost, "/midnight-mango/billing/plan", { form: { site: siteId, plan: "pro" }, cookie });
+    const screen = (await send(adminHost, design, { cookie })).body;
+    expect(screen).toContain("0 of 30 AI steps used this month");
+    const started = await send(adminHost, `${design}/refine`, { method: "POST", form: {}, cookie });
+    const refinePath = String(started.headers.location);
+    expect(refinePath).toMatch(new RegExp(`^${design}/[0-9a-f-]{36}$`));
+    expect((await send(adminHost, refinePath, { cookie })).body).toContain("Refining the Site as it is");
+    await send(adminHost, `${refinePath}/step`, { form: { suggestion: "Make the header louder" }, cookie });
+    expect((await send(adminHost, refinePath, { cookie })).body).toContain("1 of 30 Pro steps used this month");
+  }, 120_000);
 });

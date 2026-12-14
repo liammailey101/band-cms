@@ -512,6 +512,13 @@
       "when": 1797222683135,
       "tag": "0072_ai_purchases",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1797224903279,
+      "tag": "0073_pro_plan",
+      "breakpoints": true
     }
   ]
 }

@@ -280,6 +280,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "creator-asked-recently": "Your Workspace owners were asked about this Site in the last hour. Give them a little time to answer.",
   "owner-only": "Only a Workspace owner can do that.",
   "design-steps-used-up": "This Site has used all 300 steps of its 30 days with the AI site creator, so steps are paused.",
+  "pro-steps-used-up": "This Site has used this month's 30 AI steps on the Pro Plan. They start again on the 1st of next month.",
   "design-steps-hourly": "This Site has taken 60 steps in the last hour, the most for now. Steps start again within the hour.",
   "design-not-found": "That design is not on this Site, or no design came back for it.",
   "mix-missing": "Say how to mix the directions, such as \"the fonts of 2 with the colours of 1\".",
