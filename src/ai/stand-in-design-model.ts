@@ -1,21 +1,23 @@
 import type { DirectionLook } from "../db/schema";
-import { STAND_IN, type DesignModel, type DesignModelAnswer, type DirectionsRequest, type MixRequest, type ModelUsage } from "./design-model";
+import { STAND_IN, type DesignModel, type DesignModelAnswer, type DirectionsRequest, type MixRequest, type ModelUsage, type RefineRequest, type StepAnswer } from "./design-model";
 import { RECORDED_DIRECTIONS } from "./recorded-designs";
 
 /** One answer the stand-in gives: what was asked for, or what a model that declined or failed gives. */
 export type StandInAnswer<T> = T | { refused: true } | { failed: true };
 
-type Given = { directions?: readonly StandInAnswer<DirectionLook[]>[]; mixes?: readonly StandInAnswer<DirectionLook>[] };
+type Given = { directions?: readonly StandInAnswer<DirectionLook[]>[]; mixes?: readonly StandInAnswer<DirectionLook>[]; steps?: readonly StandInAnswer<StepAnswer>[] };
 
 /**
  * A model that answers from recordings and costs nothing (ADR 0010), for
  * tests, CI and local runs without a key. Given answers, it gives them in
  * order (the last again once they run out), for tests; otherwise the
  * recorded directions, and for a mix the first direction the instruction
- * names. Every request it gets is kept.
+ * names; for a refining step, the CSS with the suggestion added as a comment
+ * and the page background a shade darker, so a step visibly changes the
+ * preview. Every request it gets is kept.
  */
-export function standInDesignModel(given: Given = {}): DesignModel & { requests: { directions: DirectionsRequest[]; mixes: MixRequest[] } } {
-  const requests = { directions: [] as DirectionsRequest[], mixes: [] as MixRequest[] };
+export function standInDesignModel(given: Given = {}): DesignModel & { requests: { directions: DirectionsRequest[]; mixes: MixRequest[]; steps: RefineRequest[] } } {
+  const requests = { directions: [] as DirectionsRequest[], mixes: [] as MixRequest[], steps: [] as RefineRequest[] };
   return {
     name: STAND_IN,
     requests,
@@ -26,6 +28,10 @@ export function standInDesignModel(given: Given = {}): DesignModel & { requests:
     async mix(request) {
       requests.mixes.push(request);
       return answerWith(nth(given.mixes, requests.mixes.length) ?? recordedMix(request), request.instruction, (look) => look.css.length);
+    },
+    async refine(request) {
+      requests.steps.push(request);
+      return answerWith(nth(given.steps, requests.steps.length) ?? recordedStep(request), request.suggestion, (step) => step.css.length);
     },
   };
 }
@@ -52,4 +58,10 @@ function recordedFor(brief: string) {
 function recordedMix(request: MixRequest): DirectionLook {
   const named = request.offered.find((look) => request.instruction.includes(String(look.number))) ?? request.offered[0];
   return { templateId: named.templateId, css: named.css, summary: `A mix of the directions offered: ${request.instruction}` };
+}
+
+function recordedStep(request: RefineRequest): StepAnswer {
+  const said = request.suggestion.replace(/\*\//g, "* /").replace(/\s+/g, " ").slice(0, 200);
+  const css = `${request.site.customCss}\n\n/* Stand-in step ${request.earlier.length + 1}: ${said} */\nbody { filter: brightness(0.97); }`;
+  return { reply: `Stand-in step: noted "${said}" in the CSS and darkened the page a touch.`, css, componentChanges: [] };
 }

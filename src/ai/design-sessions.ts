@@ -1,45 +1,19 @@
 import { and, asc, count, desc, eq, gte, inArray } from "drizzle-orm";
 import type { Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
-import {
-  WORKSPACE_ERROR_MESSAGES,
-  WorkspaceError,
-} from "../admin/workspace-error";
+import { WORKSPACE_ERROR_MESSAGES, WorkspaceError } from "../admin/workspace-error";
 import { componentRegistry } from "../components/registry";
 import type { Db } from "../db/client";
-import {
-  designDirections,
-  designSessions,
-  staff,
-  type ContentType,
-  type DirectionLook,
-} from "../db/schema";
+import { designDirections, designSessions, staff, type ContentType, type DirectionLook } from "../db/schema";
 import { log } from "../observability/log";
-import {
-  draftPagesOnSite,
-  FRAME_PATH,
-  pagesWithDraftsReplacedBy,
-  siteForDesign,
-  type DraftedPage,
-} from "../page-builder/page-builder";
+import { draftPagesOnSite, FRAME_PATH, pagesWithDraftsReplacedBy, siteForDesign, type DraftedPage } from "../page-builder/page-builder";
 import { PAGE_HOOK_SELECTORS } from "../sites/page-hooks";
-import {
-  BASE_TEMPLATES,
-  componentsOf,
-  findBaseTemplate,
-  type TemplatePage,
-} from "../templates/base-templates";
+import { BASE_TEMPLATES, componentsOf, findBaseTemplate, type TemplatePage } from "../templates/base-templates";
 import { checkCustomCss, CUSTOM_CSS_MAX_LENGTH } from "../themes/custom-css";
 import { FONT_LIBRARY } from "../themes/fonts";
 import { addThemeVersion, CSS_ERROR_CODES } from "../themes/themes";
 import { anthropicDesignModel } from "./anthropic-design-model";
-import {
-  chosenDesignModel,
-  costEstimateUsd,
-  type DesignContext,
-  type DesignModel,
-  type DesignModelAnswer,
-} from "./design-model";
+import { chosenDesignModel, costEstimateUsd, type DesignContext, type DesignModel, type DesignModelAnswer } from "./design-model";
 import { designCustomCss } from "./design-preview";
 import { standInDesignModel } from "./stand-in-design-model";
 
@@ -66,42 +40,31 @@ export const DESIGN_BRIEFS_PER_DAY = 5;
 export const MIXES_PER_SESSION = 3;
 
 /** The creator's model from the environment, or null when AI is not set up (src/ai/design-model.ts). */
-export function configuredDesignModel(
-  env: Record<string, string | undefined> = process.env,
-): DesignModel | null {
+export function configuredDesignModel(env: Record<string, string | undefined> = process.env): DesignModel | null {
   const chosen = chosenDesignModel(env);
   if (!chosen) return null;
-  return chosen.kind === "stand-in"
-    ? standInDesignModel()
-    : anthropicDesignModel(chosen.model);
+  return chosen.kind === "stand-in" ? standInDesignModel() : anthropicDesignModel(chosen.model);
 }
 
 /** The published class names and page hooks, one a line, as the Theme screen lists them. */
 export function classNameReference() {
   return [
-    ...PAGE_HOOK_SELECTORS.map(
-      (hook) => `${hook.selector}: ${hook.description}`,
-    ),
+    ...PAGE_HOOK_SELECTORS.map((hook) => `${hook.selector}: ${hook.description}`),
     ".bc-button: Any button or button-style link",
-    ...componentRegistry
-      .all()
-      .flatMap((definition) =>
-        definition.classNames.map(
-          (entry) =>
-            `${entry.selector}: ${definition.name}: ${entry.description}`,
-        ),
-      ),
+    ...componentRegistry.all().flatMap((definition) => definition.classNames.map((entry) => `${entry.selector}: ${definition.name}: ${entry.description}`)),
   ].join("\n");
 }
 
 /** Fonts Band CMS downloads for a Site when its CSS names them (src/themes/tokens.ts fontsNamedIn). */
-const DOWNLOADED_FONTS = FONT_LIBRARY.filter((font) => !font.installed).map(
-  (font) => font.family,
-);
+const DOWNLOADED_FONTS = FONT_LIBRARY.filter((font) => !font.installed).map((font) => font.family);
 
-type Checked =
-  | { ok: true; look: DirectionLook }
-  | { ok: false; problem: string };
+type Checked = { ok: true; look: DirectionLook } | { ok: false; problem: string };
+
+/** Why the Site's CSS checks refused some CSS, in words the model can act on. */
+export function cssProblem(refused: Extract<ReturnType<typeof checkCustomCss>, { ok: false }>) {
+  const line = refused.line === undefined ? "" : ` (near line ${refused.line})`;
+  return `${WORKSPACE_ERROR_MESSAGES[CSS_ERROR_CODES[refused.reason]]}${line}`;
+}
 
 /** Check a look as a Site's custom CSS is checked; what was wrong is said in words the model can act on. */
 function checkLook(answer: DirectionLook): Checked {
@@ -112,18 +75,8 @@ function checkLook(answer: DirectionLook): Checked {
       problem: `"${answer.templateId}" is not a Base template id. Use one of: ${BASE_TEMPLATES.map((t) => t.id).join(", ")}.`,
     };
   const checked = checkCustomCss(answer.css);
-  if (!checked.ok) {
-    const line =
-      checked.line === undefined ? "" : ` (near line ${checked.line})`;
-    return {
-      ok: false,
-      problem: `${WORKSPACE_ERROR_MESSAGES[CSS_ERROR_CODES[checked.reason]]}${line}`,
-    };
-  }
-  if (
-    designCustomCss(template.theme.customCss, checked.css).length >
-    CUSTOM_CSS_MAX_LENGTH
-  ) {
+  if (!checked.ok) return { ok: false, problem: cssProblem(checked) };
+  if (designCustomCss(template.theme.customCss, checked.css).length > CUSTOM_CSS_MAX_LENGTH) {
     return {
       ok: false,
       problem: `With the template's own CSS, the CSS must be ${CUSTOM_CSS_MAX_LENGTH - template.theme.customCss.length - 2} characters or fewer.`,
@@ -143,22 +96,13 @@ function checkLook(answer: DirectionLook): Checked {
 function checkDirections(answer: DirectionLook[]) {
   const checked = answer.slice(0, DIRECTIONS_OFFERED).map(checkLook);
   const looks = checked.flatMap((c) => (c.ok ? [c.look] : []));
-  const problems = checked.flatMap((c, i) =>
-    c.ok ? [] : [`Direction ${i + 1}: ${c.problem}`],
-  );
-  if (answer.length !== DIRECTIONS_OFFERED)
-    problems.unshift(
-      `Give exactly ${DIRECTIONS_OFFERED} directions, not ${answer.length}.`,
-    );
+  const problems = checked.flatMap((c, i) => (c.ok ? [] : [`Direction ${i + 1}: ${c.problem}`]));
+  if (answer.length !== DIRECTIONS_OFFERED) problems.unshift(`Give exactly ${DIRECTIONS_OFFERED} directions, not ${answer.length}.`);
   return { looks, problem: problems.join(" ") || null };
 }
 
 /** Ask the model, logging what the call used and cost under the Design session. */
-async function askLogged<T>(
-  designSessionId: string,
-  model: DesignModel,
-  call: () => Promise<DesignModelAnswer<T>>,
-) {
+export async function askLogged<T>(designSessionId: string, model: DesignModel, call: () => Promise<DesignModelAnswer<T>>) {
   const started = performance.now();
   const answer = await call();
   const { usage } = answer;
@@ -178,10 +122,7 @@ async function askLogged<T>(
 }
 
 /** What every request about this Site and brief tells the model. */
-function contextFor(
-  site: { artistName: string; name: string },
-  brief: string,
-): DesignContext {
+export function contextFor(site: { artistName: string; name: string }, brief: string): DesignContext {
   return {
     artistName: site.artistName,
     siteName: site.name,
@@ -202,36 +143,20 @@ function contextFor(
  * once with what was wrong; the usable directions are kept. Returns the
  * session's id; whether directions came back is on the session.
  */
-export async function startDesignSession(
-  db: Db,
-  actor: Actor,
-  siteId: string,
-  input: { brief: string },
-  model: DesignModel | null,
-) {
+export async function startDesignSession(db: Db, actor: Actor, siteId: string, input: { brief: string }, model: DesignModel | null) {
   const site = await siteForDesign(db, actor, siteId);
   if (!model) throw new WorkspaceError("ai-not-set-up");
   const brief = input.brief.trim();
   if (!brief) throw new WorkspaceError("brief-missing", "brief");
-  if (brief.length > DESIGN_BRIEF_MAX_LENGTH)
-    throw new WorkspaceError("brief-too-long", "brief");
+  if (brief.length > DESIGN_BRIEF_MAX_LENGTH) throw new WorkspaceError("brief-too-long", "brief");
   const since = new Date(Date.now() - 24 * 3600_000);
   const [{ sent }] = await db
     .select({ sent: count() })
     .from(designSessions)
-    .where(
-      and(
-        eq(designSessions.siteId, siteId),
-        gte(designSessions.createdAt, since),
-      ),
-    );
-  if (sent >= DESIGN_BRIEFS_PER_DAY)
-    throw new WorkspaceError("design-briefs-used-up");
+    .where(and(eq(designSessions.siteId, siteId), gte(designSessions.createdAt, since)));
+  if (sent >= DESIGN_BRIEFS_PER_DAY) throw new WorkspaceError("design-briefs-used-up");
 
-  const [session] = await db
-    .insert(designSessions)
-    .values({ siteId, createdBy: actor.id, brief })
-    .returning({ id: designSessions.id });
+  const [session] = await db.insert(designSessions).values({ siteId, createdBy: actor.id, brief }).returning({ id: designSessions.id });
   log.info("design.session_started", {
     designSessionId: session.id,
     artistId: site.artistId,
@@ -242,24 +167,14 @@ export async function startDesignSession(
     await offerDirections(db, session.id, model, contextFor(site, brief));
   } catch (error) {
     // Whatever went wrong, the session says so rather than looking unfinished.
-    await db
-      .update(designSessions)
-      .set({ failure: "failed" })
-      .where(eq(designSessions.id, session.id));
+    await db.update(designSessions).set({ failure: "failed" }).where(eq(designSessions.id, session.id));
     throw error;
   }
   return session.id;
 }
 
-async function offerDirections(
-  db: Db,
-  sessionId: string,
-  model: DesignModel,
-  context: DesignContext,
-) {
-  let answer = await askLogged(sessionId, model, () =>
-    model.directions(context),
-  );
+async function offerDirections(db: Db, sessionId: string, model: DesignModel, context: DesignContext) {
+  let answer = await askLogged(sessionId, model, () => model.directions(context));
   let checked = answer.ok ? checkDirections(answer.answer) : null;
   if (answer.ok && checked?.problem) {
     log.info("design.answer_refused", {
@@ -267,33 +182,22 @@ async function offerDirections(
       problem: checked.problem,
     });
     const retry = { answer: answer.answer, problem: checked.problem };
-    const second = await askLogged(sessionId, model, () =>
-      model.directions({ ...context, retry }),
-    );
+    const second = await askLogged(sessionId, model, () => model.directions({ ...context, retry }));
     const rechecked = second.ok ? checkDirections(second.answer) : null;
     // Keep whichever answer gave more usable directions.
-    if (rechecked && rechecked.looks.length >= checked.looks.length)
-      [answer, checked] = [second, rechecked];
+    if (rechecked && rechecked.looks.length >= checked.looks.length) [answer, checked] = [second, rechecked];
   }
 
   if (checked && checked.looks.length > 0) {
-    await db
-      .insert(designDirections)
-      .values(
-        checked.looks.map((look, i) => ({ sessionId, number: i + 1, ...look })),
-      );
+    await db.insert(designDirections).values(checked.looks.map((look, i) => ({ sessionId, number: i + 1, ...look })));
     log.info("design.directions_offered", {
       designSessionId: sessionId,
       count: checked.looks.length,
       templates: checked.looks.map((l) => l.templateId).join(","),
     });
   } else {
-    const failure =
-      !answer.ok && answer.reason === "refused" ? "refused" : "failed";
-    await db
-      .update(designSessions)
-      .set({ failure })
-      .where(eq(designSessions.id, sessionId));
+    const failure = !answer.ok && answer.reason === "refused" ? "refused" : "failed";
+    await db.update(designSessions).set({ failure }).where(eq(designSessions.id, sessionId));
     log.warn("design.directions_failed", {
       designSessionId: sessionId,
       failure,
@@ -302,26 +206,15 @@ async function offerDirections(
 }
 
 /** The session, on this Site, for someone who may design it. */
-async function sessionForDesign(
-  db: Db,
-  actor: Actor,
-  siteId: string,
-  sessionId: string,
-) {
+export async function sessionForDesign(db: Db, actor: Actor, siteId: string, sessionId: string) {
   const site = await siteForDesign(db, actor, siteId);
   if (!isUuid(sessionId)) throw new WorkspaceError("design-not-found");
   const [session] = await db
     .select()
     .from(designSessions)
-    .where(
-      and(eq(designSessions.id, sessionId), eq(designSessions.siteId, siteId)),
-    );
+    .where(and(eq(designSessions.id, sessionId), eq(designSessions.siteId, siteId)));
   if (!session) throw new WorkspaceError("design-not-found");
-  const directions = await db
-    .select()
-    .from(designDirections)
-    .where(eq(designDirections.sessionId, sessionId))
-    .orderBy(asc(designDirections.number));
+  const directions = await db.select().from(designDirections).where(eq(designDirections.sessionId, sessionId)).orderBy(asc(designDirections.number));
   return { site, session, directions };
 }
 
@@ -330,30 +223,14 @@ async function sessionForDesign(
  * ("the fonts of 2 with the colours of 1"). An unusable answer is sent back
  * once. Returns the new direction's number, or null if none came back.
  */
-export async function mixDirections(
-  db: Db,
-  actor: Actor,
-  siteId: string,
-  sessionId: string,
-  input: { instruction: string },
-  model: DesignModel | null,
-) {
-  const { site, session, directions } = await sessionForDesign(
-    db,
-    actor,
-    siteId,
-    sessionId,
-  );
+export async function mixDirections(db: Db, actor: Actor, siteId: string, sessionId: string, input: { instruction: string }, model: DesignModel | null) {
+  const { site, session, directions } = await sessionForDesign(db, actor, siteId, sessionId);
   if (!model) throw new WorkspaceError("ai-not-set-up");
   if (directions.length === 0) throw new WorkspaceError("design-not-found");
   const instruction = input.instruction.trim();
   if (!instruction) throw new WorkspaceError("mix-missing", "instruction");
-  if (instruction.length > MIX_REQUEST_MAX_LENGTH)
-    throw new WorkspaceError("mix-too-long", "instruction");
-  if (
-    directions.filter((d) => d.mixRequest !== null).length >= MIXES_PER_SESSION
-  )
-    throw new WorkspaceError("mixes-used-up");
+  if (instruction.length > MIX_REQUEST_MAX_LENGTH) throw new WorkspaceError("mix-too-long", "instruction");
+  if (directions.filter((d) => d.mixRequest !== null).length >= MIXES_PER_SESSION) throw new WorkspaceError("mixes-used-up");
 
   const request = {
     ...contextFor(site, session.brief),
@@ -376,9 +253,7 @@ export async function mixDirections(
         problem: checked.problem,
       });
       const retry = { answer: answer.answer, problem: checked.problem };
-      answer = await askLogged(session.id, model, () =>
-        model.mix({ ...request, retry }),
-      );
+      answer = await askLogged(session.id, model, () => model.mix({ ...request, retry }));
       checked = answer.ok ? checkLook(answer.answer) : null;
     }
     if (checked?.ok) look = checked.look;
@@ -398,11 +273,7 @@ export async function mixDirections(
   const chosen = look;
   // Numbered and counted under a lock, so two mixes at once can't pass the cap or share a number.
   const number = await db.transaction(async (tx) => {
-    await tx
-      .select({ id: designSessions.id })
-      .from(designSessions)
-      .where(eq(designSessions.id, session.id))
-      .for("update");
+    await tx.select({ id: designSessions.id }).from(designSessions).where(eq(designSessions.id, session.id)).for("update");
     const now = await tx
       .select({
         number: designDirections.number,
@@ -410,17 +281,14 @@ export async function mixDirections(
       })
       .from(designDirections)
       .where(eq(designDirections.sessionId, session.id));
-    if (now.filter((d) => d.mixRequest !== null).length >= MIXES_PER_SESSION)
-      throw new WorkspaceError("mixes-used-up");
+    if (now.filter((d) => d.mixRequest !== null).length >= MIXES_PER_SESSION) throw new WorkspaceError("mixes-used-up");
     const next = Math.max(...now.map((d) => d.number)) + 1;
-    await tx
-      .insert(designDirections)
-      .values({
-        sessionId: session.id,
-        number: next,
-        ...chosen,
-        mixRequest: instruction,
-      });
+    await tx.insert(designDirections).values({
+      sessionId: session.id,
+      number: next,
+      ...chosen,
+      mixRequest: instruction,
+    });
     return next;
   });
   log.info("design.direction_mixed", {
@@ -435,11 +303,7 @@ export async function mixDirections(
 function templateDrafts(templateId: string, siteName: string) {
   const template = findBaseTemplate(templateId);
   if (!template) throw new WorkspaceError("design-not-found");
-  const drafted = (
-    page: TemplatePage,
-    kind: DraftedPage,
-    title = page.title,
-  ) => ({
+  const drafted = (page: TemplatePage, kind: DraftedPage, title = page.title) => ({
     ...kind,
     path: page.path,
     title,
@@ -448,40 +312,16 @@ function templateDrafts(templateId: string, siteName: string) {
   return {
     template,
     pages: [
-      ...template.pages.map((page) =>
-        drafted(
-          page,
-          { kind: "page" },
-          page.path === "/" ? siteName : page.title,
-        ),
-      ),
-      drafted(
-        { path: FRAME_PATH, title: "Site frame", components: template.frame },
-        { kind: "frame" },
-      ),
-      ...(
-        Object.entries(template.detailLayouts) as [ContentType, TemplatePage][]
-      ).map(([detailOf, layout]) =>
-        drafted(layout, { kind: "detail", detailOf }),
-      ),
+      ...template.pages.map((page) => drafted(page, { kind: "page" }, page.path === "/" ? siteName : page.title)),
+      drafted({ path: FRAME_PATH, title: "Site frame", components: template.frame }, { kind: "frame" }),
+      ...(Object.entries(template.detailLayouts) as [ContentType, TemplatePage][]).map(([detailOf, layout]) => drafted(layout, { kind: "detail", detailOf })),
     ],
   };
 }
 
 /** The direction to build and the Pages it would give the Site's Drafts. */
-async function directionToBuild(
-  db: Db,
-  actor: Actor,
-  siteId: string,
-  sessionId: string,
-  directionId: string,
-) {
-  const { site, session, directions } = await sessionForDesign(
-    db,
-    actor,
-    siteId,
-    sessionId,
-  );
+async function directionToBuild(db: Db, actor: Actor, siteId: string, sessionId: string, directionId: string) {
+  const { site, session, directions } = await sessionForDesign(db, actor, siteId, sessionId);
   const direction = directions.find((d) => d.id === directionId);
   if (!direction) throw new WorkspaceError("design-not-found");
   return {
@@ -492,20 +332,8 @@ async function directionToBuild(
 }
 
 /** Titles of the Site's Pages whose unpublished changes building this direction would replace, to ask first. */
-export async function draftsReplacedByBuilding(
-  db: Db,
-  actor: Actor,
-  siteId: string,
-  sessionId: string,
-  directionId: string,
-) {
-  const { pages } = await directionToBuild(
-    db,
-    actor,
-    siteId,
-    sessionId,
-    directionId,
-  );
+export async function draftsReplacedByBuilding(db: Db, actor: Actor, siteId: string, sessionId: string, directionId: string) {
+  const { pages } = await directionToBuild(db, actor, siteId, sessionId, directionId);
   return pagesWithDraftsReplacedBy(db, actor, siteId, pages);
 }
 
@@ -519,21 +347,8 @@ export async function draftsReplacedByBuilding(
  * `replaceDrafts`; without it nothing is built and those Pages are named.
  * All of it happens or none of it does.
  */
-export async function buildFromDirection(
-  db: Db,
-  actor: Actor,
-  siteId: string,
-  sessionId: string,
-  directionId: string,
-  { replaceDrafts }: { replaceDrafts: boolean },
-) {
-  const { session, direction, template, pages } = await directionToBuild(
-    db,
-    actor,
-    siteId,
-    sessionId,
-    directionId,
-  );
+export async function buildFromDirection(db: Db, actor: Actor, siteId: string, sessionId: string, directionId: string, { replaceDrafts }: { replaceDrafts: boolean }) {
+  const { session, direction, template, pages } = await directionToBuild(db, actor, siteId, sessionId, directionId);
   const built = await db.transaction(async (tx) => {
     const inTx = tx as unknown as Db;
     const drafts = await draftPagesOnSite(inTx, actor, siteId, pages, {
@@ -544,10 +359,7 @@ export async function buildFromDirection(
       tokens: template.theme.tokens,
       customCss: designCustomCss(template.theme.customCss, direction.css),
     });
-    await tx
-      .update(designSessions)
-      .set({ builtDirectionId: direction.id, builtAt: new Date() })
-      .where(eq(designSessions.id, session.id));
+    await tx.update(designSessions).set({ builtDirectionId: direction.id, builtAt: new Date() }).where(eq(designSessions.id, session.id));
     return { ...drafts, themeVersion };
   });
   if ("draftsInTheWay" in built) return built;
@@ -583,12 +395,7 @@ export type DesignSessionSummary = {
 };
 
 /** A Site's Design sessions for its Designers, newest first, with their directions. */
-export async function designSessionsFor(
-  db: Db,
-  actor: Actor,
-  siteId: string,
-  options: { limit?: number } = {},
-) {
+export async function designSessionsFor(db: Db, actor: Actor, siteId: string, options: { limit?: number } = {}) {
   const site = await siteForDesign(db, actor, siteId);
   const rows = await db
     .select({
@@ -621,10 +428,7 @@ export async function designSessionsFor(
     const own = directions.filter((d) => d.sessionId === row.id);
     return {
       ...row,
-      failure:
-        row.failure === "refused" || row.failure === "failed"
-          ? row.failure
-          : null,
+      failure: row.failure === "refused" || row.failure === "failed" ? row.failure : null,
       directions: own.map((d) => ({
         id: d.id,
         number: d.number,
@@ -634,10 +438,7 @@ export async function designSessionsFor(
         css: d.css,
         mixRequest: d.mixRequest,
       })),
-      mixesLeft: Math.max(
-        0,
-        MIXES_PER_SESSION - own.filter((d) => d.mixRequest !== null).length,
-      ),
+      mixesLeft: Math.max(0, MIXES_PER_SESSION - own.filter((d) => d.mixRequest !== null).length),
     };
   });
   return { site, sessions };

@@ -1,4 +1,4 @@
-import { loadDesignPreview, templateDetailLayouts, templatePage } from "../ai/design-preview";
+import { loadDesignDrafts, loadDesignPreview, templateDetailLayouts, templatePage } from "../ai/design-preview";
 import type { DetailItem, TaggedDetailPattern } from "../components/definition";
 import { detailPatternFor } from "../components/detail-links";
 import { splitPagedPath } from "../components/paging";
@@ -119,6 +119,7 @@ export type ResolvedPath = {
     | { kind: "detail"; contentType: ContentType; itemId: string }
     | { kind: "preview"; pageId: string }
     | { kind: "design-preview"; directionId: string }
+    | { kind: "design-drafts"; sessionId: string }
     | { kind: "legal"; document: LegalDocument };
 };
 
@@ -200,6 +201,23 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
     const paged = segments.length === 4 ? splitPagedPath(`/${segments.join("/")}`) : null;
     if (segments.length !== 2 && !paged) return { refused: "preview", reason: "unknown" };
     const preview = await loadDesignPreview(db, site.id, token, now);
+    if ("refused" in preview && preview.refused === "unknown") {
+      // Not a direction's link: perhaps the refining screen's, showing the Site as its Drafts hold it.
+      const drafts = await loadDesignDrafts(db, site.id, token, now);
+      if ("refused" in drafts) return { refused: "preview", reason: drafts.refused };
+      return {
+        page: withSiteFrame(drafts.frame, drafts.home),
+        previewNote: "The Site as its Drafts hold it now, while you refine it with Design with AI, with sample content wherever the Artist has none yet. Visitors don't see this until the Pages and Theme are published.",
+        theme: drafts.theme,
+        isPreview: true,
+        basePath: `/${DESIGN_PREVIEW_PREFIX}/${token}`,
+        pageNumber: paged?.pageNumber ?? 1,
+        detail: null,
+        ...routes,
+        hooks: pageHooks("/", null),
+        served: { kind: "design-drafts", sessionId: drafts.sessionId },
+      };
+    }
     if ("refused" in preview) return { refused: "preview", reason: preview.refused };
     const home = preview.template.pages.find((p) => p.path === "/");
     const frame = templatePage({ path: "/", title: "Site frame", components: preview.template.frame });

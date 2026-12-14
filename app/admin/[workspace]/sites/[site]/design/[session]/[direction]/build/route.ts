@@ -21,16 +21,8 @@ export async function POST(request: Request, { params }: Context) {
   const { workspace, site, session, direction } = await params;
   const screen = `/sites/${encodeURIComponent(site)}/design?session=${encodeURIComponent(session)}`;
   return handleStaffForm(request, workspace, screen, async (signedIn, form) => {
-    const built = await buildFromDirection(
-      getDb(),
-      signedIn.staff,
-      site,
-      session,
-      direction,
-      { replaceDrafts: form.get("replaceDrafts") === "yes" },
-    );
-    if ("draftsInTheWay" in built)
-      return `${screen}&confirm=${encodeURIComponent(direction)}#confirm-build`;
+    const built = await buildFromDirection(getDb(), signedIn.staff, site, session, direction, { replaceDrafts: form.get("replaceDrafts") === "yes" });
+    if ("draftsInTheWay" in built) return `${screen}&confirm=${encodeURIComponent(direction)}#confirm-build`;
     const counts = `made=${built.made}&changed=${built.changed}&skipped=${built.skipped}&theme=${built.themeVersion === null ? "same" : "new"}`;
     return `${screen}&built=${encodeURIComponent(direction)}&${counts}#design-${encodeURIComponent(session)}`;
   });

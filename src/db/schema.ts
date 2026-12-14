@@ -1726,6 +1726,44 @@ export const designDirections = pgTable(
   (t) => [uniqueIndex("design_directions_session_number").on(t.sessionId, t.number)],
 );
 
+/** How a Design step left the Site's Drafts, kept so the step can be undone: each Page's Draft before it (null: none), and the Site's custom CSS. */
+export type DesignStepBefore = { customCss: string; pages: { pageId: string; draft: PageDraft | null }[] };
+
+/**
+ * One step of refining a built Design session (CONTEXT.md: Design session):
+ * the Designer's suggestion, what the creator answered, and what the Site's
+ * Drafts held before it, for Undo. Only one step of a session works at a time.
+ */
+export const designSteps = pgTable(
+  "design_steps",
+  {
+    id: id(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => designSessions.id, { onDelete: "cascade" }),
+    /** 1, 2, 3... in the session. */
+    number: integer("number").notNull(),
+    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    suggestion: text("suggestion").notNull(),
+    /** Names of the pictures sent with it; the pictures themselves are not kept. */
+    fileNames: jsonb("file_names").$type<string[]>().notNull().default([]),
+    /** "working" while the creator thinks, then "done" or "failed". */
+    status: text("status").notNull().default("working"),
+    /** What the creator says it changed, shown in the chat. */
+    reply: text("reply"),
+    /** Why it failed: "refused", "failed", or "changed" (its CSS would have undone a hand edit made meanwhile). */
+    failure: text("failure"),
+    before: jsonb("before").$type<DesignStepBefore>(),
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("design_steps_session_number").on(t.sessionId, t.number),
+    // One step at a time per session, so a second submit can't start another.
+    uniqueIndex("design_steps_one_working").on(t.sessionId).where(sql`status = 'working'`),
+  ],
+);
+
 /**
  * A Get help request a Staff member sent from the admin (issue #218): kept so
  * a request whose email failed is not lost, and to limit how many one Staff

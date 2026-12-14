@@ -12,6 +12,8 @@ export interface DesignModel {
   directions(request: DirectionsRequest): Promise<DesignModelAnswer<DirectionLook[]>>;
   /** One new direction mixing those offered, as the Designer asked. */
   mix(request: MixRequest): Promise<DesignModelAnswer<DirectionLook>>;
+  /** One refining step on a built Site, as the Designer suggested. */
+  refine(request: RefineRequest): Promise<DesignModelAnswer<StepAnswer>>;
 }
 
 /** What every request to the creator's model carries: the brief, and what a design may use. */
@@ -41,6 +43,32 @@ export type MixRequest = DesignContext & {
   instruction: string;
   retry?: Retry<DirectionLook>;
 };
+
+/** A Component on a Page as the creator sees it: its settings and where it sits. */
+export type StepComponent = { id: string; type: string; props: Record<string, unknown>; parent?: string; slot?: number };
+
+/** The Site as its Drafts hold it now, hand edits included: every Page (Draft, or live where there is none) and the custom CSS. */
+export type SiteState = { customCss: string; pages: { path: string; title: string; components: StepComponent[] }[] };
+
+/** A picture the Designer sent with a suggestion, for the model to look at. */
+export type StepPicture = { name: string; mediaType: "image/png" | "image/jpeg" | "image/webp" | "image/gif"; base64: string };
+
+export type RefineRequest = DesignContext & {
+  site: SiteState;
+  /** The steps so far in this session, oldest first. */
+  earlier: { suggestion: string; reply: string }[];
+  /** What the Designer asks for now. */
+  suggestion: string;
+  pictures: StepPicture[];
+  retry?: Retry<StepAnswer>;
+};
+
+/**
+ * What one step changes: the Site's whole custom CSS (as it should be after
+ * the step), settings of Components already on Pages (props as JSON, only the
+ * settings to change), and a reply telling the Designer what changed.
+ */
+export type StepAnswer = { reply: string; css: string; componentChanges: { path: string; componentId: string; props: string }[] };
 
 /** Tokens a model call used, for the log and the cost estimate. */
 export type ModelUsage = { model: string; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number };
