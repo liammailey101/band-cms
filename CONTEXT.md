@@ -170,7 +170,7 @@ The accessibility check (WCAG 2.2 AA, at desktop and phone width, with Sample co
 _Avoid_: Audit, scan, lint
 
 **Creator purchase**:
-Paying for the AI site creator on one Site: a one-off charge that only a Workspace owner can approve (a Designer asks them), paid before the Site can be built from a Design direction. Before it, a Site may write two Design briefs and see their directions free. From the payment it opens 30 days of building, more briefs and steps, with a fair-use cap on steps in all and in any hour; at a cap, steps pause until another allowance applies.
+Paying for the AI site creator on one Site: a one-off charge that only a Workspace owner can approve (a Designer asks them), paid before the Site can be built from a Design direction. Before it, a Site may write two Design briefs and see their directions free. From the payment it opens 30 days of building, more briefs and steps, with a fair-use cap on steps in all and in any hour; at a cap, steps pause until another allowance applies. We may give a Workspace some Creator purchases free (a "free build"), which its owners use on Sites of their choosing.
 _Avoid_: AI fee, AI subscription
 
 **Step pack**:

@@ -253,6 +253,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `design.step_pack_checkout_started` | `purchaseId`, `siteId`, `artistId`: a Workspace owner went to Stripe Checkout to buy a step pack for a Site (#217) |
 | `design.step_pack_granted` | `siteId`: we gave a Site a step pack without payment |
 | `design.creator_granted` | `siteId`: we gave a Site the AI site creator without payment |
+| `design.free_creators_granted` | `workspaceId`, `count`, `left`: we gave a Workspace free builds of the AI site creator to use on Sites of its choosing (#219) |
+| `design.free_creator_used` | `siteId`, `artistId`: a Workspace owner used one of those free builds on a Site |
 | `design.checked` | `siteId`, `designSessionId`, `pages` (Pages checked, each at two widths), `state` (`passed`, `failed`), `failures`, `rules` (axe rule ids, comma-separated): a Design check ran (#213) |
 | `design.check_failed` | `siteId`, `designSessionId`, `reason` (`no-browser`, `unreachable`): a Design check couldn't run, so publishing waits for Check again (warn) |
 | `design.check_page_unreachable` | `path`, `status`: the server browser couldn't load a Page's drafts preview for the Design check (warn; check `DESIGN_CHECK_ORIGIN`) |

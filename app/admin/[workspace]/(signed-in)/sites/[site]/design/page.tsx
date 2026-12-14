@@ -37,7 +37,7 @@ import { platformDomain } from "@/routing/platform-domain";
 type Props = {
   params: Promise<{ workspace: string; site: string }>;
   searchParams: Promise<
-    Partial<Record<"error" | "field" | "detail" | "session" | "mixed" | "mix-failed" | "built" | "made" | "changed" | "skipped" | "theme" | "confirm" | "paid" | "pack" | "asked", string>>
+    Partial<Record<"error" | "field" | "detail" | "session" | "mixed" | "mix-failed" | "built" | "made" | "changed" | "skipped" | "theme" | "confirm" | "paid" | "free" | "pack" | "asked", string>>
   >;
 };
 
@@ -76,11 +76,13 @@ export default async function DesignScreen({ params, searchParams }: Props) {
   const replaced = confirming ? await draftsReplacedByBuilding(getDb(), staff, siteId, confirming.sessionId, confirming.directionId).catch(notFoundOnRefusal) : [];
   const [creator, allowance] = await Promise.all([creatorFor(getDb(), siteId, now), stepAllowance(getDb(), siteId, now)]);
   const payAs: BuildAs = staff.isOwner ? (stripeGateway() ? "pay" : "none") : "ask";
-  const buildAs: BuildAs = creator.window ? "build" : creator.waitingForPayment ? "none" : payAs;
+  const buildAs: BuildAs = creator.window ? "build" : creator.waitingForPayment ? "none" : staff.isOwner && creator.freeCreatorsLeft > 0 ? "free" : payAs;
   const notice = query.built
     ? builtNotice(query)
     : query.paid
       ? "Thank you. Once Stripe confirms the payment, which takes a few seconds, build the Site from the direction you chose."
+      : query.free
+        ? "Done: one of your Workspace's free builds is used on this Site. Build it from the direction you chose."
       : query.pack
         ? `Thank you. The ${STEP_PACK_STEPS} steps are added once Stripe confirms the payment, which takes a few seconds.`
       : query.asked
@@ -347,11 +349,11 @@ function DirectionCard({ sessionId, direction, preview, base, built, buildAs }: 
               <span className="sr-only">{` (${name})`}</span>
             </Button>
           </form>
-        ) : buildAs === "pay" ? (
+        ) : buildAs === "pay" || buildAs === "free" ? (
           <form method="post" action={`${base}/buy`}>
             <input type="hidden" name="session" value={sessionId} />
             <Button type="submit">
-              {`Pay ${CREATOR_PRICE} to build`}
+              {buildAs === "free" ? "Use a free build" : `Pay ${CREATOR_PRICE} to build`}
               <span className="sr-only">{` (${name})`}</span>
             </Button>
           </form>
@@ -375,8 +377,8 @@ function DirectionCard({ sessionId, direction, preview, base, built, buildAs }: 
   );
 }
 
-/** What a direction's build button does: build, send an owner to pay, have a Designer ask the owners, or nothing (payments are off). */
-type BuildAs = "build" | "pay" | "ask" | "none";
+/** What a direction's build button does: build, send an owner to pay or use a free build (#219), have a Designer ask the owners, or nothing (payments are off). */
+type BuildAs = "build" | "pay" | "free" | "ask" | "none";
 
 /** Whole-pound prices as screens say them: "£149". */
 const price = (pence: number) => formatPounds(pence).replace(/\.00$/, "");
@@ -413,6 +415,13 @@ function CreatorPanel({ creator, allowance, buildAs, buyPacksAs, base }: { creat
           {creator.bought ? <p className="text-sm">{`This Site's last ${CREATOR_DAYS} days with the creator have ended, so building again means paying again.`}</p> : null}
           {creator.waitingForPayment ? (
             <Notice>Waiting for Stripe to confirm the payment. Reload this page in a moment.</Notice>
+          ) : buildAs === "free" ? (
+            <form method="post" action={`${base}/buy`} className="grid gap-2">
+              <p className="text-sm">{`Your Workspace has ${creator.freeCreatorsLeft} free ${creator.freeCreatorsLeft === 1 ? "build" : "builds"} of Design with AI left, to use on any Site.`}</p>
+              <div>
+                <Button type="submit">Use a free build on this Site</Button>
+              </div>
+            </form>
           ) : buildAs === "pay" ? (
             <form method="post" action={`${base}/buy`}>
               <Button type="submit">{`Pay ${CREATOR_PRICE} for Design with AI`}</Button>

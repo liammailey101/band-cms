@@ -1,9 +1,9 @@
 import sharp from "sharp";
 import { beforeAll, describe, expect, it } from "vitest";
-import { grantCreator, grantStepPack } from "@/ai/creator-purchase";
+import { grantCreator, grantFreeCreators, grantStepPack } from "@/ai/creator-purchase";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { designDirections } from "@/db/schema";
+import { designDirections, workspaces } from "@/db/schema";
 import { inBrowser } from "./browser";
 import { baseUrl, send } from "./http";
 import { adminHost, emailsTo, signInAs } from "./outbox";
@@ -375,5 +375,18 @@ describe("Design with AI", () => {
     const refinePath = String(started.headers.location);
     await send(adminHost, `${refinePath}/step`, { form: { suggestion: "Make the header louder" }, cookie });
     expect((await send(adminHost, refinePath, { cookie })).body).toContain("24 steps left in step packs");
+  }, 120_000);
+
+  it("uses one of the Workspace's free builds on a Site instead of paying (#219)", async () => {
+    const freePath = await newSite({ unpaid: true });
+    const design = `${freePath}/design`;
+    const [workspace] = await getDb().select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.slug, "midnight-mango"));
+    await grantFreeCreators(getDb(), workspace.id, 1);
+    expect((await send(adminHost, design, { cookie })).body).toContain("Your Workspace has 1 free build of Design with AI left");
+    const used = await send(adminHost, `${design}/buy`, { method: "POST", form: {}, cookie });
+    expect(used.headers.location).toBe(`${design}?free=1#creator`);
+    const screen = (await send(adminHost, String(used.headers.location), { cookie })).body;
+    expect(screen).toContain("one of your Workspace&#x27;s free builds is used on this Site");
+    expect(screen).toContain("Given free on this Site");
   }, 120_000);
 });

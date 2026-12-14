@@ -4,7 +4,7 @@ import { WorkspaceError, type WorkspaceErrorCode } from "../admin/workspace-erro
 import { customerIdFor } from "../billing/billing";
 import { AI_CREATOR_LOOKUP_KEY, STEP_PACK_LOOKUP_KEY, type BillingGateway } from "../billing/gateway";
 import type { Db } from "../db/client";
-import { aiPurchaseAsks, aiPurchases, designSessions, designSteps, staff, workspaces, type AiPurchaseKind, type StepSource } from "../db/schema";
+import { aiPurchaseAsks, aiPurchases, artists, designSessions, designSteps, sites, staff, workspaces, type AiPurchaseKind, type StepSource } from "../db/schema";
 import { siteHasPro } from "../billing/plus-check";
 import { PRO_STEPS_PER_MONTH, STEP_PACK_STEPS } from "../billing/pricing";
 import { parseSiteDateTime, siteDateParts } from "../content/dates";
@@ -77,8 +77,8 @@ async function briefsWritten(db: Pick<Db, "select">, siteId: string) {
 }
 
 /** What the creator screen says about paying: the days open now, the free briefs used, and whether an owner's payment is on its way. */
-export async function creatorFor(db: Db, siteId: string, now: Date) {
-  const [window, bought, briefs, [pending]] = await Promise.all([
+export async function creatorFor(db: Pick<Db, "select">, siteId: string, now: Date) {
+  const [window, bought, briefs, [pending], [{ freeLeft }]] = await Promise.all([
     windowOf(db, siteId, now),
     everBought(db, siteId),
     briefsWritten(db, siteId),
@@ -87,8 +87,21 @@ export async function creatorFor(db: Db, siteId: string, now: Date) {
       .from(aiPurchases)
       .where(and(eq(aiPurchases.siteId, siteId), eq(aiPurchases.kind, "creator"), eq(aiPurchases.status, "pending"), gt(aiPurchases.createdAt, new Date(now.getTime() - WAITING_FOR_PAYMENT_MS))))
       .limit(1),
+    db
+      .select({ freeLeft: workspaces.freeCreatorsLeft })
+      .from(sites)
+      .innerJoin(artists, eq(sites.artistId, artists.id))
+      .innerJoin(workspaces, eq(artists.workspaceId, workspaces.id))
+      .where(eq(sites.id, siteId)),
   ]);
-  return { window, bought, freeBriefsLeft: window ? null : Math.max(0, FREE_BRIEFS - briefs), waitingForPayment: !window && Boolean(pending) };
+  return {
+    window,
+    bought,
+    freeBriefsLeft: window ? null : Math.max(0, FREE_BRIEFS - briefs),
+    waitingForPayment: !window && Boolean(pending),
+    /** Creator purchases the Workspace was given and hasn't used yet (#219). */
+    freeCreatorsLeft: freeLeft,
+  };
 }
 
 export type CreatorStatus = Awaited<ReturnType<typeof creatorFor>>;
@@ -320,6 +333,49 @@ export async function askOwnersToBuy(db: Db, mailer: Mailer, actor: Actor & { na
   }
   log.info("design.creator_asked", { siteId, artistId: site.artistId, owners: owners.length, buying: input.buying });
   return owners.length;
+}
+
+/**
+ * An owner uses one of the Workspace's given creator purchases (#219) on a
+ * Site instead of paying: the Site gets the creator free, its days starting
+ * now. False when the Workspace has none left, so the owner pays instead;
+ * refused when the Site already has the creator or a payment for it is on
+ * its way.
+ */
+export async function useFreeCreator(db: Db, actor: Actor, siteId: string, options: Options = {}) {
+  if (!actor.isOwner) throw new WorkspaceError("owner-only");
+  const site = await siteForDesign(db, actor, siteId);
+  const now = options.now ?? new Date();
+  const used = await db.transaction(async (tx) => {
+    // One at a time per Site, so pressing twice can't use two.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`ai-steps:${siteId}`}, 0))`);
+    const creator = await creatorFor(tx, siteId, now);
+    if (creator.window) throw new WorkspaceError("creator-already-bought");
+    if (creator.waitingForPayment) throw new WorkspaceError("creator-payment-waiting");
+    const [left] = await tx
+      .update(workspaces)
+      .set({ freeCreatorsLeft: sql`${workspaces.freeCreatorsLeft} - 1` })
+      .where(and(eq(workspaces.id, actor.workspaceId), gt(workspaces.freeCreatorsLeft, 0)))
+      .returning({ left: workspaces.freeCreatorsLeft });
+    if (!left) return false;
+    await tx.insert(aiPurchases).values({ siteId, kind: "creator", status: "free", startedBy: actor.id, activeFrom: now });
+    return true;
+  });
+  if (used) log.info("design.free_creator_used", { siteId, artistId: site.artistId });
+  return used;
+}
+
+/** Give a Workspace this many more creator purchases to use on Sites of its choosing, as for the pilot. For us, never Workspaces. */
+export async function grantFreeCreators(db: Db, workspaceId: string, count: number) {
+  if (!Number.isInteger(count) || count < 1) throw new Error(`Not a number of free creators: ${count}`);
+  const [workspace] = await db
+    .update(workspaces)
+    .set({ freeCreatorsLeft: sql`${workspaces.freeCreatorsLeft} + ${count}` })
+    .where(eq(workspaces.id, workspaceId))
+    .returning({ left: workspaces.freeCreatorsLeft });
+  if (!workspace) throw new Error("No such Workspace");
+  log.info("design.free_creators_granted", { workspaceId, count, left: workspace.left });
+  return workspace.left;
 }
 
 /** Give a Site a step pack without payment, as for tests and support: its 12 months start `now`. For us, never Workspaces. */

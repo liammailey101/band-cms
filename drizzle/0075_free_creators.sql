@@ -1,0 +1,1 @@
+ALTER TABLE "workspaces" ADD COLUMN "free_creators_left" integer DEFAULT 0 NOT NULL;
