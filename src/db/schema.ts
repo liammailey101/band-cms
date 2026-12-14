@@ -28,6 +28,8 @@ export const workspaces = pgTable("workspaces", {
   name: text("name").notNull(),
   /** Label of the Workspace's admin sign-in address: `admin.<PLATFORM_DOMAIN>/<slug>`. */
   slug: text("slug").notNull().unique(),
+  /** Creator purchases we give the Workspace to use on Sites of its choosing, as for the pilot (#219): how many are left. */
+  freeCreatorsLeft: integer("free_creators_left").notNull().default(0),
   createdAt: createdAt(),
 });
 

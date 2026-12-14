@@ -275,6 +275,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
     "This Site has used its 2 free Design briefs. Build the Site from one of the directions you have (a Workspace owner pays £149 for the AI site creator); while its 30 days last you can write more.",
   "creator-not-bought": "Building a Site with AI costs £149 (plus VAT) once, paid by a Workspace owner. Ask your owner, or pay if you are one.",
   "creator-ended": "This Site's 30 days with the AI site creator have ended, so it can't build or take steps for now. A Workspace owner can buy a step pack for more steps.",
+  "no-free-creators": "Your Workspace has no free Design with AI builds left, so building this Site means paying.",
   "creator-already-bought": "The AI site creator is already paid for on this Site.",
   "creator-payment-waiting": "Someone went to pay for the AI site creator on this Site in the last hour. Wait for Stripe to confirm that payment before paying again.",
   "creator-asked-recently": "Your Workspace owners were asked to pay for this on this Site in the last hour. Give them a little time to answer.",
