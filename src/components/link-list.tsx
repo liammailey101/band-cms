@@ -1,11 +1,12 @@
 import { clickPing, type ClickAction } from "../analytics/actions";
 import { z } from "zod";
-import { liveArtistProfile } from "../content/artist-profile";
+import { siteArtistProfile } from "../content/sample-artist";
+import { sampleGigs, sampleNewsPosts, showSamples } from "../content/sample-content";
 import { isoSiteDate, middayOf, formatSiteDay } from "../content/dates";
 import { gigName } from "../content/gig-names";
 import { upcomingGigs } from "../content/gigs-public";
 import { liveNews } from "../content/news-public";
-import { latestRelease, nextRelease } from "../content/releases-public";
+import { EXAMPLE_RELEASE, latestRelease, nextRelease } from "../content/releases-public";
 import { fillUrlPattern } from "../content/url-pattern";
 import type { ArtistLink } from "../db/schema";
 import { defineComponent } from "./definition";
@@ -96,12 +97,16 @@ export const linkListComponent = defineComponent<LinkListProps, LinkListData>({
   ],
   async load(props, context) {
     const day = isoSiteDate(context.now);
-    const [profile, release, gigs, news] = await Promise.all([
-      liveArtistProfile(context.db, context.artistId),
+    const [profile, liveRelease, liveGigs, liveNewsPosts] = await Promise.all([
+      siteArtistProfile(context),
       props.showRelease ? nextRelease(context.db, context.artistId, day).then((next) => next ?? latestRelease(context.db, context.artistId, day)) : null,
       props.gigs > 0 ? upcomingGigs(context.db, context.artistId, day, props.gigs, { goingAhead: true }) : [],
       props.news > 0 ? liveNews(context.db, context.artistId, { now: context.now, limit: props.news }).then((found) => found.posts) : [],
     ]);
+    // In a preview, while the Artist has nothing of a type live, Sample content stands in for it.
+    const release = liveRelease ?? (props.showRelease && (await showSamples(context, "release", 0)) ? EXAMPLE_RELEASE(day) : null);
+    const gigs = liveGigs.length > 0 ? liveGigs : (await showSamples(context, "gig", 0)) ? sampleGigs(props.gigs, context.now) : [];
+    const news = liveNewsPosts.length > 0 ? liveNewsPosts : (await showSamples(context, "news", 0)) ? sampleNewsPosts(props.news, context.now) : [];
     const links: ListLink[] = [];
     if (release) {
       const upcoming = release.releaseDate > day;

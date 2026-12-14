@@ -1,12 +1,11 @@
 import { z } from "zod";
 import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
 import { parseReleaseTypeLines, RELEASE_TYPE_GROUPS, RELEASE_TYPE_LABELS, releaseTypeName, STREAMING_SERVICE_LABELS } from "../content/release-names";
-import { discography, latestRelease, nextRelease, type SiteRelease } from "../content/releases-public";
+import { discography, EXAMPLE_RELEASE, latestRelease, nextRelease, type SiteRelease } from "../content/releases-public";
 import { songsForTitles } from "../content/songs-public";
 import { songHref } from "./songs";
 import { fillUrlPattern } from "../content/url-pattern";
 import { releaseType, STREAMING_SERVICES, type ReleaseTrack, type ReleaseType } from "../db/schema";
-import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
 import { focusStyle, resolveMedia, type MediaLookup, type ResolvedMedia } from "./media";
@@ -574,7 +573,11 @@ export const releaseLinksComponent = defineComponent<LinksProps, LinksData>({
     { name: "showBuyLinks", label: "Show where to buy", kind: "checkbox" },
   ],
   async load(_, context) {
-    const release = shownRelease(context) ?? (await latestRelease(context.db, context.artistId, today(context)));
+    const release =
+      shownRelease(context) ??
+      (await latestRelease(context.db, context.artistId, today(context))) ??
+      // In a preview, while the Artist has no Release live, Sample content fills it.
+      ((await showSamples(context, "release", 0)) ? EXAMPLE_RELEASE(today(context)) : null);
     return release ? { ...(await listed([release], context))[0], consent: playerConsent(context) } : null;
   },
   classNames: [
@@ -788,7 +791,7 @@ export const releaseArtworkComponent = defineComponent<ArtworkProps, ResolvedMed
   async load(_, context) {
     const id = shownRelease(context)?.artwork;
     if (!id) return null;
-    const artwork = (await loadArtistMedia(context.db, context.artistId, [id])).get(id);
+    const artwork = (await loadListMedia(context, [id])).get(id);
     return artwork?.kind === "image" ? resolveMedia(artwork) : null;
   },
   classNames: [

@@ -4,14 +4,30 @@ import { siteHasPlus } from "../billing/plus-check";
 import { formatSiteDate } from "../content/dates";
 import { feedPostsOf, FEED_KEEP, type FeedPost } from "../social/feed-posts";
 import { defineComponent } from "./definition";
+import { SAMPLE_PICTURE_SRC } from "./media";
+import { samplePictureId } from "../content/example-item";
 
 /**
  * The Social feed (CONTEXT.md: Social feed): the Artist's recent Instagram
  * posts as a grid or a row, each linking to the post on Instagram. Images
  * are the Site's own copies (src/social/feed.ts), so nothing loads from
  * Instagram and the cookie banner is unchanged. A Plus feature: on a
- * Standard Site it shows nothing, with a note in previews.
+ * Standard Site it shows nothing, with a note in previews. Previews with no
+ * posts show Sample content (CONTEXT.md): grey pictures linking nowhere.
  */
+
+/** Made-up posts for previews: never stored, never shown live. */
+export function sampleFeedPosts(count: number, now: Date): FeedPost[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: samplePictureId(i),
+    caption: `Sample post ${i + 1}: lorem ipsum dolor sit amet`,
+    mediaType: i === 1 ? "VIDEO" : "IMAGE",
+    permalink: "#sample-post",
+    postedAt: new Date(now.getTime() - (i + 1) * 86_400_000),
+    width: 1080,
+    height: 1080,
+  }));
+}
 
 const schema = z.object({
   heading: z.string().max(200),
@@ -19,7 +35,7 @@ const schema = z.object({
   count: z.number().int().min(1).max(FEED_KEEP),
 });
 type Props = z.infer<typeof schema>;
-type Data = { plus: boolean; preview: boolean; posts: FeedPost[] };
+type Data = { plus: boolean; posts: FeedPost[]; samples: boolean };
 
 /** Where the Site serves a copied post's image. */
 export const feedImageUrl = (postId: string) => `/_social-feed/${postId}`;
@@ -32,23 +48,19 @@ export function feedAltText(post: Pick<FeedPost, "caption" | "mediaType" | "post
   return words ? `${kind}: ${words}` : `${kind} from ${formatSiteDate(post.postedAt)}`;
 }
 
-/** The feed as visitors see it (or, in previews, a note when there is nothing to show). */
+/** The feed as visitors see it (or, in previews with no posts, Sample posts under a note). */
 export function SocialFeed({ heading, layout, data }: Props & { data: Data }) {
-  if (!data.plus || data.posts.length === 0) {
-    if (!data.preview) return null;
-    return (
-      <section className={`c-social-feed c-social-feed--${layout}`}>
-        <p className="c-social-feed__note">
-          {data.plus
-            ? "The Social feed shows the Artist's recent Instagram posts once its Instagram account is connected and its posts are copied (every few hours)."
-            : "The Social feed needs this Site to be on the Plus Plan. Visitors see nothing here until it is."}
-        </p>
-      </section>
-    );
-  }
+  if (data.posts.length === 0) return null;
   const id = `c-social-feed-${randomUUID().slice(0, 8)}`;
   return (
     <section className={`c-social-feed c-social-feed--${layout}`} aria-labelledby={heading ? `${id}-heading` : undefined} aria-label={heading ? undefined : "Instagram posts"}>
+      {data.samples ? (
+        <p className="c-social-feed__note">
+          {data.plus
+            ? "Sample posts, shown in previews only. The Social feed shows the Artist's recent Instagram posts once its Instagram account is connected and its posts are copied (every few hours)."
+            : "Sample posts, shown in previews only. The Social feed needs this Site to be on the Plus Plan: visitors see nothing here until it is."}
+        </p>
+      ) : null}
       {heading ? (
         <h2 id={`${id}-heading`} className="c-social-feed__heading">
           {heading}
@@ -58,7 +70,7 @@ export function SocialFeed({ heading, layout, data }: Props & { data: Data }) {
         {data.posts.map((post) => (
           <li key={post.id} className="c-social-feed__item">
             <a className="c-social-feed__link" href={post.permalink}>
-              <img className="c-social-feed__image" src={feedImageUrl(post.id)} alt={`${feedAltText(post)} (opens Instagram)`} width={post.width} height={post.height} loading="lazy" decoding="async" />
+              <img className="c-social-feed__image" src={data.samples ? SAMPLE_PICTURE_SRC : feedImageUrl(post.id)} alt={`${feedAltText(post)}${data.samples ? " (sample)" : " (opens Instagram)"}`} width={post.width} height={post.height} loading="lazy" decoding="async" />
               {post.mediaType === "VIDEO" ? (
                 <span className="c-social-feed__video" aria-hidden="true">
                   Video
@@ -93,7 +105,9 @@ export const socialFeedComponent = defineComponent<Props, Data>({
   ],
   async load({ count }, context) {
     const plus = await siteHasPlus(context.db, context.siteId);
-    return { plus, preview: context.isPreview === true, posts: plus ? await feedPostsOf(context.db, context.artistId, count) : [] };
+    const posts = plus ? await feedPostsOf(context.db, context.artistId, count) : [];
+    if (posts.length === 0 && context.isPreview) return { plus, posts: sampleFeedPosts(count, context.now), samples: true };
+    return { plus, posts, samples: false };
   },
   classNames: [
     { selector: ".c-social-feed", description: "The whole feed" },
@@ -105,7 +119,7 @@ export const socialFeedComponent = defineComponent<Props, Data>({
     { selector: ".c-social-feed__link", description: "A post's link to Instagram" },
     { selector: ".c-social-feed__image", description: "A post's image" },
     { selector: ".c-social-feed__video", description: "The mark on a video's cover image" },
-    { selector: ".c-social-feed__note", description: "The note shown in previews when there is nothing to show" },
+    { selector: ".c-social-feed__note", description: "The note above Sample posts in previews" },
   ],
   css: `.c-social-feed {
   max-width: var(--bc-content-width);

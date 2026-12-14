@@ -1,5 +1,6 @@
 import { and, desc, eq, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { withoutTags, withTag } from "./filters";
+import { EXAMPLE_ITEM_ID, SAMPLE_PARAGRAPHS, samplePictureId } from "./example-item";
 import type { Db } from "../db/client";
 import { newsPosts } from "../db/schema";
 import type { RichTextBlock } from "../components/rich-text";
@@ -100,7 +101,7 @@ export async function sampleNewsPost(
 }
 
 const EXAMPLE_POST = (now: Date): SiteNewsPost => ({
-  id: "00000000-0000-0000-0000-000000000000",
+  id: EXAMPLE_ITEM_ID,
   slug: "example-news-post",
   title: "Example News post",
   summary: "Once a News post is published, the preview shows the newest one here.",
@@ -108,8 +109,9 @@ const EXAMPLE_POST = (now: Date): SiteNewsPost => ({
   body: [
     { type: "heading", level: 2, text: "A heading in the text" },
     { type: "paragraph", text: "This is how a News post's text will look on this Site." },
+    ...SAMPLE_PARAGRAPHS.map((text) => ({ type: "paragraph" as const, text })),
   ],
-  coverImage: null,
+  coverImage: samplePictureId(0),
   tags: ["example"],
   publishedAt: now,
 });

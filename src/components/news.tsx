@@ -2,7 +2,6 @@ import { z } from "zod";
 import { formatSiteDate, isoSiteDate } from "../content/dates";
 import { liveNews, liveNewsPost, type SiteNewsPost } from "../content/news-public";
 import { fillUrlPattern } from "../content/url-pattern";
-import { loadArtistMedia } from "../media/media";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
 import { focusStyle, resolveMedia, type MediaLookup, type ResolvedMedia } from "./media";
@@ -813,7 +812,7 @@ export const newsPostCoverComponent = defineComponent<NewsPostCoverProps, Resolv
   async load(_, context) {
     const id = shownPost(context)?.coverImage;
     if (!id) return null;
-    const cover = (await loadArtistMedia(context.db, context.artistId, [id])).get(id);
+    const cover = (await loadListMedia(context, [id])).get(id);
     return cover?.kind === "image" ? resolveMedia(cover) : null;
   },
   classNames: [

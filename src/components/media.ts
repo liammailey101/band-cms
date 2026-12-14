@@ -47,8 +47,11 @@ export function focusStyle(media: { focus?: string | null } | null | undefined) 
 
 /** Where a Site serves the poster still of a YouTube video it shows (src/sites/video-thumbnail-route.ts). */
 export function videoThumbnailUrl(youtubeId: string) {
-  return `/_video-thumbnail/${youtubeId}`;
+  return youtubeId.startsWith(SAMPLE_VIDEO_REF) ? SAMPLE_PICTURE_SRC : `/_video-thumbnail/${youtubeId}`;
 }
+
+/** Sample content's videos (src/content/example-item.ts) have refs starting with this: no service has such a video, so previews draw a grey still and never play one. */
+export const SAMPLE_VIDEO_REF = "sample-video-";
 
 /** The stored file Sites play of an audio or video item: the web copy where there is one (src/media/audio-copy.ts), else the original. */
 export function playedFile(item: { webCopy?: boolean }) {
@@ -66,7 +69,8 @@ export function isSamplePicture(id: string) {
   return SAMPLE_PICTURE_IDS.includes(id);
 }
 
-const SAMPLE_PICTURE_SRC = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="853"><rect width="100%" height="100%" fill="#9a9a9a"/></svg>')}`;
+/** The grey picture Sample content shows: inline, so nothing is fetched. */
+export const SAMPLE_PICTURE_SRC = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="853"><rect width="100%" height="100%" fill="#9a9a9a"/></svg>')}`;
 
 export function resolveMedia(item: {
   id: string;

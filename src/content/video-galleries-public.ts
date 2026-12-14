@@ -1,3 +1,4 @@
+import { EXAMPLE_ITEM_ID, SAMPLE_PARAGRAPHS, samplePictureId, sampleGalleryVideos } from "./example-item";
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { previewsPath } from "./gallery-previews";
 import { galleryOrderBy, type GalleryOrder } from "./gallery-order";
@@ -67,5 +68,10 @@ export async function liveVideoGallery(db: Reader, artistId: string, by: { slug:
 /** A gallery to fill a Video gallery layout's preview: the newest published one, else an empty example. Never an unpublished gallery. */
 export async function sampleVideoGallery(db: Reader, artistId: string, today: string): Promise<SiteVideoGallery> {
   const [row] = await db.select(columns).from(videoGalleries).where(live(artistId)).orderBy(desc(videoGalleries.date), desc(videoGalleries.id)).limit(1);
-  return row ?? { id: "00000000-0000-0000-0000-000000000000", slug: "example-videos", title: "Example Video gallery", date: today, description: "", cover: null, videos: [] };
+  return row ?? exampleVideoGallery(today);
+}
+
+/** The made-up Video gallery previews show while the Artist has none live: sample videos drawn as grey stills. */
+export function exampleVideoGallery(today: string): SiteVideoGallery {
+  return { id: EXAMPLE_ITEM_ID, slug: "example-videos", title: "Example Video gallery", date: today, description: SAMPLE_PARAGRAPHS[0], cover: samplePictureId(0), videos: sampleGalleryVideos(3) };
 }

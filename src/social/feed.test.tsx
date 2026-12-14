@@ -137,18 +137,25 @@ describe("the Social feed Component", () => {
 
   it("lists posts as links to Instagram with alt text from the caption", () => {
     const post = { id: "p1", caption: "New single out Friday\n#punk", mediaType: "IMAGE", permalink: "https://www.instagram.com/p/1/", postedAt: now, width: 640, height: 640 };
-    const html = renderToStaticMarkup(<SocialFeed {...props} data={{ plus: true, preview: false, posts: [post] }} />);
+    const html = renderToStaticMarkup(<SocialFeed {...props} data={{ plus: true, posts: [post], samples: false }} />);
     expect(html).toContain('href="https://www.instagram.com/p/1/"');
     expect(html).toContain('src="/_social-feed/p1"');
     expect(html).toContain('alt="Instagram post: New single out Friday (opens Instagram)"');
     expect(feedAltText({ caption: "", mediaType: "VIDEO", postedAt: now })).toMatch(/^Instagram video from /);
   });
 
-  it("shows nothing to visitors on a Standard Site or before any posts are copied, with a note in previews", () => {
-    const none = (plus: boolean, preview: boolean) => renderToStaticMarkup(<SocialFeed {...props} data={{ plus, preview, posts: [] }} />);
-    expect(none(false, false)).toBe("");
-    expect(none(true, false)).toBe("");
-    expect(none(false, true)).toContain("needs this Site to be on the Plus Plan");
+  it("shows nothing to visitors on a Standard Site or before any posts are copied, and Sample posts under a note in previews", async () => {
+    expect(renderToStaticMarkup(<SocialFeed {...props} data={{ plus: false, posts: [], samples: false }} />)).toBe("");
+    const { artist, site } = await given({ plus: false });
+    const context = (isPreview: boolean) => ({ db, artistId: artist.id, siteId: site.id, isPreview, now }) as unknown as ComponentContext;
+    expect(await socialFeedComponent.load!(props, context(false))).toMatchObject({ posts: [], samples: false });
+    const data = await socialFeedComponent.load!(props, context(true));
+    expect(data).toMatchObject({ plus: false, samples: true });
+    const html = renderToStaticMarkup(<SocialFeed {...props} data={data as Parameters<typeof SocialFeed>[0]["data"]} />);
+    expect(html).toContain("needs this Site to be on the Plus Plan");
+    expect(html.match(/<img /g)).toHaveLength(6);
+    expect(html).toContain("data:image/svg+xml");
+    expect(html).not.toContain("/_social-feed/");
   });
 
   it("loads posts only when the Site is on Plus", async () => {

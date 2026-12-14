@@ -1,3 +1,5 @@
+import { sampleGalleryVideos } from "../content/example-item";
+import { showSamples } from "../content/sample-content";
 import { z } from "zod";
 import { formatSiteDate, middayOf } from "../content/dates";
 import { badPickLines, liveGalleryVideos, pickVideos, type PickableVideo } from "../content/video-picks";
@@ -35,7 +37,7 @@ const schema = z.object({
 });
 type Props = z.infer<typeof schema>;
 
-type ShownVideo = PickableVideo & { service: string; watch: string; embed: string; poster: string | null };
+type ShownVideo = PickableVideo & { service: string; watch: string; embed: string; poster: string | null; /** Sample content in a preview: a grey still, never played. */ sample?: boolean };
 type Data = { videos: ShownVideo[]; consent: PlayerConsentData };
 
 export function VideoPicks({ heading, showDates, showDescriptions, moreLink, moreLabel, data }: Props & { data: Data }) {
@@ -56,11 +58,11 @@ export function VideoPicks({ heading, showDates, showDescriptions, moreLink, mor
       ) : null}
       <VideoPopUpPlayer
         block="c-video-picks"
-        videos={data.videos.map((video) => ({ title: video.title, service: video.service, embed: video.embed }))}
+        videos={data.videos.filter((video) => !video.sample).map((video) => ({ title: video.title, service: video.service, embed: video.embed }))}
         consentBoxes={
           data.consent.allowed
             ? null
-            : data.videos.map((video) => (
+            : data.videos.filter((video) => !video.sample).map((video) => (
                 <PlayerConsent key={`${video.source}:${video.ref}`} block="c-video-picks" service={video.service} title={video.title} returnPath={data.consent.returnPath} />
               ))
         }
@@ -68,6 +70,13 @@ export function VideoPicks({ heading, showDates, showDescriptions, moreLink, mor
         <ul className="c-video-picks__items">
           {data.videos.map((video, i) => (
             <li key={`${video.source}:${video.ref}`} className="c-video-picks__item">
+              {video.sample ? (
+                <span className="c-video-picks__poster">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img className="c-video-picks__image" src={video.poster ?? ""} alt={`${video.title} (sample video)`} width={480} height={270} loading="lazy" decoding="async" />
+                  <span className="c-video-picks__play" aria-hidden="true" />
+                </span>
+              ) : (
               <a className="c-video-picks__poster" href={video.watch} data-video={i}>
                 {video.poster ? (
                   // Decorative: the link's text names the video.
@@ -77,6 +86,7 @@ export function VideoPicks({ heading, showDates, showDescriptions, moreLink, mor
                 <span className="c-video-picks__play" aria-hidden="true" />
                 <span className="bc-visually-hidden">{`Play ${video.title} (${video.service} video)`}</span>
               </a>
+              )}
               <Title className="c-video-picks__title">{video.title}</Title>
               {showDates && video.date ? (
                 <p className="c-video-picks__date">
@@ -114,6 +124,11 @@ export const videoPicksComponent = defineComponent<Props, Data>({
   ],
   async load({ picks, count }, context) {
     const videos = pickVideos(await liveGalleryVideos(context.db, context.artistId), picks, count);
+    // In a preview, while the Artist has no Video gallery live, Sample content fills it.
+    if (videos.length === 0 && (await showSamples(context, "video-gallery", 0))) {
+      const samples = sampleGalleryVideos(count).map((video) => ({ source: "youtube" as const, ref: video.ref, title: video.title, description: video.description, date: "" }));
+      return { videos: samples.map((video) => ({ ...video, service: "YouTube", watch: "", embed: "", poster: videoThumbnailUrl(video.ref), sample: true })), consent: playerConsent(context) };
+    }
     return {
       videos: videos.map((video) => ({
         ...video,

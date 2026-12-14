@@ -1,3 +1,4 @@
+import { EXAMPLE_ITEM_ID, SAMPLE_PARAGRAPHS, samplePictureId } from "./example-item";
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { previewsPath } from "./gallery-previews";
 import { galleryOrderBy, type GalleryOrder } from "./gallery-order";
@@ -85,5 +86,11 @@ export async function liveGallery(db: Reader, artistId: string, by: { slug: stri
 /** A gallery to fill a gallery Detail layout's preview: the newest published one, else an empty example. Never an unpublished gallery. */
 export async function sampleGallery(db: Reader, artistId: string, today: string): Promise<SitePhotoGallery> {
   const [row] = await db.select(columns).from(photoGalleries).where(live(artistId)).orderBy(desc(photoGalleries.date), desc(photoGalleries.id)).limit(1);
-  return row ?? { id: "00000000-0000-0000-0000-000000000000", slug: "example-gallery", title: "Example Photo gallery", date: today, description: "", cover: null, photos: [] };
+  return row ?? examplePhotoGallery(today);
+}
+
+/** The made-up Photo gallery previews show while the Artist has none live: sample pictures with sample captions. */
+export function examplePhotoGallery(today: string): SitePhotoGallery {
+  const photos = Array.from({ length: 6 }, (_, i) => ({ media: samplePictureId(i), caption: `Sample caption ${i + 1}: lorem ipsum`, credit: "Sample photographer" }));
+  return { id: EXAMPLE_ITEM_ID, slug: "example-gallery", title: "Example Photo gallery", date: today, description: SAMPLE_PARAGRAPHS[0], cover: samplePictureId(0), photos };
 }
