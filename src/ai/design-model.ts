@@ -63,8 +63,11 @@ export type MixRequest = DesignContext & {
 /** A Component on a Page as the creator sees it: its settings and where it sits. */
 export type StepComponent = { id: string; type: string; props: Record<string, unknown>; parent?: string; slot?: number };
 
-/** The Site as its Drafts hold it now, hand edits included: every Page (Draft, or live where there is none) and the custom CSS. */
-export type SiteState = { customCss: string; pages: { path: string; title: string; components: StepComponent[] }[] };
+/** The Artist's words the creator can see (#214): its profile text, and the titles of its News posts (live or Draft), newest first. */
+export type ArtistWords = { shortBio: string; longBio: string; genre: string; newsTitles: string[] };
+
+/** The Site as its Drafts hold it now, hand edits included: every Page (Draft, or live where there is none), the custom CSS, and the Artist's words. */
+export type SiteState = { customCss: string; pages: { path: string; title: string; components: StepComponent[] }[]; artist?: ArtistWords };
 
 /** A picture the Designer sent with a suggestion, for the model to look at. */
 export type StepPicture = { name: string; mediaType: "image/png" | "image/jpeg" | "image/webp" | "image/gif"; base64: string };
@@ -81,12 +84,26 @@ export type RefineRequest = DesignContext & {
   retry?: Retry<StepAnswer>;
 };
 
+/** A News post the creator writes, to start as a Draft (#214). `body` as typed: paragraphs separated by blank lines, "## " for headings. */
+export type NewsIdea = { title: string; summary: string; body: string };
+
+/** Artist profile text the creator proposes (#214); null leaves a field as it is. */
+export type ProfileIdea = { shortBio: string | null; longBio: string | null; genre: string | null };
+
 /**
  * What one step changes: the Site's whole custom CSS (as it should be after
  * the step), settings of Components already on Pages (props as JSON, only the
- * settings to change), and a reply telling the Designer what changed.
+ * settings to change), and a reply telling the Designer what changed. It may
+ * also write new News posts (started as Drafts, never changing existing
+ * ones) and propose Artist profile text for a person to accept (#214).
  */
-export type StepAnswer = { reply: string; css: string; componentChanges: { path: string; componentId: string; props: string }[] };
+export type StepAnswer = {
+  reply: string;
+  css: string;
+  componentChanges: { path: string; componentId: string; props: string }[];
+  newsDrafts?: NewsIdea[];
+  profileProposal?: ProfileIdea | null;
+};
 
 /** Tokens a model call used, for the log and the cost estimate. */
 export type ModelUsage = { model: string; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number };

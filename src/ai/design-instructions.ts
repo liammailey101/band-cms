@@ -84,6 +84,21 @@ function aimed({ aim }: Pick<RefineRequest, "aim">) {
   return `\n\nThey aimed it at one part of the Site: the ${aim.name} Component, id ${aim.componentId}, on Page ${aim.path}${part}. Its class names: ${aim.classNames.join(", ") || "none published"}. Make the change there (scope any CSS to that Component, such as with the Page's hook or the class names it alone uses) and leave the rest as it is unless the suggestion says otherwise.`;
 }
 
+/** The most News posts the creator may write in one step (#214). */
+export const NEWS_IDEAS_MAX = 3;
+
+function artistWords(request: RefineRequest) {
+  const words = request.site.artist;
+  if (!words) return "The Artist's words: not shown.";
+  return [
+    "The Artist's profile now (live on every Site; you may only propose changes):",
+    `Short bio: ${words.shortBio || "(none)"}`,
+    `Genre: ${words.genre || "(none)"}`,
+    `Long bio:\n${words.longBio || "(none)"}`,
+    `Its News posts now, newest first (never change these): ${words.newsTitles.length ? words.newsTitles.map((t) => `"${t}"`).join(", ") : "none yet"}.`,
+  ].join("\n");
+}
+
 /**
  * Ask for one refining step on the built Site. The Site's state is read
  * afresh for every step, so hand edits since the last one are in it and kept.
@@ -101,13 +116,16 @@ export function refineMessage(request: RefineRequest) {
     "",
     `Its Pages now (Components in order; one inside a layout Component names its parent and slot):\n${pages}`,
     "",
+    artistWords(request),
+    "",
     `Steps so far:\n${earlier}`,
     "",
     `The Designer asks now: ${request.suggestion}${pictures}${aimed(request)}`,
     "",
     "Make that change as one step. Give the whole custom CSS as it should be afterwards (unchanged if the step needs no CSS), any Component settings to change (the Page's address, the Component's id, and as JSON only the settings to change: text, numbers, choices, links and tick boxes, and a picture setting only to place a brief image that may be used on the Site, by its media id; not Content picks or rich text), and a reply of one or two plain sentences in British English telling the Designer what you changed.",
+    `Only if the Designer asks for words: you may write up to ${NEWS_IDEAS_MAX} new News posts (title, a one-sentence summary, and the body as paragraphs separated by blank lines, "## " starting a heading), which start as unpublished Drafts for a person to check; and you may propose new Artist profile text (short bio of a sentence or two, long bio in the same form as a News body, genre; null for any to leave alone), which changes nothing until a person accepts it. Never rewrite or remove the Artist's existing News or other Content, and never invent facts about the Artist (dates, places, people, releases): write only from the brief and what the Designer says, and keep anything uncertain general. Otherwise leave the News list empty and the profile proposal null.`,
   ].join("\n");
   if (!request.retry) return ask;
   const last = request.retry.answer;
-  return `${ask}\n\nYour last answer could not be used as it was: ${request.retry.problem}\nYour last CSS was:\n${last.css}\nYour last Component changes were: ${JSON.stringify(last.componentChanges)}\n\nAnswer again with that fixed.`;
+  return `${ask}\n\nYour last answer could not be used as it was: ${request.retry.problem}\nYour last CSS was:\n${last.css}\nYour last Component changes were: ${JSON.stringify(last.componentChanges)}\nYour last News posts and profile proposal were: ${JSON.stringify({ newsDrafts: last.newsDrafts ?? [], profileProposal: last.profileProposal ?? null })}\n\nAnswer again with that fixed.`;
 }

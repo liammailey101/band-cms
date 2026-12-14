@@ -5,7 +5,7 @@ import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
 import { setStaffRoles } from "../admin/staff";
 import { componentRegistry } from "../components/registry";
-import { designSteps, pages, sites } from "../db/schema";
+import { artistProfiles, designSteps, newsPosts, pages, sites } from "../db/schema";
 import { setLogSink } from "../observability/log";
 import { publishPage, siteDrafts } from "../page-builder/page-builder";
 import { loadPublishedPage } from "../sites/load-page";
@@ -13,7 +13,7 @@ import { resolveSitePath } from "../sites/resolve-path";
 import { addThemeVersion, loadSiteTheme, publishTheme, themeForDesign } from "../themes/themes";
 import { designDraftsToken } from "./design-preview";
 import { buildFromDirection, startDesignSession } from "./design-sessions";
-import { checkDesignAgain, checkStep, designStepsFor, FIX_ROUNDS, takeDesignStep, undoDesignSteps } from "./design-steps";
+import { answerProfileProposal, checkDesignAgain, checkStep, designStepsFor, FIX_ROUNDS, takeDesignStep, undoDesignSteps } from "./design-steps";
 import type { A11yFailure, PageChecker, PageToCheck } from "./page-checks";
 import { standInDesignModel } from "./stand-in-design-model";
 
@@ -420,5 +420,58 @@ describe("checking each step for accessibility", () => {
 
     await db.insert(designSteps).values({ sessionId, number: 1, suggestion: "working" });
     await expect(checkDesignAgain(db, designer, site.id, sessionId, run)).rejects.toMatchObject({ code: "design-step-working" });
+  });
+});
+
+describe("the creator's words", () => {
+  it("starts News posts it writes as Drafts marked as made by AI, and never changes existing ones", async () => {
+    const { designer, site, sessionId } = await built();
+    const [existing] = await db.insert(newsPosts).values({ artistId: site.artistId, slug: "tour-dates", title: "Tour dates", draft: null, publishedAt: now }).returning();
+    const model = standInDesignModel();
+
+    expect(await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "Write a news post about the new look", pictures: [] }, model)).toEqual({ number: 1, ok: true });
+
+    expect(model.requests.steps[0].site.artist?.newsTitles).toEqual(["Tour dates"]);
+    const posts = await db.select().from(newsPosts).where(eq(newsPosts.artistId, site.artistId));
+    const made = posts.find((p) => p.id !== existing.id)!;
+    expect(made).toMatchObject({ madeByAi: true, publishedAt: null, draft: { title: expect.stringContaining("Stand-in news"), body: expect.any(Array) } });
+    expect(posts.find((p) => p.id === existing.id)).toEqual(existing);
+    const { steps } = await designStepsFor(db, designer, site.id, sessionId);
+    expect(steps[0].newsPosts).toEqual([{ id: made.id, title: made.draft!.title }]);
+  });
+
+  it("sends News posts it can't use back once, such as too many", async () => {
+    const { designer, site, sessionId } = await built();
+    const css = (await theme(site.id)).customCss;
+    const post = { title: "A post", summary: "", body: "Words." };
+    const model = standInDesignModel({ steps: [{ reply: "Wrote four.", css, componentChanges: [], newsDrafts: [post, post, post, post] }, { reply: "Wrote one.", css, componentChanges: [], newsDrafts: [post] }] });
+
+    expect(await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "News please", pictures: [] }, model)).toEqual({ number: 1, ok: true });
+
+    expect(model.requests.steps[1].retry?.problem).toContain("at most 3 News posts");
+    expect(await db.select({ slug: newsPosts.slug }).from(newsPosts).where(eq(newsPosts.artistId, site.artistId))).toEqual([{ slug: "a-post" }]);
+  });
+
+  it("proposes profile text that changes nothing until someone who may edit the profile accepts it", async () => {
+    const given = await built();
+    const { designer, site, sessionId } = given;
+    const owner = await givenStaff(db, { workspaceId: designer.workspaceId, email: "owner@x.test", isOwner: true });
+    await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "A punchier bio", pictures: [] }, standInDesignModel());
+    const profile = async () => (await db.select({ shortBio: artistProfiles.shortBio }).from(artistProfiles).where(eq(artistProfiles.artistId, site.artistId)))[0]?.shortBio ?? "";
+    expect(await profile()).toBe("");
+    const { steps } = await designStepsFor(db, designer, site.id, sessionId);
+    expect(steps[0].profileProposal).toMatchObject({ shortBio: "Stand-in bio: A punchier bio", answer: null });
+
+    // A Designer may not change the live profile, so can't accept it.
+    await expect(answerProfileProposal(db, designer, site.id, sessionId, 1, true)).rejects.toMatchObject({ code: "not-permitted" });
+    await answerProfileProposal(db, owner, site.id, sessionId, 1, true);
+    expect(await profile()).toBe("Stand-in bio: A punchier bio");
+    await expect(answerProfileProposal(db, designer, site.id, sessionId, 1, false)).rejects.toMatchObject({ code: "profile-proposal-answered" });
+
+    // Declined: nothing changes.
+    await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "Another bio", pictures: [] }, standInDesignModel());
+    await answerProfileProposal(db, designer, site.id, sessionId, 2, false);
+    expect(await profile()).toBe("Stand-in bio: A punchier bio");
+    expect((await designStepsFor(db, designer, site.id, sessionId)).steps[1].profileProposal).toMatchObject({ answer: "declined", answeredBy: designer.id });
   });
 });

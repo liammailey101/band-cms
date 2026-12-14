@@ -72,5 +72,10 @@ function recordedStep(request: RefineRequest): StepAnswer {
   // "low contrast" asks for text that fails the accessibility check (#213), fixed when sent back; "stubborn" keeps it.
   const faint = /low contrast/i.test(said) && (!request.retry || /stubborn/i.test(said)) ? `\nbody, body * { color: #c8c8c8 !important; background: #fff !important; }` : "";
   const css = `${request.site.customCss}\n\n/* Stand-in step ${request.earlier.length + 1}: ${said} */\nbody { filter: brightness(0.97); }${faint}`;
-  return { reply: `Stand-in step: noted "${said}" in the CSS and darkened the page a touch.`, css, componentChanges: [] };
+  // "news" writes a News post and "bio" proposes a short bio (#214), as a Designer asking for words would get.
+  const newsDrafts = /\bnews\b/i.test(said)
+    ? [{ title: `Stand-in news: ${said}`.slice(0, 120), summary: "A sample post the stand-in wrote.", body: "The first paragraph of a sample post.\n\nThe second paragraph." }]
+    : [];
+  const profileProposal = /\bbio\b/i.test(said) ? { shortBio: `Stand-in bio: ${said}`.slice(0, 500), longBio: null, genre: null } : null;
+  return { reply: `Stand-in step: noted "${said}" in the CSS and darkened the page a touch.`, css, componentChanges: [], newsDrafts, profileProposal };
 }

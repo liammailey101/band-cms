@@ -1,4 +1,5 @@
 import { NeedsAttentionBadge } from "@/admin/components/needs-attention";
+import { MadeByAiBadge } from "@/admin/components/made-by-ai-badge";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Field } from "@/admin/components/field";
@@ -83,6 +84,7 @@ export default async function NewsScreen({ params, searchParams }: Props) {
                   <TableCell>
                     <ContentStatusBadge status={post.status} />
                     {attention.has(post.id) ? <NeedsAttentionBadge /> : null}
+                    {post.madeByAi ? <MadeByAiBadge /> : null}
                   </TableCell>
                 </TableRow>
               ))}

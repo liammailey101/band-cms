@@ -149,6 +149,8 @@ beforeAll(async () => {
   designConfirmScreen = `/midnight-mango${designSitePath}/design?session=${designSessionId}&confirm=${designDirectionIds[1]}`;
   const refinePath = `/midnight-mango${designSitePath}/design/${designSessionId}`;
   await send(adminHost, `${refinePath}/step`, { form: { suggestion: "Make the header louder" }, cookie: ownerCookie });
+  // Words too (#214): a News post started as a Draft, and a profile proposal waiting for an answer.
+  await send(adminHost, `${refinePath}/step`, { form: { suggestion: "Write a news post and a punchier bio" }, cookie: ownerCookie });
   refineScreen = `${refinePath}?step=1`;
   designPreviewUrl = `${baseUrl.protocol}//${designPreview.hostname}${port}${designPreview.pathname}`;
   // A brief whose reference site couldn't be screenshotted (the stand-in turns "blocked." hosts away), waiting for screenshots.
@@ -671,7 +673,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
       expect(await violations(page, admin(`${refinePath}?checked=failed#design-check`), ["#design-preview-frame"])).toEqual([]);
     } finally {
       await page.close();
-      await send(adminHost, `${refinePath}/undo`, { method: "POST", form: { to: "1" }, cookie: ownerCookie });
+      await send(adminHost, `${refinePath}/undo`, { method: "POST", form: { to: "2" }, cookie: ownerCookie });
     }
   }, 120_000);
 

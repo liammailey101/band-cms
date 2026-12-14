@@ -277,6 +277,8 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "mixes-used-up": "This brief has had 3 mixes, the most for now. Build from one of its directions, or start a new brief.",
   "design-not-built": "Build the Site from one of this brief's directions first, then refine it here.",
   "design-step-working": "The creator is still working on the last suggestion. Wait for it to finish, then try again.",
+  "profile-proposal-answered": "Someone has already answered that profile proposal.",
+  "profile-proposal-undone": "That step was undone, so its profile proposal can't be accepted. Ask the creator again if you still want it.",
   "design-check-failing":
     "This design from Design with AI fails accessibility checks (WCAG 2.2 AA), so it can't go live yet. Fix what's listed (or ask the creator to, on the Refine with AI screen), then use Check again there.",
   "design-check-not-run":

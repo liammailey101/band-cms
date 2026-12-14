@@ -4,7 +4,9 @@ import { WorkspaceError } from "../admin/workspace-error";
 import { componentRegistry, type ComponentRegistry } from "../components/registry";
 import type { Db } from "../db/client";
 import { isUniqueViolation } from "../db/errors";
-import { designSteps, staff, type DesignStepBefore, type PageDraft, type StoredAim } from "../db/schema";
+import { designSteps, newsPosts, staff, type DesignStepBefore, type PageDraft, type ProfileProposal, type StoredAim } from "../db/schema";
+import { saveArtistProfileText } from "../content/artist-profile";
+import { startAiNewsDrafts } from "../content/news";
 import { log } from "../observability/log";
 import { setSiteDrafts, siteDrafts, type SiteDraft } from "../page-builder/page-builder";
 import { checkCustomCss } from "../themes/custom-css";
@@ -13,6 +15,7 @@ import type { DesignModel, RefineRequest, SiteState, StepAnswer, StepPicture } f
 import { aimAt, storedAim, type SentAim } from "./design-aim";
 import { checkDesign, type DesignCheckRun } from "./design-checks";
 import { failuresProblem } from "./page-checks";
+import { artistWordsOf, checkWords } from "./design-words";
 import { askLogged, briefMaterialOf, contextFor, cssProblem, sessionForDesign, usableImages } from "./design-sessions";
 
 /**
@@ -253,7 +256,14 @@ export async function takeDesignStep(
     const material = await briefMaterialOf(db, session.id);
     const usable = usableImages(material);
     const { customCss } = await loadSiteTheme(db, siteId, { preview: true });
-    const state: SiteState = { customCss, pages: pages.map(({ path, title, draft }) => ({ path, title, components: draft.components })) };
+    const state: SiteState = { customCss, pages: pages.map(({ path, title, draft }) => ({ path, title, components: draft.components })), artist: await artistWordsOf(db, site.artistId) };
+    /** The answer checked as a whole: its changes to the Site, then its words (#214). */
+    const verify = async (given: StepAnswer) => {
+      const changes = checkStep(given, pages, usable);
+      if (!changes.ok) return changes;
+      const words = await checkWords(db, site.artistId, given);
+      return words.ok ? { ok: true as const, planned: changes.planned, words: words.words } : words;
+    };
     const request: RefineRequest = {
       ...contextFor(site, session.brief, material),
       site: state,
@@ -263,12 +273,12 @@ export async function takeDesignStep(
       aim,
     };
     let answer = await askLogged(session.id, model, () => model.refine(request));
-    let checked = answer.ok ? checkStep(answer.answer, pages, usable) : null;
+    let checked = answer.ok ? await verify(answer.answer) : null;
     if (answer.ok && checked && !checked.ok) {
       log.info("design.answer_refused", { designSessionId: session.id, problem: checked.problem });
       const retry = { answer: answer.answer, problem: checked.problem };
       answer = await askLogged(session.id, model, () => model.refine({ ...request, retry }));
-      checked = answer.ok ? checkStep(answer.answer, pages, usable) : null;
+      checked = answer.ok ? await verify(answer.answer) : null;
     }
     if (!answer.ok || !checked?.ok) {
       const failure = !answer.ok && answer.reason === "refused" ? "refused" : "failed";
@@ -283,6 +293,7 @@ export async function takeDesignStep(
     }
     let applied = first;
     let lastAnswer = answer.answer;
+    let words = checked.words;
     let changedPaths = first.paths;
     // The step stays "working" (unseen) while the creator fixes what the accessibility check finds, a few times at most.
     let report = check ? await checkDesign(db, siteId, session.id, check, first.cssChanged ? "all" : changedPaths) : null;
@@ -290,18 +301,36 @@ export async function takeDesignStep(
       log.info("design.step_fixing", { designSessionId: session.id, number: step.number, round, failures: report.failures.length });
       const retry = { answer: lastAnswer, problem: failuresProblem(report.failures) };
       const again = await askLogged(session.id, model, () => model.refine({ ...request, retry }));
-      const fixed = again.ok ? checkStep(again.answer, pages, usable) : null;
+      const fixed = again.ok ? await verify(again.answer) : null;
       if (!again.ok || !fixed?.ok) break;
       lastAnswer = again.answer;
       const next = await applyStep(db, actor, siteId, step.id, fixed.planned, { reply: replyOf(again.answer), cssNow: applied.css });
       // CSS edited by hand meanwhile: the step stays as it was, rather than lose that edit.
       if (!next.ok) break;
       applied = next;
+      words = fixed.words;
       changedPaths = [...new Set([...changedPaths, ...next.paths])];
       report = await checkDesign(db, siteId, session.id, check!, next.cssChanged ? "all" : changedPaths);
     }
-    await db.update(designSteps).set({ status: "done" }).where(and(eq(designSteps.id, step.id), eq(designSteps.status, "working")));
-    log.info("design.step_taken", { designSessionId: session.id, number: step.number, pages: changedPaths.length, cssChanged: applied.css !== customCss, check: report?.state ?? "not-run" });
+    // The words of the answer that stands go in last, once: News posts as Drafts, profile text as a proposal.
+    const wrote = await db.transaction(async (tx) => {
+      const [still] = await tx.select({ status: designSteps.status }).from(designSteps).where(eq(designSteps.id, step.id)).for("update");
+      if (still?.status !== "working") return null;
+      const newsPostIds = await startAiNewsDrafts(tx, site.artistId, actor.id, words.news);
+      const profileProposal: ProfileProposal | null = words.profile && { ...words.profile, answer: null, answeredBy: null };
+      await tx.update(designSteps).set({ status: "done", newsPostIds, profileProposal }).where(eq(designSteps.id, step.id));
+      return { newsPostIds, profile: profileProposal !== null };
+    });
+    for (const newsPostId of wrote?.newsPostIds ?? []) log.info("news.created", { artistId: site.artistId, newsPostId, madeByAi: true });
+    log.info("design.step_taken", {
+      designSessionId: session.id,
+      number: step.number,
+      pages: changedPaths.length,
+      cssChanged: applied.css !== customCss,
+      check: report?.state ?? "not-run",
+      newsDrafts: wrote?.newsPostIds.length ?? 0,
+      profileProposed: wrote?.profile ?? false,
+    });
     return { number: step.number, ok: true as const };
   } catch (error) {
     await db.update(designSteps).set(STOPPED).where(and(eq(designSteps.id, step.id), eq(designSteps.status, "working")));
@@ -372,6 +401,10 @@ export type DesignStepSummary = {
   undone: boolean;
   createdAt: Date;
   createdBy: string | null;
+  /** News posts the creator started as Drafts in this step, as they are titled now (#214). */
+  newsPosts: { id: string; title: string }[];
+  /** Artist profile text it proposed, and whether a person has answered (#214). */
+  profileProposal: ProfileProposal | null;
 };
 
 /** A built session's steps for the refining screen, oldest first, and how many used the creator. */
@@ -383,6 +416,10 @@ export async function designStepsFor(db: Db, actor: Actor, siteId: string, sessi
     .leftJoin(staff, eq(designSteps.createdBy, staff.id))
     .where(eq(designSteps.sessionId, session.id))
     .orderBy(asc(designSteps.number));
+  const madeIds = rows.flatMap(({ step }) => step.newsPostIds);
+  const made = madeIds.length
+    ? await db.select({ id: newsPosts.id, title: newsPosts.title, draft: newsPosts.draft }).from(newsPosts).where(and(inArray(newsPosts.id, madeIds), eq(newsPosts.artistId, site.artistId)))
+    : [];
   const steps: DesignStepSummary[] = rows.map(({ step, createdBy }) => ({
     number: step.number,
     suggestion: step.suggestion,
@@ -394,6 +431,9 @@ export async function designStepsFor(db: Db, actor: Actor, siteId: string, sessi
     undone: step.undoneAt !== null,
     createdAt: step.createdAt,
     createdBy,
+    // A post deleted since is left out.
+    newsPosts: step.newsPostIds.flatMap((id) => made.filter((m) => m.id === id).map((m) => ({ id, title: m.draft?.title ?? m.title }))),
+    profileProposal: step.profileProposal,
   }));
   return {
     site,
@@ -403,4 +443,34 @@ export async function designStepsFor(db: Db, actor: Actor, siteId: string, sessi
     /** Steps that used the creator: they count toward the session's usage (#215 sets the allowance). */
     stepsUsed: steps.filter((s) => s.status === "done").length,
   };
+}
+
+/**
+ * Accept or decline the Artist profile text a step proposed (#214).
+ * Accepting saves it, live on every Site at once, so only someone who may
+ * edit the profile can; anyone refining the Site may decline it. Each
+ * proposal is answered once; one from an undone step can't be accepted.
+ */
+export async function answerProfileProposal(db: Db, actor: Actor, siteId: string, sessionId: string, number: number, accept: boolean) {
+  const { site, session } = await builtSession(db, actor, siteId, sessionId);
+  await db.transaction(async (tx) => {
+    const [step] = await tx
+      .select()
+      .from(designSteps)
+      .where(and(eq(designSteps.sessionId, session.id), eq(designSteps.number, Number.isInteger(number) ? number : -1)))
+      .for("update");
+    const proposal = step?.profileProposal;
+    if (!step || !proposal) throw new WorkspaceError("design-not-found");
+    if (proposal.answer) throw new WorkspaceError("profile-proposal-answered");
+    if (accept && step.undoneAt) throw new WorkspaceError("profile-proposal-undone");
+    if (accept) {
+      const given = { shortBio: proposal.shortBio ?? undefined, longBio: proposal.longBio ?? undefined, genre: proposal.genre ?? undefined };
+      await saveArtistProfileText(tx as unknown as Db, actor, site.artistId, given);
+    }
+    await tx
+      .update(designSteps)
+      .set({ profileProposal: { ...proposal, answer: accept ? "accepted" : "declined", answeredBy: actor.id } })
+      .where(eq(designSteps.id, step.id));
+  });
+  log.info("design.profile_answered", { designSessionId: session.id, number, answer: accept ? "accepted" : "declined" });
 }

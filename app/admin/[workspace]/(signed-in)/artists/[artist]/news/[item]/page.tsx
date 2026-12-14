@@ -13,6 +13,7 @@ import { approvalOf } from "@/content/approvals";
 import { FormChecks } from "@/admin/components/form-checks";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
+import { MadeByAiBadge } from "@/admin/components/made-by-ai-badge";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
@@ -82,6 +83,7 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
     <>
       <PageHeader title={draft.title} back={{ href: list, label: `${artist.name}: News` }}>
         <ContentStatusBadge status={post.status} />
+        {post.madeByAi ? <MadeByAiBadge /> : null}
         {post.publishedAt ? (
           <span className="ml-2">
             {`${post.status === "scheduled" ? "Goes live" : "Dated"} ${formatSiteDateTime(post.publishedAt)} (UK time)`}

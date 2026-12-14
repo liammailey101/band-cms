@@ -16,6 +16,8 @@ const Step = z.object({
   reply: z.string(),
   css: z.string(),
   componentChanges: z.array(z.object({ path: z.string(), componentId: z.string(), props: z.string() })),
+  newsDrafts: z.array(z.object({ title: z.string(), summary: z.string(), body: z.string() })),
+  profileProposal: z.object({ shortBio: z.string().nullable(), longBio: z.string().nullable(), genre: z.string().nullable() }).nullable(),
 });
 
 /** Room for three Sites' CSS with thinking; streamed, so a long answer does not time out. */

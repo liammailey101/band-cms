@@ -156,20 +156,9 @@ export async function saveArtistProfile(db: Db, actor: Actor, artistId: string, 
 
   // Every field is checked, so a refused form lists all its problems at once.
   const { bookingName, bookingEmail, bookingPhone, ...fields } = checkFields({
-    shortBio: () => {
-      const shortBio = input.shortBio.trim();
-      if (shortBio.length > 500) throw new WorkspaceError("short-bio-too-long", "shortBio");
-      return shortBio;
-    },
-    longBio: () => {
-      if (input.longBio.length > 50_000) throw new WorkspaceError("body-too-long", "longBio");
-      return richTextFromInput(input.longBio, "longBio");
-    },
-    genre: () => {
-      const genre = input.genre.trim();
-      if (genre.length > 100) throw new WorkspaceError("genre-too-long", "genre");
-      return genre;
-    },
+    shortBio: () => checkShortBio(input.shortBio),
+    longBio: () => checkLongBio(input.longBio),
+    genre: () => checkGenre(input.genre),
     logo: () => images(logoId ? [logoId] : [], "logo")[0] ?? null,
     socialLinks: () =>
       linesOf(input.socialLinks, { maxLines: 20, maxLength: 500 }, "profile-social-links-invalid", "socialLinks").map((line) => {
@@ -217,4 +206,49 @@ export async function saveArtistProfile(db: Db, actor: Actor, artistId: string, 
     .values({ artistId, ...values })
     .onConflictDoUpdate({ target: artistProfiles.artistId, set: values });
   log.info("profile.saved", { artistId });
+}
+
+/** Profile text to change; a field left out stays as it is. */
+export type ProfileTextInput = { shortBio?: string; longBio?: string; genre?: string };
+
+function checkShortBio(text: string) {
+  const shortBio = text.trim();
+  if (shortBio.length > 500) throw new WorkspaceError("short-bio-too-long", "shortBio");
+  return shortBio;
+}
+
+function checkLongBio(text: string) {
+  if (text.length > 50_000) throw new WorkspaceError("body-too-long", "longBio");
+  return richTextFromInput(text, "longBio");
+}
+
+function checkGenre(text: string) {
+  const genre = text.trim();
+  if (genre.length > 100) throw new WorkspaceError("genre-too-long", "genre");
+  return genre;
+}
+
+/** Profile text checked as the profile form checks it: the short bio, the long bio as typed, and the genre (any left out stay out). */
+export function profileTextFromInput(input: ProfileTextInput) {
+  return checkFields({
+    shortBio: () => (input.shortBio === undefined ? undefined : checkShortBio(input.shortBio)),
+    longBio: () => (input.longBio === undefined ? undefined : checkLongBio(input.longBio)),
+    genre: () => (input.genre === undefined ? undefined : checkGenre(input.genre)),
+  });
+}
+
+/**
+ * Save only the profile's text (as when a person accepts what the AI site
+ * creator proposed, #214), live on every Site at once. The rest of the
+ * profile is kept.
+ */
+export async function saveArtistProfileText(db: Db, actor: Actor, artistId: string, input: ProfileTextInput) {
+  await requireOnArtist(db, actor, artistId, "edit-live-content");
+  const checked = profileTextFromInput(input);
+  const values = Object.fromEntries(Object.entries(checked).filter(([, value]) => value !== undefined));
+  await db
+    .insert(artistProfiles)
+    .values({ artistId, ...values, updatedAt: new Date() })
+    .onConflictDoUpdate({ target: artistProfiles.artistId, set: { ...values, updatedAt: new Date() } });
+  log.info("profile.saved", { artistId, fields: Object.keys(values).join(",") });
 }
