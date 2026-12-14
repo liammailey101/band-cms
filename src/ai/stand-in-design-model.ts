@@ -1,6 +1,8 @@
 import type { DirectionLook } from "../db/schema";
 import { STAND_IN, type DesignModel, type DesignModelAnswer, type DirectionsRequest, type MixRequest, type ModelUsage, type RefineRequest, type StepAnswer } from "./design-model";
+import { pictureFieldOf } from "./placed-images";
 import { RECORDED_DIRECTIONS } from "./recorded-designs";
+import { findBaseTemplate } from "../templates/base-templates";
 
 /** One answer the stand-in gives: what was asked for, or what a model that declined or failed gives. */
 export type StandInAnswer<T> = T | { refused: true } | { failed: true };
@@ -23,7 +25,7 @@ export function standInDesignModel(given: Given = {}): DesignModel & { requests:
     requests,
     async directions(request) {
       requests.directions.push(request);
-      return answerWith(nth(given.directions, requests.directions.length) ?? recordedFor(request.brief), request.brief, (looks) => looks.map((l) => l.css).join("").length);
+      return answerWith(nth(given.directions, requests.directions.length) ?? recordedFor(request), request.brief, (looks) => looks.map((l) => l.css).join("").length);
     },
     async mix(request) {
       requests.mixes.push(request);
@@ -48,11 +50,16 @@ function answerWith<T>(given: StandInAnswer<T>, asked: string, size: (answer: T)
   return { ok: true, answer, usage: { ...usage, outputTokens: size(answer) } };
 }
 
-function recordedFor(brief: string) {
-  const words = brief.toLowerCase();
+function recordedFor(request: DirectionsRequest) {
+  const words = request.brief.toLowerCase();
   const first = RECORDED_DIRECTIONS.findIndex((r) => words.includes(r.when));
   const ordered = first > 0 ? [RECORDED_DIRECTIONS[first], ...RECORDED_DIRECTIONS.filter((_, i) => i !== first)] : RECORDED_DIRECTIONS;
-  return ordered.map((r) => r.design);
+  // A brief image ticked "use on the Site" goes in the first picture setting each template has.
+  const usable = request.images.find((image) => image.mediaId)?.mediaId;
+  return ordered.map(({ design }) => {
+    const page = usable ? findBaseTemplate(design.templateId)?.pages.find((p) => p.components.some((c) => pictureFieldOf(c.type))) : undefined;
+    return page && usable ? { ...design, placements: [{ mediaId: usable, path: page.path }] } : design;
+  });
 }
 
 function recordedMix(request: MixRequest): DirectionLook {

@@ -470,6 +470,13 @@
       "when": 1797209941796,
       "tag": "0066_design_steps",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797212092922,
+      "tag": "0067_design_brief_images",
+      "breakpoints": true
     }
   ]
 }

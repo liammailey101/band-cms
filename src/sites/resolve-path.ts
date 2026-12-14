@@ -222,7 +222,14 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
     const home = preview.template.pages.find((p) => p.path === "/");
     const frame = templatePage({ path: "/", title: "Site frame", components: preview.template.frame });
     return {
-      page: withSiteFrame(frame, templatePage(home ?? { path: "/", title: "Home", components: [] }, "Design preview")),
+      page: withSiteFrame(
+        frame,
+        templatePage(
+          home ?? { path: "/", title: "Home", components: [] },
+          "Design preview",
+          preview.placements.filter((p) => p.path === "/").map((p) => p.mediaId),
+        ),
+      ),
       previewNote: `A Design direction from Design with AI on the ${preview.template.name} Base template, with sample content wherever the Artist has none yet. Nothing here is on the Site.`,
       theme: preview.theme,
       isPreview: true,

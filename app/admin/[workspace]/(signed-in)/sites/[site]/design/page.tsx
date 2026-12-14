@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
+import { FIELD_GROUP } from "@/admin/components/field";
 import { FormChecks } from "@/admin/components/form-checks";
 import { TextAreaField } from "@/admin/components/text-area-field";
 import { Notice } from "@/admin/components/notice";
@@ -10,7 +11,10 @@ import { siteAddress } from "@/admin/paths";
 import { adminOrigin, adminPath, requireStaff } from "@/admin/request-context";
 import { Badge } from "@/admin/ui/badge";
 import { Button } from "@/admin/ui/button";
+import { Input } from "@/admin/ui/input";
+import { Label } from "@/admin/ui/label";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
+import { BRIEF_IMAGES_MAX, BRIEF_NOTE_MAX_LENGTH, briefImageSummaries, type BriefImageSummary } from "@/ai/design-brief-images";
 import { designPreviewToken } from "@/ai/design-preview";
 import {
   configuredDesignModel,
@@ -55,6 +59,7 @@ export default async function DesignScreen({ params, searchParams }: Props) {
   const query = await searchParams;
   const { staff } = await requireStaff(slug);
   const { site, sessions } = await designSessionsFor(getDb(), staff, siteId).catch(notFoundOnRefusal);
+  const briefImages = await briefImageSummaries(getDb(), sessions.map((s) => s.id));
   const ready = configuredDesignModel() !== null;
   const problems = problemsFromQuery(query);
   const fieldError = (field: string) => problems.find((p) => p.field === field)?.message ?? null;
@@ -95,8 +100,8 @@ export default async function DesignScreen({ params, searchParams }: Props) {
       {!ready ? (
         <Notice className="mb-6">Design with AI is not set up yet on this copy of Band CMS, so briefs can&apos;t be sent. Everything else works as usual.</Notice>
       ) : (
-        <FormChecks idPrefix="design" problems={problems.filter((p) => p.field === "brief")}>
-          <form id="brief" method="post" action={`${base}/start`} noValidate className="mb-10 grid max-w-3xl gap-4">
+        <FormChecks idPrefix="design" problems={problems.filter((p) => p.field === "brief" || p.field === "images")}>
+          <form id="brief" method="post" action={`${base}/start`} encType="multipart/form-data" noValidate className="mb-10 grid max-w-3xl gap-4">
             <TextAreaField
               id="design-brief"
               name="brief"
@@ -106,6 +111,7 @@ export default async function DesignScreen({ params, searchParams }: Props) {
               rows={8}
               error={fieldError("brief")}
             />
+            <BriefImagesFields error={fieldError("images")} />
             <div className="flex flex-wrap items-center gap-3">
               <Button type="submit">Offer three directions</Button>
               <p className="text-sm text-muted-foreground">This can take a few minutes. Keep this page open.</p>
@@ -124,6 +130,7 @@ export default async function DesignScreen({ params, searchParams }: Props) {
             key={session.id}
             session={session}
             isNew={query.session === session.id}
+            images={briefImages.filter((image) => image.sessionId === session.id)}
             base={base}
             previewOf={previewOf}
             ready={ready}
@@ -139,6 +146,7 @@ export default async function DesignScreen({ params, searchParams }: Props) {
 function SessionCard({
   session,
   isNew,
+  images,
   base,
   previewOf,
   ready,
@@ -147,6 +155,7 @@ function SessionCard({
 }: {
   session: DesignSessionSummary;
   isNew: boolean;
+  images: BriefImageSummary[];
   base: string;
   previewOf: (direction: DesignDirectionSummary) => string;
   ready: boolean;
@@ -164,6 +173,16 @@ function SessionCard({
         {session.createdBy ? <span className="text-sm text-muted-foreground">{session.createdBy}</span> : null}
       </div>
       <p className="whitespace-pre-line text-sm">{session.brief}</p>
+      {images.length > 0 ? (
+        <ul className="grid gap-1 text-sm" aria-label="Brief images">
+          {images.map((image) => (
+            <li key={image.number}>
+              {`Image ${image.number}, ${image.filename}${image.note ? `: ${image.note}` : ""}. `}
+              <span className="text-muted-foreground">{image.mediaId ? "In the media library; the AI may place it." : "Inspiration only."}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {session.directions.length === 0 ? (
         <p className="text-sm text-muted-foreground">{session.failure ? FAILURES[session.failure] : "Still working, or stopped before it finished."}</p>
       ) : (
@@ -289,4 +308,33 @@ function builtNotice(query: Partial<Record<"made" | "changed" | "skipped" | "the
   parts.push(query.theme === "same" ? "The Theme already had this look, so it has no new version." : "The Theme has a new unpublished version.");
   parts.push("Check them, then publish the Pages and the Theme to show visitors.");
   return parts.join(" ");
+}
+
+/** Up to four images for the brief, each with a note and whether it may go on the Site. Plain fields, so they work without JavaScript. */
+function BriefImagesFields({ error }: { error: string | null }) {
+  return (
+    <fieldset id="design-images" aria-describedby={[error ? "design-images-error" : "", "design-images-hint"].filter(Boolean).join(" ")} data-invalid={error ? "" : undefined} className={`${FIELD_GROUP} gap-4`}>
+      <legend className="text-sm font-medium">Images (optional)</legend>
+      <p id="design-images-hint" className="text-sm text-muted-foreground">
+        {`Up to ${BRIEF_IMAGES_MAX} PNG, JPEG, WebP or GIF images, 5 MB each: posters, photos, Sites you like. Say what to take from each. They're only for inspiration, kept with the brief and never shown on the Site, unless you tick "Use on the Site": then they're added to the Artist's media library (add alt text there before publishing) and the AI may place them.`}
+      </p>
+      {error ? (
+        <p id="design-images-error" className="text-sm font-medium text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {Array.from({ length: BRIEF_IMAGES_MAX }, (_, i) => i + 1).map((n) => (
+        <div key={n} className="grid gap-2 rounded-md border p-3">
+          <Label htmlFor={`design-image${n}`}>{`Image ${n}`}</Label>
+          <Input id={`design-image${n}`} name={`image${n}`} type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+          <Label htmlFor={`design-note${n}`}>{`What to take from image ${n}`}</Label>
+          <Input id={`design-note${n}`} name={`note${n}`} maxLength={BRIEF_NOTE_MAX_LENGTH} />
+          <div className="flex items-center gap-2">
+            <input id={`design-use${n}`} name={`use${n}`} type="checkbox" value="yes" className="size-4" />
+            <Label htmlFor={`design-use${n}`}>{`Use image ${n} on the Site`}</Label>
+          </div>
+        </div>
+      ))}
+    </fieldset>
+  );
 }

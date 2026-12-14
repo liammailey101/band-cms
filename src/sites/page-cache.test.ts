@@ -81,6 +81,7 @@ const NOT_SHOWN_ON_SITES = [
   "design_sessions",
   "design_directions",
   "design_steps",
+  "design_brief_images",
 ];
 
 describe("tables Site pages read (#152)", () => {

@@ -10,7 +10,8 @@ import { setSiteDrafts, siteDrafts, type SiteDraft } from "../page-builder/page-
 import { checkCustomCss } from "../themes/custom-css";
 import { addThemeVersion, loadSiteTheme } from "../themes/themes";
 import type { DesignModel, RefineRequest, SiteState, StepAnswer, StepPicture } from "./design-model";
-import { askLogged, contextFor, cssProblem, sessionForDesign } from "./design-sessions";
+import { briefImagesOf } from "./design-brief-images";
+import { askLogged, contextFor, cssProblem, sessionForDesign, usableImages } from "./design-sessions";
 
 /**
  * Refining a built Site in steps (CONTEXT.md: Design session; #211). Each
@@ -41,7 +42,7 @@ export type SentPicture = { name: string; type: string; size: number; bytes: () 
 type Planned = { css: string; settings: Map<string, Map<string, Record<string, unknown>>> };
 
 /** Check a step's answer against the Site as it is; what was wrong is said in words the model can act on. */
-export function checkStep(answer: StepAnswer, pages: SiteDraft[], registry: ComponentRegistry = componentRegistry): { ok: true; planned: Planned } | { ok: false; problem: string } {
+export function checkStep(answer: StepAnswer, pages: SiteDraft[], usable: ReadonlySet<string> = new Set(), registry: ComponentRegistry = componentRegistry): { ok: true; planned: Planned } | { ok: false; problem: string } {
   const css = checkCustomCss(answer.css);
   if (!css.ok) return { ok: false, problem: cssProblem(css) };
   const problems: string[] = [];
@@ -65,7 +66,14 @@ export function checkStep(answer: StepAnswer, pages: SiteDraft[], registry: Comp
       problems.push(`The settings for ${change.componentId} must be a JSON object.`);
       continue;
     }
-    const refused = Object.keys(props).filter((name) => !definition.fields.some((field) => field.name === name && CHANGEABLE_KINDS.has(field.kind)));
+    const given = props as Record<string, unknown>;
+    // A picture setting may take a brief image ticked "use on the Site", never anything else.
+    const refused = Object.keys(given).filter(
+      (name) =>
+        !definition.fields.some(
+          (field) => field.name === name && (CHANGEABLE_KINDS.has(field.kind) || (field.kind === "media" && field.accept === "image" && typeof given[name] === "string" && usable.has(given[name]))),
+        ),
+    );
     if (refused.length > 0) {
       problems.push(`${definition.name} (${change.componentId}) has no setting you may change called ${refused.join(", ")}.`);
       continue;
@@ -178,22 +186,24 @@ export async function takeDesignStep(
       .where(and(eq(designSteps.sessionId, session.id), eq(designSteps.status, "done"), isNull(designSteps.undoneAt)))
       .orderBy(asc(designSteps.number));
     const pages = await siteDrafts(db, siteId);
+    const briefImages = await briefImagesOf(db, session.id);
+    const usable = usableImages({ images: briefImages });
     const { customCss } = await loadSiteTheme(db, siteId, { preview: true });
     const state: SiteState = { customCss, pages: pages.map(({ path, title, draft }) => ({ path, title, components: draft.components })) };
     const request: RefineRequest = {
-      ...contextFor(site, session.brief),
+      ...contextFor(site, session.brief, briefImages),
       site: state,
       earlier: earlier.slice(-EARLIER_STEPS_SENT).map((s) => ({ suggestion: s.suggestion, reply: s.reply ?? "" })),
       suggestion,
       pictures,
     };
     let answer = await askLogged(session.id, model, () => model.refine(request));
-    let checked = answer.ok ? checkStep(answer.answer, pages) : null;
+    let checked = answer.ok ? checkStep(answer.answer, pages, usable) : null;
     if (answer.ok && checked && !checked.ok) {
       log.info("design.answer_refused", { designSessionId: session.id, problem: checked.problem });
       const retry = { answer: answer.answer, problem: checked.problem };
       answer = await askLogged(session.id, model, () => model.refine({ ...request, retry }));
-      checked = answer.ok ? checkStep(answer.answer, pages) : null;
+      checked = answer.ok ? checkStep(answer.answer, pages, usable) : null;
     }
     if (!answer.ok || !checked?.ok) {
       const failure = !answer.ok && answer.reason === "refused" ? "refused" : "failed";
