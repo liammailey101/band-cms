@@ -33,6 +33,8 @@ export type BillingEvent =
 export const PRICE_LOOKUP_KEYS: Record<BillingInterval, string> = { month: "bandcms-site-month", year: "bandcms-site-year" };
 /** The AI site creator, £149 once per Site (#215). */
 export const AI_CREATOR_LOOKUP_KEY = "bandcms-ai-creator";
+/** A step pack, 25 AI steps for £10 (#217). */
+export const STEP_PACK_LOOKUP_KEY = "bandcms-ai-steps-25";
 /** A Plan's add-on (Plus or Pro), one price per interval and discount (src/billing/pricing.ts: addOnPence). */
 export const addOnLookupKey = (plan: AddOnPlan, interval: BillingInterval, discountPercent: number) => `bandcms-${plan}-${interval}-d${discountPercent}`;
 /** The add-on Plan a price is for, or null for the Standard price. */

@@ -27,7 +27,8 @@ import {
   type DesignDirectionSummary,
   type DesignSessionSummary,
 } from "@/ai/design-sessions";
-import { CREATOR_DAYS, CREATOR_STEP_CAP, CREATOR_STEPS_PER_HOUR, creatorFor, FREE_BRIEFS, stepAllowance, type CreatorStatus, type StepAllowance } from "@/ai/creator-purchase";
+import { CREATOR_DAYS, CREATOR_STEP_CAP, CREATOR_STEPS_PER_HOUR, creatorFor, FREE_BRIEFS, STEP_PACK_MONTHS, STEP_PACK_STEPS, stepAllowance, type CreatorStatus, type StepAllowance } from "@/ai/creator-purchase";
+import { STEP_PACK_PENCE } from "@/billing/pricing";
 import { stripeGateway } from "@/billing/gateway";
 import { formatSiteDate, formatSiteDateTime } from "@/content/dates";
 import { getDb } from "@/db/client";
@@ -36,7 +37,7 @@ import { platformDomain } from "@/routing/platform-domain";
 type Props = {
   params: Promise<{ workspace: string; site: string }>;
   searchParams: Promise<
-    Partial<Record<"error" | "field" | "detail" | "session" | "mixed" | "mix-failed" | "built" | "made" | "changed" | "skipped" | "theme" | "confirm" | "paid" | "asked", string>>
+    Partial<Record<"error" | "field" | "detail" | "session" | "mixed" | "mix-failed" | "built" | "made" | "changed" | "skipped" | "theme" | "confirm" | "paid" | "pack" | "asked", string>>
   >;
 };
 
@@ -74,11 +75,14 @@ export default async function DesignScreen({ params, searchParams }: Props) {
   const confirming = query.session && query.confirm ? { sessionId: query.session, directionId: query.confirm } : null;
   const replaced = confirming ? await draftsReplacedByBuilding(getDb(), staff, siteId, confirming.sessionId, confirming.directionId).catch(notFoundOnRefusal) : [];
   const [creator, allowance] = await Promise.all([creatorFor(getDb(), siteId, now), stepAllowance(getDb(), siteId, now)]);
-  const buildAs: BuildAs = creator.window ? "build" : creator.waitingForPayment ? "none" : staff.isOwner ? (stripeGateway() ? "pay" : "none") : "ask";
+  const payAs: BuildAs = staff.isOwner ? (stripeGateway() ? "pay" : "none") : "ask";
+  const buildAs: BuildAs = creator.window ? "build" : creator.waitingForPayment ? "none" : payAs;
   const notice = query.built
     ? builtNotice(query)
     : query.paid
       ? "Thank you. Once Stripe confirms the payment, which takes a few seconds, build the Site from the direction you chose."
+      : query.pack
+        ? `Thank you. The ${STEP_PACK_STEPS} steps are added once Stripe confirms the payment, which takes a few seconds.`
       : query.asked
         ? `Asked: ${query.asked === "1" ? "your Workspace owner was" : `your ${query.asked} Workspace owners were`} emailed a link to this screen.`
         : query.mixed
@@ -106,7 +110,7 @@ export default async function DesignScreen({ params, searchParams }: Props) {
         </p>
       ) : null}
 
-      <CreatorPanel creator={creator} allowance={allowance} buildAs={buildAs} base={base} />
+      <CreatorPanel creator={creator} allowance={allowance} buildAs={buildAs} buyPacksAs={payAs} base={base} />
 
       {!ready ? (
         <Notice className="mb-6">Design with AI is not set up yet on this copy of Band CMS, so briefs can&apos;t be sent. Everything else works as usual.</Notice>
@@ -375,13 +379,15 @@ function DirectionCard({ sessionId, direction, preview, base, built, buildAs }: 
 type BuildAs = "build" | "pay" | "ask" | "none";
 
 const CREATOR_PRICE = "£149";
+const STEP_PACK_PRICE = `£${STEP_PACK_PENCE / 100}`;
 
 /**
  * Paying for Design with AI on this Site (#215): free briefs left, the
  * price and what it includes, and the way to pay (owners) or ask (Designers);
- * once paid, the days left and steps used.
+ * once paid, the days left and steps used. Then the Pro Plan's steps (#216)
+ * and step packs (#217), which can refine the Site as it is.
  */
-function CreatorPanel({ creator, allowance, buildAs, base }: { creator: CreatorStatus; allowance: StepAllowance; buildAs: BuildAs; base: string }) {
+function CreatorPanel({ creator, allowance, buildAs, buyPacksAs, base }: { creator: CreatorStatus; allowance: StepAllowance; buildAs: BuildAs; buyPacksAs: BuildAs; base: string }) {
   return (
     <section id="creator" aria-labelledby="creator-heading" className="mb-8 grid max-w-3xl gap-3 rounded-lg border bg-card p-4">
       <h2 id="creator-heading" className="font-semibold">
@@ -390,13 +396,6 @@ function CreatorPanel({ creator, allowance, buildAs, base }: { creator: CreatorS
       {allowance.pro ? (
         <div className="grid gap-2">
           <p className="text-sm">{`On the Pro Plan: ${Math.min(allowance.pro.used, allowance.pro.cap)} of ${allowance.pro.cap} AI steps used this month, more from ${formatSiteDate(allowance.pro.resetsAt)}. They can refine the Site as it is, whether or not it was built with the creator.`}</p>
-          {allowance.next ? (
-            <form method="post" action={`${base}/refine`}>
-              <Button type="submit" variant="outline">
-                Refine the Site as it is
-              </Button>
-            </form>
-          ) : null}
         </div>
       ) : null}
       {creator.window ? (
@@ -428,7 +427,43 @@ function CreatorPanel({ creator, allowance, buildAs, base }: { creator: CreatorS
           )}
         </>
       )}
+      <StepPacks allowance={allowance} buyAs={buyPacksAs} base={base} />
+      {(allowance.pro || allowance.packs) && allowance.next ? (
+        <form method="post" action={`${base}/refine`}>
+          <Button type="submit" variant="outline">
+            Refine the Site as it is
+          </Button>
+        </form>
+      ) : null}
     </section>
+  );
+}
+
+/** Step packs (#217): the steps left in them, and the way to buy one (owners) or ask for one (Designers). */
+function StepPacks({ allowance, buyAs, base }: { allowance: StepAllowance; buyAs: BuildAs; base: string }) {
+  const { packs } = allowance;
+  return (
+    <div className="grid gap-2 border-t pt-3">
+      <h3 className="text-sm font-semibold">Step packs</h3>
+      <p className="text-sm">
+        {packs
+          ? `${packs.left} ${packs.left === 1 ? "step" : "steps"} left in this Site's packs${packs.expiresAt ? `, the oldest usable until ${formatSiteDate(packs.expiresAt)}` : ""}. `
+          : ""}
+        {`${STEP_PACK_STEPS} more AI steps cost ${STEP_PACK_PRICE} plus VAT, on any Plan. They are used after the creator's days and the Pro Plan's steps, and keep for ${STEP_PACK_MONTHS} months.`}
+      </p>
+      {buyAs === "pay" ? (
+        <form method="post" action={`${base}/steps`}>
+          <Button type="submit" variant="outline">{`Buy ${STEP_PACK_STEPS} steps for ${STEP_PACK_PRICE}`}</Button>
+        </form>
+      ) : buyAs === "ask" ? (
+        <form method="post" action={`${base}/ask`}>
+          <input type="hidden" name="buying" value="steps" />
+          <Button type="submit" variant="outline">
+            Ask your owner for more steps
+          </Button>
+        </form>
+      ) : null}
+    </div>
   );
 }
 

@@ -1,12 +1,12 @@
-import { and, count, desc, eq, gt, gte, isNull, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Actor } from "../admin/permissions";
 import { WorkspaceError, type WorkspaceErrorCode } from "../admin/workspace-error";
 import { customerIdFor } from "../billing/billing";
-import { AI_CREATOR_LOOKUP_KEY, type BillingGateway } from "../billing/gateway";
+import { AI_CREATOR_LOOKUP_KEY, STEP_PACK_LOOKUP_KEY, type BillingGateway } from "../billing/gateway";
 import type { Db } from "../db/client";
 import { aiPurchaseAsks, aiPurchases, designSessions, designSteps, staff, workspaces, type StepSource } from "../db/schema";
 import { siteHasPro } from "../billing/plus-check";
-import { PRO_STEPS_PER_MONTH } from "../billing/pricing";
+import { PRO_STEPS_PER_MONTH, STEP_PACK_STEPS } from "../billing/pricing";
 import { parseSiteDateTime, siteDateParts } from "../content/dates";
 import type { Mailer } from "../email/mailer";
 import { log } from "../observability/log";
@@ -29,7 +29,9 @@ export const CREATOR_DAYS = 30;
 /** Fair use: the most steps in those days, and in any hour. */
 export const CREATOR_STEP_CAP = 300;
 export const CREATOR_STEPS_PER_HOUR = 60;
-export { PRO_STEPS_PER_MONTH };
+export { PRO_STEPS_PER_MONTH, STEP_PACK_STEPS };
+/** How long a step pack's steps keep from its payment (#217). */
+export const STEP_PACK_MONTHS = 12;
 /** How long a Designer waits before asking the owners again about the same Site. */
 const ASK_AGAIN_AFTER_MS = 3600_000;
 /** How long the screen says it is waiting for Stripe after an owner went to pay. */
@@ -83,7 +85,7 @@ export async function creatorFor(db: Db, siteId: string, now: Date) {
     db
       .select({ id: aiPurchases.id })
       .from(aiPurchases)
-      .where(and(eq(aiPurchases.siteId, siteId), eq(aiPurchases.status, "pending"), gt(aiPurchases.createdAt, new Date(now.getTime() - WAITING_FOR_PAYMENT_MS))))
+      .where(and(eq(aiPurchases.siteId, siteId), eq(aiPurchases.kind, "creator"), eq(aiPurchases.status, "pending"), gt(aiPurchases.createdAt, new Date(now.getTime() - WAITING_FOR_PAYMENT_MS))))
       .limit(1),
   ]);
   return { window, bought, freeBriefsLeft: window ? null : Math.max(0, FREE_BRIEFS - briefs), waitingForPayment: !window && Boolean(pending) };
@@ -103,17 +105,22 @@ export async function requireCreatorBought(db: Db, siteId: string, now: Date) {
   throw new WorkspaceError((await everBought(db, siteId)) ? "creator-ended" : "creator-not-bought");
 }
 
-/** Why steps are paused: never bought, its days ended, all its steps used (the creator's or this month's Pro steps), or too many in the last hour. */
-export type StepPause = "not-bought" | "ended" | "used-up" | "pro-used-up" | "hourly";
+/** Why steps are paused: never bought, its days ended, all its steps used (the creator's, this month's Pro steps or the step packs'), or too many in the last hour. */
+export type StepPause = "not-bought" | "ended" | "used-up" | "pro-used-up" | "packs-used-up" | "hourly";
 
-/** What a step is taken from (step packs, #217, come after both). */
+/** What a step is taken from: the creator's days first, then the Pro Plan's month, then step packs. */
 export type { StepSource };
+
+/** What a step is taken from, kept on it: a step pack's steps are counted by pack. */
+export type StepTaken = { allowance: StepSource; packId: string | null };
 
 export type StepAllowance = {
   /** The creator's days, while open: steps taken in them (done, undone or still working; failed ones don't count) of the cap. */
   creator: { used: number; cap: number; endsAt: Date } | null;
   /** The Pro Plan's steps this month, while the Site is on Pro: used of the cap, and when they start again. */
   pro: { used: number; cap: number; resetsAt: Date } | null;
+  /** The Site's step packs still in their 12 months (#217): steps left in all, and when the first of those runs out. Null when it has none. */
+  packs: { left: number; expiresAt: Date | null } | null;
   /** Steps in the last hour, of the most allowed, and when the oldest of them stops counting once at the most. */
   hourUsed: number;
   hourCap: number;
@@ -133,6 +140,30 @@ async function stepsSince(db: Pick<Db, "select">, siteId: string, from: Date) {
     .orderBy(designSteps.createdAt);
 }
 
+/** When a pack paid (or given) at `from` expires: STEP_PACK_MONTHS calendar months on. */
+export function packExpiry(from: Date) {
+  const expires = new Date(from);
+  expires.setUTCMonth(expires.getUTCMonth() + STEP_PACK_MONTHS);
+  return expires;
+}
+
+/** The Site's step packs not yet expired, soonest to expire first, with the steps left in each (failed steps give theirs back). */
+async function packsOf(db: Pick<Db, "select">, siteId: string, now: Date) {
+  const packs = await db
+    .select({ id: aiPurchases.id, activeFrom: aiPurchases.activeFrom })
+    .from(aiPurchases)
+    .where(and(eq(aiPurchases.siteId, siteId), eq(aiPurchases.kind, "steps"), ne(aiPurchases.status, "pending")))
+    .orderBy(aiPurchases.activeFrom);
+  const live = packs.flatMap((p) => (p.activeFrom && packExpiry(p.activeFrom) > now ? [{ id: p.id, expiresAt: packExpiry(p.activeFrom) }] : []));
+  if (live.length === 0) return [];
+  const used = await db
+    .select({ packId: designSteps.packId, used: count() })
+    .from(designSteps)
+    .where(and(inArray(designSteps.packId, live.map((p) => p.id)), ne(designSteps.status, "failed")))
+    .groupBy(designSteps.packId);
+  return live.map((p) => ({ ...p, left: Math.max(0, STEP_PACK_STEPS - (used.find((u) => u.packId === p.id)?.used ?? 0)) }));
+}
+
 /** The start of the UK calendar month `now` is in, and of the next: Pro's steps start again each month. */
 export function proMonth(now: Date) {
   const { year, month } = siteDateParts(now);
@@ -148,10 +179,15 @@ export function proMonth(now: Date) {
 /**
  * How many steps the Site has used and has left, what its next step is
  * taken from, and whether steps are paused now. The creator's days are used
- * first, then the Pro Plan's steps for the month.
+ * first, then the Pro Plan's steps for the month, then step packs, the one
+ * expiring soonest first.
  */
 export async function stepAllowance(db: Pick<Db, "select">, siteId: string, now: Date): Promise<StepAllowance> {
-  const [window, onPro] = await Promise.all([windowOf(db, siteId, now), siteHasPro(db, siteId)]);
+  return (await allowanceAndPack(db, siteId, now)).allowance;
+}
+
+async function allowanceAndPack(db: Pick<Db, "select">, siteId: string, now: Date): Promise<{ allowance: StepAllowance; packId: string | null }> {
+  const [window, onPro, livePacks] = await Promise.all([windowOf(db, siteId, now), siteHasPro(db, siteId), packsOf(db, siteId, now)]);
   const month = proMonth(now);
   const hourAgo = new Date(now.getTime() - HOUR_MS);
   const earliest = [hourAgo, ...(window ? [window.from] : []), ...(onPro ? [month.from] : [])].reduce((a, b) => (a < b ? a : b));
@@ -163,19 +199,24 @@ export async function stepAllowance(db: Pick<Db, "select">, siteId: string, now:
 
   const creator = window ? { used: creatorUsed, cap: CREATOR_STEP_CAP, endsAt: window.endsAt } : null;
   const pro = onPro ? { used: proUsed, cap: PRO_STEPS_PER_MONTH, resetsAt: month.resetsAt } : null;
-  const source: StepSource | null = creator && creator.used < creator.cap ? "creator" : pro && pro.used < pro.cap ? "pro" : null;
+  const nextPack = livePacks.find((p) => p.left > 0) ?? null;
+  const packs = livePacks.length > 0 ? { left: livePacks.reduce((sum, p) => sum + p.left, 0), expiresAt: nextPack?.expiresAt ?? null } : null;
+  const source: StepSource | null = creator && creator.used < creator.cap ? "creator" : pro && pro.used < pro.cap ? "pro" : nextPack ? "pack" : null;
   const paused: StepPause | null = !source
     ? pro
       ? "pro-used-up"
       : creator
         ? "used-up"
-        : (await everBought(db, siteId))
-          ? "ended"
-          : "not-bought"
+        : packs
+          ? "packs-used-up"
+          : (await everBought(db, siteId))
+            ? "ended"
+            : "not-bought"
     : resumesAt
       ? "hourly"
       : null;
-  return { creator, pro, hourUsed: recent.length, hourCap: CREATOR_STEPS_PER_HOUR, resumesAt, next: paused ? null : source, paused };
+  const allowance = { creator, pro, packs, hourUsed: recent.length, hourCap: CREATOR_STEPS_PER_HOUR, resumesAt, next: paused ? null : source, paused };
+  return { allowance, packId: !paused && source === "pack" ? nextPack!.id : null };
 }
 
 /** The refusal for a step started while paused. */
@@ -186,20 +227,21 @@ const PAUSE_ERRORS: Record<StepPause, WorkspaceErrorCode> = {
   ended: "creator-ended",
   "used-up": "design-steps-used-up",
   "pro-used-up": "pro-steps-used-up",
+  "packs-used-up": "pack-steps-used-up",
   hourly: "design-steps-hourly",
 };
 
 /**
  * Before a step starts: refused while steps are paused, else what the step
- * is taken from, to keep on it. Run inside the transaction that adds the
- * step: it takes a lock on the Site, so two steps started together can't
- * both take the last one.
+ * is taken from (and which pack), to keep on it. Run inside the transaction
+ * that adds the step: it takes a lock on the Site, so two steps started
+ * together can't both take the last one.
  */
-export async function requireStepAllowed(db: Pick<Db, "select" | "execute">, siteId: string, now: Date): Promise<StepSource> {
+export async function requireStepAllowed(db: Pick<Db, "select" | "execute">, siteId: string, now: Date): Promise<StepTaken> {
   await db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`ai-steps:${siteId}`}, 0))`);
-  const { paused, next } = await stepAllowance(db, siteId, now);
-  if (paused || !next) throw pauseError(paused ?? "not-bought");
-  return next;
+  const { allowance, packId } = await allowanceAndPack(db, siteId, now);
+  if (allowance.paused || !allowance.next) throw pauseError(allowance.paused ?? "not-bought");
+  return { allowance: allowance.next, packId };
 }
 
 /**
@@ -215,32 +257,54 @@ export async function startCreatorPurchase(db: Db, actor: Actor, siteId: string,
   if (creator.window) throw new WorkspaceError("creator-already-bought");
   // Someone went to pay within the hour: not a second charge while Stripe confirms the first.
   if (creator.waitingForPayment) throw new WorkspaceError("creator-payment-waiting");
-  const customerId = await customerIdFor(db, actor.workspaceId, gateway);
-  // Kept before Stripe is asked, so a payment on the page always has its purchase to mark paid.
-  const [purchase] = await db.insert(aiPurchases).values({ siteId, kind: "creator", status: "pending", startedBy: actor.id, createdAt: now }).returning({ id: aiPurchases.id });
-  let made: { checkoutId: string; url: string };
-  try {
-    made = await gateway.paymentUrl({ customerId, workspaceId: actor.workspaceId, lookupKey: AI_CREATOR_LOOKUP_KEY, ...urls });
-  } catch (error) {
-    await db.delete(aiPurchases).where(eq(aiPurchases.id, purchase.id));
-    throw error;
-  }
-  const { checkoutId, url } = made;
-  await db.update(aiPurchases).set({ checkoutId }).where(eq(aiPurchases.id, purchase.id));
+  const purchase = await checkoutFor(db, actor, { siteId, kind: "creator", lookupKey: AI_CREATOR_LOOKUP_KEY, now }, gateway, urls);
   log.info("design.creator_checkout_started", { purchaseId: purchase.id, siteId, artistId: site.artistId });
-  return url;
+  return purchase.url;
 }
 
 /**
- * A Designer asks the Workspace's owners to pay for the creator on a Site:
- * each owner is emailed a link to the creator screen, where they can pay.
- * Once an hour per Site at most. Returns how many owners were emailed.
+ * An owner buys a step pack for a Site (#217): STEP_PACK_STEPS more steps,
+ * on any Plan, paid on a Stripe Checkout page and counted from when Stripe
+ * says it is paid. More than one may be bought.
  */
-export async function askOwnersToBuyCreator(db: Db, mailer: Mailer, actor: Actor & { name: string }, siteId: string, input: { link: string; now?: Date }) {
+export async function startStepPackPurchase(db: Db, actor: Actor, siteId: string, gateway: BillingGateway, urls: { successUrl: string; cancelUrl: string }, options: Options = {}) {
+  if (!actor.isOwner) throw new WorkspaceError("owner-only");
+  const site = await siteForDesign(db, actor, siteId);
+  const purchase = await checkoutFor(db, actor, { siteId, kind: "steps", lookupKey: STEP_PACK_LOOKUP_KEY, now: options.now ?? new Date() }, gateway, urls);
+  log.info("design.step_pack_checkout_started", { purchaseId: purchase.id, siteId, artistId: site.artistId });
+  return purchase.url;
+}
+
+/** A pending purchase and the Stripe Checkout page that pays for it. */
+async function checkoutFor(db: Db, actor: Actor, purchase: { siteId: string; kind: "creator" | "steps"; lookupKey: string; now: Date }, gateway: BillingGateway, urls: { successUrl: string; cancelUrl: string }) {
+  const customerId = await customerIdFor(db, actor.workspaceId, gateway);
+  // Kept before Stripe is asked, so a payment on the page always has its purchase to mark paid.
+  const [row] = await db.insert(aiPurchases).values({ siteId: purchase.siteId, kind: purchase.kind, status: "pending", startedBy: actor.id, createdAt: purchase.now }).returning({ id: aiPurchases.id });
+  let made: { checkoutId: string; url: string };
+  try {
+    made = await gateway.paymentUrl({ customerId, workspaceId: actor.workspaceId, lookupKey: purchase.lookupKey, ...urls });
+  } catch (error) {
+    await db.delete(aiPurchases).where(eq(aiPurchases.id, row.id));
+    throw error;
+  }
+  await db.update(aiPurchases).set({ checkoutId: made.checkoutId }).where(eq(aiPurchases.id, row.id));
+  return { id: row.id, url: made.url };
+}
+
+/** What a Designer asks the owners to pay for: the creator, or a step pack. */
+export type AskToBuy = "creator" | "steps";
+
+/**
+ * A Designer asks the Workspace's owners to pay for the creator, or a step
+ * pack, on a Site: each owner is emailed a link to the creator screen, where
+ * they can pay. Once an hour per Site at most. Returns how many owners were
+ * emailed.
+ */
+export async function askOwnersToBuy(db: Db, mailer: Mailer, actor: Actor & { name: string }, siteId: string, input: { buying: AskToBuy; link: string; now?: Date }) {
   // `link` may point at the brief whose direction the Designer wants built.
   const now = input.now ?? new Date();
   const site = await siteForDesign(db, actor, siteId);
-  if (await windowOf(db, siteId, now)) throw new WorkspaceError("creator-already-bought");
+  if (input.buying === "creator" && (await windowOf(db, siteId, now))) throw new WorkspaceError("creator-already-bought");
   const owners = await db.transaction(async (tx) => {
     // One ask at a time per Site, so two Designers asking together send one email each owner.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`ai-ask:${siteId}`}, 0))`);
@@ -255,10 +319,16 @@ export async function askOwnersToBuyCreator(db: Db, mailer: Mailer, actor: Actor
   });
   const [workspace] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, actor.workspaceId));
   for (const owner of owners) {
-    await mailer.send({ kind: "ai-creator-ask", to: owner.email, staffName: actor.name, siteName: site.name, artistName: site.artistName, workspaceName: workspace.name, link: input.link });
+    await mailer.send({ kind: "ai-creator-ask", buying: input.buying, to: owner.email, staffName: actor.name, siteName: site.name, artistName: site.artistName, workspaceName: workspace.name, link: input.link });
   }
-  log.info("design.creator_asked", { siteId, artistId: site.artistId, owners: owners.length });
+  log.info("design.creator_asked", { siteId, artistId: site.artistId, owners: owners.length, buying: input.buying });
   return owners.length;
+}
+
+/** Give a Site a step pack without payment, as for tests and support: its 12 months start `now`. For us, never Workspaces. */
+export async function grantStepPack(db: Db, siteId: string, options: Options = {}) {
+  await db.insert(aiPurchases).values({ siteId, kind: "steps", status: "free", activeFrom: options.now ?? new Date() });
+  log.info("design.step_pack_granted", { siteId });
 }
 
 /** Give a Site the creator without payment, as for the pilot: its days start `now`. For us, never Workspaces. */

@@ -172,7 +172,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `billing.custom_needed` (warn) | `workspaceId`, `sites`: over 150 billed Sites, so the bill was left for us to agree by hand |
 | `billing.sync_failed` (error) | `workspaceId`, with the error: Stripe couldn't be updated (the Site change itself still happened; the daily run retries) |
 | `billing.sync_all` | `workspaces`, `failed`: one daily run finished |
-| `billing.purchase_paid` | `purchaseId`, `siteId`, `kind` (`creator`): Stripe said a one-off payment was made; the AI site creator's 30 days start (#215) |
+| `billing.purchase_paid` | `purchaseId`, `siteId`, `kind` (`creator` or `steps`): Stripe said a one-off payment was made; the AI site creator's 30 days start (#215), or a step pack's 25 steps are added for 12 months (#217) |
 | `billing.site_free` | `siteId`, `until` (ISO time, or null when billed again) |
 | `social.connect_started` | `artistId`, `provider` (`meta`, `tiktok`): Staff pressed Connect on the Social accounts screen |
 | `social.connect_failed` (warn) | `artistId`, `provider`, `reason` (`auth`, `unavailable`, `refused`), `detail` (the network's message). Never a token. |
@@ -249,7 +249,9 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `design.step_fixing` | `designSessionId`, `number`, `round`, `failures`: the Design check failed after a step, so the creator is sent the failures to fix (at most 2 rounds) |
 | `design.refine_started` | `designSessionId`, `siteId`, `artistId`: a Designer started refining the Site as it is, with no brief (Pro Plan steps, #216) |
 | `design.creator_checkout_started` | `purchaseId`, `siteId`, `artistId`: a Workspace owner went to Stripe Checkout to pay for the AI site creator on a Site (#215) |
-| `design.creator_asked` | `siteId`, `artistId`, `owners` (emailed): a Designer asked the Workspace's owners to pay for the AI site creator |
+| `design.creator_asked` | `siteId`, `artistId`, `owners` (emailed), `buying` (`creator` or `steps`): a Designer asked the Workspace's owners to pay for the AI site creator or a step pack |
+| `design.step_pack_checkout_started` | `purchaseId`, `siteId`, `artistId`: a Workspace owner went to Stripe Checkout to buy a step pack for a Site (#217) |
+| `design.step_pack_granted` | `siteId`: we gave a Site a step pack without payment |
 | `design.creator_granted` | `siteId`: we gave a Site the AI site creator without payment |
 | `design.checked` | `siteId`, `designSessionId`, `pages` (Pages checked, each at two widths), `state` (`passed`, `failed`), `failures`, `rules` (axe rule ids, comma-separated): a Design check ran (#213) |
 | `design.check_failed` | `siteId`, `designSessionId`, `reason` (`no-browser`, `unreachable`): a Design check couldn't run, so publishing waits for Check again (warn) |

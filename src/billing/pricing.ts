@@ -38,6 +38,9 @@ export const PRO_STEPS_PER_MONTH = 30;
 
 /** The AI site creator, once per Site, ex-VAT (#215): no volume discount. */
 export const AI_CREATOR_PENCE = 14900;
+/** A step pack (#217): this many more AI steps for one Site, on any Plan, ex-VAT, no volume discount. */
+export const STEP_PACK_PENCE = 1000;
+export const STEP_PACK_STEPS = 25;
 /** Volume discounts, highest first: from this many billed Sites, every Site costs this much less. */
 export const VOLUME_DISCOUNTS = [
   { fromSites: 50, percent: 20 },

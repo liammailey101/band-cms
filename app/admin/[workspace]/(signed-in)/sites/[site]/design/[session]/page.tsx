@@ -21,7 +21,7 @@ import { siteDesignCheck } from "@/ai/design-check-gate";
 import { DESIGN_PREVIEW_PREFIX, designDraftsToken } from "@/ai/design-preview";
 import { plainFailure } from "@/ai/page-checks";
 import { aimableParts, aimLabel } from "@/ai/design-aim";
-import type { StepAllowance } from "@/ai/creator-purchase";
+import { STEP_PACK_STEPS, type StepAllowance } from "@/ai/creator-purchase";
 import { configuredDesignModel } from "@/ai/design-sessions";
 import { designStepsFor, STEP_PICTURES_MAX, STEP_SUGGESTION_MAX_LENGTH, type DesignStepSummary } from "@/ai/design-steps";
 import { formatSiteDate, formatSiteDateTime } from "@/content/dates";
@@ -195,9 +195,10 @@ function StepsMeter({ allowance }: { allowance: StepAllowance }) {
     ...(allowance.creator ? [{ key: "creator", used: allowance.creator.used, cap: allowance.creator.cap, words: "steps used", after: `, until ${formatSiteDate(allowance.creator.endsAt)}` }] : []),
     ...(allowance.pro ? [{ key: "pro", used: allowance.pro.used, cap: allowance.pro.cap, words: "Pro steps used this month", after: `, more from ${formatSiteDate(allowance.pro.resetsAt)}` }] : []),
   ];
-  if (meters.length === 0) return null;
+  if (meters.length === 0 && !allowance.packs) return null;
   return (
     <div id="steps-used" className="grid gap-3">
+      {allowance.packs ? <p className="text-sm">{`${allowance.packs.left} ${allowance.packs.left === 1 ? "step" : "steps"} left in step packs`}</p> : null}
       {meters.map(({ key, used, cap, words, after }) => {
         const shown = Math.min(used, cap);
         return (
@@ -218,15 +219,18 @@ function StepsMeter({ allowance }: { allowance: StepAllowance }) {
 
 /** Why steps are paused, and what starts them again. */
 function pausedMessage({ paused, resumesAt, hourCap, pro }: StepAllowance) {
+  const more = ` A Workspace owner can buy a step pack of ${STEP_PACK_STEPS} more on the Design with AI screen. You can still change the Pages and Theme by hand.`;
   switch (paused) {
     case "hourly":
       return `Paused: this Site has taken ${hourCap} steps in the last hour, the most for now. Steps start again at ${resumesAt ? formatSiteDateTime(resumesAt) : "the end of the hour"}.`;
     case "pro-used-up":
-      return `Paused: this Site has used this month's Pro steps. They start again on ${pro ? formatSiteDate(pro.resetsAt) : "the 1st of next month"}. You can still change the Pages and Theme by hand.`;
+      return `Paused: this Site has used this month's Pro steps. They start again on ${pro ? formatSiteDate(pro.resetsAt) : "the 1st of next month"}.${more}`;
+    case "packs-used-up":
+      return `Paused: this Site has used all the steps in its step packs.${more}`;
     case "used-up":
-      return "Paused: this Site has used all its steps with the AI site creator. You can still change the Pages and Theme by hand.";
+      return `Paused: this Site has used all its steps with the AI site creator.${more}`;
     case "ended":
-      return "Paused: this Site's 30 days with the AI site creator have ended. You can still change the Pages and Theme by hand.";
+      return `Paused: this Site's 30 days with the AI site creator have ended.${more}`;
     case "not-bought":
     default:
       return "Paused: Design with AI isn't paid for on this Site. A Workspace owner can pay on the Design with AI screen.";

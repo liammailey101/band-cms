@@ -37,7 +37,7 @@ function describe(email: Email): { what: string; from: string } {
     case "help-request":
       return { what: `Help request: ${email.subject}`, from: email.staffName };
     case "ai-creator-ask":
-      return { what: `${email.staffName} asks you to pay for Design with AI on ${email.siteName}`, from: email.workspaceName };
+      return { what: `${email.staffName} asks you to ${email.buying === "steps" ? "buy more AI steps" : "pay for Design with AI"} on ${email.siteName}`, from: email.workspaceName };
     case "social-post-failed":
       return { what: `Social post about "${email.itemTitle}" not sent to ${email.networks.join(", ")}`, from: email.artistName };
   }

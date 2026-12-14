@@ -173,6 +173,10 @@ _Avoid_: Audit, scan, lint
 Paying for the AI site creator on one Site: a one-off charge that only a Workspace owner can approve (a Designer asks them), paid before the Site can be built from a Design direction. Before it, a Site may write two Design briefs and see their directions free. From the payment it opens 30 days of building, more briefs and steps, with a fair-use cap on steps in all and in any hour; at a cap, steps pause until another allowance applies.
 _Avoid_: AI fee, AI subscription
 
+**Step pack**:
+A fixed number of extra AI steps bought for one Site, on any Plan, by a Workspace owner (a Designer asks them). Its steps are used only once the Creator purchase's days and the Pro Plan's steps for the month are used or absent, and any left expire a year after it was bought.
+_Avoid_: Top-up, credits
+
 **Sample content**:
 Obviously fake items (lorem ipsum text, grey placeholder pictures) that fill a Component with nothing to show, such as a news list on a Site whose Artist has no news yet, in previews only. Never saved as the Artist's Content, never shown on a live Site, and gone once real Content exists.
 _Avoid_: Placeholder Content, dummy data, demo content
