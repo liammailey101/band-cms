@@ -200,7 +200,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-social-feed__link` | Social feed: a post's link to Instagram |
 | `.c-social-feed__image` | Social feed: a post's image |
 | `.c-social-feed__video` | Social feed: the mark on a video's cover image |
-| `.c-social-feed__note` | Social feed: the note shown in previews when there is nothing to show |
+| `.c-social-feed__note` | Social feed: the note above Sample posts in previews |
 | `.c-mailing-list` | Mailing list sign-up: the whole box |
 | `.c-mailing-list__heading` | Mailing list sign-up: its heading |
 | `.c-mailing-list__notice` | Mailing list sign-up: the message after signing up |
@@ -534,14 +534,14 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-video-gallery__items` | Video gallery: the videos |
 | `.c-video-gallery__item` | Video gallery: one video, with its title and description |
 | `.c-video-gallery__frame` | Video gallery: the 16:9 box holding a player |
-| `.c-video-gallery__player` | Video gallery: a player (YouTube, Vimeo or the browser's own) |
+| `.c-video-gallery__player` | Video gallery: a player (YouTube, Vimeo or the browser's own), or a sample video's grey still in previews |
 | `.c-video-gallery__title` | Video gallery: a video's title |
 | `.c-video-gallery__date` | Video gallery: a video's date |
 | `.c-video-gallery__description` | Video gallery: a video's description |
 | `.c-video-gallery__watch` | Video gallery: the link to watch on YouTube or Vimeo |
 | `.c-video-gallery__consent` | Video gallery: in place of the player until the visitor allows cookies |
 | `.c-video-gallery__consent-button` | Video gallery: the button that allows cookies and shows the player |
-| `.c-video-gallery__poster` | Video gallery: the 16:9 poster that plays the video |
+| `.c-video-gallery__poster` | Video gallery: the 16:9 poster that plays the video (a still, not a link, for sample videos in previews) |
 | `.c-video-gallery__image` | Video gallery: the poster's still (YouTube videos) |
 | `.c-video-gallery__play` | Video gallery: the round play mark on the poster |
 | `.c-video-gallery__dialog` | Video gallery: the pop-up player |
@@ -572,7 +572,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-video-picks__more` | Picked videos: the link to all videos |
 | `.c-video-picks__items` | Picked videos: the grid of videos |
 | `.c-video-picks__item` | Picked videos: one video, with its title, date and description |
-| `.c-video-picks__poster` | Picked videos: the 16:9 poster that plays the video |
+| `.c-video-picks__poster` | Picked videos: the 16:9 poster that plays the video (a still, not a link, for sample videos in previews) |
 | `.c-video-picks__image` | Picked videos: the poster's still (YouTube videos) |
 | `.c-video-picks__play` | Picked videos: the round play mark on the poster |
 | `.c-video-picks__title` | Picked videos: a video's title |

@@ -94,7 +94,7 @@ describe("Sample content", () => {
       const preview = (await render(component, contextFor(artist.id, true))).html;
       const live = (await render(component, contextFor(artist.id, false))).html;
       expect(preview, component.type).toMatch(/[Ss]ample|lorem|example\.com|instagram\.com|data:image\/svg/);
-      expect(live, component.type).not.toMatch(/[Ss]ample|lorem|example\.com|data:image\/svg/);
+      expect(live, component.type).not.toMatch(/[Ss]ample|lorem|example\.com|instagram\.com|data:image\/svg/);
     }
   });
 

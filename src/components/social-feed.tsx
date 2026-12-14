@@ -5,7 +5,6 @@ import { formatSiteDate } from "../content/dates";
 import { feedPostsOf, FEED_KEEP, type FeedPost } from "../social/feed-posts";
 import { defineComponent } from "./definition";
 import { SAMPLE_PICTURE_SRC } from "./media";
-import { samplePictureId } from "../content/example-item";
 
 /**
  * The Social feed (CONTEXT.md: Social feed): the Artist's recent Instagram
@@ -19,7 +18,7 @@ import { samplePictureId } from "../content/example-item";
 /** Made-up posts for previews: never stored, never shown live. */
 export function sampleFeedPosts(count: number, now: Date): FeedPost[] {
   return Array.from({ length: count }, (_, i) => ({
-    id: samplePictureId(i),
+    id: `sample-post-${i + 1}`,
     caption: `Sample post ${i + 1}: lorem ipsum dolor sit amet`,
     mediaType: i === 1 ? "VIDEO" : "IMAGE",
     permalink: "#sample-post",
