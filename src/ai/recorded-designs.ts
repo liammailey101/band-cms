@@ -1,12 +1,12 @@
-import type { FirstDesign } from "../db/schema";
+import type { DirectionLook } from "../db/schema";
 
 /**
- * Answers the stand-in model gives (ADR 0010): first designs in the shape
- * the real model returns, so the creator can be built, tested and tried
- * locally with no key and no cost. A brief mentioning a recording's word
- * gets that recording; any other brief gets the first.
+ * Answers the stand-in model gives (ADR 0010): Design directions in the
+ * shape the real model returns, so the creator can be built, tested and
+ * tried locally with no key and no cost. Every brief gets all three, the one
+ * whose word the brief mentions first.
  */
-export const RECORDED_FIRST_DESIGNS: readonly { when: string; design: FirstDesign }[] = [
+export const RECORDED_DIRECTIONS: readonly { when: string; design: DirectionLook }[] = [
   {
     when: "punk",
     design: {
@@ -78,6 +78,38 @@ a:focus-visible,
 }
 .c-release-latest__heading {
   font-style: italic;
+}
+a:focus-visible,
+.bc-button:focus-visible {
+  outline: 3px solid var(--bc-color-link);
+  outline-offset: 3px;
+}`,
+    },
+  },
+  {
+    when: "rock",
+    design: {
+      templateId: "dark-stage",
+      summary:
+        "A gig-led stage look: near-black with a hot magenta accent and tall condensed capitals, the next show front and centre. Dark stage suits a band whose brief is all about playing live.",
+      css: `/* Stand-in design: stage lights. */
+:root {
+  --bc-color-background: #08080c;
+  --bc-color-content-background: #08080c;
+  --bc-color-surface: #17171f;
+  --bc-color-text: #ececf1;
+  --bc-color-heading: #ffffff;
+  --bc-color-muted-text: #b4b4c0;
+  --bc-color-primary: #ff3d9a;
+  --bc-color-on-primary: #08080c;
+  --bc-color-link: #ff7ab8;
+  --bc-font-heading: "Bebas Neue", Impact, sans-serif;
+  --bc-font-body: "Inter", system-ui, sans-serif;
+  --bc-heading-case: uppercase;
+  --bc-heading-weight: 400;
+}
+.c-gig-next {
+  border-block: 2px solid var(--bc-color-primary);
 }
 a:focus-visible,
 .bc-button:focus-visible {

@@ -79,6 +79,7 @@ const NOT_SHOWN_ON_SITES = [
   "analytics_visitors", "analytics_days", "analytics_pages", "analytics_referrers", "analytics_actions", "analytics_social_visits",
   // Shown only by design preview links, which are never cached.
   "design_sessions",
+  "design_directions",
 ];
 
 describe("tables Site pages read (#152)", () => {

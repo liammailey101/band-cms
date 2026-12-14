@@ -1,137 +1,476 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { headers } from "next/headers";
+import { FIELD_GROUP } from "@/admin/components/field";
 import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
-import { adminPath, requireStaff } from "@/admin/request-context";
+import { siteAddress } from "@/admin/paths";
+import { adminOrigin, adminPath, requireStaff } from "@/admin/request-context";
 import { Badge } from "@/admin/ui/badge";
 import { Button } from "@/admin/ui/button";
 import { Label } from "@/admin/ui/label";
 import { Textarea } from "@/admin/ui/textarea";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
-import { configuredDesignModel, DESIGN_BRIEF_MAX_LENGTH, designSessionsFor } from "@/ai/design-sessions";
-import { getDb } from "@/db/client";
+import { designPreviewToken } from "@/ai/design-preview";
+import {
+  configuredDesignModel,
+  DESIGN_BRIEF_MAX_LENGTH,
+  designSessionsFor,
+  DIRECTIONS_OFFERED,
+  draftsReplacedByBuilding,
+  MIX_REQUEST_MAX_LENGTH,
+  type DesignDirectionSummary,
+  type DesignSessionSummary,
+} from "@/ai/design-sessions";
 import { formatSiteDateTime } from "@/content/dates";
+import { getDb } from "@/db/client";
+import { platformDomain } from "@/routing/platform-domain";
+import { DESIGN_PREVIEW_PREFIX } from "@/sites/resolve-path";
 
 type Props = {
   params: Promise<{ workspace: string; site: string }>;
-  searchParams: Promise<Partial<Record<"error" | "field" | "detail" | "session", string>>>;
+  searchParams: Promise<
+    Partial<
+      Record<
+        | "error"
+        | "field"
+        | "detail"
+        | "session"
+        | "mixed"
+        | "mix-failed"
+        | "built"
+        | "made"
+        | "changed"
+        | "skipped"
+        | "theme"
+        | "confirm",
+        string
+      >
+    >
+  >;
 };
 
-export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
+export async function generateMetadata({
+  searchParams,
+}: Pick<Props, "searchParams">): Promise<Metadata> {
   return { title: titleWithProblems("Design with AI", await searchParams) };
 }
 
 const FAILURES = {
-  refused: "The AI declined this brief, so no design came back. Try describing the Site differently.",
-  failed: "No usable design came back this time. Try again; if it keeps happening, tell us.",
+  refused:
+    "The AI declined this brief, so no directions came back. Try describing the Site differently.",
+  failed:
+    "No usable directions came back this time. Try again; if it keeps happening, tell us.",
 } as const;
 
 /**
- * The AI site creator (#207): a Designer writes a Design brief and gets back
- * one design, a Base template with the Site's whole look as CSS, to preview
- * with sample content. Nothing changes on the Site. Designers of the Site's
- * Artist and owners only.
+ * The AI site creator: a Designer writes a Design brief and gets three
+ * Design directions (a Base template with the Site's whole look as CSS),
+ * previewed side by side. They may ask for a mix, then build the Site from
+ * one: its Pages as Drafts and an unpublished Theme version. Nothing goes
+ * live until they publish. Designers of the Site's Artist and owners only.
  */
 export default async function DesignScreen({ params, searchParams }: Props) {
   const { workspace: slug, site: siteId } = await params;
   const query = await searchParams;
   const { staff } = await requireStaff(slug);
-  const { site, sessions } = await designSessionsFor(getDb(), staff, siteId).catch(notFoundOnRefusal);
+  const { site, sessions } = await designSessionsFor(
+    getDb(),
+    staff,
+    siteId,
+  ).catch(notFoundOnRefusal);
   const ready = configuredDesignModel() !== null;
   const problems = problemsFromQuery(query);
-  const briefError = problems.find((p) => p.field === "brief")?.message ?? null;
-  const otherError = problems.find((p) => p.field !== "brief")?.message ?? null;
+  const fieldError = (field: string) =>
+    problems.find((p) => p.field === field)?.message ?? null;
+  const otherError = problems.find((p) => !p.field)?.message ?? null;
   const base = adminPath(slug, `/sites/${siteId}/design`);
+  const siteOrigin = siteAddress(
+    adminOrigin(await headers()),
+    site.subdomain,
+    platformDomain(),
+  );
+  const now = new Date();
+  const previewOf = (direction: DesignDirectionSummary) =>
+    `${siteOrigin}${DESIGN_PREVIEW_PREFIX}/${designPreviewToken(direction.id, now)}`;
+  const confirming =
+    query.session && query.confirm
+      ? { sessionId: query.session, directionId: query.confirm }
+      : null;
+  const replaced = confirming
+    ? await draftsReplacedByBuilding(
+        getDb(),
+        staff,
+        siteId,
+        confirming.sessionId,
+        confirming.directionId,
+      ).catch(notFoundOnRefusal)
+    : [];
+  const notice = query.built
+    ? builtNotice(query)
+    : query.mixed
+      ? `Mixed: direction ${query.mixed} is below.`
+      : query["mix-failed"]
+        ? "No usable mix came back this time. Try asking differently."
+        : null;
 
   return (
     <>
-      <PageHeader title={`${site.name}: Design with AI`} back={{ href: adminPath(slug, `/sites/${siteId}`), label: `${site.name}: Pages` }}>
-        Describe the Site you want and the AI site creator designs it: a Base template and the whole look. Nothing changes on the Site.
+      <PageHeader
+        title={`${site.name}: Design with AI`}
+        back={{
+          href: adminPath(slug, `/sites/${siteId}`),
+          label: `${site.name}: Pages`,
+        }}
+      >
+        Describe the Site you want and the AI site creator offers three Design
+        directions. Building from one changes only Drafts.
       </PageHeader>
 
+      {notice ? <Notice className="mb-6">{notice}</Notice> : null}
+      {otherError ? (
+        <p role="alert" className="mb-6 font-medium text-destructive">
+          {otherError}
+        </p>
+      ) : null}
+
       {!ready ? (
-        <Notice className="mb-6">Design with AI is not set up yet on this copy of Band CMS, so briefs can&apos;t be sent. Everything else works as usual.</Notice>
+        <Notice className="mb-6">
+          Design with AI is not set up yet on this copy of Band CMS, so briefs
+          can&apos;t be sent. Everything else works as usual.
+        </Notice>
       ) : (
-        <FormChecks idPrefix="design" problems={problems.filter((p) => p.field === "brief")}>
-          {otherError ? (
-            <p role="alert" className="mb-6 font-medium text-destructive">
-              {otherError}
-            </p>
-          ) : null}
-          <form id="brief" method="post" action={`${base}/start`} noValidate className="mb-10 grid max-w-3xl gap-4">
-            <div data-invalid={briefError ? "" : undefined} className="grid gap-2 data-[invalid]:border-l-4 data-[invalid]:border-destructive data-[invalid]:pl-3">
-              <Label htmlFor="design-brief">Design brief</Label>
-              <p id="design-brief-hint" className="text-sm text-muted-foreground">
-                The band, the feel you&apos;re after, colours, fonts, Sites you admire and what you like about them. Plain words are fine.
-              </p>
-              {briefError ? (
-                <p id="design-brief-error" className="text-sm font-medium text-destructive">
-                  {briefError}
-                </p>
-              ) : null}
-              <Textarea
-                id="design-brief"
-                name="brief"
-                rows={8}
-                maxLength={DESIGN_BRIEF_MAX_LENGTH}
-                aria-describedby={["design-brief-hint", briefError ? "design-brief-error" : ""].filter(Boolean).join(" ")}
-                aria-invalid={briefError ? true : undefined}
-              />
-            </div>
+        <FormChecks
+          idPrefix="design"
+          problems={problems.filter((p) => p.field === "brief")}
+        >
+          <form
+            id="brief"
+            method="post"
+            action={`${base}/start`}
+            noValidate
+            className="mb-10 grid max-w-3xl gap-4"
+          >
+            <TextField
+              id="design-brief"
+              name="brief"
+              label="Design brief"
+              hint="The band, the feel you're after, colours, fonts, Sites you admire and what you like about them. Plain words are fine."
+              maxLength={DESIGN_BRIEF_MAX_LENGTH}
+              rows={8}
+              error={fieldError("brief")}
+            />
             <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit">Create a design</Button>
-              <p className="text-sm text-muted-foreground">This can take a few minutes. Keep this page open.</p>
+              <Button type="submit">Offer three directions</Button>
+              <p className="text-sm text-muted-foreground">
+                This can take a few minutes. Keep this page open.
+              </p>
             </div>
           </form>
         </FormChecks>
       )}
 
-      <section aria-labelledby="designs-heading" className="grid gap-4">
+      <section aria-labelledby="designs-heading" className="grid gap-6">
         <h2 id="designs-heading" className="text-lg font-semibold">
-          Designs
+          Briefs
         </h2>
-        {sessions.length === 0 ? <p className="text-sm text-muted-foreground">No designs yet.</p> : null}
+        {sessions.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No briefs yet.</p>
+        ) : null}
         {sessions.map((session) => (
-          <article
+          <SessionCard
             key={session.id}
-            id={`design-${session.id}`}
-            aria-labelledby={`design-${session.id}-heading`}
-            className="grid gap-3 rounded-lg border bg-card p-4"
-            data-current={query.session === session.id ? "" : undefined}
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 id={`design-${session.id}-heading`} className="font-semibold">
-                {session.design ? `Design on ${session.templateName ?? "a Base template"}` : "No design"}
-              </h3>
-              {query.session === session.id ? <Badge>New</Badge> : null}
-              <span className="text-sm text-muted-foreground">{`${formatSiteDateTime(session.createdAt)}${session.createdBy ? ` · ${session.createdBy}` : ""}`}</span>
-            </div>
-            <p className="whitespace-pre-line text-sm">
-              <span className="font-medium">Brief: </span>
-              {session.brief}
-            </p>
-            {session.design ? (
-              <>
-                <p>{session.design.summary}</p>
-                <form method="post" action={`${base}/${session.id}/preview`} target="_blank">
-                  <Button type="submit" variant="outline">
-                    Preview the home Page<span className="sr-only"> of this design (opens in a new tab)</span>
-                  </Button>
-                </form>
-                <details className="text-sm">
-                  <summary className="cursor-pointer font-medium">The CSS it wrote</summary>
-                  <pre tabIndex={0} aria-label="The CSS it wrote" className="mt-2 max-h-96 overflow-auto rounded-md bg-muted p-3 font-mono text-xs">{session.design.css}</pre>
-                </details>
-              </>
-            ) : session.failure ? (
-              <p className="text-sm text-muted-foreground">{FAILURES[session.failure]}</p>
-            ) : (
-              <p className="text-sm text-muted-foreground">Still working, or stopped before it finished.</p>
-            )}
-          </article>
+            session={session}
+            isNew={query.session === session.id}
+            base={base}
+            previewOf={previewOf}
+            ready={ready}
+            mixProblems={
+              query.session === session.id
+                ? problems.filter((p) => p.field === "instruction")
+                : []
+            }
+            confirm={
+              confirming?.sessionId === session.id && replaced.length > 0
+                ? { directionId: confirming.directionId, pages: replaced }
+                : null
+            }
+          />
         ))}
       </section>
     </>
   );
+}
+
+function SessionCard({
+  session,
+  isNew,
+  base,
+  previewOf,
+  ready,
+  mixProblems,
+  confirm,
+}: {
+  session: DesignSessionSummary;
+  isNew: boolean;
+  base: string;
+  previewOf: (direction: DesignDirectionSummary) => string;
+  ready: boolean;
+  mixProblems: ReturnType<typeof problemsFromQuery>;
+  confirm: { directionId: string; pages: string[] } | null;
+}) {
+  const offered = session.directions.filter(
+    (d) => d.mixRequest === null,
+  ).length;
+  const confirming = confirm
+    ? session.directions.find((d) => d.id === confirm.directionId)
+    : undefined;
+  const heading = `design-${session.id}-heading`;
+  return (
+    <article
+      id={`design-${session.id}`}
+      aria-labelledby={heading}
+      className="grid gap-4 rounded-lg border bg-card p-4"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <h3
+          id={heading}
+          className="font-semibold"
+        >{`Brief of ${formatSiteDateTime(session.createdAt)}`}</h3>
+        {isNew ? <Badge>Latest</Badge> : null}
+        {session.createdBy ? (
+          <span className="text-sm text-muted-foreground">
+            {session.createdBy}
+          </span>
+        ) : null}
+      </div>
+      <p className="whitespace-pre-line text-sm">{session.brief}</p>
+      {session.directions.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {session.failure
+            ? FAILURES[session.failure]
+            : "Still working, or stopped before it finished."}
+        </p>
+      ) : (
+        <>
+          {offered < DIRECTIONS_OFFERED ? (
+            <p className="text-sm text-muted-foreground">{`Only ${offered} of ${DIRECTIONS_OFFERED} directions came back usable for this brief. Pick from these, ask for a mix, or send the brief again.`}</p>
+          ) : null}
+          {confirm && confirming ? (
+            <div
+              id="confirm-build"
+              role="alert"
+              className="grid gap-3 rounded-md border border-destructive p-4"
+            >
+              <h4 className="font-semibold">{`Replace unpublished changes on ${confirm.pages.length} ${confirm.pages.length === 1 ? "Page" : "Pages"}?`}</h4>
+              <p className="text-sm">{`Building Direction ${confirming.number} gives these Pages new Drafts, so the unpublished changes on them now will be lost. What visitors see stays as it is.`}</p>
+              <ul className="list-disc pl-6 text-sm">
+                {confirm.pages.map((title, i) => (
+                  <li key={i}>{title}</li>
+                ))}
+              </ul>
+              <form
+                method="post"
+                action={`${base}/${session.id}/${confirming.id}/build`}
+                className="flex flex-wrap gap-2"
+              >
+                <input type="hidden" name="replaceDrafts" value="yes" />
+                <Button type="submit" variant="destructive">
+                  {`Replace and build Direction ${confirming.number}`}
+                </Button>
+                <Button asChild variant="outline">
+                  <Link
+                    href={`${base}?session=${session.id}#design-${session.id}`}
+                  >
+                    Cancel
+                  </Link>
+                </Button>
+              </form>
+            </div>
+          ) : null}
+          <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr))]">
+            {session.directions.map((direction) => (
+              <DirectionCard
+                key={direction.id}
+                sessionId={session.id}
+                direction={direction}
+                preview={previewOf(direction)}
+                base={base}
+                built={session.builtDirectionId === direction.id}
+              />
+            ))}
+          </ul>
+          {ready && session.mixesLeft > 0 ? (
+            <FormChecks idPrefix={`mix-${session.id}`} problems={mixProblems}>
+              <form
+                id={`mix-${session.id}`}
+                method="post"
+                action={`${base}/${session.id}/mix`}
+                noValidate
+                className="grid max-w-3xl gap-3"
+              >
+                <TextField
+                  id={`mix-${session.id}-instruction`}
+                  name="instruction"
+                  label="Ask for a mix"
+                  hint={`Say what to take from which direction, such as "the fonts of 2 with the colours of 1". ${session.mixesLeft} more ${session.mixesLeft === 1 ? "mix" : "mixes"} for this brief.`}
+                  maxLength={MIX_REQUEST_MAX_LENGTH}
+                  rows={2}
+                  error={mixProblems[0]?.message ?? null}
+                />
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  className="justify-self-start"
+                >
+                  Mix
+                </Button>
+              </form>
+            </FormChecks>
+          ) : null}
+        </>
+      )}
+    </article>
+  );
+}
+
+function DirectionCard({
+  sessionId,
+  direction,
+  preview,
+  base,
+  built,
+}: {
+  sessionId: string;
+  direction: DesignDirectionSummary;
+  preview: string;
+  base: string;
+  built: boolean;
+}) {
+  const name = `Direction ${direction.number}`;
+  return (
+    <li className="grid content-start gap-3 rounded-md border p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h4 className="font-semibold">{`${name}: ${direction.templateName ?? direction.templateId}`}</h4>
+        {direction.mixRequest ? <Badge variant="muted">Mix</Badge> : null}
+        {built ? <Badge>Built</Badge> : null}
+      </div>
+      {/* A small picture of the home page; the link below opens it to use. */}
+      <div
+        className="h-[288px] w-full max-w-[384px] overflow-hidden rounded border bg-muted"
+        aria-hidden="true"
+      >
+        <iframe
+          src={preview}
+          title={`${name} home page preview`}
+          tabIndex={-1}
+          loading="lazy"
+          inert
+          className="pointer-events-none h-[960px] w-[1280px] origin-top-left scale-[0.3] border-0"
+        />
+      </div>
+      {direction.mixRequest ? (
+        <p className="text-sm text-muted-foreground">{`Asked for: ${direction.mixRequest}`}</p>
+      ) : null}
+      <p className="text-sm">{direction.summary}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline">
+          <Link href={preview} target="_blank" rel="noreferrer">
+            Preview
+            <span className="sr-only">{` ${name} (opens in a new tab)`}</span>
+          </Link>
+        </Button>
+        <form
+          method="post"
+          action={`${base}/${sessionId}/${direction.id}/build`}
+        >
+          <Button type="submit">
+            Build the Site from this
+            <span className="sr-only">{` (${name})`}</span>
+          </Button>
+        </form>
+      </div>
+      <details className="text-sm">
+        <summary className="cursor-pointer font-medium">
+          The CSS it wrote
+        </summary>
+        <pre
+          tabIndex={0}
+          aria-label={`${name} CSS`}
+          className="mt-2 max-h-96 overflow-auto rounded-md bg-muted p-3 font-mono text-xs"
+        >
+          {direction.css}
+        </pre>
+      </details>
+    </li>
+  );
+}
+
+/** A labelled text box, as `Field` is for one line; its form's FormChecks shows any problem in the summary. */
+function TextField({
+  id,
+  name,
+  label,
+  hint,
+  maxLength,
+  rows,
+  error,
+}: {
+  id: string;
+  name: string;
+  label: string;
+  hint: string;
+  maxLength: number;
+  rows: number;
+  error: string | null;
+}) {
+  return (
+    <div data-invalid={error ? "" : undefined} className={FIELD_GROUP}>
+      <Label htmlFor={id}>{label}</Label>
+      <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+        {hint}
+      </p>
+      {error ? (
+        <p id={`${id}-error`} className="text-sm font-medium text-destructive">
+          {error}
+        </p>
+      ) : null}
+      <Textarea
+        id={id}
+        name={name}
+        rows={rows}
+        maxLength={maxLength}
+        aria-describedby={[error ? `${id}-error` : "", `${id}-hint`]
+          .filter(Boolean)
+          .join(" ")}
+        aria-invalid={error ? true : undefined}
+      />
+    </div>
+  );
+}
+
+/** What building did, from the build's redirect. */
+function builtNotice(
+  query: Partial<Record<"made" | "changed" | "skipped" | "theme", string>>,
+) {
+  const n = (value: string | undefined) => Number(value ?? 0) || 0;
+  const pages = (count: number) => `${count} ${count === 1 ? "Page" : "Pages"}`;
+  const parts = [
+    `Built. ${pages(n(query.changed))} got new Drafts and ${pages(n(query.made))} were added unpublished.`,
+  ];
+  if (n(query.skipped) > 0)
+    parts.push(
+      `${pages(n(query.skipped))} were left out because another Page already uses the address.`,
+    );
+  parts.push(
+    query.theme === "same"
+      ? "The Theme already had this look, so it has no new version."
+      : "The Theme has a new unpublished version.",
+  );
+  parts.push(
+    "Check them, then publish the Pages and the Theme to show visitors.",
+  );
+  return parts.join(" ");
 }

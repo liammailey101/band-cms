@@ -1,4 +1,5 @@
-import type { FirstDesignRequest } from "./design-model";
+import type { DirectionLook } from "../db/schema";
+import type { DesignContext, DirectionsRequest, MixRequest } from "./design-model";
 
 /**
  * What the creator tells the model about the job, the same for every brief.
@@ -17,10 +18,10 @@ How your CSS is used:
 
 Every Site must meet WCAG 2.2 AA, so your CSS must too: text contrast at least 4.5:1 (3:1 for large text and for borders that show a control), a clearly visible focus style on links and buttons, nothing shown only by colour, any animation or transition stopped under prefers-reduced-motion, and layouts that work from a 320px-wide phone to a wide desktop screen without sideways scrolling.
 
-Answer with the template id, the CSS, and a summary: two or three plain sentences in British English telling the Designer what the look is and why it fits their brief.`;
+Each look you give is a template id, the CSS, and a summary: two or three plain sentences in British English telling the Designer what the look is and why it fits their brief.`;
 
 /** The reference the model designs against: the templates, the class names and the fonts. The same for every brief, so it can be cached. */
-export function firstDesignReference(request: Pick<FirstDesignRequest, "templates" | "classNames" | "fonts">) {
+export function designReference(request: Pick<DesignContext, "templates" | "classNames" | "fonts">) {
   return [
     "Base templates (id: name. what it looks like):",
     ...request.templates.map((t) => `- ${t.id}: ${t.name}. ${t.description}`),
@@ -33,9 +34,24 @@ export function firstDesignReference(request: Pick<FirstDesignRequest, "template
   ].join("\n");
 }
 
-/** The brief itself, and on a second try what was wrong with the first answer. */
-export function firstDesignBriefMessage(request: Pick<FirstDesignRequest, "artistName" | "siteName" | "brief" | "retry">) {
-  const brief = `Artist: ${request.artistName}\nSite: ${request.siteName}\n\nDesign brief from the Designer:\n${request.brief}`;
-  if (!request.retry) return brief;
-  return `${brief}\n\nYour last answer could not be used: ${request.retry.problem}\nYour last CSS was:\n${request.retry.answer.css}\n\nAnswer again with that fixed.`;
+function briefOf(request: Pick<DesignContext, "artistName" | "siteName" | "brief">) {
+  return `Artist: ${request.artistName}\nSite: ${request.siteName}\n\nDesign brief from the Designer:\n${request.brief}`;
+}
+
+const lookText = (look: DirectionLook) => `Template: ${look.templateId}\nSummary: ${look.summary}\nCSS:\n${look.css}`;
+
+/** Ask for three directions; on a second try, what was wrong with the first answer. */
+export function directionsMessage(request: DirectionsRequest) {
+  const ask = `${briefOf(request)}\n\nOffer three Design directions for this brief: three looks clearly different from each other (in mood, colour and type, and where it helps, in Base template), each one a complete answer to the brief.`;
+  if (!request.retry) return ask;
+  const last = request.retry.answer.map((look, i) => `Direction ${i + 1}:\n${lookText(look)}`).join("\n\n");
+  return `${ask}\n\nYour last answer could not be used: ${request.retry.problem}\nYour last answer was:\n${last}\n\nAnswer again with that fixed.`;
+}
+
+/** Ask for one direction mixing those offered, as the Designer asked. */
+export function mixMessage(request: MixRequest) {
+  const offered = request.offered.map((look) => `Direction ${look.number}:\n${lookText(look)}`).join("\n\n");
+  const ask = `${briefOf(request)}\n\nDesign directions offered so far:\n\n${offered}\n\nThe Designer asks for a new direction mixing these: ${request.instruction}\nGive one complete look that does what they ask.`;
+  if (!request.retry) return ask;
+  return `${ask}\n\nYour last answer could not be used: ${request.retry.problem}\nYour last CSS was:\n${request.retry.answer.css}\n\nAnswer again with that fixed.`;
 }
