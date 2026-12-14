@@ -319,15 +319,16 @@ export async function takeDesignStep(
       const newsPostIds = await startAiNewsDrafts(tx, site.artistId, actor.id, words.news);
       const profileProposal: ProfileProposal | null = words.profile && { ...words.profile, answer: null, answeredBy: null };
       await tx.update(designSteps).set({ status: "done", newsPostIds, profileProposal }).where(eq(designSteps.id, step.id));
-      return { news: newsPostIds.length, profile: profileProposal !== null };
+      return { newsPostIds, profile: profileProposal !== null };
     });
+    for (const newsPostId of wrote?.newsPostIds ?? []) log.info("news.created", { artistId: site.artistId, newsPostId, madeByAi: true });
     log.info("design.step_taken", {
       designSessionId: session.id,
       number: step.number,
       pages: changedPaths.length,
       cssChanged: applied.css !== customCss,
       check: report?.state ?? "not-run",
-      newsDrafts: wrote?.news ?? 0,
+      newsDrafts: wrote?.newsPostIds.length ?? 0,
       profileProposed: wrote?.profile ?? false,
     });
     return { number: step.number, ok: true as const };

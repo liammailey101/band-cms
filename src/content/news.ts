@@ -145,9 +145,12 @@ export async function createNewsPostFrom(db: Db, actor: Actor, artistId: string,
 /**
  * Start News posts the AI site creator wrote in a Design step (#214): each a
  * Draft only, marked as made by AI, named clear of the Artist's other posts.
- * The creator never changes existing posts. The step's own permission
- * (designing the Site) covers this: nothing goes live until a person who may
- * publish News does so. Run inside the step's transaction.
+ * The creator never changes existing posts. Owners and Designers run Design
+ * sessions, and the creator may add Content as Drafts in them (Release 3
+ * decisions), so this needs no right to edit Content: a Designer can't open
+ * these, and nothing goes live until an Editor or owner checks and publishes
+ * it. Run inside the step's transaction; the caller logs `news.created` once
+ * it commits.
  */
 export async function startAiNewsDrafts(tx: Tx, artistId: string, createdBy: string, posts: NewsPostDraft[]) {
   if (posts.length === 0) return [];
@@ -163,7 +166,6 @@ export async function startAiNewsDrafts(tx: Tx, artistId: string, createdBy: str
       .values({ artistId, slug, title: post.title, draft: { ...post, slug }, createdBy, madeByAi: true })
       .returning({ id: newsPosts.id });
     ids.push(created.id);
-    log.info("news.created", { artistId, newsPostId: created.id, madeByAi: true });
   }
   return ids;
 }

@@ -1823,11 +1823,6 @@ export const designReferenceSites = pgTable(
 export type DesignStepBefore = { customCss: string; pages: { pageId: string; draft: PageDraft | null }[] };
 
 /**
- * One step of refining a built Design session (CONTEXT.md: Design session):
- * the Designer's suggestion, what the creator answered, and what the Site's
- * Drafts held before it, for Undo. Only one step of a session works at a time.
- */
-/**
  * Artist profile text the creator proposed in a step (#214); null fields are
  * left as they are. The profile is live on save, so nothing changes until a
  * person who may edit it accepts.
@@ -1844,6 +1839,11 @@ export type ProfileProposal = {
 /** What a step keeps of its aim (#212): which Component, what it was called, where, and the part pointed at. */
 export type StoredAim = { componentId: string; name: string; path: string; part: string | null };
 
+/**
+ * One step of refining a built Design session (CONTEXT.md: Design session):
+ * the Designer's suggestion, what the creator answered, and what the Site's
+ * Drafts held before it, for Undo. Only one step of a session works at a time.
+ */
 export const designSteps = pgTable(
   "design_steps",
   {

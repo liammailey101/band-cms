@@ -156,20 +156,9 @@ export async function saveArtistProfile(db: Db, actor: Actor, artistId: string, 
 
   // Every field is checked, so a refused form lists all its problems at once.
   const { bookingName, bookingEmail, bookingPhone, ...fields } = checkFields({
-    shortBio: () => {
-      const shortBio = input.shortBio.trim();
-      if (shortBio.length > 500) throw new WorkspaceError("short-bio-too-long", "shortBio");
-      return shortBio;
-    },
-    longBio: () => {
-      if (input.longBio.length > 50_000) throw new WorkspaceError("body-too-long", "longBio");
-      return richTextFromInput(input.longBio, "longBio");
-    },
-    genre: () => {
-      const genre = input.genre.trim();
-      if (genre.length > 100) throw new WorkspaceError("genre-too-long", "genre");
-      return genre;
-    },
+    shortBio: () => checkShortBio(input.shortBio),
+    longBio: () => checkLongBio(input.longBio),
+    genre: () => checkGenre(input.genre),
     logo: () => images(logoId ? [logoId] : [], "logo")[0] ?? null,
     socialLinks: () =>
       linesOf(input.socialLinks, { maxLines: 20, maxLength: 500 }, "profile-social-links-invalid", "socialLinks").map((line) => {
@@ -222,26 +211,29 @@ export async function saveArtistProfile(db: Db, actor: Actor, artistId: string, 
 /** Profile text to change; a field left out stays as it is. */
 export type ProfileTextInput = { shortBio?: string; longBio?: string; genre?: string };
 
-/** Profile text checked as the profile form checks it: the short bio, the long bio as typed, and the genre. */
+function checkShortBio(text: string) {
+  const shortBio = text.trim();
+  if (shortBio.length > 500) throw new WorkspaceError("short-bio-too-long", "shortBio");
+  return shortBio;
+}
+
+function checkLongBio(text: string) {
+  if (text.length > 50_000) throw new WorkspaceError("body-too-long", "longBio");
+  return richTextFromInput(text, "longBio");
+}
+
+function checkGenre(text: string) {
+  const genre = text.trim();
+  if (genre.length > 100) throw new WorkspaceError("genre-too-long", "genre");
+  return genre;
+}
+
+/** Profile text checked as the profile form checks it: the short bio, the long bio as typed, and the genre (any left out stay out). */
 export function profileTextFromInput(input: ProfileTextInput) {
   return checkFields({
-    shortBio: () => {
-      if (input.shortBio === undefined) return undefined;
-      const shortBio = input.shortBio.trim();
-      if (shortBio.length > 500) throw new WorkspaceError("short-bio-too-long", "shortBio");
-      return shortBio;
-    },
-    longBio: () => {
-      if (input.longBio === undefined) return undefined;
-      if (input.longBio.length > 50_000) throw new WorkspaceError("body-too-long", "longBio");
-      return richTextFromInput(input.longBio, "longBio");
-    },
-    genre: () => {
-      if (input.genre === undefined) return undefined;
-      const genre = input.genre.trim();
-      if (genre.length > 100) throw new WorkspaceError("genre-too-long", "genre");
-      return genre;
-    },
+    shortBio: () => (input.shortBio === undefined ? undefined : checkShortBio(input.shortBio)),
+    longBio: () => (input.longBio === undefined ? undefined : checkLongBio(input.longBio)),
+    genre: () => (input.genre === undefined ? undefined : checkGenre(input.genre)),
   });
 }
 
