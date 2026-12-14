@@ -1,9 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
 import { anthropicDesignModel, type DesignClient } from "./anthropic-design-model";
-import { chosenDesignModel, costEstimateUsd, type FirstDesignRequest } from "./design-model";
+import { chosenDesignModel, costEstimateUsd, type DirectionsRequest } from "./design-model";
 
-const request: FirstDesignRequest = {
+const request: DirectionsRequest = {
   artistName: "The Undertones",
   siteName: "Main",
   brief: "Punk, black and white.",
@@ -61,13 +61,13 @@ describe("cost estimate", () => {
 });
 
 describe("the creator on Anthropic's models", () => {
-  it("asks the chosen model for a design with structured output, server-side fallbacks and the reference cached", async () => {
+  it("asks the chosen model for directions with structured output, server-side fallbacks and the reference cached", async () => {
     const design = { templateId: "photo-hero", css: ".c-header { color: red; }", summary: "Loud." };
-    const { client, asked } = fakeClient({ message: { model: "claude-fable-5-2", stop_reason: "end_turn", usage, parsed_output: design } });
+    const { client, asked } = fakeClient({ message: { model: "claude-fable-5-2", stop_reason: "end_turn", usage, parsed_output: { directions: [design] } } });
 
-    const answer = await anthropicDesignModel("claude-fable-5-2", client).firstDesign(request);
+    const answer = await anthropicDesignModel("claude-fable-5-2", client).directions(request);
 
-    expect(answer).toEqual({ ok: true, answer: design, usage: { model: "claude-fable-5-2", inputTokens: 9000, outputTokens: 3000, cacheReadTokens: 8000, cacheWriteTokens: 0 } });
+    expect(answer).toEqual({ ok: true, answer: [design], usage: { model: "claude-fable-5-2", inputTokens: 9000, outputTokens: 3000, cacheReadTokens: 8000, cacheWriteTokens: 0 } });
     const [params] = asked;
     expect(params).toMatchObject({ model: "claude-fable-5-2", fallbacks: "default", betas: ["server-side-fallback-2026-07-01"], output_config: { effort: "high" } });
     expect(params).not.toHaveProperty("thinking");
@@ -75,20 +75,34 @@ describe("the creator on Anthropic's models", () => {
     expect(system[1]).toMatchObject({ cache_control: { type: "ephemeral" } });
     expect(system[1].text).toContain(".c-header: Header");
     expect(JSON.stringify(params.messages)).toContain("Punk, black and white.");
+    expect(JSON.stringify(params.messages)).toContain("three Design directions");
+  });
+
+  it("asks for a mix with the directions offered and what the Designer asked", async () => {
+    const look = { templateId: "photo-hero", css: ".c-header { color: red; }", summary: "Loud." };
+    const { client, asked } = fakeClient({ message: { model: "claude-fable-5-2", stop_reason: "end_turn", usage, parsed_output: look } });
+
+    const { retry: _, ...context } = request;
+    const answer = await anthropicDesignModel("claude-fable-5-2", client).mix({ ...context, offered: [{ ...look, number: 2 }], instruction: "fonts of 2, colours of 1" });
+
+    expect(answer).toMatchObject({ ok: true, answer: look });
+    const message = JSON.stringify(asked[0].messages);
+    expect(message).toContain("Direction 2:");
+    expect(message).toContain("fonts of 2, colours of 1");
   });
 
   it("says when the model declined, and when its answer could not be read", async () => {
     const refused = fakeClient({ message: { model: "claude-fable-5-2", stop_reason: "refusal", usage, parsed_output: null } });
     const unreadable = fakeClient({ message: { model: "claude-fable-5-2", stop_reason: "max_tokens", usage, parsed_output: null } });
 
-    expect(await anthropicDesignModel("claude-fable-5-2", refused.client).firstDesign(request)).toMatchObject({ ok: false, reason: "refused" });
-    expect(await anthropicDesignModel("claude-fable-5-2", unreadable.client).firstDesign(request)).toMatchObject({ ok: false, reason: "failed" });
+    expect(await anthropicDesignModel("claude-fable-5-2", refused.client).directions(request)).toMatchObject({ ok: false, reason: "refused" });
+    expect(await anthropicDesignModel("claude-fable-5-2", unreadable.client).directions(request)).toMatchObject({ ok: false, reason: "failed" });
   });
 
   it("puts what was wrong with the last answer in a retry", async () => {
     const { client, asked } = fakeClient({ message: { model: "claude-fable-5-2", stop_reason: "end_turn", usage, parsed_output: null } });
 
-    await anthropicDesignModel("claude-fable-5-2", client).firstDesign({ ...request, retry: { answer: { templateId: "photo-hero", css: "@import x;", summary: "" }, problem: "No @import." } });
+    await anthropicDesignModel("claude-fable-5-2", client).directions({ ...request, retry: { answer: [{ templateId: "photo-hero", css: "@import x;", summary: "" }], problem: "No @import." } });
 
     expect(JSON.stringify(asked[0].messages)).toContain("No @import.");
   });
@@ -97,7 +111,7 @@ describe("the creator on Anthropic's models", () => {
     const failed = fakeClient({ error: new Anthropic.APIConnectionError({ message: "down" }) });
     const bug = fakeClient({ error: new TypeError("bug") });
 
-    expect(await anthropicDesignModel("claude-fable-5-2", failed.client).firstDesign(request)).toEqual({ ok: false, reason: "failed", usage: null });
-    await expect(anthropicDesignModel("claude-fable-5-2", bug.client).firstDesign(request)).rejects.toThrow("bug");
+    expect(await anthropicDesignModel("claude-fable-5-2", failed.client).directions(request)).toEqual({ ok: false, reason: "failed", usage: null });
+    await expect(anthropicDesignModel("claude-fable-5-2", bug.client).directions(request)).rejects.toThrow("bug");
   });
 });

@@ -280,6 +280,60 @@ function frameStart(registry: ComponentRegistry) {
   });
 }
 
+/** A Page to put in a Site's Drafts: the Site frame, a Content type's main Detail layout, or a Page at its address. */
+export type DraftedPage = { kind: "frame" } | { kind: "detail"; detailOf: ContentType } | { kind: "page" };
+
+/**
+ * Give a Site's Drafts these Pages' Components, as the AI site creator does
+ * when it builds a Design direction (#210). A Page the Site already has (the
+ * same address, its Site frame, or its main Detail layout for the type) gets
+ * a new Draft holding them, keeping its own address, title and search
+ * settings; any other is added unpublished. Live Pages are never changed,
+ * published or deleted, and Pages not listed are left alone. A new Page whose
+ * address another Page already uses is skipped. Says how many Drafts it
+ * changed, made and skipped.
+ */
+export async function draftPagesOnSite(
+  db: Db,
+  actor: Actor,
+  siteId: string,
+  wanted: (DraftedPage & { path: string; title: string; components: PageDraft["components"] })[],
+) {
+  const site = await siteForDesign(db, actor, siteId);
+  const counts = { changed: 0, made: 0, skipped: 0 };
+  await db.transaction(async (tx) => {
+    // One build at a time per Site, as for address changes.
+    await tx.select({ id: sites.id }).from(sites).where(eq(sites.id, siteId)).for("update");
+    const rows = await tx.select().from(pages).where(eq(pages.siteId, siteId));
+    for (const page of wanted) {
+      const existing = rows.find((row) =>
+        page.kind === "frame" ? row.isFrame : page.kind === "detail" ? row.detailOf === page.detailOf && row.detailTag === null : !row.isFrame && row.detailOf === null && row.path === page.path,
+      );
+      if (existing) {
+        const current = existing.draft ?? (await liveSnapshot(tx, existing));
+        await tx.update(pages).set({ draft: { ...current, components: page.components } }).where(eq(pages.id, existing.id));
+        counts.changed++;
+        continue;
+      }
+      if (rows.some((row) => row.path === page.path || row.draft?.path === page.path)) {
+        counts.skipped++;
+        continue;
+      }
+      const draft: PageDraft = { path: page.path, title: page.title, seoTitle: null, seoDescription: null, components: page.components };
+      await tx.insert(pages).values({
+        siteId,
+        path: page.path,
+        title: page.title,
+        draft,
+        ...(page.kind === "frame" ? { isFrame: true } : page.kind === "detail" ? { detailOf: page.detailOf } : {}),
+      });
+      counts.made++;
+    }
+  });
+  log.info("page.drafts_built", { artistId: site.artistId, siteId, ...counts });
+  return counts;
+}
+
 /** A Page as its editor sees it: the Draft if there is one, else the live Page. */
 export async function editablePage(db: Db, actor: Actor, pageId: string) {
   const { row, site } = await pageForDesign(db, actor, pageId);

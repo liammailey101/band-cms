@@ -1,18 +1,21 @@
-import type { FirstDesign } from "../db/schema";
+import type { DirectionLook } from "../db/schema";
 
 /**
  * The one way the AI site creator reaches a model (ADR 0010). Everything
- * else (the brief, checking the answer, storing it) is the creator's own,
+ * else (the brief, checking the answers, storing them) is the creator's own,
  * so another model or provider replaces only an implementation of this.
  */
 export interface DesignModel {
   /** The model's name, for the log (such as "claude-fable-5-2", or "stand-in"). */
   readonly name: string;
-  firstDesign(request: FirstDesignRequest): Promise<DesignModelAnswer<FirstDesign>>;
+  /** Three different Design directions for a brief. */
+  directions(request: DirectionsRequest): Promise<DesignModelAnswer<DirectionLook[]>>;
+  /** One new direction mixing those offered, as the Designer asked. */
+  mix(request: MixRequest): Promise<DesignModelAnswer<DirectionLook>>;
 }
 
-/** What the creator asks for a first design. */
-export type FirstDesignRequest = {
+/** What every request to the creator's model carries: the brief, and what a design may use. */
+export type DesignContext = {
   /** Who the Site is for, for the model's words to fit. */
   artistName: string;
   siteName: string;
@@ -24,8 +27,19 @@ export type FirstDesignRequest = {
   classNames: string;
   /** Library fonts the CSS may name in font-family; any other family falls back to the visitor's own fonts. */
   fonts: string[];
-  /** Set when the last answer was refused by the creator's checks: what was wrong, for the model to fix. */
-  retry?: { answer: FirstDesign; problem: string };
+};
+
+/** Set when the last answer was refused by the creator's checks: what was wrong, for the model to fix. */
+export type Retry<T> = { answer: T; problem: string };
+
+export type DirectionsRequest = DesignContext & { retry?: Retry<DirectionLook[]> };
+
+export type MixRequest = DesignContext & {
+  /** The directions offered so far, by number. */
+  offered: (DirectionLook & { number: number })[];
+  /** What the Designer asked for, such as "the fonts of 2 with the colours of 1". */
+  instruction: string;
+  retry?: Retry<DirectionLook>;
 };
 
 /** Tokens a model call used, for the log and the cost estimate. */

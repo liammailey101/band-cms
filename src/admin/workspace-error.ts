@@ -272,6 +272,9 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "brief-too-long": "Design briefs must be 4,000 characters or fewer.",
   "design-briefs-used-up": "This Site has sent 5 Design briefs in the last day, the most for now. Try again tomorrow.",
   "design-not-found": "That design is not on this Site, or no design came back for it.",
+  "mix-missing": "Say how to mix the directions, such as \"the fonts of 2 with the colours of 1\".",
+  "mix-too-long": "Mix requests must be 1,000 characters or fewer.",
+  "mixes-used-up": "This brief has had 3 mixes, the most for now. Build from one of its directions, or start a new brief.",
 } as const;
 export type WorkspaceErrorCode = keyof typeof WORKSPACE_ERROR_MESSAGES;
 

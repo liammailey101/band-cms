@@ -1,44 +1,58 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { designSessions, type ContentType } from "../db/schema";
+import { designDirections, designSessions, type ContentType } from "../db/schema";
 import { placedComponents } from "../page-builder/page-builder";
-import { hashToken } from "../security/tokens";
+import { signValue, verifySignedValue } from "../security/secrets";
 import type { PublishedPage } from "../sites/load-page";
 import { componentsOf, findBaseTemplate, type BaseTemplate, type TemplatePage } from "../templates/base-templates";
 import type { SiteTheme } from "../themes/themes";
 
 /**
- * What a Design session's private preview link shows on the Site's own
- * host: the design's Base template (its home Page in its Site frame) with
- * the Theme the design gives it: lists show the Artist's live Content, and
- * Sample content where there is none yet. Nothing
- * is saved to the Site; the Site's own Pages and Theme are not used.
+ * What a Design direction's private preview link shows on the Site's own
+ * host: the direction's Base template (its home Page in its Site frame) with
+ * the Theme the direction gives it. Lists show the Artist's live Content, and
+ * Sample content where there is none yet. Nothing is saved to the Site; the
+ * Site's own Pages and Theme are not used.
+ *
+ * Links are signed rather than stored, so the creator screen can show every
+ * direction's preview without writing anything; each lasts a day.
  */
 
-/** The template's own custom CSS, then the design's: the custom CSS the design gives a Site. */
+const PURPOSE = "design-preview";
+export const DESIGN_PREVIEW_LIFETIME_MS = 24 * 3600_000;
+
+/** The template's own custom CSS, then the direction's: the custom CSS a direction gives a Site. */
 export function designCustomCss(templateCss: string, designCss: string) {
   return designCss ? `${templateCss}\n\n${designCss}` : templateCss;
 }
 
-/** What a design preview link shows: the Base template, with the Theme the design gives it. */
-export type DesignPreview = { designSessionId: string; template: BaseTemplate; theme: SiteTheme };
+/** The secret part of a direction's preview address, good for a day from `now`. */
+export function designPreviewToken(directionId: string, now: Date) {
+  return signValue(PURPOSE, `${directionId}~${Math.floor((now.getTime() + DESIGN_PREVIEW_LIFETIME_MS) / 1000)}`);
+}
 
-/** The design a preview link shows, if the token is live and belongs to this Site. */
+/** What a design preview link shows: the Base template, with the Theme the direction gives it. */
+export type DesignPreview = { directionId: string; template: BaseTemplate; theme: SiteTheme };
+
+/** The direction a preview link shows, if the link is genuine, unexpired and for this Site. */
 export async function loadDesignPreview(db: Db, siteId: string, token: string, now: Date): Promise<DesignPreview | { refused: "unknown" | "expired" | "other-site" }> {
-  if (!token) return { refused: "unknown" };
+  const signed = verifySignedValue(PURPOSE, token);
+  const [directionId, expires] = signed?.split("~") ?? [];
+  if (!directionId || !/^\d+$/.test(expires ?? "") || !/^[0-9a-f-]{36}$/.test(directionId)) return { refused: "unknown" };
   const [found] = await db
-    .select({ id: designSessions.id, siteId: designSessions.siteId, design: designSessions.design, expiresAt: designSessions.previewExpiresAt })
-    .from(designSessions)
-    .where(eq(designSessions.previewTokenHash, hashToken(token)));
-  const template = found?.design ? findBaseTemplate(found.design.templateId) : null;
-  if (!found || !found.design || !template) return { refused: "unknown" };
+    .select({ siteId: designSessions.siteId, templateId: designDirections.templateId, css: designDirections.css })
+    .from(designDirections)
+    .innerJoin(designSessions, eq(designDirections.sessionId, designSessions.id))
+    .where(eq(designDirections.id, directionId));
+  const template = found ? findBaseTemplate(found.templateId) : null;
+  if (!found || !template) return { refused: "unknown" };
   if (found.siteId !== siteId) return { refused: "other-site" };
-  if (!found.expiresAt || found.expiresAt <= now) return { refused: "expired" };
+  if (Number(expires) * 1000 <= now.getTime()) return { refused: "expired" };
   return {
-    designSessionId: found.id,
+    directionId,
     template,
     // Theme tokens stay at the template's; the whole look is in the CSS (ADR 0011).
-    theme: { tokens: template.theme.tokens, customCss: designCustomCss(template.theme.customCss, found.design.css) },
+    theme: { tokens: template.theme.tokens, customCss: designCustomCss(template.theme.customCss, found.css) },
   };
 }
 

@@ -118,7 +118,7 @@ export type ResolvedPath = {
     | { kind: "page" }
     | { kind: "detail"; contentType: ContentType; itemId: string }
     | { kind: "preview"; pageId: string }
-    | { kind: "design-preview"; designSessionId: string }
+    | { kind: "design-preview"; directionId: string }
     | { kind: "legal"; document: LegalDocument };
 };
 
@@ -205,7 +205,7 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
     const frame = templatePage({ path: "/", title: "Site frame", components: preview.template.frame });
     return {
       page: withSiteFrame(frame, templatePage(home ?? { path: "/", title: "Home", components: [] }, "Design preview")),
-      previewNote: `A design from Design with AI on the ${preview.template.name} Base template, with sample content wherever the Artist has none yet. Nothing here is on the Site.`,
+      previewNote: `A Design direction from Design with AI on the ${preview.template.name} Base template, with sample content wherever the Artist has none yet. Nothing here is on the Site.`,
       theme: preview.theme,
       isPreview: true,
       basePath: `/${DESIGN_PREVIEW_PREFIX}/${token}`,
@@ -213,7 +213,7 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
       detail: null,
       ...detailRoutesOf(templateDetailLayouts(preview.template)),
       hooks: pageHooks("/", null),
-      served: { kind: "design-preview", designSessionId: preview.designSessionId },
+      served: { kind: "design-preview", directionId: preview.directionId },
     };
   }
 

@@ -39,7 +39,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `site.page.not_found` | info | `path`, `durationMs`, Site tags, and `reason: "page-number"` for a page number past every list's end | The Site exists but nothing is at the path: no Page, no page of a Page's lists, no live item under a Detail layout's URL pattern; or a page number past every list's end |
 | `site.detail.served` | info | `path`, `contentType` (`news`, `gig`, `release`, `photo-gallery`, `video-gallery`, `song`), `itemId`, `durationMs`, Site tags | A Content item was shown through the Site's Detail layout |
 | `site.preview.served` | info | `pageId`, `durationMs`, Site tags | A private preview link showed a Page's Draft |
-| `site.design_preview.served` | info | `designSessionId`, `durationMs`, Site tags | A Design session's private preview link showed its design (`/_design/<token>`) |
+| `site.design_preview.served` | info | `directionId`, `durationMs`, Site tags | A Design direction's signed preview link showed it (`/_design/<token>`, a day long) |
 | `site.preview.refused` | info | `reason` (`unknown`, `expired`, `other-site`), `durationMs`, Site tags | A preview link (a Page's or a design's) showed nothing. `unknown` also covers links ended by publishing or discarding. |
 | `site.old_address.redirected` | info | `path`, `to`, `durationMs`, Site tags | An old address was sent on permanently (308): a Content item's URL name from before it changed, or one of the Site's redirects |
 | `site.media.not_found` | info | `siteId` (or null), `mediaId` | A Site was asked for media that isn't its Artist's, doesn't exist, or isn't served (such as an image's original) |
@@ -104,6 +104,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `page.takeover.cancelled` | `artistId`, `siteId`, `pageId`: a Designer cancelled a Page's Home takeover booking |
 | `page.takeover.cancelled_on_standard` | `siteId`, `pages` (how many): moving the Site back to Standard cancelled its bookings |
 | `page.draft_discarded` | `artistId`, `siteId`, `pageId` |
+| `page.drafts_built` | `artistId`, `siteId`, `changed`, `made`, `skipped`: many Pages given Drafts at once (Design with AI builds a direction) |
 | `page.preview_link_created` | `artistId`, `siteId`, `pageId` |
 | `media.uploaded` | `artistId`, `mediaId`, `kind`, `size` (bytes), `variants` (how many resized copies) |
 | `media.updated`, `media.deleted` | `artistId`, `mediaId` |
@@ -231,12 +232,14 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 |---|---|
 | `design.session_started` | `designSessionId`, `artistId`, `siteId`, `model`: a Designer sent a Design brief to the AI site creator |
 | `design.model_called` | `designSessionId`, `model` (the one that answered), `outcome` (`answered`, `refused`, `failed`), `usedInput`, `usedOutput`, `usedCacheRead`, `usedCacheWrite` (token counts), `costEstimateUsd` (null for a model not in the price list), `durationMs`: one call to the creator's model (ADR 0010) |
-| `design.answer_refused` | `designSessionId`, `problem`: the model's design failed the CSS checks and is sent back once |
-| `design.first_design_made` | `designSessionId`, `templateId`, `cssLength` |
-| `design.first_design_failed` | `designSessionId`, `failure` (`refused`, `failed`): no usable design came back (warn) |
+| `design.answer_refused` | `designSessionId`, `problem`: the model's directions or mix failed the checks and are sent back once |
+| `design.directions_offered` | `designSessionId`, `count`, `templates` (Base template ids, comma-separated) |
+| `design.directions_failed` | `designSessionId`, `failure` (`refused`, `failed`): no usable directions came back (warn) |
+| `design.direction_mixed` | `designSessionId`, `number` (the new direction), `templateId` |
+| `design.mix_failed` | `designSessionId`, `failure` (`refused`, `failed`): no usable mix came back (warn) |
+| `design.direction_built` | `designSessionId`, `number`, `templateId`, `themeVersion` (unpublished), `changed`, `made`, `skipped` (Pages given Drafts, Pages added, paths skipped) |
 | `design.model_failed` | `model`, `status`, `errorName`: a request to the model failed (warn) |
 | `design.model_answer_unreadable` | `model`, `stopReason`: the model's answer could not be read as a design (warn) |
-| `design.preview_link_created` | `designSessionId`, `siteId` |
 | `design.model_key_rejected` | `model`, `status`: the model service refused Band CMS's key (error) |
 
 Request context fields (request id, Workspace and so on) are added to domain events too.

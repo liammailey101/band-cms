@@ -449,6 +449,20 @@
       "when": 1797206383928,
       "tag": "0063_design_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797207420001,
+      "tag": "0064_design_sessions_drop_first_design",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797207420866,
+      "tag": "0065_design_directions",
+      "breakpoints": true
     }
   ]
 }

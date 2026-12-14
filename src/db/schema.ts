@@ -1672,20 +1672,20 @@ export const analyticsSocialVisits = pgTable(
   (t) => [primaryKey({ columns: [t.siteId, t.day, t.postId, t.network] }), index("analytics_social_visits_post").on(t.postId)],
 );
 
-/** The first design the AI site creator made from a Design brief (#207): a Base template, and the whole look as CSS for it (ADR 0011). */
-export type FirstDesign = {
+/** A look the AI site creator offers (CONTEXT.md: Design direction): a Base template, and the whole look as CSS for it (ADR 0011). */
+export type DirectionLook = {
   /** A Base template id (src/templates/base-templates.ts). */
   templateId: string;
   /** Written against the published class names (docs/site-css.md); shown after the template's own custom CSS. */
   css: string;
-  /** The creator's few words on the design, for the Designer. */
+  /** The creator's few words on the look, for the Designer. */
   summary: string;
 };
 
 /**
  * One Site's work with the AI site creator (CONTEXT.md: Design session): its
- * Design brief and what the creator made of it. Nothing in it is live: a
- * private preview link shows the design with Sample content.
+ * Design brief, the Design directions offered, and which one the Site was
+ * built from. Nothing in it is live until the Designer publishes.
  */
 export const designSessions = pgTable(
   "design_sessions",
@@ -1696,16 +1696,34 @@ export const designSessions = pgTable(
       .references(() => sites.id, { onDelete: "cascade" }),
     createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
     brief: text("brief").notNull(),
-    /** Null until the creator answers, and when it gave no usable design (see `failure`). */
-    design: jsonb("design").$type<FirstDesign>(),
-    /** Why no design came back: "refused" (the model declined) or "failed" (no usable answer). */
+    /** Why no directions came back: "refused" (the model declined) or "failed" (no usable answer). */
     failure: text("failure"),
-    /** The private preview link (hashed); a new one replaces the last. */
-    previewTokenHash: text("preview_token_hash").unique(),
-    previewExpiresAt: timestamp("preview_expires_at", { withTimezone: true }),
+    /** The direction the Site's Drafts were last built from, and when. */
+    builtDirectionId: uuid("built_direction_id"),
+    builtAt: timestamp("built_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [index("design_sessions_site").on(t.siteId)],
+);
+
+/** A Design direction offered in a Design session: one of the first three, or a mix the Designer asked for. */
+export const designDirections = pgTable(
+  "design_directions",
+  {
+    id: id(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => designSessions.id, { onDelete: "cascade" }),
+    /** 1, 2, 3 for the first directions; mixes follow. */
+    number: integer("number").notNull(),
+    templateId: text("template_id").notNull(),
+    css: text("css").notNull(),
+    summary: text("summary").notNull(),
+    /** What the Designer asked for, for a mix; null for the first directions. */
+    mixRequest: text("mix_request"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("design_directions_session_number").on(t.sessionId, t.number)],
 );
 
 /**
