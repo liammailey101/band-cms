@@ -125,8 +125,41 @@ export const sites = pgTable("sites", {
   plan: sitePlan("plan").notNull().default("standard"),
   /** The Site's redirects, one a line as "old address | where it goes" (src/sites/redirects.ts); checked when saved. */
   redirects: text("redirects").notNull().default(""),
+  /**
+   * The last accessibility check of a design made with Design with AI
+   * (#213, src/ai/design-checks.ts); null for a Site never designed with it.
+   * Publishing its Pages and Theme is refused until it passes.
+   */
+  designCheck: jsonb("design_check").$type<DesignCheck>(),
   createdAt: createdAt(),
 }, (t) => [index("sites_artist").on(t.artistId)]);
+
+/** One WCAG 2.2 AA rule that failed on one Page at one width (src/ai/page-checks.ts). */
+export type A11yFailure = {
+  path: string;
+  view: "desktop" | "phone";
+  /** axe's rule id, such as color-contrast. */
+  rule: string;
+  impact: string | null;
+  /** axe's one-line summary of the rule. */
+  help: string;
+  /** How many places on the Page fail it. */
+  count: number;
+  /** The first place, by its class name where it has one. */
+  example: string;
+  /** What axe found at the first place, such as the contrast it measured. */
+  detail: string;
+};
+
+/** A Site's last design check: passed, failed with what is left to fix, or not run (no browser, or the Pages didn't load). */
+export type DesignCheck = {
+  state: "passed" | "failed" | "unchecked";
+  /** When the check started. */
+  checkedAt: string;
+  /** A fingerprint of the custom CSS checked: once the CSS differs, the design needs checking again before it is published. */
+  css?: string;
+  failures: A11yFailure[];
+};
 
 /** What a Staff member may do for one Artist (CONTEXT.md: Designer, Editor). */
 export const artistRole = pgEnum("artist_role", ["designer", "editor", "contributor"]);

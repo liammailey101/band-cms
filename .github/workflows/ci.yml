@@ -36,6 +36,8 @@ jobs:
       SECRETS_KEY: Y2ktb25seS1rZXktbm90LWEtcmVhbC1zZWNyZXQtMTI=
       # Design with AI answers from recorded designs: no model key in CI (ADR 0010).
       AI_DESIGN_MODEL: stand-in
+      # The accessibility check after each Design with AI step reaches the app here, not at its https address.
+      DESIGN_CHECK_ORIGIN: http://localhost:3000
       # Get help requests go here; the end-to-end tests read them from the outbox.
       SUPPORT_EMAIL: support@bandcms.localhost
       # The app writes sign-in emails here; the end-to-end tests read links from it.

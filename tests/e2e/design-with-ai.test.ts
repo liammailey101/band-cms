@@ -108,7 +108,7 @@ describe("Design with AI", () => {
 
     // Built as Drafts and an unpublished Theme version: nothing went live.
     expect((await send(preview.hostname, "/")).body).not.toContain("Stand-in design");
-  });
+  }, 120_000);
 
   it("takes images with notes in the brief, keeping inspiration apart and putting ticked ones in the media library", async () => {
     const jpeg = await sharp({ create: { width: 64, height: 48, channels: 3, background: "#cc2200" } }).jpeg().toBuffer();
@@ -206,5 +206,45 @@ describe("Design with AI", () => {
       await page.waitForURL(/\?step=1/);
       await expect.poll(() => page.getByText(/^Aimed at: /).count()).toBe(1);
     });
-  });
+  }, 120_000);
+
+  it("checks the Site for accessibility after every step, has the creator fix what fails, and won't publish what's left", async () => {
+    const made = await send(adminHost, `${designPath}/start`, { form: { brief: "A loud punk band." }, cookie });
+    const sessionId = sessionOf(String(made.headers.location));
+    const screen = await send(adminHost, String(made.headers.location), { cookie });
+    const directionId = new RegExp(`/design/${sessionId}/([0-9a-f-]{36})/build`).exec(screen.body)![1];
+    await send(adminHost, `${designPath}/${sessionId}/${directionId}/build`, { method: "POST", form: { replaceDrafts: "yes" }, cookie });
+    const refinePath = `${designPath}/${sessionId}`;
+    const panel = async () => /<section id="design-check"[\s\S]*?<\/section>/.exec((await send(adminHost, refinePath, { cookie })).body)![0];
+    // The built Site passes, checked in the server browser at both widths.
+    expect(await panel()).toContain("Passed");
+
+    // Faint text the creator fixes before the step shows.
+    const step = (suggestion: string) => {
+      const form = new FormData();
+      form.append("suggestion", suggestion);
+      return send(adminHost, `${refinePath}/step`, { method: "POST", multipart: form, cookie });
+    };
+    expect((await step("Low contrast greys")).headers.location).toBe(`${refinePath}?step=1#step-1`);
+    expect(await panel()).toContain("Passed");
+    const refine = await send(adminHost, refinePath, { cookie });
+    const drafts = new URL(/<iframe[^>]*src="(https?:\/\/[^"]+\/_design\/[^"]+)"/.exec(refine.body)![1]);
+    expect((await send(drafts.hostname, drafts.pathname.replace(/\/aim$/, ""))).body).not.toContain("#c8c8c8");
+
+    // Faint text it can't fix: listed in plain words, and the Theme won't publish.
+    expect((await step("Stubborn low contrast")).headers.location).toBe(`${refinePath}?step=2#step-2`);
+    const failing = await panel();
+    expect(failing).toContain("to fix");
+    expect(failing).toContain("Home page (/), at desktop width: text doesn&#x27;t stand out enough from its background");
+    expect(failing).toContain("Ask the creator to fix these");
+    const themeScreen = await send(adminHost, `${sitePath}/theme`, { cookie });
+    const version = /name="version" value="(\d+)"/.exec(themeScreen.body)![1];
+    const published = await send(adminHost, `${sitePath}/theme/publish`, { method: "POST", form: { version }, cookie });
+    expect(published.headers.location).toMatch(/\?error=design-check-failing&detail=/);
+
+    // Going back to step 1 puts the passing look back, and checks it again.
+    await send(adminHost, `${refinePath}/undo`, { method: "POST", form: { to: "1" }, cookie });
+    expect(await panel()).toContain("Passed");
+    expect((await send(adminHost, `${refinePath}/check`, { method: "POST", form: {}, cookie })).headers.location).toBe(`${refinePath}?checked=passed#design-check`);
+  }, 240_000);
 });

@@ -20,6 +20,9 @@ import { loadSiteTheme, type SiteTheme } from "../themes/themes";
  */
 
 const PURPOSE = "design-preview";
+
+/** Paths under this prefix show a Design session's design by private link. */
+export const DESIGN_PREVIEW_PREFIX = "_design";
 export const DESIGN_PREVIEW_LIFETIME_MS = 24 * 3600_000;
 
 /** The template's own custom CSS, then the direction's: the custom CSS a direction gives a Site. */
@@ -75,8 +78,17 @@ export function designDraftsToken(sessionId: string, now: Date) {
   return signValue(DRAFTS_PURPOSE, `${sessionId}~${Math.floor((now.getTime() + DESIGN_PREVIEW_LIFETIME_MS) / 1000)}`);
 }
 
-/** What a drafts preview link shows: the home Page and Site frame as their Drafts hold them, in the newest Theme version. */
-export type DesignDraftsPreview = { sessionId: string; home: PublishedPage; frame: PublishedPage; theme: SiteTheme };
+/** What a drafts preview link shows: a Page and the Site frame as their Drafts hold them, in the newest Theme version. */
+export type DesignDraftsPreview = { sessionId: string; page: PublishedPage; frame: PublishedPage; theme: SiteTheme };
+
+/** Under a drafts preview's address, the Page at `<path>` shows at `path/<path>` (the home Page at the address itself). */
+export const DRAFTS_PAGE_SEGMENT = "path";
+
+/** Where a drafts preview shows the Page at `path`, on the Site at `siteOrigin`. */
+export function designDraftsAddress(siteOrigin: string, token: string, path: string) {
+  const base = new URL(`/${DESIGN_PREVIEW_PREFIX}/${token}`, siteOrigin).href;
+  return path === "/" ? base : `${base}/${DRAFTS_PAGE_SEGMENT}${path}`;
+}
 
 /** A Draft as the Site shows it, each Component keeping its Draft id, so the aiming preview can say which was clicked (#212). */
 function withDraftIds(draft: PageDraft): PublishedPage {
@@ -86,10 +98,11 @@ function withDraftIds(draft: PageDraft): PublishedPage {
 
 /**
  * The Site as its Drafts hold it now, for the refining screen's live preview
- * (#211), if the link is genuine, unexpired and for a session of this Site.
- * Pages without a Draft show as they are live.
+ * (#211) and the accessibility check after each step (#213), if the link is
+ * genuine, unexpired and for a session of this Site. Pages without a Draft
+ * show as they are live; a path with no Page (or a Detail layout's) is unknown.
  */
-export async function loadDesignDrafts(db: Db, siteId: string, token: string, now: Date): Promise<DesignDraftsPreview | { refused: "unknown" | "expired" | "other-site" }> {
+export async function loadDesignDrafts(db: Db, siteId: string, token: string, now: Date, path = "/"): Promise<DesignDraftsPreview | { refused: "unknown" | "expired" | "other-site" }> {
   const signed = verifySignedValue(DRAFTS_PURPOSE, token);
   const [sessionId, expires] = signed?.split("~") ?? [];
   if (!sessionId || !/^\d+$/.test(expires ?? "") || !/^[0-9a-f-]{36}$/.test(sessionId)) return { refused: "unknown" };
@@ -98,12 +111,13 @@ export async function loadDesignDrafts(db: Db, siteId: string, token: string, no
   if (found.siteId !== siteId) return { refused: "other-site" };
   if (Number(expires) * 1000 <= now.getTime()) return { refused: "expired" };
   const drafts = await siteDrafts(db, siteId);
-  const home = drafts.find((p) => p.path === "/");
+  const page = drafts.find((p) => p.path === path && p.path !== FRAME_PATH && !p.path.includes("{"));
   const frame = drafts.find((p) => p.path === FRAME_PATH);
   const empty = (title: string): PublishedPage => ({ title, components: [] });
+  if (!page && path !== "/") return { refused: "unknown" };
   return {
     sessionId,
-    home: home ? withDraftIds(home.draft) : empty("Home"),
+    page: page ? withDraftIds(page.draft) : empty("Home"),
     frame: frame ? withDraftIds(frame.draft) : empty("Site frame"),
     theme: await loadSiteTheme(db, siteId, { preview: true }),
   };

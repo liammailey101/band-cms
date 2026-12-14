@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, isNull, lt } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import { componentRegistry, type ComponentRegistry } from "../components/registry";
@@ -11,6 +11,8 @@ import { checkCustomCss } from "../themes/custom-css";
 import { addThemeVersion, loadSiteTheme } from "../themes/themes";
 import type { DesignModel, RefineRequest, SiteState, StepAnswer, StepPicture } from "./design-model";
 import { aimAt, storedAim, type SentAim } from "./design-aim";
+import { checkDesign, type DesignCheckRun } from "./design-checks";
+import { failuresProblem } from "./page-checks";
 import { askLogged, briefMaterialOf, contextFor, cssProblem, sessionForDesign, usableImages } from "./design-sessions";
 
 /**
@@ -29,8 +31,10 @@ export const STEP_PICTURE_MAX_BYTES = 5 * 1024 * 1024;
 const PICTURE_TYPES: readonly StepPicture["mediaType"][] = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 /** Earlier steps sent with each one, newest last, so the model knows what it already did. */
 const EARLIER_STEPS_SENT = 10;
-/** A step still "working" after this was cut off (the server stopped mid-step); it no longer blocks the next. */
-const STEP_CUT_OFF_MS = 6 * 60_000;
+/** A step still "working" after this was cut off (the server stopped mid-step); it no longer blocks the next. Over the step route's 800s. */
+const STEP_CUT_OFF_MS = 15 * 60_000;
+/** No fix round starts after this long into a step, so the step ends well inside the route's time. */
+const FIX_BUDGET_MS = 6 * 60_000;
 
 /** Settings kinds the creator may change; pictures, Content picks and rich text stay the Designer's. */
 const CHANGEABLE_KINDS = new Set(["text", "textarea", "url", "number", "checkbox", "select", "date", "time"]);
@@ -135,11 +139,67 @@ async function builtSession(db: Db, actor: Actor, siteId: string, sessionId: str
   return found;
 }
 
+/** Times the creator is sent back to fix what the accessibility check found, after its step is in the Drafts. */
+export const FIX_ROUNDS = 2;
+
+/**
+ * A step stopped part way: done if its changes are already in the Drafts (it
+ * can be undone like any other), failed if nothing was changed.
+ */
+const STOPPED = {
+  status: sql<string>`case when ${designSteps.before} is null then 'failed' else 'done' end`,
+  failure: sql<string | null>`case when ${designSteps.before} is null then 'failed' end`,
+};
+
+const replyOf = (answer: StepAnswer) => answer.reply.trim().slice(0, 2000) || "Done.";
+
+/**
+ * Put a checked answer into the Drafts and, if its CSS differs, a new Theme
+ * version, keeping on the step what each Page and the CSS were before the
+ * step's first answer went in. `cssNow` is the CSS the creator's answer
+ * replaces: if it was changed by hand meanwhile, nothing changes.
+ */
+async function applyStep(db: Db, actor: Actor, siteId: string, stepId: string, planned: Planned, { reply, cssNow }: { reply: string; cssNow: string }) {
+  return db.transaction(async (tx) => {
+    const inTx = tx as unknown as Db;
+    // A step cut off while the creator thought (and so marked failed or done) changes nothing more: another may be working now.
+    const [still] = await tx.select({ status: designSteps.status, before: designSteps.before }).from(designSteps).where(eq(designSteps.id, stepId)).for("update");
+    if (still?.status !== "working") return { ok: false as const, failure: "failed" as const };
+    // Read again under lock: a hand edit made while the creator thought is kept, as only the settings it named change.
+    const nowDrafts = await siteDrafts(tx, siteId, { lock: true });
+    const theme = await loadSiteTheme(inTx, siteId, { preview: true });
+    const cssChanged = planned.css !== cssNow;
+    // CSS changed by hand while the creator thought would be lost under the step's CSS.
+    if (cssChanged && theme.customCss !== cssNow) {
+      if (!still.before) await tx.update(designSteps).set({ status: "failed", failure: "changed" }).where(eq(designSteps.id, stepId));
+      return { ok: false as const, failure: "changed" as const };
+    }
+    const before: DesignStepBefore = still.before ?? { customCss: theme.customCss, pages: [] };
+    const drafts: { pageId: string; draft: PageDraft }[] = [];
+    const paths: string[] = [];
+    for (const [pageId, settings] of planned.settings) {
+      const page = nowDrafts.find((p) => p.pageId === pageId);
+      if (!page) continue;
+      // A Page an earlier answer of this step changed already has its before kept.
+      if (!before.pages.some((p) => p.pageId === pageId)) before.pages.push({ pageId, draft: page.stored });
+      drafts.push({ pageId, draft: withSettings(page.draft, settings) });
+      paths.push(page.path);
+    }
+    await setSiteDrafts(tx, siteId, drafts);
+    if (cssChanged) await addThemeVersion(inTx, actor, siteId, { customCss: planned.css });
+    await tx.update(designSteps).set({ reply, before }).where(eq(designSteps.id, stepId));
+    return { ok: true as const, paths, cssChanged, css: planned.css };
+  });
+}
+
 /**
  * Take one refining step: the creator reads the Site as it is now and its
  * answer goes into the Drafts and a new unpublished Theme version. An
- * unusable answer is sent back once. Only one step of a session works at a
- * time. Returns the step's number and whether it changed anything.
+ * unusable answer is sent back once. With `check`, the changed Pages are
+ * then checked for accessibility (#213) and the creator fixes what fails,
+ * up to FIX_ROUNDS times, before the step shows as done; what's left is kept
+ * on the Site. Only one step of a session works at a time. Returns the
+ * step's number and whether it changed anything.
  */
 export async function takeDesignStep(
   db: Db,
@@ -148,8 +208,10 @@ export async function takeDesignStep(
   sessionId: string,
   input: { suggestion: string; pictures: SentPicture[]; aim?: SentAim | null },
   model: DesignModel | null,
-  options: { now?: Date } = {},
+  options: { now?: Date; check?: DesignCheckRun } = {},
 ) {
+  const { check } = options;
+  const startedAt = Date.now();
   const { site, session } = await builtSession(db, actor, siteId, sessionId);
   if (!model) throw new WorkspaceError("ai-not-set-up");
   const suggestion = input.suggestion.trim();
@@ -163,7 +225,7 @@ export async function takeDesignStep(
   const step = await db.transaction(async (tx) => {
     const cutOff = await tx
       .update(designSteps)
-      .set({ status: "failed", failure: "failed" })
+      .set(STOPPED)
       .where(and(eq(designSteps.sessionId, session.id), eq(designSteps.status, "working"), lt(designSteps.createdAt, new Date(now.getTime() - STEP_CUT_OFF_MS))))
       .returning({ number: designSteps.number });
     for (const { number } of cutOff) log.warn("design.step_failed", { designSessionId: session.id, number, failure: "failed", cutOff: true });
@@ -214,43 +276,35 @@ export async function takeDesignStep(
       log.warn("design.step_failed", { designSessionId: session.id, number: step.number, failure });
       return { number: step.number, ok: false as const };
     }
-    const reply = answer.answer.reply.trim().slice(0, 2000) || "Done.";
-    const planned = checked.planned;
-    const applied = await db.transaction(async (tx) => {
-      const inTx = tx as unknown as Db;
-      // A step cut off while the creator thought (and so marked failed) changes nothing: another may be working now.
-      const [still] = await tx.select({ status: designSteps.status }).from(designSteps).where(eq(designSteps.id, step.id)).for("update");
-      if (still?.status !== "working") return { ok: false as const, failure: "failed" as const };
-      // Read again under lock: a hand edit made while the creator thought is kept, as only the settings it named change.
-      const nowDrafts = await siteDrafts(tx, siteId, { lock: true });
-      const theme = await loadSiteTheme(inTx, siteId, { preview: true });
-      const cssChanged = planned.css !== customCss;
-      // CSS changed by hand while the creator thought would be lost under the step's CSS: ask for the step again instead.
-      if (cssChanged && theme.customCss !== customCss) {
-        await tx.update(designSteps).set({ status: "failed", failure: "changed" }).where(eq(designSteps.id, step.id));
-        return { ok: false as const, failure: "changed" as const };
-      }
-      const before: DesignStepBefore = { customCss: theme.customCss, pages: [] };
-      const drafts: { pageId: string; draft: PageDraft }[] = [];
-      for (const [pageId, settings] of planned.settings) {
-        const page = nowDrafts.find((p) => p.pageId === pageId);
-        if (!page) continue;
-        before.pages.push({ pageId, draft: page.stored });
-        drafts.push({ pageId, draft: withSettings(page.draft, settings) });
-      }
-      await setSiteDrafts(tx, siteId, drafts);
-      if (cssChanged) await addThemeVersion(inTx, actor, siteId, { customCss: planned.css });
-      await tx.update(designSteps).set({ status: "done", reply, before }).where(eq(designSteps.id, step.id));
-      return { ok: true as const, pages: drafts.length, cssChanged };
-    });
-    if (!applied.ok) {
-      log.warn("design.step_failed", { designSessionId: session.id, number: step.number, failure: applied.failure });
+    const first = await applyStep(db, actor, siteId, step.id, checked.planned, { reply: replyOf(answer.answer), cssNow: customCss });
+    if (!first.ok) {
+      log.warn("design.step_failed", { designSessionId: session.id, number: step.number, failure: first.failure });
       return { number: step.number, ok: false as const };
     }
-    log.info("design.step_taken", { designSessionId: session.id, number: step.number, pages: applied.pages, cssChanged: applied.cssChanged });
+    let applied = first;
+    let lastAnswer = answer.answer;
+    let changedPaths = first.paths;
+    // The step stays "working" (unseen) while the creator fixes what the accessibility check finds, a few times at most.
+    let report = check ? await checkDesign(db, siteId, session.id, check, first.cssChanged ? "all" : changedPaths) : null;
+    for (let round = 1; report?.state === "failed" && round <= FIX_ROUNDS && Date.now() - startedAt < FIX_BUDGET_MS; round++) {
+      log.info("design.step_fixing", { designSessionId: session.id, number: step.number, round, failures: report.failures.length });
+      const retry = { answer: lastAnswer, problem: failuresProblem(report.failures) };
+      const again = await askLogged(session.id, model, () => model.refine({ ...request, retry }));
+      const fixed = again.ok ? checkStep(again.answer, pages, usable) : null;
+      if (!again.ok || !fixed?.ok) break;
+      lastAnswer = again.answer;
+      const next = await applyStep(db, actor, siteId, step.id, fixed.planned, { reply: replyOf(again.answer), cssNow: applied.css });
+      // CSS edited by hand meanwhile: the step stays as it was, rather than lose that edit.
+      if (!next.ok) break;
+      applied = next;
+      changedPaths = [...new Set([...changedPaths, ...next.paths])];
+      report = await checkDesign(db, siteId, session.id, check!, next.cssChanged ? "all" : changedPaths);
+    }
+    await db.update(designSteps).set({ status: "done" }).where(and(eq(designSteps.id, step.id), eq(designSteps.status, "working")));
+    log.info("design.step_taken", { designSessionId: session.id, number: step.number, pages: changedPaths.length, cssChanged: applied.css !== customCss, check: report?.state ?? "not-run" });
     return { number: step.number, ok: true as const };
   } catch (error) {
-    await db.update(designSteps).set({ status: "failed", failure: "failed" }).where(and(eq(designSteps.id, step.id), eq(designSteps.status, "working")));
+    await db.update(designSteps).set(STOPPED).where(and(eq(designSteps.id, step.id), eq(designSteps.status, "working")));
     log.warn("design.step_failed", { designSessionId: session.id, number: step.number, failure: "failed", errorName: error instanceof Error ? error.name : "unknown" });
     return { number: step.number, ok: false as const };
   }
@@ -261,9 +315,10 @@ export async function takeDesignStep(
  * step still in place is undone, newest first, putting back the Drafts and
  * CSS it replaced. That includes hand edits made to those Pages since, as
  * the screen says. The CSS goes into a new unpublished Theme version, so
- * nothing is lost from the Theme's history. Returns how many were undone.
+ * nothing is lost from the Theme's history. With `check`, the Site is then
+ * checked for accessibility. Returns how many were undone.
  */
-export async function undoDesignSteps(db: Db, actor: Actor, siteId: string, sessionId: string, to: number, options: { now?: Date } = {}) {
+export async function undoDesignSteps(db: Db, actor: Actor, siteId: string, sessionId: string, to: number, options: { now?: Date; check?: DesignCheckRun } = {}) {
   const now = options.now ?? new Date();
   const { session } = await builtSession(db, actor, siteId, sessionId);
   if (!Number.isInteger(to) || to < 0) throw new WorkspaceError("design-not-found");
@@ -287,7 +342,22 @@ export async function undoDesignSteps(db: Db, actor: Actor, siteId: string, sess
     return later.map((s) => s.number);
   });
   if (undone.length > 0) log.info("design.steps_undone", { designSessionId: session.id, to, undone: undone.length });
+  // What was put back is checked like any step's change (#213).
+  if (undone.length > 0 && options.check) await checkDesign(db, siteId, session.id, options.check);
   return undone.length;
+}
+
+/** Check the built Site again, such as after fixing what the last check found by hand (#213). */
+export async function checkDesignAgain(db: Db, actor: Actor, siteId: string, sessionId: string, check: DesignCheckRun, options: { now?: Date } = {}) {
+  const now = options.now ?? new Date();
+  const { session } = await builtSession(db, actor, siteId, sessionId);
+  // A step working now checks when it is done.
+  const [working] = await db
+    .select({ id: designSteps.id })
+    .from(designSteps)
+    .where(and(eq(designSteps.sessionId, session.id), eq(designSteps.status, "working"), gte(designSteps.createdAt, new Date(now.getTime() - STEP_CUT_OFF_MS))));
+  if (working) throw new WorkspaceError("design-step-working");
+  return checkDesign(db, siteId, session.id, check);
 }
 
 export type DesignStepSummary = {

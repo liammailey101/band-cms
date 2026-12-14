@@ -15,7 +15,7 @@ import { Input } from "@/admin/ui/input";
 import { Label } from "@/admin/ui/label";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { BRIEF_IMAGES_MAX, BRIEF_NOTE_MAX_LENGTH, briefImageSummaries, type BriefImageSummary } from "@/ai/design-brief-images";
-import { designPreviewToken } from "@/ai/design-preview";
+import { DESIGN_PREVIEW_PREFIX, designPreviewToken } from "@/ai/design-preview";
 import { REFERENCE_SHOTS_MAX, REFERENCE_SITES_MAX, referenceSiteSummaries, type ReferenceSiteSummary } from "@/ai/reference-sites";
 import {
   configuredDesignModel,
@@ -30,7 +30,6 @@ import {
 import { formatSiteDateTime } from "@/content/dates";
 import { getDb } from "@/db/client";
 import { platformDomain } from "@/routing/platform-domain";
-import { DESIGN_PREVIEW_PREFIX } from "@/sites/resolve-path";
 
 type Props = {
   params: Promise<{ workspace: string; site: string }>;

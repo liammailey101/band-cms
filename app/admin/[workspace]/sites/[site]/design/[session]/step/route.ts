@@ -1,12 +1,13 @@
-import { handleStaffForm } from "@/admin/request-context";
+import { adminOrigin, handleStaffForm } from "@/admin/request-context";
+import { designCheckRun } from "@/ai/design-checks";
 import { configuredDesignModel } from "@/ai/design-sessions";
 import { takeDesignStep } from "@/ai/design-steps";
 import { getDb } from "@/db/client";
 
 type Context = { params: Promise<{ workspace: string; site: string; session: string }> };
 
-/** A step can take the model a few minutes. */
-export const maxDuration = 300;
+/** A step can take the model a few minutes, more with the accessibility check and the creator's fixes (#213). */
+export const maxDuration = 800;
 
 /** The part the suggestion is aimed at, if any (#212). */
 function aimFrom(form: FormData) {
@@ -24,7 +25,9 @@ export async function POST(request: Request, { params }: Context) {
       .getAll("pictures")
       .filter((value): value is File => typeof value !== "string")
       .map((file) => ({ name: file.name, type: file.type, size: file.size, bytes: async () => new Uint8Array(await file.arrayBuffer()) }));
-    const step = await takeDesignStep(getDb(), signedIn.staff, site, session, { suggestion: String(form.get("suggestion") ?? ""), pictures, aim: aimFrom(form) }, configuredDesignModel());
+    const step = await takeDesignStep(getDb(), signedIn.staff, site, session, { suggestion: String(form.get("suggestion") ?? ""), pictures, aim: aimFrom(form) }, configuredDesignModel(), {
+      check: designCheckRun(adminOrigin(request.headers)),
+    });
     return `${screen}?${step.ok ? "step" : "step-failed"}=${step.number}#step-${step.number}`;
   });
 }

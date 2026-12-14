@@ -69,6 +69,8 @@ function recordedMix(request: MixRequest): DirectionLook {
 
 function recordedStep(request: RefineRequest): StepAnswer {
   const said = request.suggestion.replace(/\*\//g, "* /").replace(/\s+/g, " ").slice(0, 200);
-  const css = `${request.site.customCss}\n\n/* Stand-in step ${request.earlier.length + 1}: ${said} */\nbody { filter: brightness(0.97); }`;
+  // "low contrast" asks for text that fails the accessibility check (#213), fixed when sent back; "stubborn" keeps it.
+  const faint = /low contrast/i.test(said) && (!request.retry || /stubborn/i.test(said)) ? `\nbody, body * { color: #c8c8c8 !important; background: #fff !important; }` : "";
+  const css = `${request.site.customCss}\n\n/* Stand-in step ${request.earlier.length + 1}: ${said} */\nbody { filter: brightness(0.97); }${faint}`;
   return { reply: `Stand-in step: noted "${said}" in the CSS and darkened the page a touch.`, css, componentChanges: [] };
 }
