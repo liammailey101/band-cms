@@ -127,4 +127,34 @@ describe("Design with AI", () => {
     expect(screen.body).toContain("In the media library; the AI may place it.");
     expect(screen.body).toContain("Inspiration only.");
   });
+
+  it("screenshots reference sites, and asks for screenshots of one it couldn't open before offering directions", async () => {
+    const form = new FormData();
+    form.append("brief", "A quiet folk duo.");
+    form.append("site1", "https://www.example.com/");
+    form.append("sitenote1", "The calm gig list");
+    form.append("site2", "https://blocked.example/");
+    form.append("sitenote2", "The menu");
+
+    const made = await send(adminHost, `${designPath}/start`, { method: "POST", multipart: form, cookie });
+    const sessionId = /\?session=([0-9a-f-]{36})/.exec(String(made.headers.location))![1];
+    const waiting = await send(adminHost, String(made.headers.location), { cookie });
+    expect(waiting.body).toContain("Reference site 1, https://www.example.com/: The calm gig list. ");
+    expect(waiting.body).toContain("Screenshotted by Band CMS.");
+    expect(waiting.body).toContain("Band CMS couldn&#x27;t open blocked.example");
+    expect(waiting.body).not.toMatch(new RegExp(`/design/${sessionId}/[0-9a-f-]{36}/build`));
+
+    const none = await send(adminHost, `${designPath}/${sessionId}/reference`, { method: "POST", form: { number: "2", answer: "screenshots" }, cookie });
+    expect(none.headers.location).toContain("error=reference-screenshots-missing&field=reference2");
+
+    const png = await sharp({ create: { width: 64, height: 48, channels: 3, background: "#2244cc" } }).png().toBuffer();
+    const shots = new FormData();
+    shots.append("number", "2");
+    shots.append("answer", "screenshots");
+    shots.append("screenshots", new Blob([new Uint8Array(png)], { type: "image/png" }), "menu.png");
+    const answered = await send(adminHost, `${designPath}/${sessionId}/reference`, { method: "POST", multipart: shots, cookie });
+    const offered = await send(adminHost, String(answered.headers.location), { cookie });
+    expect(offered.body).toContain("Your screenshots.");
+    expect(new Set([...offered.body.matchAll(new RegExp(`/design/${sessionId}/([0-9a-f-]{36})/build`, "g"))].map((m) => m[1])).size).toBe(3);
+  });
 });

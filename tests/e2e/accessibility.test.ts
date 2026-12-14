@@ -26,6 +26,7 @@ let builderPath = "";
 let componentId = "";
 let previewUrl = "";
 let designSessionScreen = "";
+let designWaitingScreen = "";
 let designPreviewUrl = "";
 let designConfirmScreen = "";
 let refineScreen = "";
@@ -150,6 +151,9 @@ beforeAll(async () => {
   await send(adminHost, `${refinePath}/step`, { form: { suggestion: "Make the header louder" }, cookie: ownerCookie });
   refineScreen = `${refinePath}?step=1`;
   designPreviewUrl = `${baseUrl.protocol}//${designPreview.hostname}${port}${designPreview.pathname}`;
+  // A brief whose reference site couldn't be screenshotted (the stand-in turns "blocked." hosts away), waiting for screenshots.
+  const waiting = await send(adminHost, `/midnight-mango${designSitePath}/design/start`, { form: { brief: "A folk duo.", site1: "https://blocked.example/", sitenote1: "The calm layout" }, cookie: ownerCookie });
+  designWaitingScreen = waiting.headers.location as string;
   // A Saved theme, so the Theme screen lists one.
   await send(adminHost, `/midnight-mango${sitePath}/theme/saved`, { form: { name: "A11y saved theme", replace: "on" }, cookie: ownerCookie });
   const created = await send(adminHost, `/midnight-mango${sitePath}/pages`, {
@@ -526,6 +530,9 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Design with AI with a brief error", () => `/midnight-mango${sitePath}/design?error=brief-missing&field=brief`],
     ["Design with AI with directions and a mix", () => designSessionScreen],
     ["Design with AI asking before replacing Drafts", () => designConfirmScreen],
+    ["Design with AI waiting for reference screenshots", () => designWaitingScreen],
+    ["Design with AI with a reference screenshot error", () => designWaitingScreen.replace("#", "&error=reference-screenshots-missing&field=reference1#")],
+    ["Design with AI with a reference site error", () => `/midnight-mango${sitePath}/design?error=reference-url-invalid&field=references`],
     ["Refine with AI with a step", () => refineScreen],
     ["Refine with AI with a suggestion error", () => `${refineScreen.split("?")[0]}?error=step-missing&field=suggestion`],
     ["Media library", () => `/midnight-mango/artists/${undertonesId}/media?uploaded=1`],

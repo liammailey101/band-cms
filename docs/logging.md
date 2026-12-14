@@ -231,7 +231,10 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 
 | Event | Fields |
 |---|---|
-| `design.session_started` | `designSessionId`, `artistId`, `siteId`, `model`, `images` (brief images added), `imagesForSite` (of those, ticked "use on the Site" and copied to the media library): a Designer sent a Design brief to the AI site creator |
+| `design.session_started` | `designSessionId`, `artistId`, `siteId`, `model`, `images` (brief images added), `imagesForSite` (of those, ticked "use on the Site" and copied to the media library), `referenceSites` (websites the Designer likes, by address): a Designer sent a Design brief to the AI site creator |
+| `design.reference_capture_failed` | `designSessionId`, `reason` (`not-public`, `unreachable`, `timed-out`, `too-big`, `no-browser`): Band CMS couldn't screenshot a reference site, so the Designer is asked for screenshots |
+| `design.reference_answered` | `designSessionId`, `answer` (`uploaded`, `left-out`), `waiting` (reference sites still waiting): the Designer answered for a site that couldn't be screenshotted; at 0 the brief goes to the model |
+| `design.capture_browser_missing` | `errorName` when launching failed: the server browser for screenshotting reference sites isn't installed here (error; set `CAPTURE_BROWSER_PATH` or install Chromium) |
 | `design.model_called` | `designSessionId`, `model` (the one that answered), `outcome` (`answered`, `refused`, `failed`), `usedInput`, `usedOutput`, `usedCacheRead`, `usedCacheWrite` (token counts), `costEstimateUsd` (null for a model not in the price list), `durationMs`: one call to the creator's model (ADR 0010) |
 | `design.answer_refused` | `designSessionId`, `problem`: the model's directions or mix failed the checks and are sent back once |
 | `design.directions_offered` | `designSessionId`, `count`, `templates` (Base template ids, comma-separated) |

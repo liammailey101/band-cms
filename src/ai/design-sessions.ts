@@ -13,9 +13,11 @@ import { checkCustomCss, CUSTOM_CSS_MAX_LENGTH } from "../themes/custom-css";
 import { FONT_LIBRARY } from "../themes/fonts";
 import { addThemeVersion, CSS_ERROR_CODES } from "../themes/themes";
 import { anthropicDesignModel } from "./anthropic-design-model";
-import { chosenDesignModel, costEstimateUsd, type BriefImage, type DesignContext, type DesignModel, type DesignModelAnswer } from "./design-model";
+import { chosenDesignModel, costEstimateUsd, type DesignContext, type DesignModel, type DesignModelAnswer } from "./design-model";
 import type { MediaStorage } from "../media/storage";
 import { briefImagesOf, checkBriefImages, storeBriefImages, type SentBriefImage } from "./design-brief-images";
+import { answerWaitingReference, checkReferenceSites, checkScreenshots, referenceSitesOf, storeReferenceSites, type SentReferenceSite } from "./reference-sites";
+import { configuredSiteCapture, type SiteCapture } from "./site-capture";
 import { pictureFieldOf, withPlacedImages } from "./placed-images";
 import { designCustomCss } from "./design-preview";
 import { standInDesignModel } from "./stand-in-design-model";
@@ -136,9 +138,9 @@ export async function askLogged<T>(designSessionId: string, model: DesignModel, 
 }
 
 /** What every request about this Site and brief tells the model. */
-export function contextFor(site: { artistName: string; name: string }, brief: string, images: BriefImage[]): DesignContext {
+export function contextFor(site: { artistName: string; name: string }, brief: string, material: BriefMaterial): DesignContext {
   return {
-    images,
+    ...material,
     artistName: site.artistName,
     siteName: site.name,
     brief,
@@ -152,6 +154,15 @@ export function contextFor(site: { artistName: string; name: string }, brief: st
   };
 }
 
+/** The pictures a brief carries: its images and its reference sites' screenshots. */
+export type BriefMaterial = Pick<DesignContext, "images" | "references">;
+
+/** A session's brief images and reference sites, read from where they are kept. */
+export async function briefMaterialOf(db: Db, sessionId: string, storage?: MediaStorage): Promise<BriefMaterial> {
+  const [images, references] = await Promise.all([briefImagesOf(db, sessionId, storage), referenceSitesOf(db, sessionId, storage)]);
+  return { images, references };
+}
+
 /** Media ids of the brief images that may be placed on the Site. */
 export function usableImages(context: Pick<DesignContext, "images">): ReadonlySet<string> {
   return new Set(context.images.flatMap((image) => (image.mediaId ? [image.mediaId] : [])));
@@ -163,13 +174,21 @@ export function usableImages(context: Pick<DesignContext, "images">): ReadonlySe
  * once with what was wrong; the usable directions are kept. Returns the
  * session's id; whether directions came back is on the session.
  */
-export async function startDesignSession(db: Db, actor: Actor, siteId: string, input: { brief: string; images?: SentBriefImage[] }, model: DesignModel | null, options: { storage?: MediaStorage } = {}) {
+export async function startDesignSession(
+  db: Db,
+  actor: Actor,
+  siteId: string,
+  input: { brief: string; images?: SentBriefImage[]; references?: SentReferenceSite[] },
+  model: DesignModel | null,
+  options: { storage?: MediaStorage; capture?: SiteCapture } = {},
+) {
   const site = await siteForDesign(db, actor, siteId);
   if (!model) throw new WorkspaceError("ai-not-set-up");
   const brief = input.brief.trim();
   if (!brief) throw new WorkspaceError("brief-missing", "brief");
   if (brief.length > DESIGN_BRIEF_MAX_LENGTH) throw new WorkspaceError("brief-too-long", "brief");
   const images = await checkBriefImages(input.images ?? []);
+  const references = await checkReferenceSites(input.references ?? []);
   const since = new Date(Date.now() - 24 * 3600_000);
   const [{ sent }] = await db
     .select({ sent: count() })
@@ -185,6 +204,7 @@ export async function startDesignSession(db: Db, actor: Actor, siteId: string, i
     model: model.name,
     images: images.length,
     imagesForSite: images.filter((i) => i.useOnSite).length,
+    referenceSites: references.length,
   });
   try {
     await storeBriefImages(db, actor, site.artistId, session.id, images, options.storage);
@@ -194,8 +214,17 @@ export async function startDesignSession(db: Db, actor: Actor, siteId: string, i
     if (error instanceof WorkspaceError && error.field === "file") throw new WorkspaceError(error.code, "images");
     throw error;
   }
+  let waiting: number;
   try {
-    await offerDirections(db, session.id, model, contextFor(site, brief, await briefImagesOf(db, session.id, options.storage)));
+    waiting = await storeReferenceSites(db, session.id, references, options.capture ?? configuredSiteCapture(), options.storage);
+  } catch (error) {
+    await db.update(designSessions).set({ failure: "failed" }).where(eq(designSessions.id, session.id));
+    throw error;
+  }
+  // A reference site Band CMS couldn't open waits for the Designer's screenshots (or their say-so to carry on) first.
+  if (waiting > 0) return session.id;
+  try {
+    await offerDirections(db, session.id, model, contextFor(site, brief, await briefMaterialOf(db, session.id, options.storage)));
   } catch (error) {
     // Whatever went wrong, the session says so rather than looking unfinished.
     await db.update(designSessions).set({ failure: "failed" }).where(eq(designSessions.id, session.id));
@@ -203,6 +232,42 @@ export async function startDesignSession(db: Db, actor: Actor, siteId: string, i
   }
   return session.id;
 }
+
+/**
+ * The Designer's answer for a reference site Band CMS couldn't open:
+ * screenshots of it, or carry on without it. Once none waits, the brief goes
+ * to the model for its three directions.
+ */
+export async function answerReferenceSite(
+  db: Db,
+  actor: Actor,
+  siteId: string,
+  sessionId: string,
+  number: number,
+  answer: { screenshots: File[] } | "leave-out",
+  model: DesignModel | null,
+  options: { storage?: MediaStorage } = {},
+) {
+  const { site, session, directions } = await sessionForDesign(db, actor, siteId, sessionId);
+  if (!model) throw new WorkspaceError("ai-not-set-up");
+  if (directions.length > 0 || session.failure) throw new WorkspaceError("reference-not-waiting");
+  const checked = answer === "leave-out" ? "leave-out" : { screenshots: await checkScreenshots(answer.screenshots).catch(onField(`reference${number}`)) };
+  // Only the answer that leaves none waiting sends the brief.
+  const waiting = await answerWaitingReference(db, session.id, number, checked, options.storage);
+  log.info("design.reference_answered", { designSessionId: session.id, answer: answer === "leave-out" ? "left-out" : "uploaded", waiting });
+  if (waiting > 0) return;
+  try {
+    await offerDirections(db, session.id, model, contextFor(site, session.brief, await briefMaterialOf(db, session.id, options.storage)));
+  } catch (error) {
+    await db.update(designSessions).set({ failure: "failed" }).where(eq(designSessions.id, session.id));
+    throw error;
+  }
+}
+
+/** A refusal moved to the form field it belongs to. */
+const onField = (field: string) => (error: unknown) => {
+  throw error instanceof WorkspaceError ? new WorkspaceError(error.code, field, error.detail) : error;
+};
 
 async function offerDirections(db: Db, sessionId: string, model: DesignModel, context: DesignContext) {
   let answer = await askLogged(sessionId, model, () => model.directions(context));
@@ -265,7 +330,7 @@ export async function mixDirections(db: Db, actor: Actor, siteId: string, sessio
   if (directions.filter((d) => d.mixRequest !== null).length >= MIXES_PER_SESSION) throw new WorkspaceError("mixes-used-up");
 
   const request = {
-    ...contextFor(site, session.brief, await briefImagesOf(db, session.id)),
+    ...contextFor(site, session.brief, await briefMaterialOf(db, session.id)),
     offered: directions.map(({ number, templateId, css, summary, placements }) => ({ number, templateId, css, summary, placements })),
     instruction,
   };

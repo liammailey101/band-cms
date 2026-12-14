@@ -25,6 +25,12 @@ export const BRIEF_IMAGE_TAG = "design brief";
 /** Pictures the model can look at. */
 const IMAGE_TYPES: readonly BriefImage["mediaType"][] = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 
+/** The kind of picture these bytes are, if the model can look at it (judged by the bytes, as the media library judges them). */
+export async function pictureTypeOf(bytes: Uint8Array): Promise<BriefImage["mediaType"] | undefined> {
+  const inspected = await inspectUpload(bytes);
+  return inspected.ok && inspected.kind === "image" ? IMAGE_TYPES.find((type) => type === inspected.contentType) : undefined;
+}
+
 /** An image as it came from the brief form. */
 export type SentBriefImage = { file: File; note: string; useOnSite: boolean };
 
@@ -50,8 +56,7 @@ export async function checkBriefImages(sent: SentBriefImage[]): Promise<CheckedB
   return Promise.all(
     given.map(async (image) => {
       const bytes = new Uint8Array(await image.file.arrayBuffer());
-      const inspected = await inspectUpload(bytes);
-      const mediaType = inspected.ok && inspected.kind === "image" ? IMAGE_TYPES.find((type) => type === inspected.contentType) : undefined;
+      const mediaType = await pictureTypeOf(bytes);
       if (!mediaType) throw new WorkspaceError("brief-image-unsupported", "images");
       return { ...image, bytes, mediaType };
     }),

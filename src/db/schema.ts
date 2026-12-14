@@ -1757,6 +1757,33 @@ export const designBriefImages = pgTable(
   (t) => [uniqueIndex("design_brief_images_session_number").on(t.sessionId, t.number)],
 );
 
+/** A reference site's pictures, kept with its session: a captured width or an uploaded screenshot. */
+export type ReferenceShotKept = { view: "desktop" | "phone" | "upload"; mediaType: "image/jpeg" | "image/png" | "image/webp" | "image/gif" };
+
+/**
+ * A reference site in a Design brief (#209): its address and the Designer's
+ * note on what to take from it, with screenshots captured by Band CMS or
+ * uploaded by the Designer. Only the screenshots reach the model.
+ * "waiting": it could not be captured and the Designer is asked for screenshots;
+ * "left-out": the Designer carried on without it.
+ */
+export const designReferenceSites = pgTable(
+  "design_reference_sites",
+  {
+    id: id(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => designSessions.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    url: text("url").notNull(),
+    note: text("note").notNull().default(""),
+    status: text("status", { enum: ["captured", "uploaded", "waiting", "left-out"] }).notNull(),
+    shots: jsonb("shots").$type<ReferenceShotKept[]>().notNull().default([]),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("design_reference_sites_session_number").on(t.sessionId, t.number)],
+);
+
 /** How a Design step left the Site's Drafts, kept so the step can be undone: each Page's Draft before it (null: none), and the Site's custom CSS. */
 export type DesignStepBefore = { customCss: string; pages: { pageId: string; draft: PageDraft | null }[] };
 
