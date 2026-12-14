@@ -62,6 +62,9 @@ async function textSettingOnHome(siteId: string) {
   throw new Error("No Component with a text setting on the home Page");
 }
 
+/** What a hand-made model answer used: nothing. */
+const NO_USAGE = { model: "stand-in", inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+
 const theme = (siteId: string) => loadSiteTheme(db, siteId, { preview: true });
 const stepsOf = (sessionId: string) => db.select().from(designSteps).where(eq(designSteps.sessionId, sessionId)).orderBy(designSteps.number);
 
@@ -112,6 +115,48 @@ describe("refining a built Site in steps", () => {
     expect(sent.components.find((c) => c.id === component.id)?.props[field]).toBe("By hand");
     expect((await siteDrafts(db, site.id)).find((p) => p.path === "/")!.draft.components.find((c) => c.id === component.id)?.props[field]).toBe("By hand");
     expect(model.requests.steps[0]).toMatchObject({ brief: "punk", suggestion: "Warmer colours", earlier: [] });
+  });
+
+  it("keeps hand edits made while the creator thought: other settings are kept, and CSS edited meanwhile stops the step", async () => {
+    const { designer, site, sessionId } = await built();
+    const { home, component, field } = await textSettingOnHome(site.id);
+    const other = home.draft.components.find((c) => c.id !== component.id)!;
+    const css = `${(await theme(site.id)).customCss}\n.c-header { color: #000; }`;
+    const answer = { reply: "Renamed", css, componentChanges: [{ path: "/", componentId: component.id, props: JSON.stringify({ [field]: "From the creator" }) }] };
+    const handEditWhileThinking = async () => {
+      const [row] = await db.select().from(pages).where(eq(pages.id, home.pageId));
+      const draft = row.draft!;
+      await db.update(pages).set({ draft: { ...draft, title: "Hand-titled", components: draft.components.map((c) => (c.id === other.id ? { ...c, props: { ...c.props, handEdited: true } } : c)) } }).where(eq(pages.id, home.pageId));
+    };
+    const model = { ...standInDesignModel(), refine: async () => (await handEditWhileThinking(), { ok: true as const, answer: { ...answer, css: (await theme(site.id)).customCss }, usage: NO_USAGE }) };
+
+    expect(await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "Rename", pictures: [] }, model)).toEqual({ number: 1, ok: true });
+    const after = (await siteDrafts(db, site.id)).find((p) => p.path === "/")!.draft;
+    expect(after.title).toBe("Hand-titled");
+    expect(after.components.find((c) => c.id === other.id)?.props.handEdited).toBe(true);
+    expect(after.components.find((c) => c.id === component.id)?.props[field]).toBe("From the creator");
+
+    const { addThemeVersion } = await import("../themes/themes");
+    const cssEditWhileThinking = { ...standInDesignModel(), refine: async () => (await addThemeVersion(db, designer, site.id, { customCss: `${css}\n/* by hand */` }), { ok: true as const, answer, usage: NO_USAGE }) };
+    expect(await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "Darker", pictures: [] }, cssEditWhileThinking)).toEqual({ number: 2, ok: false });
+    expect((await theme(site.id)).customCss).toBe(`${css}\n/* by hand */`);
+    expect((await stepsOf(sessionId))[1]).toMatchObject({ status: "failed", failure: "changed" });
+  });
+
+  it("changes nothing when a step cut off as stuck finishes late", async () => {
+    const { designer, site, sessionId } = await built();
+    const cssBefore = (await theme(site.id)).customCss;
+    const cutOffMeanwhile = {
+      ...standInDesignModel(),
+      refine: async () => {
+        await db.update(designSteps).set({ status: "failed", failure: "failed" }).where(eq(designSteps.sessionId, sessionId));
+        return { ok: true as const, answer: { reply: "Late", css: `${cssBefore}\n/* late */`, componentChanges: [] }, usage: NO_USAGE };
+      },
+    };
+
+    expect(await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "Slow one", pictures: [] }, cutOffMeanwhile)).toEqual({ number: 1, ok: false });
+    expect((await theme(site.id)).customCss).toBe(cssBefore);
+    expect(await stepsOf(sessionId)).toMatchObject([{ status: "failed", reply: null }]);
   });
 
   it("sends an unusable answer back once, and changes nothing when none comes back", async () => {
@@ -170,7 +215,7 @@ describe("refining a built Site in steps", () => {
 
   it("asks for a suggestion and takes up to 3 pictures the model can read", async () => {
     const { designer, site, sessionId } = await built();
-    const picture = (type: string, size = 10) => ({ name: "ref.png", type, bytes: new Uint8Array(size) });
+    const picture = (type: string, size = 10) => ({ name: "ref.png", type, size, bytes: async () => new Uint8Array(size) });
     const take = (suggestion: string, pictures: ReturnType<typeof picture>[]) => takeDesignStep(db, designer, site.id, sessionId, { suggestion, pictures }, standInDesignModel());
 
     await expect(take("  ", [])).rejects.toMatchObject({ code: "step-missing", field: "suggestion" });

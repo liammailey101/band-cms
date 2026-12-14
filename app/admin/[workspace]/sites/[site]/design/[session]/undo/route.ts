@@ -9,7 +9,8 @@ export async function POST(request: Request, { params }: Context) {
   const { workspace, site, session } = await params;
   const screen = `/sites/${encodeURIComponent(site)}/design/${encodeURIComponent(session)}`;
   return handleStaffForm(request, workspace, screen, async (signedIn, form) => {
-    const to = Number(form.get("to") ?? NaN);
+    const given = String(form.get("to") ?? "");
+    const to = /^\d+$/.test(given) ? Number(given) : NaN;
     const undone = await undoDesignSteps(getDb(), signedIn.staff, site, session, to);
     return `${screen}?undone=${undone}&to=${to}#steps`;
   });

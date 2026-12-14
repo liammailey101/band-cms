@@ -13,12 +13,11 @@ export async function POST(request: Request, { params }: Context) {
   const { workspace, site, session } = await params;
   const screen = `/sites/${encodeURIComponent(site)}/design/${encodeURIComponent(session)}`;
   return handleStaffForm(request, workspace, `${screen}#suggestion`, async (signedIn, form) => {
-    const pictures = await Promise.all(
-      form
-        .getAll("pictures")
-        .filter((value): value is File => typeof value !== "string")
-        .map(async (file) => ({ name: file.name, type: file.type, bytes: new Uint8Array(await file.arrayBuffer()) })),
-    );
+    // Read only once their count and sizes pass (src/ai/design-steps.ts).
+    const pictures = form
+      .getAll("pictures")
+      .filter((value): value is File => typeof value !== "string")
+      .map((file) => ({ name: file.name, type: file.type, size: file.size, bytes: async () => new Uint8Array(await file.arrayBuffer()) }));
     const step = await takeDesignStep(getDb(), signedIn.staff, site, session, { suggestion: String(form.get("suggestion") ?? ""), pictures }, configuredDesignModel());
     return `${screen}?${step.ok ? "step" : "step-failed"}=${step.number}#step-${step.number}`;
   });

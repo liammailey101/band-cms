@@ -1751,7 +1751,7 @@ export const designSteps = pgTable(
     status: text("status").notNull().default("working"),
     /** What the creator says it changed, shown in the chat. */
     reply: text("reply"),
-    /** Why it failed: "refused" or "failed". */
+    /** Why it failed: "refused", "failed", or "changed" (its CSS would have undone a hand edit made meanwhile). */
     failure: text("failure"),
     before: jsonb("before").$type<DesignStepBefore>(),
     undoneAt: timestamp("undone_at", { withTimezone: true }),

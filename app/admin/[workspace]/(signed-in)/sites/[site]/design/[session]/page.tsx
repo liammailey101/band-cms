@@ -36,6 +36,7 @@ export async function generateMetadata({ searchParams }: Pick<Props, "searchPara
 const FAILURES = {
   refused: "The AI declined this suggestion, so nothing changed. Try putting it differently.",
   failed: "No usable answer came back, so nothing changed. Try again; if it keeps happening, tell us.",
+  changed: "The Theme's CSS was changed by hand while the creator worked, so nothing changed rather than lose that edit. Send the suggestion again.",
 } as const;
 
 /**
@@ -59,7 +60,7 @@ export default async function RefineScreen({ params, searchParams }: Props) {
   const notice = query.step
     ? `Step ${query.step} is in the Drafts. The preview shows it.`
     : query["step-failed"]
-      ? FAILURES.failed
+      ? FAILURES[steps.find((s) => String(s.number) === query["step-failed"])?.failure ?? "failed"]
       : query.undone
         ? Number(query.undone) > 0
           ? `Went back to ${query.to === "0" ? "how the Site was built" : `step ${query.to}`}: ${query.undone} ${query.undone === "1" ? "step" : "steps"} undone.`

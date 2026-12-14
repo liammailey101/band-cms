@@ -34,23 +34,23 @@ const STEP_CUT_OFF_MS = 6 * 60_000;
 /** Settings kinds the creator may change; pictures, Content picks and rich text stay the Designer's. */
 const CHANGEABLE_KINDS = new Set(["text", "textarea", "url", "number", "checkbox", "select", "date", "time"]);
 
-/** A picture as it came from the form. */
-export type SentPicture = { name: string; type: string; bytes: Uint8Array };
+/** A picture as it came from the form; its bytes are read only once its count and size pass. */
+export type SentPicture = { name: string; type: string; size: number; bytes: () => Promise<Uint8Array> };
 
-type Planned = { css: string; components: Map<string, PageDraft["components"]> };
+/** What a checked step changes: the CSS, and for each Page the settings to change on each Component it named. */
+type Planned = { css: string; settings: Map<string, Map<string, Record<string, unknown>>> };
 
 /** Check a step's answer against the Site as it is; what was wrong is said in words the model can act on. */
 export function checkStep(answer: StepAnswer, pages: SiteDraft[], registry: ComponentRegistry = componentRegistry): { ok: true; planned: Planned } | { ok: false; problem: string } {
   const css = checkCustomCss(answer.css);
   if (!css.ok) return { ok: false, problem: cssProblem(css) };
   const problems: string[] = [];
-  const components = new Map<string, PageDraft["components"]>();
+  const settings = new Map<string, Map<string, Record<string, unknown>>>();
   for (const change of answer.componentChanges) {
     const page = pages.find((p) => p.path === change.path);
-    const current = components.get(page?.pageId ?? "") ?? page?.draft.components;
-    const placed = current?.find((c) => c.id === change.componentId);
+    const placed = page?.draft.components.find((c) => c.id === change.componentId);
     const definition = placed ? registry.get(placed.type) : null;
-    if (!page || !current || !placed || !definition) {
+    if (!page || !placed || !definition) {
       problems.push(`There is no Component ${change.componentId} on the Page ${change.path}.`);
       continue;
     }
@@ -70,30 +70,54 @@ export function checkStep(answer: StepAnswer, pages: SiteDraft[], registry: Comp
       problems.push(`${definition.name} (${change.componentId}) has no setting you may change called ${refused.join(", ")}.`);
       continue;
     }
-    const parsed = definition.schema.safeParse({ ...placed.props, ...props });
+    const earlier = settings.get(page.pageId)?.get(placed.id) ?? {};
+    const parsed = definition.schema.safeParse({ ...placed.props, ...earlier, ...props });
     if (!parsed.success) {
       problems.push(`The settings for ${definition.name} (${change.componentId}) are not valid: ${parsed.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}.`);
       continue;
     }
-    components.set(
-      page.pageId,
-      current.map((c) => (c.id === placed.id ? { ...c, props: parsed.data as Record<string, unknown> } : c)),
-    );
+    const onPage = settings.get(page.pageId) ?? new Map<string, Record<string, unknown>>();
+    onPage.set(placed.id, { ...earlier, ...(props as Record<string, unknown>) });
+    settings.set(page.pageId, onPage);
   }
   if (problems.length > 0) return { ok: false, problem: problems.join(" ") };
-  return { ok: true, planned: { css: css.css, components } };
+  return { ok: true, planned: { css: css.css, settings } };
+}
+
+/**
+ * A Page's Draft with a step's settings put onto its Components as they are
+ * now, so a hand edit to any other setting or Component is kept. A Component
+ * taken away since, or whose settings no longer pass with the change, is
+ * left as it is.
+ */
+function withSettings(draft: PageDraft, settings: Map<string, Record<string, unknown>>, registry: ComponentRegistry = componentRegistry): PageDraft {
+  return {
+    ...draft,
+    components: draft.components.map((component) => {
+      const change = settings.get(component.id);
+      const parsed = change ? registry.get(component.type)?.schema.safeParse({ ...component.props, ...change }) : undefined;
+      return parsed?.success ? { ...component, props: parsed.data as Record<string, unknown> } : component;
+    }),
+  };
 }
 
 /** The pictures sent with a suggestion, refused if there are too many, too big, or not pictures the model reads. */
-function picturesFrom(sent: SentPicture[]): StepPicture[] {
-  const given = sent.filter((p) => p.bytes.length > 0);
+async function picturesFrom(sent: SentPicture[]): Promise<StepPicture[]> {
+  const given = sent.filter((p) => p.size > 0);
   if (given.length > STEP_PICTURES_MAX) throw new WorkspaceError("step-pictures-too-many", "pictures");
-  return given.map((picture) => {
+  const checked = given.map((picture) => {
     const mediaType = PICTURE_TYPES.find((t) => t === picture.type);
     if (!mediaType) throw new WorkspaceError("step-picture-unsupported", "pictures");
-    if (picture.bytes.length > STEP_PICTURE_MAX_BYTES) throw new WorkspaceError("step-picture-too-big", "pictures");
-    return { name: picture.name.slice(0, 200) || "picture", mediaType, base64: Buffer.from(picture.bytes).toString("base64") };
+    if (picture.size > STEP_PICTURE_MAX_BYTES) throw new WorkspaceError("step-picture-too-big", "pictures");
+    return { picture, mediaType };
   });
+  return Promise.all(
+    checked.map(async ({ picture, mediaType }) => {
+      const bytes = await picture.bytes();
+      if (bytes.length > STEP_PICTURE_MAX_BYTES) throw new WorkspaceError("step-picture-too-big", "pictures");
+      return { name: picture.name.slice(0, 200) || "picture", mediaType, base64: Buffer.from(bytes).toString("base64") };
+    }),
+  );
 }
 
 /** The session, for someone who may design the Site, once the Site has been built from one of its directions. */
@@ -123,14 +147,16 @@ export async function takeDesignStep(
   const suggestion = input.suggestion.trim();
   if (!suggestion) throw new WorkspaceError("step-missing", "suggestion");
   if (suggestion.length > STEP_SUGGESTION_MAX_LENGTH) throw new WorkspaceError("step-too-long", "suggestion");
-  const pictures = picturesFrom(input.pictures);
+  const pictures = await picturesFrom(input.pictures);
   const now = options.now ?? new Date();
 
   const step = await db.transaction(async (tx) => {
-    await tx
+    const cutOff = await tx
       .update(designSteps)
       .set({ status: "failed", failure: "failed" })
-      .where(and(eq(designSteps.sessionId, session.id), eq(designSteps.status, "working"), lt(designSteps.createdAt, new Date(now.getTime() - STEP_CUT_OFF_MS))));
+      .where(and(eq(designSteps.sessionId, session.id), eq(designSteps.status, "working"), lt(designSteps.createdAt, new Date(now.getTime() - STEP_CUT_OFF_MS))))
+      .returning({ number: designSteps.number });
+    for (const { number } of cutOff) log.warn("design.step_failed", { designSessionId: session.id, number, failure: "failed", cutOff: true });
     const [{ last }] = await tx.select({ last: count() }).from(designSteps).where(eq(designSteps.sessionId, session.id));
     try {
       const [made] = await tx
@@ -171,35 +197,47 @@ export async function takeDesignStep(
     }
     if (!answer.ok || !checked?.ok) {
       const failure = !answer.ok && answer.reason === "refused" ? "refused" : "failed";
-      await db.update(designSteps).set({ status: "failed", failure }).where(eq(designSteps.id, step.id));
+      await db.update(designSteps).set({ status: "failed", failure }).where(and(eq(designSteps.id, step.id), eq(designSteps.status, "working")));
       log.warn("design.step_failed", { designSessionId: session.id, number: step.number, failure });
       return { number: step.number, ok: false as const };
     }
     const reply = answer.answer.reply.trim().slice(0, 2000) || "Done.";
     const planned = checked.planned;
-    const changedPages = await db.transaction(async (tx) => {
+    const applied = await db.transaction(async (tx) => {
       const inTx = tx as unknown as Db;
-      // Read again under lock: a hand edit made while the creator thought is kept, as only the Components it named change.
-      const now = await siteDrafts(tx, siteId, { lock: true });
+      // A step cut off while the creator thought (and so marked failed) changes nothing: another may be working now.
+      const [still] = await tx.select({ status: designSteps.status }).from(designSteps).where(eq(designSteps.id, step.id)).for("update");
+      if (still?.status !== "working") return { ok: false as const, failure: "failed" as const };
+      // Read again under lock: a hand edit made while the creator thought is kept, as only the settings it named change.
+      const nowDrafts = await siteDrafts(tx, siteId, { lock: true });
       const theme = await loadSiteTheme(inTx, siteId, { preview: true });
+      const cssChanged = planned.css !== customCss;
+      // CSS changed by hand while the creator thought would be lost under the step's CSS: ask for the step again instead.
+      if (cssChanged && theme.customCss !== customCss) {
+        await tx.update(designSteps).set({ status: "failed", failure: "changed" }).where(eq(designSteps.id, step.id));
+        return { ok: false as const, failure: "changed" as const };
+      }
       const before: DesignStepBefore = { customCss: theme.customCss, pages: [] };
       const drafts: { pageId: string; draft: PageDraft }[] = [];
-      for (const [pageId, wanted] of planned.components) {
-        const page = now.find((p) => p.pageId === pageId);
+      for (const [pageId, settings] of planned.settings) {
+        const page = nowDrafts.find((p) => p.pageId === pageId);
         if (!page) continue;
-        const changed = new Map(wanted.map((c) => [c.id, c.props]));
         before.pages.push({ pageId, draft: page.stored });
-        drafts.push({ pageId, draft: { ...page.draft, components: page.draft.components.map((c) => (changed.has(c.id) ? { ...c, props: changed.get(c.id)! } : c)) } });
+        drafts.push({ pageId, draft: withSettings(page.draft, settings) });
       }
       await setSiteDrafts(tx, siteId, drafts);
-      await addThemeVersion(inTx, actor, siteId, { customCss: planned.css });
+      if (cssChanged) await addThemeVersion(inTx, actor, siteId, { customCss: planned.css });
       await tx.update(designSteps).set({ status: "done", reply, before }).where(eq(designSteps.id, step.id));
-      return drafts.length;
+      return { ok: true as const, pages: drafts.length, cssChanged };
     });
-    log.info("design.step_taken", { designSessionId: session.id, number: step.number, pages: changedPages, cssChanged: planned.css !== customCss });
+    if (!applied.ok) {
+      log.warn("design.step_failed", { designSessionId: session.id, number: step.number, failure: applied.failure });
+      return { number: step.number, ok: false as const };
+    }
+    log.info("design.step_taken", { designSessionId: session.id, number: step.number, pages: applied.pages, cssChanged: applied.cssChanged });
     return { number: step.number, ok: true as const };
   } catch (error) {
-    await db.update(designSteps).set({ status: "failed", failure: "failed" }).where(eq(designSteps.id, step.id));
+    await db.update(designSteps).set({ status: "failed", failure: "failed" }).where(and(eq(designSteps.id, step.id), eq(designSteps.status, "working")));
     log.warn("design.step_failed", { designSessionId: session.id, number: step.number, failure: "failed", errorName: error instanceof Error ? error.name : "unknown" });
     return { number: step.number, ok: false as const };
   }
@@ -245,7 +283,8 @@ export type DesignStepSummary = {
   fileNames: string[];
   status: "working" | "done" | "failed";
   reply: string | null;
-  failure: "refused" | "failed" | null;
+  /** "refused": the model declined; "failed": no usable answer; "changed": the CSS was changed by hand meanwhile. */
+  failure: "refused" | "failed" | "changed" | null;
   undone: boolean;
   createdAt: Date;
   createdBy: string | null;
