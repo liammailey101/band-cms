@@ -31,7 +31,7 @@ export type DesignContext = {
   fonts: string[];
   /** Images in the brief, with the Designer's notes; those with a media id may be placed on the Site. */
   images: BriefImage[];
-  /** Sites the Designer likes, as screenshots with their notes: inspiration only. */
+  /** Reference sites: websites the Designer likes, as screenshots with their notes. Inspiration only. */
   references: ReferenceSite[];
 };
 

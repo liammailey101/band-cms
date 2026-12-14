@@ -251,9 +251,9 @@ export async function answerReferenceSite(
   const { site, session, directions } = await sessionForDesign(db, actor, siteId, sessionId);
   if (!model) throw new WorkspaceError("ai-not-set-up");
   if (directions.length > 0 || session.failure) throw new WorkspaceError("reference-not-waiting");
-  const field = `reference${number}`;
-  const screenshots = answer === "leave-out" ? "leave-out" : { screenshots: await checkScreenshots(answer.screenshots).catch(onField(field)) };
-  const waiting = await answerWaitingReference(db, session.id, number, screenshots, options.storage);
+  const checked = answer === "leave-out" ? "leave-out" : { screenshots: await checkScreenshots(answer.screenshots).catch(onField(`reference${number}`)) };
+  // Only the answer that leaves none waiting sends the brief.
+  const waiting = await answerWaitingReference(db, session.id, number, checked, options.storage);
   log.info("design.reference_answered", { designSessionId: session.id, answer: answer === "leave-out" ? "left-out" : "uploaded", waiting });
   if (waiting > 0) return;
   try {

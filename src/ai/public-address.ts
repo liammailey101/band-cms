@@ -30,19 +30,6 @@ export function webAddressOf(text: string): URL | null {
   return url;
 }
 
-/** Whether every address the URL's host leads to is on the public internet. */
-export async function leadsToPublicAddresses(url: URL, lookup: Lookup = systemLookup): Promise<boolean> {
-  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
-  const host = hostOf(url);
-  if (isIP(host) !== 0) return isPublicIp(host);
-  try {
-    const addresses = await lookup(host);
-    return addresses.length > 0 && addresses.every(isPublicIp);
-  } catch {
-    return false;
-  }
-}
-
 /** The host without IPv6 brackets or a trailing dot. */
 function hostOf(url: URL) {
   return url.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();

@@ -139,7 +139,7 @@ describe("Design with AI", () => {
     const made = await send(adminHost, `${designPath}/start`, { method: "POST", multipart: form, cookie });
     const sessionId = /\?session=([0-9a-f-]{36})/.exec(String(made.headers.location))![1];
     const waiting = await send(adminHost, String(made.headers.location), { cookie });
-    expect(waiting.body).toContain("Site 1, https://www.example.com/: The calm gig list. ");
+    expect(waiting.body).toContain("Reference site 1, https://www.example.com/: The calm gig list. ");
     expect(waiting.body).toContain("Screenshotted by Band CMS.");
     expect(waiting.body).toContain("Band CMS couldn&#x27;t open blocked.example");
     expect(waiting.body).not.toMatch(new RegExp(`/design/${sessionId}/[0-9a-f-]{36}/build`));

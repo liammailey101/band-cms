@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPublicIp, leadsToPublicAddresses, webAddressOf } from "./public-address";
+import { isPublicIp, webAddressOf } from "./public-address";
 
 describe("which addresses a reference site may be fetched from", () => {
   it.each(["93.184.215.14", "8.8.8.8", "2606:4700:4700::1111", "2a00:1450:4009:81f::200e"])("allows the public address %s", (address) => {
@@ -50,19 +50,5 @@ describe("which addresses a reference site may be fetched from", () => {
     ]) {
       expect(webAddressOf(text), text).toBeNull();
     }
-  });
-
-  it("judges a name by every address it leads to", async () => {
-    const lookup = (found: Record<string, string[]>) => async (host: string) => found[host] ?? [];
-    const url = new URL("https://band.example/");
-    expect(await leadsToPublicAddresses(url, lookup({ "band.example": ["93.184.215.14"] }))).toBe(true);
-    expect(await leadsToPublicAddresses(url, lookup({ "band.example": ["93.184.215.14", "10.0.0.5"] }))).toBe(false);
-    expect(await leadsToPublicAddresses(url, lookup({}))).toBe(false);
-    expect(
-      await leadsToPublicAddresses(url, async () => {
-        throw new Error("ENOTFOUND");
-      }),
-    ).toBe(false);
-    expect(await leadsToPublicAddresses(new URL("http://127.0.0.1/"), lookup({}))).toBe(false);
   });
 });

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
-import { designReferenceSites, type ReferenceShotKept } from "../db/schema";
+import { designReferenceSites, designSessions, type ReferenceShotKept } from "../db/schema";
 import { mediaStorage, type MediaStorage } from "../media/storage";
 import { log } from "../observability/log";
 import { BRIEF_IMAGE_MAX_BYTES, BRIEF_NOTE_MAX_LENGTH, pictureTypeOf } from "./design-brief-images";
@@ -11,7 +11,7 @@ import { webAddressOf } from "./public-address";
 import type { ReferenceShot, SiteCapture } from "./site-capture";
 
 /**
- * Reference sites in a Design brief (#209): a Site the Designer likes, by its
+ * Reference sites in a Design brief (#209): a website the Designer likes, by its
  * address, with a note on what to take from it. Band CMS screenshots it at
  * desktop and phone widths; where it can't (many sites turn automated visits
  * away), the Designer uploads screenshots instead, or carries on without it.
@@ -51,7 +51,7 @@ export async function checkReferenceSites(sent: SentReferenceSite[]): Promise<Ch
 export async function checkScreenshots(files: File[]): Promise<ReferenceShot[]> {
   const given = files.filter((file) => file.size > 0);
   if (given.length > REFERENCE_SHOTS_MAX) throw new WorkspaceError("reference-screenshots-too-many", "references");
-  if (given.some((file) => file.size > BRIEF_IMAGE_MAX_BYTES)) throw new WorkspaceError("reference-screenshot-unsupported", "references");
+  if (given.some((file) => file.size > BRIEF_IMAGE_MAX_BYTES)) throw new WorkspaceError("reference-screenshot-too-big", "references");
   return Promise.all(
     given.map(async (file) => {
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -64,19 +64,21 @@ export async function checkScreenshots(files: File[]): Promise<ReferenceShot[]> 
 
 /**
  * Keep a session's reference sites, screenshotting those the Designer gave no
- * screenshots for (all at once). Returns how many could not be captured: they
+ * screenshots for. Returns how many could not be captured: they
  * wait for the Designer's screenshots before directions are offered.
  */
 export async function storeReferenceSites(db: Db, sessionId: string, references: CheckedReferenceSite[], capture: SiteCapture, storage: MediaStorage = mediaStorage()) {
-  const captured = await Promise.all(
-    references.map(async (reference) => {
-      if (reference.uploaded.length > 0) return { status: "uploaded" as const, shots: reference.uploaded };
-      const result = await capture.capture(reference.url);
-      if (result.ok) return { status: "captured" as const, shots: result.shots };
-      log.info("design.reference_capture_failed", { designSessionId: sessionId, host: reference.url.hostname, reason: result.reason });
-      return { status: "waiting" as const, shots: [] };
-    }),
-  );
+  // One at a time: each opens a browser, and the request has room for every one to take its full time.
+  const captured: { status: "uploaded" | "captured" | "waiting"; shots: ReferenceShot[] }[] = [];
+  for (const reference of references) {
+    if (reference.uploaded.length > 0) {
+      captured.push({ status: "uploaded", shots: reference.uploaded });
+      continue;
+    }
+    const result = await capture.capture(reference.url);
+    if (!result.ok) log.info("design.reference_capture_failed", { designSessionId: sessionId, reason: result.reason });
+    captured.push(result.ok ? { status: "captured", shots: result.shots } : { status: "waiting", shots: [] });
+  }
   for (const [index, reference] of references.entries()) {
     const id = randomUUID();
     const shots = await keepShots(sessionId, id, captured[index].shots, storage);
@@ -93,31 +95,26 @@ async function keepShots(sessionId: string, referenceId: string, shots: Referenc
 /**
  * The Designer's answer for a reference site Band CMS couldn't capture:
  * screenshots of it, or carry on without it. Returns how many still wait.
+ * Answers for one session are taken one at a time (its row is locked), so
+ * only one answer is kept for a site, and only the last answer sees none left.
  */
 export async function answerWaitingReference(db: Db, sessionId: string, number: number, answer: { screenshots: ReferenceShot[] } | "leave-out", storage: MediaStorage = mediaStorage()) {
-  const [reference] = await db
-    .select()
-    .from(designReferenceSites)
-    .where(and(eq(designReferenceSites.sessionId, sessionId), eq(designReferenceSites.number, number), eq(designReferenceSites.status, "waiting")));
-  if (!reference) throw new WorkspaceError("reference-not-waiting");
-  if (answer === "leave-out") {
-    await db.update(designReferenceSites).set({ status: "left-out" }).where(eq(designReferenceSites.id, reference.id));
-  } else {
-    if (answer.screenshots.length === 0) throw new WorkspaceError("reference-screenshots-missing", `reference${number}`);
-    const shots = await keepShots(sessionId, reference.id, answer.screenshots, storage);
-    // Only the first answer counts, should the Designer send two at once.
-    const kept = await db
-      .update(designReferenceSites)
-      .set({ status: "uploaded", shots })
-      .where(and(eq(designReferenceSites.id, reference.id), eq(designReferenceSites.status, "waiting")))
-      .returning({ id: designReferenceSites.id });
-    if (kept.length === 0) throw new WorkspaceError("reference-not-waiting");
-  }
-  const left = await db
-    .select({ id: designReferenceSites.id })
-    .from(designReferenceSites)
-    .where(and(eq(designReferenceSites.sessionId, sessionId), eq(designReferenceSites.status, "waiting")));
-  return left.length;
+  if (answer !== "leave-out" && answer.screenshots.length === 0) throw new WorkspaceError("reference-screenshots-missing", `reference${number}`);
+  return db.transaction(async (tx) => {
+    await tx.select({ id: designSessions.id }).from(designSessions).where(eq(designSessions.id, sessionId)).for("update");
+    const [reference] = await tx
+      .select()
+      .from(designReferenceSites)
+      .where(and(eq(designReferenceSites.sessionId, sessionId), eq(designReferenceSites.number, number), eq(designReferenceSites.status, "waiting")));
+    if (!reference) throw new WorkspaceError("reference-not-waiting");
+    if (answer === "leave-out") await tx.update(designReferenceSites).set({ status: "left-out" }).where(eq(designReferenceSites.id, reference.id));
+    else await tx.update(designReferenceSites).set({ status: "uploaded", shots: await keepShots(sessionId, reference.id, answer.screenshots, storage) }).where(eq(designReferenceSites.id, reference.id));
+    const left = await tx
+      .select({ id: designReferenceSites.id })
+      .from(designReferenceSites)
+      .where(and(eq(designReferenceSites.sessionId, sessionId), eq(designReferenceSites.status, "waiting")));
+    return left.length;
+  });
 }
 
 /** A session's reference sites for the model: the addresses, the notes and the screenshots (those left out are not sent). */

@@ -99,6 +99,7 @@ describe("reference sites in a Design brief", () => {
     await expect(start([reference("https://a.example", "x".repeat(501))])).rejects.toMatchObject({ code: "reference-note-too-long" });
     await expect(start([reference("https://a.example", "", [await screenshot("1.png"), await screenshot("2.png"), await screenshot("3.png")])])).rejects.toMatchObject({ code: "reference-screenshots-too-many" });
     await expect(start([reference("https://a.example", "", [new File(["not a picture"], "fake.png", { type: "image/png" })])])).rejects.toMatchObject({ code: "reference-screenshot-unsupported" });
+    await expect(start([reference("https://a.example", "", [new File([new Uint8Array(5 * 1024 * 1024 + 1)], "big.png")])])).rejects.toMatchObject({ code: "reference-screenshot-too-big" });
     expect(capture.opened).toEqual([]);
     expect(await db.select().from(designSessions)).toEqual([]);
   });

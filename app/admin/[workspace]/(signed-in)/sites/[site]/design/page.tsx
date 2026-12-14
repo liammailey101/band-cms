@@ -197,7 +197,7 @@ function SessionCard({
         <ul className="grid gap-1 text-sm" aria-label="Reference sites">
           {references.map((reference) => (
             <li key={reference.number}>
-              {`Site ${reference.number}, ${reference.url}${reference.note ? `: ${reference.note}` : ""}. `}
+              {`Reference site ${reference.number}, ${reference.url}${reference.note ? `: ${reference.note}` : ""}. `}
               <span className="text-muted-foreground">{REFERENCE_STATUS[reference.status]}</span>
             </li>
           ))}
@@ -205,7 +205,7 @@ function SessionCard({
       ) : null}
       {session.directions.length === 0 && !session.failure && waiting.length > 0 ? (
         waiting.map((reference) => (
-          <WaitingReference key={reference.number} sessionId={session.id} reference={reference} base={base} error={referenceProblems.find((p) => p.field === `reference${reference.number}`)?.message ?? null} />
+          <WaitingReference key={reference.number} sessionId={session.id} reference={reference} base={base} problems={referenceProblems} />
         ))
       ) : session.directions.length === 0 ? (
         <p className="text-sm text-muted-foreground">{session.failure ? FAILURES[session.failure] : "Still working, or stopped before it finished."}</p>
@@ -342,13 +342,13 @@ const REFERENCE_STATUS: Record<ReferenceSiteSummary["status"], string> = {
   "left-out": "Left out.",
 };
 
-/** Up to three Sites the Designer likes, each with what to take from it and, if they have them, their own screenshots. */
+/** Up to three websites the Designer likes, each with what to take from it and, if they have them, their own screenshots. */
 function ReferenceSitesFields({ error }: { error: string | null }) {
   return (
     <fieldset id="design-references" aria-describedby={[error ? "design-references-error" : "", "design-references-hint"].filter(Boolean).join(" ")} data-invalid={error ? "" : undefined} className={`${FIELD_GROUP} gap-4`}>
-      <legend className="text-sm font-medium">Sites you like (optional)</legend>
+      <legend className="text-sm font-medium">Websites you like (optional)</legend>
       <p id="design-references-hint" className="text-sm text-muted-foreground">
-        {`Up to ${REFERENCE_SITES_MAX} sites, by their full address. Band CMS takes desktop and phone screenshots of each for the AI to look at: only the pictures are used, for inspiration, and nothing is copied. If you already have screenshots, add up to ${REFERENCE_SHOTS_MAX} of your own instead.`}
+        {`Up to ${REFERENCE_SITES_MAX} reference sites, by their full address. Band CMS takes desktop and phone screenshots of each for the AI to look at: only the pictures are used, for inspiration, and nothing is copied. If you already have screenshots, add up to ${REFERENCE_SHOTS_MAX} of your own instead.`}
       </p>
       {error ? (
         <p id="design-references-error" className="text-sm font-medium text-destructive">
@@ -362,7 +362,7 @@ function ReferenceSitesFields({ error }: { error: string | null }) {
           <Label htmlFor={`design-sitenote${n}`}>{`What to take from site ${n}`}</Label>
           <Input id={`design-sitenote${n}`} name={`sitenote${n}`} maxLength={BRIEF_NOTE_MAX_LENGTH} />
           <Label htmlFor={`design-siteshots${n}`}>{`Your screenshots of site ${n} (optional)`}</Label>
-          <Input id={`design-siteshots${n}`} name={`siteshots${n}`} type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif" />
+          <Input id={`design-siteshots${n}`} name={`siteshots${n}`} type="file" multiple accept={PICTURE_TYPES} />
         </div>
       ))}
     </fieldset>
@@ -370,45 +370,42 @@ function ReferenceSitesFields({ error }: { error: string | null }) {
 }
 
 /** A reference site Band CMS couldn't open: the Designer uploads screenshots of it, or carries on without it. */
-function WaitingReference({ sessionId, reference, base, error }: { sessionId: string; reference: ReferenceSiteSummary; base: string; error: string | null }) {
-  const id = `reference-${sessionId}-${reference.number}`;
+function WaitingReference({ sessionId, reference, base, problems }: { sessionId: string; reference: ReferenceSiteSummary; base: string; problems: ReturnType<typeof problemsFromQuery> }) {
+  const prefix = `reference-${sessionId}`;
+  const field = `reference${reference.number}`;
+  const input = `${prefix}-${field}`;
+  const error = problems.find((p) => p.field === field)?.message ?? null;
   const host = hostOf(reference.url);
   return (
-    <div id={id} role="group" aria-labelledby={`${id}-heading`} className="grid gap-3 rounded-md border p-4">
-      <h4 id={`${id}-heading`} className="font-semibold">{`Band CMS couldn't open ${host}`}</h4>
-      <p className="text-sm">
-        {`Some sites turn automated visits away. Upload up to ${REFERENCE_SHOTS_MAX} screenshots of it (a desktop and a phone one if you can), or carry on without it. The AI starts on your brief once every site is answered.`}
-      </p>
-      <form method="post" action={`${base}/${sessionId}/reference`} encType="multipart/form-data" noValidate className="grid gap-2">
-        <input type="hidden" name="number" value={reference.number} />
-        <Label htmlFor={`${id}-screenshots`}>{`Screenshots of ${host}`}</Label>
-        {error ? (
-          <p id={`${id}-error`} className="text-sm font-medium text-destructive">
+    <FormChecks idPrefix={prefix} problems={problems.filter((p) => p.field === field)}>
+      <div role="group" aria-labelledby={`${input}-heading`} className="grid gap-3 rounded-md border p-4">
+        <h4 id={`${input}-heading`} className="font-semibold">{`Band CMS couldn't open ${host}`}</h4>
+        <p className="text-sm">
+          {`Some sites turn automated visits away. Upload up to ${REFERENCE_SHOTS_MAX} screenshots of it (a desktop and a phone one if you can), or carry on without it. The AI starts on your brief once every reference site is answered.`}
+        </p>
+        <form method="post" action={`${base}/${sessionId}/reference`} encType="multipart/form-data" noValidate className="grid gap-2" data-invalid={error ? "" : undefined}>
+          <input type="hidden" name="number" value={reference.number} />
+          <Label htmlFor={input}>{`Screenshots of ${host}`}</Label>
+          <p id={`${input}-error`} className="text-sm font-medium text-destructive" hidden={!error}>
             {error}
           </p>
-        ) : null}
-        <Input
-          id={`${id}-screenshots`}
-          name="screenshots"
-          type="file"
-          multiple
-          accept="image/png,image/jpeg,image/webp,image/gif"
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-          autoFocus={error ? true : undefined}
-        />
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" name="answer" value="screenshots">
-            Use these screenshots
-          </Button>
-          <Button type="submit" name="answer" value="leave-out" variant="outline">
-            {`Carry on without ${host}`}
-          </Button>
-        </div>
-      </form>
-    </div>
+          <Input id={input} name="screenshots" type="file" multiple accept={PICTURE_TYPES} aria-invalid={error ? true : undefined} aria-describedby={error ? `${input}-error` : undefined} />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" name="answer" value="screenshots">
+              Use these screenshots
+            </Button>
+            <Button type="submit" name="answer" value="leave-out" variant="outline">
+              {`Carry on without ${host}`}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </FormChecks>
   );
 }
+
+/** The pictures the AI can look at, for file pickers. */
+const PICTURE_TYPES = "image/png,image/jpeg,image/webp,image/gif";
 
 const hostOf = (url: string) => URL.parse(url)?.hostname ?? url;
 
@@ -428,7 +425,7 @@ function BriefImagesFields({ error }: { error: string | null }) {
       {Array.from({ length: BRIEF_IMAGES_MAX }, (_, i) => i + 1).map((n) => (
         <div key={n} className="grid gap-2 rounded-md border p-3">
           <Label htmlFor={`design-image${n}`}>{`Image ${n}`}</Label>
-          <Input id={`design-image${n}`} name={`image${n}`} type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+          <Input id={`design-image${n}`} name={`image${n}`} type="file" accept={PICTURE_TYPES} />
           <Label htmlFor={`design-note${n}`}>{`What to take from image ${n}`}</Label>
           <Input id={`design-note${n}`} name={`note${n}`} maxLength={BRIEF_NOTE_MAX_LENGTH} />
           <div className="flex items-center gap-2">
