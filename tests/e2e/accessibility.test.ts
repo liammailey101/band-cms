@@ -616,6 +616,9 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Page builder, Page settings tab", () => `/midnight-mango${builderPath}?tab=page&component=${componentId}`],
     ["Search", () => "/midnight-mango/search?q=the"],
     ["Search, nothing found", () => "/midnight-mango/search?q=zzqqxx"],
+    ["Get help", () => `/midnight-mango/help?from=${encodeURIComponent(`/midnight-mango${sitePath}/theme`)}`],
+    ["Get help, sent", () => "/midnight-mango/help?sent=standard"],
+    ["Get help with an error", () => "/midnight-mango/help?error=help-message-missing&field=message"],
     ["Billing with an error", () => "/midnight-mango/billing?error=billing-not-configured"],
     ["Social accounts", () => `/midnight-mango/artists/${undertonesId}/social?error=social-connection-refused`],
   ])("admin screen: %s", async (_, path) => {
@@ -999,6 +1002,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Media library", () => `/midnight-mango/artists/${undertonesId}/media`, true],
     ["Billing", () => "/midnight-mango/billing", true],
     ["Search", () => "/midnight-mango/search?q=the", true],
+    ["Get help", () => "/midnight-mango/help", true],
     ["Fans", () => `/midnight-mango/artists/${undertonesId}/fans`, true],
     ["Fan", () => `/midnight-mango${fanPath}`, true],
     ["Delete Fan", () => `/midnight-mango${fanPath}/delete`, true],

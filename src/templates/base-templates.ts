@@ -79,6 +79,20 @@ const ONE_COLUMN_CSS = `/* Everything lines up in one content-width column (a Th
   padding-inline: max(var(--bc-space-3), calc((100% - var(--bc-content-width)) / 2 + var(--bc-space-3)));
 }`;
 
+/** The Artist hero's name, bio and button laid over the foot of its picture, on a fade dark enough to read over any photo. */
+const NAME_OVER_PHOTO_CSS = `.c-artist-hero__text {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  max-width: none;
+  margin: 0;
+  padding: var(--bc-space-6) max(var(--bc-space-3), calc((100% - var(--bc-content-width)) / 2 + var(--bc-space-3))) var(--bc-space-4);
+  /* At least 75% black behind every line of text (WCAG 1.4.3 over any photo), fading out only above it. */
+  background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.75) calc(100% - var(--bc-space-6)), rgb(0 0 0 / 0));
+  color: #ffffff;
+  --bc-heading-ink: currentColor;
+}`;
+
 /** The frame every R1 template starts with: header with the main navigation, the Page content, footer with the legal pages. */
 const FRAME: ComponentSpec[] = [
   { type: "header", props: { navigation: NAVIGATION } },
@@ -159,18 +173,7 @@ const PHOTO_HERO: BaseTemplate = {
   height: min(80vh, 52rem);
   max-height: none;
 }
-.c-artist-hero__text {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0;
-  max-width: none;
-  margin: 0;
-  padding: var(--bc-space-6) max(var(--bc-space-3), calc((100% - var(--bc-content-width)) / 2 + var(--bc-space-3))) var(--bc-space-4);
-  /* At least 75% black behind every line of text (WCAG 1.4.3 over any photo), fading out only above it. */
-  background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.75) calc(100% - var(--bc-space-6)), rgb(0 0 0 / 0));
-  color: #ffffff;
-  --bc-heading-ink: currentColor;
-}
+${NAME_OVER_PHOTO_CSS}
 .c-artist-hero:not(:has(.c-artist-hero__image)) .c-artist-hero__text {
   position: static;
   background: #18181b;
@@ -752,6 +755,227 @@ ${ONE_COLUMN_CSS}`,
 };
 
 /**
+ * Live film: a short muted video loops across the whole first screen (once
+ * a Designer picks one on the Artist hero) with the name and a button over
+ * it, like a film's opening shot; the Artist's hero photo stands in until
+ * then, and for visitors who ask for less motion. Near-black with an amber
+ * accent and tall condensed headings.
+ */
+const LIVE_FILM: BaseTemplate = {
+  id: "live-film",
+  name: "Live film",
+  description:
+    "The whole first screen is the Artist's hero photo, or a short muted video looping over it once you pick one on the Artist hero (with a Pause button; the photo stays for visitors who ask for less motion), with the name and a Tour dates button over it. Then the next show, latest release and news. Near-black with an amber accent.",
+  theme: {
+    tokens: {
+      ...DEFAULT_TOKENS,
+      background: "#0c0a09",
+      contentBackground: "#0c0a09",
+      surface: "#1c1917",
+      text: "#f5f5f4",
+      headingText: "#fafaf9",
+      mutedText: "#b8b2ad",
+      primary: "#f59e0b",
+      onPrimary: "#0c0a09",
+      link: "#fbbf24",
+      headingFont: "barlow-condensed",
+      bodyFont: "inter",
+      spacing: 8,
+      radius: 0,
+      buttonStyle: "solid",
+    },
+    customCss: `/* Live film: the video (or the hero photo standing in for it) fills the first screen, the name over its foot like a title card. */
+.c-artist-hero {
+  position: relative;
+  margin-block-end: 0;
+  background: #000000;
+}
+.c-artist-hero__image,
+.c-artist-hero__media {
+  height: min(88vh, 60rem);
+  max-height: none;
+}
+.c-artist-hero__media .c-artist-hero__image {
+  height: 100%;
+}
+${NAME_OVER_PHOTO_CSS}
+.c-artist-hero:not(:has(.c-artist-hero__image)) .c-artist-hero__text {
+  position: static;
+}
+.c-artist-hero h1 {
+  font-size: clamp(3rem, 11vw, 8rem);
+  font-weight: 700;
+  line-height: 0.95;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+.c-artist-hero__bio {
+  max-width: 36rem;
+  font-size: 1.125rem;
+}
+.c-artist-hero__button {
+  margin-block-start: var(--bc-space-3);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.c-gig-next {
+  border-block-end: 1px solid var(--bc-color-surface);
+  font-size: 1.125rem;
+}
+h1, h2 {
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+h2 {
+  font-size: 2.25rem;
+}
+${ONE_COLUMN_CSS}`,
+  },
+  frame: FRAME,
+  pages: [
+    {
+      path: "/",
+      title: "Home",
+      components: [
+        { type: "artist-hero", props: { showName: true, showShortBio: true, buttonLabel: "Tour dates", buttonLink: "/gigs" } },
+        { type: "gig-next", props: { heading: "Next show" } },
+        { type: "release-latest", props: { includeUpcoming: true } },
+        { type: "news-latest", props: { moreLink: "/news" } },
+        { type: "mailing-list" },
+      ],
+    },
+    ...INNER_PAGES,
+  ],
+  detailLayouts: DETAIL_LAYOUTS,
+};
+
+/**
+ * Sidebar: the Artist's name and the navigation in a column fixed down the
+ * left of wide screens, with a wide landscape photo or artwork beside it and
+ * everything else below; a normal header with a Menu button on narrower ones.
+ * Pale stone with deep red links and a geometric sans.
+ */
+const SIDEBAR: BaseTemplate = {
+  id: "sidebar",
+  name: "Sidebar",
+  description:
+    "The name and navigation stay fixed down the left on wide screens, beside a wide landscape photo or artwork, then the next gig, latest release and news. Phones get a normal menu. Pale stone with deep red links.",
+  theme: {
+    tokens: {
+      ...DEFAULT_TOKENS,
+      background: "#fafaf7",
+      contentBackground: "#fafaf7",
+      surface: "#ecebe5",
+      text: "#1c1917",
+      headingText: "#1c1917",
+      mutedText: "#57534e",
+      primary: "#9f1239",
+      onPrimary: "#ffffff",
+      link: "#9f1239",
+      headingFont: "space-grotesk",
+      bodyFont: "work-sans",
+      spacing: 8,
+      radius: 2,
+      buttonStyle: "solid",
+    },
+    customCss: `/* Sidebar: from 64em the header becomes a column fixed down the left, and the Page moves over beside it (not on Pages shown without the Site frame). */
+@media (min-width: 64em) {
+  body:has(.c-header) {
+    padding-inline-start: 16rem;
+  }
+  .c-header {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 10;
+    width: 16rem;
+    overflow-y: auto;
+    border-inline-end: 1px solid var(--bc-color-text);
+  }
+  .c-header__inner {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: var(--bc-space-5);
+    max-width: none;
+    min-height: 100%;
+    padding: var(--bc-space-5) var(--bc-space-4);
+  }
+  .c-header__nav {
+    margin-inline-start: 0;
+  }
+  .c-header__links {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 0;
+  }
+  /* Plain links only: the shop button and the search icon keep their own looks. */
+  .c-header__item:not(.c-header__item--shop, .c-header__item--search) .c-header__link {
+    display: block;
+    padding: var(--bc-space-1) 0 var(--bc-space-1) var(--bc-space-2);
+    border-inline-start: 3px solid transparent;
+    font-size: 1.125rem;
+    text-decoration: none;
+  }
+  .c-header__item:not(.c-header__item--shop, .c-header__item--search) .c-header__link:hover {
+    text-decoration: underline;
+  }
+  .c-header__item:not(.c-header__item--shop, .c-header__item--search) .c-header__link[aria-current="page"] {
+    border-inline-start-color: var(--bc-color-primary);
+    color: var(--bc-color-text);
+  }
+}
+.c-header__name {
+  font-size: 1.5rem;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+/* The hero: a wide landscape picture, with the name under it like a caption. */
+.c-artist-hero {
+  margin-block-end: var(--bc-space-5);
+}
+.c-artist-hero__image {
+  aspect-ratio: 16 / 9;
+  height: auto;
+  max-height: 80vh;
+}
+.c-artist-hero__text {
+  margin-block-start: var(--bc-space-4);
+}
+.c-artist-hero h1 {
+  font-size: clamp(2.25rem, 6vw, 4.5rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.c-artist-hero__bio {
+  max-width: 40rem;
+  color: var(--bc-color-muted-text);
+  font-size: 1.125rem;
+}
+h1, h2 {
+  letter-spacing: -0.01em;
+}
+${ONE_COLUMN_CSS}`,
+  },
+  frame: FRAME,
+  pages: [
+    {
+      path: "/",
+      title: "Home",
+      components: [
+        { type: "artist-hero", props: { showName: true, showShortBio: true } },
+        { type: "gig-next" },
+        { type: "release-latest", props: { includeUpcoming: true } },
+        { type: "news-latest", props: { moreLink: "/news" } },
+        { type: "mailing-list" },
+      ],
+    },
+    ...INNER_PAGES,
+  ],
+  detailLayouts: DETAIL_LAYOUTS,
+};
+
+/**
  * Tour poster: a gig poster. The name huge and stacked in tall condensed
  * capitals over a black and white photo, the tour dates straight after in
  * big type, then the latest release and news. Paper, black ink and poster red.
@@ -1233,7 +1457,7 @@ ${ONE_COLUMN_CSS}
 };
 
 /** Every Base template, in the order owners see them. */
-export const BASE_TEMPLATES: readonly BaseTemplate[] = [PHOTO_HERO, RELEASE_SPOTLIGHT, DARK_STAGE, TOUR_POSTER, BOLD_BRAND, MINIMAL_EDITORIAL, HERITAGE, BOOK_US];
+export const BASE_TEMPLATES: readonly BaseTemplate[] = [PHOTO_HERO, RELEASE_SPOTLIGHT, DARK_STAGE, TOUR_POSTER, BOLD_BRAND, MINIMAL_EDITORIAL, HERITAGE, BOOK_US, LIVE_FILM, SIDEBAR];
 
 /** The template with this id, or null for "blank" or an unknown id. */
 export function findBaseTemplate(id: string) {

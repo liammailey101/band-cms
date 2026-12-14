@@ -43,6 +43,9 @@ const columns = {
 
 const live = (artistId: string) => and(eq(gigs.artistId, artistId), isNotNull(gigs.publishedAt));
 
+/** Which of the Artist's rows its Sites show, for anything that must agree with them (such as Sample content). */
+export const liveGigsWhere = live;
+
 const upcoming = (artistId: string, today: string) => and(live(artistId), gte(gigs.date, today));
 const soonestFirst = [asc(gigs.date), sql`${gigs.time} asc nulls last`, asc(gigs.id)];
 

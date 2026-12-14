@@ -6,7 +6,7 @@ import { PlayerConsent, playerConsent, playerConsentClassNames, playerConsentCss
 import { defineComponent } from "./definition";
 import { parseEmbed } from "./embeds";
 import { focusStyle, type MediaLookup } from "./media";
-import { linkTarget } from "./site-links";
+import { LINK_HINT, linkTarget, optionalLinkSchema } from "./site-links";
 import { artistLinks, SocialIconList } from "./site-chrome";
 import { featuredNewsPost, type ListedPost } from "./news";
 import { leaveOutTagsField, leaveOutTagsSchema } from "./list-filter";
@@ -14,11 +14,6 @@ import { formatSiteDate, isoSiteDate } from "../content/dates";
 
 /** General media Components: hero banner, button and embedded player. */
 
-const optionalLink = z
-  .string()
-  .trim()
-  .refine((text) => text === "" || linkTarget(text) !== null, "Use an address on this Site or a full https:// address.");
-const linkHint = "An address on this Site such as /tour, or a full https:// address such as your existing online shop.";
 
 /* ---------- Hero banner ---------- */
 
@@ -29,7 +24,7 @@ const heroSchema = z.object({
   hideHeading: z.boolean().default(false),
   text: z.string().trim().max(500),
   buttonLabel: z.string().trim().max(60),
-  buttonLink: optionalLink,
+  buttonLink: optionalLinkSchema,
   height: z.enum(["short", "medium", "tall", "photo"]),
   effect: z.enum(["none", "vhs"]).default("none"),
   effectMotion: z.enum(["settle", "forever"]).default("settle"),
@@ -155,7 +150,7 @@ export const heroBannerComponent = defineComponent<HeroProps, HeroData>({
     { name: "hideHeading", label: "Hide the heading on screen", kind: "checkbox", hint: "Screen readers still read it, so the Page keeps its main heading." },
     { name: "text", label: "Text", kind: "text", hint: "Optional. One or two lines." },
     { name: "buttonLabel", label: "Button label", kind: "text", hint: "Optional, such as Listen now or Shop." },
-    { name: "buttonLink", label: "Button address", kind: "text", hint: linkHint },
+    { name: "buttonLink", label: "Button address", kind: "text", hint: LINK_HINT },
     {
       name: "height",
       label: "Height",
@@ -403,12 +398,12 @@ const callToActionSchema = z.object({
   heading: z.string().trim().max(200),
   text: z.string().trim().max(1000),
   label: z.string().trim().max(60),
-  link: optionalLink,
+  link: optionalLinkSchema,
   secondLabel: z.string().trim().max(60).default(""),
-  secondLink: optionalLink.default(""),
+  secondLink: optionalLinkSchema.default(""),
   signedInText: z.string().trim().max(1000).default(""),
   signedInLabel: z.string().trim().max(60).default(""),
-  signedInLink: optionalLink.default(""),
+  signedInLink: optionalLinkSchema.default(""),
   frame: z.enum(["none", "box"]),
 });
 type CallToActionProps = z.infer<typeof callToActionSchema>;
@@ -488,12 +483,12 @@ export const callToActionComponent = defineComponent<CallToActionProps, CallToAc
     { name: "heading", label: "Heading", kind: "text", hint: "Such as Join the fan club." },
     { name: "text", label: "Words", kind: "textarea", hint: "Optional: a line or two under the heading." },
     { name: "label", label: "Button label", kind: "text", hint: "Say what it does, such as Sign up." },
-    { name: "link", label: "Button address", kind: "text", hint: linkHint },
+    { name: "link", label: "Button address", kind: "text", hint: LINK_HINT },
     { name: "secondLabel", label: "Second link", kind: "text", hint: "Optional: a plain link beside the button, such as Members: log in." },
-    { name: "secondLink", label: "Second link address", kind: "text", hint: linkHint },
+    { name: "secondLink", label: "Second link address", kind: "text", hint: LINK_HINT },
     { name: "signedInText", label: "Words for signed-in Fans", kind: "textarea", hint: "Optional: what a signed-in Fan of the Artist sees instead." },
     { name: "signedInLabel", label: "Button label for signed-in Fans", kind: "text", hint: "Optional, such as Your membership." },
-    { name: "signedInLink", label: "Button address for signed-in Fans", kind: "text", hint: linkHint },
+    { name: "signedInLink", label: "Button address for signed-in Fans", kind: "text", hint: LINK_HINT },
     {
       name: "frame",
       label: "Look",
@@ -555,7 +550,7 @@ export const callToActionComponent = defineComponent<CallToActionProps, CallToAc
 
 const buttonSchema = z.object({
   label: z.string().trim().max(60),
-  link: optionalLink,
+  link: optionalLinkSchema,
   style: z.enum(["primary", "secondary"]),
   align: z.enum(["start", "center"]),
 });
@@ -582,7 +577,7 @@ export const buttonComponent = defineComponent<ButtonProps>({
   defaults: { label: "", link: "", style: "primary", align: "start" },
   fields: [
     { name: "label", label: "Label", kind: "text", hint: "Say where it goes, such as Shop or Buy tickets." },
-    { name: "link", label: "Address", kind: "text", hint: linkHint },
+    { name: "link", label: "Address", kind: "text", hint: LINK_HINT },
     {
       name: "style",
       label: "Style",

@@ -627,6 +627,10 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-artist-hero__text` | Artist hero: the name and short bio |
 | `.c-artist-hero h1` | Artist hero: the Artist's name |
 | `.c-artist-hero__bio` | Artist hero: the short bio |
+| `.c-artist-hero__button` | Artist hero: its button |
+| `.c-artist-hero__media` | Artist hero: with a background video, the box holding the image and the video over it |
+| `.c-artist-hero__video` | Artist hero: the background video (`[data-playing]` once its first frame shows; until then it is see-through) |
+| `.c-artist-hero__pause` | Artist hero: the button over the top corner of the video, Pause video or (while paused) Play video |
 | `.c-artist-bio` | Artist bio: the whole bio |
 | `.c-artist-bio__heading` | Artist bio: its heading |
 | `.c-artist-bio__logo` | Artist bio: the logo |

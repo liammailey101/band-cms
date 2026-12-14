@@ -33,6 +33,9 @@ const columns = {
 
 const live = (artistId: string) => and(eq(videoGalleries.artistId, artistId), isNotNull(videoGalleries.publishedAt));
 
+/** Which of the Artist's rows its Sites show, for anything that must agree with them (such as Sample content). */
+export const liveVideoGalleriesWhere = live;
+
 /** One page of the Artist's published Video galleries, newest first or in their hand-set order, with their video counts and first videos; and how many there are. `withVideos` leaves out galleries with no videos yet. */
 export async function liveVideoGalleries(db: Reader, artistId: string, query: { limit: number; offset: number; order?: GalleryOrder; withVideos?: boolean }) {
   const where = query.withVideos ? and(live(artistId), sql`jsonb_array_length(${videoGalleries.videos}) > 0`) : live(artistId);

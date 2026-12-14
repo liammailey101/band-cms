@@ -28,6 +28,9 @@ function live(artistId: string, now: Date) {
   return and(eq(newsPosts.artistId, artistId), isNotNull(newsPosts.publishedAt), lte(newsPosts.publishedAt, now));
 }
 
+/** Which of the Artist's rows its Sites show, for anything that must agree with them (such as Sample content). */
+export const liveNewsWhere = live;
+
 const columns = {
   id: newsPosts.id,
   slug: newsPosts.slug,
