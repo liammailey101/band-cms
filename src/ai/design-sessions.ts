@@ -4,7 +4,7 @@ import { isUuid } from "../admin/uuid";
 import { WORKSPACE_ERROR_MESSAGES, WorkspaceError } from "../admin/workspace-error";
 import { componentRegistry } from "../components/registry";
 import type { Db } from "../db/client";
-import { designDirections, designSessions, staff, type ContentType, type DirectionLook } from "../db/schema";
+import { designBriefImages, designDirections, designSessions, staff, type ContentType, type DirectionLook } from "../db/schema";
 import { log } from "../observability/log";
 import { draftPagesOnSite, FRAME_PATH, pagesWithDraftsReplacedBy, siteForDesign, type DraftedPage } from "../page-builder/page-builder";
 import { PAGE_HOOK_SELECTORS } from "../sites/page-hooks";
@@ -169,7 +169,7 @@ export async function startDesignSession(db: Db, actor: Actor, siteId: string, i
   const brief = input.brief.trim();
   if (!brief) throw new WorkspaceError("brief-missing", "brief");
   if (brief.length > DESIGN_BRIEF_MAX_LENGTH) throw new WorkspaceError("brief-too-long", "brief");
-  const images = checkBriefImages(input.images ?? []);
+  const images = await checkBriefImages(input.images ?? []);
   const since = new Date(Date.now() - 24 * 3600_000);
   const [{ sent }] = await db
     .select({ sent: count() })
@@ -188,6 +188,13 @@ export async function startDesignSession(db: Db, actor: Actor, siteId: string, i
   });
   try {
     await storeBriefImages(db, actor, site.artistId, session.id, images, options.storage);
+  } catch (error) {
+    // A brief whose images could not be kept was not sent: it goes, and does not count toward the day's briefs.
+    await db.delete(designSessions).where(eq(designSessions.id, session.id));
+    if (error instanceof WorkspaceError && error.field === "file") throw new WorkspaceError(error.code, "images");
+    throw error;
+  }
+  try {
     await offerDirections(db, session.id, model, contextFor(site, brief, await briefImagesOf(db, session.id, options.storage)));
   } catch (error) {
     // Whatever went wrong, the session says so rather than looking unfinished.
@@ -259,12 +266,7 @@ export async function mixDirections(db: Db, actor: Actor, siteId: string, sessio
 
   const request = {
     ...contextFor(site, session.brief, await briefImagesOf(db, session.id)),
-    offered: directions.map(({ number, templateId, css, summary }) => ({
-      number,
-      templateId,
-      css,
-      summary,
-    })),
+    offered: directions.map(({ number, templateId, css, summary, placements }) => ({ number, templateId, css, summary, placements })),
     instruction,
   };
   let look: DirectionLook | null = null;
@@ -352,10 +354,13 @@ async function directionToBuild(db: Db, actor: Actor, siteId: string, sessionId:
   const { site, session, directions } = await sessionForDesign(db, actor, siteId, sessionId);
   const direction = directions.find((d) => d.id === directionId);
   if (!direction) throw new WorkspaceError("design-not-found");
+  const placedRows = await db.select({ mediaId: designBriefImages.mediaId }).from(designBriefImages).where(eq(designBriefImages.sessionId, session.id));
+  const stillUsable = new Set(placedRows.flatMap((r) => (r.mediaId ? [r.mediaId] : [])));
   return {
     session,
     direction,
-    ...templateDrafts(direction.templateId, site.name, direction.placements),
+    // Only images still in the media library are placed: one deleted since is left out.
+    ...templateDrafts(direction.templateId, site.name, direction.placements.filter((p) => stillUsable.has(p.mediaId))),
   };
 }
 

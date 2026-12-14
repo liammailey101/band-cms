@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { designDirections, designSessions, type ContentType } from "../db/schema";
+import { designDirections, designSessions, type ContentType, type Placement } from "../db/schema";
 import { asPage, FRAME_PATH, placedComponents, siteDrafts } from "../page-builder/page-builder";
 import { signValue, verifySignedValue } from "../security/secrets";
 import type { PublishedPage } from "../sites/load-page";
@@ -33,7 +33,7 @@ export function designPreviewToken(directionId: string, now: Date) {
 }
 
 /** What a design preview link shows: the Base template, with the Theme the direction gives it. */
-export type DesignPreview = { directionId: string; template: BaseTemplate; theme: SiteTheme; placements: { mediaId: string; path: string }[] };
+export type DesignPreview = { directionId: string; template: BaseTemplate; theme: SiteTheme; placements: Placement[] };
 
 /** The direction a preview link shows, if the link is genuine, unexpired and for this Site. */
 export async function loadDesignPreview(db: Db, siteId: string, token: string, now: Date): Promise<DesignPreview | { refused: "unknown" | "expired" | "other-site" }> {

@@ -9,7 +9,8 @@ import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
 import { setStaffRoles } from "../admin/staff";
 import { componentRegistry } from "../components/registry";
-import { designBriefImages, designDirections, media } from "../db/schema";
+import { designBriefImages, designDirections, designSessions, media } from "../db/schema";
+import { tagsOfMedia } from "../media/media-tags";
 import { diskStorage, type MediaStorage } from "../media/storage";
 import { siteDrafts } from "../page-builder/page-builder";
 import { findBaseTemplate } from "../templates/base-templates";
@@ -73,6 +74,7 @@ describe("images in a Design brief", () => {
     const library = await db.select().from(media).where(eq(media.artistId, artist.id));
     expect(library.map((m) => m.id)).toEqual([rows[1].mediaId]);
     expect(library[0].altText).toBeNull();
+    expect((await tagsOfMedia(db, [library[0].id])).get(library[0].id)).toEqual(["design brief"]);
     expect(model.requests.directions[0].images).toMatchObject([
       { number: 1, name: "poster.jpg", note: "The torn-paper type", mediaType: "image/jpeg", mediaId: null, base64: expect.any(String) },
       { number: 2, name: "band.jpg", note: "Our new band photo", mediaId: rows[1].mediaId },
@@ -89,6 +91,9 @@ describe("images in a Design brief", () => {
     await expect(start([{ file: new File(["%PDF"], "a.pdf", { type: "application/pdf" }), note: "", useOnSite: false }])).rejects.toMatchObject({ code: "brief-image-unsupported" });
     await expect(start([{ file: new File([new Uint8Array(5 * 1024 * 1024 + 1)], "big.png", { type: "image/png" }), note: "", useOnSite: false }])).rejects.toMatchObject({ code: "brief-image-too-big" });
     await expect(start([await one("x".repeat(501))])).rejects.toMatchObject({ code: "brief-note-too-long" });
+    // Judged by its bytes, not the type the browser gave it; no brief is left behind.
+    await expect(start([{ file: new File(["not a picture"], "fake.png", { type: "image/png" }), note: "", useOnSite: true }])).rejects.toMatchObject({ code: "brief-image-unsupported", field: "images" });
+    expect(await db.select().from(designSessions)).toEqual([]);
   });
 
   it("lets the creator place only ticked images, and building puts them in the Page's picture setting", async () => {
@@ -114,6 +119,12 @@ describe("images in a Design brief", () => {
     const drafted = (await siteDrafts(db, site.id)).find((p) => p.path === page.path)!;
     const withPicture = drafted.draft.components.find((c) => pictureFieldOf(c.type))!;
     expect(withPicture.props[pictureFieldOf(withPicture.type)!]).toBe(usable);
+
+    // Once the image leaves the media library, building leaves its place empty.
+    await db.delete(media).where(eq(media.id, usable));
+    await buildFromDirection(db, designer, site.id, id, first.id, { replaceDrafts: true });
+    const rebuilt = (await siteDrafts(db, site.id)).find((p) => p.path === page.path)!.draft.components.find((c) => pictureFieldOf(c.type))!;
+    expect(rebuilt.props[pictureFieldOf(rebuilt.type)!]).toBe("");
   });
 
   it("keeps a mix's placements to ticked images too", async () => {

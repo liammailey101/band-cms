@@ -1673,6 +1673,9 @@ export const analyticsSocialVisits = pgTable(
 );
 
 /** A look the AI site creator offers (CONTEXT.md: Design direction): a Base template, and the whole look as CSS for it (ADR 0011). */
+/** A brief image ticked "use on the Site" placed by a Design direction: it goes in the first picture setting (Hero banner or Image) on the Page at `path`. */
+export type Placement = { mediaId: string; path: string };
+
 export type DirectionLook = {
   /** A Base template id (src/templates/base-templates.ts). */
   templateId: string;
@@ -1680,8 +1683,8 @@ export type DirectionLook = {
   css: string;
   /** The creator's few words on the look, for the Designer. */
   summary: string;
-  /** Brief images ticked "use on the Site" that the look places: each in the first picture setting (Hero banner or Image) on the Page at `path`. */
-  placements?: { mediaId: string; path: string }[];
+  /** Brief images ticked "use on the Site" that the look places. */
+  placements?: Placement[];
 };
 
 /**
@@ -1723,7 +1726,7 @@ export const designDirections = pgTable(
     summary: text("summary").notNull(),
     /** What the Designer asked for, for a mix; null for the first directions. */
     mixRequest: text("mix_request"),
-    placements: jsonb("placements").$type<{ mediaId: string; path: string }[]>().notNull().default([]),
+    placements: jsonb("placements").$type<Placement[]>().notNull().default([]),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("design_directions_session_number").on(t.sessionId, t.number)],

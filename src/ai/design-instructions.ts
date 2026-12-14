@@ -38,8 +38,8 @@ function briefOf(request: Pick<DesignContext, "artistName" | "siteName" | "brief
   const text = `Artist: ${request.artistName}\nSite: ${request.siteName}\n\nDesign brief from the Designer:\n${request.brief}`;
   if (request.images.length === 0) return text;
   const images = request.images.map(
-    (image) =>
-      `Image ${image.number} (${image.name}), the picture shown ${ordinal(image.number)}: ${image.note || "no note"}. ${image.mediaId ? `May be used on the Site: to place it, give media id ${image.mediaId} with the address of a Page that has a Hero banner or Image Component.` : "Inspiration only: never place it on the Site."}`,
+    (image, i) =>
+      `Image ${image.number} (${image.name}), the picture shown ${ordinal(i + 1)}: ${image.note || "no note"}. ${image.mediaId ? `May be used on the Site: to place it, give media id ${image.mediaId} with the address of a Page that has a Hero banner or Image Component.` : "Inspiration only: never place it on the Site."}`,
   );
   return `${text}\n\nImages the Designer added to the brief, with what they like about each or what to take from it:\n${images.join("\n")}`;
 }

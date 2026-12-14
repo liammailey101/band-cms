@@ -4,6 +4,7 @@ import type { Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
 import { designBriefImages } from "../db/schema";
+import { inspectUpload } from "../media/inspect";
 import { uploadMedia } from "../media/media";
 import { mediaStorage, type MediaStorage } from "../media/storage";
 import type { BriefImage } from "./design-model";
@@ -19,39 +20,57 @@ import type { BriefImage } from "./design-model";
 export const BRIEF_IMAGES_MAX = 4;
 export const BRIEF_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const BRIEF_NOTE_MAX_LENGTH = 500;
+/** The media library tag on brief images ticked "use on the Site". */
+export const BRIEF_IMAGE_TAG = "design brief";
 /** Pictures the model can look at. */
 const IMAGE_TYPES: readonly BriefImage["mediaType"][] = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 
 /** An image as it came from the brief form. */
 export type SentBriefImage = { file: File; note: string; useOnSite: boolean };
 
+/** A brief image checked by its bytes, ready to keep. */
+export type CheckedBriefImage = SentBriefImage & { bytes: Uint8Array; mediaType: BriefImage["mediaType"] };
+
 /** Where a brief image's bytes are kept: with its session, apart from the media library. */
 const briefImageKey = (sessionId: string, imageId: string) => `${sessionId}/${imageId}/brief`;
 
-/** The images given (empty slots left out), refused if there are too many, too big, not pictures, or with too long a note. */
-export function checkBriefImages(sent: SentBriefImage[]) {
+/**
+ * The images given (empty slots left out), refused if there are too many,
+ * too big, not pictures the model reads (judged by their bytes, as the media
+ * library judges them), or with too long a note. Sizes are checked before
+ * any file is read.
+ */
+export async function checkBriefImages(sent: SentBriefImage[]): Promise<CheckedBriefImage[]> {
   const given = sent.filter((image) => image.file.size > 0);
   if (given.length > BRIEF_IMAGES_MAX) throw new WorkspaceError("brief-images-too-many", "images");
   for (const image of given) {
-    if (!IMAGE_TYPES.some((type) => type === image.file.type)) throw new WorkspaceError("brief-image-unsupported", "images");
     if (image.file.size > BRIEF_IMAGE_MAX_BYTES) throw new WorkspaceError("brief-image-too-big", "images");
     if (image.note.trim().length > BRIEF_NOTE_MAX_LENGTH) throw new WorkspaceError("brief-note-too-long", "images");
   }
-  return given;
+  return Promise.all(
+    given.map(async (image) => {
+      const bytes = new Uint8Array(await image.file.arrayBuffer());
+      const inspected = await inspectUpload(bytes);
+      const mediaType = inspected.ok && inspected.kind === "image" ? IMAGE_TYPES.find((type) => type === inspected.contentType) : undefined;
+      if (!mediaType) throw new WorkspaceError("brief-image-unsupported", "images");
+      return { ...image, bytes, mediaType };
+    }),
+  );
 }
 
 /** Keep a session's brief images, copying those ticked "use on the Site" into the Artist's media library. */
-export async function storeBriefImages(db: Db, actor: Actor, artistId: string, sessionId: string, images: SentBriefImage[], storage: MediaStorage = mediaStorage()) {
+export async function storeBriefImages(db: Db, actor: Actor, artistId: string, sessionId: string, images: CheckedBriefImage[], storage: MediaStorage = mediaStorage()) {
   for (const [index, image] of images.entries()) {
     const id = randomUUID();
-    await storage.put(briefImageKey(sessionId, id), new Uint8Array(await image.file.arrayBuffer()));
-    const item = image.useOnSite ? await uploadMedia(db, actor, artistId, image.file, { storage }) : null;
+    await storage.put(briefImageKey(sessionId, id), image.bytes);
+    // Tagged, as every photo in the library must be, so the Designer can find what came from briefs.
+    const item = image.useOnSite ? await uploadMedia(db, actor, artistId, image.file, { storage, tags: { names: [BRIEF_IMAGE_TAG], createSimilar: true } }) : null;
     await db.insert(designBriefImages).values({
       id,
       sessionId,
       number: index + 1,
       filename: image.file.name.slice(0, 200) || "image",
-      contentType: image.file.type,
+      contentType: image.mediaType,
       size: image.file.size,
       note: image.note.trim(),
       mediaId: item?.id ?? null,
