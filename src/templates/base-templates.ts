@@ -849,8 +849,134 @@ ${ONE_COLUMN_CSS}`,
   detailLayouts: DETAIL_LAYOUTS,
 };
 
+/**
+ * Sidebar: the Artist's name and the navigation in a column fixed down the
+ * left of wide screens, with a wide landscape photo or artwork beside it and
+ * everything else below; a normal header with a Menu button on narrower ones.
+ * Pale stone with deep red links and a geometric sans.
+ */
+const SIDEBAR: BaseTemplate = {
+  id: "sidebar",
+  name: "Sidebar",
+  description:
+    "The name and navigation stay fixed down the left on wide screens, beside a wide landscape photo or artwork, then the next gig, latest release and news. Phones get a normal menu. Pale stone with deep red links.",
+  theme: {
+    tokens: {
+      ...DEFAULT_TOKENS,
+      background: "#fafaf7",
+      contentBackground: "#fafaf7",
+      surface: "#ecebe5",
+      text: "#1c1917",
+      headingText: "#1c1917",
+      mutedText: "#57534e",
+      primary: "#9f1239",
+      onPrimary: "#ffffff",
+      link: "#9f1239",
+      headingFont: "space-grotesk",
+      bodyFont: "work-sans",
+      spacing: 8,
+      radius: 2,
+      buttonStyle: "solid",
+    },
+    customCss: `/* Sidebar: from 64em the header becomes a column fixed down the left, and the Page moves over beside it (not on Pages shown without the Site frame). */
+@media (min-width: 64em) {
+  body:has(.c-header) {
+    padding-inline-start: 16rem;
+  }
+  .c-header {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 10;
+    width: 16rem;
+    overflow-y: auto;
+    border-inline-end: 1px solid var(--bc-color-text);
+  }
+  .c-header__inner {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: var(--bc-space-5);
+    max-width: none;
+    min-height: 100%;
+    padding: var(--bc-space-5) var(--bc-space-4);
+  }
+  .c-header__nav {
+    margin-inline-start: 0;
+  }
+  .c-header__links {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 0;
+  }
+  /* Plain links only: the shop button and the search icon keep their own looks. */
+  .c-header__item:not(.c-header__item--shop, .c-header__item--search) .c-header__link {
+    display: block;
+    padding: var(--bc-space-1) 0 var(--bc-space-1) var(--bc-space-2);
+    border-inline-start: 3px solid transparent;
+    font-size: 1.125rem;
+    text-decoration: none;
+  }
+  .c-header__item:not(.c-header__item--shop, .c-header__item--search) .c-header__link:hover {
+    text-decoration: underline;
+  }
+  .c-header__item:not(.c-header__item--shop, .c-header__item--search) .c-header__link[aria-current="page"] {
+    border-inline-start-color: var(--bc-color-primary);
+    color: var(--bc-color-text);
+  }
+}
+.c-header__name {
+  font-size: 1.5rem;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+/* The hero: a wide landscape picture, with the name under it like a caption. */
+.c-artist-hero {
+  margin-block-end: var(--bc-space-5);
+}
+.c-artist-hero__image {
+  aspect-ratio: 16 / 9;
+  height: auto;
+  max-height: 80vh;
+}
+.c-artist-hero__text {
+  margin-block-start: var(--bc-space-4);
+}
+.c-artist-hero h1 {
+  font-size: clamp(2.25rem, 6vw, 4.5rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.c-artist-hero__bio {
+  max-width: 40rem;
+  color: var(--bc-color-muted-text);
+  font-size: 1.125rem;
+}
+h1, h2 {
+  letter-spacing: -0.01em;
+}
+${ONE_COLUMN_CSS}`,
+  },
+  frame: FRAME,
+  pages: [
+    {
+      path: "/",
+      title: "Home",
+      components: [
+        { type: "artist-hero", props: { showName: true, showShortBio: true } },
+        { type: "gig-next" },
+        { type: "release-latest", props: { includeUpcoming: true } },
+        { type: "news-latest", props: { moreLink: "/news" } },
+        { type: "mailing-list" },
+      ],
+    },
+    ...INNER_PAGES,
+  ],
+  detailLayouts: DETAIL_LAYOUTS,
+};
+
 /** Every Base template, in the order owners see them. */
-export const BASE_TEMPLATES: readonly BaseTemplate[] = [PHOTO_HERO, RELEASE_SPOTLIGHT, DARK_STAGE, HERITAGE, BOOK_US, LIVE_FILM];
+export const BASE_TEMPLATES: readonly BaseTemplate[] = [PHOTO_HERO, RELEASE_SPOTLIGHT, DARK_STAGE, HERITAGE, BOOK_US, LIVE_FILM, SIDEBAR];
 
 /** The template with this id, or null for "blank" or an unknown id. */
 export function findBaseTemplate(id: string) {
