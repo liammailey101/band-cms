@@ -3,7 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { log } from "../observability/log";
 import { DESIGN_INSTRUCTIONS, designReference, directionsMessage, mixMessage, refineMessage } from "./design-instructions";
-import type { DesignContext, DesignModel, DesignModelAnswer, ModelUsage, StepPicture } from "./design-model";
+import { briefPictures, type DesignContext, type DesignModel, type DesignModelAnswer, type ModelUsage, type StepPicture } from "./design-model";
 
 const Look = z.object({
   templateId: z.string(),
@@ -51,7 +51,7 @@ export function anthropicDesignModel(model: string, client: DesignClient = new A
               {
                 role: "user",
                 content: [
-                  ...[...context.images, ...pictures].map((picture) => ({ type: "image" as const, source: { type: "base64" as const, media_type: picture.mediaType, data: picture.base64 } })),
+                  ...[...briefPictures(context), ...pictures].map((picture) => ({ type: "image" as const, source: { type: "base64" as const, media_type: picture.mediaType, data: picture.base64 } })),
                   { type: "text" as const, text: message },
                 ],
               },

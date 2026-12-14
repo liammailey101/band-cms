@@ -31,10 +31,20 @@ export type DesignContext = {
   fonts: string[];
   /** Images in the brief, with the Designer's notes; those with a media id may be placed on the Site. */
   images: BriefImage[];
+  /** Sites the Designer likes, as screenshots with their notes: inspiration only. */
+  references: ReferenceSite[];
 };
 
 /** An image in a Design brief: the picture, the Designer's note, and its media id when ticked "use on the Site" (null: inspiration only). */
 export type BriefImage = { number: number; name: string; note: string; mediaType: "image/png" | "image/jpeg" | "image/webp" | "image/gif"; base64: string; mediaId: string | null };
+
+/** A reference site in a Design brief: its address, the Designer's note, and its screenshots (captured at desktop and phone widths, or uploaded). */
+export type ReferenceSite = { number: number; url: string; note: string; shots: { view: "desktop" | "phone" | "upload"; mediaType: BriefImage["mediaType"]; base64: string }[] };
+
+/** Every picture in the brief, in the order the model is shown them: brief images, then reference sites' screenshots. */
+export function briefPictures(context: Pick<DesignContext, "images" | "references">): { mediaType: BriefImage["mediaType"]; base64: string }[] {
+  return [...context.images, ...context.references.flatMap((site) => site.shots)];
+}
 
 /** Set when the last answer was refused by the creator's checks: what was wrong, for the model to fix. */
 export type Retry<T> = { answer: T; problem: string };

@@ -34,17 +34,29 @@ export function designReference(request: Pick<DesignContext, "templates" | "clas
   ].join("\n");
 }
 
-function briefOf(request: Pick<DesignContext, "artistName" | "siteName" | "brief" | "images">) {
-  const text = `Artist: ${request.artistName}\nSite: ${request.siteName}\n\nDesign brief from the Designer:\n${request.brief}`;
-  if (request.images.length === 0) return text;
-  const images = request.images.map(
-    (image, i) =>
-      `Image ${image.number} (${image.name}), the picture shown ${ordinal(i + 1)}: ${image.note || "no note"}. ${image.mediaId ? `May be used on the Site: to place it, give media id ${image.mediaId} with the address of a Page that has a Hero banner or Image Component.` : "Inspiration only: never place it on the Site."}`,
-  );
-  return `${text}\n\nImages the Designer added to the brief, with what they like about each or what to take from it:\n${images.join("\n")}`;
+function briefOf(request: Pick<DesignContext, "artistName" | "siteName" | "brief" | "images" | "references">) {
+  const parts = [`Artist: ${request.artistName}\nSite: ${request.siteName}\n\nDesign brief from the Designer:\n${request.brief}`];
+  if (request.images.length > 0) {
+    const images = request.images.map(
+      (image, i) =>
+        `Image ${image.number} (${image.name}), the picture shown ${ordinal(i + 1)}: ${image.note || "no note"}. ${image.mediaId ? `May be used on the Site: to place it, give media id ${image.mediaId} with the address of a Page that has a Hero banner or Image Component.` : "Inspiration only: never place it on the Site."}`,
+    );
+    parts.push(`Images the Designer added to the brief, with what they like about each or what to take from it:\n${images.join("\n")}`);
+  }
+  if (request.references.length > 0) {
+    let shown = request.images.length;
+    const sites = request.references.map((site) => {
+      const shots = site.shots.map((shot) => `${ordinal(++shown)} (${shot.view === "upload" ? "a screenshot the Designer took" : `${shot.view} width`})`);
+      return `Reference site ${site.number}, ${site.url}, in the pictures shown ${shots.join(" and ")}: ${site.note || "no note"}.`;
+    });
+    parts.push(
+      `Sites the Designer likes, with what to take from each. Take inspiration only: never copy their words, pictures, logos or exact layout.\n${sites.join("\n")}`,
+    );
+  }
+  return parts.join("\n\n");
 }
 
-const ordinal = (n: number) => ["first", "second", "third", "fourth", "fifth", "sixth"][n - 1] ?? `${n}th`;
+const ordinal = (n: number) => ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"][n - 1] ?? `${n}th`;
 
 const lookText = (look: DirectionLook) =>
   `Template: ${look.templateId}\nSummary: ${look.summary}${look.placements?.length ? `\nImages placed: ${look.placements.map((p) => `${p.mediaId} on ${p.path}`).join(", ")}` : ""}\nCSS:\n${look.css}`;

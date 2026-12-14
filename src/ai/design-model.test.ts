@@ -11,6 +11,7 @@ const request: DirectionsRequest = {
   classNames: ".c-header: Header: the whole header",
   fonts: ["Anton", "Inter"],
   images: [],
+  references: [],
 };
 
 /** A client whose stream ends with `message`, or throws `error`; what it was asked is kept. */

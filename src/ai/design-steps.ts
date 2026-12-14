@@ -10,8 +10,7 @@ import { setSiteDrafts, siteDrafts, type SiteDraft } from "../page-builder/page-
 import { checkCustomCss } from "../themes/custom-css";
 import { addThemeVersion, loadSiteTheme } from "../themes/themes";
 import type { DesignModel, RefineRequest, SiteState, StepAnswer, StepPicture } from "./design-model";
-import { briefImagesOf } from "./design-brief-images";
-import { askLogged, contextFor, cssProblem, sessionForDesign, usableImages } from "./design-sessions";
+import { askLogged, briefMaterialOf, contextFor, cssProblem, sessionForDesign, usableImages } from "./design-sessions";
 
 /**
  * Refining a built Site in steps (CONTEXT.md: Design session; #211). Each
@@ -186,12 +185,12 @@ export async function takeDesignStep(
       .where(and(eq(designSteps.sessionId, session.id), eq(designSteps.status, "done"), isNull(designSteps.undoneAt)))
       .orderBy(asc(designSteps.number));
     const pages = await siteDrafts(db, siteId);
-    const briefImages = await briefImagesOf(db, session.id);
-    const usable = usableImages({ images: briefImages });
+    const material = await briefMaterialOf(db, session.id);
+    const usable = usableImages(material);
     const { customCss } = await loadSiteTheme(db, siteId, { preview: true });
     const state: SiteState = { customCss, pages: pages.map(({ path, title, draft }) => ({ path, title, components: draft.components })) };
     const request: RefineRequest = {
-      ...contextFor(site, session.brief, briefImages),
+      ...contextFor(site, session.brief, material),
       site: state,
       earlier: earlier.slice(-EARLIER_STEPS_SENT).map((s) => ({ suggestion: s.suggestion, reply: s.reply ?? "" })),
       suggestion,

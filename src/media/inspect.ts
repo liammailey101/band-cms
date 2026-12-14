@@ -22,7 +22,9 @@ const IMAGE_TYPES: Record<string, string> = {
 export const MAX_IMAGE_PIXELS = 50_000_000;
 
 export async function inspectUpload(bytes: Uint8Array): Promise<Inspected> {
-  const head = Buffer.from(bytes.subarray(0, 16));
+  // Padded, so a file shorter than any signature is simply not recognised.
+  const head = Buffer.alloc(16);
+  head.set(bytes.subarray(0, 16));
   const ascii = (from: number, to: number) => head.subarray(from, to).toString("latin1");
 
   if (ascii(0, 5) === "%PDF-") return { ok: true, kind: "file", contentType: "application/pdf" };

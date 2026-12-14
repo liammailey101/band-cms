@@ -16,6 +16,7 @@ import { Label } from "@/admin/ui/label";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { BRIEF_IMAGES_MAX, BRIEF_NOTE_MAX_LENGTH, briefImageSummaries, type BriefImageSummary } from "@/ai/design-brief-images";
 import { designPreviewToken } from "@/ai/design-preview";
+import { REFERENCE_SHOTS_MAX, REFERENCE_SITES_MAX, referenceSiteSummaries, type ReferenceSiteSummary } from "@/ai/reference-sites";
 import {
   configuredDesignModel,
   DESIGN_BRIEF_MAX_LENGTH,
@@ -60,6 +61,7 @@ export default async function DesignScreen({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const { site, sessions } = await designSessionsFor(getDb(), staff, siteId).catch(notFoundOnRefusal);
   const briefImages = await briefImageSummaries(getDb(), sessions.map((s) => s.id));
+  const referenceSites = await referenceSiteSummaries(getDb(), sessions.map((s) => s.id));
   const ready = configuredDesignModel() !== null;
   const problems = problemsFromQuery(query);
   const fieldError = (field: string) => problems.find((p) => p.field === field)?.message ?? null;
@@ -100,18 +102,19 @@ export default async function DesignScreen({ params, searchParams }: Props) {
       {!ready ? (
         <Notice className="mb-6">Design with AI is not set up yet on this copy of Band CMS, so briefs can&apos;t be sent. Everything else works as usual.</Notice>
       ) : (
-        <FormChecks idPrefix="design" problems={problems.filter((p) => p.field === "brief" || p.field === "images")}>
+        <FormChecks idPrefix="design" problems={problems.filter((p) => p.field === "brief" || p.field === "images" || p.field === "references")}>
           <form id="brief" method="post" action={`${base}/start`} encType="multipart/form-data" noValidate className="mb-10 grid max-w-3xl gap-4">
             <TextAreaField
               id="design-brief"
               name="brief"
               label="Design brief"
-              hint="The band, the feel you're after, colours, fonts, Sites you admire and what you like about them. Plain words are fine."
+              hint="The band, the feel you're after, colours and fonts. Plain words are fine."
               maxLength={DESIGN_BRIEF_MAX_LENGTH}
               rows={8}
               error={fieldError("brief")}
             />
             <BriefImagesFields error={fieldError("images")} />
+            <ReferenceSitesFields error={fieldError("references")} />
             <div className="flex flex-wrap items-center gap-3">
               <Button type="submit">Offer three directions</Button>
               <p className="text-sm text-muted-foreground">This can take a few minutes. Keep this page open.</p>
@@ -131,6 +134,8 @@ export default async function DesignScreen({ params, searchParams }: Props) {
             session={session}
             isNew={query.session === session.id}
             images={briefImages.filter((image) => image.sessionId === session.id)}
+            references={referenceSites.filter((reference) => reference.sessionId === session.id)}
+            referenceProblems={query.session === session.id ? problems.filter((p) => p.field.startsWith("reference")) : []}
             base={base}
             previewOf={previewOf}
             ready={ready}
@@ -147,6 +152,8 @@ function SessionCard({
   session,
   isNew,
   images,
+  references,
+  referenceProblems,
   base,
   previewOf,
   ready,
@@ -156,6 +163,8 @@ function SessionCard({
   session: DesignSessionSummary;
   isNew: boolean;
   images: BriefImageSummary[];
+  references: ReferenceSiteSummary[];
+  referenceProblems: ReturnType<typeof problemsFromQuery>;
   base: string;
   previewOf: (direction: DesignDirectionSummary) => string;
   ready: boolean;
@@ -163,6 +172,7 @@ function SessionCard({
   confirm: { directionId: string; pages: string[] } | null;
 }) {
   const offered = session.directions.filter((d) => d.mixRequest === null).length;
+  const waiting = references.filter((reference) => reference.status === "waiting");
   const confirming = confirm ? session.directions.find((d) => d.id === confirm.directionId) : undefined;
   const heading = `design-${session.id}-heading`;
   return (
@@ -183,7 +193,21 @@ function SessionCard({
           ))}
         </ul>
       ) : null}
-      {session.directions.length === 0 ? (
+      {references.length > 0 ? (
+        <ul className="grid gap-1 text-sm" aria-label="Reference sites">
+          {references.map((reference) => (
+            <li key={reference.number}>
+              {`Site ${reference.number}, ${reference.url}${reference.note ? `: ${reference.note}` : ""}. `}
+              <span className="text-muted-foreground">{REFERENCE_STATUS[reference.status]}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {session.directions.length === 0 && !session.failure && waiting.length > 0 ? (
+        waiting.map((reference) => (
+          <WaitingReference key={reference.number} sessionId={session.id} reference={reference} base={base} error={referenceProblems.find((p) => p.field === `reference${reference.number}`)?.message ?? null} />
+        ))
+      ) : session.directions.length === 0 ? (
         <p className="text-sm text-muted-foreground">{session.failure ? FAILURES[session.failure] : "Still working, or stopped before it finished."}</p>
       ) : (
         <>
@@ -310,13 +334,91 @@ function builtNotice(query: Partial<Record<"made" | "changed" | "skipped" | "the
   return parts.join(" ");
 }
 
+/** How each reference site reached the creator, as its session lists it. */
+const REFERENCE_STATUS: Record<ReferenceSiteSummary["status"], string> = {
+  captured: "Screenshotted by Band CMS.",
+  uploaded: "Your screenshots.",
+  waiting: "Couldn't be opened: waiting for screenshots.",
+  "left-out": "Left out.",
+};
+
+/** Up to three Sites the Designer likes, each with what to take from it and, if they have them, their own screenshots. */
+function ReferenceSitesFields({ error }: { error: string | null }) {
+  return (
+    <fieldset id="design-references" aria-describedby={[error ? "design-references-error" : "", "design-references-hint"].filter(Boolean).join(" ")} data-invalid={error ? "" : undefined} className={`${FIELD_GROUP} gap-4`}>
+      <legend className="text-sm font-medium">Sites you like (optional)</legend>
+      <p id="design-references-hint" className="text-sm text-muted-foreground">
+        {`Up to ${REFERENCE_SITES_MAX} sites, by their full address. Band CMS takes desktop and phone screenshots of each for the AI to look at: only the pictures are used, for inspiration, and nothing is copied. If you already have screenshots, add up to ${REFERENCE_SHOTS_MAX} of your own instead.`}
+      </p>
+      {error ? (
+        <p id="design-references-error" className="text-sm font-medium text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {Array.from({ length: REFERENCE_SITES_MAX }, (_, i) => i + 1).map((n) => (
+        <div key={n} className="grid gap-2 rounded-md border p-3">
+          <Label htmlFor={`design-site${n}`}>{`Address of site ${n}`}</Label>
+          <Input id={`design-site${n}`} name={`site${n}`} type="url" inputMode="url" autoComplete="url" placeholder="https://" />
+          <Label htmlFor={`design-sitenote${n}`}>{`What to take from site ${n}`}</Label>
+          <Input id={`design-sitenote${n}`} name={`sitenote${n}`} maxLength={BRIEF_NOTE_MAX_LENGTH} />
+          <Label htmlFor={`design-siteshots${n}`}>{`Your screenshots of site ${n} (optional)`}</Label>
+          <Input id={`design-siteshots${n}`} name={`siteshots${n}`} type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif" />
+        </div>
+      ))}
+    </fieldset>
+  );
+}
+
+/** A reference site Band CMS couldn't open: the Designer uploads screenshots of it, or carries on without it. */
+function WaitingReference({ sessionId, reference, base, error }: { sessionId: string; reference: ReferenceSiteSummary; base: string; error: string | null }) {
+  const id = `reference-${sessionId}-${reference.number}`;
+  const host = hostOf(reference.url);
+  return (
+    <div id={id} role="group" aria-labelledby={`${id}-heading`} className="grid gap-3 rounded-md border p-4">
+      <h4 id={`${id}-heading`} className="font-semibold">{`Band CMS couldn't open ${host}`}</h4>
+      <p className="text-sm">
+        {`Some sites turn automated visits away. Upload up to ${REFERENCE_SHOTS_MAX} screenshots of it (a desktop and a phone one if you can), or carry on without it. The AI starts on your brief once every site is answered.`}
+      </p>
+      <form method="post" action={`${base}/${sessionId}/reference`} encType="multipart/form-data" noValidate className="grid gap-2">
+        <input type="hidden" name="number" value={reference.number} />
+        <Label htmlFor={`${id}-screenshots`}>{`Screenshots of ${host}`}</Label>
+        {error ? (
+          <p id={`${id}-error`} className="text-sm font-medium text-destructive">
+            {error}
+          </p>
+        ) : null}
+        <Input
+          id={`${id}-screenshots`}
+          name="screenshots"
+          type="file"
+          multiple
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          autoFocus={error ? true : undefined}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" name="answer" value="screenshots">
+            Use these screenshots
+          </Button>
+          <Button type="submit" name="answer" value="leave-out" variant="outline">
+            {`Carry on without ${host}`}
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+const hostOf = (url: string) => URL.parse(url)?.hostname ?? url;
+
 /** Up to four images for the brief, each with a note and whether it may go on the Site. Plain fields, so they work without JavaScript. */
 function BriefImagesFields({ error }: { error: string | null }) {
   return (
     <fieldset id="design-images" aria-describedby={[error ? "design-images-error" : "", "design-images-hint"].filter(Boolean).join(" ")} data-invalid={error ? "" : undefined} className={`${FIELD_GROUP} gap-4`}>
       <legend className="text-sm font-medium">Images (optional)</legend>
       <p id="design-images-hint" className="text-sm text-muted-foreground">
-        {`Up to ${BRIEF_IMAGES_MAX} PNG, JPEG, WebP or GIF images, 5 MB each: posters, photos, Sites you like. Say what to take from each. They're only for inspiration, kept with the brief and never shown on the Site, unless you tick "Use on the Site": then they're added to the Artist's media library (add alt text there before publishing) and the AI may place them.`}
+        {`Up to ${BRIEF_IMAGES_MAX} PNG, JPEG, WebP or GIF images, 5 MB each: posters, photos, artwork. Say what to take from each. They're only for inspiration, kept with the brief and never shown on the Site, unless you tick "Use on the Site": then they're added to the Artist's media library (add alt text there before publishing) and the AI may place them.`}
       </p>
       {error ? (
         <p id="design-images-error" className="text-sm font-medium text-destructive">
