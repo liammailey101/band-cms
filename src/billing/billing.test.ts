@@ -110,7 +110,7 @@ describe("billing a Workspace", () => {
     const { workspace } = await given(10);
     const { gateway, subscriptions } = fakeGateway();
     await chooseBillingInterval(db, workspace.id, "year", gateway);
-    expect((await billingForOwner(db, workspace.id, { now })).quote).toMatchObject({ interval: "year", totalPence: 108000, lines: [{ plan: "standard", perSitePence: 10800 }, { plan: "plus" }] });
+    expect((await billingForOwner(db, workspace.id, { now })).quote).toMatchObject({ interval: "year", totalPence: 108000, lines: [{ plan: "standard", perSitePence: 10800 }, { plan: "plus" }, { plan: "pro" }] });
     await subscribe(workspace.id, "year");
     await chooseBillingInterval(db, workspace.id, "month", gateway);
     expect(subscriptions.get("sub_1")).toEqual({ interval: "month", quantity: 10 });

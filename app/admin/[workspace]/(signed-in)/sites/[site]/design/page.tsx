@@ -189,6 +189,21 @@ function SessionCard({
   const waiting = references.filter((reference) => reference.status === "waiting");
   const confirming = confirm ? session.directions.find((d) => d.id === confirm.directionId) : undefined;
   const heading = `design-${session.id}-heading`;
+  if (session.refinesSite) {
+    return (
+      <article id={`design-${session.id}`} aria-labelledby={heading} className="grid gap-4 rounded-lg border bg-card p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 id={heading} className="font-semibold">{`Refining the Site as it is, from ${formatSiteDateTime(session.createdAt)}`}</h3>
+          {session.createdBy ? <span className="text-sm text-muted-foreground">{session.createdBy}</span> : null}
+        </div>
+        <p>
+          <Button asChild>
+            <Link href={`${base}/${session.id}`}>Refine with AI</Link>
+          </Button>
+        </p>
+      </article>
+    );
+  }
   return (
     <article id={`design-${session.id}`} aria-labelledby={heading} className="grid gap-4 rounded-lg border bg-card p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -372,10 +387,22 @@ function CreatorPanel({ creator, allowance, buildAs, base }: { creator: CreatorS
       <h2 id="creator-heading" className="font-semibold">
         Paying for Design with AI
       </h2>
+      {allowance.pro ? (
+        <div className="grid gap-2">
+          <p className="text-sm">{`On the Pro Plan: ${Math.min(allowance.pro.used, allowance.pro.cap)} of ${allowance.pro.cap} AI steps used this month, more from ${formatSiteDate(allowance.pro.resetsAt)}. They can refine the Site as it is, whether or not it was built with the creator.`}</p>
+          {allowance.next ? (
+            <form method="post" action={`${base}/refine`}>
+              <Button type="submit" variant="outline">
+                Refine the Site as it is
+              </Button>
+            </form>
+          ) : null}
+        </div>
+      ) : null}
       {creator.window ? (
         <>
           <p className="text-sm">{`${creator.window.free ? "Given free" : "Paid for"} on this Site: build and refine until ${formatSiteDate(creator.window.endsAt)}.`}</p>
-          <p className="text-sm">{`${Math.min(allowance.used, allowance.cap)} of ${allowance.cap} steps used, at most ${allowance.hourCap} an hour.`}</p>
+          {allowance.creator ? <p className="text-sm">{`${Math.min(allowance.creator.used, allowance.creator.cap)} of ${allowance.creator.cap} steps used, at most ${allowance.hourCap} an hour.`}</p> : null}
         </>
       ) : (
         <>

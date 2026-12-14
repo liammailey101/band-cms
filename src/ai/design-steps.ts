@@ -136,10 +136,10 @@ async function picturesFrom(sent: SentPicture[]): Promise<StepPicture[]> {
   );
 }
 
-/** The session, for someone who may design the Site, once the Site has been built from one of its directions. */
+/** The session, for someone who may design the Site, once the Site has been built from one of its directions (or when it refines the Site as it is). */
 async function builtSession(db: Db, actor: Actor, siteId: string, sessionId: string) {
   const found = await sessionForDesign(db, actor, siteId, sessionId);
-  if (!found.session.builtDirectionId) throw new WorkspaceError("design-not-built");
+  if (!found.session.builtDirectionId && !found.session.refinesSite) throw new WorkspaceError("design-not-built");
   return found;
 }
 
@@ -234,13 +234,13 @@ export async function takeDesignStep(
     .returning({ number: designSteps.number });
   for (const { number } of cutOff) log.warn("design.step_failed", { designSessionId: session.id, number, failure: "failed", cutOff: true });
   const step = await db.transaction(async (tx) => {
-    // Within the creator's 30 days and fair-use caps (#215).
-    await requireStepAllowed(tx, siteId, now);
+    // Within the creator's 30 days and fair-use caps (#215), or the Pro Plan's steps this month (#216).
+    const allowance = await requireStepAllowed(tx, siteId, now);
     const [{ last }] = await tx.select({ last: count() }).from(designSteps).where(eq(designSteps.sessionId, session.id));
     try {
       const [made] = await tx
         .insert(designSteps)
-        .values({ sessionId: session.id, number: last + 1, createdBy: actor.id, suggestion, fileNames: pictures.map((p) => p.name), aim: aim && storedAim(aim) })
+        .values({ sessionId: session.id, number: last + 1, createdBy: actor.id, suggestion, fileNames: pictures.map((p) => p.name), aim: aim && storedAim(aim), allowance })
         .returning({ id: designSteps.id, number: designSteps.number });
       return made;
     } catch (error) {

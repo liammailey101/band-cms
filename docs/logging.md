@@ -168,7 +168,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `billing.second_subscription` (warn) | `workspaceId`: a second Checkout finished while a subscription was still running; the new one is linked and the old one needs cancelling in Stripe |
 | `billing.webhook_refused` (warn) | `reason` (the error's name): a webhook call whose signature didn't check out |
 | `billing.interval_chosen` | `workspaceId`, `interval` (`month`, `year`) |
-| `billing.synced` | `workspaceId`, `interval`, `quantity`, `previous`: Stripe's quantity changed to the billed Sites |
+| `billing.synced` | `workspaceId`, `interval`, `quantity`, `plusQuantity`, `proQuantity`, `previous`, `previousPlus`, `previousPro`: Stripe's quantities changed to the billed Sites and their Plans' add-ons |
 | `billing.custom_needed` (warn) | `workspaceId`, `sites`: over 150 billed Sites, so the bill was left for us to agree by hand |
 | `billing.sync_failed` (error) | `workspaceId`, with the error: Stripe couldn't be updated (the Site change itself still happened; the daily run retries) |
 | `billing.sync_all` | `workspaces`, `failed`: one daily run finished |
@@ -247,6 +247,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `design.step_taken` | `designSessionId`, `number`, `pages` (Drafts changed), `cssChanged`, `check` (`passed`, `failed`, `unchecked`, or `not-run`), `newsDrafts` (News posts started as Drafts), `profileProposed`: the step is in the Drafts and a new unpublished Theme version, checked and fixed |
 | `design.profile_answered` | `designSessionId`, `number` (the step), `answer` (`accepted`: saved to the live profile; `declined`): a person answered the Artist profile text a step proposed (#214) |
 | `design.step_fixing` | `designSessionId`, `number`, `round`, `failures`: the Design check failed after a step, so the creator is sent the failures to fix (at most 2 rounds) |
+| `design.refine_started` | `designSessionId`, `siteId`, `artistId`: a Designer started refining the Site as it is, with no brief (Pro Plan steps, #216) |
 | `design.creator_checkout_started` | `purchaseId`, `siteId`, `artistId`: a Workspace owner went to Stripe Checkout to pay for the AI site creator on a Site (#215) |
 | `design.creator_asked` | `siteId`, `artistId`, `owners` (emailed): a Designer asked the Workspace's owners to pay for the AI site creator |
 | `design.creator_granted` | `siteId`: we gave a Site the AI site creator without payment |

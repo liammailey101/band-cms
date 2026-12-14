@@ -89,7 +89,7 @@ export default async function RefineScreen({ params, searchParams }: Props) {
   return (
     <>
       <PageHeader title={`${site.name}: Refine with AI`} back={{ href: adminPath(slug, `/sites/${siteId}/design`), label: `${site.name}: Design with AI` }}>
-        {`Built from Direction ${direction?.number ?? "?"}${templateName ? ` on ${templateName}` : ""}. Each suggestion is one step, straight into the Site's Drafts and an unpublished Theme version. Publish the Pages and the Theme when you're happy.`}
+        {`${session.refinesSite ? "Refining the Site as it is" : `Built from Direction ${direction?.number ?? "?"}${templateName ? ` on ${templateName}` : ""}`}. Each suggestion is one step, straight into the Site's Drafts and an unpublished Theme version. Publish the Pages and the Theme when you're happy.`}
       </PageHeader>
 
       {notice ? <Notice className="mb-6">{notice}</Notice> : null}
@@ -189,28 +189,40 @@ function fixSuggestion(check: DesignCheck) {
   return `Fix these accessibility problems: ${check.failures.map(plainFailure).join(" ")}`.slice(0, STEP_SUGGESTION_MAX_LENGTH);
 }
 
-/** Steps used of the creator's 300 (#215), as words with a bar beside them. */
+/** Steps used of the creator's days (#215) and of the Pro Plan's month (#216), each as words with a bar beside them. */
 function StepsMeter({ allowance }: { allowance: StepAllowance }) {
-  const { used, cap, endsAt } = allowance;
-  const shown = Math.min(used, cap);
+  const meters = [
+    ...(allowance.creator ? [{ key: "creator", used: allowance.creator.used, cap: allowance.creator.cap, words: "steps used", after: `, until ${formatSiteDate(allowance.creator.endsAt)}` }] : []),
+    ...(allowance.pro ? [{ key: "pro", used: allowance.pro.used, cap: allowance.pro.cap, words: "Pro steps used this month", after: `, more from ${formatSiteDate(allowance.pro.resetsAt)}` }] : []),
+  ];
+  if (meters.length === 0) return null;
   return (
-    <div id="steps-used" className="grid gap-1.5">
-      <p className="text-sm">
-        {`${shown} of ${cap} steps used`}
-        {endsAt ? <span className="text-muted-foreground">{`, until ${formatSiteDate(endsAt)}`}</span> : null}
-      </p>
-      <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-        <div className="h-full bg-primary" style={{ width: `${(shown / cap) * 100}%` }} />
-      </div>
+    <div id="steps-used" className="grid gap-3">
+      {meters.map(({ key, used, cap, words, after }) => {
+        const shown = Math.min(used, cap);
+        return (
+          <div key={key} className="grid gap-1.5">
+            <p className="text-sm">
+              {`${shown} of ${cap} ${words}`}
+              <span className="text-muted-foreground">{after}</span>
+            </p>
+            <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+              <div className="h-full bg-primary" style={{ width: `${(shown / cap) * 100}%` }} />
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 /** Why steps are paused, and what starts them again. */
-function pausedMessage({ paused, resumesAt, hourCap }: StepAllowance) {
+function pausedMessage({ paused, resumesAt, hourCap, pro }: StepAllowance) {
   switch (paused) {
     case "hourly":
       return `Paused: this Site has taken ${hourCap} steps in the last hour, the most for now. Steps start again at ${resumesAt ? formatSiteDateTime(resumesAt) : "the end of the hour"}.`;
+    case "pro-used-up":
+      return `Paused: this Site has used this month's Pro steps. They start again on ${pro ? formatSiteDate(pro.resetsAt) : "the 1st of next month"}. You can still change the Pages and Theme by hand.`;
     case "used-up":
       return "Paused: this Site has used all its steps with the AI site creator. You can still change the Pages and Theme by hand.";
     case "ended":

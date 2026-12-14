@@ -54,6 +54,19 @@ describe("Billing", () => {
     expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "gold" })).headers.location).toBe("/midnight-mango/billing?error=plan-invalid&field=plan#sites");
   });
 
+  it("puts a Site on Pro, lists Pro's AI steps before moving it back to Standard (#216)", async () => {
+    const page = await send(adminHost, "/midnight-mango/billing", { cookie });
+    expect(page.body).toContain("£22.00 on Pro");
+    const siteId = /name="site" value="([^"]+)"/.exec(page.body)![1];
+    expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "pro" })).headers.location).toBe("/midnight-mango/billing?plan=1#sites");
+    expect((await send(adminHost, "/midnight-mango/billing", { cookie })).body).toMatch(/Pro: \d+ Sites? at £\d+\.\d\d per month/);
+    expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "standard" })).headers.location).toBe(`/midnight-mango/billing/sites/${siteId}/standard`);
+    const confirm = (await send(adminHost, `/midnight-mango/billing/sites/${siteId}/standard`, { cookie })).body;
+    expect(confirm).toContain("30 AI site creator steps a month");
+    expect(confirm).toContain("Keep Pro");
+    expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "standard", confirm: "1" })).headers.location).toBe("/midnight-mango/billing?plan=1#sites");
+  });
+
   it("keeps the screen from people who aren't signed in", async () => {
     const page = await send(adminHost, "/midnight-mango/billing");
     expect(page.status).not.toBe(200);

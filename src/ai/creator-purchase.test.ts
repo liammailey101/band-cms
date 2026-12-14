@@ -4,14 +4,17 @@ import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
 import { setStaffRoles } from "../admin/staff";
 import { handleBillingEvent } from "../billing/billing";
+import { setSitePlan } from "../billing/plan";
 import type { BillingGateway } from "../billing/gateway";
-import { aiPurchases, designSessions, designSteps } from "../db/schema";
+import { aiPurchases, designSessions, designSteps, type StepSource } from "../db/schema";
 import type { Email } from "../email/mailer";
 import {
   askOwnersToBuyCreator,
   CREATOR_DAYS,
   CREATOR_STEP_CAP,
   CREATOR_STEPS_PER_HOUR,
+  PRO_STEPS_PER_MONTH,
+  proMonth,
   creatorFor,
   FREE_BRIEFS,
   grantCreator,
@@ -149,7 +152,7 @@ describe("steps after the build", () => {
   it("counts the Site's steps in its 30 days towards 300, and pauses at the cap", async () => {
     const { site } = await given();
     expect([CREATOR_STEP_CAP, CREATOR_STEPS_PER_HOUR]).toEqual([300, 60]);
-    expect(await stepAllowance(db, site.id, now)).toMatchObject({ used: 0, cap: CREATOR_STEP_CAP, endsAt: null, paused: "not-bought" });
+    expect(await stepAllowance(db, site.id, now)).toMatchObject({ creator: null, pro: null, next: null, paused: "not-bought" });
 
     await grantCreator(db, site.id, { now });
     const hoursAgo = (h: number) => new Date(now.getTime() - h * 3600_000);
@@ -158,11 +161,11 @@ describe("steps after the build", () => {
     await givenSteps(site.id, [new Date(now.getTime() + 60_000)], "failed");
     await givenSteps(site.id, [new Date(now.getTime() + 60_000), new Date(now.getTime() + 120_000)]);
     const later = new Date(now.getTime() + 2 * 3600_000);
-    expect(await stepAllowance(db, site.id, later)).toMatchObject({ used: 2, cap: 300, endsAt: new Date(now.getTime() + CREATOR_DAYS * DAY), paused: null });
+    expect(await stepAllowance(db, site.id, later)).toMatchObject({ creator: { used: 2, cap: 300, endsAt: new Date(now.getTime() + CREATOR_DAYS * DAY) }, next: "creator", paused: null });
 
     await givenSteps(site.id, Array.from({ length: 298 }, (_, i) => new Date(now.getTime() + 3 * 3600_000 + i * 6 * 60_000)));
     const atCap = new Date(now.getTime() + 2 * DAY);
-    expect(await stepAllowance(db, site.id, atCap)).toMatchObject({ used: 300, paused: "used-up" });
+    expect(await stepAllowance(db, site.id, atCap)).toMatchObject({ creator: { used: 300 }, next: null, paused: "used-up" });
     await expect(requireStepAllowed(db, site.id, atCap)).rejects.toMatchObject({ code: "design-steps-used-up" });
 
     const ended = new Date(now.getTime() + CREATOR_DAYS * DAY);
@@ -176,9 +179,52 @@ describe("steps after the build", () => {
     await givenSteps(site.id, Array.from({ length: 60 }, (_, i) => new Date(now.getTime() + i * 30_000)));
     const soon = new Date(now.getTime() + 40 * 60_000);
     const allowance = await stepAllowance(db, site.id, soon);
-    expect(allowance).toMatchObject({ used: 60, hourUsed: 60, hourCap: 60, paused: "hourly", resumesAt: new Date(now.getTime() + 3600_000) });
+    expect(allowance).toMatchObject({ creator: { used: 60 }, hourUsed: 60, hourCap: 60, next: null, paused: "hourly", resumesAt: new Date(now.getTime() + 3600_000) });
     await expect(requireStepAllowed(db, site.id, soon)).rejects.toMatchObject({ code: "design-steps-hourly" });
     const afterAnHour = new Date(now.getTime() + 3600_000 + 1);
     expect(await stepAllowance(db, site.id, afterAnHour)).toMatchObject({ hourUsed: 59, paused: null });
+  });
+});
+
+describe("the Pro Plan's steps (#216)", () => {
+  /** Steps taken from the Pro Plan's month at these times. */
+  async function givenProSteps(siteId: string, times: Date[]) {
+    const [session] = await db.insert(designSessions).values({ siteId, brief: "x", refinesSite: true }).returning();
+    await db.insert(designSteps).values(times.map((createdAt, i) => ({ sessionId: session.id, number: i + 1, suggestion: "x", status: "done", createdAt, allowance: "pro" as StepSource })));
+  }
+
+  it("gives a Pro Site 30 steps each UK month without the creator, not carried over, and stops when it leaves Pro", async () => {
+    const { site, workspace } = await given();
+    expect(PRO_STEPS_PER_MONTH).toBe(30);
+    await setSitePlan(db, workspace.id, site.id, "pro", null);
+    const december = new Date("2026-12-14T12:00:00Z");
+    expect(await stepAllowance(db, site.id, december)).toMatchObject({ creator: null, pro: { used: 0, cap: 30, resetsAt: new Date("2027-01-01T00:00:00Z") }, next: "pro", paused: null });
+    expect(await requireStepAllowed(db, site.id, december)).toBe("pro");
+
+    await givenProSteps(site.id, Array.from({ length: 30 }, (_, i) => new Date(december.getTime() - 5 * DAY + i * 3 * 3600_000)));
+    expect(await stepAllowance(db, site.id, december)).toMatchObject({ pro: { used: 30 }, next: null, paused: "pro-used-up" });
+    await expect(requireStepAllowed(db, site.id, december)).rejects.toMatchObject({ code: "pro-steps-used-up" });
+    // A new month starts again from 30, with nothing carried over.
+    expect(await stepAllowance(db, site.id, new Date("2027-01-01T00:00:00Z"))).toMatchObject({ pro: { used: 0 }, next: "pro" });
+
+    await setSitePlan(db, workspace.id, site.id, "plus", null);
+    expect(await stepAllowance(db, site.id, new Date("2027-01-01T00:00:00Z"))).toMatchObject({ pro: null, next: null, paused: "not-bought" });
+    // Nothing is deleted.
+    expect(await db.select().from(designSteps)).toHaveLength(30);
+  });
+
+  it("starts the month at UK midnight, in summer time too", () => {
+    expect(proMonth(new Date("2027-06-30T23:30:00Z"))).toEqual({ from: new Date("2027-06-30T23:00:00Z"), resetsAt: new Date("2027-07-31T23:00:00Z") });
+  });
+
+  it("uses the creator's days first, then the Pro steps", async () => {
+    const { site, workspace } = await given();
+    await setSitePlan(db, workspace.id, site.id, "pro", null);
+    await grantCreator(db, site.id, { now });
+    expect(await requireStepAllowed(db, site.id, now)).toBe("creator");
+    await givenSteps(site.id, Array.from({ length: CREATOR_STEP_CAP }, (_, i) => new Date(now.getTime() + i * 60_000)));
+    const later = new Date(now.getTime() + 2 * DAY);
+    expect(await stepAllowance(db, site.id, later)).toMatchObject({ creator: { used: 300 }, pro: { used: 0 }, next: "pro", paused: null });
+    expect(await requireStepAllowed(db, site.id, later)).toBe("pro");
   });
 });

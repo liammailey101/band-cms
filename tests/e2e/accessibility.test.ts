@@ -143,6 +143,8 @@ beforeAll(async () => {
   const designSitePath = `/sites/${designSiteId}`;
   // Building needs the AI site creator paid for (#215); Stripe isn't set up here, so it is given.
   await grantCreator(getDb(), designSiteId);
+  // On Pro too (#216), so the creator screens show its monthly steps beside the creator's.
+  await send(adminHost, "/midnight-mango/billing/plan", { form: { site: designSiteId, plan: "pro" }, cookie: ownerCookie });
   const design = await send(adminHost, `/midnight-mango${designSitePath}/design/start`, { form: { brief: "A loud punk band." }, cookie: ownerCookie });
   const designSessionId = /\?session=([0-9a-f-]{36})/.exec(design.headers.location as string)![1];
   const mixed = await send(adminHost, `/midnight-mango${designSitePath}/design/${designSessionId}/mix`, { form: { instruction: "Direction 1 with the type of direction 2." }, cookie: ownerCookie });
