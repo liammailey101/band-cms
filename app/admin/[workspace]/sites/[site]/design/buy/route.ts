@@ -1,6 +1,6 @@
 import { adminOrigin, adminPath, field, handleOwnerForm } from "@/admin/request-context";
 import { WorkspaceError } from "@/admin/workspace-error";
-import { creatorFor, startCreatorPurchase, useFreeCreator } from "@/ai/creator-purchase";
+import { startCreatorPurchase, useFreeCreator } from "@/ai/creator-purchase";
 import { stripeGateway } from "@/billing/gateway";
 import { getDb } from "@/db/client";
 
@@ -18,10 +18,7 @@ export async function POST(request: Request, { params }: Context) {
   return handleOwnerForm(request, workspace, `${screen}#creator`, async (owner, form) => {
     const session = field(form, "session");
     const at = /^[0-9a-f-]{36}$/.test(session) ? `&session=${session}#design-${session}` : "#creator";
-    if ((await creatorFor(getDb(), site, new Date())).freeCreatorsLeft > 0) {
-      await useFreeCreator(getDb(), owner.staff, site);
-      return `${screen}?free=1${at}`;
-    }
+    if (await useFreeCreator(getDb(), owner.staff, site)) return `${screen}?free=1${at}`;
     const gateway = stripeGateway();
     if (!gateway) throw new WorkspaceError("billing-not-configured");
     const back = `${adminOrigin(request.headers)}${adminPath(workspace, screen)}`;

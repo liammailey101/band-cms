@@ -77,7 +77,7 @@ async function briefsWritten(db: Pick<Db, "select">, siteId: string) {
 }
 
 /** What the creator screen says about paying: the days open now, the free briefs used, and whether an owner's payment is on its way. */
-export async function creatorFor(db: Db, siteId: string, now: Date) {
+export async function creatorFor(db: Pick<Db, "select">, siteId: string, now: Date) {
   const [window, bought, briefs, [pending], [{ freeLeft }]] = await Promise.all([
     windowOf(db, siteId, now),
     everBought(db, siteId),
@@ -338,25 +338,31 @@ export async function askOwnersToBuy(db: Db, mailer: Mailer, actor: Actor & { na
 /**
  * An owner uses one of the Workspace's given creator purchases (#219) on a
  * Site instead of paying: the Site gets the creator free, its days starting
- * now. Refused when none are left or the Site already has the creator.
+ * now. False when the Workspace has none left, so the owner pays instead;
+ * refused when the Site already has the creator or a payment for it is on
+ * its way.
  */
 export async function useFreeCreator(db: Db, actor: Actor, siteId: string, options: Options = {}) {
   if (!actor.isOwner) throw new WorkspaceError("owner-only");
   const site = await siteForDesign(db, actor, siteId);
   const now = options.now ?? new Date();
-  await db.transaction(async (tx) => {
+  const used = await db.transaction(async (tx) => {
     // One at a time per Site, so pressing twice can't use two.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`ai-steps:${siteId}`}, 0))`);
-    if (await windowOf(tx, siteId, now)) throw new WorkspaceError("creator-already-bought");
-    const [used] = await tx
+    const creator = await creatorFor(tx, siteId, now);
+    if (creator.window) throw new WorkspaceError("creator-already-bought");
+    if (creator.waitingForPayment) throw new WorkspaceError("creator-payment-waiting");
+    const [left] = await tx
       .update(workspaces)
       .set({ freeCreatorsLeft: sql`${workspaces.freeCreatorsLeft} - 1` })
       .where(and(eq(workspaces.id, actor.workspaceId), gt(workspaces.freeCreatorsLeft, 0)))
       .returning({ left: workspaces.freeCreatorsLeft });
-    if (!used) throw new WorkspaceError("no-free-creators");
+    if (!left) return false;
     await tx.insert(aiPurchases).values({ siteId, kind: "creator", status: "free", startedBy: actor.id, activeFrom: now });
+    return true;
   });
-  log.info("design.free_creator_used", { siteId, artistId: site.artistId });
+  if (used) log.info("design.free_creator_used", { siteId, artistId: site.artistId });
+  return used;
 }
 
 /** Give a Workspace this many more creator purchases to use on Sites of its choosing, as for the pilot. For us, never Workspaces. */

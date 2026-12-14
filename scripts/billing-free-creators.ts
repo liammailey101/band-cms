@@ -17,4 +17,4 @@ const [workspace] = await db.select({ id: workspaces.id }).from(workspaces).wher
 if (!workspace) throw new Error(`No Workspace ${slug}`);
 const left = await grantFreeCreators(db, workspace.id, Number(count));
 await db.$client.end();
-console.log("%s has %d free builds of Design with AI", slug, left);
+console.log("%s has %d free %s of Design with AI", slug, left, left === 1 ? "build" : "builds");

@@ -377,8 +377,7 @@ function DirectionCard({ sessionId, direction, preview, base, built, buildAs }: 
   );
 }
 
-/** What a direction's build button does: build, send an owner to pay, have a Designer ask the owners, or nothing (payments are off). */
-/** What a direction's main button does: build, pay (or use a free build) first, ask an owner, or nothing yet. */
+/** What a direction's build button does: build, send an owner to pay or use a free build (#219), have a Designer ask the owners, or nothing (payments are off). */
 type BuildAs = "build" | "pay" | "free" | "ask" | "none";
 
 /** Whole-pound prices as screens say them: "£149". */

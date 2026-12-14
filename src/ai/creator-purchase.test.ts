@@ -317,18 +317,22 @@ describe("free builds for the pilot (#219)", () => {
     const other = await createSite(db, workspace.id, artist.id, { name: "Second", subdomain: "second" });
     const third = await createSite(db, workspace.id, artist.id, { name: "Third", subdomain: "third" });
     expect((await creatorFor(db, site.id, now)).freeCreatorsLeft).toBe(0);
-    await expect(useFreeCreator(db, owner, site.id, { now })).rejects.toMatchObject({ code: "no-free-creators" });
+    expect(await useFreeCreator(db, owner, site.id, { now })).toBe(false);
 
     expect(await grantFreeCreators(db, workspace.id, 2)).toBe(2);
     expect((await creatorFor(db, site.id, now)).freeCreatorsLeft).toBe(2);
     await expect(useFreeCreator(db, designer, site.id, { now })).rejects.toMatchObject({ code: "owner-only" });
-    await useFreeCreator(db, owner, site.id, { now });
+    expect(await useFreeCreator(db, owner, site.id, { now })).toBe(true);
     expect((await creatorFor(db, site.id, now)).window).toEqual({ from: now, endsAt: new Date(now.getTime() + CREATOR_DAYS * DAY), free: true });
     // Not used twice on the same Site.
     await expect(useFreeCreator(db, owner, site.id, { now })).rejects.toMatchObject({ code: "creator-already-bought" });
     await useFreeCreator(db, owner, other.id, { now });
-    await expect(useFreeCreator(db, owner, third.id, { now })).rejects.toMatchObject({ code: "no-free-creators" });
+    expect(await useFreeCreator(db, owner, third.id, { now })).toBe(false);
     expect((await creatorFor(db, third.id, now)).freeCreatorsLeft).toBe(0);
+    // Not used while an owner's Stripe payment for the Site is on its way.
+    await grantFreeCreators(db, workspace.id, 1);
+    await startCreatorPurchase(db, owner, third.id, fakeGateway().gateway, urls, { now });
+    await expect(useFreeCreator(db, owner, third.id, { now })).rejects.toMatchObject({ code: "creator-payment-waiting" });
     await expect(grantFreeCreators(db, workspace.id, 0)).rejects.toThrow();
   });
 });
