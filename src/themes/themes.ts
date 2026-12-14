@@ -1,3 +1,4 @@
+import { requireDesignCheckPassed } from "../ai/design-check-gate";
 import { and, desc, eq } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { customCssAttempts, pages, sites, staff, themeVersions } from "../db/schema";
@@ -162,10 +163,13 @@ export async function restoreThemeVersion(db: Db, actor: Actor, siteId: string, 
 /**
  * Make the newest version live. `seenVersion` is the newest version when the
  * Designer last looked; if a colleague saved since, publishing is refused so
- * nothing goes live unseen.
+ * nothing goes live unseen. On a Site designed with AI, refused while the
+ * design fails its accessibility check.
  */
 export async function publishTheme(db: Db, actor: Actor, siteId: string, seenVersion: string) {
   const site = await siteForDesign(db, actor, siteId);
+  // A design from Design with AI goes live only once it passes the accessibility check (#213).
+  await requireDesignCheckPassed(db, siteId, "site");
   const version = await db.transaction(async (tx) => {
     const { published, newest } = await lockSiteTheme(tx, siteId);
     if (newest === null || newest.number === published) throw new WorkspaceError("nothing-to-publish");

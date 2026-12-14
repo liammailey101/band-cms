@@ -1,4 +1,4 @@
-import { loadDesignDrafts, loadDesignPreview, templateDetailLayouts, templatePage } from "../ai/design-preview";
+import { DESIGN_PREVIEW_PREFIX, DRAFTS_PAGE_SEGMENT, loadDesignDrafts, loadDesignPreview, templateDetailLayouts, templatePage } from "../ai/design-preview";
 import type { DetailItem, TaggedDetailPattern } from "../components/definition";
 import { detailPatternFor } from "../components/detail-links";
 import { splitPagedPath } from "../components/paging";
@@ -27,8 +27,7 @@ import type { SiteTheme } from "../themes/themes";
 
 /** Paths under this prefix show a Page's Draft by private link. Page addresses can't contain "_", so none clash. */
 export const PREVIEW_PREFIX = "_preview";
-/** Paths under this prefix show a Design session's design by private link (src/ai/design-preview.ts). */
-export const DESIGN_PREVIEW_PREFIX = "_design";
+export { DESIGN_PREVIEW_PREFIX } from "../ai/design-preview";
 
 type Site = { id: string; artistId: string };
 
@@ -203,28 +202,30 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
     const paged = segments.length === 4 ? splitPagedPath(`/${segments.join("/")}`) : null;
     // `<token>/aim`: the Drafts preview on the refining screen, where parts are clicked to aim at them.
     const aim = segments.length === 3 && segments[2] === "aim";
-    if (segments.length !== 2 && !paged && !aim) return { refused: "preview", reason: "unknown" };
+    // `<token>/path/<address>`: another Page's Draft, for the accessibility check after each step (#213).
+    const other = segments.length > 3 && segments[2] === DRAFTS_PAGE_SEGMENT ? `/${segments.slice(3).join("/")}` : null;
+    if (segments.length !== 2 && !paged && !aim && !other) return { refused: "preview", reason: "unknown" };
     const preview = await loadDesignPreview(db, site.id, token, now);
     if ("refused" in preview && preview.refused === "unknown") {
       // Not a direction's link: perhaps the refining screen's, showing the Site as its Drafts hold it.
-      const drafts = await loadDesignDrafts(db, site.id, token, now);
+      const drafts = await loadDesignDrafts(db, site.id, token, now, other ?? "/");
       if ("refused" in drafts) return { refused: "preview", reason: drafts.refused };
       return {
-        page: withSiteFrame(drafts.frame, drafts.home),
+        page: withSiteFrame(drafts.frame, drafts.page),
         previewNote: "The Site as its Drafts hold it now, while you refine it with Design with AI, with sample content wherever the Artist has none yet. Visitors don't see this until the Pages and Theme are published.",
         theme: drafts.theme,
         isPreview: true,
-        basePath: `/${DESIGN_PREVIEW_PREFIX}/${token}`,
+        basePath: other ? `/${DESIGN_PREVIEW_PREFIX}/${token}/${DRAFTS_PAGE_SEGMENT}${other}` : `/${DESIGN_PREVIEW_PREFIX}/${token}`,
         pageNumber: paged?.pageNumber ?? 1,
         detail: null,
         ...routes,
-        hooks: pageHooks("/", null),
+        hooks: pageHooks(other ?? "/", null),
         aim,
         served: { kind: "design-drafts", sessionId: drafts.sessionId },
       };
     }
     if ("refused" in preview) return { refused: "preview", reason: preview.refused };
-    if (aim) return { refused: "preview", reason: "unknown" };
+    if (aim || other) return { refused: "preview", reason: "unknown" };
     const home = preview.template.pages.find((p) => p.path === "/");
     const frame = templatePage({ path: "/", title: "Site frame", components: preview.template.frame });
     return {

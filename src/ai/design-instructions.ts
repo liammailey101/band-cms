@@ -108,5 +108,6 @@ export function refineMessage(request: RefineRequest) {
     "Make that change as one step. Give the whole custom CSS as it should be afterwards (unchanged if the step needs no CSS), any Component settings to change (the Page's address, the Component's id, and as JSON only the settings to change: text, numbers, choices, links and tick boxes, and a picture setting only to place a brief image that may be used on the Site, by its media id; not Content picks or rich text), and a reply of one or two plain sentences in British English telling the Designer what you changed.",
   ].join("\n");
   if (!request.retry) return ask;
-  return `${ask}\n\nYour last answer could not be used: ${request.retry.problem}\nAnswer again with that fixed.`;
+  const last = request.retry.answer;
+  return `${ask}\n\nYour last answer could not be used as it was: ${request.retry.problem}\nYour last CSS was:\n${last.css}\nYour last Component changes were: ${JSON.stringify(last.componentChanges)}\n\nAnswer again with that fixed.`;
 }

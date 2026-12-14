@@ -9,7 +9,7 @@ import { Button } from "../ui/button";
  * can't be pressed again and a polite status line says what is happening,
  * so a long wait can't send the form twice.
  */
-export function WorkingButton({ children, working, variant }: { children: ReactNode; working: string; variant?: "default" | "secondary" }) {
+export function WorkingButton({ children, working, variant }: { children: ReactNode; working: string; variant?: "default" | "secondary" | "outline" }) {
   const button = useRef<HTMLButtonElement>(null);
   const [sent, setSent] = useState(false);
   const going = useRef(false);

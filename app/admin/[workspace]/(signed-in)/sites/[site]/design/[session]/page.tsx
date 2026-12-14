@@ -16,11 +16,14 @@ import { Button } from "@/admin/ui/button";
 import { Input } from "@/admin/ui/input";
 import { Label } from "@/admin/ui/label";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
+import { siteDesignCheck } from "@/ai/design-check-gate";
 import { designDraftsToken } from "@/ai/design-preview";
+import { plainFailure } from "@/ai/page-checks";
 import { aimableParts, aimLabel } from "@/ai/design-aim";
 import { configuredDesignModel } from "@/ai/design-sessions";
 import { designStepsFor, STEP_PICTURES_MAX, STEP_SUGGESTION_MAX_LENGTH, type DesignStepSummary } from "@/ai/design-steps";
 import { formatSiteDateTime } from "@/content/dates";
+import type { DesignCheck } from "@/db/schema";
 import { getDb } from "@/db/client";
 import { siteDrafts } from "@/page-builder/page-builder";
 import { platformDomain } from "@/routing/platform-domain";
@@ -29,7 +32,7 @@ import { DESIGN_PREVIEW_PREFIX } from "@/sites/resolve-path";
 
 type Props = {
   params: Promise<{ workspace: string; site: string; session: string }>;
-  searchParams: Promise<Partial<Record<"error" | "field" | "detail" | "step" | "step-failed" | "undone" | "to", string>>>;
+  searchParams: Promise<Partial<Record<"error" | "field" | "detail" | "step" | "step-failed" | "undone" | "to" | "checked", string>>>;
 };
 
 export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
@@ -60,6 +63,7 @@ export default async function RefineScreen({ params, searchParams }: Props) {
   const siteOrigin = siteAddress(adminOrigin(await headers()), site.subdomain, platformDomain());
   const preview = `${siteOrigin}${DESIGN_PREVIEW_PREFIX}/${designDraftsToken(sessionId, new Date())}`;
   const parts = aimableParts(await siteDrafts(getDb(), siteId));
+  const check = await siteDesignCheck(getDb(), siteId);
   const working = steps.some((s) => s.status === "working");
   const inPlace = steps.filter((s) => s.status === "done" && !s.undone);
   const notice = query.step
@@ -70,7 +74,9 @@ export default async function RefineScreen({ params, searchParams }: Props) {
         ? Number(query.undone) > 0
           ? `Went back to ${query.to === "0" ? "how the Site was built" : `step ${query.to}`}: ${query.undone} ${query.undone === "1" ? "step" : "steps"} undone.`
           : "Nothing to undo."
-        : null;
+        : query.checked
+          ? CHECKED[query.checked as DesignCheck["state"]] ?? null
+          : null;
   const templateName = direction ? (findBaseTemplate(direction.templateId)?.name ?? direction.templateId) : null;
 
   return (
@@ -95,6 +101,7 @@ export default async function RefineScreen({ params, searchParams }: Props) {
             <p className="text-sm text-muted-foreground">{`${stepsUsed} ${stepsUsed === 1 ? "step" : "steps"} used`}</p>
           </div>
           <p className="whitespace-pre-line rounded-md bg-muted p-3 text-sm">{`Brief: ${session.brief}`}</p>
+          <DesignCheckPanel check={check} base={base} working={working} canAsk={ready} />
           {steps.length === 0 ? <p className="text-sm text-muted-foreground">No steps yet. Say what to change below.</p> : null}
           <ol id="steps" className="grid gap-3">
             {steps.map((step) => (
@@ -159,6 +166,65 @@ export default async function RefineScreen({ params, searchParams }: Props) {
         </section>
       </div>
     </>
+  );
+}
+
+const CHECKED = {
+  passed: "Checked again: no accessibility problems found.",
+  failed: "Checked again: there are still accessibility problems to fix. They're listed below.",
+  unchecked: "The accessibility check couldn't run. Try again in a minute; if it keeps happening, tell us.",
+} as const;
+
+/** Fixing what the check found, as a suggestion the creator can act on. */
+function fixSuggestion(check: DesignCheck) {
+  return `Fix these accessibility problems: ${check.failures.map(plainFailure).join(" ")}`.slice(0, STEP_SUGGESTION_MAX_LENGTH);
+}
+
+/**
+ * The design's last accessibility check (#213): WCAG 2.2 AA at desktop and
+ * phone width on each Page, after every step. While anything fails, the
+ * Pages and Theme can't be published.
+ */
+function DesignCheckPanel({ check, base, working, canAsk }: { check: DesignCheck | null; base: string; working: boolean; canAsk: boolean }) {
+  const when = check ? formatSiteDateTime(new Date(check.checkedAt)) : null;
+  return (
+    <section id="design-check" aria-labelledby="design-check-heading" className="grid gap-3 rounded-md border p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 id="design-check-heading" className="font-semibold">
+          Accessibility check
+        </h3>
+        {check?.state === "passed" ? <Badge variant="success">Passed</Badge> : check?.state === "failed" ? <Badge variant="destructive">{`${check.failures.length} to fix`}</Badge> : <Badge variant="muted">Not checked</Badge>}
+      </div>
+      {check?.state === "passed" ? (
+        <p className="text-sm">{`No WCAG 2.2 AA problems found on any Page, at desktop or phone width, with sample content (${when}).`}</p>
+      ) : check?.state === "failed" ? (
+        <>
+          <p className="text-sm">{`The creator couldn't fix these (${when}). The Pages and Theme can't be published until they're fixed:`}</p>
+          <ul className="grid list-disc gap-1 pl-5 text-sm">
+            {check.failures.map((failure) => (
+              <li key={`${failure.path} ${failure.view} ${failure.rule}`}>{plainFailure(failure)}</li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="text-sm">{check ? `The check couldn't run (${when}), so this design can't be published yet.` : "This design hasn't been checked yet, so it can't be published yet."}</p>
+      )}
+      {working ? null : (
+        <div className="flex flex-wrap gap-2">
+          {check?.state === "failed" && canAsk ? (
+            <form method="post" action={`${base}/step`} encType="multipart/form-data">
+              <input type="hidden" name="suggestion" value={fixSuggestion(check)} />
+              <WorkingButton working="Working on it. This can take a minute or two; keep this page open.">Ask the creator to fix these</WorkingButton>
+            </form>
+          ) : null}
+          <form method="post" action={`${base}/check`}>
+            <WorkingButton variant="outline" working="Checking every Page. This can take a minute.">
+              Check again
+            </WorkingButton>
+          </form>
+        </div>
+      )}
+    </section>
   );
 }
 

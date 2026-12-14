@@ -19,6 +19,7 @@ import { briefImagesOf, checkBriefImages, storeBriefImages, type SentBriefImage 
 import { answerWaitingReference, checkReferenceSites, checkScreenshots, referenceSitesOf, storeReferenceSites, type SentReferenceSite } from "./reference-sites";
 import { configuredSiteCapture, type SiteCapture } from "./site-capture";
 import { pictureFieldOf, withPlacedImages } from "./placed-images";
+import { checkDesign, type DesignCheckRun } from "./design-checks";
 import { designCustomCss } from "./design-preview";
 import { standInDesignModel } from "./stand-in-design-model";
 
@@ -445,7 +446,7 @@ export async function draftsReplacedByBuilding(db: Db, actor: Actor, siteId: str
  * `replaceDrafts`; without it nothing is built and those Pages are named.
  * All of it happens or none of it does.
  */
-export async function buildFromDirection(db: Db, actor: Actor, siteId: string, sessionId: string, directionId: string, { replaceDrafts }: { replaceDrafts: boolean }) {
+export async function buildFromDirection(db: Db, actor: Actor, siteId: string, sessionId: string, directionId: string, { replaceDrafts, check }: { replaceDrafts: boolean; check?: DesignCheckRun }) {
   const { session, direction, template, pages } = await directionToBuild(db, actor, siteId, sessionId, directionId);
   const built = await db.transaction(async (tx) => {
     const inTx = tx as unknown as Db;
@@ -467,6 +468,8 @@ export async function buildFromDirection(db: Db, actor: Actor, siteId: string, s
     templateId: template.id,
     ...built,
   });
+  // The built Site is checked for accessibility like each step after it (#213); what fails is listed on the refining screen.
+  if (check) await checkDesign(db, siteId, session.id, check);
   return built;
 }
 

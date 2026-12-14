@@ -7,13 +7,14 @@ import { setStaffRoles } from "../admin/staff";
 import { componentRegistry } from "../components/registry";
 import { designSteps, pages, sites } from "../db/schema";
 import { setLogSink } from "../observability/log";
-import { siteDrafts } from "../page-builder/page-builder";
+import { publishPage, siteDrafts } from "../page-builder/page-builder";
 import { loadPublishedPage } from "../sites/load-page";
 import { resolveSitePath } from "../sites/resolve-path";
-import { loadSiteTheme } from "../themes/themes";
+import { addThemeVersion, loadSiteTheme, publishTheme, themeForDesign } from "../themes/themes";
 import { designDraftsToken } from "./design-preview";
 import { buildFromDirection, startDesignSession } from "./design-sessions";
-import { checkStep, designStepsFor, takeDesignStep, undoDesignSteps } from "./design-steps";
+import { checkDesignAgain, checkStep, designStepsFor, FIX_ROUNDS, takeDesignStep, undoDesignSteps } from "./design-steps";
+import type { A11yFailure, PageChecker, PageToCheck } from "./page-checks";
 import { standInDesignModel } from "./stand-in-design-model";
 
 const db = useTestDb({ beforeEach, afterAll });
@@ -260,5 +261,137 @@ describe("the refining screen's live preview", () => {
     expect(resolved).toMatchObject({ isPreview: true, served: { kind: "design-drafts", sessionId }, theme: { customCss: expect.stringContaining("Stand-in step 1: Make it pop") } });
     expect(await resolveSitePath(db, row, ["_design", designDraftsToken(sessionId, new Date(now.getTime() - 2 * 86_400_000))], now)).toEqual({ refused: "preview", reason: "expired" });
     expect(await resolveSitePath(db, row, ["_design", `${token}x`], now)).toEqual({ refused: "preview", reason: "unknown" });
+  });
+
+  it("shows any other Page's Draft at path/<its address>, for the accessibility check, but not the frame or a Detail layout", async () => {
+    const { site, sessionId } = await built();
+    const [row] = await db.select().from(sites).where(eq(sites.id, site.id));
+    const token = designDraftsToken(sessionId, now);
+    const drafts = await siteDrafts(db, site.id);
+    const other = drafts.find((p) => p.path !== "/" && p.path !== "/_frame" && !p.path.includes("{"))!;
+    const detail = drafts.find((p) => p.path.includes("{"));
+
+    const resolved = await resolveSitePath(db, row, ["_design", token, "path", ...other.path.split("/").filter(Boolean)], now);
+
+    expect(resolved).toMatchObject({ isPreview: true, basePath: `/_design/${token}/path${other.path}`, served: { kind: "design-drafts", sessionId } });
+    expect("page" in resolved && resolved.page.title).toBe(other.title);
+    expect(await resolveSitePath(db, row, ["_design", token, "path", "_frame"], now)).toEqual({ refused: "preview", reason: "unknown" });
+    if (detail) expect(await resolveSitePath(db, row, ["_design", token, "path", ...detail.path.split("/").filter(Boolean)], now)).toEqual({ refused: "preview", reason: "unknown" });
+    expect(await resolveSitePath(db, row, ["_design", token, "path", "nowhere"], now)).toEqual({ refused: "preview", reason: "unknown" });
+  });
+});
+
+const SITE_ORIGIN = "http://undertones.bandcms.test:3000/";
+
+/** A failure as the browser check would find it on a Page whose text is too faint. */
+const faintText = (path: string): A11yFailure => ({
+  path,
+  view: "phone",
+  rule: "color-contrast",
+  impact: "serious",
+  help: "Elements must meet minimum color contrast ratio thresholds",
+  count: 3,
+  example: ".c-header__name",
+  detail: "Element has insufficient color contrast of 1.6 (foreground color: #c8c8c8, background color: #ffffff). Expected contrast ratio of 4.5:1",
+});
+
+/**
+ * Stands for the browser check: every Page it is given fails contrast while
+ * the Site's newest CSS has the stand-in's faint text, and `alsoFailing`
+ * Pages fail whatever the CSS.
+ */
+function faintTextChecker(siteId: string, options: { alsoFailing?: string[]; cannotRun?: boolean } = {}) {
+  const calls: PageToCheck[][] = [];
+  const checker: PageChecker = {
+    async check(pagesToCheck) {
+      calls.push(pagesToCheck);
+      if (options.cannotRun) return { ok: false, reason: "no-browser" };
+      const faint = (await theme(siteId)).customCss.includes("#c8c8c8");
+      return { ok: true, failures: pagesToCheck.filter((p) => faint || options.alsoFailing?.includes(p.path)).map((p) => faintText(p.path)) };
+    },
+  };
+  return { checker, calls, run: { checker, siteOrigin: () => SITE_ORIGIN, now } };
+}
+
+const designCheckOf = async (siteId: string) => (await db.select({ check: sites.designCheck }).from(sites).where(eq(sites.id, siteId)))[0].check;
+
+describe("checking each step for accessibility", () => {
+  it("checks every Page in the drafts preview after a CSS change, and has the creator fix what fails before the step shows", async () => {
+    const { designer, site, sessionId } = await built();
+    const { run, calls } = faintTextChecker(site.id);
+    const model = standInDesignModel();
+
+    expect(await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "Low contrast greys please", pictures: [] }, model, { now, check: run })).toEqual({ number: 1, ok: true });
+
+    const token = designDraftsToken(sessionId, now);
+    const paths = (await siteDrafts(db, site.id)).map((p) => p.path).filter((p) => p !== "/_frame" && !p.includes("{"));
+    expect(calls).toHaveLength(2);
+    expect(calls[0].map((p) => p.path).sort()).toEqual(paths.sort());
+    expect(calls[0][0]).toEqual({ path: "/", url: `http://undertones.bandcms.test:3000/_design/${token}` });
+    expect(calls[0].find((p) => p.path !== "/")!.url).toMatch(new RegExp(`^http://undertones\\.bandcms\\.test:3000/_design/${token}/path/`));
+    expect(model.requests.steps).toHaveLength(2);
+    expect(model.requests.steps[1].retry?.problem).toContain("color-contrast");
+    expect(model.requests.steps[1].retry?.problem).toContain("Expected contrast ratio of 4.5:1");
+    expect((await theme(site.id)).customCss).not.toContain("#c8c8c8");
+    expect(await designCheckOf(site.id)).toEqual({ state: "passed", checkedAt: now.toISOString(), failures: [] });
+    expect(await stepsOf(sessionId)).toMatchObject([{ status: "done", failure: null }]);
+    expect(logged.map((l) => l.event)).toEqual(expect.arrayContaining(["design.step_fixing", "design.checked", "design.step_taken"]));
+
+    // Undone back to how it was built, the whole step goes, the first answer and its fix alike.
+    await undoDesignSteps(db, designer, site.id, sessionId, 0, { now, check: run });
+    expect((await theme(site.id)).customCss).not.toContain("Stand-in step 1");
+  });
+
+  it("keeps what the creator couldn't fix, and won't publish the Theme or a failing Page until a check passes", async () => {
+    const { designer, site, sessionId } = await built();
+    const { run } = faintTextChecker(site.id);
+    const model = standInDesignModel();
+
+    expect(await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "Stubborn low contrast", pictures: [] }, model, { now, check: run })).toEqual({ number: 1, ok: true });
+
+    expect(model.requests.steps).toHaveLength(1 + FIX_ROUNDS);
+    const check = await designCheckOf(site.id);
+    expect(check).toMatchObject({ state: "failed", failures: expect.arrayContaining([faintText("/")]) });
+    const { versions } = await themeForDesign(db, designer, site.id);
+    await expect(publishTheme(db, designer, site.id, String(versions[0].number))).rejects.toMatchObject({ code: "design-check-failing", detail: expect.stringContaining("Home page (/), at phone width: text doesn't stand out enough") });
+    const home = (await siteDrafts(db, site.id)).find((p) => p.path === "/")!;
+    await expect(publishPage(db, designer, home.pageId)).rejects.toMatchObject({ code: "design-check-failing" });
+
+    // Fixed by hand, then checked again: it can go live.
+    const fixed = (await theme(site.id)).customCss.replace(/body, body \* \{[^}]*\}/g, "");
+    await addThemeVersion(db, designer, site.id, { customCss: fixed });
+    expect(await checkDesignAgain(db, designer, site.id, sessionId, run)).toMatchObject({ state: "passed" });
+    const after = await themeForDesign(db, designer, site.id);
+    await publishTheme(db, designer, site.id, String(after.versions[0].number));
+    await publishPage(db, designer, home.pageId);
+  });
+
+  it("checks again only the Pages a step changed when it changes no CSS, keeping what was found on the rest", async () => {
+    const { designer, site, sessionId } = await built();
+    const other = (await siteDrafts(db, site.id)).find((p) => p.path !== "/" && p.path !== "/_frame" && !p.path.includes("{"))!.path;
+    const { run, calls } = faintTextChecker(site.id, { alsoFailing: [other] });
+    expect(await checkDesignAgain(db, designer, site.id, sessionId, run)).toMatchObject({ state: "failed", failures: [faintText(other)] });
+    const { component, field } = await textSettingOnHome(site.id);
+    const model = standInDesignModel({ steps: [{ reply: "Renamed.", css: (await theme(site.id)).customCss, componentChanges: [{ path: "/", componentId: component.id, props: JSON.stringify({ [field]: "New words" }) }] }] });
+
+    await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "New words", pictures: [] }, model, { now, check: run });
+
+    expect(calls.at(-1)!.map((p) => p.path)).toEqual(["/"]);
+    expect(await designCheckOf(site.id)).toMatchObject({ state: "failed", failures: [faintText(other)] });
+    // A Page with nothing found on it can still be published; the failing one can't.
+    const drafts = await siteDrafts(db, site.id);
+    await publishPage(db, designer, drafts.find((p) => p.path === "/")!.pageId);
+    await expect(publishPage(db, designer, drafts.find((p) => p.path === other)!.pageId)).rejects.toMatchObject({ code: "design-check-failing" });
+  });
+
+  it("won't publish a design whose check couldn't run, and checks the Site once it is built", async () => {
+    const given = await givenBuiltSite();
+    const { run } = faintTextChecker(given.site.id, { cannotRun: true });
+    await buildFromDirection(db, given.designer, given.site.id, given.sessionId, given.direction.id, { replaceDrafts: true, check: run });
+
+    expect(await designCheckOf(given.site.id)).toMatchObject({ state: "unchecked" });
+    const { versions } = await themeForDesign(db, given.designer, given.site.id);
+    await expect(publishTheme(db, given.designer, given.site.id, String(versions[0].number))).rejects.toMatchObject({ code: "design-check-not-run" });
+    expect(logged.map((l) => l.event)).toContain("design.check_failed");
   });
 });

@@ -1,3 +1,4 @@
+import { requireDesignCheckPassed } from "../ai/design-check-gate";
 import { randomUUID } from "node:crypto";
 import { cache } from "react";
 import { searchWhere } from "../db/like";
@@ -614,7 +615,8 @@ export async function removeComponent(db: Db, actor: Actor, pageId: string, comp
  * Make the Draft live: visitors see it from now on, at its (possibly new)
  * address. Preview links for the Page stop working, since what they showed is
  * now either live or gone. Refused while an image on it has no alt text
- * (WCAG 1.1.1): the media library is where that is added.
+ * (WCAG 1.1.1): the media library is where that is added; and, on a Site
+ * designed with AI, while the Page fails the design's accessibility check.
  */
 export async function publishPage(db: Db, actor: Actor, pageId: string, options: Options = {}) {
   const { site } = await pageForDesign(db, actor, pageId);
@@ -623,6 +625,8 @@ export async function publishPage(db: Db, actor: Actor, pageId: string, options:
     if (!row.draft) throw new WorkspaceError("nothing-to-publish");
     const draft = row.draft;
     await requirePublishable(tx, site.artistId, pageRules(options.registry ?? componentRegistry), draft);
+    // A design from Design with AI goes live only once it passes the accessibility check (#213).
+    await requireDesignCheckPassed(tx as unknown as Db, row.siteId, row.isFrame ? "site" : { path: draft.path });
     await requirePathFree(tx, row.siteId, draft.path, row.id);
     await tx
       .update(pages)

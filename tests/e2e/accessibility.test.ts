@@ -67,7 +67,7 @@ let launchPreviewUrl = "";
 const templateSubdomain = (template: string) => `a11y-${template}-${Date.now().toString(36)}`.slice(0, 63);
 const templateSites: Record<string, string> = Object.fromEntries(BASE_TEMPLATES.map((template) => [template.id, templateSubdomain(template.id)]));
 
-async function violations(page: Page, url: string) {
+async function violations(page: Page, url: string, exclude: string[] = []) {
   const res = await page.goto(url);
   expect(res?.status(), url).toBeLessThan(400);
   // Wait for hydration, which may focus a field or error summary and scroll to it. The focused element
@@ -83,7 +83,7 @@ async function violations(page: Page, url: string) {
   // Then check the page from the top: anything scrolled under the sticky bar counts as too small to tap
   // for axe, though scrolling back reveals it.
   await page.evaluate(() => window.scrollTo(0, 0));
-  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  const results = await exclude.reduce((axe, selector) => axe.exclude(selector), new AxeBuilder({ page }).withTags(WCAG_TAGS)).analyze();
   return results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`);
 }
 
@@ -659,6 +659,21 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     expect(await violations(page, admin(path()))).toEqual([]);
     await page.close();
   });
+
+  it("admin screen: Refine with AI with accessibility problems listed", async () => {
+    // Faint text the stand-in can't fix (#213). The preview shows that failing design itself, so only the screen around it is checked.
+    const refinePath = refineScreen.split("?")[0];
+    await send(adminHost, `${refinePath}/step`, { form: { suggestion: "Stubborn low contrast" }, cookie: ownerCookie });
+    const page = await signedIn.newPage();
+    try {
+      await page.goto(admin(refinePath));
+      expect(await page.locator("#design-check li").count()).toBeGreaterThan(0);
+      expect(await violations(page, admin(`${refinePath}?checked=failed#design-check`), ["#design-preview-frame"])).toEqual([]);
+    } finally {
+      await page.close();
+      await send(adminHost, `${refinePath}/undo`, { method: "POST", form: { to: "1" }, cookie: ownerCookie });
+    }
+  }, 120_000);
 
   it.each([
     ["an upload", () => `/midnight-mango/artists/${undertonesId}/media?error=media-unsupported&field=file`, () => "media-file"],
