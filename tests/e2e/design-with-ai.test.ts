@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { beforeAll, describe, expect, it } from "vitest";
 import { send } from "./http";
 import { adminHost, signInAs } from "./outbox";
@@ -106,5 +107,24 @@ describe("Design with AI", () => {
 
     // Built as Drafts and an unpublished Theme version: nothing went live.
     expect((await send(preview.hostname, "/")).body).not.toContain("Stand-in design");
+  });
+
+  it("takes images with notes in the brief, keeping inspiration apart and putting ticked ones in the media library", async () => {
+    const jpeg = await sharp({ create: { width: 64, height: 48, channels: 3, background: "#cc2200" } }).jpeg().toBuffer();
+    const form = new FormData();
+    form.append("brief", "A loud punk band.");
+    form.append("image1", new Blob([new Uint8Array(jpeg)], { type: "image/jpeg" }), "zz-poster.jpg");
+    form.append("note1", "The torn-paper type");
+    form.append("image2", new Blob([new Uint8Array(jpeg)], { type: "image/jpeg" }), "zz-band-photo.jpg");
+    form.append("note2", "Our new band photo");
+    form.append("use2", "yes");
+
+    const made = await send(adminHost, `${designPath}/start`, { method: "POST", multipart: form, cookie });
+    const screen = await send(adminHost, String(made.headers.location), { cookie });
+
+    expect(screen.body).toContain("Image 1, zz-poster.jpg: The torn-paper type. ");
+    expect(screen.body).toContain("Image 2, zz-band-photo.jpg: Our new band photo. ");
+    expect(screen.body).toContain("In the media library; the AI may place it.");
+    expect(screen.body).toContain("Inspiration only.");
   });
 });

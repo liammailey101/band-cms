@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { designDirections, designSessions, type ContentType } from "../db/schema";
+import { designDirections, designSessions, type ContentType, type Placement } from "../db/schema";
 import { asPage, FRAME_PATH, placedComponents, siteDrafts } from "../page-builder/page-builder";
 import { signValue, verifySignedValue } from "../security/secrets";
 import type { PublishedPage } from "../sites/load-page";
+import { withPlacedImages } from "./placed-images";
 import { componentsOf, findBaseTemplate, type BaseTemplate, type TemplatePage } from "../templates/base-templates";
 import { loadSiteTheme, type SiteTheme } from "../themes/themes";
 
@@ -32,7 +33,7 @@ export function designPreviewToken(directionId: string, now: Date) {
 }
 
 /** What a design preview link shows: the Base template, with the Theme the direction gives it. */
-export type DesignPreview = { directionId: string; template: BaseTemplate; theme: SiteTheme };
+export type DesignPreview = { directionId: string; template: BaseTemplate; theme: SiteTheme; placements: Placement[] };
 
 /** The direction a preview link shows, if the link is genuine, unexpired and for this Site. */
 export async function loadDesignPreview(db: Db, siteId: string, token: string, now: Date): Promise<DesignPreview | { refused: "unknown" | "expired" | "other-site" }> {
@@ -40,7 +41,7 @@ export async function loadDesignPreview(db: Db, siteId: string, token: string, n
   const [directionId, expires] = signed?.split("~") ?? [];
   if (!directionId || !/^\d+$/.test(expires ?? "") || !/^[0-9a-f-]{36}$/.test(directionId)) return { refused: "unknown" };
   const [found] = await db
-    .select({ siteId: designSessions.siteId, templateId: designDirections.templateId, css: designDirections.css })
+    .select({ siteId: designSessions.siteId, templateId: designDirections.templateId, css: designDirections.css, placements: designDirections.placements })
     .from(designDirections)
     .innerJoin(designSessions, eq(designDirections.sessionId, designSessions.id))
     .where(eq(designDirections.id, directionId));
@@ -51,14 +52,15 @@ export async function loadDesignPreview(db: Db, siteId: string, token: string, n
   return {
     directionId,
     template,
+    placements: found.placements,
     // Theme tokens stay at the template's; the whole look is in the CSS (ADR 0011).
     theme: { tokens: template.theme.tokens, customCss: designCustomCss(template.theme.customCss, found.css) },
   };
 }
 
-/** A template Page as a live Page holds it, for showing without saving. */
-export function templatePage(page: TemplatePage, title = page.title): PublishedPage {
-  return { title, components: placedComponents({ path: page.path, title, seoTitle: null, seoDescription: null, components: componentsOf(page.components) }) };
+/** A template Page as a live Page holds it, with these media placed in its picture settings, for showing without saving. */
+export function templatePage(page: TemplatePage, title = page.title, placed: string[] = []): PublishedPage {
+  return { title, components: placedComponents({ path: page.path, title, seoTitle: null, seoDescription: null, components: withPlacedImages(componentsOf(page.components), placed) }) };
 }
 
 /** The URL patterns the template's Detail layouts give its items, for links in the preview's lists. */

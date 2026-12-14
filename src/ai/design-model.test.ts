@@ -10,6 +10,7 @@ const request: DirectionsRequest = {
   templates: [{ id: "photo-hero", name: "Photo hero", description: "A big photo." }],
   classNames: ".c-header: Header: the whole header",
   fonts: ["Anton", "Inter"],
+  images: [],
 };
 
 /** A client whose stream ends with `message`, or throws `error`; what it was asked is kept. */

@@ -1673,6 +1673,9 @@ export const analyticsSocialVisits = pgTable(
 );
 
 /** A look the AI site creator offers (CONTEXT.md: Design direction): a Base template, and the whole look as CSS for it (ADR 0011). */
+/** A brief image ticked "use on the Site" placed by a Design direction: it goes in the first picture setting (Hero banner or Image) on the Page at `path`. */
+export type Placement = { mediaId: string; path: string };
+
 export type DirectionLook = {
   /** A Base template id (src/templates/base-templates.ts). */
   templateId: string;
@@ -1680,6 +1683,8 @@ export type DirectionLook = {
   css: string;
   /** The creator's few words on the look, for the Designer. */
   summary: string;
+  /** Brief images ticked "use on the Site" that the look places. */
+  placements?: Placement[];
 };
 
 /**
@@ -1721,9 +1726,35 @@ export const designDirections = pgTable(
     summary: text("summary").notNull(),
     /** What the Designer asked for, for a mix; null for the first directions. */
     mixRequest: text("mix_request"),
+    placements: jsonb("placements").$type<Placement[]>().notNull().default([]),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("design_directions_session_number").on(t.sessionId, t.number)],
+);
+
+/**
+ * An image the Designer added to a Design brief, with their note on what to
+ * take from it (#208). The bytes are kept privately with the session, never
+ * served to visitors; one ticked "use on the Site" is also copied into the
+ * Artist's media library (`mediaId`), and only those may be placed on the Site.
+ */
+export const designBriefImages = pgTable(
+  "design_brief_images",
+  {
+    id: id(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => designSessions.id, { onDelete: "cascade" }),
+    /** 1, 2, 3... as the Designer added them. */
+    number: integer("number").notNull(),
+    filename: text("filename").notNull(),
+    contentType: text("content_type").notNull(),
+    size: integer("size").notNull(),
+    note: text("note").notNull().default(""),
+    mediaId: uuid("media_id").references(() => media.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("design_brief_images_session_number").on(t.sessionId, t.number)],
 );
 
 /** How a Design step left the Site's Drafts, kept so the step can be undone: each Page's Draft before it (null: none), and the Site's custom CSS. */

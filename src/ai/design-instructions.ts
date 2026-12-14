@@ -18,7 +18,7 @@ How your CSS is used:
 
 Every Site must meet WCAG 2.2 AA, so your CSS must too: text contrast at least 4.5:1 (3:1 for large text and for borders that show a control), a clearly visible focus style on links and buttons, nothing shown only by colour, any animation or transition stopped under prefers-reduced-motion, and layouts that work from a 320px-wide phone to a wide desktop screen without sideways scrolling.
 
-Each look you give is a template id, the CSS, and a summary: two or three plain sentences in British English telling the Designer what the look is and why it fits their brief.`;
+Each look you give is a template id, the CSS, any brief images it places (only those the brief says may be used on the Site; leave the list empty otherwise), and a summary: two or three plain sentences in British English telling the Designer what the look is and why it fits their brief.`;
 
 /** The reference the model designs against: the templates, the class names and the fonts. The same for every brief, so it can be cached. */
 export function designReference(request: Pick<DesignContext, "templates" | "classNames" | "fonts">) {
@@ -34,11 +34,20 @@ export function designReference(request: Pick<DesignContext, "templates" | "clas
   ].join("\n");
 }
 
-function briefOf(request: Pick<DesignContext, "artistName" | "siteName" | "brief">) {
-  return `Artist: ${request.artistName}\nSite: ${request.siteName}\n\nDesign brief from the Designer:\n${request.brief}`;
+function briefOf(request: Pick<DesignContext, "artistName" | "siteName" | "brief" | "images">) {
+  const text = `Artist: ${request.artistName}\nSite: ${request.siteName}\n\nDesign brief from the Designer:\n${request.brief}`;
+  if (request.images.length === 0) return text;
+  const images = request.images.map(
+    (image, i) =>
+      `Image ${image.number} (${image.name}), the picture shown ${ordinal(i + 1)}: ${image.note || "no note"}. ${image.mediaId ? `May be used on the Site: to place it, give media id ${image.mediaId} with the address of a Page that has a Hero banner or Image Component.` : "Inspiration only: never place it on the Site."}`,
+  );
+  return `${text}\n\nImages the Designer added to the brief, with what they like about each or what to take from it:\n${images.join("\n")}`;
 }
 
-const lookText = (look: DirectionLook) => `Template: ${look.templateId}\nSummary: ${look.summary}\nCSS:\n${look.css}`;
+const ordinal = (n: number) => ["first", "second", "third", "fourth", "fifth", "sixth"][n - 1] ?? `${n}th`;
+
+const lookText = (look: DirectionLook) =>
+  `Template: ${look.templateId}\nSummary: ${look.summary}${look.placements?.length ? `\nImages placed: ${look.placements.map((p) => `${p.mediaId} on ${p.path}`).join(", ")}` : ""}\nCSS:\n${look.css}`;
 
 /** Ask for three directions; on a second try, what was wrong with the first answer. */
 export function directionsMessage(request: DirectionsRequest) {
@@ -77,7 +86,7 @@ export function refineMessage(request: RefineRequest) {
     "",
     `The Designer asks now: ${request.suggestion}${pictures}`,
     "",
-    "Make that change as one step. Give the whole custom CSS as it should be afterwards (unchanged if the step needs no CSS), any Component settings to change (the Page's address, the Component's id, and as JSON only the settings to change: text, numbers, choices, links and tick boxes; not pictures, Content picks or rich text), and a reply of one or two plain sentences in British English telling the Designer what you changed.",
+    "Make that change as one step. Give the whole custom CSS as it should be afterwards (unchanged if the step needs no CSS), any Component settings to change (the Page's address, the Component's id, and as JSON only the settings to change: text, numbers, choices, links and tick boxes, and a picture setting only to place a brief image that may be used on the Site, by its media id; not Content picks or rich text), and a reply of one or two plain sentences in British English telling the Designer what you changed.",
   ].join("\n");
   if (!request.retry) return ask;
   return `${ask}\n\nYour last answer could not be used: ${request.retry.problem}\nAnswer again with that fixed.`;

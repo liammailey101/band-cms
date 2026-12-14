@@ -1,4 +1,5 @@
 import { handleStaffForm } from "@/admin/request-context";
+import { BRIEF_IMAGES_MAX } from "@/ai/design-brief-images";
 import { configuredDesignModel, startDesignSession } from "@/ai/design-sessions";
 import { getDb } from "@/db/client";
 
@@ -13,7 +14,11 @@ export async function POST(request: Request, { params }: Context) {
   const screen = `/sites/${encodeURIComponent(site)}/design`;
   return handleStaffForm(request, workspace, `${screen}#brief`, async (signedIn, form) => {
     const brief = String(form.get("brief") ?? "");
-    const sessionId = await startDesignSession(getDb(), signedIn.staff, site, { brief }, configuredDesignModel());
+    const images = Array.from({ length: BRIEF_IMAGES_MAX + 1 }, (_, i) => i + 1).flatMap((n) => {
+      const file = form.get(`image${n}`);
+      return typeof file === "string" || file === null ? [] : [{ file, note: String(form.get(`note${n}`) ?? ""), useOnSite: form.get(`use${n}`) === "yes" }];
+    });
+    const sessionId = await startDesignSession(getDb(), signedIn.staff, site, { brief, images }, configuredDesignModel());
     return `${screen}?session=${sessionId}#design-${sessionId}`;
   });
 }

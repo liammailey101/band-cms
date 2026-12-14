@@ -4,7 +4,7 @@ import { isUuid } from "../admin/uuid";
 import { WORKSPACE_ERROR_MESSAGES, WorkspaceError } from "../admin/workspace-error";
 import { componentRegistry } from "../components/registry";
 import type { Db } from "../db/client";
-import { designDirections, designSessions, staff, type ContentType, type DirectionLook } from "../db/schema";
+import { designBriefImages, designDirections, designSessions, staff, type ContentType, type DirectionLook } from "../db/schema";
 import { log } from "../observability/log";
 import { draftPagesOnSite, FRAME_PATH, pagesWithDraftsReplacedBy, siteForDesign, type DraftedPage } from "../page-builder/page-builder";
 import { PAGE_HOOK_SELECTORS } from "../sites/page-hooks";
@@ -13,7 +13,10 @@ import { checkCustomCss, CUSTOM_CSS_MAX_LENGTH } from "../themes/custom-css";
 import { FONT_LIBRARY } from "../themes/fonts";
 import { addThemeVersion, CSS_ERROR_CODES } from "../themes/themes";
 import { anthropicDesignModel } from "./anthropic-design-model";
-import { chosenDesignModel, costEstimateUsd, type DesignContext, type DesignModel, type DesignModelAnswer } from "./design-model";
+import { chosenDesignModel, costEstimateUsd, type BriefImage, type DesignContext, type DesignModel, type DesignModelAnswer } from "./design-model";
+import type { MediaStorage } from "../media/storage";
+import { briefImagesOf, checkBriefImages, storeBriefImages, type SentBriefImage } from "./design-brief-images";
+import { pictureFieldOf, withPlacedImages } from "./placed-images";
 import { designCustomCss } from "./design-preview";
 import { standInDesignModel } from "./stand-in-design-model";
 
@@ -67,7 +70,7 @@ export function cssProblem(refused: Extract<ReturnType<typeof checkCustomCss>, {
 }
 
 /** Check a look as a Site's custom CSS is checked; what was wrong is said in words the model can act on. */
-function checkLook(answer: DirectionLook): Checked {
+function checkLook(answer: DirectionLook, usable: ReadonlySet<string>): Checked {
   const template = findBaseTemplate(answer.templateId);
   if (!template)
     return {
@@ -76,6 +79,16 @@ function checkLook(answer: DirectionLook): Checked {
     };
   const checked = checkCustomCss(answer.css);
   if (!checked.ok) return { ok: false, problem: cssProblem(checked) };
+  const placements = answer.placements ?? [];
+  const misplaced = placements.find((p) => !usable.has(p.mediaId) || !template.pages.some((page) => page.path === p.path && page.components.some((c) => pictureFieldOf(c.type))));
+  if (misplaced) {
+    return {
+      ok: false,
+      problem: usable.has(misplaced.mediaId)
+        ? `The ${template.name} template has no Page at ${misplaced.path} with a Hero banner or Image to place an image in.`
+        : `${misplaced.mediaId} is not a brief image that may be used on the Site. Place only those, or none.`,
+    };
+  }
   if (designCustomCss(template.theme.customCss, checked.css).length > CUSTOM_CSS_MAX_LENGTH) {
     return {
       ok: false,
@@ -88,13 +101,14 @@ function checkLook(answer: DirectionLook): Checked {
       templateId: template.id,
       css: checked.css,
       summary: answer.summary.trim().slice(0, 2000),
+      placements,
     },
   };
 }
 
 /** Check a set of directions: the usable ones, and what was wrong with the rest (or with how many there were). */
-function checkDirections(answer: DirectionLook[]) {
-  const checked = answer.slice(0, DIRECTIONS_OFFERED).map(checkLook);
+function checkDirections(answer: DirectionLook[], usable: ReadonlySet<string>) {
+  const checked = answer.slice(0, DIRECTIONS_OFFERED).map((look) => checkLook(look, usable));
   const looks = checked.flatMap((c) => (c.ok ? [c.look] : []));
   const problems = checked.flatMap((c, i) => (c.ok ? [] : [`Direction ${i + 1}: ${c.problem}`]));
   if (answer.length !== DIRECTIONS_OFFERED) problems.unshift(`Give exactly ${DIRECTIONS_OFFERED} directions, not ${answer.length}.`);
@@ -122,8 +136,9 @@ export async function askLogged<T>(designSessionId: string, model: DesignModel, 
 }
 
 /** What every request about this Site and brief tells the model. */
-export function contextFor(site: { artistName: string; name: string }, brief: string): DesignContext {
+export function contextFor(site: { artistName: string; name: string }, brief: string, images: BriefImage[]): DesignContext {
   return {
+    images,
     artistName: site.artistName,
     siteName: site.name,
     brief,
@@ -137,18 +152,24 @@ export function contextFor(site: { artistName: string; name: string }, brief: st
   };
 }
 
+/** Media ids of the brief images that may be placed on the Site. */
+export function usableImages(context: Pick<DesignContext, "images">): ReadonlySet<string> {
+  return new Set(context.images.flatMap((image) => (image.mediaId ? [image.mediaId] : [])));
+}
+
 /**
  * Start a Design session from a text Design brief and ask the model for
  * three Design directions. An answer with an unusable direction is sent back
  * once with what was wrong; the usable directions are kept. Returns the
  * session's id; whether directions came back is on the session.
  */
-export async function startDesignSession(db: Db, actor: Actor, siteId: string, input: { brief: string }, model: DesignModel | null) {
+export async function startDesignSession(db: Db, actor: Actor, siteId: string, input: { brief: string; images?: SentBriefImage[] }, model: DesignModel | null, options: { storage?: MediaStorage } = {}) {
   const site = await siteForDesign(db, actor, siteId);
   if (!model) throw new WorkspaceError("ai-not-set-up");
   const brief = input.brief.trim();
   if (!brief) throw new WorkspaceError("brief-missing", "brief");
   if (brief.length > DESIGN_BRIEF_MAX_LENGTH) throw new WorkspaceError("brief-too-long", "brief");
+  const images = await checkBriefImages(input.images ?? []);
   const since = new Date(Date.now() - 24 * 3600_000);
   const [{ sent }] = await db
     .select({ sent: count() })
@@ -162,9 +183,19 @@ export async function startDesignSession(db: Db, actor: Actor, siteId: string, i
     artistId: site.artistId,
     siteId,
     model: model.name,
+    images: images.length,
+    imagesForSite: images.filter((i) => i.useOnSite).length,
   });
   try {
-    await offerDirections(db, session.id, model, contextFor(site, brief));
+    await storeBriefImages(db, actor, site.artistId, session.id, images, options.storage);
+  } catch (error) {
+    // A brief whose images could not be kept was not sent: it goes, and does not count toward the day's briefs.
+    await db.delete(designSessions).where(eq(designSessions.id, session.id));
+    if (error instanceof WorkspaceError && error.field === "file") throw new WorkspaceError(error.code, "images");
+    throw error;
+  }
+  try {
+    await offerDirections(db, session.id, model, contextFor(site, brief, await briefImagesOf(db, session.id, options.storage)));
   } catch (error) {
     // Whatever went wrong, the session says so rather than looking unfinished.
     await db.update(designSessions).set({ failure: "failed" }).where(eq(designSessions.id, session.id));
@@ -175,7 +206,8 @@ export async function startDesignSession(db: Db, actor: Actor, siteId: string, i
 
 async function offerDirections(db: Db, sessionId: string, model: DesignModel, context: DesignContext) {
   let answer = await askLogged(sessionId, model, () => model.directions(context));
-  let checked = answer.ok ? checkDirections(answer.answer) : null;
+  const usable = usableImages(context);
+  let checked = answer.ok ? checkDirections(answer.answer, usable) : null;
   if (answer.ok && checked?.problem) {
     log.info("design.answer_refused", {
       designSessionId: sessionId,
@@ -183,7 +215,7 @@ async function offerDirections(db: Db, sessionId: string, model: DesignModel, co
     });
     const retry = { answer: answer.answer, problem: checked.problem };
     const second = await askLogged(sessionId, model, () => model.directions({ ...context, retry }));
-    const rechecked = second.ok ? checkDirections(second.answer) : null;
+    const rechecked = second.ok ? checkDirections(second.answer, usable) : null;
     // Keep whichever answer gave more usable directions.
     if (rechecked && rechecked.looks.length >= checked.looks.length) [answer, checked] = [second, rechecked];
   }
@@ -233,20 +265,15 @@ export async function mixDirections(db: Db, actor: Actor, siteId: string, sessio
   if (directions.filter((d) => d.mixRequest !== null).length >= MIXES_PER_SESSION) throw new WorkspaceError("mixes-used-up");
 
   const request = {
-    ...contextFor(site, session.brief),
-    offered: directions.map(({ number, templateId, css, summary }) => ({
-      number,
-      templateId,
-      css,
-      summary,
-    })),
+    ...contextFor(site, session.brief, await briefImagesOf(db, session.id)),
+    offered: directions.map(({ number, templateId, css, summary, placements }) => ({ number, templateId, css, summary, placements })),
     instruction,
   };
   let look: DirectionLook | null = null;
   let failure: "refused" | "failed" = "failed";
   try {
     let answer = await askLogged(session.id, model, () => model.mix(request));
-    let checked: Checked | null = answer.ok ? checkLook(answer.answer) : null;
+    let checked: Checked | null = answer.ok ? checkLook(answer.answer, usableImages(request)) : null;
     if (answer.ok && checked && !checked.ok) {
       log.info("design.answer_refused", {
         designSessionId: session.id,
@@ -254,7 +281,7 @@ export async function mixDirections(db: Db, actor: Actor, siteId: string, sessio
       });
       const retry = { answer: answer.answer, problem: checked.problem };
       answer = await askLogged(session.id, model, () => model.mix({ ...request, retry }));
-      checked = answer.ok ? checkLook(answer.answer) : null;
+      checked = answer.ok ? checkLook(answer.answer, usableImages(request)) : null;
     }
     if (checked?.ok) look = checked.look;
     else if (!answer.ok) failure = answer.reason;
@@ -300,14 +327,17 @@ export async function mixDirections(db: Db, actor: Actor, siteId: string, sessio
 }
 
 /** A template's Pages, Site frame and main Detail layouts, as the Site's Drafts will hold them. */
-function templateDrafts(templateId: string, siteName: string) {
+function templateDrafts(templateId: string, siteName: string, placements: DirectionLook["placements"] = []) {
   const template = findBaseTemplate(templateId);
   if (!template) throw new WorkspaceError("design-not-found");
   const drafted = (page: TemplatePage, kind: DraftedPage, title = page.title) => ({
     ...kind,
     path: page.path,
     title,
-    components: componentsOf(page.components),
+    components: withPlacedImages(
+      componentsOf(page.components),
+      placements.filter((p) => kind.kind === "page" && p.path === page.path).map((p) => p.mediaId),
+    ),
   });
   return {
     template,
@@ -324,10 +354,13 @@ async function directionToBuild(db: Db, actor: Actor, siteId: string, sessionId:
   const { site, session, directions } = await sessionForDesign(db, actor, siteId, sessionId);
   const direction = directions.find((d) => d.id === directionId);
   if (!direction) throw new WorkspaceError("design-not-found");
+  const placedRows = await db.select({ mediaId: designBriefImages.mediaId }).from(designBriefImages).where(eq(designBriefImages.sessionId, session.id));
+  const stillUsable = new Set(placedRows.flatMap((r) => (r.mediaId ? [r.mediaId] : [])));
   return {
     session,
     direction,
-    ...templateDrafts(direction.templateId, site.name),
+    // Only images still in the media library are placed: one deleted since is left out.
+    ...templateDrafts(direction.templateId, site.name, direction.placements.filter((p) => stillUsable.has(p.mediaId))),
   };
 }
 

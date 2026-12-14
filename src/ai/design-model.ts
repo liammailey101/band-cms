@@ -29,7 +29,12 @@ export type DesignContext = {
   classNames: string;
   /** Library fonts the CSS may name in font-family; any other family falls back to the visitor's own fonts. */
   fonts: string[];
+  /** Images in the brief, with the Designer's notes; those with a media id may be placed on the Site. */
+  images: BriefImage[];
 };
+
+/** An image in a Design brief: the picture, the Designer's note, and its media id when ticked "use on the Site" (null: inspiration only). */
+export type BriefImage = { number: number; name: string; note: string; mediaType: "image/png" | "image/jpeg" | "image/webp" | "image/gif"; base64: string; mediaId: string | null };
 
 /** Set when the last answer was refused by the creator's checks: what was wrong, for the model to fix. */
 export type Retry<T> = { answer: T; problem: string };

@@ -282,6 +282,10 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "step-pictures-too-many": "Send up to 3 pictures with a suggestion.",
   "step-picture-unsupported": "Pictures must be PNG, JPEG, WebP or GIF.",
   "step-picture-too-big": "Each picture must be 5 MB or smaller.",
+  "brief-images-too-many": "Add up to 4 images to a brief.",
+  "brief-image-unsupported": "Brief images must be PNG, JPEG, WebP or GIF.",
+  "brief-image-too-big": "Each brief image must be 5 MB or smaller.",
+  "brief-note-too-long": "Notes on brief images must be 500 characters or fewer.",
 } as const;
 export type WorkspaceErrorCode = keyof typeof WORKSPACE_ERROR_MESSAGES;
 

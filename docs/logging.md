@@ -231,7 +231,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 
 | Event | Fields |
 |---|---|
-| `design.session_started` | `designSessionId`, `artistId`, `siteId`, `model`: a Designer sent a Design brief to the AI site creator |
+| `design.session_started` | `designSessionId`, `artistId`, `siteId`, `model`, `images` (brief images added), `imagesForSite` (of those, ticked "use on the Site" and copied to the media library): a Designer sent a Design brief to the AI site creator |
 | `design.model_called` | `designSessionId`, `model` (the one that answered), `outcome` (`answered`, `refused`, `failed`), `usedInput`, `usedOutput`, `usedCacheRead`, `usedCacheWrite` (token counts), `costEstimateUsd` (null for a model not in the price list), `durationMs`: one call to the creator's model (ADR 0010) |
 | `design.answer_refused` | `designSessionId`, `problem`: the model's directions or mix failed the checks and are sent back once |
 | `design.directions_offered` | `designSessionId`, `count`, `templates` (Base template ids, comma-separated) |

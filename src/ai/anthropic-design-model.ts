@@ -9,6 +9,7 @@ const Look = z.object({
   templateId: z.string(),
   css: z.string(),
   summary: z.string(),
+  placements: z.array(z.object({ mediaId: z.string(), path: z.string() })),
 });
 const Directions = z.object({ directions: z.array(Look) });
 const Step = z.object({
@@ -50,7 +51,7 @@ export function anthropicDesignModel(model: string, client: DesignClient = new A
               {
                 role: "user",
                 content: [
-                  ...pictures.map((picture) => ({ type: "image" as const, source: { type: "base64" as const, media_type: picture.mediaType, data: picture.base64 } })),
+                  ...[...context.images, ...pictures].map((picture) => ({ type: "image" as const, source: { type: "base64" as const, media_type: picture.mediaType, data: picture.base64 } })),
                   { type: "text" as const, text: message },
                 ],
               },
