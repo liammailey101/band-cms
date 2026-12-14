@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import { componentRegistry, type ComponentRegistry } from "../components/registry";
@@ -31,8 +31,10 @@ export const STEP_PICTURE_MAX_BYTES = 5 * 1024 * 1024;
 const PICTURE_TYPES: readonly StepPicture["mediaType"][] = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 /** Earlier steps sent with each one, newest last, so the model knows what it already did. */
 const EARLIER_STEPS_SENT = 10;
-/** A step still "working" after this was cut off (the server stopped mid-step); it no longer blocks the next. */
-const STEP_CUT_OFF_MS = 6 * 60_000;
+/** A step still "working" after this was cut off (the server stopped mid-step); it no longer blocks the next. Over the step route's 800s. */
+const STEP_CUT_OFF_MS = 15 * 60_000;
+/** No fix round starts after this long into a step, so the step ends well inside the route's time. */
+const FIX_BUDGET_MS = 6 * 60_000;
 
 /** Settings kinds the creator may change; pictures, Content picks and rich text stay the Designer's. */
 const CHANGEABLE_KINDS = new Set(["text", "textarea", "url", "number", "checkbox", "select", "date", "time"]);
@@ -209,6 +211,7 @@ export async function takeDesignStep(
   options: { now?: Date; check?: DesignCheckRun } = {},
 ) {
   const { check } = options;
+  const startedAt = Date.now();
   const { site, session } = await builtSession(db, actor, siteId, sessionId);
   if (!model) throw new WorkspaceError("ai-not-set-up");
   const suggestion = input.suggestion.trim();
@@ -283,7 +286,7 @@ export async function takeDesignStep(
     let changedPaths = first.paths;
     // The step stays "working" (unseen) while the creator fixes what the accessibility check finds, a few times at most.
     let report = check ? await checkDesign(db, siteId, session.id, check, first.cssChanged ? "all" : changedPaths) : null;
-    for (let round = 1; report?.state === "failed" && round <= FIX_ROUNDS; round++) {
+    for (let round = 1; report?.state === "failed" && round <= FIX_ROUNDS && Date.now() - startedAt < FIX_BUDGET_MS; round++) {
       log.info("design.step_fixing", { designSessionId: session.id, number: step.number, round, failures: report.failures.length });
       const retry = { answer: lastAnswer, problem: failuresProblem(report.failures) };
       const again = await askLogged(session.id, model, () => model.refine({ ...request, retry }));
@@ -345,8 +348,15 @@ export async function undoDesignSteps(db: Db, actor: Actor, siteId: string, sess
 }
 
 /** Check the built Site again, such as after fixing what the last check found by hand (#213). */
-export async function checkDesignAgain(db: Db, actor: Actor, siteId: string, sessionId: string, check: DesignCheckRun) {
+export async function checkDesignAgain(db: Db, actor: Actor, siteId: string, sessionId: string, check: DesignCheckRun, options: { now?: Date } = {}) {
+  const now = options.now ?? new Date();
   const { session } = await builtSession(db, actor, siteId, sessionId);
+  // A step working now checks when it is done.
+  const [working] = await db
+    .select({ id: designSteps.id })
+    .from(designSteps)
+    .where(and(eq(designSteps.sessionId, session.id), eq(designSteps.status, "working"), gte(designSteps.createdAt, new Date(now.getTime() - STEP_CUT_OFF_MS))));
+  if (working) throw new WorkspaceError("design-step-working");
   return checkDesign(db, siteId, session.id, check);
 }
 

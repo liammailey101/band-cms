@@ -152,7 +152,14 @@ export type A11yFailure = {
 };
 
 /** A Site's last design check: passed, failed with what is left to fix, or not run (no browser, or the Pages didn't load). */
-export type DesignCheck = { state: "passed" | "failed" | "unchecked"; checkedAt: string; failures: A11yFailure[] };
+export type DesignCheck = {
+  state: "passed" | "failed" | "unchecked";
+  /** When the check started. */
+  checkedAt: string;
+  /** A fingerprint of the custom CSS checked: once the CSS differs, the design needs checking again before it is published. */
+  css?: string;
+  failures: A11yFailure[];
+};
 
 /** What a Staff member may do for one Artist (CONTEXT.md: Designer, Editor). */
 export const artistRole = pgEnum("artist_role", ["designer", "editor", "contributor"]);

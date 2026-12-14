@@ -205,7 +205,7 @@ describe("refining a built Site in steps", () => {
     const { designer, site, sessionId } = await built();
     const [working] = await db.insert(designSteps).values({ sessionId, number: 1, suggestion: "first" }).returning();
     const soon = new Date(working.createdAt.getTime() + 60_000);
-    const later = new Date(working.createdAt.getTime() + 7 * 60_000);
+    const later = new Date(working.createdAt.getTime() + 16 * 60_000);
 
     await expect(takeDesignStep(db, designer, site.id, sessionId, { suggestion: "second", pictures: [] }, standInDesignModel(), { now: soon })).rejects.toMatchObject({ code: "design-step-working" });
     await expect(undoDesignSteps(db, designer, site.id, sessionId, 0, { now: soon })).rejects.toMatchObject({ code: "design-step-working" });
@@ -333,7 +333,7 @@ describe("checking each step for accessibility", () => {
     expect(model.requests.steps[1].retry?.problem).toContain("color-contrast");
     expect(model.requests.steps[1].retry?.problem).toContain("Expected contrast ratio of 4.5:1");
     expect((await theme(site.id)).customCss).not.toContain("#c8c8c8");
-    expect(await designCheckOf(site.id)).toEqual({ state: "passed", checkedAt: now.toISOString(), failures: [] });
+    expect(await designCheckOf(site.id)).toEqual({ state: "passed", checkedAt: now.toISOString(), css: expect.any(String), failures: [] });
     expect(await stepsOf(sessionId)).toMatchObject([{ status: "done", failure: null }]);
     expect(logged.map((l) => l.event)).toEqual(expect.arrayContaining(["design.step_fixing", "design.checked", "design.step_taken"]));
 
@@ -393,5 +393,32 @@ describe("checking each step for accessibility", () => {
     const { versions } = await themeForDesign(db, given.designer, given.site.id);
     await expect(publishTheme(db, given.designer, given.site.id, String(versions[0].number))).rejects.toMatchObject({ code: "design-check-not-run" });
     expect(logged.map((l) => l.event)).toContain("design.check_failed");
+  });
+
+  it("wants a new check once the CSS changes after one passed, such as by hand", async () => {
+    const { designer, site, sessionId } = await built();
+    const { run } = faintTextChecker(site.id);
+    await checkDesignAgain(db, designer, site.id, sessionId, run);
+    await addThemeVersion(db, designer, site.id, { customCss: `${(await theme(site.id)).customCss}\n.c-header { color: #777; }` });
+
+    const { versions } = await themeForDesign(db, designer, site.id);
+    await expect(publishTheme(db, designer, site.id, String(versions[0].number))).rejects.toMatchObject({ code: "design-check-not-run" });
+    await checkDesignAgain(db, designer, site.id, sessionId, run);
+    await publishTheme(db, designer, site.id, String(versions[0].number));
+  });
+
+  it("keeps the newest check when checks overlap, won't check while a step works, and counts a broken check as not run", async () => {
+    const { designer, site, sessionId } = await built();
+    const { run } = faintTextChecker(site.id, { alsoFailing: ["/"] });
+    await checkDesignAgain(db, designer, site.id, sessionId, run);
+    const { run: older } = faintTextChecker(site.id);
+    await checkDesignAgain(db, designer, site.id, sessionId, { ...older, now: new Date(now.getTime() - 60_000) });
+    expect(await designCheckOf(site.id)).toMatchObject({ state: "failed" });
+
+    const broken: PageChecker = { check: async () => Promise.reject(new Error("axe broke")) };
+    expect(await checkDesignAgain(db, designer, site.id, sessionId, { checker: broken, siteOrigin: () => SITE_ORIGIN, now: new Date(now.getTime() + 60_000) })).toMatchObject({ state: "unchecked" });
+
+    await db.insert(designSteps).values({ sessionId, number: 1, suggestion: "working" });
+    await expect(checkDesignAgain(db, designer, site.id, sessionId, run)).rejects.toMatchObject({ code: "design-step-working" });
   });
 });

@@ -83,7 +83,10 @@ export function browserPageChecker(options: { sendNamesTo?: string } = {}): Page
             for (const { path, url } of pages) {
               const page = await context.newPage();
               const response = await page.goto(url, { waitUntil: "load", timeout: PAGE_TIMEOUT_MS }).catch(() => null);
-              if (!response || !response.ok()) return { ok: false, reason: "unreachable" };
+              if (!response || !response.ok()) {
+                log.warn("design.check_page_unreachable", { path, status: response?.status() ?? null });
+                return { ok: false, reason: "unreachable" };
+              }
               await page.addScriptTag({ content: source });
               const violations = await page.evaluate(
                 async ({ tags, exclude }) => {
@@ -114,6 +117,10 @@ export function browserPageChecker(options: { sendNamesTo?: string } = {}): Page
         // Each Page's desktop and phone failures together.
         const order = new Map(pages.map((p, i) => [p.path, i]));
         return { ok: true, failures: failures.sort((a, b) => order.get(a.path)! - order.get(b.path)!) };
+      } catch (error) {
+        // A Page that broke axe, or a browser that died part way, is a check that didn't run.
+        log.warn("design.check_broke", { errorName: error instanceof Error ? error.name : "unknown" });
+        return { ok: false, reason: "unreachable" };
       } finally {
         await browser.close().catch(() => undefined);
       }

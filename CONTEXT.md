@@ -165,6 +165,10 @@ _Avoid_: Option, variant, concept
 One Site's work with the AI site creator: its Design brief, the Design directions offered, and every step since, each step being one suggestion from the Designer (typed, optionally aimed at a clicked part of the preview, or an upload) and the change the creator made to the Site's Drafts in answer. Any step can be undone, back to any earlier point. Nothing in it is live until the Designer publishes.
 _Avoid_: Chat, conversation, AI job
 
+**Design check**:
+The accessibility check (WCAG 2.2 AA, at desktop and phone width, with Sample content) of a Site designed with the AI site creator, run after it is built and after every step. The creator fixes what fails before the step is shown; what it can't fix is listed in plain words, and the Site's Pages and Theme can't be published until a Design check of them as they are now passes.
+_Avoid_: Audit, scan, lint
+
 **Sample content**:
 Obviously fake items (lorem ipsum text, grey placeholder pictures) that fill a Component with nothing to show, such as a news list on a Site whose Artist has no news yet, in previews only. Never saved as the Artist's Content, never shown on a live Site, and gone once real Content exists.
 _Avoid_: Placeholder Content, dummy data, demo content

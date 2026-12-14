@@ -27,7 +27,6 @@ import type { SiteTheme } from "../themes/themes";
 
 /** Paths under this prefix show a Page's Draft by private link. Page addresses can't contain "_", so none clash. */
 export const PREVIEW_PREFIX = "_preview";
-export { DESIGN_PREVIEW_PREFIX } from "../ai/design-preview";
 
 type Site = { id: string; artistId: string };
 

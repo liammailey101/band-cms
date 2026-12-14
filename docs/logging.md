@@ -40,7 +40,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `site.detail.served` | info | `path`, `contentType` (`news`, `gig`, `release`, `photo-gallery`, `video-gallery`, `song`), `itemId`, `durationMs`, Site tags | A Content item was shown through the Site's Detail layout |
 | `site.preview.served` | info | `pageId`, `durationMs`, Site tags | A private preview link showed a Page's Draft |
 | `site.design_preview.served` | info | `directionId`, `durationMs`, Site tags | A Design direction's signed preview link showed it (`/_design/<token>`, a day long) |
-| `site.design_drafts.served` | info | `designSessionId`, `durationMs`, Site tags | The Refine with AI screen's signed preview link showed the Site's home Page and frame as their Drafts hold them (`/_design/<token>`, a day long) |
+| `site.design_drafts.served` | info | `designSessionId`, `durationMs`, Site tags | The Refine with AI screen's signed preview link showed a Page (home at `/_design/<token>`, others at `/_design/<token>/path/<address>`, for the Design check) and the frame as their Drafts hold them, a day long |
 | `site.preview.refused` | info | `reason` (`unknown`, `expired`, `other-site`), `durationMs`, Site tags | A preview link (a Page's or a design's) showed nothing. `unknown` also covers links ended by publishing or discarding. |
 | `site.old_address.redirected` | info | `path`, `to`, `durationMs`, Site tags | An old address was sent on permanently (308): a Content item's URL name from before it changed, or one of the Site's redirects |
 | `site.media.not_found` | info | `siteId` (or null), `mediaId` | A Site was asked for media that isn't its Artist's, doesn't exist, or isn't served (such as an image's original) |
@@ -243,8 +243,14 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `design.mix_failed` | `designSessionId`, `failure` (`refused`, `failed`), `errorName` when the call threw: no usable mix came back (warn) |
 | `design.direction_built` | `designSessionId`, `number`, `templateId`, `themeVersion` (unpublished), `changed`, `made`, `skipped` (Pages given Drafts, Pages added, paths skipped). Not logged when the build stopped to ask before replacing unpublished changes |
 | `design.step_started` | `designSessionId`, `number`, `pictures` (how many sent), `aimed` (aimed at one part of a Page): a Designer sent a suggestion to refine a built Site |
-| `design.step_taken` | `designSessionId`, `number`, `pages` (Drafts changed), `cssChanged`: the step is in the Drafts and a new unpublished Theme version |
-| `design.step_failed` | `designSessionId`, `number`, `failure` (`refused`, `failed`, or `changed`: the Theme's CSS was edited by hand while the creator worked), `errorName` when it threw, `cutOff: true` for a step stuck working over 6 minutes and let go: nothing changed (warn) |
+| `design.step_taken` | `designSessionId`, `number`, `pages` (Drafts changed), `cssChanged`, `check` (`passed`, `failed`, `unchecked`, or `not-run`): the step is in the Drafts and a new unpublished Theme version, checked and fixed |
+| `design.step_fixing` | `designSessionId`, `number`, `round`, `failures`: the Design check failed after a step, so the creator is sent the failures to fix (at most 2 rounds) |
+| `design.checked` | `siteId`, `designSessionId`, `pages` (Pages checked, each at two widths), `state` (`passed`, `failed`), `failures`, `rules` (axe rule ids, comma-separated): a Design check ran (#213) |
+| `design.check_failed` | `siteId`, `designSessionId`, `reason` (`no-browser`, `unreachable`): a Design check couldn't run, so publishing waits for Check again (warn) |
+| `design.check_page_unreachable` | `path`, `status`: the server browser couldn't load a Page's drafts preview for the Design check (warn; check `DESIGN_CHECK_ORIGIN`) |
+| `design.check_broke` | `errorName`: the server browser or axe failed part way through a Design check (warn) |
+| `design.check_browser_missing` | `errorName` when launching failed: no server browser for the Design check (error; set `CAPTURE_BROWSER_PATH` or install Chromium) |
+| `design.step_failed` | `designSessionId`, `number`, `failure` (`refused`, `failed`, or `changed`: the Theme's CSS was edited by hand while the creator worked), `errorName` when it threw, `cutOff: true` for a step stuck working over 15 minutes and let go (done instead if its changes were already in the Drafts) (warn) |
 | `design.steps_undone` | `designSessionId`, `to` (the step gone back to; 0: as built), `undone` (how many) |
 | `design.model_failed` | `model`, `status`, `errorName`: a request to the model failed (warn) |
 | `design.model_answer_unreadable` | `model`, `stopReason`: the model's answer could not be read as a design (warn) |

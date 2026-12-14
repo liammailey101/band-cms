@@ -6,8 +6,8 @@ import { getDb } from "@/db/client";
 
 type Context = { params: Promise<{ workspace: string; site: string; session: string }> };
 
-/** A step can take the model a few minutes, with the accessibility check and its fixes (#213). */
-export const maxDuration = 300;
+/** A step can take the model a few minutes, more with the accessibility check and the creator's fixes (#213). */
+export const maxDuration = 800;
 
 /** The part the suggestion is aimed at, if any (#212). */
 function aimFrom(form: FormData) {

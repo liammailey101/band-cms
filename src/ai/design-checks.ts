@@ -1,12 +1,14 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { sites, type DesignCheck } from "../db/schema";
 import { siteAddress } from "../admin/paths";
 import { log } from "../observability/log";
 import { FRAME_PATH, siteDrafts } from "../page-builder/page-builder";
 import { platformDomain } from "../routing/platform-domain";
+import { loadSiteTheme } from "../themes/themes";
 import { designDraftsAddress, designDraftsToken } from "./design-preview";
-import { configuredPageChecker, type PageChecker } from "./page-checks";
+import { cssFingerprint } from "./design-check-gate";
+import { configuredPageChecker, type CheckResult, type PageChecker } from "./page-checks";
 
 /**
  * Checking a design made with Design with AI for accessibility (#213), and
@@ -36,13 +38,10 @@ export function designCheckRun(adminOrigin: string): DesignCheckRun {
   };
 }
 
-/** At most this many Pages are checked at once (each at two widths), home first. */
-export const CHECKED_PAGES_MAX = 12;
-
 /** Every Page a design check covers: the Site's Pages but the frame (shown around each) and Detail layouts, home first. */
 export function checkablePaths(paths: string[]) {
   const pages = paths.filter((p) => p !== FRAME_PATH && !p.includes("{"));
-  return [...pages.filter((p) => p === "/"), ...pages.filter((p) => p !== "/")].slice(0, CHECKED_PAGES_MAX);
+  return [...pages.filter((p) => p === "/"), ...pages.filter((p) => p !== "/")];
 }
 
 /**
@@ -60,12 +59,21 @@ export async function checkDesign(db: Db, siteId: string, sessionId: string, run
   const paths = partly ? onSite.filter((p) => changed.includes(p)) : onSite;
   const token = designDraftsToken(sessionId, now);
   const siteOrigin = run.siteOrigin(subdomain);
-  const result = paths.length === 0 ? { ok: true as const, failures: [] } : await run.checker.check(paths.map((path) => ({ path, url: designDraftsAddress(siteOrigin, token, path) })));
+  // The CSS as it is when the check starts: publishing waits for another check once it changes (src/ai/design-check-gate.ts).
+  const css = cssFingerprint((await loadSiteTheme(db, siteId, { preview: true })).customCss);
+  const result: CheckResult =
+    paths.length === 0
+      ? { ok: true, failures: [] }
+      : await run.checker.check(paths.map((path) => ({ path, url: designDraftsAddress(siteOrigin, token, path) }))).catch(() => ({ ok: false, reason: "unreachable" }) as const);
   const kept = partly ? previous.failures.filter((f) => onSite.includes(f.path) && !paths.includes(f.path)) : [];
   const check: DesignCheck = result.ok
-    ? { state: kept.length + result.failures.length > 0 ? "failed" : "passed", checkedAt: now.toISOString(), failures: [...kept, ...result.failures] }
-    : { state: "unchecked", checkedAt: now.toISOString(), failures: previous?.failures ?? [] };
-  await db.update(sites).set({ designCheck: check }).where(eq(sites.id, siteId));
+    ? { state: kept.length + result.failures.length > 0 ? "failed" : "passed", checkedAt: now.toISOString(), css, failures: [...kept, ...result.failures] }
+    : { state: "unchecked", checkedAt: now.toISOString(), css, failures: previous?.failures ?? [] };
+  // Checks can overlap (a step and Check again): one started earlier never replaces one started later.
+  await db
+    .update(sites)
+    .set({ designCheck: check })
+    .where(and(eq(sites.id, siteId), or(isNull(sites.designCheck), sql`(${sites.designCheck}->>'checkedAt')::timestamptz <= ${check.checkedAt}::timestamptz`)));
   if (result.ok) log.info("design.checked", { siteId, designSessionId: sessionId, pages: paths.length, state: check.state, failures: check.failures.length, rules: [...new Set(check.failures.map((f) => f.rule))].join(",") });
   else log.warn("design.check_failed", { siteId, designSessionId: sessionId, reason: result.reason });
   return check;

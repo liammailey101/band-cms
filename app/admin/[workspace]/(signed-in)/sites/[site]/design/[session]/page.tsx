@@ -17,7 +17,7 @@ import { Input } from "@/admin/ui/input";
 import { Label } from "@/admin/ui/label";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { siteDesignCheck } from "@/ai/design-check-gate";
-import { designDraftsToken } from "@/ai/design-preview";
+import { DESIGN_PREVIEW_PREFIX, designDraftsToken } from "@/ai/design-preview";
 import { plainFailure } from "@/ai/page-checks";
 import { aimableParts, aimLabel } from "@/ai/design-aim";
 import { configuredDesignModel } from "@/ai/design-sessions";
@@ -28,7 +28,6 @@ import { getDb } from "@/db/client";
 import { siteDrafts } from "@/page-builder/page-builder";
 import { platformDomain } from "@/routing/platform-domain";
 import { findBaseTemplate } from "@/templates/base-templates";
-import { DESIGN_PREVIEW_PREFIX } from "@/sites/resolve-path";
 
 type Props = {
   params: Promise<{ workspace: string; site: string; session: string }>;

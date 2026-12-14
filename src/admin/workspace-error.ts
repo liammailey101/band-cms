@@ -280,7 +280,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "design-check-failing":
     "This design from Design with AI fails accessibility checks (WCAG 2.2 AA), so it can't go live yet. Fix what's listed (or ask the creator to, on the Refine with AI screen), then use Check again there.",
   "design-check-not-run":
-    "This design from Design with AI hasn't had its accessibility check yet, so it can't go live. Use Check again on the Refine with AI screen.",
+    "This design from Design with AI hasn't been checked for accessibility as it is now (its CSS has changed since, or the check couldn't run), so it can't go live yet. Use Check again on the Refine with AI screen.",
   "step-missing": "Say what to change, such as \"make the header darker\".",
   "step-too-long": "Suggestions must be 2,000 characters or fewer.",
   "step-pictures-too-many": "Send up to 3 pictures with a suggestion.",
