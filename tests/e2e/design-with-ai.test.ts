@@ -1,8 +1,12 @@
 import sharp from "sharp";
 import { beforeAll, describe, expect, it } from "vitest";
+import { grantCreator } from "@/ai/creator-purchase";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import { designDirections } from "@/db/schema";
 import { inBrowser } from "./browser";
 import { baseUrl, send } from "./http";
-import { adminHost, signInAs } from "./outbox";
+import { adminHost, emailsTo, signInAs } from "./outbox";
 
 /**
  * Design with AI against the real app, with the recorded stand-in model
@@ -18,8 +22,11 @@ const sessionOf = (location: string) => /\?session=([0-9a-f-]{36})/.exec(locatio
 const previewLinks = (body: string) => [...body.matchAll(/<a[^>]*href="(https?:\/\/[^"]+\/_design\/[\w.~-]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&"));
 
 describe("Design with AI", () => {
-  /** A new blank Site of the seeded Artist, for its own Design sessions (each Site may start 5 briefs a day); its admin path. */
-  async function newSite() {
+  /**
+   * A new blank Site of the seeded Artist, for its own Design sessions (each Site may start 5 briefs a day); its admin path.
+   * The AI site creator is given on it (Stripe isn't set up here), unless `unpaid`.
+   */
+  async function newSite({ unpaid = false } = {}) {
     const home = await send(adminHost, "/midnight-mango", { cookie });
     const artistId = /href="\/midnight-mango\/artists\/([0-9a-f-]{36})\/media"/.exec(home.body)![1];
     const subdomain = `zz-design-${Date.now().toString(36)}`;
@@ -29,7 +36,9 @@ describe("Design with AI", () => {
       cookie,
     });
     const artist = await send(adminHost, `/midnight-mango/artists/${artistId}`, { cookie });
-    return new RegExp(`Zz Design ${subdomain}[\\s\\S]*?href="(/midnight-mango/sites/[0-9a-f-]{36})"`).exec(artist.body)![1];
+    const path = new RegExp(`Zz Design ${subdomain}[\\s\\S]*?href="(/midnight-mango/sites/[0-9a-f-]{36})"`).exec(artist.body)![1];
+    if (!unpaid) await grantCreator(getDb(), path.split("/").at(-1)!);
+    return path;
   }
 
   beforeAll(async () => {
@@ -104,7 +113,7 @@ describe("Design with AI", () => {
     const refine = await send(adminHost, String(stepped.headers.location), { cookie });
     expect(refine.body).toContain("Make the header louder");
     expect(refine.body).toContain("Pictures: poster.png");
-    expect(refine.body).toContain("1 step used");
+    expect(refine.body).toContain("1 of 300 steps used");
     const drafts = new URL(/<iframe[^>]*src="(https?:\/\/[^"]+\/_design\/[^"]+)"/.exec(refine.body)![1]);
     expect((await send(drafts.hostname, drafts.pathname)).body).toContain("Stand-in step 1: Make the header louder");
     const back = await send(adminHost, `${refinePath}/undo`, { method: "POST", form: { to: "0" }, cookie });
@@ -280,5 +289,46 @@ describe("Design with AI", () => {
     expect(accepted.headers.location).toBe(`${refinePath}?profile=accepted#step-1`);
     expect((await send(adminHost, profilePath, { cookie })).body).toContain(`Stand-in bio: ${asked}`);
     expect((await send(adminHost, `${refinePath}/profile`, { method: "POST", form: { step: "1", answer: "decline" }, cookie })).headers.location).toContain("error=profile-proposal-answered");
+  }, 120_000);
+
+  it("writes 2 briefs free, then needs an owner to pay before building; a Designer asks the owners by email (#215)", async () => {
+    const unpaidPath = await newSite({ unpaid: true });
+    const design = `${unpaidPath}/design`;
+    const screen = await send(adminHost, design, { cookie });
+    expect(screen.body).toContain("Paying for Design with AI");
+    expect(screen.body).toContain("(2 left)");
+    // Stripe isn't set up on this copy, so the owner can't pay here.
+    expect(screen.body).toContain("Payments aren&#x27;t switched on yet");
+
+    const first = await send(adminHost, `${design}/start`, { form: { brief: "A loud punk band." }, cookie });
+    const sessionId = sessionOf(String(first.headers.location));
+    await send(adminHost, `${design}/start`, { form: { brief: "A folk duo." }, cookie });
+    expect((await send(adminHost, `${design}/start`, { form: { brief: "A third try." }, cookie })).headers.location).toBe(`${design}?error=design-free-briefs-used#brief`);
+    expect((await send(adminHost, design, { cookie })).body).toContain("has used its 2 free Design briefs");
+
+    // No Build button until it's paid for, and building straight away is refused.
+    expect((await send(adminHost, String(first.headers.location), { cookie })).body).not.toMatch(new RegExp(`/design/${sessionId}/[0-9a-f-]{36}/build`));
+    const [direction] = await getDb().select({ id: designDirections.id }).from(designDirections).where(eq(designDirections.sessionId, sessionId));
+    const refused = await send(adminHost, `${design}/${sessionId}/${direction.id}/build`, { method: "POST", form: {}, cookie });
+    expect(refused.headers.location).toBe(`${design}?session=${sessionId}&error=creator-not-bought`);
+
+    // A Designer of the Artist asks; every owner is emailed a link to this screen, once an hour.
+    const designerEmail = `designer-${Date.now().toString(36)}@example.com`;
+    const home = await send(adminHost, "/midnight-mango", { cookie });
+    const artistId = /href="\/midnight-mango\/artists\/([0-9a-f-]{36})\/media"/.exec(home.body)![1];
+    await send(adminHost, "/midnight-mango/staff/invite", { form: { email: designerEmail, name: "Dee Designer", [`role:${artistId}`]: "designer" }, cookie });
+    const designerCookie = await signInAs("midnight-mango", designerEmail);
+    const asDesigner = await send(adminHost, String(first.headers.location), { cookie: designerCookie });
+    expect(asDesigner.body).toContain("Ask your owner to pay");
+    expect(asDesigner.body).not.toContain("Pay £149");
+    const before = (await emailsTo("owner@midnightmango.test")).filter((e) => e.kind === "ai-creator-ask").length;
+    const asked = await send(adminHost, `${design}/ask`, { method: "POST", form: {}, cookie: designerCookie });
+    expect(asked.headers.location).toMatch(new RegExp(`^${design}\\?asked=\\d+#creator$`));
+    const sent = (await emailsTo("owner@midnightmango.test")).filter((e) => e.kind === "ai-creator-ask");
+    expect(sent).toHaveLength(before + 1);
+    expect(sent.at(-1)!.link).toContain(`${design}#creator`);
+    expect((await send(adminHost, `${design}/ask`, { method: "POST", form: {}, cookie: designerCookie })).headers.location).toContain("error=creator-asked-recently");
+    // Paying is for owners only.
+    expect((await send(adminHost, `${design}/buy`, { method: "POST", form: {}, cookie: designerCookie })).status).not.toBe(303);
   }, 120_000);
 });

@@ -46,8 +46,11 @@ export type HelpRequestEmail = {
   link: string;
 };
 
+/** To a Workspace owner: a Designer asks them to pay for the AI site creator on a Site; `link` opens its Design with AI screen. */
+export type AiCreatorAskEmail = { kind: "ai-creator-ask"; to: string; staffName: string; siteName: string; artistName: string; workspaceName: string; link: string };
+
 /** Every email the platform sends. */
-export type Email = AdminEmail | FanEmail | EnquiryEmail | SocialPostFailedEmail | HelpRequestEmail;
+export type Email = AdminEmail | FanEmail | EnquiryEmail | SocialPostFailedEmail | HelpRequestEmail | AiCreatorAskEmail;
 
 /** Sends the platform's emails. Swapped for a real email service when deployed. */
 export type Mailer = { send(email: Email): Promise<void> };

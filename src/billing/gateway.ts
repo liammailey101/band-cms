@@ -13,6 +13,8 @@ export type BillingGateway = {
   createCustomer(input: { name: string; workspaceId: string }): Promise<string>;
   /** A Stripe Checkout page where the owner adds payment details and starts the subscription. */
   checkoutUrl(input: SubscriptionLines & { customerId: string; workspaceId: string; successUrl: string; cancelUrl: string }): Promise<string>;
+  /** A Stripe Checkout page taking one payment for one of the prices below, such as the AI site creator; `checkoutId` names it in the webhook call. */
+  paymentUrl(input: { customerId: string; workspaceId: string; lookupKey: string; successUrl: string; cancelUrl: string }): Promise<{ checkoutId: string; url: string }>;
   /** Stripe's billing portal: payment details, invoices, cancelling. */
   portalUrl(input: { customerId: string; returnUrl: string }): Promise<string>;
   /** Bill these Sites at this interval from now on, prorated. */
@@ -23,11 +25,14 @@ export type BillingGateway = {
 
 export type BillingEvent =
   | { type: "checkout-completed"; workspaceId: string; customerId: string; subscriptionId: string }
+  | { type: "payment-completed"; checkoutId: string }
   | { type: "subscription-changed"; subscriptionId: string; customerId: string | null; status: string; interval: BillingInterval | null }
   | { type: "ignored" };
 
 /** The Stripe prices billing uses, found by lookup key; `npm run billing:setup` makes them. Every billed Site, volume-tiered: */
 export const PRICE_LOOKUP_KEYS: Record<BillingInterval, string> = { month: "bandcms-site-month", year: "bandcms-site-year" };
+/** The AI site creator, £149 once per Site (#215). */
+export const AI_CREATOR_LOOKUP_KEY = "bandcms-ai-creator";
 /** The Plus add-on, one price per interval and discount (src/billing/pricing.ts: plusAddOnPence). */
 export const plusLookupKey = (interval: BillingInterval, discountPercent: number) => `bandcms-plus-${interval}-d${discountPercent}`;
 const isPlusLookupKey = (key: string | null | undefined) => Boolean(key?.startsWith("bandcms-plus-"));
@@ -87,6 +92,24 @@ export function makeStripeGateway(stripe: Stripe): BillingGateway {
       if (!session.url) throw new Error("Stripe Checkout gave no address");
       return session.url;
     },
+    async paymentUrl({ customerId, workspaceId, lookupKey, successUrl, cancelUrl }) {
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        customer: customerId,
+        client_reference_id: workspaceId,
+        line_items: [{ price: await priceId(lookupKey), quantity: 1 }],
+        // As for subscriptions: ex-VAT prices with VAT added by Stripe Tax, and an invoice to keep.
+        automatic_tax: { enabled: true },
+        billing_address_collection: "required",
+        tax_id_collection: { enabled: true },
+        customer_update: { address: "auto", name: "auto" },
+        invoice_creation: { enabled: true },
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      });
+      if (!session.url) throw new Error("Stripe Checkout gave no address");
+      return { checkoutId: session.id, url: session.url };
+    },
     async portalUrl({ customerId, returnUrl }) {
       return (await stripe.billingPortal.sessions.create({ customer: customerId, return_url: returnUrl })).url;
     },
@@ -109,8 +132,11 @@ export function makeStripeGateway(stripe: Stripe): BillingGateway {
         const workspaceId = session.client_reference_id;
         const customerId = typeof session.customer === "string" ? session.customer : session.customer?.id;
         const subscriptionId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
+        if (session.mode === "payment") return session.payment_status === "paid" ? { type: "payment-completed", checkoutId: session.id } : { type: "ignored" };
         if (session.mode === "subscription" && workspaceId && customerId && subscriptionId) return { type: "checkout-completed", workspaceId, customerId, subscriptionId };
       }
+      // A payment by bank transfer or the like finishes after the Checkout does.
+      if (event.type === "checkout.session.async_payment_succeeded" && event.data.object.mode === "payment") return { type: "payment-completed", checkoutId: event.data.object.id };
       if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted" || event.type === "customer.subscription.created") {
         const subscription = event.data.object;
         const customerId = typeof subscription.customer === "string" ? subscription.customer : (subscription.customer?.id ?? null);

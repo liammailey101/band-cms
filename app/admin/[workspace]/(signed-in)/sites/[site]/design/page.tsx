@@ -13,7 +13,7 @@ import { Badge } from "@/admin/ui/badge";
 import { Button } from "@/admin/ui/button";
 import { Input } from "@/admin/ui/input";
 import { Label } from "@/admin/ui/label";
-import { notFoundOnRefusal } from "@/admin/workspace-error";
+import { notFoundOnRefusal, WORKSPACE_ERROR_MESSAGES } from "@/admin/workspace-error";
 import { BRIEF_IMAGES_MAX, BRIEF_NOTE_MAX_LENGTH, briefImageSummaries, type BriefImageSummary } from "@/ai/design-brief-images";
 import { DESIGN_PREVIEW_PREFIX, designPreviewToken } from "@/ai/design-preview";
 import { REFERENCE_SHOTS_MAX, REFERENCE_SITES_MAX, referenceSiteSummaries, type ReferenceSiteSummary } from "@/ai/reference-sites";
@@ -27,14 +27,16 @@ import {
   type DesignDirectionSummary,
   type DesignSessionSummary,
 } from "@/ai/design-sessions";
-import { formatSiteDateTime } from "@/content/dates";
+import { CREATOR_DAYS, CREATOR_STEP_CAP, CREATOR_STEPS_PER_HOUR, creatorFor, FREE_BRIEFS, stepAllowance, type CreatorStatus, type StepAllowance } from "@/ai/creator-purchase";
+import { stripeGateway } from "@/billing/gateway";
+import { formatSiteDate, formatSiteDateTime } from "@/content/dates";
 import { getDb } from "@/db/client";
 import { platformDomain } from "@/routing/platform-domain";
 
 type Props = {
   params: Promise<{ workspace: string; site: string }>;
   searchParams: Promise<
-    Partial<Record<"error" | "field" | "detail" | "session" | "mixed" | "mix-failed" | "built" | "made" | "changed" | "skipped" | "theme" | "confirm", string>>
+    Partial<Record<"error" | "field" | "detail" | "session" | "mixed" | "mix-failed" | "built" | "made" | "changed" | "skipped" | "theme" | "confirm" | "paid" | "asked", string>>
   >;
 };
 
@@ -71,9 +73,15 @@ export default async function DesignScreen({ params, searchParams }: Props) {
   const previewOf = (direction: DesignDirectionSummary) => `${siteOrigin}${DESIGN_PREVIEW_PREFIX}/${designPreviewToken(direction.id, now)}`;
   const confirming = query.session && query.confirm ? { sessionId: query.session, directionId: query.confirm } : null;
   const replaced = confirming ? await draftsReplacedByBuilding(getDb(), staff, siteId, confirming.sessionId, confirming.directionId).catch(notFoundOnRefusal) : [];
+  const [creator, allowance] = await Promise.all([creatorFor(getDb(), siteId, now), stepAllowance(getDb(), siteId, now)]);
+  const buildAs: BuildAs = creator.window ? "build" : creator.waitingForPayment ? "none" : staff.isOwner ? (stripeGateway() ? "pay" : "none") : "ask";
   const notice = query.built
     ? builtNotice(query)
-    : query.mixed
+    : query.paid
+      ? "Thank you. Once Stripe confirms the payment, which takes a few seconds, build the Site from the direction you chose."
+      : query.asked
+        ? `Asked: ${query.asked === "1" ? "your Workspace owner was" : `your ${query.asked} Workspace owners were`} emailed a link to this screen.`
+        : query.mixed
       ? `Mixed: direction ${query.mixed} is below.`
       : query["mix-failed"]
         ? "No usable mix came back this time. Try asking differently."
@@ -98,8 +106,12 @@ export default async function DesignScreen({ params, searchParams }: Props) {
         </p>
       ) : null}
 
+      <CreatorPanel creator={creator} allowance={allowance} buildAs={buildAs} base={base} />
+
       {!ready ? (
         <Notice className="mb-6">Design with AI is not set up yet on this copy of Band CMS, so briefs can&apos;t be sent. Everything else works as usual.</Notice>
+      ) : creator.freeBriefsLeft === 0 ? (
+        <Notice className="mb-10">{WORKSPACE_ERROR_MESSAGES["design-free-briefs-used"]}</Notice>
       ) : (
         <FormChecks idPrefix="design" problems={problems.filter((p) => p.field === "brief" || p.field === "images" || p.field === "references")}>
           <form id="brief" method="post" action={`${base}/start`} encType="multipart/form-data" noValidate className="mb-10 grid max-w-3xl gap-4">
@@ -140,6 +152,7 @@ export default async function DesignScreen({ params, searchParams }: Props) {
             ready={ready}
             mixProblems={query.session === session.id ? problems.filter((p) => p.field === "instruction") : []}
             confirm={confirming?.sessionId === session.id && replaced.length > 0 ? { directionId: confirming.directionId, pages: replaced } : null}
+            buildAs={buildAs}
           />
         ))}
       </section>
@@ -158,6 +171,7 @@ function SessionCard({
   ready,
   mixProblems,
   confirm,
+  buildAs,
 }: {
   session: DesignSessionSummary;
   isNew: boolean;
@@ -169,6 +183,7 @@ function SessionCard({
   ready: boolean;
   mixProblems: ReturnType<typeof problemsFromQuery>;
   confirm: { directionId: string; pages: string[] } | null;
+  buildAs: BuildAs;
 }) {
   const offered = session.directions.filter((d) => d.mixRequest === null).length;
   const waiting = references.filter((reference) => reference.status === "waiting");
@@ -242,6 +257,7 @@ function SessionCard({
                 preview={previewOf(direction)}
                 base={base}
                 built={session.builtDirectionId === direction.id}
+                buildAs={buildAs}
               />
             ))}
           </ul>
@@ -276,7 +292,7 @@ function SessionCard({
   );
 }
 
-function DirectionCard({ sessionId, direction, preview, base, built }: { sessionId: string; direction: DesignDirectionSummary; preview: string; base: string; built: boolean }) {
+function DirectionCard({ sessionId, direction, preview, base, built, buildAs }: { sessionId: string; direction: DesignDirectionSummary; preview: string; base: string; built: boolean; buildAs: BuildAs }) {
   const name = `Direction ${direction.number}`;
   return (
     <li className="grid content-start gap-3 rounded-md border p-3">
@@ -305,12 +321,30 @@ function DirectionCard({ sessionId, direction, preview, base, built }: { session
             <span className="sr-only">{` ${name} (opens in a new tab)`}</span>
           </Link>
         </Button>
-        <form method="post" action={`${base}/${sessionId}/${direction.id}/build`}>
-          <Button type="submit">
-            Build the Site from this
-            <span className="sr-only">{` (${name})`}</span>
-          </Button>
-        </form>
+        {buildAs === "build" ? (
+          <form method="post" action={`${base}/${sessionId}/${direction.id}/build`}>
+            <Button type="submit">
+              Build the Site from this
+              <span className="sr-only">{` (${name})`}</span>
+            </Button>
+          </form>
+        ) : buildAs === "pay" ? (
+          <form method="post" action={`${base}/buy`}>
+            <input type="hidden" name="session" value={sessionId} />
+            <Button type="submit">
+              {`Pay ${CREATOR_PRICE} to build`}
+              <span className="sr-only">{` (${name})`}</span>
+            </Button>
+          </form>
+        ) : buildAs === "ask" ? (
+          <form method="post" action={`${base}/ask`}>
+            <input type="hidden" name="session" value={sessionId} />
+            <Button type="submit">
+              Ask your owner to pay
+              <span className="sr-only">{` to build ${name}`}</span>
+            </Button>
+          </form>
+        ) : null}
       </div>
       <details className="text-sm">
         <summary className="cursor-pointer font-medium">The CSS it wrote</summary>
@@ -319,6 +353,55 @@ function DirectionCard({ sessionId, direction, preview, base, built }: { session
         </pre>
       </details>
     </li>
+  );
+}
+
+/** What a direction's build button does: build, send an owner to pay, have a Designer ask the owners, or nothing (payments are off). */
+type BuildAs = "build" | "pay" | "ask" | "none";
+
+const CREATOR_PRICE = "£149";
+
+/**
+ * Paying for Design with AI on this Site (#215): free briefs left, the
+ * price and what it includes, and the way to pay (owners) or ask (Designers);
+ * once paid, the days left and steps used.
+ */
+function CreatorPanel({ creator, allowance, buildAs, base }: { creator: CreatorStatus; allowance: StepAllowance; buildAs: BuildAs; base: string }) {
+  return (
+    <section id="creator" aria-labelledby="creator-heading" className="mb-8 grid max-w-3xl gap-3 rounded-lg border bg-card p-4">
+      <h2 id="creator-heading" className="font-semibold">
+        Paying for Design with AI
+      </h2>
+      {creator.window ? (
+        <>
+          <p className="text-sm">{`${creator.window.free ? "Given free" : "Paid for"} on this Site: build and refine until ${formatSiteDate(creator.window.endsAt)}.`}</p>
+          <p className="text-sm">{`${Math.min(allowance.used, allowance.cap)} of ${allowance.cap} steps used, at most ${allowance.hourCap} an hour.`}</p>
+        </>
+      ) : (
+        <>
+          <p className="text-sm">
+            {`Writing a brief and seeing its directions is free for a Site's first ${FREE_BRIEFS} briefs${creator.freeBriefsLeft === null ? "" : ` (${creator.freeBriefsLeft} left)`}. Building the Site from a direction costs ${CREATOR_PRICE} plus VAT, once, and includes ${CREATOR_DAYS} days of refining: up to ${CREATOR_STEP_CAP} steps, ${CREATOR_STEPS_PER_HOUR} an hour.`}
+          </p>
+          {creator.bought ? <p className="text-sm">{`This Site's last ${CREATOR_DAYS} days with the creator have ended, so building again means paying again.`}</p> : null}
+          {creator.waitingForPayment ? (
+            <Notice>Waiting for Stripe to confirm the payment. Reload this page in a moment.</Notice>
+          ) : buildAs === "pay" ? (
+            <form method="post" action={`${base}/buy`}>
+              <Button type="submit">{`Pay ${CREATOR_PRICE} for Design with AI`}</Button>
+            </form>
+          ) : buildAs === "ask" ? (
+            <form method="post" action={`${base}/ask`} className="grid gap-2">
+              <p className="text-sm text-muted-foreground">Only a Workspace owner can pay. Asking emails your owners a link to this screen.</p>
+              <div>
+                <Button type="submit">Ask your owner to pay</Button>
+              </div>
+            </form>
+          ) : (
+            <p className="text-sm text-muted-foreground">Payments aren&apos;t switched on yet on this copy of Band CMS.</p>
+          )}
+        </>
+      )}
+    </section>
   );
 }
 

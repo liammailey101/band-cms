@@ -164,7 +164,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `billing.checkout_started` | `workspaceId`, `interval`, `quantity` (billed Sites): an owner went to Stripe Checkout |
 | `billing.subscribed` | `workspaceId`: Checkout finished and the subscription is linked |
 | `billing.status_changed` | `workspaceId`, `status` (Stripe's subscription status) |
-| `billing.event_unmatched` (warn) | `event` (`checkout-completed`, `subscription-changed`), `status`: a Stripe event for a Workspace or subscription we don't have |
+| `billing.event_unmatched` (warn) | `event` (`checkout-completed`, `subscription-changed`, `payment-completed`), `status`: a Stripe event for a Workspace or subscription we don't have |
 | `billing.second_subscription` (warn) | `workspaceId`: a second Checkout finished while a subscription was still running; the new one is linked and the old one needs cancelling in Stripe |
 | `billing.webhook_refused` (warn) | `reason` (the error's name): a webhook call whose signature didn't check out |
 | `billing.interval_chosen` | `workspaceId`, `interval` (`month`, `year`) |
@@ -172,6 +172,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `billing.custom_needed` (warn) | `workspaceId`, `sites`: over 150 billed Sites, so the bill was left for us to agree by hand |
 | `billing.sync_failed` (error) | `workspaceId`, with the error: Stripe couldn't be updated (the Site change itself still happened; the daily run retries) |
 | `billing.sync_all` | `workspaces`, `failed`: one daily run finished |
+| `billing.purchase_paid` | `purchaseId`, `siteId`, `kind` (`creator`): Stripe said a one-off payment was made; the AI site creator's 30 days start (#215) |
 | `billing.site_free` | `siteId`, `until` (ISO time, or null when billed again) |
 | `social.connect_started` | `artistId`, `provider` (`meta`, `tiktok`): Staff pressed Connect on the Social accounts screen |
 | `social.connect_failed` (warn) | `artistId`, `provider`, `reason` (`auth`, `unavailable`, `refused`), `detail` (the network's message). Never a token. |
@@ -246,6 +247,9 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `design.step_taken` | `designSessionId`, `number`, `pages` (Drafts changed), `cssChanged`, `check` (`passed`, `failed`, `unchecked`, or `not-run`), `newsDrafts` (News posts started as Drafts), `profileProposed`: the step is in the Drafts and a new unpublished Theme version, checked and fixed |
 | `design.profile_answered` | `designSessionId`, `number` (the step), `answer` (`accepted`: saved to the live profile; `declined`): a person answered the Artist profile text a step proposed (#214) |
 | `design.step_fixing` | `designSessionId`, `number`, `round`, `failures`: the Design check failed after a step, so the creator is sent the failures to fix (at most 2 rounds) |
+| `design.creator_checkout_started` | `purchaseId`, `siteId`, `artistId`: a Workspace owner went to Stripe Checkout to pay for the AI site creator on a Site (#215) |
+| `design.creator_asked` | `siteId`, `artistId`, `owners` (emailed): a Designer asked the Workspace's owners to pay for the AI site creator |
+| `design.creator_granted` | `siteId`: we gave a Site the AI site creator without payment |
 | `design.checked` | `siteId`, `designSessionId`, `pages` (Pages checked, each at two widths), `state` (`passed`, `failed`), `failures`, `rules` (axe rule ids, comma-separated): a Design check ran (#213) |
 | `design.check_failed` | `siteId`, `designSessionId`, `reason` (`no-browser`, `unreachable`): a Design check couldn't run, so publishing waits for Check again (warn) |
 | `design.check_page_unreachable` | `path`, `status`: the server browser couldn't load a Page's drafts preview for the Design check (warn; check `DESIGN_CHECK_ORIGIN`) |

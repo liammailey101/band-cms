@@ -169,6 +169,10 @@ _Avoid_: Chat, conversation, AI job
 The accessibility check (WCAG 2.2 AA, at desktop and phone width, with Sample content) of a Site designed with the AI site creator, run after it is built and after every step. The creator fixes what fails before the step is shown; what it can't fix is listed in plain words, and the Site's Pages and Theme can't be published until a Design check of them as they are now passes.
 _Avoid_: Audit, scan, lint
 
+**Creator purchase**:
+Paying for the AI site creator on one Site: a one-off charge that only a Workspace owner can approve (a Designer asks them), paid before the Site can be built from a Design direction. Before it, a Site may write two Design briefs and see their directions free. From the payment it opens 30 days of building, more briefs and steps, with a fair-use cap on steps in all and in any hour; at a cap, steps pause until another allowance applies.
+_Avoid_: AI fee, AI subscription
+
 **Sample content**:
 Obviously fake items (lorem ipsum text, grey placeholder pictures) that fill a Component with nothing to show, such as a news list on a Site whose Artist has no news yet, in previews only. Never saved as the Artist's Content, never shown on a live Site, and gone once real Content exists.
 _Avoid_: Placeholder Content, dummy data, demo content

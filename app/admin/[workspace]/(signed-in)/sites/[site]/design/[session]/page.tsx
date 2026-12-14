@@ -21,9 +21,10 @@ import { siteDesignCheck } from "@/ai/design-check-gate";
 import { DESIGN_PREVIEW_PREFIX, designDraftsToken } from "@/ai/design-preview";
 import { plainFailure } from "@/ai/page-checks";
 import { aimableParts, aimLabel } from "@/ai/design-aim";
+import type { StepAllowance } from "@/ai/creator-purchase";
 import { configuredDesignModel } from "@/ai/design-sessions";
 import { designStepsFor, STEP_PICTURES_MAX, STEP_SUGGESTION_MAX_LENGTH, type DesignStepSummary } from "@/ai/design-steps";
-import { formatSiteDateTime } from "@/content/dates";
+import { formatSiteDate, formatSiteDateTime } from "@/content/dates";
 import type { DesignCheck, ProfileProposal } from "@/db/schema";
 import { getDb } from "@/db/client";
 import { siteDrafts } from "@/page-builder/page-builder";
@@ -55,7 +56,7 @@ export default async function RefineScreen({ params, searchParams }: Props) {
   const { workspace: slug, site: siteId, session: sessionId } = await params;
   const query = await searchParams;
   const { staff } = await requireStaff(slug);
-  const { site, session, direction, steps, stepsUsed } = await designStepsFor(getDb(), staff, siteId, sessionId).catch(notFoundOnRefusal);
+  const { site, session, direction, steps, allowance } = await designStepsFor(getDb(), staff, siteId, sessionId).catch(notFoundOnRefusal);
   const ready = configuredDesignModel() !== null;
   const problems = problemsFromQuery(query);
   const otherError = problems.find((p) => !p.field)?.message ?? null;
@@ -104,8 +105,8 @@ export default async function RefineScreen({ params, searchParams }: Props) {
             <h2 id="steps-heading" className="text-lg font-semibold">
               Steps
             </h2>
-            <p className="text-sm text-muted-foreground">{`${stepsUsed} ${stepsUsed === 1 ? "step" : "steps"} used`}</p>
           </div>
+          <StepsMeter allowance={allowance} />
           <p className="whitespace-pre-line rounded-md bg-muted p-3 text-sm">{`Brief: ${session.brief}`}</p>
           <DesignCheckPanel check={check} base={base} working={working} canAsk={ready} />
           {steps.length === 0 ? <p className="text-sm text-muted-foreground">No steps yet. Say what to change below.</p> : null}
@@ -128,6 +129,8 @@ export default async function RefineScreen({ params, searchParams }: Props) {
             <Notice>Design with AI is not set up yet on this copy of Band CMS, so suggestions can&apos;t be sent.</Notice>
           ) : working ? (
             <Notice>The creator is working on the last suggestion. Reload this page in a minute to see it.</Notice>
+          ) : allowance.paused ? (
+            <Notice>{pausedMessage(allowance)}</Notice>
           ) : (
             <FormChecks idPrefix="step" problems={problems.filter((p) => p.field === "suggestion" || p.field === "pictures" || p.field === "aim")}>
               <form id="suggestion" method="post" action={`${base}/step`} encType="multipart/form-data" noValidate className="grid gap-4">
@@ -184,6 +187,38 @@ const CHECKED = {
 /** Fixing what the check found, as a suggestion the creator can act on. */
 function fixSuggestion(check: DesignCheck) {
   return `Fix these accessibility problems: ${check.failures.map(plainFailure).join(" ")}`.slice(0, STEP_SUGGESTION_MAX_LENGTH);
+}
+
+/** Steps used of the creator's 300 (#215), as words with a bar beside them. */
+function StepsMeter({ allowance }: { allowance: StepAllowance }) {
+  const { used, cap, endsAt } = allowance;
+  const shown = Math.min(used, cap);
+  return (
+    <div id="steps-used" className="grid gap-1.5">
+      <p className="text-sm">
+        {`${shown} of ${cap} steps used`}
+        {endsAt ? <span className="text-muted-foreground">{`, until ${formatSiteDate(endsAt)}`}</span> : null}
+      </p>
+      <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+        <div className="h-full bg-primary" style={{ width: `${(shown / cap) * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
+/** Why steps are paused, and what starts them again. */
+function pausedMessage({ paused, resumesAt, hourCap }: StepAllowance) {
+  switch (paused) {
+    case "hourly":
+      return `Paused: this Site has taken ${hourCap} steps in the last hour, the most for now. Steps start again at ${resumesAt ? formatSiteDateTime(resumesAt) : "the end of the hour"}.`;
+    case "used-up":
+      return "Paused: this Site has used all its steps with the AI site creator. You can still change the Pages and Theme by hand.";
+    case "ended":
+      return "Paused: this Site's 30 days with the AI site creator have ended. You can still change the Pages and Theme by hand.";
+    case "not-bought":
+    default:
+      return "Paused: Design with AI isn't paid for on this Site. A Workspace owner can pay on the Design with AI screen.";
+  }
 }
 
 /**

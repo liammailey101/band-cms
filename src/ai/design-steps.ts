@@ -17,6 +17,7 @@ import { checkDesign, type DesignCheckRun } from "./design-checks";
 import { failuresProblem } from "./page-checks";
 import { artistWordsOf, checkWords } from "./design-words";
 import { askLogged, briefMaterialOf, contextFor, cssProblem, sessionForDesign, usableImages } from "./design-sessions";
+import { requireStepAllowed, stepAllowance } from "./creator-purchase";
 
 /**
  * Refining a built Site in steps (CONTEXT.md: Design session; #211). Each
@@ -225,13 +226,16 @@ export async function takeDesignStep(
   const aim = input.aim ? aimAt(input.aim, await siteDrafts(db, siteId)) : null;
   const now = options.now ?? new Date();
 
+  // A step working past the cut-off is stopped first, and stays stopped even if this one is refused below.
+  const cutOff = await db
+    .update(designSteps)
+    .set(STOPPED)
+    .where(and(eq(designSteps.sessionId, session.id), eq(designSteps.status, "working"), lt(designSteps.createdAt, new Date(now.getTime() - STEP_CUT_OFF_MS))))
+    .returning({ number: designSteps.number });
+  for (const { number } of cutOff) log.warn("design.step_failed", { designSessionId: session.id, number, failure: "failed", cutOff: true });
   const step = await db.transaction(async (tx) => {
-    const cutOff = await tx
-      .update(designSteps)
-      .set(STOPPED)
-      .where(and(eq(designSteps.sessionId, session.id), eq(designSteps.status, "working"), lt(designSteps.createdAt, new Date(now.getTime() - STEP_CUT_OFF_MS))))
-      .returning({ number: designSteps.number });
-    for (const { number } of cutOff) log.warn("design.step_failed", { designSessionId: session.id, number, failure: "failed", cutOff: true });
+    // Within the creator's 30 days and fair-use caps (#215).
+    await requireStepAllowed(tx, siteId, now);
     const [{ last }] = await tx.select({ last: count() }).from(designSteps).where(eq(designSteps.sessionId, session.id));
     try {
       const [made] = await tx
@@ -440,8 +444,8 @@ export async function designStepsFor(db: Db, actor: Actor, siteId: string, sessi
     session,
     direction: directions.find((d) => d.id === session.builtDirectionId) ?? null,
     steps,
-    /** Steps that used the creator: they count toward the session's usage (#215 sets the allowance). */
-    stepsUsed: steps.filter((s) => s.status === "done").length,
+    /** The Site's steps used and left in the creator's 30 days, and whether steps are paused (#215). */
+    allowance: await stepAllowance(db, siteId, new Date()),
   };
 }
 

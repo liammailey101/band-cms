@@ -22,6 +22,7 @@ import { pictureFieldOf, withPlacedImages } from "./placed-images";
 import { checkDesign, type DesignCheckRun } from "./design-checks";
 import { designCustomCss } from "./design-preview";
 import { standInDesignModel } from "./stand-in-design-model";
+import { requireCreatorBought, requireFreeBrief } from "./creator-purchase";
 
 /**
  * The AI site creator's Design sessions (CONTEXT.md: Design session). A
@@ -196,6 +197,7 @@ export async function startDesignSession(
     .from(designSessions)
     .where(and(eq(designSessions.siteId, siteId), gte(designSessions.createdAt, since)));
   if (sent >= DESIGN_BRIEFS_PER_DAY) throw new WorkspaceError("design-briefs-used-up");
+  await requireFreeBrief(db, siteId, new Date());
 
   const [session] = await db.insert(designSessions).values({ siteId, createdBy: actor.id, brief }).returning({ id: designSessions.id });
   log.info("design.session_started", {
@@ -448,6 +450,8 @@ export async function draftsReplacedByBuilding(db: Db, actor: Actor, siteId: str
  */
 export async function buildFromDirection(db: Db, actor: Actor, siteId: string, sessionId: string, directionId: string, { replaceDrafts, check }: { replaceDrafts: boolean; check?: DesignCheckRun }) {
   const { session, direction, template, pages } = await directionToBuild(db, actor, siteId, sessionId, directionId);
+  // Building is what the £149 pays for (#215).
+  await requireCreatorBought(db, siteId, new Date());
   const built = await db.transaction(async (tx) => {
     const inTx = tx as unknown as Db;
     const drafts = await draftPagesOnSite(inTx, actor, siteId, pages, {
