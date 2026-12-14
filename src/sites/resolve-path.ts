@@ -113,6 +113,8 @@ export type ResolvedPath = {
   previewNote?: string | null;
   /** The Theme to show instead of the Site's own: a design preview's. */
   theme?: SiteTheme;
+  /** The refining screen's aiming preview (#212): parts of the Page can be clicked to aim the next suggestion. */
+  aim?: boolean;
   /** For the log: which Page, or which Draft by preview link. */
   served:
     | { kind: "page" }
@@ -199,7 +201,9 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
   if (segments[0] === DESIGN_PREVIEW_PREFIX) {
     const token = segments[1] ?? "";
     const paged = segments.length === 4 ? splitPagedPath(`/${segments.join("/")}`) : null;
-    if (segments.length !== 2 && !paged) return { refused: "preview", reason: "unknown" };
+    // `<token>/aim`: the Drafts preview on the refining screen, where parts are clicked to aim at them.
+    const aim = segments.length === 3 && segments[2] === "aim";
+    if (segments.length !== 2 && !paged && !aim) return { refused: "preview", reason: "unknown" };
     const preview = await loadDesignPreview(db, site.id, token, now);
     if ("refused" in preview && preview.refused === "unknown") {
       // Not a direction's link: perhaps the refining screen's, showing the Site as its Drafts hold it.
@@ -215,10 +219,12 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
         detail: null,
         ...routes,
         hooks: pageHooks("/", null),
+        aim,
         served: { kind: "design-drafts", sessionId: drafts.sessionId },
       };
     }
     if ("refused" in preview) return { refused: "preview", reason: preview.refused };
+    if (aim) return { refused: "preview", reason: "unknown" };
     const home = preview.template.pages.find((p) => p.path === "/");
     const frame = templatePage({ path: "/", title: "Site frame", components: preview.template.frame });
     return {

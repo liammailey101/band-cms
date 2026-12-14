@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { cloneElement, Fragment, isValidElement, type ReactElement, type ReactNode } from "react";
 import { log } from "../observability/log";
 import type { PublishedPage } from "../sites/load-page";
 import { pageHookAttributes, type PageHooks } from "../sites/page-hooks";
@@ -26,6 +26,7 @@ export function PageView({
   banner = null,
   after = null,
   hooks = null,
+  aim = false,
 }: {
   page: PublishedPage;
   registry?: ComponentRegistry;
@@ -37,6 +38,14 @@ export function PageView({
   after?: ReactNode;
   /** What customer CSS can tell this Page by: the whole Page, frame included, is wrapped in a `bc-page` element carrying them. */
   hooks?: PageHooks | null;
+  /**
+   * For the AI site creator's aiming preview (#212): each Component's own
+   * outermost element carries `data-bc-aim` with its id, so a click can say
+   * which it was. No wrapper is added, so the Page's CSS applies just as it
+   * does for visitors; a Component whose outermost element is its own client
+   * code or a fragment carries none and is aimed at from the list instead.
+   */
+  aim?: boolean;
 }) {
   const tree = pageTree(page.components, registry);
 
@@ -66,6 +75,16 @@ export function PageView({
         ))
       : [];
     const Component = definition.render;
+    if (aim) {
+      // Called here rather than as an element, to reach the element it renders. Every render is a plain,
+      // synchronous function using no hooks (its client parts are elements inside it): page-view.test.tsx checks.
+      const rendered = (Component as (props: Record<string, unknown>) => ReactNode)({ ...parsed.data, media, data: data[i], slots });
+      return isValidElement(rendered) && typeof rendered.type === "string" ? (
+        cloneElement(rendered as ReactElement<Record<string, unknown>>, { key: i, "data-bc-aim": placed.id })
+      ) : (
+        <Fragment key={i}>{rendered}</Fragment>
+      );
+    }
     return <Component key={i} {...parsed.data} media={media} data={data[i]} slots={slots} />;
   }
 

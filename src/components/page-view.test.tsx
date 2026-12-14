@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PageView } from "./page-view";
-import { mediaIdsOf } from "./registry";
+import { componentRegistry, mediaIdsOf } from "./registry";
 
 describe("PageView", () => {
   it("renders a Rich text Component's headings and paragraphs", () => {
@@ -104,5 +104,31 @@ describe("the Image Component", () => {
   it("finds the media a Page refers to", () => {
     expect(mediaIdsOf(page(photo.id))).toEqual([photo.id]);
     expect(mediaIdsOf(page(""))).toEqual([]);
+  });
+
+  it("marks each Component's own outermost element for aiming, adding no wrapper, so the Page's CSS applies as for visitors", () => {
+    const page = {
+      title: "Home",
+      components: [
+        { id: "a1", type: "section", props: { heading: "Tour", background: "surface", width: "wide" } },
+        { id: "b2", type: "rich-text", props: { blocks: [{ type: "paragraph", text: "Hello" }] }, parent: 0, slot: 0 },
+      ],
+    };
+    const plain = renderToStaticMarkup(<PageView page={page} />);
+    const aimed = renderToStaticMarkup(<PageView page={page} aim />);
+
+    expect(aimed).toMatch(/<section[^>]*data-bc-aim="a1"/);
+    expect(aimed).toMatch(/data-bc-aim="b2"/);
+    expect(aimed.replace(/ data-bc-aim="[^"]*"/g, "")).toBe(plain);
+    expect(plain).not.toContain("data-bc-aim");
+  });
+
+  it("can call every Component's render as a plain function, as the aiming preview does", () => {
+    for (const definition of componentRegistry.all()) {
+      const render = definition.render as unknown as { constructor: { name: string }; $$typeof?: symbol };
+      expect(typeof render, definition.type).toBe("function");
+      expect(render.constructor.name, `${definition.type} render must not be async`).not.toBe("AsyncFunction");
+      expect(render.$$typeof, `${definition.type} render must not be client code itself`).toBeUndefined();
+    }
   });
 });

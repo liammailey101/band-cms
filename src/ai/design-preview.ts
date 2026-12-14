@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { designDirections, designSessions, type ContentType, type Placement } from "../db/schema";
+import { designDirections, designSessions, type ContentType, type PageDraft, type Placement } from "../db/schema";
 import { asPage, FRAME_PATH, placedComponents, siteDrafts } from "../page-builder/page-builder";
 import { signValue, verifySignedValue } from "../security/secrets";
 import type { PublishedPage } from "../sites/load-page";
@@ -78,6 +78,12 @@ export function designDraftsToken(sessionId: string, now: Date) {
 /** What a drafts preview link shows: the home Page and Site frame as their Drafts hold them, in the newest Theme version. */
 export type DesignDraftsPreview = { sessionId: string; home: PublishedPage; frame: PublishedPage; theme: SiteTheme };
 
+/** A Draft as the Site shows it, each Component keeping its Draft id, so the aiming preview can say which was clicked (#212). */
+function withDraftIds(draft: PageDraft): PublishedPage {
+  const page = asPage(draft);
+  return { ...page, components: page.components.map((component, i) => ({ ...component, id: draft.components[i].id })) };
+}
+
 /**
  * The Site as its Drafts hold it now, for the refining screen's live preview
  * (#211), if the link is genuine, unexpired and for a session of this Site.
@@ -97,8 +103,8 @@ export async function loadDesignDrafts(db: Db, siteId: string, token: string, no
   const empty = (title: string): PublishedPage => ({ title, components: [] });
   return {
     sessionId,
-    home: home ? asPage(home.draft) : empty("Home"),
-    frame: frame ? asPage(frame.draft) : empty("Site frame"),
+    home: home ? withDraftIds(home.draft) : empty("Home"),
+    frame: frame ? withDraftIds(frame.draft) : empty("Site frame"),
     theme: await loadSiteTheme(db, siteId, { preview: true }),
   };
 }

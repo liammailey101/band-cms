@@ -535,6 +535,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Design with AI with a reference site error", () => `/midnight-mango${sitePath}/design?error=reference-url-invalid&field=references`],
     ["Refine with AI with a step", () => refineScreen],
     ["Refine with AI with a suggestion error", () => `${refineScreen.split("?")[0]}?error=step-missing&field=suggestion`],
+    ["Refine with AI with an aim error", () => `${refineScreen.split("?")[0]}?error=aim-not-found&field=aim`],
     ["Media library", () => `/midnight-mango/artists/${undertonesId}/media?uploaded=1`],
     ["Media library with an error", () => `/midnight-mango/artists/${undertonesId}/media?error=media-unsupported&field=file`],
     ["Media library search", () => `/midnight-mango/artists/${undertonesId}/media?q=nothing-matches`],

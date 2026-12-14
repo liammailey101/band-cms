@@ -12,7 +12,7 @@ export type PlacedComponent = {
   props: unknown;
   parent?: number | null;
   slot?: number;
-  /** The live Component's own id, kept from one publish to the next; a Draft preview's Components have none. */
+  /** The live Component's own id, kept from one publish to the next. A Page builder preview's Components have none; the AI creator's refining preview keeps the Draft ids. */
   id?: string;
 };
 export type PublishedPage = {

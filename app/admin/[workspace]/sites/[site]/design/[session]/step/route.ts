@@ -8,6 +8,12 @@ type Context = { params: Promise<{ workspace: string; site: string; session: str
 /** A step can take the model a few minutes. */
 export const maxDuration = 300;
 
+/** The part the suggestion is aimed at, if any (#212). */
+function aimFrom(form: FormData) {
+  const componentId = String(form.get("aim") ?? "");
+  return componentId ? { componentId, part: String(form.get("aimPart") ?? "") || undefined } : null;
+}
+
 /** Refine the built Site by one step, from the Designer's suggestion and any pictures. */
 export async function POST(request: Request, { params }: Context) {
   const { workspace, site, session } = await params;
@@ -18,7 +24,7 @@ export async function POST(request: Request, { params }: Context) {
       .getAll("pictures")
       .filter((value): value is File => typeof value !== "string")
       .map((file) => ({ name: file.name, type: file.type, size: file.size, bytes: async () => new Uint8Array(await file.arrayBuffer()) }));
-    const step = await takeDesignStep(getDb(), signedIn.staff, site, session, { suggestion: String(form.get("suggestion") ?? ""), pictures }, configuredDesignModel());
+    const step = await takeDesignStep(getDb(), signedIn.staff, site, session, { suggestion: String(form.get("suggestion") ?? ""), pictures, aim: aimFrom(form) }, configuredDesignModel());
     return `${screen}?${step.ok ? "step" : "step-failed"}=${step.number}#step-${step.number}`;
   });
 }

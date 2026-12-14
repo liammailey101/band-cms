@@ -242,7 +242,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `design.direction_mixed` | `designSessionId`, `number` (the new direction), `templateId` |
 | `design.mix_failed` | `designSessionId`, `failure` (`refused`, `failed`), `errorName` when the call threw: no usable mix came back (warn) |
 | `design.direction_built` | `designSessionId`, `number`, `templateId`, `themeVersion` (unpublished), `changed`, `made`, `skipped` (Pages given Drafts, Pages added, paths skipped). Not logged when the build stopped to ask before replacing unpublished changes |
-| `design.step_started` | `designSessionId`, `number`, `pictures` (how many sent): a Designer sent a suggestion to refine a built Site |
+| `design.step_started` | `designSessionId`, `number`, `pictures` (how many sent), `aimed` (aimed at one part of a Page): a Designer sent a suggestion to refine a built Site |
 | `design.step_taken` | `designSessionId`, `number`, `pages` (Drafts changed), `cssChanged`: the step is in the Drafts and a new unpublished Theme version |
 | `design.step_failed` | `designSessionId`, `number`, `failure` (`refused`, `failed`, or `changed`: the Theme's CSS was edited by hand while the creator worked), `errorName` when it threw, `cutOff: true` for a step stuck working over 6 minutes and let go: nothing changed (warn) |
 | `design.steps_undone` | `designSessionId`, `to` (the step gone back to; 0: as built), `undone` (how many) |

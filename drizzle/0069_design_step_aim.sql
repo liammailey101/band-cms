@@ -1,0 +1,1 @@
+ALTER TABLE "design_steps" ADD COLUMN "aim" jsonb;

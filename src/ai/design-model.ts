@@ -1,4 +1,5 @@
 import type { DirectionLook } from "../db/schema";
+import type { Aim } from "./design-aim";
 
 /**
  * The one way the AI site creator reaches a model (ADR 0010). Everything
@@ -75,6 +76,8 @@ export type RefineRequest = DesignContext & {
   /** What the Designer asks for now. */
   suggestion: string;
   pictures: StepPicture[];
+  /** The part of a Page the Designer aimed this suggestion at, if any. */
+  aim: Aim | null;
   retry?: Retry<StepAnswer>;
 };
 

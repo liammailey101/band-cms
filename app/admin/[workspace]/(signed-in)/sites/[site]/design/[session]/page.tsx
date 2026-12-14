@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
+import { AimField, AimPreviewFrame } from "@/admin/components/aim-preview";
 import { FIELD_GROUP } from "@/admin/components/field";
 import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
@@ -16,10 +17,12 @@ import { Input } from "@/admin/ui/input";
 import { Label } from "@/admin/ui/label";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { designDraftsToken } from "@/ai/design-preview";
+import { aimableParts, aimLabel } from "@/ai/design-aim";
 import { configuredDesignModel } from "@/ai/design-sessions";
 import { designStepsFor, STEP_PICTURES_MAX, STEP_SUGGESTION_MAX_LENGTH, type DesignStepSummary } from "@/ai/design-steps";
 import { formatSiteDateTime } from "@/content/dates";
 import { getDb } from "@/db/client";
+import { siteDrafts } from "@/page-builder/page-builder";
 import { platformDomain } from "@/routing/platform-domain";
 import { findBaseTemplate } from "@/templates/base-templates";
 import { DESIGN_PREVIEW_PREFIX } from "@/sites/resolve-path";
@@ -54,7 +57,9 @@ export default async function RefineScreen({ params, searchParams }: Props) {
   const problems = problemsFromQuery(query);
   const otherError = problems.find((p) => !p.field)?.message ?? null;
   const base = adminPath(slug, `/sites/${siteId}/design/${sessionId}`);
-  const preview = `${siteAddress(adminOrigin(await headers()), site.subdomain, platformDomain())}${DESIGN_PREVIEW_PREFIX}/${designDraftsToken(sessionId, new Date())}`;
+  const siteOrigin = siteAddress(adminOrigin(await headers()), site.subdomain, platformDomain());
+  const preview = `${siteOrigin}${DESIGN_PREVIEW_PREFIX}/${designDraftsToken(sessionId, new Date())}`;
+  const parts = aimableParts(await siteDrafts(getDb(), siteId));
   const working = steps.some((s) => s.status === "working");
   const inPlace = steps.filter((s) => s.status === "done" && !s.undone);
   const notice = query.step
@@ -111,7 +116,7 @@ export default async function RefineScreen({ params, searchParams }: Props) {
           ) : working ? (
             <Notice>The creator is working on the last suggestion. Reload this page in a minute to see it.</Notice>
           ) : (
-            <FormChecks idPrefix="step" problems={problems.filter((p) => p.field === "suggestion" || p.field === "pictures")}>
+            <FormChecks idPrefix="step" problems={problems.filter((p) => p.field === "suggestion" || p.field === "pictures" || p.field === "aim")}>
               <form id="suggestion" method="post" action={`${base}/step`} encType="multipart/form-data" noValidate className="grid gap-4">
                 <TextAreaField
                   id="step-suggestion"
@@ -122,6 +127,7 @@ export default async function RefineScreen({ params, searchParams }: Props) {
                   rows={4}
                   error={problems.find((p) => p.field === "suggestion")?.message ?? null}
                 />
+                <AimField parts={parts} siteOrigin={new URL(siteOrigin).origin} error={problems.find((p) => p.field === "aim")?.message ?? null} />
                 <PicturesField error={problems.find((p) => p.field === "pictures")?.message ?? null} />
                 <WorkingButton working="Working on it. This can take a minute or two; keep this page open.">Send</WorkingButton>
               </form>
@@ -148,8 +154,8 @@ export default async function RefineScreen({ params, searchParams }: Props) {
               </Button>
             </div>
           </div>
-          <p className="text-sm text-muted-foreground">The home Page as the Drafts hold it, with sample content wherever the Artist has none yet. Other Pages: preview them from Pages.</p>
-          <iframe src={preview} title="Live preview of the home Page's Draft" className="h-[75vh] min-h-[32rem] w-full rounded-md border bg-white" />
+          <p className="text-sm text-muted-foreground">The home Page as the Drafts hold it, with sample content wherever the Artist has none yet. Click a part to aim your next suggestion at it; links don&apos;t go anywhere here. Other Pages: preview them from Pages.</p>
+          <AimPreviewFrame src={`${preview}/aim`} title="Live preview of the home Page's Draft: click a part to aim your next suggestion at it" />
         </section>
       </div>
     </>
@@ -170,6 +176,7 @@ function StepItem({ step, base, canGoBack }: { step: DesignStepSummary; base: st
         <span className="font-medium">You: </span>
         {step.suggestion}
       </p>
+      {step.aim ? <p className="text-sm text-muted-foreground">{`Aimed at: ${aimLabel(step.aim)}`}</p> : null}
       {step.fileNames.length > 0 ? <p className="text-sm text-muted-foreground">{`Pictures: ${step.fileNames.join(", ")}`}</p> : null}
       {step.status === "done" ? (
         <p className="whitespace-pre-line text-sm">

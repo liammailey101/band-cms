@@ -77,6 +77,13 @@ export function mixMessage(request: MixRequest) {
   return `${ask}\n\nYour last answer could not be used: ${request.retry.problem}\nYour last CSS was:\n${request.retry.answer.css}\n\nAnswer again with that fixed.`;
 }
 
+/** Where the Designer aimed the suggestion, for the model to change that part. */
+function aimed({ aim }: Pick<RefineRequest, "aim">) {
+  if (!aim) return "";
+  const part = aim.part ? `, pointing at ${aim.part} within it` : "";
+  return `\n\nThey aimed it at one part of the Site: the ${aim.name} Component, id ${aim.componentId}, on Page ${aim.path}${part}. Its class names: ${aim.classNames.join(", ") || "none published"}. Make the change there (scope any CSS to that Component, such as with the Page's hook or the class names it alone uses) and leave the rest as it is unless the suggestion says otherwise.`;
+}
+
 /**
  * Ask for one refining step on the built Site. The Site's state is read
  * afresh for every step, so hand edits since the last one are in it and kept.
@@ -96,7 +103,7 @@ export function refineMessage(request: RefineRequest) {
     "",
     `Steps so far:\n${earlier}`,
     "",
-    `The Designer asks now: ${request.suggestion}${pictures}`,
+    `The Designer asks now: ${request.suggestion}${pictures}${aimed(request)}`,
     "",
     "Make that change as one step. Give the whole custom CSS as it should be afterwards (unchanged if the step needs no CSS), any Component settings to change (the Page's address, the Component's id, and as JSON only the settings to change: text, numbers, choices, links and tick boxes, and a picture setting only to place a brief image that may be used on the Site, by its media id; not Content picks or rich text), and a reply of one or two plain sentences in British English telling the Designer what you changed.",
   ].join("\n");
