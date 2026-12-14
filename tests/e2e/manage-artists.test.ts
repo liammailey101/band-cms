@@ -50,14 +50,15 @@ describe("Workspace owner adds Artists and Sites", () => {
     const created = await post("/midnight-mango/artists", { name: `E2E Template ${run}` });
     const artistPath = created.headers.location as string;
     const screen = (await send(adminHost, artistPath, { cookie })).body;
-    for (const { id: template, name } of BASE_TEMPLATES) {
+    for (const { id: template, name, pages } of BASE_TEMPLATES) {
       expect(screen).toContain(name);
       const subdomain = `e2e-${run}-${template}`;
       expect((await post(`${artistPath}/sites`, { name, subdomain, template })).headers.location).toBe(artistPath);
-      for (const path of ["/", "/news", "/gigs", "/releases", "/photos", "/videos", "/about", "/search"]) {
+      // Each template's own Pages, all live inside its Site frame (templates differ in which Pages they have).
+      for (const { path } of pages) {
         const page = await get(`${subdomain}.${platformDomain}`, path);
         expect(page.status, `${template} ${path}`).toBe(200);
-        expect(page.body, `${template} ${path}`).toContain('href="/releases"');
+        expect(page.body, `${template} ${path}`).toContain('class="c-header');
       }
     }
     expect((await post(`${artistPath}/sites`, { name: "Odd", subdomain: `e2e-${run}-odd`, template: "nope" })).headers.location).toBe(`${artistPath}?form=site&error=template-unknown&field=template`);
