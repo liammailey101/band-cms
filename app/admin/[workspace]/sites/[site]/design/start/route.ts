@@ -1,0 +1,19 @@
+import { handleStaffForm } from "@/admin/request-context";
+import { configuredDesignModel, startDesignSession } from "@/ai/design-sessions";
+import { getDb } from "@/db/client";
+
+type Context = { params: Promise<{ workspace: string; site: string }> };
+
+/** A first design can take the model a few minutes. */
+export const maxDuration = 300;
+
+/** Start a Design session from the Designer's brief and show what came back. */
+export async function POST(request: Request, { params }: Context) {
+  const { workspace, site } = await params;
+  const screen = `/sites/${encodeURIComponent(site)}/design`;
+  return handleStaffForm(request, workspace, `${screen}#brief`, async (signedIn, form) => {
+    const brief = String(form.get("brief") ?? "");
+    const sessionId = await startDesignSession(getDb(), signedIn.staff, site, { brief }, configuredDesignModel());
+    return `${screen}?session=${sessionId}#design-${sessionId}`;
+  });
+}

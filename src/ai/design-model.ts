@@ -1,0 +1,76 @@
+import type { FirstDesign } from "../db/schema";
+
+/**
+ * The one way the AI site creator reaches a model (ADR 0010). Everything
+ * else (the brief, checking the answer, storing it) is the creator's own,
+ * so another model or provider replaces only an implementation of this.
+ */
+export interface DesignModel {
+  /** The model's name, for the log (such as "claude-fable-5-2", or "stand-in"). */
+  readonly name: string;
+  firstDesign(request: FirstDesignRequest): Promise<DesignModelAnswer<FirstDesign>>;
+}
+
+/** What the creator asks for a first design. */
+export type FirstDesignRequest = {
+  /** Who the Site is for, for the model's words to fit. */
+  artistName: string;
+  siteName: string;
+  /** The Designer's Design brief, as typed. */
+  brief: string;
+  /** The Base templates it may start from. */
+  templates: { id: string; name: string; description: string }[];
+  /** The published class names CSS may target (docs/site-css.md), one a line with what each styles. */
+  classNames: string;
+  /** Library fonts the CSS may name in font-family; any other family falls back to the visitor's own fonts. */
+  fonts: string[];
+  /** Set when the last answer was refused by the creator's checks: what was wrong, for the model to fix. */
+  retry?: { answer: FirstDesign; problem: string };
+};
+
+/** Tokens a model call used, for the log and the cost estimate. */
+export type ModelUsage = { model: string; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number };
+
+export type DesignModelAnswer<T> =
+  | { ok: true; answer: T; usage: ModelUsage }
+  /** "refused": the model declined the brief; "failed": the request failed or the answer could not be read. */
+  | { ok: false; reason: "refused" | "failed"; usage: ModelUsage | null };
+
+/** US dollars per million tokens: input, output, cache read, cache write (5 minutes). From Anthropic's price list, Dec 2026. */
+const PRICES: Record<string, [number, number, number, number]> = {
+  "claude-fable-5-2": [8, 40, 0.2, 10],
+  "claude-opus-5-5": [4, 20, 0.2, 5],
+  "claude-sonnet-5-5": [2, 10, 0.1, 2.5],
+  "claude-haiku-5-5": [0.1, 0.5, 0.01, 0.125],
+};
+
+/** What a call cost in US dollars, as far as the price list knows the model (null when it does not; 0 for the stand-in). */
+export function costEstimateUsd(usage: ModelUsage): number | null {
+  if (usage.model === STAND_IN) return 0;
+  const prices = PRICES[usage.model];
+  if (!prices) return null;
+  const [input, output, cacheRead, cacheWrite] = prices;
+  const dollars = (usage.inputTokens * input + usage.outputTokens * output + usage.cacheReadTokens * cacheRead + usage.cacheWriteTokens * cacheWrite) / 1_000_000;
+  return Math.round(dollars * 10_000) / 10_000;
+}
+
+/** The model in production (ADR 0010). */
+export const PRODUCTION_MODEL = "claude-fable-5-2";
+/** The cheap model local trials use unless AI_DESIGN_MODEL names another (ADR 0010). */
+export const LOCAL_TRIAL_MODEL = "claude-haiku-5-5";
+/** The recorded stand-in's name, as AI_DESIGN_MODEL takes it. */
+export const STAND_IN = "stand-in";
+
+/**
+ * Which model the creator uses, from the environment: AI_DESIGN_MODEL names
+ * one (such as claude-fable-5-2 to judge design quality, or "stand-in" for
+ * recorded answers and no key); unset means Claude Fable 5.2 in production
+ * and Claude Haiku 5.5 anywhere else, so local trials stay cheap. A Claude model
+ * needs ANTHROPIC_API_KEY: without it the creator is not set up (null).
+ */
+export function chosenDesignModel(env: Record<string, string | undefined> = process.env): { kind: "stand-in" } | { kind: "anthropic"; model: string } | null {
+  const named = env.AI_DESIGN_MODEL?.trim() || (env.NODE_ENV === "production" ? PRODUCTION_MODEL : LOCAL_TRIAL_MODEL);
+  if (named === STAND_IN) return { kind: "stand-in" };
+  if (!env.ANTHROPIC_API_KEY?.trim()) return null;
+  return { kind: "anthropic", model: named };
+}

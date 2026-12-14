@@ -84,6 +84,10 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
         <Link href={adminPath(slug, `/sites/${site.id}/theme`)} className="underline underline-offset-4">
           Theme
         </Link>
+        {" · "}
+        <Link href={adminPath(slug, `/sites/${site.id}/design`)} className="underline underline-offset-4">
+          Design with AI
+        </Link>
       </PageHeader>
       <FilterBar workspace={slug} path={`/sites/${site.id}`} id="pages" spec={LIST_FILTERS.pages} filter={filter} total={pages.total} noun={["Page", "Pages"]} />
       <FormChecks idPrefix="page" problems={summarised}>

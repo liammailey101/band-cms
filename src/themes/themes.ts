@@ -26,7 +26,7 @@ const DEFAULT_THEME: SiteTheme = { tokens: DEFAULT_TOKENS, customCss: "" };
 /** A refused attempt is kept whole if it is up to twice the limit (so "too long" can still be trimmed in place). */
 const ATTEMPT_MAX_LENGTH = CUSTOM_CSS_MAX_LENGTH * 2;
 
-const CSS_ERROR_CODES = {
+export const CSS_ERROR_CODES = {
   syntax: "css-syntax",
   html: "css-html",
   script: "css-script",

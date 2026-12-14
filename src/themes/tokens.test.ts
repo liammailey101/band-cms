@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contrastRatio, DEFAULT_TOKENS, fontStylesheetUrl, parseTokens, themeCss, tokensFromForm, tokensToForm } from "./tokens";
+import { contrastRatio, DEFAULT_TOKENS, fontsNamedIn, fontStylesheetUrl, parseTokens, themeCss, tokensFromForm, tokensToForm } from "./tokens";
 
 function form(values: Record<string, string>) {
   const f = new FormData();
@@ -137,5 +137,19 @@ describe("Theme CSS", () => {
       "https://fonts.example/css?family=anton:400,700&display=swap",
     );
     expect(themeCss({ ...DEFAULT_TOKENS, bodyFont: "arial" })).toContain("--bc-font-body: Arial, Helvetica, sans-serif;");
+  });
+
+  it("also loads library fonts that the custom CSS names", () => {
+    const css = `h1 { font-family: "Abril Fatface", serif; }\n.bc-nav { font: 700 1rem/1.2 Space Mono, monospace }\np { color: inter; }`;
+
+    expect(fontsNamedIn(css)).toEqual(["abril-fatface", "space-mono"]);
+    expect(fontStylesheetUrl(DEFAULT_TOKENS, "https://fonts.example", css)).toBe(
+      "https://fonts.example/css?family=abril-fatface:400,700|space-mono:400,700&display=swap",
+    );
+  });
+
+  it("ignores font names outside font declarations and unknown families", () => {
+    expect(fontsNamedIn(`.lorem::after { content: "Lora"; } h2 { font-family: "Comic Neue", cursive; }`)).toEqual([]);
+    expect(fontsNamedIn(`h2 { font-family: 'DM Serif Display' }`)).toEqual(["dm-serif-display"]);
   });
 });
