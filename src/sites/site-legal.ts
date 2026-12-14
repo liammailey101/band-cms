@@ -100,9 +100,9 @@ async function detectServices(db: Db, site: { id: string; artistId: string }) {
     for (const { source } of sources.rows) if (source === "youtube" || source === "vimeo") players.add(source);
   }
 
-  const { tokens } = await loadSiteTheme(db, site.id);
+  const { tokens, customCss } = await loadSiteTheme(db, site.id);
   const services: SiteService[] = [];
-  if (fontStylesheetUrl(tokens, fontCssOrigin())) {
+  if (fontStylesheetUrl(tokens, fontCssOrigin(), customCss)) {
     services.push({ name: "Bunny Fonts", purpose: "Serves this Site's fonts. It sees your IP address but sets no cookies.", consent: false });
   }
   for (const provider of ["youtube", "vimeo", "spotify", "bandcamp"] as const) if (players.has(provider)) services.push(PLAYERS[provider]);

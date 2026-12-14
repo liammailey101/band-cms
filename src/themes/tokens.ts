@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { findFont, fontStack, isDownloaded, SYSTEM_FONT_ID } from "./fonts";
+import { findFont, FONT_LIBRARY, fontStack, isDownloaded, SYSTEM_FONT_ID } from "./fonts";
 
 /**
  * A Theme's design tokens (CONTEXT.md: Theme): the colours, fonts, spacing,
@@ -184,9 +184,25 @@ export function themeCss(t: ThemeTokens) {
   return `@layer theme {\n${block(":root", properties)}${block(".bc-page", made)}}\n`;
 }
 
-/** The font service stylesheet for the Theme's fonts, or null when it uses only the system font. */
-export function fontStylesheetUrl(t: ThemeTokens, origin: string) {
-  const ids = [...new Set([t.headingFont, t.bodyFont])].filter(isDownloaded);
+/**
+ * The font service stylesheet for the Theme's fonts, or null when it uses
+ * only the system font: the two font tokens, plus any library font that the
+ * Theme's custom CSS names in a `font-family` or `font` declaration (custom
+ * CSS may not load fonts itself; the AI site creator sets fonts this way, ADR 0011).
+ */
+export function fontStylesheetUrl(t: ThemeTokens, origin: string, customCss = "") {
+  const ids = [...new Set([t.headingFont, t.bodyFont, ...fontsNamedIn(customCss)])].filter(isDownloaded);
   if (ids.length === 0) return null;
   return `${origin}/css?family=${ids.map((id) => `${id}:400,700`).join("|")}&display=swap`;
+}
+
+/** Library fonts that CSS names in its `font-family` and `font` declarations, by id. */
+export function fontsNamedIn(css: string): string[] {
+  const declarations = [...css.matchAll(/(?:^|[;{\s])font(?:-family)?\s*:([^;}]*)/gi)].map((m) => m[1]!.toLowerCase());
+  if (declarations.length === 0) return [];
+  const named = (family: string) => {
+    const f = family.toLowerCase();
+    return declarations.some((d) => d.includes(`"${f}"`) || d.includes(`'${f}'`) || new RegExp(`(^|[,\\s/])\\s*${f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*(,|!|$)`).test(d));
+  };
+  return FONT_LIBRARY.filter((font) => named(font.family)).map((font) => font.id);
 }

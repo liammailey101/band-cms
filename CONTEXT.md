@@ -158,7 +158,7 @@ What a Designer gives the AI site creator to start a design for one Site: text i
 _Avoid_: Prompt, mood board, requirements
 
 **Design direction**:
-One of three different looks the AI site creator first offers for a Design brief, each a Base template with Theme settings, shown as a home page preview. The Designer picks one, or asks for a mix of them, before the creator builds out every Page.
+One of three different looks the AI site creator first offers for a Design brief, each a Base template with its whole look written as custom CSS, shown as a home page preview. The Designer picks one, or asks for a mix of them, before the creator builds out every Page.
 _Avoid_: Option, variant, concept
 
 **Design session**:

@@ -1,3 +1,4 @@
+import { loadDesignPreview, templateDetailLayouts, templatePage } from "../ai/design-preview";
 import type { DetailItem, TaggedDetailPattern } from "../components/definition";
 import { detailPatternFor } from "../components/detail-links";
 import { splitPagedPath } from "../components/paging";
@@ -22,9 +23,12 @@ import { bookedTakeovers, describeTakeover, takeoverPathAt } from "./home-takeov
 import { pageHooks, type PageHooks } from "./page-hooks";
 import { matchRedirects } from "./redirects";
 import { loadRedirectRules } from "./site-redirects";
+import type { SiteTheme } from "../themes/themes";
 
 /** Paths under this prefix show a Page's Draft by private link. Page addresses can't contain "_", so none clash. */
 export const PREVIEW_PREFIX = "_preview";
+/** Paths under this prefix show a Design session's design by private link (src/ai/design-preview.ts). */
+export const DESIGN_PREVIEW_PREFIX = "_design";
 
 type Site = { id: string; artistId: string };
 
@@ -107,11 +111,14 @@ export type ResolvedPath = {
   hooks: PageHooks;
   /** In a preview of the home Page or of a Page booked as a Home takeover: which takeovers are booked, for Staff. */
   previewNote?: string | null;
+  /** The Theme to show instead of the Site's own: a design preview's. */
+  theme?: SiteTheme;
   /** For the log: which Page, or which Draft by preview link. */
   served:
     | { kind: "page" }
     | { kind: "detail"; contentType: ContentType; itemId: string }
     | { kind: "preview"; pageId: string }
+    | { kind: "design-preview"; designSessionId: string }
     | { kind: "legal"; document: LegalDocument };
 };
 
@@ -185,6 +192,28 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
       // A preview of the Site frame shows it around the home Page.
       hooks: pageHooks(preview.isFrame ? "/" : preview.path, preview.detailOf),
       served: { kind: "preview", pageId: preview.pageId },
+    };
+  }
+
+  if (segments[0] === DESIGN_PREVIEW_PREFIX) {
+    const token = segments[1] ?? "";
+    const paged = segments.length === 4 ? splitPagedPath(`/${segments.join("/")}`) : null;
+    if (segments.length !== 2 && !paged) return { refused: "preview", reason: "unknown" };
+    const preview = await loadDesignPreview(db, site.id, token, now);
+    if ("refused" in preview) return { refused: "preview", reason: preview.refused };
+    const home = preview.template.pages.find((p) => p.path === "/");
+    const frame = templatePage({ path: "/", title: "Site frame", components: preview.template.frame });
+    return {
+      page: withSiteFrame(frame, templatePage(home ?? { path: "/", title: "Home", components: [] }, "Design preview")),
+      previewNote: `A design from Design with AI on the ${preview.template.name} Base template, with sample content wherever the Artist has none yet. Nothing here is on the Site.`,
+      theme: preview.theme,
+      isPreview: true,
+      basePath: `/${DESIGN_PREVIEW_PREFIX}/${token}`,
+      pageNumber: paged?.pageNumber ?? 1,
+      detail: null,
+      ...detailRoutesOf(templateDetailLayouts(preview.template)),
+      hooks: pageHooks("/", null),
+      served: { kind: "design-preview", designSessionId: preview.designSessionId },
     };
   }
 
