@@ -80,6 +80,7 @@ const NOT_SHOWN_ON_SITES = [
   // Shown only by design preview links, which are never cached.
   "design_sessions",
   "design_directions",
+  "design_steps",
 ];
 
 describe("tables Site pages read (#152)", () => {

@@ -143,7 +143,7 @@ describe("three Design directions from a text brief", () => {
 
   it("marks the session failed when asking the model throws", async () => {
     const { designer, site } = await givenSite();
-    const broken = { name: "broken", directions: async () => Promise.reject(new Error("boom")), mix: async () => Promise.reject(new Error("boom")) };
+    const broken = { name: "broken", directions: async () => Promise.reject(new Error("boom")), mix: async () => Promise.reject(new Error("boom")), refine: async () => Promise.reject(new Error("boom")) };
 
     await expect(startDesignSession(db, designer, site.id, { brief: "punk" }, broken)).rejects.toThrow("boom");
     expect((await designSessionsFor(db, designer, site.id)).sessions).toMatchObject([{ directions: [], failure: "failed" }]);

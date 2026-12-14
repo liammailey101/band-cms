@@ -1,0 +1,219 @@
+import { and, eq } from "drizzle-orm";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { useTestDb } from "../../tests/db";
+import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { createSite } from "../admin/artists";
+import { setStaffRoles } from "../admin/staff";
+import { componentRegistry } from "../components/registry";
+import { designSteps, pages, sites } from "../db/schema";
+import { setLogSink } from "../observability/log";
+import { siteDrafts } from "../page-builder/page-builder";
+import { loadPublishedPage } from "../sites/load-page";
+import { resolveSitePath } from "../sites/resolve-path";
+import { loadSiteTheme } from "../themes/themes";
+import { designDraftsToken } from "./design-preview";
+import { buildFromDirection, startDesignSession } from "./design-sessions";
+import { checkStep, designStepsFor, takeDesignStep, undoDesignSteps } from "./design-steps";
+import { standInDesignModel } from "./stand-in-design-model";
+
+const db = useTestDb({ beforeEach, afterAll });
+const now = new Date("2026-12-14T12:00:00Z");
+
+const logged: Record<string, unknown>[] = [];
+beforeEach(() => {
+  logged.length = 0;
+  setLogSink((line) => logged.push(JSON.parse(line)));
+});
+afterEach(() => setLogSink(null));
+
+/** A Site built from the punk direction, with a session ready to refine. */
+async function givenBuiltSite() {
+  const workspace = await givenWorkspace(db, { slug: "midnight-mango" });
+  const designer = await givenStaff(db, { workspaceId: workspace.id, email: "designer@x.test" });
+  const editor = await givenStaff(db, { workspaceId: workspace.id, email: "editor@x.test" });
+  const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
+  await setStaffRoles(db, workspace.id, designer.id, { [artist.id]: "designer" });
+  await setStaffRoles(db, workspace.id, editor.id, { [artist.id]: "editor" });
+  const site = { ...(await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones" })), artistId: artist.id };
+  const sessionId = await startDesignSession(db, designer, site.id, { brief: "punk" }, standInDesignModel());
+  const { session, direction } = await firstDirection(sessionId);
+  return { designer, editor, site, sessionId: session, direction };
+}
+
+async function firstDirection(sessionId: string) {
+  const { designDirections } = await import("../db/schema");
+  const [direction] = await db.select().from(designDirections).where(and(eq(designDirections.sessionId, sessionId), eq(designDirections.number, 1)));
+  return { session: sessionId, direction };
+}
+
+async function built() {
+  const given = await givenBuiltSite();
+  await buildFromDirection(db, given.designer, given.site.id, given.sessionId, given.direction.id, { replaceDrafts: true });
+  return given;
+}
+
+/** A Component on the home Page's Draft with a text setting, and that setting's name. */
+async function textSettingOnHome(siteId: string) {
+  const home = (await siteDrafts(db, siteId)).find((p) => p.path === "/")!;
+  for (const component of home.draft.components) {
+    const field = componentRegistry.get(component.type)?.fields.find((f) => f.kind === "text");
+    if (field) return { home, component, field: field.name };
+  }
+  throw new Error("No Component with a text setting on the home Page");
+}
+
+const theme = (siteId: string) => loadSiteTheme(db, siteId, { preview: true });
+const stepsOf = (sessionId: string) => db.select().from(designSteps).where(eq(designSteps.sessionId, sessionId)).orderBy(designSteps.number);
+
+describe("refining a built Site in steps", () => {
+  it("is for a session the Site was built from, by those who may design it", async () => {
+    const { designer, editor, site, sessionId } = await givenBuiltSite();
+
+    await expect(takeDesignStep(db, designer, site.id, sessionId, { suggestion: "darker", pictures: [] }, standInDesignModel())).rejects.toMatchObject({ code: "design-not-built" });
+    await buildFromDirection(db, designer, site.id, sessionId, (await firstDirection(sessionId)).direction.id, { replaceDrafts: true });
+    await expect(takeDesignStep(db, editor, site.id, sessionId, { suggestion: "darker", pictures: [] }, standInDesignModel())).rejects.toMatchObject({ code: expect.any(String) });
+    await expect(designStepsFor(db, editor, site.id, sessionId)).rejects.toBeTruthy();
+  });
+
+  it("puts the creator's CSS into a new unpublished Theme version and its setting changes into Drafts, leaving the live Site alone", async () => {
+    const { designer, site, sessionId } = await built();
+    const { component, field } = await textSettingOnHome(site.id);
+    const liveBefore = await loadPublishedPage(db, site.id, "/");
+    const [{ published }] = await db.select({ published: sites.publishedThemeVersion }).from(sites).where(eq(sites.id, site.id));
+    const css = `${(await theme(site.id)).customCss}\n.c-header { background: #111; color: #fff; }`;
+    const model = standInDesignModel({
+      steps: [{ reply: "Darkened the header and renamed it.", css, componentChanges: [{ path: "/", componentId: component.id, props: JSON.stringify({ [field]: "Loud and proud" }) }] }],
+    });
+
+    expect(await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "Darker header, louder words", pictures: [] }, model)).toEqual({ number: 1, ok: true });
+
+    expect((await theme(site.id)).customCss).toBe(css);
+    const home = (await siteDrafts(db, site.id)).find((p) => p.path === "/")!;
+    expect(home.draft.components.find((c) => c.id === component.id)?.props[field]).toBe("Loud and proud");
+    expect(await loadPublishedPage(db, site.id, "/")).toEqual(liveBefore);
+    const [{ published: still }] = await db.select({ published: sites.publishedThemeVersion }).from(sites).where(eq(sites.id, site.id));
+    expect(still).toBe(published);
+    const { steps, stepsUsed } = await designStepsFor(db, designer, site.id, sessionId);
+    expect(steps).toMatchObject([{ number: 1, suggestion: "Darker header, louder words", status: "done", reply: "Darkened the header and renamed it.", undone: false }]);
+    expect(stepsUsed).toBe(1);
+    expect(logged.map((l) => l.event)).toEqual(expect.arrayContaining(["design.step_started", "design.model_called", "design.step_taken"]));
+  });
+
+  it("reads the Site as it is now, so hand edits since the last step are sent and kept", async () => {
+    const { designer, site, sessionId } = await built();
+    const { home, component, field } = await textSettingOnHome(site.id);
+    const handEdited = { ...home.draft, components: home.draft.components.map((c) => (c.id === component.id ? { ...c, props: { ...c.props, [field]: "By hand" } } : c)) };
+    await db.update(pages).set({ draft: handEdited }).where(eq(pages.id, home.pageId));
+    const model = standInDesignModel();
+
+    await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "Warmer colours", pictures: [] }, model);
+
+    const sent = model.requests.steps[0].site.pages.find((p) => p.path === "/")!;
+    expect(sent.components.find((c) => c.id === component.id)?.props[field]).toBe("By hand");
+    expect((await siteDrafts(db, site.id)).find((p) => p.path === "/")!.draft.components.find((c) => c.id === component.id)?.props[field]).toBe("By hand");
+    expect(model.requests.steps[0]).toMatchObject({ brief: "punk", suggestion: "Warmer colours", earlier: [] });
+  });
+
+  it("sends an unusable answer back once, and changes nothing when none comes back", async () => {
+    const { designer, site, sessionId } = await built();
+    const cssBefore = (await theme(site.id)).customCss;
+    const draftsBefore = await siteDrafts(db, site.id);
+    const bad = { reply: "x", css: "p { color: red", componentChanges: [] };
+    const model = standInDesignModel({ steps: [bad, { reply: "x", css: cssBefore, componentChanges: [{ path: "/", componentId: "nope", props: "{}" }] }] });
+
+    expect(await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "Bolder", pictures: [] }, model)).toEqual({ number: 1, ok: false });
+
+    expect(model.requests.steps[1].retry?.problem).toMatch(/could not be read/);
+    expect((await theme(site.id)).customCss).toBe(cssBefore);
+    expect(await siteDrafts(db, site.id)).toEqual(draftsBefore);
+    expect(await stepsOf(sessionId)).toMatchObject([{ status: "failed", failure: "failed" }]);
+    expect((await designStepsFor(db, designer, site.id, sessionId)).stepsUsed).toBe(0);
+  });
+
+  it("undoes the last step, or goes back to any earlier point", async () => {
+    const { designer, site, sessionId } = await built();
+    const { component, field } = await textSettingOnHome(site.id);
+    const cssBuilt = (await theme(site.id)).customCss;
+    const draftsBuilt = await siteDrafts(db, site.id);
+    const step = (n: number) => ({ reply: `Step ${n}`, css: `${cssBuilt}\n/* ${n} */`, componentChanges: [{ path: "/", componentId: component.id, props: JSON.stringify({ [field]: `Words ${n}` }) }] });
+    const model = standInDesignModel({ steps: [step(1), step(2), step(3)] });
+    for (const n of [1, 2, 3]) await takeDesignStep(db, designer, site.id, sessionId, { suggestion: `Change ${n}`, pictures: [] }, model);
+    expect(model.requests.steps[2].earlier).toEqual([
+      { suggestion: "Change 1", reply: "Step 1" },
+      { suggestion: "Change 2", reply: "Step 2" },
+    ]);
+
+    expect(await undoDesignSteps(db, designer, site.id, sessionId, 2)).toBe(1);
+    expect((await theme(site.id)).customCss).toBe(`${cssBuilt}\n/* 2 */`);
+
+    expect(await undoDesignSteps(db, designer, site.id, sessionId, 0)).toBe(2);
+    expect((await theme(site.id)).customCss).toBe(cssBuilt);
+    expect(await siteDrafts(db, site.id)).toEqual(draftsBuilt);
+    const { steps, stepsUsed } = await designStepsFor(db, designer, site.id, sessionId);
+    expect(steps.map((s) => s.undone)).toEqual([true, true, true]);
+    expect(stepsUsed).toBe(3);
+    expect(await undoDesignSteps(db, designer, site.id, sessionId, 0)).toBe(0);
+  });
+
+  it("works on one step at a time, and lets a step cut off long ago go", async () => {
+    const { designer, site, sessionId } = await built();
+    const [working] = await db.insert(designSteps).values({ sessionId, number: 1, suggestion: "first" }).returning();
+    const soon = new Date(working.createdAt.getTime() + 60_000);
+    const later = new Date(working.createdAt.getTime() + 7 * 60_000);
+
+    await expect(takeDesignStep(db, designer, site.id, sessionId, { suggestion: "second", pictures: [] }, standInDesignModel(), { now: soon })).rejects.toMatchObject({ code: "design-step-working" });
+    await expect(undoDesignSteps(db, designer, site.id, sessionId, 0, { now: soon })).rejects.toMatchObject({ code: "design-step-working" });
+
+    expect(await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "second", pictures: [] }, standInDesignModel(), { now: later })).toEqual({ number: 2, ok: true });
+    expect(await stepsOf(sessionId)).toMatchObject([{ status: "failed" }, { status: "done" }]);
+  });
+
+  it("asks for a suggestion and takes up to 3 pictures the model can read", async () => {
+    const { designer, site, sessionId } = await built();
+    const picture = (type: string, size = 10) => ({ name: "ref.png", type, bytes: new Uint8Array(size) });
+    const take = (suggestion: string, pictures: ReturnType<typeof picture>[]) => takeDesignStep(db, designer, site.id, sessionId, { suggestion, pictures }, standInDesignModel());
+
+    await expect(take("  ", [])).rejects.toMatchObject({ code: "step-missing", field: "suggestion" });
+    await expect(take("x".repeat(2001), [])).rejects.toMatchObject({ code: "step-too-long" });
+    await expect(take("like this", [picture("image/png"), picture("image/png"), picture("image/png"), picture("image/png")])).rejects.toMatchObject({ code: "step-pictures-too-many" });
+    await expect(take("like this", [picture("application/pdf")])).rejects.toMatchObject({ code: "step-picture-unsupported" });
+    await expect(take("like this", [picture("image/png", 5 * 1024 * 1024 + 1)])).rejects.toMatchObject({ code: "step-picture-too-big" });
+    await expect(takeDesignStep(db, designer, site.id, sessionId, { suggestion: "x", pictures: [] }, null)).rejects.toMatchObject({ code: "ai-not-set-up" });
+
+    const model = standInDesignModel();
+    await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "like this", pictures: [picture("image/png")] }, model);
+    expect(model.requests.steps[0].pictures).toEqual([{ name: "ref.png", mediaType: "image/png", base64: Buffer.from(new Uint8Array(10)).toString("base64") }]);
+    expect((await stepsOf(sessionId))[0].fileNames).toEqual(["ref.png"]);
+  });
+});
+
+describe("checking a step's answer", () => {
+  it("lets the creator change only text, number, choice, link and tick-box settings of Components already there", async () => {
+    const { site } = await built();
+    const pagesNow = await siteDrafts(db, site.id);
+    const { component, field } = await textSettingOnHome(site.id);
+    const media = pagesNow.flatMap((p) => p.draft.components.map((c) => ({ page: p, c }))).find(({ c }) => componentRegistry.get(c.type)?.fields.some((f) => f.kind === "media"))!;
+    const mediaField = componentRegistry.get(media.c.type)!.fields.find((f) => f.kind === "media")!.name;
+    const answer = (changes: { path: string; componentId: string; props: string }[]) => ({ reply: "", css: "", componentChanges: changes });
+
+    expect(checkStep(answer([{ path: "/", componentId: component.id, props: JSON.stringify({ [field]: "New" }) }]), pagesNow)).toMatchObject({ ok: true });
+    expect(checkStep(answer([{ path: media.page.path, componentId: media.c.id, props: JSON.stringify({ [mediaField]: "someone-elses-photo" }) }]), pagesNow)).toMatchObject({ ok: false, problem: expect.stringContaining("no setting you may change") });
+    expect(checkStep(answer([{ path: "/", componentId: component.id, props: "not json" }]), pagesNow)).toMatchObject({ ok: false, problem: expect.stringContaining("not JSON") });
+    expect(checkStep(answer([{ path: "/nowhere", componentId: component.id, props: "{}" }]), pagesNow)).toMatchObject({ ok: false, problem: expect.stringContaining("no Component") });
+  });
+});
+
+describe("the refining screen's live preview", () => {
+  it("shows the Site's home Page and frame as their Drafts hold them, in the newest Theme version, by signed link", async () => {
+    const { designer, site, sessionId } = await built();
+    await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "Make it pop", pictures: [] }, standInDesignModel());
+    const [row] = await db.select().from(sites).where(eq(sites.id, site.id));
+    const token = designDraftsToken(sessionId, now);
+
+    const resolved = await resolveSitePath(db, row, ["_design", token], now);
+
+    expect(resolved).toMatchObject({ isPreview: true, served: { kind: "design-drafts", sessionId }, theme: { customCss: expect.stringContaining("Stand-in step 1: Make it pop") } });
+    expect(await resolveSitePath(db, row, ["_design", designDraftsToken(sessionId, new Date(now.getTime() - 2 * 86_400_000))], now)).toEqual({ refused: "preview", reason: "expired" });
+    expect(await resolveSitePath(db, row, ["_design", `${token}x`], now)).toEqual({ refused: "preview", reason: "unknown" });
+  });
+});

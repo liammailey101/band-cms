@@ -1,0 +1,282 @@
+import { and, asc, count, eq, inArray, isNull, lt } from "drizzle-orm";
+import type { Actor } from "../admin/permissions";
+import { WorkspaceError } from "../admin/workspace-error";
+import { componentRegistry, type ComponentRegistry } from "../components/registry";
+import type { Db } from "../db/client";
+import { isUniqueViolation } from "../db/errors";
+import { designSteps, staff, type DesignStepBefore, type PageDraft } from "../db/schema";
+import { log } from "../observability/log";
+import { setSiteDrafts, siteDrafts, type SiteDraft } from "../page-builder/page-builder";
+import { checkCustomCss } from "../themes/custom-css";
+import { addThemeVersion, loadSiteTheme } from "../themes/themes";
+import type { DesignModel, RefineRequest, SiteState, StepAnswer, StepPicture } from "./design-model";
+import { askLogged, contextFor, cssProblem, sessionForDesign } from "./design-sessions";
+
+/**
+ * Refining a built Site in steps (CONTEXT.md: Design session; #211). Each
+ * suggestion the Designer types (with pictures if they like) is one step:
+ * the creator reads the Site as its Drafts hold it now, hand edits included,
+ * and its answer goes straight into the Drafts and a new unpublished Theme
+ * version. Each step keeps what it replaced, so steps can be undone back to
+ * any earlier point. Nothing goes live until the Designer publishes.
+ */
+
+export const STEP_SUGGESTION_MAX_LENGTH = 2000;
+export const STEP_PICTURES_MAX = 3;
+export const STEP_PICTURE_MAX_BYTES = 5 * 1024 * 1024;
+/** Pictures the model can look at. */
+const PICTURE_TYPES: readonly StepPicture["mediaType"][] = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+/** Earlier steps sent with each one, newest last, so the model knows what it already did. */
+const EARLIER_STEPS_SENT = 10;
+/** A step still "working" after this was cut off (the server stopped mid-step); it no longer blocks the next. */
+const STEP_CUT_OFF_MS = 6 * 60_000;
+
+/** Settings kinds the creator may change; pictures, Content picks and rich text stay the Designer's. */
+const CHANGEABLE_KINDS = new Set(["text", "textarea", "url", "number", "checkbox", "select", "date", "time"]);
+
+/** A picture as it came from the form. */
+export type SentPicture = { name: string; type: string; bytes: Uint8Array };
+
+type Planned = { css: string; components: Map<string, PageDraft["components"]> };
+
+/** Check a step's answer against the Site as it is; what was wrong is said in words the model can act on. */
+export function checkStep(answer: StepAnswer, pages: SiteDraft[], registry: ComponentRegistry = componentRegistry): { ok: true; planned: Planned } | { ok: false; problem: string } {
+  const css = checkCustomCss(answer.css);
+  if (!css.ok) return { ok: false, problem: cssProblem(css) };
+  const problems: string[] = [];
+  const components = new Map<string, PageDraft["components"]>();
+  for (const change of answer.componentChanges) {
+    const page = pages.find((p) => p.path === change.path);
+    const current = components.get(page?.pageId ?? "") ?? page?.draft.components;
+    const placed = current?.find((c) => c.id === change.componentId);
+    const definition = placed ? registry.get(placed.type) : null;
+    if (!page || !current || !placed || !definition) {
+      problems.push(`There is no Component ${change.componentId} on the Page ${change.path}.`);
+      continue;
+    }
+    let props: unknown;
+    try {
+      props = JSON.parse(change.props);
+    } catch {
+      problems.push(`The settings for ${change.componentId} are not JSON.`);
+      continue;
+    }
+    if (typeof props !== "object" || props === null || Array.isArray(props)) {
+      problems.push(`The settings for ${change.componentId} must be a JSON object.`);
+      continue;
+    }
+    const refused = Object.keys(props).filter((name) => !definition.fields.some((field) => field.name === name && CHANGEABLE_KINDS.has(field.kind)));
+    if (refused.length > 0) {
+      problems.push(`${definition.name} (${change.componentId}) has no setting you may change called ${refused.join(", ")}.`);
+      continue;
+    }
+    const parsed = definition.schema.safeParse({ ...placed.props, ...props });
+    if (!parsed.success) {
+      problems.push(`The settings for ${definition.name} (${change.componentId}) are not valid: ${parsed.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}.`);
+      continue;
+    }
+    components.set(
+      page.pageId,
+      current.map((c) => (c.id === placed.id ? { ...c, props: parsed.data as Record<string, unknown> } : c)),
+    );
+  }
+  if (problems.length > 0) return { ok: false, problem: problems.join(" ") };
+  return { ok: true, planned: { css: css.css, components } };
+}
+
+/** The pictures sent with a suggestion, refused if there are too many, too big, or not pictures the model reads. */
+function picturesFrom(sent: SentPicture[]): StepPicture[] {
+  const given = sent.filter((p) => p.bytes.length > 0);
+  if (given.length > STEP_PICTURES_MAX) throw new WorkspaceError("step-pictures-too-many", "pictures");
+  return given.map((picture) => {
+    const mediaType = PICTURE_TYPES.find((t) => t === picture.type);
+    if (!mediaType) throw new WorkspaceError("step-picture-unsupported", "pictures");
+    if (picture.bytes.length > STEP_PICTURE_MAX_BYTES) throw new WorkspaceError("step-picture-too-big", "pictures");
+    return { name: picture.name.slice(0, 200) || "picture", mediaType, base64: Buffer.from(picture.bytes).toString("base64") };
+  });
+}
+
+/** The session, for someone who may design the Site, once the Site has been built from one of its directions. */
+async function builtSession(db: Db, actor: Actor, siteId: string, sessionId: string) {
+  const found = await sessionForDesign(db, actor, siteId, sessionId);
+  if (!found.session.builtDirectionId) throw new WorkspaceError("design-not-built");
+  return found;
+}
+
+/**
+ * Take one refining step: the creator reads the Site as it is now and its
+ * answer goes into the Drafts and a new unpublished Theme version. An
+ * unusable answer is sent back once. Only one step of a session works at a
+ * time. Returns the step's number and whether it changed anything.
+ */
+export async function takeDesignStep(
+  db: Db,
+  actor: Actor,
+  siteId: string,
+  sessionId: string,
+  input: { suggestion: string; pictures: SentPicture[] },
+  model: DesignModel | null,
+  options: { now?: Date } = {},
+) {
+  const { site, session } = await builtSession(db, actor, siteId, sessionId);
+  if (!model) throw new WorkspaceError("ai-not-set-up");
+  const suggestion = input.suggestion.trim();
+  if (!suggestion) throw new WorkspaceError("step-missing", "suggestion");
+  if (suggestion.length > STEP_SUGGESTION_MAX_LENGTH) throw new WorkspaceError("step-too-long", "suggestion");
+  const pictures = picturesFrom(input.pictures);
+  const now = options.now ?? new Date();
+
+  const step = await db.transaction(async (tx) => {
+    await tx
+      .update(designSteps)
+      .set({ status: "failed", failure: "failed" })
+      .where(and(eq(designSteps.sessionId, session.id), eq(designSteps.status, "working"), lt(designSteps.createdAt, new Date(now.getTime() - STEP_CUT_OFF_MS))));
+    const [{ last }] = await tx.select({ last: count() }).from(designSteps).where(eq(designSteps.sessionId, session.id));
+    try {
+      const [made] = await tx
+        .insert(designSteps)
+        .values({ sessionId: session.id, number: last + 1, createdBy: actor.id, suggestion, fileNames: pictures.map((p) => p.name) })
+        .returning({ id: designSteps.id, number: designSteps.number });
+      return made;
+    } catch (error) {
+      if (isUniqueViolation(error, "design_steps_one_working") || isUniqueViolation(error, "design_steps_session_number")) throw new WorkspaceError("design-step-working");
+      throw error;
+    }
+  });
+  log.info("design.step_started", { designSessionId: session.id, number: step.number, pictures: pictures.length });
+
+  try {
+    const earlier = await db
+      .select({ suggestion: designSteps.suggestion, reply: designSteps.reply })
+      .from(designSteps)
+      .where(and(eq(designSteps.sessionId, session.id), eq(designSteps.status, "done"), isNull(designSteps.undoneAt)))
+      .orderBy(asc(designSteps.number));
+    const pages = await siteDrafts(db, siteId);
+    const { customCss } = await loadSiteTheme(db, siteId, { preview: true });
+    const state: SiteState = { customCss, pages: pages.map(({ path, title, draft }) => ({ path, title, components: draft.components })) };
+    const request: RefineRequest = {
+      ...contextFor(site, session.brief),
+      site: state,
+      earlier: earlier.slice(-EARLIER_STEPS_SENT).map((s) => ({ suggestion: s.suggestion, reply: s.reply ?? "" })),
+      suggestion,
+      pictures,
+    };
+    let answer = await askLogged(session.id, model, () => model.refine(request));
+    let checked = answer.ok ? checkStep(answer.answer, pages) : null;
+    if (answer.ok && checked && !checked.ok) {
+      log.info("design.answer_refused", { designSessionId: session.id, problem: checked.problem });
+      const retry = { answer: answer.answer, problem: checked.problem };
+      answer = await askLogged(session.id, model, () => model.refine({ ...request, retry }));
+      checked = answer.ok ? checkStep(answer.answer, pages) : null;
+    }
+    if (!answer.ok || !checked?.ok) {
+      const failure = !answer.ok && answer.reason === "refused" ? "refused" : "failed";
+      await db.update(designSteps).set({ status: "failed", failure }).where(eq(designSteps.id, step.id));
+      log.warn("design.step_failed", { designSessionId: session.id, number: step.number, failure });
+      return { number: step.number, ok: false as const };
+    }
+    const reply = answer.answer.reply.trim().slice(0, 2000) || "Done.";
+    const planned = checked.planned;
+    const changedPages = await db.transaction(async (tx) => {
+      const inTx = tx as unknown as Db;
+      // Read again under lock: a hand edit made while the creator thought is kept, as only the Components it named change.
+      const now = await siteDrafts(tx, siteId, { lock: true });
+      const theme = await loadSiteTheme(inTx, siteId, { preview: true });
+      const before: DesignStepBefore = { customCss: theme.customCss, pages: [] };
+      const drafts: { pageId: string; draft: PageDraft }[] = [];
+      for (const [pageId, wanted] of planned.components) {
+        const page = now.find((p) => p.pageId === pageId);
+        if (!page) continue;
+        const changed = new Map(wanted.map((c) => [c.id, c.props]));
+        before.pages.push({ pageId, draft: page.stored });
+        drafts.push({ pageId, draft: { ...page.draft, components: page.draft.components.map((c) => (changed.has(c.id) ? { ...c, props: changed.get(c.id)! } : c)) } });
+      }
+      await setSiteDrafts(tx, siteId, drafts);
+      await addThemeVersion(inTx, actor, siteId, { customCss: planned.css });
+      await tx.update(designSteps).set({ status: "done", reply, before }).where(eq(designSteps.id, step.id));
+      return drafts.length;
+    });
+    log.info("design.step_taken", { designSessionId: session.id, number: step.number, pages: changedPages, cssChanged: planned.css !== customCss });
+    return { number: step.number, ok: true as const };
+  } catch (error) {
+    await db.update(designSteps).set({ status: "failed", failure: "failed" }).where(eq(designSteps.id, step.id));
+    log.warn("design.step_failed", { designSessionId: session.id, number: step.number, failure: "failed", errorName: error instanceof Error ? error.name : "unknown" });
+    return { number: step.number, ok: false as const };
+  }
+}
+
+/**
+ * Go back to just after step `to` (0: before the first step): every later
+ * step still in place is undone, newest first, putting back the Drafts and
+ * CSS it replaced. That includes hand edits made to those Pages since, as
+ * the screen says. The CSS goes into a new unpublished Theme version, so
+ * nothing is lost from the Theme's history. Returns how many were undone.
+ */
+export async function undoDesignSteps(db: Db, actor: Actor, siteId: string, sessionId: string, to: number, options: { now?: Date } = {}) {
+  const now = options.now ?? new Date();
+  const { session } = await builtSession(db, actor, siteId, sessionId);
+  if (!Number.isInteger(to) || to < 0) throw new WorkspaceError("design-not-found");
+  const undone = await db.transaction(async (tx) => {
+    const steps = await tx.select().from(designSteps).where(eq(designSteps.sessionId, session.id)).orderBy(asc(designSteps.number)).for("update");
+    if (steps.some((s) => s.status === "working" && s.createdAt.getTime() > now.getTime() - STEP_CUT_OFF_MS)) throw new WorkspaceError("design-step-working");
+    const later = steps.filter((s) => s.number > to && s.status === "done" && !s.undoneAt && s.before).reverse();
+    if (later.length === 0) return [];
+    await siteDrafts(tx, siteId, { lock: true });
+    for (const step of later) await setSiteDrafts(tx, siteId, step.before!.pages);
+    await addThemeVersion(tx as unknown as Db, actor, siteId, { customCss: later.at(-1)!.before!.customCss });
+    await tx
+      .update(designSteps)
+      .set({ undoneAt: new Date() })
+      .where(
+        inArray(
+          designSteps.id,
+          later.map((s) => s.id),
+        ),
+      );
+    return later.map((s) => s.number);
+  });
+  if (undone.length > 0) log.info("design.steps_undone", { designSessionId: session.id, to, undone: undone.length });
+  return undone.length;
+}
+
+export type DesignStepSummary = {
+  number: number;
+  suggestion: string;
+  fileNames: string[];
+  status: "working" | "done" | "failed";
+  reply: string | null;
+  failure: "refused" | "failed" | null;
+  undone: boolean;
+  createdAt: Date;
+  createdBy: string | null;
+};
+
+/** A built session's steps for the refining screen, oldest first, and how many used the creator. */
+export async function designStepsFor(db: Db, actor: Actor, siteId: string, sessionId: string) {
+  const { site, session, directions } = await builtSession(db, actor, siteId, sessionId);
+  const rows = await db
+    .select({ step: designSteps, createdBy: staff.name })
+    .from(designSteps)
+    .leftJoin(staff, eq(designSteps.createdBy, staff.id))
+    .where(eq(designSteps.sessionId, session.id))
+    .orderBy(asc(designSteps.number));
+  const steps: DesignStepSummary[] = rows.map(({ step, createdBy }) => ({
+    number: step.number,
+    suggestion: step.suggestion,
+    fileNames: step.fileNames,
+    status: step.status as DesignStepSummary["status"],
+    reply: step.reply,
+    failure: step.failure as DesignStepSummary["failure"],
+    undone: step.undoneAt !== null,
+    createdAt: step.createdAt,
+    createdBy,
+  }));
+  return {
+    site,
+    session,
+    direction: directions.find((d) => d.id === session.builtDirectionId) ?? null,
+    steps,
+    /** Steps that used the creator: they count toward the session's usage (#215 sets the allowance). */
+    stepsUsed: steps.filter((s) => s.status === "done").length,
+  };
+}

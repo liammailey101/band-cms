@@ -2,8 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { log } from "../observability/log";
-import { DESIGN_INSTRUCTIONS, designReference, directionsMessage, mixMessage } from "./design-instructions";
-import type { DesignContext, DesignModel, DesignModelAnswer, ModelUsage } from "./design-model";
+import { DESIGN_INSTRUCTIONS, designReference, directionsMessage, mixMessage, refineMessage } from "./design-instructions";
+import type { DesignContext, DesignModel, DesignModelAnswer, ModelUsage, StepPicture } from "./design-model";
 
 const Look = z.object({
   templateId: z.string(),
@@ -11,6 +11,11 @@ const Look = z.object({
   summary: z.string(),
 });
 const Directions = z.object({ directions: z.array(Look) });
+const Step = z.object({
+  reply: z.string(),
+  css: z.string(),
+  componentChanges: z.array(z.object({ path: z.string(), componentId: z.string(), props: z.string() })),
+});
 
 /** Room for three Sites' CSS with thinking; streamed, so a long answer does not time out. */
 const MAX_TOKENS = 64_000;
@@ -26,7 +31,7 @@ export type DesignClient = Pick<Anthropic, "beta">;
  * passed to the server-side fallback model; one still declined is "refused".
  */
 export function anthropicDesignModel(model: string, client: DesignClient = new Anthropic()): DesignModel {
-  async function ask<T extends z.ZodType>(schema: T, context: DesignContext, message: string): Promise<DesignModelAnswer<z.infer<T>>> {
+  async function ask<T extends z.ZodType>(schema: T, context: DesignContext, message: string, pictures: StepPicture[] = []): Promise<DesignModelAnswer<z.infer<T>>> {
     try {
       const response = await client.beta.messages
         .stream(
@@ -41,7 +46,15 @@ export function anthropicDesignModel(model: string, client: DesignClient = new A
               { type: "text", text: DESIGN_INSTRUCTIONS },
               { type: "text", text: designReference(context), cache_control: { type: "ephemeral" } },
             ],
-            messages: [{ role: "user", content: message }],
+            messages: [
+              {
+                role: "user",
+                content: [
+                  ...pictures.map((picture) => ({ type: "image" as const, source: { type: "base64" as const, media_type: picture.mediaType, data: picture.base64 } })),
+                  { type: "text" as const, text: message },
+                ],
+              },
+            ],
           },
           { timeout: TIMEOUT_MS, maxRetries: 0 },
         )
@@ -76,5 +89,6 @@ export function anthropicDesignModel(model: string, client: DesignClient = new A
       return answer.ok ? { ...answer, answer: answer.answer.directions } : answer;
     },
     mix: (request) => ask(Look, request, mixMessage(request)),
+    refine: (request) => ask(Step, request, refineMessage(request), request.pictures),
   };
 }

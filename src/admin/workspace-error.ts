@@ -275,6 +275,13 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "mix-missing": "Say how to mix the directions, such as \"the fonts of 2 with the colours of 1\".",
   "mix-too-long": "Mix requests must be 1,000 characters or fewer.",
   "mixes-used-up": "This brief has had 3 mixes, the most for now. Build from one of its directions, or start a new brief.",
+  "design-not-built": "Build the Site from one of this brief's directions first, then refine it here.",
+  "design-step-working": "The creator is still working on the last suggestion. Wait for it to finish, then try again.",
+  "step-missing": "Say what to change, such as \"make the header darker\".",
+  "step-too-long": "Suggestions must be 2,000 characters or fewer.",
+  "step-pictures-too-many": "Send up to 3 pictures with a suggestion.",
+  "step-picture-unsupported": "Pictures must be PNG, JPEG, WebP or GIF.",
+  "step-picture-too-big": "Each picture must be 5 MB or smaller.",
 } as const;
 export type WorkspaceErrorCode = keyof typeof WORKSPACE_ERROR_MESSAGES;
 

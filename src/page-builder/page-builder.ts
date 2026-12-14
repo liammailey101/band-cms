@@ -366,6 +366,36 @@ export async function draftPagesOnSite(
   return result;
 }
 
+/** A Site Page as its Draft holds it now (or as it is live, where it has no Draft), with the Draft as stored (null: none). */
+export type SiteDraft = { pageId: string; path: string; title: string; draft: PageDraft; stored: PageDraft | null };
+
+/**
+ * Every Page of a Site as the Designer would see it in the Page builder now,
+ * hand edits included, locked until the transaction ends when `tx` is one:
+ * for the AI site creator's refining steps (#211).
+ */
+export async function siteDrafts(db: Db | Tx, siteId: string, options: { lock?: boolean } = {}): Promise<SiteDraft[]> {
+  const query = db.select().from(pages).where(eq(pages.siteId, siteId)).orderBy(asc(pages.path));
+  const rows = options.lock ? await query.for("update") : await query;
+  return Promise.all(
+    rows.map(async (row) => {
+      const draft = row.draft ?? (await liveSnapshot(db, row));
+      return { pageId: row.id, path: row.isFrame ? FRAME_PATH : draft.path, title: draft.title, draft, stored: row.draft };
+    }),
+  );
+}
+
+/**
+ * Put these Drafts on a Site's Pages (null takes a Page's Draft away, leaving
+ * it as it is live). Live Pages are not changed. For Design steps and their
+ * Undo; a Page no longer on the Site is passed over.
+ */
+export async function setSiteDrafts(tx: Db | Tx, siteId: string, drafts: { pageId: string; draft: PageDraft | null }[]) {
+  for (const { pageId, draft } of drafts) {
+    await tx.update(pages).set({ draft }).where(and(eq(pages.id, pageId), eq(pages.siteId, siteId)));
+  }
+}
+
 /** A Page as its editor sees it: the Draft if there is one, else the live Page. */
 export async function editablePage(db: Db, actor: Actor, pageId: string) {
   const { row, site } = await pageForDesign(db, actor, pageId);
@@ -388,7 +418,8 @@ export async function loadPreviewPage(db: Db, actor: Actor, pageId: string): Pro
   return asPage(draft);
 }
 
-function asPage(draft: PageDraft): PublishedPage {
+/** A Draft as the Site shows a Page. */
+export function asPage(draft: PageDraft): PublishedPage {
   return { title: draft.title, seoTitle: draft.seoTitle, seoDescription: draft.seoDescription, hideFromSearch: draft.hideFromSearch ?? false, hideFrame: draft.hideFrame ?? false, components: placedComponents(draft) };
 }
 

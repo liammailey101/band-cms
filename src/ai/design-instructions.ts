@@ -1,5 +1,5 @@
 import type { DirectionLook } from "../db/schema";
-import type { DesignContext, DirectionsRequest, MixRequest } from "./design-model";
+import type { DesignContext, DirectionsRequest, MixRequest, RefineRequest } from "./design-model";
 
 /**
  * What the creator tells the model about the job, the same for every brief.
@@ -54,4 +54,31 @@ export function mixMessage(request: MixRequest) {
   const ask = `${briefOf(request)}\n\nDesign directions offered so far:\n\n${offered}\n\nThe Designer asks for a new direction mixing these: ${request.instruction}\nGive one complete look that does what they ask.`;
   if (!request.retry) return ask;
   return `${ask}\n\nYour last answer could not be used: ${request.retry.problem}\nYour last CSS was:\n${request.retry.answer.css}\n\nAnswer again with that fixed.`;
+}
+
+/**
+ * Ask for one refining step on the built Site. The Site's state is read
+ * afresh for every step, so hand edits since the last one are in it and kept.
+ */
+export function refineMessage(request: RefineRequest) {
+  const pages = request.site.pages.map((page) => `Page ${page.path} (${page.title}):\n${JSON.stringify(page.components)}`).join("\n\n");
+  const earlier = request.earlier.length ? request.earlier.map((step, i) => `${i + 1}. Asked: ${step.suggestion}\n   You did: ${step.reply}`).join("\n") : "None yet.";
+  const pictures = request.pictures.length ? `\n\nThe Designer sent ${request.pictures.length === 1 ? "a picture" : "pictures"} with it (${request.pictures.map((p) => p.name).join(", ")}): take them as inspiration or as showing what they mean.` : "";
+  const ask = [
+    briefOf(request),
+    "",
+    "The Site has been built and the Designer is refining it one step at a time. It may have been edited by hand since your last step: work from it as it is now and keep those edits unless asked otherwise.",
+    "",
+    `The Site's custom CSS now:\n${request.site.customCss}`,
+    "",
+    `Its Pages now (Components in order; one inside a layout Component names its parent and slot):\n${pages}`,
+    "",
+    `Steps so far:\n${earlier}`,
+    "",
+    `The Designer asks now: ${request.suggestion}${pictures}`,
+    "",
+    "Make that change as one step. Give the whole custom CSS as it should be afterwards (unchanged if the step needs no CSS), any Component settings to change (the Page's address, the Component's id, and as JSON only the settings to change: text, numbers, choices, links and tick boxes; not pictures, Content picks or rich text), and a reply of one or two plain sentences in British English telling the Designer what you changed.",
+  ].join("\n");
+  if (!request.retry) return ask;
+  return `${ask}\n\nYour last answer could not be used: ${request.retry.problem}\nAnswer again with that fixed.`;
 }

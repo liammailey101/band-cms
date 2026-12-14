@@ -28,6 +28,7 @@ let previewUrl = "";
 let designSessionScreen = "";
 let designPreviewUrl = "";
 let designConfirmScreen = "";
+let refineScreen = "";
 let mediaItemPath = "";
 let inviteeId = "";
 let newsPostPath = "";
@@ -145,6 +146,9 @@ beforeAll(async () => {
   const designDirectionIds = [...designScreen.body.matchAll(/\/design\/[0-9a-f-]{36}\/([0-9a-f-]{36})\/build/g)].map((m) => m[1]);
   await send(adminHost, `/midnight-mango${designSitePath}/design/${designSessionId}/${designDirectionIds[0]}/build`, { method: "POST", form: {}, cookie: ownerCookie });
   designConfirmScreen = `/midnight-mango${designSitePath}/design?session=${designSessionId}&confirm=${designDirectionIds[1]}`;
+  const refinePath = `/midnight-mango${designSitePath}/design/${designSessionId}`;
+  await send(adminHost, `${refinePath}/step`, { form: { suggestion: "Make the header louder" }, cookie: ownerCookie });
+  refineScreen = `${refinePath}?step=1`;
   designPreviewUrl = `${baseUrl.protocol}//${designPreview.hostname}${port}${designPreview.pathname}`;
   // A Saved theme, so the Theme screen lists one.
   await send(adminHost, `/midnight-mango${sitePath}/theme/saved`, { form: { name: "A11y saved theme", replace: "on" }, cookie: ownerCookie });
@@ -522,6 +526,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Design with AI with a brief error", () => `/midnight-mango${sitePath}/design?error=brief-missing&field=brief`],
     ["Design with AI with directions and a mix", () => designSessionScreen],
     ["Design with AI asking before replacing Drafts", () => designConfirmScreen],
+    ["Refine with AI with a step", () => refineScreen],
+    ["Refine with AI with a suggestion error", () => `${refineScreen.split("?")[0]}?error=step-missing&field=suggestion`],
     ["Media library", () => `/midnight-mango/artists/${undertonesId}/media?uploaded=1`],
     ["Media library with an error", () => `/midnight-mango/artists/${undertonesId}/media?error=media-unsupported&field=file`],
     ["Media library search", () => `/midnight-mango/artists/${undertonesId}/media?q=nothing-matches`],
