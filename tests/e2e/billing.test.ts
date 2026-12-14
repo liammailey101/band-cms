@@ -43,7 +43,8 @@ describe("Billing", () => {
     expect(page.body).toContain("£17.00 on Plus");
     const siteId = /name="site" value="([^"]+)"/.exec(page.body)![1];
     expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "plus" })).headers.location).toBe("/midnight-mango/billing?plan=1#sites");
-    expect((await send(adminHost, "/midnight-mango/billing", { cookie })).body).toContain("Plus: 1 Site at £17.00 per month");
+    // The price depends on the volume discount, and other files' Sites (one per Base template) can reach the 10-Site tier.
+    expect((await send(adminHost, "/midnight-mango/billing", { cookie })).body).toMatch(/Plus: 1 Site at £\d+\.\d\d per month/);
     expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "standard" })).headers.location).toBe(`/midnight-mango/billing/sites/${siteId}/standard`);
     const confirm = await send(adminHost, `/midnight-mango/billing/sites/${siteId}/standard`, { cookie });
     expect(confirm.status).toBe(200);
