@@ -222,7 +222,7 @@ function pausedMessage({ paused, resumesAt, hourCap, pro }: StepAllowance) {
     case "hourly":
       return `Paused: this Site has taken ${hourCap} steps in the last hour, the most for now. Steps start again at ${resumesAt ? formatSiteDateTime(resumesAt) : "the end of the hour"}.`;
     case "pro-used-up":
-      return `Paused: this Site has used this month's ${pro?.cap ?? ""} Pro steps. They start again on ${pro ? formatSiteDate(pro.resetsAt) : "the 1st of next month"}. You can still change the Pages and Theme by hand.`;
+      return `Paused: this Site has used this month's Pro steps. They start again on ${pro ? formatSiteDate(pro.resetsAt) : "the 1st of next month"}. You can still change the Pages and Theme by hand.`;
     case "used-up":
       return "Paused: this Site has used all its steps with the AI site creator. You can still change the Pages and Theme by hand.";
     case "ended":

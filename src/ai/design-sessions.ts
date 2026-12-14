@@ -22,7 +22,7 @@ import { pictureFieldOf, withPlacedImages } from "./placed-images";
 import { checkDesign, type DesignCheckRun } from "./design-checks";
 import { designCustomCss } from "./design-preview";
 import { standInDesignModel } from "./stand-in-design-model";
-import { requireCreatorBought, requireFreeBrief, stepAllowance } from "./creator-purchase";
+import { pauseError, requireCreatorBought, requireFreeBrief, stepAllowance } from "./creator-purchase";
 
 /**
  * The AI site creator's Design sessions (CONTEXT.md: Design session). A
@@ -506,14 +506,18 @@ export const REFINE_SITE_BRIEF = "Refine the Site as it is.";
 
 /**
  * Start refining the Site as it already is, with no brief or directions:
- * for a Site with steps to take but nothing built by the creator, such as one
- * on the Pro Plan (#216). Each step then works on the Site's Drafts as usual.
+ * for a Site on the Pro Plan, whose monthly steps may be used whether or not
+ * the creator built it (#216). Each step then works on the Site's Drafts as
+ * usual. A Site keeps one such session: asking again goes back to it.
  * Returns the session's id.
  */
 export async function startRefiningSite(db: Db, actor: Actor, siteId: string, options: { now?: Date } = {}) {
   const site = await siteForDesign(db, actor, siteId);
   const allowance = await stepAllowance(db, siteId, options.now ?? new Date());
-  if (!allowance.next) throw new WorkspaceError(allowance.paused === "hourly" ? "design-steps-hourly" : allowance.pro ? "pro-steps-used-up" : "creator-not-bought");
+  if (!allowance.pro) throw new WorkspaceError("refine-needs-pro");
+  if (allowance.paused) throw pauseError(allowance.paused);
+  const [open] = await db.select({ id: designSessions.id }).from(designSessions).where(and(eq(designSessions.siteId, siteId), eq(designSessions.refinesSite, true))).limit(1);
+  if (open) return open.id;
   const [session] = await db.insert(designSessions).values({ siteId, createdBy: actor.id, brief: REFINE_SITE_BRIEF, refinesSite: true }).returning({ id: designSessions.id });
   log.info("design.refine_started", { designSessionId: session.id, siteId, artistId: site.artistId });
   return session.id;

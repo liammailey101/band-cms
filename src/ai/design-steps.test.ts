@@ -89,10 +89,12 @@ describe("refining a built Site in steps", () => {
     const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Pro Band" });
     await setStaffRoles(db, workspace.id, designer.id, { [artist.id]: "designer" });
     const site = await createSite(db, workspace.id, artist.id, { name: "Pro", subdomain: "pro-band", template: "photo-hero" });
-    await expect(startRefiningSite(db, designer, site.id)).rejects.toMatchObject({ code: "creator-not-bought" });
+    await expect(startRefiningSite(db, designer, site.id)).rejects.toMatchObject({ code: "refine-needs-pro" });
 
     await setSitePlan(db, workspace.id, site.id, "pro", null);
     const sessionId = await startRefiningSite(db, designer, site.id);
+    // Asking again goes back to the same session.
+    expect(await startRefiningSite(db, designer, site.id)).toBe(sessionId);
     const { number } = await takeDesignStep(db, designer, site.id, sessionId, { suggestion: "Darker header", pictures: [] }, standInDesignModel());
     expect(number).toBe(1);
     expect(await stepsOf(sessionId)).toMatchObject([{ status: "done", allowance: "pro" }]);

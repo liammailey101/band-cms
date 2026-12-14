@@ -20,3 +20,9 @@ export async function artistHasPlusSite(db: Pick<Db, "select">, artistId: string
   const rows = await db.select({ plan: sites.plan }).from(sites).where(eq(sites.artistId, artistId));
   return rows.some((site) => planHasPlus(site.plan));
 }
+
+/** Whether the Site is on the Pro Plan; false for a Site that doesn't exist. */
+export async function siteHasPro(db: Pick<Db, "select">, siteId: string) {
+  const [site] = await db.select({ plan: sites.plan }).from(sites).where(eq(sites.id, siteId));
+  return site ? planHasPro(site.plan) : false;
+}

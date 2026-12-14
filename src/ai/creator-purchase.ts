@@ -4,8 +4,9 @@ import { WorkspaceError, type WorkspaceErrorCode } from "../admin/workspace-erro
 import { customerIdFor } from "../billing/billing";
 import { AI_CREATOR_LOOKUP_KEY, type BillingGateway } from "../billing/gateway";
 import type { Db } from "../db/client";
-import { aiPurchaseAsks, aiPurchases, designSessions, designSteps, sites, staff, workspaces } from "../db/schema";
-import { planHasPro } from "../billing/plus-check";
+import { aiPurchaseAsks, aiPurchases, designSessions, designSteps, staff, workspaces, type StepSource } from "../db/schema";
+import { siteHasPro } from "../billing/plus-check";
+import { PRO_STEPS_PER_MONTH } from "../billing/pricing";
 import { parseSiteDateTime, siteDateParts } from "../content/dates";
 import type { Mailer } from "../email/mailer";
 import { log } from "../observability/log";
@@ -28,8 +29,7 @@ export const CREATOR_DAYS = 30;
 /** Fair use: the most steps in those days, and in any hour. */
 export const CREATOR_STEP_CAP = 300;
 export const CREATOR_STEPS_PER_HOUR = 60;
-/** Steps a Site on the Pro Plan gets each UK calendar month, used after the creator's days; not carried over (#216). */
-export const PRO_STEPS_PER_MONTH = 30;
+export { PRO_STEPS_PER_MONTH };
 /** How long a Designer waits before asking the owners again about the same Site. */
 const ASK_AGAIN_AFTER_MS = 3600_000;
 /** How long the screen says it is waiting for Stripe after an owner went to pay. */
@@ -106,8 +106,8 @@ export async function requireCreatorBought(db: Db, siteId: string, now: Date) {
 /** Why steps are paused: never bought, its days ended, all its steps used (the creator's or this month's Pro steps), or too many in the last hour. */
 export type StepPause = "not-bought" | "ended" | "used-up" | "pro-used-up" | "hourly";
 
-/** What a step is taken from: the creator's 30 days, or the Pro Plan's steps this month (#216). Step packs (#217) come after both. */
-export type StepSource = "creator" | "pro";
+/** What a step is taken from (step packs, #217, come after both). */
+export type { StepSource };
 
 export type StepAllowance = {
   /** The creator's days, while open: steps taken in them (done, undone or still working; failed ones don't count) of the cap. */
@@ -137,7 +137,12 @@ async function stepsSince(db: Pick<Db, "select">, siteId: string, from: Date) {
 export function proMonth(now: Date) {
   const { year, month } = siteDateParts(now);
   const next = month === "12" ? `${Number(year) + 1}-01` : `${year}-${String(Number(month) + 1).padStart(2, "0")}`;
-  return { from: parseSiteDateTime(`${year}-${month}-01T00:00`)!, resetsAt: parseSiteDateTime(`${next}-01T00:00`)! };
+  const startOf = (yearMonth: string) => {
+    const start = parseSiteDateTime(`${yearMonth}-01T00:00`);
+    if (!start) throw new Error(`No UK midnight on ${yearMonth}-01`);
+    return start;
+  };
+  return { from: startOf(`${year}-${month}`), resetsAt: startOf(next) };
 }
 
 /**
@@ -146,9 +151,8 @@ export function proMonth(now: Date) {
  * first, then the Pro Plan's steps for the month.
  */
 export async function stepAllowance(db: Pick<Db, "select">, siteId: string, now: Date): Promise<StepAllowance> {
-  const [window, [site]] = await Promise.all([windowOf(db, siteId, now), db.select({ plan: sites.plan }).from(sites).where(eq(sites.id, siteId))]);
+  const [window, onPro] = await Promise.all([windowOf(db, siteId, now), siteHasPro(db, siteId)]);
   const month = proMonth(now);
-  const onPro = site ? planHasPro(site.plan) : false;
   const hourAgo = new Date(now.getTime() - HOUR_MS);
   const earliest = [hourAgo, ...(window ? [window.from] : []), ...(onPro ? [month.from] : [])].reduce((a, b) => (a < b ? a : b));
   const steps = await stepsSince(db, siteId, earliest);
@@ -174,6 +178,9 @@ export async function stepAllowance(db: Pick<Db, "select">, siteId: string, now:
   return { creator, pro, hourUsed: recent.length, hourCap: CREATOR_STEPS_PER_HOUR, resumesAt, next: paused ? null : source, paused };
 }
 
+/** The refusal for a step started while paused. */
+export const pauseError = (paused: StepPause) => new WorkspaceError(PAUSE_ERRORS[paused]);
+
 const PAUSE_ERRORS: Record<StepPause, WorkspaceErrorCode> = {
   "not-bought": "creator-not-bought",
   ended: "creator-ended",
@@ -191,7 +198,7 @@ const PAUSE_ERRORS: Record<StepPause, WorkspaceErrorCode> = {
 export async function requireStepAllowed(db: Pick<Db, "select" | "execute">, siteId: string, now: Date): Promise<StepSource> {
   await db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`ai-steps:${siteId}`}, 0))`);
   const { paused, next } = await stepAllowance(db, siteId, now);
-  if (paused || !next) throw new WorkspaceError(PAUSE_ERRORS[paused ?? "not-bought"]);
+  if (paused || !next) throw pauseError(paused ?? "not-bought");
   return next;
 }
 

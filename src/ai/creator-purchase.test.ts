@@ -6,7 +6,7 @@ import { setStaffRoles } from "../admin/staff";
 import { handleBillingEvent } from "../billing/billing";
 import { setSitePlan } from "../billing/plan";
 import type { BillingGateway } from "../billing/gateway";
-import { aiPurchases, designSessions, designSteps } from "../db/schema";
+import { aiPurchases, designSessions, designSteps, type StepSource } from "../db/schema";
 import type { Email } from "../email/mailer";
 import {
   askOwnersToBuyCreator,
@@ -190,7 +190,7 @@ describe("the Pro Plan's steps (#216)", () => {
   /** Steps taken from the Pro Plan's month at these times. */
   async function givenProSteps(siteId: string, times: Date[]) {
     const [session] = await db.insert(designSessions).values({ siteId, brief: "x", refinesSite: true }).returning();
-    await db.insert(designSteps).values(times.map((createdAt, i) => ({ sessionId: session.id, number: i + 1, suggestion: "x", status: "done", createdAt, allowance: "pro" as const })));
+    await db.insert(designSteps).values(times.map((createdAt, i) => ({ sessionId: session.id, number: i + 1, suggestion: "x", status: "done", createdAt, allowance: "pro" as StepSource })));
   }
 
   it("gives a Pro Site 30 steps each UK month without the creator, not carried over, and stops when it leaves Pro", async () => {

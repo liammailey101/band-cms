@@ -1848,6 +1848,9 @@ export type StoredAim = { componentId: string; name: string; path: string; part:
  * the Designer's suggestion, what the creator answered, and what the Site's
  * Drafts held before it, for Undo. Only one step of a session works at a time.
  */
+/** What a design step is taken from: the creator's 30 days, or the Pro Plan's steps this month (#216). */
+export type StepSource = "creator" | "pro";
+
 export const designSteps = pgTable(
   "design_steps",
   {
@@ -1868,9 +1871,9 @@ export const designSteps = pgTable(
     /** Artist profile text the creator proposed, waiting for a person to accept (#214). */
     profileProposal: jsonb("profile_proposal").$type<ProfileProposal>(),
     /** "working" while the creator thinks, then "done" or "failed". */
-    /** What the step was taken from: "creator" (its 30 days) or "pro" (the Pro Plan's month); null for steps from before #216, the creator's. */
-    allowance: text("allowance").$type<"creator" | "pro">(),
     status: text("status").notNull().default("working"),
+    /** What the step was taken from (null for steps from before #216: the creator's). */
+    allowance: text("allowance").$type<StepSource>(),
     /** What the creator says it changed, shown in the chat. */
     reply: text("reply"),
     /** Why it failed: "refused", "failed", or "changed" (its CSS would have undone a hand edit made meanwhile). */

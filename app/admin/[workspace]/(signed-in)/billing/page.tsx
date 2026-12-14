@@ -12,8 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { billingForOwner } from "@/billing/billing";
 import { stripeGateway } from "@/billing/gateway";
-import { PRO_STEPS_PER_MONTH } from "@/ai/creator-purchase";
-import { BILLING_INTERVALS, formatPounds, MAX_PRICED_SITES, PLAN_NAMES, PLAN_PENCE_PER_SITE_MONTH, PLANS, VOLUME_DISCOUNTS } from "@/billing/pricing";
+import { BILLING_INTERVALS, PRO_STEPS_PER_MONTH, formatPounds, MAX_PRICED_SITES, PLAN_NAMES, PLAN_PENCE_PER_SITE_MONTH, PLANS, VOLUME_DISCOUNTS } from "@/billing/pricing";
 import { NativeSelect, NativeSelectOption } from "@/admin/ui/native-select";
 import { getDb } from "@/db/client";
 

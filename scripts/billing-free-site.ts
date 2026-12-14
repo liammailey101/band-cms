@@ -8,7 +8,7 @@ import { sites } from "../src/db/schema";
  * Mark a Site free until a date, or billed again: for us, never Workspaces.
  *   npm run billing:free-site -- undertones 2027-12-10
  *   npm run billing:free-site -- undertones none
- * "plus" or "pro" after the date puts the Site on that Plan too (the pilot's Sites are on Pro, free):
+ * "plus" or "pro" after the date puts the Site on that Plan too (such as the pilot's free Sites):
  *   npm run billing:free-site -- undertones 2027-12-10 pro
  * Moving a Site back to Standard is done on the Billing screen, which stops its Plus features first.
  */
