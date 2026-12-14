@@ -1707,3 +1707,30 @@ export const designSessions = pgTable(
   },
   (t) => [index("design_sessions_site").on(t.siteId)],
 );
+
+/**
+ * A Get help request a Staff member sent from the admin (issue #218): kept so
+ * a request whose email failed is not lost, and to limit how many one Staff
+ * member sends an hour. Workspace, Site, admin page and Plan are as they were
+ * when sent.
+ */
+export const helpRequests = pgTable(
+  "help_requests",
+  {
+    id: id(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id").references(() => staff.id, { onDelete: "set null" }),
+    siteId: uuid("site_id").references(() => sites.id, { onDelete: "set null" }),
+    /** The admin path the Staff member asked from, such as /midnight-mango/sites/<id>/theme. */
+    page: text("page").notNull().default(""),
+    /** The Site's Plan when sent; null when the request is about no one Site. */
+    plan: text("plan"),
+    priority: boolean("priority").notNull().default(false),
+    message: text("message").notNull(),
+    emailStatus: text("email_status").notNull().default("failed"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("help_requests_staff_time").on(t.staffId, t.createdAt), index("help_requests_workspace").on(t.workspaceId)],
+);

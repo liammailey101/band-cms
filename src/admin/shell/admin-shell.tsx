@@ -29,6 +29,7 @@ import {
   CreditCardIcon,
   type LucideIcon,
   SearchIcon,
+  LifeBuoyIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { Input } from "../ui/input";
@@ -169,6 +170,17 @@ export function AdminShell({ slug, path, workspace, staff, theme, artists, artis
           </div>
         ))}
       </nav>
+
+      <div className="px-3 pb-2">
+        <Link
+          href={`${adminPath(slug, "/help")}?from=${encodeURIComponent(path)}`}
+          aria-current={path.startsWith(adminPath(slug, "/help")) ? "page" : undefined}
+          className="flex h-9 items-center gap-2.5 rounded-md px-2 text-foreground hover:bg-muted aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground"
+        >
+          <LifeBuoyIcon aria-hidden="true" strokeWidth={1.75} className="size-[18px] shrink-0" />
+          Get help
+        </Link>
+      </div>
 
       <div className="border-t p-3">
         <Disclosure
