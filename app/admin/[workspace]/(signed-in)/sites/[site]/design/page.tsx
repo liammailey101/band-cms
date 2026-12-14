@@ -27,7 +27,7 @@ import {
   type DesignDirectionSummary,
   type DesignSessionSummary,
 } from "@/ai/design-sessions";
-import { CREATOR_DAYS, CREATOR_STEP_CAP, CREATOR_STEPS_PER_HOUR, creatorFor, FREE_BRIEFS, stepAllowance, type StepAllowance } from "@/ai/creator-purchase";
+import { CREATOR_DAYS, CREATOR_STEP_CAP, CREATOR_STEPS_PER_HOUR, creatorFor, FREE_BRIEFS, stepAllowance, type CreatorStatus, type StepAllowance } from "@/ai/creator-purchase";
 import { stripeGateway } from "@/billing/gateway";
 import { formatSiteDate, formatSiteDateTime } from "@/content/dates";
 import { getDb } from "@/db/client";
@@ -74,7 +74,7 @@ export default async function DesignScreen({ params, searchParams }: Props) {
   const confirming = query.session && query.confirm ? { sessionId: query.session, directionId: query.confirm } : null;
   const replaced = confirming ? await draftsReplacedByBuilding(getDb(), staff, siteId, confirming.sessionId, confirming.directionId).catch(notFoundOnRefusal) : [];
   const [creator, allowance] = await Promise.all([creatorFor(getDb(), siteId, now), stepAllowance(getDb(), siteId, now)]);
-  const buildAs: BuildAs = creator.window ? "build" : staff.isOwner ? (stripeGateway() ? "pay" : "none") : "ask";
+  const buildAs: BuildAs = creator.window ? "build" : creator.waitingForPayment ? "none" : staff.isOwner ? (stripeGateway() ? "pay" : "none") : "ask";
   const notice = query.built
     ? builtNotice(query)
     : query.paid
@@ -338,6 +338,7 @@ function DirectionCard({ sessionId, direction, preview, base, built, buildAs }: 
           </form>
         ) : buildAs === "ask" ? (
           <form method="post" action={`${base}/ask`}>
+            <input type="hidden" name="session" value={sessionId} />
             <Button type="submit">
               Ask your owner to pay
               <span className="sr-only">{` to build ${name}`}</span>
@@ -365,7 +366,7 @@ const CREATOR_PRICE = "£149";
  * price and what it includes, and the way to pay (owners) or ask (Designers);
  * once paid, the days left and steps used.
  */
-function CreatorPanel({ creator, allowance, buildAs, base }: { creator: Awaited<ReturnType<typeof creatorFor>>; allowance: StepAllowance; buildAs: BuildAs; base: string }) {
+function CreatorPanel({ creator, allowance, buildAs, base }: { creator: CreatorStatus; allowance: StepAllowance; buildAs: BuildAs; base: string }) {
   return (
     <section id="creator" aria-labelledby="creator-heading" className="mb-8 grid max-w-3xl gap-3 rounded-lg border bg-card p-4">
       <h2 id="creator-heading" className="font-semibold">

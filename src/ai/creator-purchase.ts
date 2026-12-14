@@ -19,8 +19,11 @@ import { siteForDesign } from "../page-builder/page-builder";
  * at a cap, steps pause.
  */
 
+/** Design briefs a Site may write before the creator is bought. */
 export const FREE_BRIEFS = 2;
+/** How long the creator stays open on a Site after it is paid for. */
 export const CREATOR_DAYS = 30;
+/** Fair use: the most steps in those days, and in any hour. */
 export const CREATOR_STEP_CAP = 300;
 export const CREATOR_STEPS_PER_HOUR = 60;
 /** How long a Designer waits before asking the owners again about the same Site. */
@@ -79,12 +82,14 @@ export async function creatorFor(db: Db, siteId: string, now: Date) {
       .where(and(eq(aiPurchases.siteId, siteId), eq(aiPurchases.status, "pending"), gt(aiPurchases.createdAt, new Date(now.getTime() - WAITING_FOR_PAYMENT_MS))))
       .limit(1),
   ]);
-  return { window, bought, freeBriefsLeft: bought ? null : Math.max(0, FREE_BRIEFS - briefs), waitingForPayment: !window && Boolean(pending) };
+  return { window, bought, freeBriefsLeft: window ? null : Math.max(0, FREE_BRIEFS - briefs), waitingForPayment: !window && Boolean(pending) };
 }
 
-/** Before a brief is sent: past the free briefs, the creator must have been bought for the Site. */
-export async function requireFreeBrief(db: Db, siteId: string) {
-  if (await everBought(db, siteId)) return;
+export type CreatorStatus = Awaited<ReturnType<typeof creatorFor>>;
+
+/** Before a brief is sent: past the free briefs, only while the creator is bought and its days last. */
+export async function requireFreeBrief(db: Db, siteId: string, now: Date) {
+  if (await windowOf(db, siteId, now)) return;
   if ((await briefsWritten(db, siteId)) >= FREE_BRIEFS) throw new WorkspaceError("design-free-briefs-used");
 }
 
@@ -94,6 +99,7 @@ export async function requireCreatorBought(db: Db, siteId: string, now: Date) {
   throw new WorkspaceError((await everBought(db, siteId)) ? "creator-ended" : "creator-not-bought");
 }
 
+/** Why steps are paused: never bought, its days ended, all its steps used, or too many in the last hour. */
 export type StepPause = "not-bought" | "ended" | "used-up" | "hourly";
 
 export type StepAllowance = {
@@ -165,10 +171,22 @@ export async function startCreatorPurchase(db: Db, actor: Actor, siteId: string,
   if (!actor.isOwner) throw new WorkspaceError("owner-only");
   const site = await siteForDesign(db, actor, siteId);
   const now = options.now ?? new Date();
-  if (await windowOf(db, siteId, now)) throw new WorkspaceError("creator-already-bought");
+  const creator = await creatorFor(db, siteId, now);
+  if (creator.window) throw new WorkspaceError("creator-already-bought");
+  // Someone went to pay within the hour: not a second charge while Stripe confirms the first.
+  if (creator.waitingForPayment) throw new WorkspaceError("creator-payment-waiting");
   const customerId = await customerIdFor(db, actor.workspaceId, gateway);
-  const { checkoutId, url } = await gateway.paymentUrl({ customerId, workspaceId: actor.workspaceId, lookupKey: AI_CREATOR_LOOKUP_KEY, ...urls });
-  const [purchase] = await db.insert(aiPurchases).values({ siteId, kind: "creator", status: "pending", checkoutId, startedBy: actor.id, createdAt: now }).returning({ id: aiPurchases.id });
+  // Kept before Stripe is asked, so a payment on the page always has its purchase to mark paid.
+  const [purchase] = await db.insert(aiPurchases).values({ siteId, kind: "creator", status: "pending", startedBy: actor.id, createdAt: now }).returning({ id: aiPurchases.id });
+  let made: { checkoutId: string; url: string };
+  try {
+    made = await gateway.paymentUrl({ customerId, workspaceId: actor.workspaceId, lookupKey: AI_CREATOR_LOOKUP_KEY, ...urls });
+  } catch (error) {
+    await db.delete(aiPurchases).where(eq(aiPurchases.id, purchase.id));
+    throw error;
+  }
+  const { checkoutId, url } = made;
+  await db.update(aiPurchases).set({ checkoutId }).where(eq(aiPurchases.id, purchase.id));
   log.info("design.creator_checkout_started", { purchaseId: purchase.id, siteId, artistId: site.artistId });
   return url;
 }
@@ -179,6 +197,7 @@ export async function startCreatorPurchase(db: Db, actor: Actor, siteId: string,
  * Once an hour per Site at most. Returns how many owners were emailed.
  */
 export async function askOwnersToBuyCreator(db: Db, mailer: Mailer, actor: Actor & { name: string }, siteId: string, input: { link: string; now?: Date }) {
+  // `link` may point at the brief whose direction the Designer wants built.
   const now = input.now ?? new Date();
   const site = await siteForDesign(db, actor, siteId);
   if (await windowOf(db, siteId, now)) throw new WorkspaceError("creator-already-bought");

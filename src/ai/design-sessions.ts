@@ -197,7 +197,7 @@ export async function startDesignSession(
     .from(designSessions)
     .where(and(eq(designSessions.siteId, siteId), gte(designSessions.createdAt, since)));
   if (sent >= DESIGN_BRIEFS_PER_DAY) throw new WorkspaceError("design-briefs-used-up");
-  await requireFreeBrief(db, siteId);
+  await requireFreeBrief(db, siteId, new Date());
 
   const [session] = await db.insert(designSessions).values({ siteId, createdBy: actor.id, brief }).returning({ id: designSessions.id });
   log.info("design.session_started", {

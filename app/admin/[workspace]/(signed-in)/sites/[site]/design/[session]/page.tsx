@@ -189,11 +189,6 @@ function fixSuggestion(check: DesignCheck) {
   return `Fix these accessibility problems: ${check.failures.map(plainFailure).join(" ")}`.slice(0, STEP_SUGGESTION_MAX_LENGTH);
 }
 
-/**
- * The design's last accessibility check (#213): WCAG 2.2 AA at desktop and
- * phone width on each Page, after every step. While anything fails, the
- * Pages and Theme can't be published.
- */
 /** Steps used of the creator's 300 (#215), as words with a bar beside them. */
 function StepsMeter({ allowance }: { allowance: StepAllowance }) {
   const { used, cap, endsAt } = allowance;
@@ -220,11 +215,17 @@ function pausedMessage({ paused, resumesAt, hourCap }: StepAllowance) {
       return "Paused: this Site has used all its steps with the AI site creator. You can still change the Pages and Theme by hand.";
     case "ended":
       return "Paused: this Site's 30 days with the AI site creator have ended. You can still change the Pages and Theme by hand.";
+    case "not-bought":
     default:
       return "Paused: Design with AI isn't paid for on this Site. A Workspace owner can pay on the Design with AI screen.";
   }
 }
 
+/**
+ * The design's last accessibility check (#213): WCAG 2.2 AA at desktop and
+ * phone width on each Page, after every step. While anything fails, the
+ * Pages and Theme can't be published.
+ */
 function DesignCheckPanel({ check, base, working, canAsk }: { check: DesignCheck | null; base: string; working: boolean; canAsk: boolean }) {
   const when = check ? formatSiteDateTime(new Date(check.checkedAt)) : null;
   return (

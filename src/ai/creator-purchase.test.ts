@@ -81,12 +81,14 @@ describe("paying for the AI site creator", () => {
   it("lets a Site write 2 briefs free, and more once the creator is bought", async () => {
     const { site } = await given();
     expect(FREE_BRIEFS).toBe(2);
-    await requireFreeBrief(db, site.id);
+    await requireFreeBrief(db, site.id, now);
     await db.insert(designSessions).values([{ siteId: site.id, brief: "one" }, { siteId: site.id, brief: "failed", failure: "failed" }, { siteId: site.id, brief: "two" }]);
     // A brief that came back with nothing doesn't use up a free one.
-    await expect(requireFreeBrief(db, site.id)).rejects.toMatchObject({ code: "design-free-briefs-used" });
+    await expect(requireFreeBrief(db, site.id, now)).rejects.toMatchObject({ code: "design-free-briefs-used" });
     await grantCreator(db, site.id, { now });
-    await requireFreeBrief(db, site.id);
+    await requireFreeBrief(db, site.id, now);
+    // Once its days end, no more briefs until it is bought again.
+    await expect(requireFreeBrief(db, site.id, new Date(now.getTime() + CREATOR_DAYS * DAY))).rejects.toMatchObject({ code: "design-free-briefs-used" });
   });
 
   it("sends an owner to Stripe to pay £149, and opens 30 days of steps once Stripe says it is paid", async () => {
@@ -98,6 +100,9 @@ describe("paying for the AI site creator", () => {
     expect(url).toBe("https://checkout.stripe.test/c/1");
     expect(calls).toEqual([`customer ${workspace.id}`, "pay cus_1 bandcms-ai-creator https://admin.test/ok"]);
     expect((await creatorFor(db, site.id, now)).waitingForPayment).toBe(true);
+    // Not charged twice while Stripe confirms the first payment.
+    await expect(startCreatorPurchase(db, owner, site.id, gateway, urls, { now })).rejects.toMatchObject({ code: "creator-payment-waiting" });
+    expect(await db.select({ checkoutId: aiPurchases.checkoutId, status: aiPurchases.status }).from(aiPurchases)).toEqual([{ checkoutId: "cs_1", status: "pending" }]);
     await expect(requireCreatorBought(db, site.id, now)).rejects.toMatchObject({ code: "creator-not-bought" });
 
     await handleBillingEvent(db, { type: "payment-completed", checkoutId: "cs_1" }, { now });
