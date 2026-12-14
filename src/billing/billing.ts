@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
-import { artists, billingAccounts, sites, workspaces } from "../db/schema";
+import { aiPurchases, artists, billingAccounts, sites, workspaces } from "../db/schema";
 import { log } from "../observability/log";
 import { stripeGateway, type BillingEvent, type BillingGateway } from "./gateway";
 import { discountFor, isBillingInterval, quote, type BilledSites, type Plan } from "./pricing";
@@ -76,6 +76,16 @@ export async function billingForOwner(db: Db, workspaceId: string, options: Opti
   };
 }
 
+/** The Workspace's Stripe customer, made the first time it pays for anything. */
+export async function customerIdFor(db: Db, workspaceId: string, gateway: BillingGateway) {
+  const account = await accountOf(db, workspaceId);
+  if (account?.stripeCustomerId) return account.stripeCustomerId;
+  const [workspace] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, workspaceId));
+  const customerId = await gateway.createCustomer({ name: workspace.name, workspaceId });
+  await saveAccount(db, workspaceId, { stripeCustomerId: customerId });
+  return customerId;
+}
+
 /** Start paying: a Stripe Checkout page for the billed Sites, making the Stripe customer the first time. */
 export async function startCheckout(db: Db, workspaceId: string, gateway: BillingGateway, urls: { successUrl: string; cancelUrl: string }, options: Options = {}) {
   const now = options.now ?? new Date();
@@ -86,12 +96,7 @@ export async function startCheckout(db: Db, workspaceId: string, gateway: Billin
   const lines = linesFor(billedSites);
   if (quote(billedSites, interval).kind === "custom") throw new WorkspaceError("billing-custom");
   if (lines.quantity === 0) throw new WorkspaceError("billing-nothing-to-pay");
-  let customerId = account?.stripeCustomerId ?? null;
-  if (!customerId) {
-    const [workspace] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, workspaceId));
-    customerId = await gateway.createCustomer({ name: workspace.name, workspaceId });
-    await saveAccount(db, workspaceId, { stripeCustomerId: customerId });
-  }
+  const customerId = await customerIdFor(db, workspaceId, gateway);
   log.info("billing.checkout_started", { workspaceId, interval, quantity: lines.quantity, plusQuantity: lines.plusQuantity });
   return gateway.checkoutUrl({ customerId, workspaceId, interval, ...lines, ...urls });
 }
@@ -171,8 +176,22 @@ export async function syncAllBilling(db: Db, gateway: BillingGateway | null, opt
  * order, so a subscription change can arrive first (matched by its
  * customer) and the Checkout then leaves its status alone.
  */
-export async function handleBillingEvent(db: Db, event: BillingEvent) {
+export async function handleBillingEvent(db: Db, event: BillingEvent, options: Options = {}) {
   if (event.type === "ignored") return;
+  if (event.type === "payment-completed") {
+    // A one-off payment: the AI site creator (#215). Its 30 days start now. Stripe may send this twice.
+    const paid = await db
+      .update(aiPurchases)
+      .set({ status: "paid", activeFrom: options.now ?? new Date() })
+      .where(and(eq(aiPurchases.checkoutId, event.checkoutId), eq(aiPurchases.status, "pending")))
+      .returning({ id: aiPurchases.id, siteId: aiPurchases.siteId, kind: aiPurchases.kind });
+    if (paid[0]) log.info("billing.purchase_paid", { purchaseId: paid[0].id, siteId: paid[0].siteId, kind: paid[0].kind });
+    else {
+      const [known] = await db.select({ id: aiPurchases.id }).from(aiPurchases).where(eq(aiPurchases.checkoutId, event.checkoutId));
+      if (!known) log.warn("billing.event_unmatched", { event: "payment-completed" });
+    }
+    return;
+  }
   if (event.type === "checkout-completed") {
     const [workspace] = await db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, event.workspaceId));
     if (!workspace) {

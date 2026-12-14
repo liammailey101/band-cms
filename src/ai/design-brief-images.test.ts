@@ -20,6 +20,7 @@ import { checkStep } from "./design-steps";
 import { pictureFieldOf } from "./placed-images";
 import { RECORDED_DIRECTIONS } from "./recorded-designs";
 import { standInDesignModel } from "./stand-in-design-model";
+import { grantCreator } from "./creator-purchase";
 
 const db = useTestDb({ beforeEach, afterAll });
 let storage: MediaStorage;
@@ -38,6 +39,8 @@ async function givenSite() {
   const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
   await setStaffRoles(db, workspace.id, designer.id, { [artist.id]: "designer" });
   const site = await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones" });
+  // The AI site creator is paid for on this Site (#215: src/ai/creator-purchase.test.ts covers paying).
+  await grantCreator(db, site.id);
   return { designer, artist, site };
 }
 

@@ -83,6 +83,9 @@ const NOT_SHOWN_ON_SITES = [
   "design_steps",
   "design_brief_images",
   "design_reference_sites",
+  // Paying for the AI site creator: admin only.
+  "ai_purchases",
+  "ai_purchase_asks",
 ];
 
 describe("tables Site pages read (#152)", () => {

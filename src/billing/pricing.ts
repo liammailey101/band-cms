@@ -29,6 +29,9 @@ export type Quote =
 export const PLAN_PENCE_PER_SITE_MONTH: Record<Plan, number> = { standard: 1200, plus: 1700 };
 /** The most Sites priced automatically; more and the price is agreed with us. */
 export const MAX_PRICED_SITES = 150;
+
+/** The AI site creator, once per Site, ex-VAT (#215): no volume discount. */
+export const AI_CREATOR_PENCE = 14900;
 /** Volume discounts, highest first: from this many billed Sites, every Site costs this much less. */
 export const VOLUME_DISCOUNTS = [
   { fromSites: 50, percent: 20 },

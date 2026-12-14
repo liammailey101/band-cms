@@ -19,6 +19,7 @@ function fakeGateway() {
       calls.push(`checkout ${quantity} plus ${plusQuantity} at ${discountPercent}%`);
       return "https://checkout.stripe.test/c/1";
     },
+    paymentUrl: async () => ({ checkoutId: "cs_1", url: "https://checkout.stripe.test/c/1" }),
     portalUrl: async () => "https://billing.stripe.test/p/1",
     async setSubscription({ interval, quantity, plusQuantity, discountPercent }) {
       calls.push(`set ${interval} ${quantity} plus ${plusQuantity} at ${discountPercent}%`);

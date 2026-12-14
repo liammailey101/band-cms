@@ -19,6 +19,7 @@ import { designPreviewToken, loadDesignPreview } from "./design-preview";
 import { buildFromDirection, designSessionsFor, draftsReplacedByBuilding, mixDirections, startDesignSession } from "./design-sessions";
 import { RECORDED_DIRECTIONS } from "./recorded-designs";
 import { standInDesignModel } from "./stand-in-design-model";
+import { grantCreator } from "./creator-purchase";
 
 const db = useTestDb({ beforeEach, afterAll });
 const now = new Date("2026-12-14T12:00:00Z");
@@ -35,6 +36,8 @@ async function givenSite(options: { template?: string } = {}) {
   await setContributorSettings(db, workspace.id, artist.id, { enabled: true, approval: false });
   await setStaffRoles(db, workspace.id, contributor.id, { [artist.id]: "contributor" });
   const site = { ...(await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones", template: options.template })), artistId: artist.id };
+  // The AI site creator is paid for on this Site (#215: src/ai/creator-purchase.test.ts covers paying).
+  await grantCreator(db, site.id);
   const other = { ...(await createSite(db, workspace.id, artist.id, { name: "Tour", subdomain: "undertones-tour" })), artistId: artist.id };
   return { owner, designer, editor, contributor, site, other };
 }
@@ -297,6 +300,20 @@ describe("building the Site from a direction", () => {
     builtCounts(await buildFromDirection(db, designer, site.id, id, second.id, { replaceDrafts: true }));
     expect((await loadSiteTheme(db, site.id, { preview: true })).customCss).toContain(second.css);
     expect(await sessionRow(id)).toMatchObject({ builtDirectionId: second.id });
+  });
+
+  it("needs the AI site creator bought for the Site, after its 2 free briefs (#215)", async () => {
+    const { designer, other } = await givenSite();
+    const first = await startDesignSession(db, designer, other.id, { brief: "punk" }, standInDesignModel());
+    await startDesignSession(db, designer, other.id, { brief: "folk" }, standInDesignModel());
+    await expect(startDesignSession(db, designer, other.id, { brief: "stage" }, standInDesignModel())).rejects.toMatchObject({ code: "design-free-briefs-used" });
+    const [direction] = await directionsOf(first);
+    await expect(buildFromDirection(db, designer, other.id, first, direction.id, { replaceDrafts: true })).rejects.toMatchObject({ code: "creator-not-bought" });
+    expect(await sessionRow(first)).toMatchObject({ builtDirectionId: null });
+
+    await grantCreator(db, other.id);
+    await buildFromDirection(db, designer, other.id, first, direction.id, { replaceDrafts: true });
+    await startDesignSession(db, designer, other.id, { brief: "stage" }, standInDesignModel());
   });
 
   it("refuses a direction from another session or Site", async () => {

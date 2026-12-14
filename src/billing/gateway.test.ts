@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { makeStripeGateway, stripeGateway } from "./gateway";
+import { AI_CREATOR_LOOKUP_KEY, makeStripeGateway, stripeGateway } from "./gateway";
 
 const SECRET = "whsec_test_secret";
 
@@ -64,6 +64,51 @@ describe("the Stripe gateway", () => {
     const update = new URLSearchParams(sent.filter((call) => call.url.endsWith("/v1/subscriptions/sub_1") && call.method === "POST").at(-1)!.body);
     expect([update.get("items[0][id]"), update.get("items[0][quantity]")]).toEqual(["si_sites", "3"]);
     expect([update.get("items[1][id]"), update.get("items[1][deleted]")]).toEqual(["si_plus", "true"]);
+  });
+
+  it("takes a one-off payment, such as the AI site creator, on a Checkout page with VAT added", async () => {
+    const sent: { url: string; body: string }[] = [];
+    const answer = (url: string) =>
+      url.includes("/v1/prices") ? { object: "list", data: [{ id: "price_creator" }], has_more: false } : { id: "cs_pay", url: "https://checkout.stripe.test/c/pay" };
+    const fetchFn = (async (url: string, init?: RequestInit) => {
+      sent.push({ url: String(url), body: String(init?.body ?? "") });
+      return new Response(JSON.stringify(answer(String(url))), { status: 200, headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    const gateway = makeStripeGateway(new Stripe("sk_test_x", { httpClient: Stripe.createFetchHttpClient(fetchFn), maxNetworkRetries: 0 }));
+    const made = await gateway.paymentUrl({ customerId: "cus_1", workspaceId: "ws-1", lookupKey: AI_CREATOR_LOOKUP_KEY, successUrl: "https://a.test/ok", cancelUrl: "https://a.test/no" });
+    expect(made).toEqual({ checkoutId: "cs_pay", url: "https://checkout.stripe.test/c/pay" });
+    expect(new URL(sent[0].url).searchParams.get("lookup_keys[0]")).toBe("bandcms-ai-creator");
+    const checkout = new URLSearchParams(sent.find((call) => call.url.includes("/v1/checkout/sessions"))!.body);
+    expect(checkout.get("mode")).toBe("payment");
+    expect(checkout.get("customer")).toBe("cus_1");
+    expect([checkout.get("line_items[0][price]"), checkout.get("line_items[0][quantity]")]).toEqual(["price_creator", "1"]);
+    expect(checkout.get("automatic_tax[enabled]")).toBe("true");
+    expect(checkout.get("invoice_creation[enabled]")).toBe("true");
+  });
+
+  it("reads a paid one-off Checkout from a signed webhook call, and leaves an unpaid one alone", () => {
+    const gateway = stripeGateway()!;
+    const paid = signed({
+      id: "evt_4",
+      object: "event",
+      type: "checkout.session.completed",
+      data: { object: { id: "cs_pay", object: "checkout.session", mode: "payment", payment_status: "paid", client_reference_id: "ws-1", customer: "cus_1" } },
+    });
+    expect(gateway.parseEvent(paid.body, paid.signature)).toEqual({ type: "payment-completed", checkoutId: "cs_pay" });
+    const later = signed({
+      id: "evt_5",
+      object: "event",
+      type: "checkout.session.async_payment_succeeded",
+      data: { object: { id: "cs_pay", object: "checkout.session", mode: "payment", payment_status: "paid" } },
+    });
+    expect(gateway.parseEvent(later.body, later.signature)).toEqual({ type: "payment-completed", checkoutId: "cs_pay" });
+    const unpaid = signed({
+      id: "evt_6",
+      object: "event",
+      type: "checkout.session.completed",
+      data: { object: { id: "cs_pay", object: "checkout.session", mode: "payment", payment_status: "unpaid" } },
+    });
+    expect(gateway.parseEvent(unpaid.body, unpaid.signature)).toEqual({ type: "ignored" });
   });
 
   it("is off until STRIPE_SECRET_KEY is set", () => {

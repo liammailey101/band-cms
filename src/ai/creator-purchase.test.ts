@@ -1,0 +1,179 @@
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { useTestDb } from "../../tests/db";
+import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
+import { createSite } from "../admin/artists";
+import { setStaffRoles } from "../admin/staff";
+import { handleBillingEvent } from "../billing/billing";
+import type { BillingGateway } from "../billing/gateway";
+import { aiPurchases, designSessions, designSteps } from "../db/schema";
+import type { Email } from "../email/mailer";
+import {
+  askOwnersToBuyCreator,
+  CREATOR_DAYS,
+  CREATOR_STEP_CAP,
+  CREATOR_STEPS_PER_HOUR,
+  creatorFor,
+  FREE_BRIEFS,
+  grantCreator,
+  requireCreatorBought,
+  requireFreeBrief,
+  requireStepAllowed,
+  startCreatorPurchase,
+  stepAllowance,
+} from "./creator-purchase";
+
+const db = useTestDb({ beforeEach, afterAll });
+const now = new Date("2026-12-14T12:00:00Z");
+const DAY = 24 * 3600_000;
+
+function fakeGateway() {
+  const calls: string[] = [];
+  let made = 0;
+  const gateway: BillingGateway = {
+    async createCustomer({ workspaceId }) {
+      calls.push(`customer ${workspaceId}`);
+      return "cus_1";
+    },
+    async checkoutUrl() {
+      throw new Error("not used");
+    },
+    async paymentUrl({ customerId, lookupKey, successUrl }) {
+      made++;
+      calls.push(`pay ${customerId} ${lookupKey} ${successUrl}`);
+      return { checkoutId: `cs_${made}`, url: `https://checkout.stripe.test/c/${made}` };
+    },
+    async portalUrl() {
+      throw new Error("not used");
+    },
+    async setSubscription() {
+      throw new Error("not used");
+    },
+    parseEvent() {
+      throw new Error("not used");
+    },
+  };
+  return { gateway, calls };
+}
+
+async function given() {
+  const workspace = await givenWorkspace(db, { slug: "midnight-mango", name: "Midnight Mango" });
+  const owner = await givenStaff(db, { workspaceId: workspace.id, email: "owner@x.test", name: "Olive Owner", isOwner: true });
+  const secondOwner = await givenStaff(db, { workspaceId: workspace.id, email: "owner2@x.test", isOwner: true });
+  const designer = await givenStaff(db, { workspaceId: workspace.id, email: "designer@x.test", name: "Dee Designer" });
+  const editor = await givenStaff(db, { workspaceId: workspace.id, email: "editor@x.test" });
+  const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
+  await setStaffRoles(db, workspace.id, designer.id, { [artist.id]: "designer" });
+  await setStaffRoles(db, workspace.id, editor.id, { [artist.id]: "editor" });
+  const site = await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones" });
+  return { workspace, owner, secondOwner, designer, editor, site };
+}
+
+const urls = { successUrl: "https://admin.test/ok", cancelUrl: "https://admin.test/no" };
+
+/** A session on the Site with steps made at these times (done unless said). */
+async function givenSteps(siteId: string, times: Date[], status = "done") {
+  const [session] = await db.insert(designSessions).values({ siteId, brief: "punk" }).returning();
+  await db.insert(designSteps).values(times.map((createdAt, i) => ({ sessionId: session.id, number: i + 1, suggestion: "x", status, createdAt })));
+  return session.id;
+}
+
+describe("paying for the AI site creator", () => {
+  it("lets a Site write 2 briefs free, and more once the creator is bought", async () => {
+    const { site } = await given();
+    expect(FREE_BRIEFS).toBe(2);
+    await requireFreeBrief(db, site.id);
+    await db.insert(designSessions).values([{ siteId: site.id, brief: "one" }, { siteId: site.id, brief: "failed", failure: "failed" }, { siteId: site.id, brief: "two" }]);
+    // A brief that came back with nothing doesn't use up a free one.
+    await expect(requireFreeBrief(db, site.id)).rejects.toMatchObject({ code: "design-free-briefs-used" });
+    await grantCreator(db, site.id, { now });
+    await requireFreeBrief(db, site.id);
+  });
+
+  it("sends an owner to Stripe to pay £149, and opens 30 days of steps once Stripe says it is paid", async () => {
+    const { owner, site, workspace } = await given();
+    const { gateway, calls } = fakeGateway();
+    await expect(requireCreatorBought(db, site.id, now)).rejects.toMatchObject({ code: "creator-not-bought" });
+
+    const url = await startCreatorPurchase(db, owner, site.id, gateway, urls, { now });
+    expect(url).toBe("https://checkout.stripe.test/c/1");
+    expect(calls).toEqual([`customer ${workspace.id}`, "pay cus_1 bandcms-ai-creator https://admin.test/ok"]);
+    expect((await creatorFor(db, site.id, now)).waitingForPayment).toBe(true);
+    await expect(requireCreatorBought(db, site.id, now)).rejects.toMatchObject({ code: "creator-not-bought" });
+
+    await handleBillingEvent(db, { type: "payment-completed", checkoutId: "cs_1" }, { now });
+    await handleBillingEvent(db, { type: "payment-completed", checkoutId: "cs_1" }, { now: new Date(now.getTime() + DAY) });
+    const creator = await creatorFor(db, site.id, now);
+    expect(creator.window).toEqual({ from: now, endsAt: new Date(now.getTime() + CREATOR_DAYS * DAY), free: false });
+    expect(creator.waitingForPayment).toBe(false);
+    await requireCreatorBought(db, site.id, now);
+    // Bought for this Site, so it isn't sold again while its days last.
+    await expect(startCreatorPurchase(db, owner, site.id, gateway, urls, { now })).rejects.toMatchObject({ code: "creator-already-bought" });
+
+    const ended = new Date(now.getTime() + CREATOR_DAYS * DAY);
+    await expect(requireCreatorBought(db, site.id, ended)).rejects.toMatchObject({ code: "creator-ended" });
+    expect((await creatorFor(db, site.id, ended)).window).toBeNull();
+  });
+
+  it("takes payment from Workspace owners only", async () => {
+    const { designer, site } = await given();
+    const { gateway, calls } = fakeGateway();
+    await expect(startCreatorPurchase(db, designer, site.id, gateway, urls)).rejects.toMatchObject({ code: "owner-only" });
+    expect(calls).toEqual([]);
+    expect(await db.select().from(aiPurchases)).toEqual([]);
+  });
+
+  it("emails every owner when a Designer asks them to pay, at most once an hour per Site", async () => {
+    const { designer, editor, site } = await given();
+    const sent: Email[] = [];
+    const mailer = { send: async (email: Email) => void sent.push(email) };
+    const ask = (at: Date, who = designer) => askOwnersToBuyCreator(db, mailer, { ...who, name: who.name }, site.id, { link: "https://admin.test/midnight-mango/sites/x/design", now: at });
+
+    expect(await ask(now)).toBe(2);
+    expect(sent.map((e) => e.to).sort()).toEqual(["owner2@x.test", "owner@x.test"]);
+    expect(sent[0]).toMatchObject({ kind: "ai-creator-ask", staffName: "Dee Designer", siteName: "Main", artistName: "The Undertones", workspaceName: "Midnight Mango", link: "https://admin.test/midnight-mango/sites/x/design" });
+    await expect(ask(new Date(now.getTime() + 30 * 60_000))).rejects.toMatchObject({ code: "creator-asked-recently" });
+    expect(await ask(new Date(now.getTime() + 61 * 60_000))).toBe(2);
+    await expect(ask(now, editor)).rejects.toBeTruthy();
+
+    await grantCreator(db, site.id, { now });
+    await expect(ask(new Date(now.getTime() + 3 * 3600_000))).rejects.toMatchObject({ code: "creator-already-bought" });
+  });
+});
+
+describe("steps after the build", () => {
+  it("counts the Site's steps in its 30 days towards 300, and pauses at the cap", async () => {
+    const { site } = await given();
+    expect([CREATOR_STEP_CAP, CREATOR_STEPS_PER_HOUR]).toEqual([300, 60]);
+    expect(await stepAllowance(db, site.id, now)).toMatchObject({ used: 0, cap: CREATOR_STEP_CAP, endsAt: null, paused: "not-bought" });
+
+    await grantCreator(db, site.id, { now });
+    const hoursAgo = (h: number) => new Date(now.getTime() - h * 3600_000);
+    // Before the purchase and failed steps don't count; done, undone and working ones do, in any of the Site's sessions.
+    await givenSteps(site.id, [hoursAgo(5)]);
+    await givenSteps(site.id, [new Date(now.getTime() + 60_000)], "failed");
+    await givenSteps(site.id, [new Date(now.getTime() + 60_000), new Date(now.getTime() + 120_000)]);
+    const later = new Date(now.getTime() + 2 * 3600_000);
+    expect(await stepAllowance(db, site.id, later)).toMatchObject({ used: 2, cap: 300, endsAt: new Date(now.getTime() + CREATOR_DAYS * DAY), paused: null });
+
+    await givenSteps(site.id, Array.from({ length: 298 }, (_, i) => new Date(now.getTime() + 3 * 3600_000 + i * 6 * 60_000)));
+    const atCap = new Date(now.getTime() + 2 * DAY);
+    expect(await stepAllowance(db, site.id, atCap)).toMatchObject({ used: 300, paused: "used-up" });
+    await expect(requireStepAllowed(db, site.id, atCap)).rejects.toMatchObject({ code: "design-steps-used-up" });
+
+    const ended = new Date(now.getTime() + CREATOR_DAYS * DAY);
+    expect(await stepAllowance(db, site.id, ended)).toMatchObject({ paused: "ended" });
+    await expect(requireStepAllowed(db, site.id, ended)).rejects.toMatchObject({ code: "creator-ended" });
+  });
+
+  it("pauses for the rest of the hour after 60 steps in an hour", async () => {
+    const { site } = await given();
+    await grantCreator(db, site.id, { now });
+    await givenSteps(site.id, Array.from({ length: 60 }, (_, i) => new Date(now.getTime() + i * 30_000)));
+    const soon = new Date(now.getTime() + 40 * 60_000);
+    const allowance = await stepAllowance(db, site.id, soon);
+    expect(allowance).toMatchObject({ used: 60, hourUsed: 60, hourCap: 60, paused: "hourly", resumesAt: new Date(now.getTime() + 3600_000) });
+    await expect(requireStepAllowed(db, site.id, soon)).rejects.toMatchObject({ code: "design-steps-hourly" });
+    const afterAnHour = new Date(now.getTime() + 3600_000 + 1);
+    expect(await stepAllowance(db, site.id, afterAnHour)).toMatchObject({ hourUsed: 59, paused: null });
+  });
+});

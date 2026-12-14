@@ -1906,3 +1906,45 @@ export const helpRequests = pgTable(
   },
   (t) => [index("help_requests_staff_time").on(t.staffId, t.createdAt), index("help_requests_workspace").on(t.workspaceId)],
 );
+
+export const aiPurchaseKind = pgEnum("ai_purchase_kind", ["creator"]);
+export const aiPurchaseStatus = pgEnum("ai_purchase_status", ["pending", "paid", "free"]);
+
+/**
+ * Paying for the AI site creator (#215): the one-off £149 that builds a Site
+ * from a Design direction and opens 30 days of steps. A Workspace owner pays
+ * on a Stripe Checkout page ("pending" until Stripe says it is paid); "free"
+ * is one we give, as for the pilot. The 30 days run from `activeFrom`, when
+ * it was paid or given.
+ */
+export const aiPurchases = pgTable(
+  "ai_purchases",
+  {
+    id: id(),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    kind: aiPurchaseKind("kind").notNull(),
+    status: aiPurchaseStatus("status").notNull(),
+    /** The Stripe Checkout that takes the payment; null for one we give. */
+    checkoutId: text("checkout_id").unique(),
+    startedBy: uuid("started_by").references(() => staff.id, { onDelete: "set null" }),
+    activeFrom: timestamp("active_from", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("ai_purchases_site").on(t.siteId)],
+);
+
+/** A Designer asking the Workspace's owners to pay for the AI site creator on a Site (#215): kept so asks can be limited. */
+export const aiPurchaseAsks = pgTable(
+  "ai_purchase_asks",
+  {
+    id: id(),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    askedBy: uuid("asked_by").references(() => staff.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("ai_purchase_asks_site_time").on(t.siteId, t.createdAt)],
+);

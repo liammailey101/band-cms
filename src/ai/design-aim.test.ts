@@ -11,6 +11,7 @@ import { refineMessage } from "./design-instructions";
 import { buildFromDirection, startDesignSession } from "./design-sessions";
 import { designStepsFor, takeDesignStep } from "./design-steps";
 import { standInDesignModel } from "./stand-in-design-model";
+import { grantCreator } from "./creator-purchase";
 
 const db = useTestDb({ beforeEach, afterAll });
 
@@ -20,6 +21,8 @@ async function built() {
   const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
   await setStaffRoles(db, workspace.id, designer.id, { [artist.id]: "designer" });
   const site = await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones" });
+  // The AI site creator is paid for on this Site (#215: src/ai/creator-purchase.test.ts covers paying).
+  await grantCreator(db, site.id);
   const sessionId = await startDesignSession(db, designer, site.id, { brief: "punk" }, standInDesignModel());
   const [direction] = await db.select().from(designDirections).where(and(eq(designDirections.sessionId, sessionId), eq(designDirections.number, 1)));
   await buildFromDirection(db, designer, site.id, sessionId, direction.id, { replaceDrafts: true });

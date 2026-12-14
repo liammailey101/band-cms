@@ -4,6 +4,8 @@ import { chromium, type Browser, type BrowserContext, type Page } from "playwrig
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { baseUrl, platformDomain, send } from "./http";
 import { adminHost, latestLinkFor, signInAs } from "./outbox";
+import { grantCreator } from "@/ai/creator-purchase";
+import { getDb } from "@/db/client";
 import { BASE_TEMPLATES } from "@/templates/base-templates";
 
 /**
@@ -137,7 +139,10 @@ beforeAll(async () => {
   const launchPreview = await send(adminHost, `${launchBuilder}/preview`, { method: "POST", cookie: ownerCookie });
   launchPreviewUrl = `${baseUrl.protocol}//${templateSites["photo-hero"]}.${platformDomain}${port}${new URL(launchPreview.headers.location as string).pathname}`;
   // Design with AI offers its three directions (stand-in model) and a mix, so the screen lists them; on a Site of its own, as building changes Drafts.
-  const designSitePath = `/sites/${/Zz A11y dark-stage<\/td>[\s\S]*?name="site" value="([0-9a-f-]{36})"/.exec(billingPage)![1]}`;
+  const designSiteId = /Zz A11y dark-stage<\/td>[\s\S]*?name="site" value="([0-9a-f-]{36})"/.exec(billingPage)![1];
+  const designSitePath = `/sites/${designSiteId}`;
+  // Building needs the AI site creator paid for (#215); Stripe isn't set up here, so it is given.
+  await grantCreator(getDb(), designSiteId);
   const design = await send(adminHost, `/midnight-mango${designSitePath}/design/start`, { form: { brief: "A loud punk band." }, cookie: ownerCookie });
   const designSessionId = /\?session=([0-9a-f-]{36})/.exec(design.headers.location as string)![1];
   const mixed = await send(adminHost, `/midnight-mango${designSitePath}/design/${designSessionId}/mix`, { form: { instruction: "Direction 1 with the type of direction 2." }, cookie: ownerCookie });
@@ -530,6 +535,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Theme", () => `/midnight-mango${sitePath}/theme?saved=1`],
     ["Design with AI", () => `/midnight-mango${sitePath}/design`],
     ["Design with AI with a brief error", () => `/midnight-mango${sitePath}/design?error=brief-missing&field=brief`],
+    ["Design with AI after asking the owners to pay", () => `/midnight-mango${sitePath}/design?asked=2#creator`],
     ["Design with AI with directions and a mix", () => designSessionScreen],
     ["Design with AI asking before replacing Drafts", () => designConfirmScreen],
     ["Design with AI waiting for reference screenshots", () => designWaitingScreen],
