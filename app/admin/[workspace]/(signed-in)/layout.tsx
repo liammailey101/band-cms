@@ -5,6 +5,8 @@ import { AdminShell } from "@/admin/shell/admin-shell";
 import { shellContext } from "@/admin/shell/shell-context";
 import { themePreference } from "@/admin/theme-preference";
 import { getDb } from "@/db/client";
+import { paymentDue } from "@/billing/payment-due";
+import { PaymentDueNotice } from "@/admin/components/payment-due-notice";
 import { REQUESTED_PATH_HEADER } from "@/routing/route-request";
 
 type Props = { children: ReactNode; params: Promise<{ workspace: string }> };
@@ -15,9 +17,11 @@ export default async function SignedInLayout({ children, params }: Props) {
   const { staff, workspace } = await requireStaff(slug);
   const path = (await headers()).get(REQUESTED_PATH_HEADER) ?? adminPath(slug);
   const { artists, artist, artistInPath, item, approves } = await shellContext(getDb(), staff, slug, path);
+  const due = staff.isOwner ? await paymentDue(getDb(), workspace.id) : null;
 
   return (
     <AdminShell slug={slug} path={path} workspace={workspace} staff={staff} theme={await themePreference()} artists={artists} artist={artist} artistInPath={artistInPath} item={item} approves={approves}>
+      {due ? <PaymentDueNotice slug={slug} daysLeft={due.daysLeft} /> : null}
       {children}
     </AdminShell>
   );

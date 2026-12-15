@@ -6,6 +6,7 @@ import { PageHeader } from "@/admin/components/page-header";
 import { pageSizesOf } from "@/admin/list-page-sizes";
 import { readListFilter } from "@/admin/lists/list-filter";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
+import { Button } from "@/admin/ui/button";
 import { getDb } from "@/db/client";
 import { billText, WorkspaceStatusBadge } from "@/platform/components/workspace-status-badge";
 import { requirePlatformStaff } from "@/platform/request-context";
@@ -17,14 +18,23 @@ export const metadata: Metadata = { title: "Workspaces" };
 
 /** Every Workspace, searchable, with its status, Sites by Plan and monthly bill. Both Platform roles. */
 export default async function WorkspacesPage({ searchParams }: Props) {
-  await requirePlatformStaff();
+  const me = await requirePlatformStaff();
   const query = await searchParams;
   const filter = readListFilter(WORKSPACE_LIST_FILTERS, query);
   const listed = await listWorkspaces(getDb(), filter, { page: Number(query.page) || 1, size: pageSizesOf("platform-workspaces").fallback });
 
   return (
     <>
-      <PageHeader title="Workspaces" />
+      <PageHeader
+        title="Workspaces"
+        actions={
+          me.role === "owner" ? (
+            <Button asChild>
+              <Link href="/workspaces/new">New Workspace</Link>
+            </Button>
+          ) : null
+        }
+      />
       <FilterBar workspace={null} path="/workspaces" id="workspaces" spec={WORKSPACE_LIST_FILTERS} filter={filter} total={listed.total} noun={["Workspace", "Workspaces"]} />
       {listed.total === 0 ? <p className="mb-6">No Workspaces match.</p> : null}
       <Table>

@@ -8,7 +8,7 @@ import { recordPlatformChange } from "@/platform/platform-log";
 import { addPlatformStaff } from "@/platform/platform-staff";
 import { totpCode, totpStep } from "@/platform/totp";
 import { baseUrl, platformDomain, send, type HttpResponse } from "./http";
-import { adminHost, emailsTo, latestLinkFor, signInAs } from "./outbox";
+import { adminHost, emailsTo, latestLinkFor, signInAs, signInWithLink } from "./outbox";
 
 /**
  * The Platform admin (#267, ADR 0012) at platform.<PLATFORM_DOMAIN>: emailed
@@ -143,6 +143,26 @@ describe("Platform admin sign-in", () => {
     expect((await send(platformHost, "/workspaces/not-an-id", { cookie: ownerCookie })).status).toBe(404);
   });
 
+  it("creates a Workspace and invites its owner, who signs in there", async () => {
+    const slug = `pilot-${run}`;
+    const ownerOf = `boss-${run}@example.com`;
+    const created = await send(platformHost, "/workspaces/new/create", { form: { name: `Pilot ${run}`, slug, ownerName: "Boss", ownerEmail: ownerOf }, cookie: ownerCookie });
+    expect(created.headers.location).toMatch(/^\/workspaces\/[0-9a-f-]{36}\?created=1$/);
+    const detail = await send(platformHost, created.headers.location as string, { cookie: ownerCookie });
+    expect(detail.body).toContain(`${ownerOf}, invited`);
+    expect((await send(platformHost, "/workspaces/new/create", { form: { name: "Again", slug, ownerEmail: ownerOf }, cookie: ownerCookie })).headers.location).toBe("/workspaces/new?error=address-taken&field=slug");
+
+    const invitation = (await emailsTo(ownerOf)).at(-1)!;
+    expect(invitation).toMatchObject({ kind: "invitation" });
+    const link = new URL(invitation.link);
+    expect(link.host).toBe(adminHost);
+    const cookie = await signInWithLink(slug, link);
+    const home = await send(adminHost, `/${slug}`, { cookie });
+    expect(home.status).toBe(200);
+    expect(home.body).toContain(`Pilot ${run}`);
+    expect((await send(platformHost, created.headers.location as string, { cookie: ownerCookie })).body).not.toContain(`${ownerOf}, invited`);
+  });
+
   it("signs out", async () => {
     await addPlatformStaff(getDb(), { email: `signout-${run}@bandcms.test`, name: "Sign Out", role: "support" }, TEST_ACTOR);
     const { cookie } = await firstSignIn(`signout-${run}@bandcms.test`);
@@ -225,7 +245,7 @@ describe("Platform admin in a browser", () => {
       await page.getByRole("button", { name: "Finish setting up" }).click();
       await page.waitForURL(platform("/"));
       const [mango] = await getDb().select().from(workspaces).where(eq(workspaces.slug, "midnight-mango"));
-      for (const path of ["/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, "/log", "/staff", "/staff?error=email-taken&field=email"]) {
+      for (const path of ["/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/log", "/staff", "/staff?error=email-taken&field=email"]) {
         expect(await violations(page, platform(path)), `${colorScheme} ${path}`).toEqual([]);
       }
       const memberHref = await page.locator('main a[href^="/staff/"]').first().getAttribute("href");
@@ -239,5 +259,5 @@ describe("Platform admin in a browser", () => {
       expect(await violations(page, platform("/sign-in/second-step")), `${colorScheme} code`).toEqual([]);
       await context.close();
     }
-  });
+  }, 180_000);
 });

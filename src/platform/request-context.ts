@@ -99,7 +99,8 @@ export async function handlePlatformForm(
       if (!(error instanceof PlatformError)) throw error;
       log.info("platform.form.refused", { code: error.code, field: error.field });
       const query = new URLSearchParams({ error: error.code, ...(error.field ? { field: error.field } : {}) });
-      return seeOther(`${onError}${onError.includes("?") ? "&" : "?"}${query}`);
+      const [path, hash] = onError.split("#");
+      return seeOther(`${path}${path.includes("?") ? "&" : "?"}${query}${hash ? `#${hash}` : ""}`);
     }
   });
 }
