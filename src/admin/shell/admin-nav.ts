@@ -32,7 +32,8 @@ export type NavIcon =
   | "approvals"
   | "staff"
   | "billing"
-  | "analytics";
+  | "analytics"
+  | "history";
 
 /** The Artist the admin is working on, with its Sites, and the Site in view if any. */
 export type NavArtist = { id: string; name: string; access: ArtistAccess; sites: { id: string; name: string }[]; siteId: string | null };
@@ -95,6 +96,7 @@ export function adminNav({ path, slug, isOwner, approves, artist }: NavInput): N
   if (isOwner) draft.push({ group: "Workspace", label: "Staff and roles", href: `${base}/staff`, icon: "staff" });
   if (isOwner) draft.push({ group: "Workspace", label: "Analytics", href: `${base}/analytics`, icon: "analytics" });
   if (isOwner) draft.push({ group: "Workspace", label: "Billing", href: `${base}/billing`, icon: "billing" });
+  if (isOwner) draft.push({ group: "Workspace", label: "Changes by Band CMS", href: `${base}/band-cms-changes`, icon: "history" });
 
   // The current item is the longest link the path starts with; Overview only on the home screen itself.
   // A Page's builder (/pages/<id>) belongs under its Site's Pages.

@@ -4,6 +4,7 @@ import { platformPasskeys, platformSessions, platformStaff, type PlatformRole } 
 import { isUuid } from "../admin/uuid";
 import { log } from "../observability/log";
 import { PlatformError } from "./platform-error";
+import { recordPlatformChange, type PlatformActor } from "./platform-log";
 import { normalisePlatformEmail, type SignedInPlatformStaff } from "./sign-in";
 
 /**
@@ -28,14 +29,24 @@ function checkedDetails(input: { email: string; name: string; role: string }) {
   return { email, name, role: input.role as PlatformRole };
 }
 
-/** Add a Platform staff member. Used by the deploy script for the first Platform owner, and by Platform owners. */
-export async function addPlatformStaff(db: Db, input: { email: string; name: string; role: string }) {
+/** Add a Platform staff member: by the deploy script for the first Platform owner, or by a Platform owner. Logged in the Platform log. */
+export async function addPlatformStaff(db: Db, input: { email: string; name: string; role: string }, actor: PlatformActor) {
   const details = checkedDetails(input);
-  const [added] = await db.insert(platformStaff).values(details).onConflictDoNothing().returning();
-  if (!added) throw new PlatformError("email-taken", "email");
-  log.info("platform.staff.added", { platformStaffId: added.id, role: added.role });
-  return added;
+  return db.transaction(async (tx) => {
+    const [added] = await tx.insert(platformStaff).values(details).onConflictDoNothing().returning();
+    if (!added) throw new PlatformError("email-taken", "email");
+    await recordPlatformChange(tx, {
+      actor,
+      kind: "staff.added",
+      summary: `Added ${added.name} (${added.email}) as ${PLATFORM_ROLE_NAMES[added.role]}`,
+      details: { platformStaffId: added.id, role: added.role },
+    });
+    log.info("platform.staff.added", { platformStaffId: added.id, role: added.role });
+    return added;
+  });
 }
+
+const by = (actor: SignedInPlatformStaff): PlatformActor => ({ id: actor.id, name: actor.name });
 
 export function requirePlatformOwner(actor: SignedInPlatformStaff) {
   if (actor.role !== "owner") throw new PlatformError("not-found");
@@ -89,7 +100,7 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 /** A Platform owner adds Platform staff. */
 export async function addPlatformStaffAs(db: Db, actor: SignedInPlatformStaff, input: { email: string; name: string; role: string }) {
   requirePlatformOwner(actor);
-  return addPlatformStaff(db, input);
+  return addPlatformStaff(db, input, by(actor));
 }
 
 /** A Platform owner changes someone else's role. There is always at least one Platform owner. */
@@ -99,6 +110,12 @@ export async function changePlatformRole(db: Db, actor: SignedInPlatformStaff, s
     const found = await otherStaff(tx, actor, staffId);
     if (found.role === role) return found;
     await tx.update(platformStaff).set({ role: role as PlatformRole }).where(eq(platformStaff.id, staffId));
+    await recordPlatformChange(tx, {
+      actor: by(actor),
+      kind: "staff.role_changed",
+      summary: `Made ${found.name} ${PLATFORM_ROLE_NAMES[role as PlatformRole]} (was ${PLATFORM_ROLE_NAMES[found.role]})`,
+      details: { platformStaffId: staffId, from: found.role, to: role },
+    });
     // Owners stay at least one: the actor is a locked, current owner and isn't this person.
     log.info("platform.staff.role_changed", { platformStaffId: staffId, role });
     return { ...found, role: role as PlatformRole };
@@ -110,6 +127,12 @@ export async function removePlatformStaff(db: Db, actor: SignedInPlatformStaff, 
   return db.transaction(async (tx) => {
     const found = await otherStaff(tx, actor, staffId);
     await tx.delete(platformStaff).where(eq(platformStaff.id, staffId));
+    await recordPlatformChange(tx, {
+      actor: by(actor),
+      kind: "staff.removed",
+      summary: `Removed ${found.name} (${found.email}), ${PLATFORM_ROLE_NAMES[found.role]}`,
+      details: { platformStaffId: staffId },
+    });
     log.info("platform.staff.removed", { platformStaffId: staffId });
     return found;
   });
@@ -125,6 +148,7 @@ export async function resetSecondStep(db: Db, actor: SignedInPlatformStaff, staf
     await tx.update(platformStaff).set({ totpSecret: null, totpLastStep: null }).where(eq(platformStaff.id, staffId));
     await tx.delete(platformPasskeys).where(eq(platformPasskeys.staffId, staffId));
     await tx.delete(platformSessions).where(eq(platformSessions.staffId, staffId));
+    await recordPlatformChange(tx, { actor: by(actor), kind: "staff.second_step_reset", summary: `Reset ${found.name}'s second step`, details: { platformStaffId: staffId } });
     log.info("platform.staff.second_step_reset", { platformStaffId: staffId });
     return found;
   });

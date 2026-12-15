@@ -2,6 +2,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
+import { eq } from "drizzle-orm";
+import { workspaces } from "@/db/schema";
+import { recordPlatformChange } from "@/platform/platform-log";
 import { addPlatformStaff } from "@/platform/platform-staff";
 import { totpCode, totpStep } from "@/platform/totp";
 import { baseUrl, platformDomain, send, type HttpResponse } from "./http";
@@ -11,6 +14,7 @@ import { adminHost, emailsTo, latestLinkFor, signInAs } from "./outbox";
  * The Platform admin (#267, ADR 0012) at platform.<PLATFORM_DOMAIN>: emailed
  * link plus a second step, its own sessions, and its shell's accessibility.
  */
+const TEST_ACTOR = { script: "end-to-end test set-up" };
 const platformHost = `platform.${platformDomain}`;
 const port = baseUrl.port ? `:${baseUrl.port}` : "";
 const platform = (path: string) => `${baseUrl.protocol}//${platformHost}${port}${path}`;
@@ -49,7 +53,7 @@ describe("Platform admin sign-in", () => {
   let ownerCookie = "";
 
   beforeAll(async () => {
-    await addPlatformStaff(getDb(), { email: ownerEmail, name: "Platform Owner", role: "owner" });
+    await addPlatformStaff(getDb(), { email: ownerEmail, name: "Platform Owner", role: "owner" }, TEST_ACTOR);
   });
 
   it("needs the emailed link and then a second step", async () => {
@@ -112,8 +116,23 @@ describe("Platform admin sign-in", () => {
     expect((await send(platformHost, "/staff/add", { form: { name: "X", email: `x-${run}@bandcms.test`, role: "owner" }, cookie: supportCookie })).status).toBe(403);
   });
 
+  it("logs every change in the Platform log, and shows a Workspace's owners theirs", async () => {
+    const log = await send(platformHost, "/log?kind=staff.added", { cookie: ownerCookie });
+    expect(log.body).toContain("Added Support Person (" + supportEmail + ") as Platform support");
+
+    const [mango] = await getDb().select().from(workspaces).where(eq(workspaces.slug, "midnight-mango"));
+    const words = `Band CMS checked your Workspace ${run}`;
+    await recordPlatformChange(getDb(), { actor: { script: "e2e" }, kind: "staff.added", summary: "Internal only", workspace: { id: mango.id, name: mango.name, ownerSummary: words }, reason: "Testing" });
+    expect((await send(platformHost, `/log?workspace=${mango.id}`, { cookie: ownerCookie })).body).toContain("Internal only");
+
+    const staffCookie = await signInAs("midnight-mango", "owner@midnightmango.test");
+    const changes = await send(adminHost, "/midnight-mango/band-cms-changes", { cookie: staffCookie });
+    expect(changes.body).toContain(words);
+    expect(changes.body).not.toContain("Internal only");
+  });
+
   it("signs out", async () => {
-    await addPlatformStaff(getDb(), { email: `signout-${run}@bandcms.test`, name: "Sign Out", role: "support" });
+    await addPlatformStaff(getDb(), { email: `signout-${run}@bandcms.test`, name: "Sign Out", role: "support" }, TEST_ACTOR);
     const { cookie } = await firstSignIn(`signout-${run}@bandcms.test`);
     await send(platformHost, "/sign-out", { method: "POST", cookie });
     expect((await send(platformHost, "/", { cookie })).headers.location).toBe("/sign-in");
@@ -130,8 +149,8 @@ describe("Platform admin in a browser", () => {
       executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
       args: [`--host-resolver-rules=MAP *.${platformDomain} ${baseUrl.hostname}`],
     });
-    await addPlatformStaff(getDb(), { email: passkeyEmail, name: "Passkey Person", role: "support" });
-    for (const scheme of ["light", "dark"]) await addPlatformStaff(getDb(), { email: a11yEmail(scheme), name: "Access Checker", role: "owner" });
+    await addPlatformStaff(getDb(), { email: passkeyEmail, name: "Passkey Person", role: "support" }, TEST_ACTOR);
+    for (const scheme of ["light", "dark"]) await addPlatformStaff(getDb(), { email: a11yEmail(scheme), name: "Access Checker", role: "owner" }, TEST_ACTOR);
   });
   afterAll(async () => {
     await browser?.close();
@@ -193,7 +212,7 @@ describe("Platform admin in a browser", () => {
       await page.getByLabel("Code from your authenticator app").fill(totpCode(secret, totpStep(new Date())));
       await page.getByRole("button", { name: "Finish setting up" }).click();
       await page.waitForURL(platform("/"));
-      for (const path of ["/", "/staff", "/staff?error=email-taken&field=email"]) {
+      for (const path of ["/", "/log", "/staff", "/staff?error=email-taken&field=email"]) {
         expect(await violations(page, platform(path)), `${colorScheme} ${path}`).toEqual([]);
       }
       const memberHref = await page.locator('main a[href^="/staff/"]').first().getAttribute("href");

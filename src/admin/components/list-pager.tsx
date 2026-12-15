@@ -8,7 +8,8 @@ import { cn } from "@/admin/ui/utils";
 import { pageNumbersAround, type PageSlice } from "@/db/paging";
 
 type Props = {
-  workspace: string;
+  /** The Workspace whose admin the list is in; null in the Platform admin, where `path` is the whole address and the page size is fixed. */
+  workspace: string | null;
   /** The list's address inside the Workspace, such as `/artists/<id>/gigs`. */
   path: string;
   /** The list's other address settings (search, filters), kept on every page link. The page number is set by the pager. */
@@ -34,7 +35,7 @@ export function ListPager({ workspace, path, query = {}, pageParam = "page", anc
   const hrefFor = (page: number) => {
     const search = new URLSearchParams(kept);
     if (page > 1) search.set(pageParam, String(page));
-    return adminPath(workspace, addressOf(search));
+    return workspace === null ? addressOf(search) : adminPath(workspace, addressOf(search));
   };
   const hash = anchor ? `#${anchor}` : "";
   const addressOf = (search: URLSearchParams) => `${path}${search.size > 0 ? `?${search}` : ""}${hash}`;
@@ -89,7 +90,7 @@ export function ListPager({ workspace, path, query = {}, pageParam = "page", anc
           </ul>
         </nav>
       ) : null}
-      {paged.total > choices[0] ? (
+      {workspace !== null && paged.total > choices[0] ? (
         <form method="post" action={adminPath(workspace, "/page-size")} className="ml-auto flex items-center gap-2">
           <input type="hidden" name="list" value={list} />
           <input type="hidden" name="back" value={back} />

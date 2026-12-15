@@ -99,6 +99,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `platform.second_step.passkey_refused` (warn) | `platformStaffId` |
 | `platform.signed_in` | `platformStaffId`, `method` |
 | `platform.signed_out` | `platformStaffId` |
+| `platform.log.recorded` | `kind`, `workspaceId` (or null): an entry was added to the Platform log |
 | `platform.staff.added`, `platform.staff.role_changed`, `platform.staff.removed`, `platform.staff.second_step_reset` | `platformStaffId` (the person changed), `role` where set; the acting Platform owner is in the request's context |
 | `artist.created`, `artist.renamed`, `artist.removed` | `workspaceId`, `artistId` |
 | `artist.exported` | `artistId`, `staffId`, `mediaFiles`, `missingFiles` (media rows whose file was not in storage; listed in the archive's missing-files.json), `durationMs`. Logged once the whole archive has been sent. |
