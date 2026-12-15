@@ -6,7 +6,7 @@ import { parseEmbed, streamingPlayer } from "./embeds";
 import { Embed, Button, CallToAction, CALL_TO_ACTION_DEFAULTS, HeroBanner, heroBannerComponent } from "./media-blocks";
 import type { MediaLookup } from "./media";
 import { PageView } from "./page-view";
-import { AnnouncementBar, announcementBarComponent, Footer, Header, headerComponent, SocialIconList } from "./site-chrome";
+import { AnnouncementBar, announcementBarComponent, Footer, Header, headerComponent, leadsWithHero, SocialIconList } from "./site-chrome";
 import { linkTarget, parseLinkLines } from "./site-links";
 
 /** The Hero banner's own defaults, typed as its props. */
@@ -111,8 +111,8 @@ describe("links Designers type", () => {
 });
 
 describe("Site chrome", () => {
-  const data = { name: "The Undertones", logo: null, basePath: "/tour" };
-  const later = { shopNewTab: false, searchLink: "", phoneMenu: "list", width: "content" } as const;
+  const data = { name: "The Undertones", logo: null, basePath: "/tour", leadsWithHero: false };
+  const later = { shopNewTab: false, searchLink: "", phoneMenu: "list", width: "content", arrangement: "bar" } as const;
 
   it("shows the header's navigation with the current Page marked and the shop link-out last", () => {
     const html = renderToStaticMarkup(
@@ -125,6 +125,29 @@ describe("Site chrome", () => {
     // Until its script runs, every link shows and there is no Menu button.
     expect(html).toContain('data-open="true"');
     expect(html).not.toContain("c-header__toggle");
+  });
+
+  it("is arranged as a Site wireframe sets it: a top bar, a centred masthead, a side column, over the hero, or a menu button only", () => {
+    const html = (arrangement: "bar" | "centred" | "side" | "over-hero" | "menu", leadsWithHero = false) =>
+      renderToStaticMarkup(<Header navigation="Tour | /tour" shopLabel="" shopLink="" showLogo showName {...later} arrangement={arrangement} data={{ ...data, leadsWithHero }} />);
+    expect(html("bar")).toContain('<header class="c-header">');
+    expect(html("centred")).toContain('<header class="c-header c-header--centred">');
+    expect(html("side")).toContain('<header class="c-header c-header--side">');
+    expect(html("menu")).toContain('<header class="c-header c-header--menu">');
+    // Over the hero only where the Page starts with one; elsewhere an ordinary top bar.
+    expect(html("over-hero", true)).toContain('<header class="c-header c-header--over-hero">');
+    expect(html("over-hero", false)).toContain('<header class="c-header">');
+    // A menu-button header keeps its links in a full-screen menu at every width.
+    expect(html("menu")).toContain('class="c-header__nav c-header__nav--full-screen"');
+    expect(headerComponent.schema.parse({ ...headerComponent.defaults, arrangement: undefined }).arrangement).toBe("bar");
+  });
+
+  it("knows whether the Page it heads starts with a hero, for the Over the hero arrangement", () => {
+    const frame = [{ type: "header", parent: null }, { type: "page-content", parent: null }, { type: "footer", parent: null }];
+    expect(leadsWithHero([...frame, { type: "artist-hero", parent: 1 }, { type: "news-list", parent: 1 }])).toBe(true);
+    expect(leadsWithHero([...frame, { type: "hero-banner", parent: 1 }])).toBe(true);
+    expect(leadsWithHero([...frame, { type: "news-list", parent: 1 }, { type: "artist-hero", parent: 1 }])).toBe(false);
+    expect(leadsWithHero(frame)).toBe(false);
   });
 
   it("can go across the whole screen, logo at the far left and menu at the far right", () => {
@@ -144,6 +167,7 @@ describe("Site chrome", () => {
         searchLink="/search"
         phoneMenu="full-screen"
         width="content"
+        arrangement="bar"
         showLogo
         showName
         data={{ ...data, basePath: "/search" }}

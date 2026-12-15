@@ -7,6 +7,7 @@ import { defineComponent, type ComponentContext } from "./definition";
 import { AnnouncementDismiss } from "./announcement-dismiss";
 import { ANNOUNCEMENT_STORAGE_KEY } from "./announcement-key";
 import { HeaderMenu, type MenuLink } from "./header-menu";
+import { PAGE_CONTENT_TYPE } from "./page-tree";
 import { resolveMedia, type ResolvedMedia } from "./media";
 import { isCurrent, linkTarget, LINK_LINES_HINT, optionalLinkSchema, parseLinkLines } from "./site-links";
 
@@ -123,6 +124,10 @@ export const socialIconsComponent = defineComponent<SocialProps, SocialData>({
 
 /* ---------- Header ---------- */
 
+/** The header arrangements Site wireframes use (ADR 0014). */
+export const HEADER_ARRANGEMENTS = ["bar", "centred", "side", "over-hero", "menu"] as const;
+type HeaderArrangement = (typeof HEADER_ARRANGEMENTS)[number];
+
 const headerSchema = z.object({
   navigation: linkLines,
   shopLabel: z.string().trim().max(60),
@@ -134,12 +139,30 @@ const headerSchema = z.object({
   searchLink: optionalLinkSchema.default(""),
   phoneMenu: z.enum(["list", "full-screen"]).default("list"),
   width: z.enum(["content", "full"]).default("content"),
+  /** How the Site wireframe arranges it (ADR 0014). */
+  arrangement: z.enum(HEADER_ARRANGEMENTS).default("bar"),
 });
 type HeaderProps = z.infer<typeof headerSchema>;
-type HeaderData = { name: string; logo: ResolvedMedia | null; basePath: string };
+type HeaderData = { name: string; logo: ResolvedMedia | null; basePath: string; leadsWithHero: boolean };
+
+/** Components a Page can start with for a header set Over the hero to sit over. */
+const HERO_TYPES = new Set(["artist-hero", "hero-banner"]);
+
+/** Whether a framed Page's own Components start with a hero (src/sites/site-frame.ts puts them in the frame's page-content). */
+export function leadsWithHero(components: readonly { type: string; parent?: number | null }[]) {
+  const holder = components.findIndex((c) => c.type === PAGE_CONTENT_TYPE && (c.parent ?? null) === null);
+  const first = components.find((c) => holder >= 0 && c.parent === holder);
+  return first !== undefined && HERO_TYPES.has(first.type);
+}
+
+/** The header class for its arrangement: Over the hero only applies where the Page starts with a hero. */
+function headerClass(arrangement: HeaderArrangement, width: "content" | "full", leadsWithHero: boolean) {
+  const shown = arrangement === "over-hero" && !leadsWithHero ? "bar" : arrangement;
+  return ["c-header", width === "full" ? "c-header--full" : "", shown === "bar" ? "" : `c-header--${shown}`].filter(Boolean).join(" ");
+}
 
 /** The Site header: the Artist's logo or name linking home, and the main navigation, with a shop link-out if set. */
-export function Header({ navigation, shopLabel, shopLink, shopNewTab, searchLink, phoneMenu, width, showLogo, showName, data }: HeaderProps & { data: HeaderData }) {
+export function Header({ navigation, shopLabel, shopLink, shopNewTab, searchLink, phoneMenu, width, arrangement, showLogo, showName, data }: HeaderProps & { data: HeaderData }) {
   const logo = showLogo ? data.logo : null;
   const links: MenuLink[] = (parseLinkLines(navigation) ?? []).map((link) => ({
     label: link.label,
@@ -152,7 +175,7 @@ export function Header({ navigation, shopLabel, shopLink, shopNewTab, searchLink
   const search = searchLink ? linkTarget(searchLink) : null;
   if (search) links.push({ label: "Search", href: search.href, current: isCurrent({ label: "Search", ...search }, data.basePath), shop: false, search: true });
   return (
-    <header className={width === "full" ? "c-header c-header--full" : "c-header"}>
+    <header className={headerClass(arrangement, width, data.leadsWithHero)}>
       <div className="c-header__inner">
         <a href="/" className="c-header__brand">
           {logo ? (
@@ -169,7 +192,9 @@ export function Header({ navigation, shopLabel, shopLink, shopNewTab, searchLink
           ) : null}
           {showName || !logo ? <span className="c-header__name">{data.name}</span> : null}
         </a>
-        {links.length > 0 ? <HeaderMenu links={links} label="Main" fullScreen={phoneMenu === "full-screen"} /> : null}
+        {links.length > 0 ? (
+          <HeaderMenu links={links} label="Main" fullScreen={phoneMenu === "full-screen" || arrangement === "menu"} alwaysFolded={arrangement === "menu"} />
+        ) : null}
       </div>
     </header>
   );
@@ -180,7 +205,7 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
   name: "Header",
   description: "The Artist's logo or name and the main navigation, folding into a menu button on phones. Site frame only.",
   schema: headerSchema,
-  defaults: { navigation: "Home | /", shopLabel: "", shopLink: "", shopNewTab: false, searchLink: "", phoneMenu: "list", width: "content", showLogo: true, showName: true },
+  defaults: { navigation: "Home | /", shopLabel: "", shopLink: "", shopNewTab: false, searchLink: "", phoneMenu: "list", width: "content", arrangement: "bar", showLogo: true, showName: true },
   fields: [
     { name: "navigation", label: "Navigation", kind: "textarea", hint: LINK_LINES_HINT },
     { name: "shopLabel", label: "Shop link label", kind: "text", hint: "Optional, such as Shop. Shown last, picked out from the other links." },
@@ -205,6 +230,18 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
         { value: "full", label: "Across the whole screen: logo at the far left, menu at the far right" },
       ],
     },
+    {
+      name: "arrangement",
+      label: "Arrangement",
+      kind: "select",
+      options: [
+        { value: "bar", label: "Top bar: logo at one side, links at the other" },
+        { value: "centred", label: "Centred masthead: logo centred above a row of links" },
+        { value: "side", label: "Side column: logo and links down the left on wide screens" },
+        { value: "over-hero", label: "Over the hero: on Pages that start with a hero, the header sits over its picture" },
+        { value: "menu", label: "Menu button only: links open in a full-screen menu at every width" },
+      ],
+    },
     { name: "showLogo", label: "Show the logo from the Artist profile", kind: "checkbox" },
     { name: "showName", label: "Show the Artist's name", kind: "checkbox", hint: "Shown anyway when there is no logo." },
   ],
@@ -212,11 +249,20 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
   async load(_, context) {
     const profile = await siteArtistProfile(context);
     const found = profile?.logo ? (await loadArtistMedia(context.db, context.artistId, [profile.logo])).get(profile.logo) : undefined;
-    return { name: profile?.name ?? "", logo: found?.kind === "image" ? resolveMedia(found) : null, basePath: context.basePath };
+    return {
+      name: profile?.name ?? "",
+      logo: found?.kind === "image" ? resolveMedia(found) : null,
+      basePath: context.basePath,
+      leadsWithHero: leadsWithHero(context.pageComponents ?? []),
+    };
   },
   classNames: [
     { selector: ".c-header", description: "Header: the whole header" },
     { selector: ".c-header--full", description: "Header: when it is set to go across the whole screen" },
+    { selector: ".c-header--centred", description: "Header: arranged as a centred masthead, the logo above a centred row of links" },
+    { selector: ".c-header--side", description: "Header: arranged as a column down the left of the Page from 64em" },
+    { selector: ".c-header--over-hero", description: "Header: sitting over the hero picture that starts the Page (only on such Pages)" },
+    { selector: ".c-header--menu", description: "Header: logo and Menu button only, the links in a full-screen menu at every width" },
     { selector: ".c-header__inner", description: "Header: its contents, side by side on wide screens" },
     { selector: ".c-header__brand", description: "Header: the logo and name, linking home" },
     { selector: ".c-header__logo", description: "Header: the logo" },
@@ -352,7 +398,7 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
   }
 }
 @media (min-width: 48em) {
-  .c-header__toggle {
+  .c-header:not(.c-header--menu) .c-header__toggle {
     display: none;
   }
   .c-header__search-label {
@@ -362,6 +408,86 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+/* Arrangements (Site wireframes, ADR 0014): layout only. */
+.c-header--centred .c-header__inner {
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}
+.c-header--centred .c-header__nav {
+  margin-inline: auto;
+}
+.c-header--centred .c-header__links {
+  justify-content: center;
+}
+.c-header--over-hero {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 10;
+  background: color-mix(in srgb, var(--bc-color-background) 85%, transparent);
+}
+/* Menu button only: the links stay folded at every width, opening over the whole Page. */
+.c-header--menu .c-header__nav {
+  flex-basis: auto;
+}
+.c-header--menu .c-header__links[data-open="false"] {
+  display: none;
+}
+.c-header--menu [aria-expanded="true"] + .c-header__links {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  flex-direction: column;
+  margin: 0;
+  padding: calc(var(--bc-space-6) + 44px) var(--bc-space-3) var(--bc-space-4);
+  overflow-y: auto;
+  background: var(--bc-color-background);
+  font-size: 1.5rem;
+}
+.c-header--menu .c-header__toggle[aria-expanded="true"] {
+  position: fixed;
+  inset-block-start: var(--bc-space-2);
+  inset-inline-end: var(--bc-space-3);
+  z-index: 91;
+}
+.c-header--menu .c-header__search-label {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+}
+/* Side column: from 64em the header runs down the left and the Page moves over beside it. */
+@media (min-width: 64em) {
+  body:has(.c-header--side) {
+    padding-inline-start: 16rem;
+  }
+  .c-header--side {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 10;
+    width: 16rem;
+    overflow-y: auto;
+  }
+  .c-header--side .c-header__inner {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: var(--bc-space-4);
+    max-width: none;
+    min-height: 100%;
+    padding: var(--bc-space-4) var(--bc-space-3);
+  }
+  .c-header--side .c-header__nav {
+    margin-inline-start: 0;
+  }
+  .c-header--side .c-header__links {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 0;
   }
 }`,
   render: Header,
