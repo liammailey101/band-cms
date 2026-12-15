@@ -24,6 +24,12 @@ _Avoid_: Site owner admin, back office, super admin
 People at Band CMS who can sign in to the Platform admin. Not Staff of any Workspace.
 _Avoid_: Admins, operators, super users
 
+**Platform owner**:
+Platform staff who can do everything in the Platform admin, including giving free periods and Plans, suspending Workspaces, seeing business numbers and adding Platform staff.
+
+**Platform support**:
+Platform staff who help customers: they see Workspaces, answer help requests and use View as, but cannot change money, suspend a Workspace or see business numbers.
+
 ### People and roles
 
 **Staff**:
