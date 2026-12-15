@@ -185,9 +185,13 @@ _Avoid_: Linktree, bio link, landing page
 A Page of a Plus Site that Designers set to show at the Site's home address from a start time to an end time, such as a launch page with a countdown and an "Enter site" link; the usual home Page returns by itself when it ends. It is also how a Site has a splash page.
 _Avoid_: Splash page, launch page, landing page (as separate features)
 
-**Base template**:
-A ready-made set of Pages and a Theme that a new Site starts from, built only from Components so it stays fully editable.
-_Avoid_: Theme (a Theme is only the look), starter, layout
+**Site wireframe**:
+The look-free structure around every Page of a Site: its header, navigation, footer and how its home Page is laid out (such as a top bar, a centred masthead or a side nav). The AI site creator picks one for each Design direction; it has no colours, fonts or decoration of its own.
+_Avoid_: Base template, theme, layout
+
+**Page wireframe**:
+One of a few look-free arrangements of Components for one kind of Page, such as a gig list laid out as dated rows, as a table, or with the next gig as a banner. The AI site creator picks one for each Page; a Designer can later try another for that Page and keep the Site's look.
+_Avoid_: Template, layout, variant
 
 **Design brief**:
 What a Designer gives the AI site creator to start a design for one Site: text ideas, images, and reference sites (a pasted link, which Band CMS screenshots itself, or uploaded screenshots), each image and reference with the Designer's note on what they like about it or should take from it. References are inspiration only; nothing is copied from them. Images are inspiration only too unless the Designer marks one "use on the Site", which puts it in the Artist's media library for the creator to place (needing alt text before publishing like any other).
