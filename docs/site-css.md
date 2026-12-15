@@ -13,7 +13,7 @@ A later layer always wins over an earlier one, whatever the selectors' specifici
 | Layer | Holds | From |
 |---|---|---|
 | `reset` | Box sizing, plain-element defaults, shared `bc-` classes (`.bc-button`, `.bc-pager`, `.bc-list-summary`, `.bc-skip-link`, `.bc-consent`, `.bc-cookie-settings`, `.bc-legal-links`, `.bc-preview-note`), reduced motion | `src/themes/stylesheet.ts`, `src/components/paging.tsx`, `src/components/consent-banner.tsx` |
-| `components` | Each Component's base CSS | the `css` of each definition in the Component library |
+| `components` | The layout primitives (`.bc-stack` and the rest, see below), then each Component's base CSS | `src/themes/layout-primitives.ts`, then the `css` of each definition in the Component library |
 | `theme` | The Site's design tokens as custom properties on `:root`; those made from other tokens (button colours) again on `.bc-page` (see "Styling one Page or part of a Site") | the Site's Theme (`src/themes/tokens.ts`) |
 | `custom` | The Site's own custom CSS | the Site's Theme (see below) |
 
@@ -40,7 +40,24 @@ Component CSS and custom CSS read the Theme only through these custom properties
 | `--bc-content-width` | The widest the content column grows (1200px unless the Theme says otherwise) |
 | `--bc-button-background`, `--bc-button-text`, `--bc-button-border` | Set by the button style (solid or outline) |
 
+A new Site starts with plain greyscale tokens (`WIREFRAME_TOKENS` in `src/themes/tokens.ts`: white, near-black text, mid-grey quiet text, the platform's fonts, square corners) as its published Theme version 1, so until its look is designed it shows as a true wireframe (ADR 0014). Sites made before then keep the tokens they had. Component base CSS adds no colour of its own: every colour comes from a token, at most mixed with `transparent` (a test checks each Component).
+
 Saving a Theme is refused when a text colour falls below WCAG AA contrast (4.5:1) against its background (ADR 0006): text on the page, content and panel backgrounds, quiet text, links, text on the main colour, and the main colour itself for outline buttons.
+
+## Layout primitives (public contract)
+
+Every Site wireframe and Page wireframe (ADR 0014) is arranged with these few intrinsic layouts, after [Every Layout](https://every-layout.dev/layouts). Each reflows by itself with no breakpoints, down to a 320px screen, and each is layout only: no colour, font, border or shadow, so the whole look stays in the Site's custom CSS (ADR 0011). They come first in the `components` layer (`src/themes/layout-primitives.ts`), so Component CSS and custom CSS build on them. Custom CSS tunes one through its custom properties, set on the element itself or any parent, such as `.c-news-list { --bc-grid-min: 20rem; }`.
+
+| Primitive | Class | Arranges | Tuned by |
+|---|---|---|---|
+| Stack | `.bc-stack` | Its children one above another, with even space between them | `--bc-stack-space`: The space between children (default the third spacing step) |
+| Cluster | `.bc-cluster` | Its children side by side, wrapping onto more rows as they need to (such as links or tags) | `--bc-cluster-space`: The space between children (default the second spacing step)<br>`--bc-cluster-justify`: How each row lines up: flex-start (default), center, flex-end or space-between |
+| Sidebar | `.bc-sidebar` | Two children side by side, the first a narrow sidebar, the second taking the rest; one above the other when the second would be under half the width | `--bc-sidebar-width`: The sidebar's width when side by side (default 20rem)<br>`--bc-sidebar-space`: The space between them (default the third spacing step) |
+| Switcher | `.bc-switcher` | Its children in one row of equal columns, or all one above another when the row is narrower than the threshold | `--bc-switcher-threshold`: The row width below which they stack (default 40rem)<br>`--bc-switcher-space`: The space between them (default the third spacing step) |
+| Grid | `.bc-grid` | Its children in as many equal columns as fit, each at least the minimum width (or the whole row on narrow screens) | `--bc-grid-min`: The narrowest a column may be (default 16rem)<br>`--bc-grid-space`: The space between them (default the third spacing step) |
+| Cover | `.bc-cover` | At least a set height, its `.bc-cover__center` child centred down it and any others at its top and foot | `--bc-cover-height`: The least height (default 80vh)<br>`--bc-cover-space`: The space round its children (default the third spacing step) |
+| Reel | `.bc-reel` | Its children in one row that scrolls sideways (markup using it gives it `tabindex="0"`, a role and a label, so keyboard users can scroll it) | `--bc-reel-item-width`: Each child's width (default 16rem, never wider than the reel)<br>`--bc-reel-space`: The space between them (default the third spacing step) |
+| Center | `.bc-center` | Its contents in a column no wider than a measure, centred, with space at either side on narrow screens | `--bc-center-max`: The column's widest (default the Theme's content width)<br>`--bc-center-gutter`: The space at either side (default the third spacing step) |
 
 ## Class names (public contract)
 

@@ -6,7 +6,7 @@ import { createSite } from "../admin/artists";
 import { componentInstances, pages, sites, themeVersions } from "../db/schema";
 import { editablePage, listSitePages, updatePageSettings } from "../page-builder/page-builder";
 import { loadSiteTheme } from "../themes/themes";
-import { DEFAULT_TOKENS } from "../themes/tokens";
+import { WIREFRAME_TOKENS } from "../themes/tokens";
 import { findBaseTemplate } from "./base-templates";
 
 const db = useTestDb({ beforeEach, afterAll });
@@ -19,11 +19,11 @@ async function given() {
 }
 
 describe("starting a Site from a Base template", () => {
-  it("gives a blank Site only its home Page and the default Theme", async () => {
+  it("gives a blank Site only its home Page and the greyscale wireframe Theme", async () => {
     const { workspace, owner, artist } = await given();
     const site = await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones", template: "blank" });
     expect((await listSitePages(db, owner, site.id)).items.map((p) => p.path)).toEqual(["/"]);
-    expect(await loadSiteTheme(db, site.id)).toEqual({ tokens: DEFAULT_TOKENS, customCss: "" });
+    expect(await loadSiteTheme(db, site.id)).toEqual({ tokens: WIREFRAME_TOKENS, customCss: "" });
   });
 
   it("copies the template's Pages, Site frame, Detail layouts and Theme, all live", async () => {

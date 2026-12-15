@@ -5,6 +5,8 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import type { Db } from "../db/client";
 import { artists, pages, sites } from "../db/schema";
+import { startSiteTheme } from "../themes/themes";
+import { WIREFRAME_TOKENS } from "../themes/tokens";
 import { ADMIN_LABEL, PLATFORM_LABEL } from "../routing/route-request";
 import { log } from "../observability/log";
 import { isUuid } from "./uuid";
@@ -184,7 +186,11 @@ export async function createSite(
     if (!site) throw new WorkspaceError("address-taken", "subdomain");
 
     if (template) await applyBaseTemplate(tx, site, template, { createdBy: options.createdBy });
-    else await tx.insert(pages).values({ siteId: site.id, path: "/", title: name, publishedAt: new Date() });
+    else {
+      await tx.insert(pages).values({ siteId: site.id, path: "/", title: name, publishedAt: new Date() });
+      // A plain greyscale wireframe until its look is designed (ADR 0014).
+      await startSiteTheme(tx, site.id, { tokens: WIREFRAME_TOKENS, customCss: "" }, options.createdBy);
+    }
     return site;
   });
   log.info("site.created", { workspaceId, artistId, siteId: site.id, subdomain: site.subdomain, template: template?.id ?? "blank" });

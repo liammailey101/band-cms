@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm";
 import { componentRegistry, type ComponentRegistry } from "../components/registry";
 import type { Db } from "../db/client";
-import { pages, sites, themeVersions, type ContentType, type PageDraft } from "../db/schema";
+import { pages, type ContentType, type PageDraft } from "../db/schema";
 import { FRAME_PATH, insertLiveComponents } from "../page-builder/page-builder";
+import { startSiteTheme } from "../themes/themes";
 import { componentsOf, type BaseTemplate, type TemplatePage } from "./base-templates";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -36,6 +36,5 @@ export async function applyBaseTemplate(
   for (const [contentType, layout] of Object.entries(template.detailLayouts) as [ContentType, TemplatePage][]) {
     await make(layout, { detailOf: contentType });
   }
-  await tx.insert(themeVersions).values({ siteId: site.id, number: 1, ...template.theme, createdBy: options.createdBy ?? null });
-  await tx.update(sites).set({ publishedThemeVersion: 1 }).where(eq(sites.id, site.id));
+  await startSiteTheme(tx, site.id, template.theme, options.createdBy);
 }

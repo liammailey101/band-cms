@@ -58,7 +58,20 @@ describe("a Site's stylesheet", () => {
     expect(componentCss).toContain(".c-rich-text");
     expect(componentCss).not.toMatch(/#[0-9a-f]{3,6}\b/i);
   });
+
+  // Wireframes are look-free (ADR 0014): every colour a Component shows comes from a Theme token (at most mixed with transparent), so a Site with no look is greyscale.
+  it.each(componentRegistry.all().map((d) => [d.type, d] as const))("gives %s base CSS no colour of its own", (_, definition) => {
+    const css = (definition.css ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(css).not.toMatch(/\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i);
+    for (const [, value] of css.matchAll(/(?:^|[;{\s])(?:color|background(?:-color)?|border(?:-[a-z-]+)?|outline(?:-color)?|fill|stroke|box-shadow|text-shadow|caret-color|accent-color|text-decoration(?:-color)?)\s*:\s*([^;}]+)/g)) {
+      expect(value, definition.type).not.toMatch(NAMED_COLOUR);
+    }
+  });
 });
+
+/** Colour keywords other than the colourless ones (transparent, currentColor, inherit and friends). */
+const NAMED_COLOUR = /\b(?:white|black|red|green|blue|yellow|orange|purple|pink|gr[ae]y|silver|maroon|navy|teal|olive|lime|aqua|fuchsia|gold|crimson|tomato|coral|salmon|ivory|beige|tan|brown|indigo|violet|cyan|magenta)\b/i;
 
 describe("the Component class names contract", () => {
   const docs = readFileSync(new URL("../../docs/site-css.md", import.meta.url), "utf8");

@@ -2,6 +2,8 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenWorkspace } from "../../tests/fixtures";
 import { loadPublishedPage } from "../sites/load-page";
+import { loadSiteTheme } from "../themes/themes";
+import { WIREFRAME_TOKENS } from "../themes/tokens";
 import { resolveSiteByHost } from "../sites/resolve-site";
 import {
   createArtist,
@@ -86,6 +88,15 @@ describe("Sites", () => {
     expect(site).not.toBeNull();
     const home = await loadPublishedPage(db, site!.id, "/");
     expect(home).toMatchObject({ title: "Main site", components: [] });
+  });
+
+  it("start as a plain greyscale wireframe until a look is designed (ADR 0014)", async () => {
+    const { mine } = await twoWorkspaces();
+    const artist = await createArtist(db, mine.id, { name: "The Undertones" });
+
+    const site = await createSite(db, mine.id, artist.id, { name: "Main site", subdomain: "undertones" });
+
+    expect(await loadSiteTheme(db, site.id)).toEqual({ tokens: WIREFRAME_TOKENS, customCss: "" });
   });
 
   it("cannot take an address another Site already has, in any Workspace", async () => {
