@@ -71,4 +71,4 @@ Lost a phone or passkey? A Platform owner resets that person's second step (Plat
 
 - On a Workspace's page, the AI site creator card shows the free builds left and a **Give free builds** form (1 to 20 at once, with a reason). They add to what the Workspace has; its owners use each on a Site of their choosing instead of paying for the creator.
 - Logged as `workspace.free_builds_given`; owners see, for example, "Band CMS gave you 2 free builds of the AI site creator, to use on Sites of your choosing (2 left)".
-- Pilot: give Midnight Mango its 2 free builds here.
+- Pilot: give Midnight Mango its 2 free builds here, unless the old script already did (check "Free builds left" first).

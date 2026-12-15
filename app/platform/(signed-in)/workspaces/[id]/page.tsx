@@ -159,7 +159,7 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
                     className="w-24"
                     error={query.field === "count" ? aiError : null}
                   />
-                  <TextAreaField id="free-reason" name="reason" label="Reason" hint="The Workspace's owners see this." maxLength={500} rows={2} required error={query.field === "reason" ? aiError : null} />
+                  <TextAreaField id="free-reason" name="reason" label="Reason" hint="The Workspace's owners see this." maxLength={500} rows={2} required focusOnError error={query.field === "reason" ? aiError : null} />
                   <div>
                     <Button type="submit">Give free builds</Button>
                   </div>
