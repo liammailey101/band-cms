@@ -94,7 +94,6 @@ export const WORKSPACE_ERROR_MESSAGES = {
     "That colour is too hard to read against its background. Text needs a contrast of at least 4.5 to 1 (WCAG AA).",
   "theme-version-not-found": "That Theme version does not exist.",
   "theme-version-unusable": "That Theme version uses something no longer available, such as a font, so it can't be restored.",
-  "template-unknown": "That Base template is not available. Choose another, or start blank.",
   "billing-not-configured": "Billing isn't switched on yet. Nothing is charged until it is.",
   "close-name-wrong": "Type the Workspace's name exactly as shown to close it.",
   "billing-already-set-up": "Payment details are already set up. Use Manage payment details to change them.",

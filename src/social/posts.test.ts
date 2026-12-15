@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenPhoto, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
+import { DEFAULT_WIREFRAMES } from "../wireframes/wireframes";
 import { setSitePlan, whatStopsOnStandard } from "../billing/plan";
 import { artistRoles, newsPosts, socialAccounts } from "../db/schema";
 import type { Email } from "../email/mailer";
@@ -48,8 +49,8 @@ async function given(options: { plus?: boolean; networks?: ("facebook" | "instag
   const workspace = await givenWorkspace(db, { slug: "midnight-mango" });
   const owner = await givenStaff(db, { workspaceId: workspace.id, email: "owner@mm.test", isOwner: true });
   const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
-  // A Base template, so the Site has Detail layouts that give items their addresses.
-  const site = await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones", template: "photo-hero" });
+  // The default Wireframes, so the Site has Detail layouts that give items their addresses.
+  const site = await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones" }, { wireframes: DEFAULT_WIREFRAMES });
   if (options.plus ?? true) await setSitePlan(db, workspace.id, site.id, "plus", null);
   for (const network of options.networks ?? ["facebook", "instagram"]) {
     await db.insert(socialAccounts).values({ artistId: artist.id, network, externalId: `${network}-1`, name: network === "facebook" ? "The Undertones" : "@theundertones", accessTokenEncrypted: encryptSecret("page-token") });
@@ -146,7 +147,7 @@ describe("sending a Social post", () => {
 
   it("links to another of the Artist's Sites when Staff pick one", async () => {
     const g = await given();
-    const other = await createSite(db, g.workspace.id, g.artist.id, { name: "Tour", subdomain: "undertones-tour", template: "photo-hero" });
+    const other = await createSite(db, g.workspace.id, g.artist.id, { name: "Tour", subdomain: "undertones-tour" }, { wireframes: DEFAULT_WIREFRAMES });
     const publisher = fakePublisher();
     await send(g, { networks: ["facebook"], siteId: other.id }, { publisher, mailer: recordingMailer() });
     expect(publisher.sent[0].link).toMatch(/^http:\/\/undertones-tour\.bandcms\.localhost:3000\//);

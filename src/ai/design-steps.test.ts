@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
+import { DEFAULT_WIREFRAMES } from "../wireframes/wireframes";
 import { setStaffRoles } from "../admin/staff";
 import { componentRegistry } from "../components/registry";
 import { aiPurchases, artistProfiles, designSessions, designSteps, newsPosts, pages, sites } from "../db/schema";
@@ -89,7 +90,7 @@ describe("refining a built Site in steps", () => {
     const designer = await givenStaff(db, { workspaceId: workspace.id, email: "designer@pro.test" });
     const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Pro Band" });
     await setStaffRoles(db, workspace.id, designer.id, { [artist.id]: "designer" });
-    const site = await createSite(db, workspace.id, artist.id, { name: "Pro", subdomain: "pro-band", template: "photo-hero" });
+    const site = await createSite(db, workspace.id, artist.id, { name: "Pro", subdomain: "pro-band" }, { wireframes: DEFAULT_WIREFRAMES });
     await expect(startRefiningSite(db, designer, site.id)).rejects.toMatchObject({ code: "refine-needs-steps" });
 
     await setSitePlan(db, workspace.id, site.id, "pro", null);
@@ -111,7 +112,7 @@ describe("refining a built Site in steps", () => {
     const designer = await givenStaff(db, { workspaceId: workspace.id, email: "designer@pack.test" });
     const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Pack Band" });
     await setStaffRoles(db, workspace.id, designer.id, { [artist.id]: "designer" });
-    const site = await createSite(db, workspace.id, artist.id, { name: "Pack", subdomain: "pack-band", template: "photo-hero" });
+    const site = await createSite(db, workspace.id, artist.id, { name: "Pack", subdomain: "pack-band" }, { wireframes: DEFAULT_WIREFRAMES });
     await grantStepPack(db, site.id);
     const [pack] = await db.select({ id: aiPurchases.id }).from(aiPurchases);
 

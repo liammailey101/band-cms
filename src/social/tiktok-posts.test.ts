@@ -6,6 +6,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenPhoto, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { createSite, setContributorSettings } from "../admin/artists";
+import { DEFAULT_WIREFRAMES } from "../wireframes/wireframes";
 import { setStaffRoles } from "../admin/staff";
 import { setSitePlan } from "../billing/plan";
 import { newsPosts, socialAccounts, socialPostTargets, videoGalleries, type TikTokChoices } from "../db/schema";
@@ -72,7 +73,7 @@ async function given(options: { tokenExpiresAt?: Date; image?: boolean } = {}) {
   const workspace = await givenWorkspace(db, { slug: "midnight-mango" });
   const owner = await givenStaff(db, { workspaceId: workspace.id, email: "owner@mm.test", isOwner: true });
   const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
-  const site = await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones", template: "photo-hero" });
+  const site = await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones" }, { wireframes: DEFAULT_WIREFRAMES });
   await setSitePlan(db, workspace.id, site.id, "plus", null);
   await db.insert(socialAccounts).values({
     artistId: artist.id,

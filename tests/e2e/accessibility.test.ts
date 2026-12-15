@@ -6,7 +6,7 @@ import { baseUrl, platformDomain, send } from "./http";
 import { adminHost, latestLinkFor, signInAs } from "./outbox";
 import { grantCreator } from "@/ai/creator-purchase";
 import { getDb } from "@/db/client";
-import { BASE_TEMPLATES } from "@/templates/base-templates";
+import { DEFAULT_PAGES } from "@/wireframes/wireframes";
 import { eq } from "drizzle-orm";
 import { viewAsSessions, workspaces } from "@/db/schema";
 import { addPlatformStaff } from "@/platform/platform-staff";
@@ -72,8 +72,9 @@ let videoPicksPageUrl = "";
 let plusSiteId = "";
 let launchBuilder = "";
 let launchPreviewUrl = "";
-const templateSubdomain = (template: string) => `a11y-${template}-${Date.now().toString(36)}`.slice(0, 63);
-const templateSites: Record<string, string> = Object.fromEntries(BASE_TEMPLATES.map((template) => [template.id, templateSubdomain(template.id)]));
+const siteSubdomain = (label: string) => `a11y-${label}-${Date.now().toString(36)}`.slice(0, 63);
+/** Two Sites added from the Artist screen, so built from the default wireframes: one moved to Plus, one for Design with AI. */
+const addedSites = { plus: siteSubdomain("plus"), design: siteSubdomain("design") };
 
 async function violations(page: Page, url: string, exclude: string[] = []) {
   const res = await page.goto(url);
@@ -129,13 +130,13 @@ beforeAll(async () => {
 
   const home = await send(adminHost, "/midnight-mango", { cookie: ownerCookie });
   sitePath = /href="\/midnight-mango(\/sites\/[0-9a-f-]{36})"/.exec(home.body)![1];
-  // A Site from each Base template, showing the Undertones' Content (named to sort after the seeded Site, which other checks use).
-  for (const [template, subdomain] of Object.entries(templateSites)) {
-    await send(adminHost, `/midnight-mango/artists/${undertonesId}/sites`, { form: { name: `Zz A11y ${template}`, subdomain, template }, cookie: ownerCookie });
+  // Sites added the usual way, showing the Undertones' Content (named to sort after the seeded Site, which other checks use).
+  for (const [label, subdomain] of Object.entries(addedSites)) {
+    await send(adminHost, `/midnight-mango/artists/${undertonesId}/sites`, { form: { name: `Zz A11y ${label}`, subdomain }, cookie: ownerCookie });
   }
-  // The Photo hero Site on Plus: it gets its Link-in-bio page; and a Page with a Countdown.
+  // The first on Plus: it gets its Link-in-bio page; and a Page with a Countdown.
   const billingPage = (await send(adminHost, "/midnight-mango/billing", { cookie: ownerCookie })).body;
-  plusSiteId = /Zz A11y photo-hero<\/td>[\s\S]*?name="site" value="([0-9a-f-]{36})"/.exec(billingPage)![1];
+  plusSiteId = /Zz A11y plus<\/td>[\s\S]*?name="site" value="([0-9a-f-]{36})"/.exec(billingPage)![1];
   await send(adminHost, "/midnight-mango/billing/plan", { form: { site: plusSiteId, plan: "plus" }, cookie: ownerCookie });
   launchBuilder = (await send(adminHost, `/midnight-mango/sites/${plusSiteId}/pages`, { form: { title: "Launch", slug: "launch" }, cookie: ownerCookie })).headers.location as string;
   const countdown = /#c-([0-9a-f-]{36})$/.exec((await send(adminHost, `${launchBuilder}/components`, { form: { type: "countdown" }, cookie: ownerCookie })).headers.location as string)![1];
@@ -147,9 +148,9 @@ beforeAll(async () => {
   // Booked as a Home takeover far ahead, so the Plus Site's home Page is unchanged today.
   await send(adminHost, `${launchBuilder}/takeover`, { form: { takeoverStartsAt: "2099-01-01T09:00", takeoverEndsAt: "2099-01-02T09:00" }, cookie: ownerCookie });
   const launchPreview = await send(adminHost, `${launchBuilder}/preview`, { method: "POST", cookie: ownerCookie });
-  launchPreviewUrl = `${baseUrl.protocol}//${templateSites["photo-hero"]}.${platformDomain}${port}${new URL(launchPreview.headers.location as string).pathname}`;
+  launchPreviewUrl = `${baseUrl.protocol}//${addedSites.plus}.${platformDomain}${port}${new URL(launchPreview.headers.location as string).pathname}`;
   // Design with AI offers its three directions (stand-in model) and a mix, so the screen lists them; on a Site of its own, as building changes Drafts.
-  const designSiteId = /Zz A11y dark-stage<\/td>[\s\S]*?name="site" value="([0-9a-f-]{36})"/.exec(billingPage)![1];
+  const designSiteId = /Zz A11y design<\/td>[\s\S]*?name="site" value="([0-9a-f-]{36})"/.exec(billingPage)![1];
   const designSitePath = `/sites/${designSiteId}`;
   // Building needs the AI site creator paid for (#215); Stripe isn't set up here, so it is given.
   await grantCreator(getDb(), designSiteId);
@@ -1048,11 +1049,11 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await page.close();
   });
 
-  it.each([
-    ...BASE_TEMPLATES.flatMap((template) => template.pages.map((page) => [template.id, page.path] as const)),
-  ])("Base template %s, Page %s", async (template, path) => {
+  // Every Page a Site added from the Artist screen gets (the default wireframes), with the Undertones' real Content;
+  // tests/e2e/wireframes.test.ts checks every Site and Page wireframe with Sample content.
+  it.each(DEFAULT_PAGES.map((page) => page.path))("default wireframe Site, Page %s", async (path) => {
     const page = await signedOut.newPage();
-    expect(await violations(page, `${baseUrl.protocol}//${templateSites[template]}.${platformDomain}${port}${path}`)).toEqual([]);
+    expect(await violations(page, `${baseUrl.protocol}//${addedSites.design}.${platformDomain}${port}${path}`)).toEqual([]);
     await page.close();
   });
 
@@ -1061,7 +1062,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Page with a Countdown", "/launch"],
   ])("Plus Site's %s", async (_, path) => {
     const page = await signedOut.newPage();
-    const url = `${baseUrl.protocol}//${templateSites["photo-hero"]}.${platformDomain}${port}${path}`;
+    const url = `${baseUrl.protocol}//${addedSites.plus}.${platformDomain}${port}${path}`;
     expect(await violations(page, url)).toEqual([]);
     expect(await page.locator(path === "/links" ? ".c-link-list" : ".c-countdown__pause").count()).toBe(1);
     await page.close();

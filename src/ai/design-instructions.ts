@@ -1,5 +1,6 @@
 import type { DirectionLook } from "../db/schema";
 import type { DesignContext, DirectionsRequest, MixRequest, RefineRequest } from "./design-model";
+import { STYLE_EXAMPLES, type StyleExample } from "./style-examples";
 
 /**
  * What the creator tells the model about the job, the same for every brief.
@@ -20,7 +21,7 @@ Every Site must meet WCAG 2.2 AA, so your CSS must too: text contrast at least 4
 
 Each look you give is a template id, the CSS, any brief images it places (only those the brief says may be used on the Site; leave the list empty otherwise), and a summary: two or three plain sentences in British English telling the Designer what the look is and why it fits their brief.`;
 
-/** The reference the model designs against: the templates, the class names and the fonts. The same for every brief, so it can be cached. */
+/** The reference the model designs against: the templates, the class names, the fonts and the style examples (src/ai/style-examples.ts). The same for every brief, so it can be cached. */
 export function designReference(request: Pick<DesignContext, "templates" | "classNames" | "fonts">) {
   return [
     "Base templates (id: name. what it looks like):",
@@ -31,7 +32,15 @@ export function designReference(request: Pick<DesignContext, "templates" | "clas
     "",
     "Published class names and page hooks (selector: what it styles):",
     request.classNames,
+    "",
+    "Style examples: finished looks written as CSS against these class names. Study them for how far CSS alone takes a Site (type, colour, spacing, the header and hero); never copy one whole, and never offer one by name.",
+    ...STYLE_EXAMPLES.map((example) => `\n## ${example.name}: ${example.description}\nTheme tokens it was made with: ${tokensLine(example)}\n${example.customCss}`),
   ].join("\n");
+}
+
+/** The colours and fonts a style example's CSS reaches through the Theme's variables. */
+function tokensLine(example: StyleExample) {
+  return Object.entries(example.tokens).map(([name, value]) => `${name} ${value}`).join(", ");
 }
 
 function briefOf(request: Pick<DesignContext, "artistName" | "siteName" | "brief" | "images" | "references">) {

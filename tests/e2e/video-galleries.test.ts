@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { get, platformDomain, send } from "./http";
 import { adminHost, signInAs } from "./outbox";
+import { addBlankSite } from "./blank-site";
 
 /** Editors build Video galleries from YouTube and Vimeo links and uploads; the Artist's Sites list them and play them. */
 const run = Date.now().toString(36);
@@ -25,8 +26,8 @@ describe("video galleries", () => {
   beforeAll(async () => {
     cookie = await signInAs("midnight-mango", "owner@midnightmango.test");
     artistPath = (await post("/midnight-mango/artists", { name: `Video check ${run}` })).headers.location as string;
-    await post(`${artistPath}/sites`, { name: `videos-${run}`, subdomain: `videos-${run}` });
-    sitePath = /href="(\/midnight-mango\/sites\/[0-9a-f-]{36})"/.exec((await send(adminHost, artistPath, { cookie })).body)![1];
+    // Blank, as this check builds its own Pages.
+    sitePath = await addBlankSite(artistPath, { name: `videos-${run}`, subdomain: `videos-${run}` });
   });
 
   afterAll(async () => {

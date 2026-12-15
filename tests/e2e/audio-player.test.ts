@@ -4,6 +4,7 @@ import { inBrowser, siteOrigin } from "./browser";
 import { platformDomain, send } from "./http";
 import { uploadReadyPhoto, uploadWav } from "./media";
 import { adminHost, signInAs } from "./outbox";
+import { addBlankSite } from "./blank-site";
 
 /** The Audio player (#185): in the Site frame of a Plus Site, it keeps playing as the visitor moves between Pages. */
 const run = Date.now().toString(36);
@@ -27,8 +28,8 @@ describe("the Audio player", () => {
   beforeAll(async () => {
     cookie = await signInAs("midnight-mango", "owner@midnightmango.test");
     artistPath = (await post("/midnight-mango/artists", { name: `Player check ${run}` })).headers.location as string;
-    await post(`${artistPath}/sites`, { name: subdomain, subdomain });
-    sitePath = /href="(\/midnight-mango\/sites\/[0-9a-f-]{36})"/.exec((await send(adminHost, artistPath, { cookie })).body)![1];
+    // Blank, as this check builds its own Pages.
+    sitePath = await addBlankSite(artistPath, { name: subdomain, subdomain });
     await givenPlus(sitePath);
 
     const kicks = await uploadWav(cookie, artistPath, `kicks-${run}.wav`);

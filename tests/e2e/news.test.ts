@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { get, platformDomain, send } from "./http";
 import { uploadReadyPhoto } from "./media";
 import { adminHost, signInAs } from "./outbox";
+import { addBlankSite } from "./blank-site";
 
 /** Editors write News posts; every Site of the Artist lists them, pages them, and shows each through its news Detail layout. */
 const run = Date.now().toString(36);
@@ -47,9 +48,8 @@ describe("news", () => {
     cookie = await signInAs("midnight-mango", "owner@midnightmango.test");
     artistPath = (await post("/midnight-mango/artists", { name: `News check ${run}` })).headers.location as string;
     newsPath = `${artistPath}/news`;
-    for (const subdomain of [`news-${run}`, `news-${run}-tour`]) await post(`${artistPath}/sites`, { name: subdomain, subdomain });
-    const artistScreen = await send(adminHost, artistPath, { cookie });
-    sitePaths.push(...[...artistScreen.body.matchAll(/href="(\/midnight-mango\/sites\/[0-9a-f-]{36})"/g)].map((m) => m[1]));
+    // Blank, as this check builds its own Pages.
+    for (const subdomain of [`news-${run}`, `news-${run}-tour`]) sitePaths.push(await addBlankSite(artistPath, { name: subdomain, subdomain }));
     expect(new Set(sitePaths).size).toBe(2);
   });
 
