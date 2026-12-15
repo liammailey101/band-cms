@@ -8,7 +8,6 @@ import {
   billingForOwner,
   chooseBillingInterval,
   handleBillingEvent,
-  setSiteFreeUntil,
   openBillingPortal,
   startCheckout,
   syncAllBilling,
@@ -122,7 +121,7 @@ describe("billing a Workspace", () => {
     const { gateway, subscriptions } = fakeGateway();
     const yearLater = new Date("2027-12-10T12:00:00Z");
     // The pilot's Sites are free on Pro (#219): not billed, and not counted towards a volume discount.
-    for (const site of made) await setSiteFreeUntil(db, site.subdomain, yearLater, "pro");
+    for (const site of made) await db.update(sites).set({ freeUntil: yearLater, plan: "pro" }).where(eq(sites.id, site.id));
     expect((await billingForOwner(db, workspace.id, { now })).billedSites).toBe(0);
     expect((await billingForOwner(db, workspace.id, { now })).sites.map((s) => s.plan)).toEqual(["pro", "pro", "pro"]);
     expect((await billingForOwner(db, workspace.id, { now })).sites[0].freeUntil).toEqual(yearLater);
@@ -132,7 +131,6 @@ describe("billing a Workspace", () => {
     // The scheduled run notices when the free year is over.
     await syncAllBilling(db, gateway, { now: new Date("2027-12-11T00:00:00Z") });
     expect(subscriptions.get("sub_1")).toMatchObject({ interval: "month", quantity: 3 });
-    await expect(setSiteFreeUntil(db, "nope", yearLater)).rejects.toThrow(/No Site/);
   });
 
   it("asks larger Workspaces to agree a price instead of billing above 150 Sites", async () => {

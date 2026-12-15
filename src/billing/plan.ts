@@ -7,8 +7,8 @@ import { log } from "../observability/log";
 import { syncBillingAfterChange } from "./billing";
 import type { BillingGateway } from "./gateway";
 import { audioPlayerFeature } from "./audio-player-feature";
-import { isPlan, type Plan } from "./pricing";
-import { planHasPlus } from "./plus-check";
+import { isPlan, PRO_STEPS_PER_MONTH, type Plan } from "./pricing";
+import { planHasPlus, planHasPro } from "./plus-check";
 import { countdownFeature } from "../sites/countdown-feature";
 import { homeTakeoverFeature } from "../sites/home-takeover";
 import { linkInBioFeature } from "../sites/link-in-bio";
@@ -43,6 +43,12 @@ export async function changePlusFeatures(tx: Tx, siteId: string, plan: Plan, fea
 export async function whatStopsOnStandard(db: Db, siteId: string, features: readonly PlusFeature[] = PLUS_FEATURES) {
   const listed = await Promise.all(features.map(async (feature) => ({ feature: feature.name, stops: await feature.whatStops(db, siteId) })));
   return listed.filter((entry) => entry.stops.length > 0);
+}
+
+/** Everything a Site on `plan` loses on Standard, for the screens that ask first: Pro's own extras (#216), then the Plus features it uses. */
+export async function stopsOnStandard(db: Db, site: { id: string; plan: Plan }) {
+  const features = await whatStopsOnStandard(db, site.id);
+  return planHasPro(site.plan) ? [{ feature: "Pro", stops: [`${PRO_STEPS_PER_MONTH} AI site creator steps a month`, "Priority support"] }, ...features] : features;
 }
 
 /** One of the Workspace's Sites with its Plan, or a refusal that looks like a Site that doesn't exist. */

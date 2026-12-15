@@ -19,7 +19,6 @@
     "jobs:social-feed": "tsx --env-file-if-exists=.env scripts/refresh-social-feeds.ts",
     "platform:add-owner": "tsx --env-file-if-exists=.env scripts/platform-add-owner.ts",
     "billing:setup": "tsx --env-file-if-exists=.env scripts/billing-setup.ts",
-    "billing:free-site": "tsx --env-file-if-exists=.env scripts/billing-free-site.ts",
     "billing:free-creators": "tsx --env-file-if-exists=.env scripts/billing-free-creators.ts",
     "build:undertones": "tsx --env-file-if-exists=.env scripts/build-undertones.ts",
     "migrate:undertones": "tsx --env-file-if-exists=.env scripts/migrate-undertones.ts",

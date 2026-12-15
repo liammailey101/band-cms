@@ -77,7 +77,15 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
                     : artist.sites.map((site) => (
                         <TableRow key={site.id}>
                           <TableCell>{artist.name}</TableCell>
-                          <TableCell>{site.name}</TableCell>
+                          <TableCell>
+                            {me.role === "owner" ? (
+                              <Link href={`/workspaces/${workspace.id}/sites/${site.id}`} className="font-medium underline underline-offset-4">
+                                {site.name}
+                              </Link>
+                            ) : (
+                              site.name
+                            )}
+                          </TableCell>
                           <TableCell>{`${site.subdomain}.${platformDomain()}`}</TableCell>
                           <TableCell>{PLAN_NAMES[site.plan]}</TableCell>
                           <TableCell>{site.freeUntil ? formatSiteDate(site.freeUntil) : "Billed"}</TableCell>
