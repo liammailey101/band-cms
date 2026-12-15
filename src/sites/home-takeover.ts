@@ -2,7 +2,7 @@ import { and, asc, eq, gt, isNotNull, lte, ne, sql } from "drizzle-orm";
 import type { Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import { checkFields } from "../admin/forms/problems";
-import type { PlusFeature } from "../billing/plan";
+import type { PlusFeature } from "../billing/plus-feature";
 import { planHasPlus, siteHasPlus } from "../billing/plus-check";
 import { formatSiteDateTime, parseSiteDateTime } from "../content/dates";
 import type { Db } from "../db/client";
