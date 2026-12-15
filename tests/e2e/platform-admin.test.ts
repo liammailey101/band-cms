@@ -3,7 +3,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
 import { eq } from "drizzle-orm";
-import { workspaces } from "@/db/schema";
+import { artists, sites, workspaces } from "@/db/schema";
 import { recordPlatformChange } from "@/platform/platform-log";
 import { addPlatformStaff } from "@/platform/platform-staff";
 import { totpCode, totpStep } from "@/platform/totp";
@@ -51,6 +51,7 @@ describe("Platform admin sign-in", () => {
   const ownerEmail = `owner-${run}@bandcms.test`;
   const supportEmail = `support-${run}@bandcms.test`;
   let ownerCookie = "";
+  let pilot = { id: "", cookie: "" };
 
   beforeAll(async () => {
     await addPlatformStaff(getDb(), { email: ownerEmail, name: "Platform Owner", role: "owner" }, TEST_ACTOR);
@@ -114,6 +115,10 @@ describe("Platform admin sign-in", () => {
     expect((await send(platformHost, "/", { cookie: supportCookie })).body).not.toContain('href="/staff"');
     expect((await send(platformHost, "/staff", { cookie: supportCookie })).status).toBe(404);
     expect((await send(platformHost, "/staff/add", { form: { name: "X", email: `x-${run}@bandcms.test`, role: "owner" }, cookie: supportCookie })).status).toBe(403);
+    const [mango] = await getDb().select().from(workspaces).where(eq(workspaces.slug, "midnight-mango"));
+    const [undertones] = await getDb().select().from(sites).where(eq(sites.subdomain, "undertones"));
+    expect((await send(platformHost, `/workspaces/${mango.id}/sites/${undertones.id}`, { cookie: supportCookie })).status).toBe(404);
+    expect((await send(platformHost, `/workspaces/${mango.id}/sites/${undertones.id}/billing`, { form: { plan: "pro", freeUntil: "", reason: "x" }, cookie: supportCookie })).status).toBe(403);
   });
 
   it("logs every change in the Platform log, and shows a Workspace's owners theirs", async () => {
@@ -161,6 +166,28 @@ describe("Platform admin sign-in", () => {
     expect(home.status).toBe(200);
     expect(home.body).toContain(`Pilot ${run}`);
     expect((await send(platformHost, created.headers.location as string, { cookie: ownerCookie })).body).not.toContain(`${ownerOf}, invited`);
+    pilot = { id: /\/workspaces\/([0-9a-f-]{36})/.exec(created.headers.location as string)![1], cookie };
+  });
+
+  it("makes a Site free on a Plan, with a reason its owners see", async () => {
+    const [artist] = await getDb().insert(artists).values({ workspaceId: pilot.id, name: `Pilot Band ${run}` }).returning();
+    const [site] = await getDb().insert(sites).values({ artistId: artist.id, name: `Pilot Site ${run}`, subdomain: `pilot-site-${run}` }).returning();
+    const screen = `/workspaces/${pilot.id}/sites/${site.id}`;
+    expect((await send(platformHost, `/workspaces/${pilot.id}`, { cookie: ownerCookie })).body).toContain(`href="${screen}"`);
+    expect((await send(platformHost, screen, { cookie: ownerCookie })).status).toBe(200);
+
+    const nextYear = `${new Date().getUTCFullYear() + 1}-12-10`;
+    const missing = await send(platformHost, `${screen}/billing`, { form: { plan: "pro", freeUntil: nextYear, reason: " " }, cookie: ownerCookie });
+    expect(missing.headers.location).toBe(`${screen}?error=reason-missing&field=reason`);
+    const saved = await send(platformHost, `${screen}/billing`, { form: { plan: "pro", freeUntil: nextYear, reason: "Pilot terms" }, cookie: ownerCookie });
+    expect(saved.headers.location).toBe(`${screen}?saved=1`);
+    const [after] = await getDb().select().from(sites).where(eq(sites.id, site.id));
+    expect(after.plan).toBe("pro");
+    expect(after.freeUntil).not.toBeNull();
+
+    const changes = await send(adminHost, `/pilot-${run}/band-cms-changes`, { cookie: pilot.cookie });
+    expect(changes.body).toContain(`Band CMS made Pilot Site ${run} free until 10 December ${new Date().getUTCFullYear() + 1} and put it on Pro (was Standard)`);
+    expect(changes.body).toContain("Pilot terms");
   });
 
   it("signs out", async () => {
@@ -245,7 +272,9 @@ describe("Platform admin in a browser", () => {
       await page.getByRole("button", { name: "Finish setting up" }).click();
       await page.waitForURL(platform("/"));
       const [mango] = await getDb().select().from(workspaces).where(eq(workspaces.slug, "midnight-mango"));
-      for (const path of ["/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/log", "/staff", "/staff?error=email-taken&field=email"]) {
+      const [undertones] = await getDb().select().from(sites).where(eq(sites.subdomain, "undertones"));
+      const siteScreen = `/workspaces/${mango.id}/sites/${undertones.id}`;
+      for (const path of ["/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, siteScreen, `${siteScreen}?error=reason-missing&field=reason`, `${siteScreen}?saved=1`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/log", "/staff", "/staff?error=email-taken&field=email"]) {
         expect(await violations(page, platform(path)), `${colorScheme} ${path}`).toEqual([]);
       }
       const memberHref = await page.locator('main a[href^="/staff/"]').first().getAttribute("href");

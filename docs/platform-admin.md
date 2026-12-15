@@ -54,3 +54,12 @@ Lost a phone or passkey? A Platform owner resets that person's second step (Plat
 - **New Workspace** (`/workspaces/new`): name, admin address (`admin.<PLATFORM_DOMAIN>/<slug>`; letters, numbers and hyphens, a few reserved) and the first owner's name and email. The owner gets the usual Staff invitation email (7-day sign-in link, "Band CMS" as the inviter) and lands in their new Workspace. The email is sent inside the transaction, so a failed send leaves nothing behind.
 - A Workspace's page lists **owner invitations** not yet used (an owner whose sign-in links have never been used): **Send again** (a new 7-day link) or **Cancel invitation** (the account goes, so its links stop working), and a form to invite another owner. All logged; owners see creation, invitations and cancellations under Changes by Band CMS.
 - **30 days to pay**: an invited Workspace has `payment_due_by` 30 days after it was made. While it has billed Sites (not every Site free) and no payment details, its owners see "N days left to add payment details" over every admin screen (`paymentDue`, `src/billing/payment-due.ts`). What happens when the time is up comes with Suspended Workspaces (#273).
+
+## Free periods and Plans for Sites
+
+`src/platform/site-billing.ts` (#271), Platform owners only. This replaces the old `billing:free-site` script.
+
+- **A Site** (`/workspaces/<id>/sites/<siteId>`, linked from the Workspace's Artists and Sites table): set its Plan and a "free until" date (UK midnight; empty = billed as usual), always with a reason the Workspace's owners see.
+- Moving a Site off Plus or Pro to Standard first shows what stops (as on the owner's own Move to Standard screen) when it uses any Plus features; Plus features start or stop as they do on the owner's Billing screen (`changePlusFeatures`). Nothing is deleted.
+- Each change is one Platform log entry (`site.billing_changed`, with the reason), shown to owners as, for example, "Band CMS made Undertones free until 10 December 2027 and put it on Pro (was Standard)". Stripe is then brought in step (`syncBillingAfterChange`).
+- Pilot: give the pilot Sites Pro free for a year here instead of the script.

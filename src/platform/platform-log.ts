@@ -19,6 +19,7 @@ export const PLATFORM_LOG_KINDS = {
   "staff.removed": "Platform staff removed",
   "staff.second_step_reset": "Second step reset",
   "workspace.created": "Workspace created",
+  "site.billing_changed": "Site's free period or Plan changed",
   "workspace.owner_invited": "Owner invited",
   "workspace.invitation_resent": "Invitation sent again",
   "workspace.invitation_cancelled": "Invitation cancelled",
