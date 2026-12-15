@@ -35,8 +35,3 @@ export function gigEvent(gig: SiteGig, artistName: string) {
     ...(gig.ticketUrl && OFFER_AVAILABILITY[gig.status] ? { offers: { "@type": "Offer", url: gig.ticketUrl, availability: OFFER_AVAILABILITY[gig.status] } } : {}),
   };
 }
-
-/** JSON-LD for a script element: `<` escaped, so no text in it can close the element. */
-export function jsonLdScript(data: unknown) {
-  return JSON.stringify(data).replaceAll("<", "\\u003c");
-}

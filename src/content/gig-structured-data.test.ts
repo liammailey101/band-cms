@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { gigEvent, jsonLdScript } from "./gig-structured-data";
+import { gigEvent } from "./gig-structured-data";
+import { jsonLdScript } from "./json-ld";
 import type { SiteGig } from "./gigs-public";
 
 const gig: SiteGig = {

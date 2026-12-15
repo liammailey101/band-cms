@@ -256,7 +256,7 @@ describe("building the Undertones Site's design", { timeout: 20_000 }, () => {
     expect(music).toMatch(/<p class="c-release-discography__more"><a href="\/music\/songs">All songs, A–Z<span aria-hidden="true"> →<\/span><\/a><\/p>/);
 
     const page = await visit(site, "/music/the-undertones");
-    expect(page).toMatch(/<header class="c-release-header c-release-header--meta-first"><p class="c-release-header__meta">Studio Album · <time dateTime="1979-05-13">1979<\/time> · Sire<\/p><h1>The Undertones<\/h1><\/header>/);
+    expect(page).toMatch(/<header class="c-release-header c-release-header--meta-first"><p class="c-release-header__meta">Studio Album · <time dateTime="1979-05-13">1979<\/time> · Sire<\/p><h1>The Undertones<\/h1><script type="application\/ld\+json">[^<]*<\/script><\/header>/);
     expect(page).toMatch(/<div class="c-columns c-columns--2 c-columns--fit-first"><div class="c-columns__column"><figure class="c-release-artwork c-release-artwork--square">[\s\S]*<\/figure><\/div><div class="c-columns__column"><section class="c-release-links c-release-links--players"/);
     // Players only for the services that have one; Tidal is left out.
     expect(page).toContain('<p class="c-release-links__players-label">Listen on</p>');

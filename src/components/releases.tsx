@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { artistNameOf } from "../content/artist-profile";
+import { jsonLdScript } from "../content/json-ld";
+import { releaseAlbum } from "../content/release-structured-data";
 import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
 import { parseReleaseTypeLines, RELEASE_TYPE_GROUPS, RELEASE_TYPE_LABELS, releaseTypeName, STREAMING_SERVICE_LABELS } from "../content/release-names";
 import { discography, EXAMPLE_RELEASE, latestRelease, nextRelease, type SiteRelease } from "../content/releases-public";
@@ -125,7 +128,7 @@ const discographySchema = z.object({
   type: typeFilterSchema,
   groupByType: z.boolean(),
   showTypeFilter: z.boolean(),
-  layout: z.enum(["grid", "compact"]).default("grid"),
+  layout: z.enum(["grid", "compact", "text"]).default("grid"),
   groups: typeLinesSchema(2),
   emptyText: z.string().trim().max(200).default(""),
   moreLink: moreLinkSchema.default(""),
@@ -167,12 +170,12 @@ function ReleaseMetaLine({ release, upcoming, typeName, showLabel = true }: { re
   );
 }
 
-/** Compact: small artwork beside one line of kind, year and label, then the title. */
-function CompactItem({ release, headingLevel, typeName }: { release: ListedRelease; headingLevel: 2 | 3 | 4; typeName: string }) {
+/** Compact and text layouts: one line of kind, year and label above the title, with small artwork beside them (compact) or none (text). */
+function LineItem({ release, headingLevel, typeName, showArtwork }: { release: ListedRelease; headingLevel: 2 | 3 | 4; typeName: string; showArtwork: boolean }) {
   const Heading = `h${headingLevel}` as const;
   return (
     <li className="c-release-discography__item">
-      <Artwork cover={release.cover} className="c-release-discography__artwork" sizes="8rem" />
+      {showArtwork ? <Artwork cover={release.cover} className="c-release-discography__artwork" sizes="8rem" /> : null}
       <div className="c-release-discography__text">
         <p className="c-release-discography__meta">
           <ReleaseMetaLine release={release} upcoming={release.upcoming} typeName={typeName} />
@@ -205,10 +208,10 @@ export function ReleaseDiscography({ heading, groupByType, showTypeFilter, type,
     ? kinds.map((kind) => ({ ...kind, releases: data.releases.filter((r) => r.type === kind.type) })).filter((g) => g.releases.length > 0)
     : [{ type: null, heading: "", name: "", releases: data.releases }];
   const item = (release: ListedRelease, headingLevel: 2 | 3 | 4) =>
-    layout === "compact" ? (
-      <CompactItem key={release.id} release={release} headingLevel={headingLevel} typeName={kinds.find((k) => k.type === release.type)!.name} />
-    ) : (
+    layout === "grid" ? (
       <DiscographyItem key={release.id} release={release} headingLevel={headingLevel} />
+    ) : (
+      <LineItem key={release.id} release={release} headingLevel={headingLevel} typeName={kinds.find((k) => k.type === release.type)!.name} showArtwork={layout === "compact"} />
     );
   return (
     <section className={`c-release-discography c-release-discography--${layout}`} aria-label={heading ? undefined : "Discography"}>
@@ -282,6 +285,7 @@ export const releaseDiscographyComponent = defineComponent<DiscographyProps, Dis
       options: [
         { value: "grid", label: "Grid: large artwork, title, kind and year" },
         { value: "compact", label: "Compact: small artwork beside kind, year, label and title" },
+        { value: "text", label: "Text: kind, year, label and title, one to a line, no artwork" },
       ],
     },
     { name: "emptyText", label: "Text when there are no Releases", kind: "text", hint: "Optional. Leave empty for \"No releases yet.\"" },
@@ -312,8 +316,8 @@ export const releaseDiscographyComponent = defineComponent<DiscographyProps, Dis
     { selector: ".c-release-discography__title", description: "Discography grid: its title, linking to the Release" },
     { selector: ".c-release-discography__meta", description: "Discography grid: its kind and year (or release date, when still to come)" },
     { selector: ".c-release-discography__empty", description: "Discography grid: shown when there are no Releases" },
-    { selector: ".c-release-discography--grid, .c-release-discography--compact", description: "Discography grid: its layout setting" },
-    { selector: ".c-release-discography__text", description: "Discography grid: a Release's kind, year, label and title beside its artwork (compact layout)" },
+    { selector: ".c-release-discography--grid, .c-release-discography--compact, .c-release-discography--text", description: "Discography grid: its layout setting" },
+    { selector: ".c-release-discography__text", description: "Discography grid: a Release's kind, year, label and title (beside its artwork in the compact layout)" },
     { selector: ".c-release-discography__more", description: "Discography grid: the link after the Releases" },
   ],
   css: `.c-release-discography {
@@ -381,6 +385,10 @@ export const releaseDiscographyComponent = defineComponent<DiscographyProps, Dis
 }
 .c-release-discography__text {
   min-width: 0;
+}
+.c-release-discography--text .c-release-discography__items {
+  grid-template-columns: 1fr;
+  gap: var(--bc-space-2);
 }
 /* The whole card follows the title's link. */
 .c-release-discography--compact .c-release-discography__title a::after {
@@ -689,14 +697,17 @@ ${playerConsentCss("c-release-links")}`,
 
 const headerSchema = z.object({ showLabel: z.boolean(), metaFirst: z.boolean().default(false), typeNames: typeLinesSchema(1) });
 type HeaderProps = z.infer<typeof headerSchema>;
+type HeaderData = { release: SiteRelease; upcoming: boolean; artistName: string } | null;
 
 /**
  * The Release's title as the Page's main heading, with its kind, date and
  * label; or, meta first, one line of kind, year and label above the title.
  */
-export function ReleaseHeader({ showLabel, metaFirst, typeNames, data }: HeaderProps & { data: { release: SiteRelease; upcoming: boolean } | null }) {
+export function ReleaseHeader({ showLabel, metaFirst, typeNames, data }: HeaderProps & { data: HeaderData }) {
   if (!data) return null;
   const { release, upcoming } = data;
+  // The Release as JSON-LD (src/content/release-structured-data.ts), for search engines.
+  const album = <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(releaseAlbum(release, data.artistName, { upcoming })) }} />;
   if (metaFirst) {
     return (
       <header className="c-release-header c-release-header--meta-first">
@@ -704,6 +715,7 @@ export function ReleaseHeader({ showLabel, metaFirst, typeNames, data }: HeaderP
           <ReleaseMetaLine release={release} upcoming={upcoming} typeName={releaseTypeName(release.type, typeNames)} showLabel={showLabel} />
         </p>
         <h1>{release.title}</h1>
+        {album}
       </header>
     );
   }
@@ -715,11 +727,12 @@ export function ReleaseHeader({ showLabel, metaFirst, typeNames, data }: HeaderP
         <ReleaseDate release={release} upcoming={upcoming} />
       </p>
       {showLabel && release.label ? <p className="c-release-header__label">{release.label}</p> : null}
+      {album}
     </header>
   );
 }
 
-export const releaseHeaderComponent = defineComponent<HeaderProps, { release: SiteRelease; upcoming: boolean } | null>({
+export const releaseHeaderComponent = defineComponent<HeaderProps, HeaderData>({
   type: "release-header",
   name: "Release: title and date",
   description: "The Release's title, kind, release date and label.",
@@ -738,7 +751,7 @@ export const releaseHeaderComponent = defineComponent<HeaderProps, { release: Si
   ],
   load: async (_, context) => {
     const release = shownRelease(context);
-    return release ? { release, upcoming: release.releaseDate > today(context) } : null;
+    return release ? { release, upcoming: release.releaseDate > today(context), artistName: await artistNameOf(context.db, context.artistId) } : null;
   },
   classNames: [
     { selector: ".c-release-header", description: "Release title and date (Detail layout): the whole header" },

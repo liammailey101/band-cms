@@ -9,7 +9,8 @@ import { defineComponent } from "./definition";
 import { listPageNumber, listPagingParts, listShowingFields, listShowingSchema, LIST_SHOWING_DEFAULTS, pagingFields, pagingSchema, pageWindow, type PagedData } from "./paging";
 import { moreLinkSchema } from "./site-links";
 import { clickPing } from "../analytics/actions";
-import { gigEvent, jsonLdScript } from "../content/gig-structured-data";
+import { gigEvent } from "../content/gig-structured-data";
+import { jsonLdScript } from "../content/json-ld";
 import { sampleGigs, showSamples } from "../content/sample-content";
 
 /**

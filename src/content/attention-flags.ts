@@ -12,7 +12,7 @@ import type { FormProblem } from "../admin/forms/problems";
  * Bump this whenever the publish rules change (publish-rules.ts, a Component's publish checks): every
  * Artist's stored answers are then worked out again, once, the next time each list is filtered.
  */
-export const ATTENTION_RULES_VERSION = 11;
+export const ATTENTION_RULES_VERSION = 12;
 
 /** The kinds kept: Content types, and Pages. The same names as media_usage's source kinds. */
 export type AttentionKind = "news" | "gig" | "release" | "song" | "photo-gallery" | "video-gallery" | "page";
