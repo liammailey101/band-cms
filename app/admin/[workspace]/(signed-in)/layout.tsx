@@ -16,11 +16,11 @@ export default async function SignedInLayout({ children, params }: Props) {
   const slug = (await params).workspace;
   const { staff, workspace } = await requireStaff(slug);
   const path = (await headers()).get(REQUESTED_PATH_HEADER) ?? adminPath(slug);
-  const { artists, artist, artistInPath, item, approves } = await shellContext(getDb(), staff, slug, path);
+  const { artists, artist, artistInPath, item, approves, makesSites } = await shellContext(getDb(), staff, slug, path);
   const due = staff.isOwner ? await paymentDue(getDb(), workspace.id) : null;
 
   return (
-    <AdminShell slug={slug} path={path} workspace={workspace} staff={staff} theme={await themePreference()} artists={artists} artist={artist} artistInPath={artistInPath} item={item} approves={approves}>
+    <AdminShell slug={slug} path={path} workspace={workspace} staff={staff} theme={await themePreference()} artists={artists} artist={artist} artistInPath={artistInPath} item={item} approves={approves} makesSites={makesSites}>
       {due ? <PaymentDueNotice slug={slug} daysLeft={due.daysLeft} /> : null}
       {children}
     </AdminShell>
