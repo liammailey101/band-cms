@@ -679,6 +679,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Get help, sent", () => "/midnight-mango/help?sent=standard"],
     ["Get help with an error", () => "/midnight-mango/help?error=help-message-missing&field=message"],
     ["Billing with an error", () => "/midnight-mango/billing?error=billing-not-configured"],
+    ["Billing, closing the Workspace", () => "/midnight-mango/billing?close=1&error=close-name-wrong&field=confirmName"],
     ["Changes by Band CMS", () => "/midnight-mango/band-cms-changes"],
     ["Social accounts", () => `/midnight-mango/artists/${undertonesId}/social?error=social-connection-refused`],
   ])("admin screen: %s", async (_, path) => {

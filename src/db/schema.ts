@@ -39,8 +39,10 @@ export const workspaces = pgTable("workspaces", {
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   /** Why it is Suspended (#273): "payment" lifts by itself once it pays; "by-hand" only a Platform owner lifts. Set with `suspendedAt`. */
   suspendedFor: suspensionCause("suspended_for"),
-  /** When it became a Closed Workspace (CONTEXT.md); null while it isn't. */
+  /** When it became a Closed Workspace (CONTEXT.md); null while it isn't. Everything in it is deleted 90 days later. */
   closedAt: timestamp("closed_at", { withTimezone: true }),
+  /** Warnings sent that a Workspace Suspended for non-payment is about to be closed (#274): 1 at 5 months, 2 a week before. Back to 0 when lifted. */
+  closingWarnings: integer("closing_warnings").notNull().default(0),
   createdAt: createdAt(),
 }, (t) => [check("workspaces_suspended_with_cause", sql`(${t.suspendedAt} is null) = (${t.suspendedFor} is null)`)]);
 

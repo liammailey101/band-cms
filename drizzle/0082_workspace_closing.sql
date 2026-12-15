@@ -1,0 +1,1 @@
+ALTER TABLE "workspaces" ADD COLUMN "closing_warnings" integer DEFAULT 0 NOT NULL;
