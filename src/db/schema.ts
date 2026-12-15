@@ -2085,3 +2085,53 @@ export const platformLog = pgTable(
   },
   (t) => [index("platform_log_at").on(t.at), index("platform_log_workspace_at").on(t.workspaceId, t.at), index("platform_log_staff_at").on(t.platformStaffId, t.at)],
 );
+
+/**
+ * A New Site wizard in progress (CONTEXT.md: New Site wizard, #292): the
+ * answers given so far, saved as each step is sent so the Designer can leave
+ * and come back. Nothing is made as a Site, Artist or media item until an
+ * owner builds a direction; until then this row is all there is. The Artist
+ * is one already in the Workspace, or a new one only an owner may name.
+ */
+export const siteWizards = pgTable(
+  "site_wizards",
+  {
+    id: id(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
+    /** The Artist the Site is for, when it is one already in the Workspace. */
+    artistId: uuid("artist_id").references(() => artists.id, { onDelete: "cascade" }),
+    /** The name of a new Artist, made when the Site is built (owners only). */
+    newArtistName: text("new_artist_name"),
+    /** The kind of music, in the Designer's words, for the creator. */
+    genre: text("genre").notNull().default(""),
+    /** What the Site is for (src/wizard/site-purposes.ts); null until that step is answered. */
+    purpose: text("purpose"),
+    /** The features ticked (src/wizard/site-features.ts); null until that step is answered. */
+    features: jsonb("features").$type<string[]>(),
+    brief: text("brief").notNull().default(""),
+    /** When the Designer last confirmed their answers on Check your answers. */
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("site_wizards_workspace").on(t.workspaceId)],
+);
+
+/** A photo for the Site given in a New Site wizard: kept with the wizard, and put in the Artist's media library only when the Site is built. */
+export const siteWizardPhotos = pgTable(
+  "site_wizard_photos",
+  {
+    id: id(),
+    wizardId: uuid("wizard_id")
+      .notNull()
+      .references(() => siteWizards.id, { onDelete: "cascade" }),
+    filename: text("filename").notNull(),
+    contentType: text("content_type").notNull(),
+    size: integer("size").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("site_wizard_photos_wizard").on(t.wizardId)],
+);

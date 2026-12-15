@@ -1,0 +1,258 @@
+import { randomUUID } from "node:crypto";
+import { and, asc, count, desc, eq } from "drizzle-orm";
+import { mayOnArtist, type Actor } from "../admin/permissions";
+import { isUuid } from "../admin/uuid";
+import { WorkspaceError } from "../admin/workspace-error";
+import type { Db } from "../db/client";
+import { artists, gigs, newsPosts, photoGalleries, releases, siteWizardPhotos, siteWizards, songs, staff, videoGalleries } from "../db/schema";
+import { inspectUpload } from "../media/inspect";
+import { mediaStorage, type MediaStorage } from "../media/storage";
+import { log } from "../observability/log";
+import { isPlusFeature, isSiteFeature, isSitePurpose, suggestedFeatures, type ContentKind, type SiteFeature, type SitePurpose } from "./site-features";
+
+/**
+ * The New Site wizard (CONTEXT.md: New Site wizard, #292): the steps that
+ * gather a Design brief, saved as each step is sent so a Designer can leave
+ * and come back. Owners may run it for any Artist, or name a new one;
+ * Designers only for Artists whose design they may edit, and only see their
+ * own wizards. Nothing becomes a Site, Artist or media item here: an owner's
+ * build does that (#296).
+ */
+
+export const WIZARD_PHOTOS_MAX = 5;
+export const WIZARD_PHOTO_MAX_BYTES = 10 * 1024 * 1024;
+export const WIZARD_BRIEF_MAX_LENGTH = 4000;
+export const ARTIST_NAME_MAX_LENGTH = 120;
+export const GENRE_MAX_LENGTH = 100;
+
+/** The wizard's steps in order. Check your answers comes last; later steps (images, links, questions) slot in before it. */
+export const WIZARD_STEPS = [
+  { id: "artist", label: "About the Artist", required: true },
+  { id: "photos", label: "Photos for the Site", required: false },
+  { id: "purpose", label: "What the Site is for", required: true },
+  { id: "features", label: "Features", required: true },
+  { id: "brief", label: "Your brief", required: false },
+  { id: "check", label: "Check your answers", required: true },
+] as const;
+
+export type WizardStepId = (typeof WIZARD_STEPS)[number]["id"];
+
+export function isWizardStep(value: string): value is WizardStepId {
+  return WIZARD_STEPS.some((s) => s.id === value);
+}
+
+/** The Artist a wizard is for: one already in the Workspace, or a new one by name (owners only). */
+export type WizardArtist = { artistId: string; genre?: string } | { newArtistName: string; genre?: string };
+
+type WizardRow = typeof siteWizards.$inferSelect;
+
+const photoKey = (wizardId: string, photoId: string) => `${wizardId}/${photoId}/wizard`;
+
+/** Whether this Staff member may start a New Site wizard at all: owners, and anyone who may edit some Artist's design. */
+export async function mayStartWizard(db: Db, actor: Actor) {
+  if (actor.isOwner) return true;
+  return (await designableArtists(db, actor)).length > 0;
+}
+
+/** The Artists this Staff member may make a Site for, by name. */
+export async function designableArtists(db: Db, actor: Actor) {
+  const all = await db.select({ id: artists.id, name: artists.name }).from(artists).where(eq(artists.workspaceId, actor.workspaceId)).orderBy(asc(artists.name));
+  const allowed = await Promise.all(all.map(async (a) => ((await mayOnArtist(db, actor, a.id, "edit-design")) ? a : null)));
+  return allowed.filter((a) => a !== null);
+}
+
+/** The Artist answer checked: an Artist the actor may design for, or a new name from an owner. */
+async function checkedArtist(db: Db, actor: Actor, input: WizardArtist) {
+  const genre = (input.genre ?? "").trim();
+  if (genre.length > GENRE_MAX_LENGTH) throw new WorkspaceError("wizard-genre-too-long", "genre");
+  if ("newArtistName" in input) {
+    if (!actor.isOwner) throw new WorkspaceError("wizard-new-artist-owners-only", "artist");
+    const name = input.newArtistName.trim();
+    if (!name) throw new WorkspaceError("wizard-artist-missing", "newArtistName");
+    if (name.length > ARTIST_NAME_MAX_LENGTH) throw new WorkspaceError("wizard-artist-name-too-long", "newArtistName");
+    return { artistId: null, newArtistName: name, genre };
+  }
+  if (!input.artistId) throw new WorkspaceError("wizard-artist-missing", "artist");
+  if (!(await mayOnArtist(db, actor, input.artistId, "edit-design"))) throw new WorkspaceError("wizard-artist-not-allowed", "artist");
+  return { artistId: input.artistId.toLowerCase(), newArtistName: null, genre };
+}
+
+/** Start a wizard with its first answer, the Artist. */
+export async function startWizard(db: Db, actor: Actor, input: WizardArtist) {
+  if (!(await mayStartWizard(db, actor))) throw new WorkspaceError("wizard-not-allowed");
+  const artist = await checkedArtist(db, actor, input);
+  const [row] = await db
+    .insert(siteWizards)
+    .values({ workspaceId: actor.workspaceId, createdBy: actor.id, ...artist })
+    .returning({ id: siteWizards.id });
+  log.info("wizard.started", { wizardId: row.id, newArtist: artist.newArtistName !== null });
+  return row.id;
+}
+
+/** The wizard, if this Staff member may work on it (as a not-found refusal otherwise, so others' wizards look like ones that don't exist). */
+async function requireWizard(db: Db, actor: Actor, wizardId: string): Promise<WizardRow> {
+  const [row] = isUuid(wizardId) ? await db.select().from(siteWizards).where(and(eq(siteWizards.id, wizardId), eq(siteWizards.workspaceId, actor.workspaceId))) : [];
+  if (!row) throw new WorkspaceError("wizard-not-found");
+  if (actor.isOwner) return row;
+  if (row.createdBy !== actor.id) throw new WorkspaceError("wizard-not-found");
+  // A Designer who has since lost the Artist loses the wizard too.
+  if (!row.artistId || !(await mayOnArtist(db, actor, row.artistId, "edit-design"))) throw new WorkspaceError("wizard-not-found");
+  return row;
+}
+
+async function update(db: Db, wizardId: string, values: Partial<typeof siteWizards.$inferInsert>) {
+  await db.update(siteWizards).set({ ...values, updatedAt: new Date() }).where(eq(siteWizards.id, wizardId));
+}
+
+export async function saveWizardArtist(db: Db, actor: Actor, wizardId: string, input: WizardArtist) {
+  await requireWizard(db, actor, wizardId);
+  const artist = await checkedArtist(db, actor, input);
+  // Features were suggested from the old Artist's Content: suggest again.
+  await update(db, wizardId, { ...artist, features: null });
+}
+
+/** Add photos for the Site (empty file slots ignored), up to WIZARD_PHOTOS_MAX in all. Kept with the wizard only. */
+export async function addWizardPhotos(db: Db, actor: Actor, wizardId: string, files: File[], storage: MediaStorage = mediaStorage()) {
+  await requireWizard(db, actor, wizardId);
+  const given = files.filter((f) => f.size > 0);
+  const [{ n }] = await db.select({ n: count() }).from(siteWizardPhotos).where(eq(siteWizardPhotos.wizardId, wizardId));
+  if (n + given.length > WIZARD_PHOTOS_MAX) throw new WorkspaceError("wizard-photos-too-many", "photos");
+  if (given.some((f) => f.size > WIZARD_PHOTO_MAX_BYTES)) throw new WorkspaceError("wizard-photo-too-big", "photos");
+  const checked = await Promise.all(
+    given.map(async (file) => {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const inspected = await inspectUpload(bytes);
+      if (!inspected.ok || inspected.kind !== "image") throw new WorkspaceError("wizard-photo-unsupported", "photos");
+      return { file, bytes, contentType: inspected.contentType };
+    }),
+  );
+  for (const photo of checked) {
+    const id = randomUUID();
+    await storage.put(photoKey(wizardId, id), photo.bytes);
+    await db.insert(siteWizardPhotos).values({ id, wizardId, filename: photo.file.name.slice(0, 200) || "photo", contentType: photo.contentType, size: photo.bytes.length });
+  }
+  await update(db, wizardId, {});
+}
+
+export async function removeWizardPhoto(db: Db, actor: Actor, wizardId: string, photoId: string, storage: MediaStorage = mediaStorage()) {
+  await requireWizard(db, actor, wizardId);
+  if (!isUuid(photoId)) return;
+  const removed = await db.delete(siteWizardPhotos).where(and(eq(siteWizardPhotos.id, photoId), eq(siteWizardPhotos.wizardId, wizardId))).returning({ id: siteWizardPhotos.id });
+  if (removed.length) await storage.deleteFolder(`${wizardId}/${photoId.toLowerCase()}`);
+}
+
+/** A wizard photo's bytes, for its thumbnail on the admin screens. */
+export async function wizardPhotoBytes(db: Db, actor: Actor, wizardId: string, photoId: string, storage: MediaStorage = mediaStorage()) {
+  await requireWizard(db, actor, wizardId);
+  if (!isUuid(photoId)) return null;
+  const [photo] = await db.select().from(siteWizardPhotos).where(and(eq(siteWizardPhotos.id, photoId), eq(siteWizardPhotos.wizardId, wizardId)));
+  if (!photo) return null;
+  const bytes = await storage.get(photoKey(wizardId, photo.id));
+  return bytes ? { bytes, contentType: photo.contentType } : null;
+}
+
+export async function saveWizardPurpose(db: Db, actor: Actor, wizardId: string, purpose: string) {
+  await requireWizard(db, actor, wizardId);
+  if (!isSitePurpose(purpose)) throw new WorkspaceError("wizard-purpose-missing", "purpose");
+  await update(db, wizardId, { purpose });
+}
+
+/**
+ * The ticked features. A new Site starts on the Standard Plan, so Plus
+ * features can't be ticked yet; they can be added once the Site is on Plus.
+ */
+export async function saveWizardFeatures(db: Db, actor: Actor, wizardId: string, ticked: string[]) {
+  await requireWizard(db, actor, wizardId);
+  const features = [...new Set(ticked)];
+  if (features.some((f) => !isSiteFeature(f))) throw new WorkspaceError("wizard-feature-unknown", "features");
+  if (features.some(isPlusFeature)) throw new WorkspaceError("wizard-feature-needs-plus", "features");
+  if (features.length === 0) throw new WorkspaceError("wizard-features-missing", "features");
+  await update(db, wizardId, { features });
+}
+
+export async function saveWizardBrief(db: Db, actor: Actor, wizardId: string, brief: string) {
+  await requireWizard(db, actor, wizardId);
+  const text = brief.trim();
+  if (text.length > WIZARD_BRIEF_MAX_LENGTH) throw new WorkspaceError("wizard-brief-too-long", "brief");
+  await update(db, wizardId, { brief: text });
+}
+
+/** How many of each kind of Content the Artist has, to suggest features. */
+export async function contentCounts(db: Db, artistId: string): Promise<Record<ContentKind, number>> {
+  const tables = { news: newsPosts, gigs, releases, songs, "photo-galleries": photoGalleries, "video-galleries": videoGalleries } as const;
+  const entries = await Promise.all(
+    Object.entries(tables).map(async ([kind, table]) => {
+      const [{ n }] = await db.select({ n: count() }).from(table).where(eq(table.artistId, artistId));
+      return [kind, n] as const;
+    }),
+  );
+  return Object.fromEntries(entries) as Record<ContentKind, number>;
+}
+
+/** The required steps still unanswered. */
+function missingSteps(row: WizardRow): WizardStepId[] {
+  const missing: WizardStepId[] = [];
+  if (!row.artistId && !row.newArtistName) missing.push("artist");
+  if (!row.purpose) missing.push("purpose");
+  if (!row.features?.length) missing.push("features");
+  return missing;
+}
+
+/** Confirm the answers on Check your answers: refused, naming the first, while a required step is unanswered. */
+export async function confirmWizardAnswers(db: Db, actor: Actor, wizardId: string) {
+  const row = await requireWizard(db, actor, wizardId);
+  const [first] = missingSteps(row);
+  if (first) throw new WorkspaceError("wizard-step-missing", first);
+  await update(db, wizardId, { checkedAt: new Date() });
+}
+
+export type WizardView = Awaited<ReturnType<typeof wizardFor>>;
+
+/** Everything a wizard screen shows. */
+export async function wizardFor(db: Db, actor: Actor, wizardId: string) {
+  const row = await requireWizard(db, actor, wizardId);
+  const [artist] = row.artistId ? await db.select({ name: artists.name }).from(artists).where(eq(artists.id, row.artistId)) : [];
+  const photos = await db.select({ id: siteWizardPhotos.id, filename: siteWizardPhotos.filename }).from(siteWizardPhotos).where(eq(siteWizardPhotos.wizardId, row.id)).orderBy(asc(siteWizardPhotos.createdAt));
+  const counts = row.artistId ? await contentCounts(db, row.artistId) : {};
+  const suggested: SiteFeature[] = row.purpose && isSitePurpose(row.purpose) ? suggestedFeatures(row.purpose, counts) : [];
+  return {
+    id: row.id,
+    artistId: row.artistId,
+    newArtistName: row.newArtistName,
+    artistName: artist?.name ?? row.newArtistName ?? "",
+    genre: row.genre,
+    photos,
+    purpose: (row.purpose as SitePurpose | null) ?? null,
+    /** What to show ticked: the Designer's choice once made, else the suggestion. */
+    features: (row.features as SiteFeature[] | null) ?? suggested,
+    featuresChosen: row.features !== null,
+    brief: row.brief,
+    checkedAt: row.checkedAt,
+    missing: missingSteps(row),
+    updatedAt: row.updatedAt,
+  };
+}
+
+/** The wizards this Staff member can carry on: all of the Workspace's for owners, their own for others. Newest first. */
+export async function wizardsFor(db: Db, actor: Actor) {
+  const rows = await db
+    .select({ id: siteWizards.id, artistId: siteWizards.artistId, newArtistName: siteWizards.newArtistName, artistName: artists.name, startedBy: staff.name, createdBy: siteWizards.createdBy, updatedAt: siteWizards.updatedAt })
+    .from(siteWizards)
+    .leftJoin(artists, eq(artists.id, siteWizards.artistId))
+    .leftJoin(staff, eq(staff.id, siteWizards.createdBy))
+    .where(eq(siteWizards.workspaceId, actor.workspaceId))
+    .orderBy(desc(siteWizards.updatedAt));
+  const visible = [];
+  for (const row of rows) {
+    if (!actor.isOwner && (row.createdBy !== actor.id || !row.artistId || !(await mayOnArtist(db, actor, row.artistId, "edit-design")))) continue;
+    visible.push({ id: row.id, artistName: row.artistName ?? row.newArtistName ?? "", startedBy: row.startedBy, updatedAt: row.updatedAt });
+  }
+  return visible;
+}
+
+export async function deleteWizard(db: Db, actor: Actor, wizardId: string, storage: MediaStorage = mediaStorage()) {
+  const row = await requireWizard(db, actor, wizardId);
+  await db.delete(siteWizards).where(eq(siteWizards.id, row.id));
+  await storage.deleteFolder(row.id);
+  log.info("wizard.deleted", { wizardId: row.id });
+}

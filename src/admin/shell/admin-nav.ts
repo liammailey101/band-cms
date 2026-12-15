@@ -7,6 +7,7 @@ export type NavItem = { label: string; href: string; icon: NavIcon; current: boo
 export type NavGroup = { label: string | null; items: NavItem[] };
 export type NavIcon =
   | "overview"
+  | "new-site"
   | "pages"
   | "theme"
   | "legal"
@@ -44,6 +45,8 @@ type NavInput = {
   slug: string;
   isOwner: boolean;
   approves: boolean;
+  /** May start a New Site wizard. */
+  makesSites?: boolean;
   artist: NavArtist | null;
 };
 
@@ -52,9 +55,10 @@ type NavInput = {
  * (Pages, Theme, Privacy and cookies, Redirects, Analytics, Media library), Content, Fan club and Inbox (Enquiries); and the Workspace (Approvals,
  * Staff and roles, Analytics, Billing). Each Staff member sees only what their role allows.
  */
-export function adminNav({ path, slug, isOwner, approves, artist }: NavInput): NavGroup[] {
+export function adminNav({ path, slug, isOwner, approves, makesSites = false, artist }: NavInput): NavGroup[] {
   const base = `/${slug}`;
   const draft: { group: string | null; label: string; href: string; icon: NavIcon }[] = [{ group: null, label: "Overview", href: base, icon: "overview" }];
+  if (makesSites) draft.push({ group: null, label: "New Site", href: `${base}/new-site`, icon: "new-site" });
   if (artist) {
     const at = `${base}/artists/${artist.id}`;
     const site = artist.sites.find((s) => s.id === artist.siteId) ?? artist.sites[0];

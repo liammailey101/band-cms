@@ -1,0 +1,69 @@
+import sharp from "sharp";
+import { beforeAll, describe, expect, it } from "vitest";
+import { send } from "./http";
+import { adminHost, signInAs } from "./outbox";
+
+/** The New Site wizard (#292): answers saved step by step, nothing made until a build. */
+let cookie = "";
+let undertonesId = "";
+const path = (location: unknown) => String(location).replace(/^https?:\/\/[^/]+/, "");
+
+describe("New Site wizard", () => {
+  beforeAll(async () => {
+    cookie = await signInAs("midnight-mango", "owner@midnightmango.test");
+    const staff = await send(adminHost, "/midnight-mango/staff", { cookie });
+    undertonesId = /for="role:([0-9a-f-]{36})"[^>]*>The Undertones</.exec(staff.body)![1];
+  });
+
+  it("is in the sidebar and walks through every step to Check your answers", async () => {
+    const home = await send(adminHost, "/midnight-mango", { cookie });
+    expect(home.body).toContain('href="/midnight-mango/new-site"');
+
+    const started = await send(adminHost, "/midnight-mango/new-site/start", { form: { artist: "new", newArtistName: "Zz Wizard Band", genre: "Surf rock" }, cookie });
+    expect(started.status).toBe(303);
+    const wizard = path(started.headers.location).replace(/\/photos$/, "");
+    expect(path(started.headers.location)).toMatch(/\/new-site\/[0-9a-f-]{36}\/photos$/);
+
+    const photos = new FormData();
+    const jpeg = await sharp({ create: { width: 30, height: 20, channels: 3, background: "#123456" } }).jpeg().toBuffer();
+    photos.append("photos", new File([new Uint8Array(jpeg)], "band.jpg", { type: "image/jpeg" }));
+    expect(path((await send(adminHost, `${wizard}/photos/save`, { method: "POST", multipart: photos, cookie })).headers.location)).toBe(`${wizard}/purpose`);
+    const photoPage = await send(adminHost, `${wizard}/photos`, { cookie });
+    expect(photoPage.body).toContain("<title>Step 2 of 6: Photos for the Site");
+    const photoSrc = /src="(\/midnight-mango\/new-site\/[^"]+\/photos\/[0-9a-f-]{36})"/.exec(photoPage.body)![1];
+    expect((await send(adminHost, photoSrc, { cookie })).headers["content-type"]).toBe("image/jpeg");
+    expect((await send(adminHost, photoSrc, {})).status).toBe(404);
+
+    expect(path((await send(adminHost, `${wizard}/purpose/save`, { form: { purpose: "touring" }, cookie })).headers.location)).toBe(`${wizard}/features`);
+    const features = await send(adminHost, `${wizard}/features`, { cookie });
+    expect(features.body).toMatch(/<input[^>]*checked=""[^>]*value="gigs"/);
+    expect(features.body).toContain("Needs Plus");
+
+    const plus = await send(adminHost, `${wizard}/features/save`, { form: { features: ["gigs", "audio-player"] }, cookie });
+    expect(path(plus.headers.location)).toContain("error=wizard-feature-needs-plus");
+    expect(path((await send(adminHost, `${wizard}/features/save`, { form: { features: ["gigs", "news"] }, cookie })).headers.location)).toBe(`${wizard}/brief`);
+    expect(path((await send(adminHost, `${wizard}/brief/save`, { form: { brief: "Sunny and loud." }, cookie })).headers.location)).toBe(`${wizard}/check`);
+
+    const check = await send(adminHost, `${wizard}/check`, { cookie });
+    expect(check.body).toContain("Zz Wizard Band (new): Surf rock");
+    expect(check.body).toContain("Touring");
+    expect(check.body).toContain("News, Gigs");
+    expect(path((await send(adminHost, `${wizard}/check/save`, { method: "POST", cookie })).headers.location)).toBe(`${wizard}/check?confirmed=1`);
+
+    // Nothing was made: no Artist by that name yet.
+    expect((await send(adminHost, "/midnight-mango/staff", { cookie })).body).not.toContain("Zz Wizard Band");
+
+    const list = await send(adminHost, "/midnight-mango/new-site", { cookie });
+    expect(list.body).toContain("New Site for Zz Wizard Band");
+    expect(path((await send(adminHost, `${wizard}/delete`, { method: "POST", cookie })).headers.location)).toBe("/midnight-mango/new-site?deleted=1");
+    expect((await send(adminHost, `${wizard}/check`, { cookie })).status).toBe(404);
+  });
+
+  it("sends a Designer back to a required step they skipped", async () => {
+    const started = await send(adminHost, "/midnight-mango/new-site/start", { form: { artist: undertonesId }, cookie });
+    const wizard = path(started.headers.location).replace(/\/photos$/, "");
+    const confirm = await send(adminHost, `${wizard}/check/save`, { method: "POST", cookie });
+    expect(path(confirm.headers.location)).toBe(`${wizard}/purpose?error=wizard-step-missing&field=purpose`);
+    await send(adminHost, `${wizard}/delete`, { method: "POST", cookie });
+  });
+});

@@ -39,6 +39,8 @@ export async function shellContext(db: Db, actor: Actor, slug: string, path: str
     /** Whether the screen is about the Artist (it is in the path), rather than the Artist being the Staff member's only one. */
     artistInPath: artist !== null && artist.id === artistId,
     approves: actor.isOwner || artists.some((a) => roleAllows(a.access, "approve-content")),
+    /** Whether they may start a New Site wizard (CONTEXT.md): owners, and Designers of some Artist. */
+    makesSites: actor.isOwner || artists.some((a) => roleAllows(a.access, "edit-design")),
   };
 }
 

@@ -547,6 +547,13 @@
       "when": 1797364754426,
       "tag": "0077_platform_log",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797367765044,
+      "tag": "0078_site_wizards",
+      "breakpoints": true
     }
   ]
 }
