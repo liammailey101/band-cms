@@ -42,6 +42,10 @@ _Avoid_: Impersonate, log in as, masquerade
 A Workspace owner's permission for Platform staff to use View as on their Workspace for the next 7 days, given on the Get help form or in their admin, and withdrawable at any time.
 _Avoid_: Consent, access grant
 
+**Help request**:
+A Staff member's question to Band CMS from Get help, about their Workspace and optionally one Site. Platform staff answer it in the Platform admin, and replies go back and forth by email and show under Get help, until it is closed. Requests about a Site on Pro come first, due a reply within 1 working day; others within 3.
+_Avoid_: Ticket, support case, enquiry (that is a visitor's message to an Artist)
+
 ### People and roles
 
 **Staff**:
