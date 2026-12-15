@@ -666,6 +666,10 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-artist-bio__genre` | Artist bio: the genre |
 | `.c-artist-bio__short` | Artist bio: the short bio |
 | `.c-artist-bio__long` | Artist bio: the long bio |
+| `.c-artist-bio--with-photo` | Artist bio: with the Artist's photo beside it |
+| `.c-artist-bio__inner` | Artist bio: the photo and the text, side by side (a Sidebar layout primitive) |
+| `.c-artist-bio__photo` | Artist bio: the Artist's photo |
+| `.c-artist-bio__text` | Artist bio: the text beside the photo |
 | `.c-lineup-grid` | Line-up: the whole grid |
 | `.c-lineup-grid__heading` | Line-up: its heading |
 | `.c-lineup-grid__items` | Line-up: the members |
@@ -691,6 +695,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-press-photos__items` | Press photos: the photos |
 | `.c-press-photos__item` | Press photos: one photo and its download link |
 | `.c-press-photos__download` | Press photos: a download link |
+| `.c-press-photos__about` | Press photos: the download's type and size in pixels, in its link |
 | `.c-press-photos__intro` | Press photos: the introduction above the photos |
 | `.c-press-photos__empty` | Press photos: the words shown when there are none |
 | `.c-press-photos__figure` | Press photos: a photo with its caption |
@@ -699,6 +704,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-press-photos__credit` | Press photos: who to credit for a photo |
 | `.c-press-photos--crop` | Press photos: the set, with each photo cropped to 4:3 |
 | `.c-tech-rider` | Tech rider: the paragraph holding the download link |
+| `.c-tech-rider__about` | Tech rider: the file's type and size, in its link |
 | `.c-booking-contact` | Booking contact: the whole block |
 | `.c-booking-contact__heading` | Booking contact: its heading |
 | `.c-booking-contact__contact` | Booking contact: the name, email and phone |
@@ -708,6 +714,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-downloads__items` | Downloads: the list of files |
 | `.c-downloads__item` | Downloads: one file |
 | `.c-downloads__link` | Downloads: a file's download button |
+| `.c-downloads__about` | Downloads: a file's type and size, in its button |
 
 ## Custom CSS
 

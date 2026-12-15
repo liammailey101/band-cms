@@ -124,7 +124,7 @@ describe("the Artist on Sites", () => {
     expect(html).toContain('>Instagram</a>');
     expect(html).toContain('>Merch</a>');
     expect(html).toMatch(new RegExp(`<a href="/_media/${press.id}/w\\d+\\.webp" download="" class="c-press-photos__download">Download photo 1`));
-    expect(html).toContain(`<a href="/_media/${rider.id}/original" class="bc-button">Download the tech rider</a>`);
+    expect(html).toContain(`<a href="/_media/${rider.id}/original" class="bc-button">Download the tech rider<span class="c-tech-rider__about"> (PDF, 1 KB)</span></a>`);
     expect(html).toContain('<a href="mailto:bookings@example.com">bookings@example.com</a>');
     expect(html).toContain('<a href="tel:+4402871260000">+44 (0)28 7126 0000</a>');
   });
@@ -141,11 +141,11 @@ describe("the Artist on Sites", () => {
     const html = await visit(site, "/press-kit");
     // Only the files that are set; a label alone shows nothing.
     expect(html).toContain(`<section class="c-downloads" aria-labelledby=`);
-    expect(html).toContain(`<li class="c-downloads__item"><a href="/_media/${rider.id}/original" download="" class="bc-button c-downloads__link">Download press one-sheet (PDF)</a></li>`);
+    expect(html).toContain(`<li class="c-downloads__item"><a href="/_media/${rider.id}/original" download="" class="bc-button c-downloads__link">Download press one-sheet (PDF)<span class="c-downloads__about"> (PDF, 1 KB)</span></a></li>`);
     expect(html).not.toContain("Download logo pack");
     expect(html).toContain('<p class="c-press-photos__intro">Full-size images — click a photo to download it.</p>');
     // The photo is the link, named by what it shows.
-    expect(html).toMatch(new RegExp(`<a href="/_media/${press.id}/w\\d+\\.webp" download="" class="c-press-photos__photo-link"><img[^>]*alt="The band on a wall"[^>]*/><span class="bc-visually-hidden"> \\(download\\)</span></a>`));
+    expect(html).toMatch(new RegExp(`<a href="/_media/${press.id}/w\\d+\\.webp" download="" class="c-press-photos__photo-link"><img[^>]*alt="The band on a wall"[^>]*/><span class="bc-visually-hidden"> \\(download, WebP, \\d+ × \\d+ pixels\\)</span></a>`));
     expect(html).toContain('<figcaption class="c-press-photos__caption">The Undertones, 2024 <span class="c-press-photos__credit">Photo: Sam Lee</span></figcaption>');
     expect(html).not.toContain("c-press-photos__download");
     expect(html).toContain('<section class="c-press-photos c-press-photos--crop">');

@@ -30,7 +30,7 @@ describe("building a Site from wireframes", () => {
     await db.transaction((tx) => applyWireframes(tx, site, choice, { createdBy: owner.id, customCss: css }));
 
     const listed = (await listSitePages(db, owner, site.id)).items;
-    expect(listed.filter((p) => !p.detailOf && !p.isFrame).map((p) => [p.path, p.title])).toEqual(expect.arrayContaining([["/", "Main"], ["/news", "News"], ["/releases", "Music"]]));
+    expect(listed.filter((p) => !p.detailOf && !p.isFrame).map((p) => [p.path, p.title])).toEqual(expect.arrayContaining([["/", "Main"], ["/news", "News"], ["/releases", "Music"], ["/not-found", "Page not found"]]));
     expect(listed.filter((p) => p.detailOf).map((p) => p.detailOf).sort()).toEqual(["news", "release"]);
     expect(listed.filter((p) => p.isFrame)).toHaveLength(1);
     expect(listed.every((p) => p.status === "published")).toBe(true);
@@ -51,7 +51,8 @@ describe("building a Site from wireframes", () => {
     await db.transaction((tx) => applyWireframes(tx, site, choice, { createdBy: owner.id, customCss: css, publish: false }));
 
     const listed = (await listSitePages(db, owner, site.id)).items;
-    expect(listed).toHaveLength(6);
+    // Home, News, Music, Page not found, two Detail layouts and the Site frame.
+    expect(listed).toHaveLength(7);
     expect(listed.every((p) => p.status !== "published")).toBe(true);
     expect(await loadPublishedPage(db, site.id, "/")).toBeNull();
     const [home] = await db.select({ id: pages.id }).from(pages).where(and(eq(pages.siteId, site.id), eq(pages.path, "/")));
