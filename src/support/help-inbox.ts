@@ -10,6 +10,7 @@ import { artists, helpMessages, helpRequests, sites, staff, workspaces, type Hel
 import type { Mailer } from "../email/mailer";
 import { log } from "../observability/log";
 import { PlatformError } from "../platform/platform-error";
+import { recordPlatformChange } from "../platform/platform-log";
 import type { SignedInPlatformStaff } from "../platform/sign-in";
 import { HELP_MESSAGE_MAX, replyDays, supportAddress } from "./help";
 
@@ -26,7 +27,7 @@ export const HELP_STATUS_NAMES: Record<HelpStatus, string> = { new: "New", waiti
 
 /** The inbox's filter bar: search, status and priority. Usual order: who has waited longest for a reply, Pro first. */
 export const HELP_INBOX_FILTERS: ListFilterSpec = {
-  search: { label: "Search messages, Workspaces and Staff emails" },
+  search: { label: "Search messages, Workspaces and Staff names and emails" },
   filters: [
     { name: "status", label: "Status", choices: HELP_STATUSES.map((value) => ({ value, label: HELP_STATUS_NAMES[value] })) },
     { name: "priority", label: "Support", choices: [{ value: "priority", label: "Priority (Pro)" }, { value: "standard", label: "Standard" }] },
@@ -72,9 +73,9 @@ function inboxWhere(filter: ListFilter) {
 /** Reply due first: New before Waiting before Closed; within New, Pro first, then who has waited longest. */
 const DUE_ORDER: SQL[] = [
   sql`case ${helpRequests.status} when 'new' then 0 when 'waiting' then 1 else 2 end`,
-  desc(helpRequests.priority) as unknown as SQL,
+  desc(helpRequests.priority),
   sql`${helpRequests.awaitingSince} asc nulls last`,
-  desc(helpRequests.createdAt) as unknown as SQL,
+  desc(helpRequests.createdAt),
 ];
 
 /** The inbox, a page at a time, with each request's Workspace, who asked and when a reply is due. */
@@ -116,11 +117,6 @@ export async function listHelpRequests(db: Db, filter: ListFilter, page: PageReq
       ),
   );
   return { ...paged, items: paged.items.map((item) => ({ ...item, replyDue: replyDueAt(item) })) };
-}
-
-/** How many requests wait on Band CMS: the sidebar's count. */
-export async function newHelpRequestCount(db: Db) {
-  return (await db.select({ n: count() }).from(helpRequests).where(eq(helpRequests.status, "new")))[0].n;
 }
 
 /** One request with its whole conversation, oldest first. Null when there is no such request. */
@@ -175,27 +171,42 @@ export async function replyAsPlatform(db: Db, actor: SignedInPlatformStaff, inpu
   const body = checkedBody(input.body, () => new PlatformError("help-reply-missing", "body"), () => new PlatformError("help-reply-too-long", "body"));
   const detail = await helpRequestDetail(db, input.requestId);
   if (!detail) throw new PlatformError("help-request-not-found");
-  const replyKey = detail.request.replyKey ?? randomBytes(9).toString("hex");
   const now = options.now ?? new Date();
-  await db.transaction(async (tx) => {
-    await tx.insert(helpMessages).values({ helpRequestId: detail.request.id, fromCustomer: false, platformStaffId: actor.id, authorName: actor.name, body, createdAt: now });
-    await tx
+  // Kept first, then emailed: the database isn't held open for the email.
+  const { messageId, replyKey } = await db.transaction(async (tx) => {
+    const [message] = await tx
+      .insert(helpMessages)
+      .values({ helpRequestId: detail.request.id, fromCustomer: false, platformStaffId: actor.id, authorName: actor.name, body, createdAt: now })
+      .returning({ id: helpMessages.id });
+    // The first reply's key stays, even when two people answer at once.
+    const [updated] = await tx
       .update(helpRequests)
-      .set({ status: input.close ? "closed" : "waiting", awaitingSince: null, replyKey })
-      .where(eq(helpRequests.id, detail.request.id));
-    if (!detail.staff) return;
-    // In the transaction: if the email can't be sent, the reply isn't kept, and Platform staff try again.
-    await options.mailer.send({
-      kind: "help-reply",
-      to: detail.staff.email,
-      replyTo: replyAddress(replyKey, options.support),
-      subject: `Re: ${helpSubject(detail.request.message)}`,
-      workspaceName: detail.workspace.name,
-      fromName: actor.name,
-      body,
-      link: `${options.adminOrigin.replace(/\/$/, "")}/${detail.workspace.slug}/help/requests/${detail.request.id}`,
-    });
+      .set({ status: input.close ? "closed" : "waiting", awaitingSince: null, replyKey: sql`coalesce(${helpRequests.replyKey}, ${randomBytes(9).toString("hex")})` })
+      .where(eq(helpRequests.id, detail.request.id))
+      .returning({ replyKey: helpRequests.replyKey });
+    return { messageId: message.id, replyKey: updated.replyKey! };
   });
+  if (detail.staff) {
+    try {
+      await options.mailer.send({
+        kind: "help-reply",
+        to: detail.staff.email,
+        replyTo: replyAddress(replyKey, options.support),
+        subject: `Re: ${helpSubject(detail.request.message)}`,
+        workspaceName: detail.workspace.name,
+        fromName: actor.name,
+        body,
+        link: `${options.adminOrigin.replace(/\/$/, "")}/${detail.workspace.slug}/help/requests/${detail.request.id}`,
+      });
+    } catch (error) {
+      // Not emailed, so not kept: the request is as it was, and Platform staff try again.
+      await db.transaction(async (tx) => {
+        await tx.delete(helpMessages).where(eq(helpMessages.id, messageId));
+        await tx.update(helpRequests).set({ status: detail.request.status, awaitingSince: detail.request.awaitingSince, replyKey: detail.request.replyKey }).where(eq(helpRequests.id, detail.request.id));
+      });
+      throw error;
+    }
+  }
   log.info("help.replied", { helpRequestId: detail.request.id, closed: input.close, emailed: detail.staff !== null });
   return { emailed: detail.staff !== null };
 }
@@ -203,13 +214,23 @@ export async function replyAsPlatform(db: Db, actor: SignedInPlatformStaff, inpu
 /** Close a request, or open it again (as New, waiting on Band CMS from now). */
 export async function setHelpStatusAs(db: Db, actor: SignedInPlatformStaff, input: { requestId: string; status: "closed" | "new" }, now = new Date()) {
   if (!isUuid(input.requestId)) throw new PlatformError("help-request-not-found");
-  const [changed] = await db
-    .update(helpRequests)
-    .set(input.status === "closed" ? { status: "closed", awaitingSince: null } : { status: "new", awaitingSince: now })
-    .where(eq(helpRequests.id, input.requestId))
-    .returning({ id: helpRequests.id });
-  if (!changed) throw new PlatformError("help-request-not-found");
-  log.info("help.status_changed", { helpRequestId: changed.id, status: input.status, platformStaffId: actor.id });
+  await db.transaction(async (tx) => {
+    const [changed] = await tx
+      .update(helpRequests)
+      .set(input.status === "closed" ? { status: "closed", awaitingSince: null } : { status: "new", awaitingSince: now })
+      .where(eq(helpRequests.id, input.requestId))
+      .returning({ id: helpRequests.id, message: helpRequests.message, workspaceId: helpRequests.workspaceId });
+    if (!changed) throw new PlatformError("help-request-not-found");
+    const [workspace] = await tx.select({ id: workspaces.id, name: workspaces.name }).from(workspaces).where(eq(workspaces.id, changed.workspaceId));
+    await recordPlatformChange(tx, {
+      actor: { id: actor.id, name: actor.name },
+      kind: input.status === "closed" ? "help_request.closed" : "help_request.reopened",
+      summary: `${input.status === "closed" ? "Closed" : "Opened again"} the help request "${helpSubject(changed.message)}"`,
+      workspace,
+      details: { helpRequestId: changed.id },
+    });
+  });
+  log.info("help.status_changed", { helpRequestId: input.requestId, status: input.status, platformStaffId: actor.id });
 }
 
 type Asker = { id: string; name: string; isOwner: boolean; workspaceId: string };
@@ -292,11 +313,23 @@ function addressOf(header: string) {
   return (/<([^>]+)>/.exec(header)?.[1] ?? header).trim().toLowerCase();
 }
 
-/** The new part of an email reply: up to the quoted earlier message ("On … wrote:", "-----Original Message-----", or ">" lines). */
+/**
+ * The new part of an email reply: up to the quoted earlier message ("On …
+ * wrote:", over one or two lines; an Outlook "Original Message" or "____"
+ * rule; or the quoted lines at the end). The whole text when nothing is left.
+ */
 export function newPartOf(text: string) {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
-  const cut = lines.findIndex((line) => /^On .+wrote:\s*$/.test(line.trim()) || /^-{2,}\s*Original Message\s*-{2,}$/i.test(line.trim()) || /^>/.test(line) || /^From: .+/.test(line.trim()));
-  return (cut === -1 ? lines : lines.slice(0, cut)).join("\n").trim();
+  const isQuoteStart = (i: number) => {
+    const line = lines[i].trim();
+    if (/^On .+wrote:$/.test(line) || /^-{2,}\s*Original Message\s*-{2,}$/i.test(line) || /^_{10,}$/.test(line)) return true;
+    if (/^On /.test(line) && /wrote:$/.test(lines[i + 1]?.trim() ?? "")) return true;
+    // Quoted lines only when nothing but quoted or blank lines follows.
+    return lines[i].startsWith(">") && lines.slice(i).every((l) => l.startsWith(">") || l.trim() === "");
+  };
+  const cut = lines.findIndex((_, i) => isQuoteStart(i));
+  const kept = (cut === -1 ? lines : lines.slice(0, cut)).join("\n").trim();
+  return kept || text.trim();
 }
 
 /**

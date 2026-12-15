@@ -4,6 +4,7 @@ import { useTestDb } from "../../tests/db";
 import { givenSite, givenStaff } from "../../tests/fixtures";
 import { artists, helpRequests, sites, workspaces } from "../db/schema";
 import type { Email, HelpReplyEmail } from "../email/mailer";
+import { listPlatformLog } from "../platform/platform-log";
 import { addPlatformStaff } from "../platform/platform-staff";
 import { sendHelpRequest } from "./help";
 import {
@@ -111,7 +112,7 @@ describe("the Help requests inbox (#276)", () => {
     const options = { mailer: recordingMailer().mailer, platformOrigin: PLATFORM, support: SUPPORT };
     expect(await receiveHelpEmail(db, { from: "stranger@evil.test", to, subject: "", text: "hi" }, options)).toBe("sender-unknown");
     expect(await receiveHelpEmail(db, { from: "dee@mm.test", to: [SUPPORT], subject: "", text: "hi" }, options)).toBe("unknown");
-    expect(await receiveHelpEmail(db, { from: "dee@mm.test", to, subject: "", text: "> only quoted" }, options)).toBe("empty");
+    expect(await receiveHelpEmail(db, { from: "dee@mm.test", to, subject: "", text: " \n " }, options)).toBe("empty");
     // An owner may answer too.
     expect(await receiveHelpEmail(db, { from: "owner@mm.test", to, subject: "", text: "Owner here" }, options)).toBe("attached");
   });
@@ -120,7 +121,7 @@ describe("the Help requests inbox (#276)", () => {
     const g = await given();
     const request = await ask(g, "designer", "Help", g.site.id, new Date());
     await expect(replyAsPlatform(db, g.ll, { requestId: request.id, body: "Hi", close: false }, { mailer: recordingMailer(true).mailer, adminOrigin: ADMIN, support: SUPPORT })).rejects.toThrow("down");
-    expect((await helpRequestDetail(db, request.id))!.messages).toEqual([]);
+    expect((await helpRequestDetail(db, request.id))!).toMatchObject({ messages: [], request: { status: "new", replyKey: null } });
     await expect(replyAsPlatform(db, g.ll, { requestId: request.id, body: " ", close: false }, { mailer: recordingMailer().mailer, adminOrigin: ADMIN, support: SUPPORT })).rejects.toMatchObject({ code: "help-reply-missing", field: "body" });
     await expect(replyAsPlatform(db, g.ll, { requestId: "nope", body: "x", close: false }, { mailer: recordingMailer().mailer, adminOrigin: ADMIN, support: SUPPORT })).rejects.toMatchObject({ code: "help-request-not-found" });
   });
@@ -135,6 +136,7 @@ describe("the Help requests inbox (#276)", () => {
     expect((await helpRequestDetail(db, request.id))!.request).toMatchObject({ status: "new", awaitingSince: at });
     await setHelpStatusAs(db, g.ll, { requestId: request.id, status: "closed" });
     expect((await helpRequestDetail(db, request.id))!.request).toMatchObject({ status: "closed", awaitingSince: null });
+    expect((await listPlatformLog(db, { workspaceId: g.workspace.id }, { page: 1, size: 5 })).items.map((e) => e.kind)).toEqual(["help_request.closed", "help_request.reopened"]);
   });
 });
 
@@ -163,5 +165,10 @@ describe("the new part of an email reply", () => {
     expect(newPartOf("Thanks!\r\n\r\nOn Mon, 14 Dec 2026 at 10:00, Band CMS <support@x> wrote:\r\n> Hi")).toBe("Thanks!");
     expect(newPartOf("Yes\n-----Original Message-----\nFrom: x")).toBe("Yes");
     expect(newPartOf("Line one\nLine two")).toBe("Line one\nLine two");
+    expect(newPartOf("Thanks\n\nOn Mon, 14 Dec 2026 at 10:00, Band CMS\n<support@x> wrote:\n> Hi")).toBe("Thanks");
+    expect(newPartOf("Sure\n________________________________\nFrom: Band CMS")).toBe("Sure");
+    // The customer's own words stay, even ones that look like headers or quotes.
+    expect(newPartOf("From: the venue, they said no.\n> as quoted by them\nand more")).toBe("From: the venue, they said no.\n> as quoted by them\nand more");
+    expect(newPartOf("> only quoted")).toBe("> only quoted");
   });
 });

@@ -113,10 +113,10 @@ beforeAll(async () => {
   });
   ownerCookie = await signInAs("midnight-mango", "owner@midnightmango.test");
   // A help request with a reply from Band CMS, to see under Get help (#276).
-  // Kept directly: Get help's hourly limit is shared with the other end-to-end tests.
+  // Kept directly, two hours old: Get help's hourly limit is shared with the other end-to-end tests.
   const [mango] = await getDb().select().from(workspaces).where(eq(workspaces.slug, "midnight-mango"));
   const [owner] = await getDb().select().from(staff).where(eq(staff.email, "owner@midnightmango.test"));
-  const [asked] = await getDb().insert(helpRequests).values({ workspaceId: mango.id, staffId: owner.id, message: "Accessibility check", emailStatus: "sent" }).returning();
+  const [asked] = await getDb().insert(helpRequests).values({ workspaceId: mango.id, staffId: owner.id, message: "Accessibility check", emailStatus: "sent", createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000) }).returning();
   await getDb().insert(helpMessages).values({ helpRequestId: asked.id, fromCustomer: false, authorName: "Band CMS", body: "Thanks, we're on it." });
   helpRequestPath = `/midnight-mango/help/requests/${asked.id}`;
   const [name, value] = ownerCookie.split("=");

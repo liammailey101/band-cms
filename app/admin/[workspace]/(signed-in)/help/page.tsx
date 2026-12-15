@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { FIELD_GROUP } from "@/admin/components/field";
 import { FormChecks } from "@/admin/components/form-checks";
@@ -12,13 +13,12 @@ import { Button } from "@/admin/ui/button";
 import { Label } from "@/admin/ui/label";
 import { Textarea } from "@/admin/ui/textarea";
 import { PLAN_NAMES, isPlan } from "@/billing/pricing";
+import { formatSiteDate, formatSiteDateTime } from "@/content/dates";
 import { getDb } from "@/db/client";
 import { SUPPORT_ACCESS_DAYS, supportAccessOf } from "@/platform/support-access";
 import { HELP_MESSAGE_MAX, hasPrioritySupport, ownAdminPath, replyPromise, sitesForHelp } from "@/support/help";
 import { helpSubject, ownHelpRequests } from "@/support/help-inbox";
 import { HelpStatusBadge } from "@/support/help-status-badge";
-import Link from "next/link";
-import { formatSiteDate, formatSiteDateTime } from "@/content/dates";
 
 type Props = {
   params: Promise<{ workspace: string }>;
@@ -124,7 +124,9 @@ export default async function HelpPage({ params, searchParams }: Props) {
                     <HelpStatusBadge status={r.status} />
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {`${staff.isOwner ? `${r.staffName ?? "Former Staff"} · ` : ""}${formatSiteDateTime(r.createdAt)} · ${r.replies === 1 ? "1 reply" : `${r.replies} replies`} from Band CMS`}
+                    {staff.isOwner ? `${r.staffName ?? "Former Staff"} · ` : ""}
+                    <time dateTime={r.createdAt.toISOString()}>{formatSiteDateTime(r.createdAt)}</time>
+                    {` · ${r.replies === 1 ? "1 reply" : `${r.replies} replies`} from Band CMS`}
                   </span>
                 </li>
               ))}

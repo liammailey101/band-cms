@@ -33,6 +33,8 @@ export const PLATFORM_LOG_KINDS = {
   "support_access.given": "Support access given",
   "support_access.withdrawn": "Support access withdrawn",
   "workspace.viewed_as": "Viewed as an owner",
+  "help_request.closed": "Help request closed",
+  "help_request.reopened": "Help request opened again",
   "site.billing_changed": "Site's free period or Plan changed",
 } as const;
 

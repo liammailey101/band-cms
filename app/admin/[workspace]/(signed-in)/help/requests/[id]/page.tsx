@@ -11,7 +11,8 @@ import { Button } from "@/admin/ui/button";
 import { getDb } from "@/db/client";
 import { HELP_MESSAGE_MAX } from "@/support/help";
 import { helpSubject, ownHelpRequest } from "@/support/help-inbox";
-import { HelpConversation, HelpStatusBadge } from "@/support/help-status-badge";
+import { HelpConversation } from "@/support/help-conversation";
+import { HelpStatusBadge } from "@/support/help-status-badge";
 
 type Props = { params: Promise<{ workspace: string; id: string }>; searchParams: Promise<Record<string, string | undefined>> };
 

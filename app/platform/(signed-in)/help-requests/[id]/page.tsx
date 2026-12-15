@@ -15,7 +15,8 @@ import { requirePlatformStaff } from "@/platform/request-context";
 import { platformDomain } from "@/routing/platform-domain";
 import { HELP_MESSAGE_MAX } from "@/support/help";
 import { helpRequestDetail, helpSubject } from "@/support/help-inbox";
-import { HelpConversation, HelpStatusBadge } from "@/support/help-status-badge";
+import { HelpConversation } from "@/support/help-conversation";
+import { HelpStatusBadge } from "@/support/help-status-badge";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
 

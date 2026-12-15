@@ -12,7 +12,7 @@ CREATE TABLE "help_messages" (
 ALTER TABLE "help_requests" ADD COLUMN "status" "help_status" DEFAULT 'new' NOT NULL;--> statement-breakpoint
 ALTER TABLE "help_requests" ADD COLUMN "awaiting_since" timestamp with time zone DEFAULT now();--> statement-breakpoint
 ALTER TABLE "help_requests" ADD COLUMN "reply_key" text;--> statement-breakpoint
-UPDATE "help_requests" SET "awaiting_since" = "created_at";--> statement-breakpoint
+UPDATE "help_requests" SET "status" = 'closed', "awaiting_since" = NULL;--> statement-breakpoint
 ALTER TABLE "help_messages" ADD CONSTRAINT "help_messages_help_request_id_help_requests_id_fk" FOREIGN KEY ("help_request_id") REFERENCES "public"."help_requests"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "help_messages" ADD CONSTRAINT "help_messages_platform_staff_id_platform_staff_id_fk" FOREIGN KEY ("platform_staff_id") REFERENCES "public"."platform_staff"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "help_messages_request_time" ON "help_messages" USING btree ("help_request_id","created_at");--> statement-breakpoint
