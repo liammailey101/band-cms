@@ -1,6 +1,6 @@
 import type { PlatformRole } from "../../db/schema";
 
-export type PlatformNavIcon = "overview" | "log" | "staff";
+export type PlatformNavIcon = "overview" | "workspaces" | "log" | "staff";
 
 export type PlatformNavItem = { label: string; href: string; icon: PlatformNavIcon; current: boolean };
 
@@ -9,6 +9,7 @@ type Entry = { label: string; href: string; icon: PlatformNavIcon; ownersOnly?: 
 /** Every Platform admin screen in the sidebar, in order. */
 const ENTRIES: Entry[] = [
   { label: "Overview", href: "/", icon: "overview" },
+  { label: "Workspaces", href: "/workspaces", icon: "workspaces" },
   { label: "Platform log", href: "/log", icon: "log" },
   { label: "Platform staff", href: "/staff", icon: "staff", ownersOnly: true },
 ];

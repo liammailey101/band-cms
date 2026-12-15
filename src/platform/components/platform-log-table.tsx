@@ -1,4 +1,4 @@
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../admin/ui/table";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../../admin/ui/table";
 import { formatSiteDateTime } from "../../content/dates";
 import type { platformLog } from "../../db/schema";
 
@@ -6,8 +6,10 @@ type Entry = typeof platformLog.$inferSelect;
 
 /** Platform log entries, newest first: when, who, what (and which Workspace, unless the table is about one) and why. */
 export function PlatformLogTable({ entries, showWorkspace = true }: { entries: Entry[]; showWorkspace?: boolean }) {
+  if (entries.length === 0) return <p>No changes yet.</p>;
   return (
     <Table>
+      <TableCaption className="sr-only">Platform log</TableCaption>
       <TableHeader>
         <TableRow>
           <TableHead scope="col">When</TableHead>

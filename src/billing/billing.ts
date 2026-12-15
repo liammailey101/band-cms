@@ -18,7 +18,7 @@ import { discountFor, isBillingInterval, quote, type BilledSites, type Plan } fr
 type Options = { now?: Date };
 
 /** Where a Site counts towards the bill at this time. */
-const billed = (now: Date) => or(isNull(sites.freeUntil), lte(sites.freeUntil, now));
+export const billedSite = (now: Date) => or(isNull(sites.freeUntil), lte(sites.freeUntil, now));
 
 async function countBilled(db: Pick<Db, "select">, workspaceId: string, now: Date): Promise<BilledSites> {
   const [row] = await db
@@ -29,7 +29,7 @@ async function countBilled(db: Pick<Db, "select">, workspaceId: string, now: Dat
     })
     .from(sites)
     .innerJoin(artists, eq(sites.artistId, artists.id))
-    .where(and(eq(artists.workspaceId, workspaceId), billed(now)));
+    .where(and(eq(artists.workspaceId, workspaceId), billedSite(now)));
   return row;
 }
 
