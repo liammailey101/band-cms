@@ -47,9 +47,9 @@ export default async function BusinessNumbersPage() {
       </PageHeader>
 
       <dl className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile label="Monthly recurring revenue" value={formatPounds(n.mrr.mrrPence)} note={`${n.mrr.payingWorkspaces} paying Workspace${n.mrr.payingWorkspaces === 1 ? "" : "s"}${n.mrr.customPriced ? `, plus ${n.mrr.customPriced} on a custom price` : ""}`} />
+        <Tile label="Monthly recurring revenue" value={formatPounds(n.mrr.mrrPence)} note={`${n.mrr.payingWorkspaces} paying Workspace${n.mrr.payingWorkspaces === 1 ? "" : "s"}${n.mrr.customPriced ? `, and ${n.mrr.customPriced} on a custom price (not included)` : ""}`} />
         <Tile label={`One-off income, ${monthName(n.month)}`} value={formatPounds(n.oneOff.pence)} note={`${n.oneOff.creators} AI creator, ${n.oneOff.packs} step pack${n.oneOff.packs === 1 ? "" : "s"}`} />
-        <Tile label={`AI spend, ${monthName(n.month)}`} value={formatUsd(n.ai.spentMicroUsd)} note={`about ${formatPounds(aiSpentPence)}, against ${formatPounds(n.ai.incomePence)} AI income`} />
+        <Tile label={`AI spend, ${monthName(n.month)}`} value={formatUsd(n.ai.spentMicroUsd)} note={`about ${formatPounds(aiSpentPence)}, against ${formatPounds(n.oneOff.pence)} one-off income (${formatPounds(n.ai.incomePence)} with Pro's AI share)`} />
         <Tile label="Free Sites ending in 30 days" value={String(n.ending.length)} note={`${n.free.length} free Site${n.free.length === 1 ? "" : "s"} in all`} />
       </dl>
 
@@ -59,11 +59,8 @@ export default async function BusinessNumbersPage() {
             <TableCaption className="sr-only">Monthly recurring revenue at the end of each of the last 12 months, and now</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Month</TableHead>
-                <TableHead scope="col" className="w-1/2">
-                  <span className="sr-only">Bar</span>
-                </TableHead>
-                <TableHead scope="col" className="text-right">MRR</TableHead>
+                <TableHead scope="col" className="w-1/3">Month</TableHead>
+                <TableHead scope="col">MRR</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -73,9 +70,11 @@ export default async function BusinessNumbersPage() {
                     {m.label}
                   </TableHead>
                   <TableCell>
-                    {m.pence ? <div aria-hidden="true" className="h-3 rounded-r bg-primary" style={{ width: `${Math.max(1, (m.pence / largest) * 100)}%` }} /> : null}
+                    <div className="flex items-center gap-3">
+                      <div className="flex-1">{m.pence ? <div aria-hidden="true" className="h-3 rounded-r bg-primary" style={{ width: `${Math.max(1, (m.pence / largest) * 100)}%` }} /> : null}</div>
+                      <span className="w-24 text-right tabular-nums">{m.pence === null ? <span className="text-muted-foreground">Not recorded</span> : formatPounds(m.pence)}</span>
+                    </div>
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{m.pence === null ? <span className="text-muted-foreground">Not recorded</span> : formatPounds(m.pence)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -147,7 +146,7 @@ export default async function BusinessNumbersPage() {
                       </TableCell>
                       <TableCell>{s.workspaceName}</TableCell>
                       <TableCell>{PLAN_NAMES[s.plan]}</TableCell>
-                      <TableCell className={soon ? "font-medium" : undefined}>{`${formatSiteDate(s.freeUntil!)}${soon ? " (within 30 days)" : ""}`}</TableCell>
+                      <TableCell className={soon ? "font-medium" : undefined}>{`${s.freeUntil ? formatSiteDate(s.freeUntil) : ""}${soon ? " (within 30 days)" : ""}`}</TableCell>
                     </TableRow>
                   );
                 })}

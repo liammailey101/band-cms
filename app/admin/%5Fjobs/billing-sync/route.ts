@@ -5,6 +5,7 @@ import { closeAndDeleteDue } from "@/billing/closing";
 import { checkAllStanding } from "@/billing/standing";
 import { mediaStorage } from "@/media/storage";
 import { getDb } from "@/db/client";
+import { log } from "@/observability/log";
 import { snapshotMrr } from "@/platform/business-numbers";
 import { devMailer } from "@/email/dev-mailer";
 import { fromScheduler } from "@/jobs/scheduler";
@@ -28,7 +29,11 @@ export async function GET(request: Request) {
     const emails = { mailer: devMailer(), adminOrigin: adminOrigin(request.headers) };
     const standing = await checkAllStanding(getDb(), emails);
     const closing = await closeAndDeleteDue(getDb(), mediaStorage(), { ...emails, gateway: stripeGateway() });
-    const { mrrPence } = await snapshotMrr(getDb());
+    // Kept apart: a failed snapshot mustn't fail (and so retry) the billing work above.
+    const mrrPence = await snapshotMrr(getDb()).then(
+      (mrr) => mrr.mrrPence,
+      (error) => (log.error("business.mrr_snapshot_failed", error), null),
+    );
     return Response.json({ ...synced, ...standing, ...closing, mrrPence });
   });
 }

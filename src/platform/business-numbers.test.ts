@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenWorkspace } from "../../tests/fixtures";
-import { aiPurchases, billingAccounts, mrrSnapshots, sites, workspaces } from "../db/schema";
+import { aiPurchases, billingAccounts, mrrSnapshots, platformLog, sites, workspaces } from "../db/schema";
 import { eq } from "drizzle-orm";
 import { quote, type Plan } from "../billing/pricing";
 import { businessNumbers, mrrHistory, snapshotMrr } from "./business-numbers";
@@ -14,7 +14,8 @@ let siteCount = 0;
 /** A Workspace with Sites on these Plans (free until the given dates, if any), and a Stripe status. */
 async function given(name: string, plans: { plan: Plan; freeUntil?: Date }[], billing: { status: string | null; interval?: "month" | "year" } | null, extra: Partial<typeof workspaces.$inferInsert> = {}) {
   const workspace = await givenWorkspace(db, { name, slug: name.toLowerCase().replace(/\W+/g, "-") });
-  if (Object.keys(extra).length) await db.update(workspaces).set(extra).where(eq(workspaces.id, workspace.id));
+  // Made in the month under test, whatever today is.
+  await db.update(workspaces).set({ createdAt: new Date("2026-12-01T09:00:00Z"), ...extra }).where(eq(workspaces.id, workspace.id));
   const artist = await givenArtist(db, { workspaceId: workspace.id, name: `${name} band` });
   const made = [];
   for (const { plan, freeUntil } of plans) {
@@ -35,8 +36,16 @@ describe("business numbers (#278)", () => {
     // Free Sites only: no MRR, two free Sites, one ending within 30 days.
     await given("Pilot", [{ plan: "pro", freeUntil: new Date(now.getTime() + 10 * DAY) }, { plan: "pro", freeUntil: new Date(now.getTime() + 200 * DAY) }], null);
     // Not paying: Suspended this month, and a Closed one.
-    await given("Unpaid", [{ plan: "standard" }], { status: "unpaid" }, { suspendedAt: new Date("2026-12-10T00:00:00Z"), suspendedFor: "payment" });
-    await given("Gone", [{ plan: "standard" }], { status: "canceled" }, { closedAt: new Date("2026-12-11T00:00:00Z") });
+    const unpaid = await given("Unpaid", [{ plan: "standard" }], { status: "unpaid" }, { suspendedAt: new Date("2026-12-10T00:00:00Z"), suspendedFor: "payment" });
+    const gone = await given("Gone", [{ plan: "standard" }], { status: "canceled" }, { closedAt: new Date("2026-12-11T00:00:00Z") });
+    // Movements come from the Platform log: a suspension since lifted still counts.
+    const logged = (workspaceId: string, name: string, kind: "workspace.suspended" | "workspace.closed" | "workspace.lifted", at: string) =>
+      db.insert(platformLog).values({ actorName: "Billing", kind, summary: kind, workspaceId, workspaceName: name, at: new Date(at) });
+    await logged(unpaid.workspace.id, "Unpaid", "workspace.suspended", "2026-12-10T00:00:00Z");
+    await logged(paying.workspace.id, "Paying", "workspace.suspended", "2026-12-03T00:00:00Z");
+    await logged(paying.workspace.id, "Paying", "workspace.lifted", "2026-12-04T00:00:00Z");
+    await logged(gone.workspace.id, "Gone", "workspace.closed", "2026-12-11T00:00:00Z");
+    await logged(gone.workspace.id, "Gone", "workspace.suspended", "2026-11-11T00:00:00Z");
     await db.insert(aiPurchases).values([
       { siteId: paying.sites[2].id, kind: "creator", status: "paid", activeFrom: new Date("2026-12-05T00:00:00Z") },
       { siteId: paying.sites[2].id, kind: "steps", status: "paid", activeFrom: new Date("2026-12-06T00:00:00Z") },
@@ -53,7 +62,7 @@ describe("business numbers (#278)", () => {
     expect(numbers.mrr.billed).toEqual({ standard: 3, plus: 1, pro: 1 });
     expect(numbers.free.map((s) => s.workspaceName)).toEqual(["Pilot", "Pilot"]);
     expect(numbers.ending).toHaveLength(1);
-    expect(numbers.movements).toEqual({ made: 5, suspended: 1, closed: 1 });
+    expect(numbers.movements).toEqual({ made: 5, suspended: 2, closed: 1 });
     expect(numbers.oneOff).toEqual({ creators: 1, packs: 1, pence: 14900 + 1000 });
     // AI income also counts each Pro Site billed by the month's end (the Paying one, and the Pilot's first, whose free period ends on the 25th): 2 × £5.
     expect(numbers.ai).toEqual({ spentMicroUsd: 0, incomePence: 14900 + 1000 + 2 * 500 });

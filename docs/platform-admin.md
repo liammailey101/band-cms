@@ -127,8 +127,8 @@ Lost a phone or passkey? A Platform owner resets that person's second step (Plat
 
 `src/platform/business-numbers.ts` (#278), at `/business`. Platform owners only. Ex-VAT, from Band CMS's own records, with links to Stripe's invoices and payouts.
 
-- **MRR now** (`currentMrr`): every open, unsuspended Workspace whose Stripe status is active, trialing or past_due, priced by `quote` at its own volume discount for its billed Sites (yearly bills as a twelfth). Workspaces past the priced limit are on a custom price: counted, not added.
-- **MRR history**: the daily `/_jobs/billing-sync` run keeps the month's MRR in `mrr_snapshots` (`snapshotMrr`; the month's last run wins). The screen shows the last 12 months as they stood at their ends ("Not recorded" before the first run), with this month live. A table with bars; the numbers are in the table.
+- **MRR now** (`currentMrr`): every open, unsuspended Workspace whose Stripe status is active, trialing or past_due, priced by `quote` at its own volume discount for its billed Sites (yearly bills as a twelfth). Workspaces past the priced limit are on a custom price: shown apart, not added.
+- **MRR history**: the daily `/_jobs/billing-sync` run keeps the month's MRR in `mrr_snapshots` (`snapshotMrr`; the month's last run wins; a failed snapshot is logged and doesn't fail the run). The screen shows the last 12 months as they stood at their ends ("Not recorded" before the first run), with this month live. A table with bars; the numbers are in the table.
 - **Billed Sites by Plan** in every open Workspace, paying yet or not; **free Sites** with their end dates, those ending within 30 days marked.
-- **Workspaces** made, Suspended and Closed this month (Suspended counts those still suspended).
-- **One-off income** this month: AI creator purchases and step packs paid (given ones bring in nothing). **AI spend** this month against AI income, as on AI spend.
+- **Workspaces** made, Suspended and Closed this month (suspensions and closes counted from the Platform log, so ones since lifted or reopened still count).
+- **One-off income** this month: AI creator purchases and step packs paid (given ones bring in nothing). **AI spend** this month against that one-off income (and against AI income with Pro's AI share, as on AI spend).

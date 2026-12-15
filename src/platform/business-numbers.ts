@@ -2,7 +2,7 @@ import { and, asc, eq, gt, gte, inArray, isNull, lt, lte, sql } from "drizzle-or
 import { billedSite } from "../billing/billed-site";
 import { AI_CREATOR_PENCE, quote, STEP_PACK_PENCE, type BilledSites } from "../billing/pricing";
 import type { Db } from "../db/client";
-import { aiPurchases, artists, billingAccounts, mrrSnapshots, sites, workspaces } from "../db/schema";
+import { aiPurchases, artists, billingAccounts, mrrSnapshots, platformLog, sites, workspaces } from "../db/schema";
 import { log } from "../observability/log";
 import { aiSpendFor, monthOf, type Month } from "./ai-spend";
 
@@ -58,7 +58,7 @@ export async function currentMrr(db: Db, now = new Date()) {
     if (priced.kind === "custom") customPriced += 1;
     else mrrPence += interval === "year" ? Math.round(priced.totalPence / 12) : priced.totalPence;
   }
-  return { mrrPence, payingWorkspaces: paying.size, customPriced, billed };
+  return { mrrPence, payingWorkspaces: paying.size - customPriced, customPriced, billed };
 }
 
 /** Keep this month's MRR (the daily billing run calls this; the month's last run wins). */
@@ -96,17 +96,22 @@ export async function freeSites(db: Db, now = new Date(), endingWithin?: number)
     .orderBy(asc(sites.freeUntil), asc(workspaces.name), asc(sites.name));
 }
 
-/** Workspaces made, Suspended and Closed in a month (Suspended and Closed by when it started, for those still so). */
+/**
+ * Workspaces made, Suspended and Closed in a month. Suspensions and closes
+ * come from the Platform log, so ones since lifted or reopened still count.
+ */
 export async function workspaceMovements(db: Db, month: Month) {
-  const within = (column: typeof workspaces.createdAt | typeof workspaces.suspendedAt | typeof workspaces.closedAt) => and(gte(column, month.from), lt(column, month.to));
-  const [row] = await db
-    .select({
-      made: sql<number>`(count(*) filter (where ${within(workspaces.createdAt)}))::int`,
-      suspended: sql<number>`(count(*) filter (where ${within(workspaces.suspendedAt)}))::int`,
-      closed: sql<number>`(count(*) filter (where ${within(workspaces.closedAt)}))::int`,
-    })
-    .from(workspaces);
-  return row;
+  const [made] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(workspaces)
+    .where(and(gte(workspaces.createdAt, month.from), lt(workspaces.createdAt, month.to)));
+  const moved = await db
+    .select({ kind: platformLog.kind, n: sql<number>`count(distinct ${platformLog.workspaceId})::int` })
+    .from(platformLog)
+    .where(and(inArray(platformLog.kind, ["workspace.suspended", "workspace.closed"]), gte(platformLog.at, month.from), lt(platformLog.at, month.to)))
+    .groupBy(platformLog.kind);
+  const count = (kind: string) => moved.find((m) => m.kind === kind)?.n ?? 0;
+  return { made: made.n, suspended: count("workspace.suspended"), closed: count("workspace.closed") };
 }
 
 /** One-off income in a month: creator purchases and step packs paid (given ones bring in nothing). */
