@@ -174,7 +174,7 @@ describe("New Site wizard", () => {
 
     await saveWizardPurpose(db, owner, id, "archive");
     await saveWizardFeatures(db, owner, id, ["songs"]);
-    expect([...(await wizardFor(db, owner, id)).reachable]).toEqual(["artist", "photos", "purpose", "features", "brief", "check"]);
+    expect([...(await wizardFor(db, owner, id)).reachable]).toEqual(["artist", "photos", "purpose", "features", "brief", "images", "links", "check"]);
     expect((await wizardsFor(db, owner))[0].resumeStep).toBe("check");
   });
 

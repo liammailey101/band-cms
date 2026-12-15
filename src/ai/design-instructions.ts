@@ -1,4 +1,4 @@
-import type { DirectionLook } from "../db/schema";
+import type { DirectionLook, InspirationTag } from "../db/schema";
 import type { DesignContext, DirectionsRequest, MixRequest, RefineRequest } from "./design-model";
 
 /**
@@ -39,7 +39,7 @@ function briefOf(request: Pick<DesignContext, "artistName" | "siteName" | "brief
   if (request.images.length > 0) {
     const images = request.images.map(
       (image, i) =>
-        `Image ${image.number} (${image.name}), the picture shown ${ordinal(i + 1)}: ${image.note || "no note"}. ${image.mediaId ? `May be used on the Site: to place it, give media id ${image.mediaId} with the address of a Page that has a Hero banner or Image Component.` : "Inspiration only: never place it on the Site."}`,
+        `Image ${image.number} (${image.name}), the picture shown ${ordinal(i + 1)}: ${image.note || "no note"}.${takeFrom(image.tags)} ${image.mediaId ? `May be used on the Site: to place it, give media id ${image.mediaId} with the address of a Page that has a Hero banner or Image Component.` : "Inspiration only: never place it on the Site."}`,
     );
     parts.push(`Images the Designer added to the brief, with what they like about each or what to take from it:\n${images.join("\n")}`);
   }
@@ -47,13 +47,24 @@ function briefOf(request: Pick<DesignContext, "artistName" | "siteName" | "brief
     let shown = request.images.length;
     const sites = request.references.map((site) => {
       const shots = site.shots.map((shot) => `${ordinal(++shown)} (${shot.view === "upload" ? "a screenshot the Designer took" : `${shot.view} width`})`);
-      return `Reference site ${site.number}, ${site.url}, in the pictures shown ${shots.join(" and ")}: ${site.note || "no note"}.`;
+      const own = site.ownSite ? " This is the Artist's own current site (the Designer confirmed they own it): match its look closely, its colours, type and feel, rather than taking inspiration only." : "";
+      return `Reference site ${site.number}, ${site.url}, in the pictures shown ${shots.join(" and ")}: ${site.note || "no note"}.${takeFrom(site.tags)}${own}`;
     });
     parts.push(
-      `Sites the Designer likes, with what to take from each. Take inspiration only: never copy their words, pictures, logos or exact layout.\n${sites.join("\n")}`,
+      `Sites the Designer likes, with what to take from each. Take inspiration only (except from the Artist's own site, if one is marked): never copy their words, pictures, logos or exact layout.\n${sites.join("\n")}`,
     );
   }
   return parts.join("\n\n");
+}
+
+const TAG_WORDS: Record<InspirationTag, string> = { colours: "colours", mood: "mood", type: "type", layout: "layout", "photo-style": "photo style" };
+
+/** The Designer's tags on an image or site, as words: " Take its colours and mood." */
+function takeFrom(tags: readonly InspirationTag[]) {
+  if (tags.length === 0) return "";
+  const words = tags.map((t) => TAG_WORDS[t]);
+  const list = words.length === 1 ? words[0] : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+  return ` Take its ${list}.`;
 }
 
 const ordinal = (n: number) => ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"][n - 1] ?? `${n}th`;

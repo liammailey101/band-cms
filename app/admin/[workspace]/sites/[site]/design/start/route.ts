@@ -17,7 +17,7 @@ export async function POST(request: Request, { params }: Context) {
     const brief = String(form.get("brief") ?? "");
     const images = Array.from({ length: BRIEF_IMAGES_MAX + 1 }, (_, i) => i + 1).flatMap((n) => {
       const file = form.get(`image${n}`);
-      return typeof file === "string" || file === null ? [] : [{ file, note: String(form.get(`note${n}`) ?? ""), useOnSite: form.get(`use${n}`) === "yes" }];
+      return typeof file === "string" || file === null ? [] : [{ file, note: String(form.get(`note${n}`) ?? "")}];
     });
     const references = Array.from({ length: REFERENCE_SITES_MAX + 1 }, (_, i) => i + 1).map((n) => ({
       url: String(form.get(`site${n}`) ?? ""),

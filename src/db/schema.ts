@@ -2143,3 +2143,55 @@ export const siteWizardPhotos = pgTable(
   },
   (t) => [index("site_wizard_photos_wizard").on(t.wizardId)],
 );
+
+/** What the Designer likes about an inspiration image or link (src/wizard/inspiration.ts). */
+export type InspirationTag = "colours" | "mood" | "type" | "layout" | "photo-style";
+
+/**
+ * An image in a New Site wizard's brief (#293): inspiration only, never put on
+ * the Site, with the Designer's note and tags on what to take from it. Kept
+ * with the wizard (storage key <wizard>/<id>/inspiration), not in a media library.
+ */
+export const siteWizardImages = pgTable(
+  "site_wizard_images",
+  {
+    id: id(),
+    wizardId: uuid("wizard_id")
+      .notNull()
+      .references(() => siteWizards.id, { onDelete: "cascade" }),
+    filename: text("filename").notNull(),
+    contentType: text("content_type").notNull(),
+    size: integer("size").notNull(),
+    note: text("note").notNull().default(""),
+    tags: jsonb("tags").$type<InspirationTag[]>().notNull().default([]),
+    createdAt: createdAt(),
+  },
+  (t) => [index("site_wizard_images_wizard").on(t.wizardId)],
+);
+
+/**
+ * A reference site in a New Site wizard's brief (#293): its address, note and
+ * tags, with screenshots captured by Band CMS or uploaded (statuses as for
+ * design_reference_sites). At most one per wizard is the Artist's own site,
+ * to match: marked only once the Designer confirms the Artist owns it, which
+ * is recorded with who and when.
+ */
+export const siteWizardLinks = pgTable(
+  "site_wizard_links",
+  {
+    id: id(),
+    wizardId: uuid("wizard_id")
+      .notNull()
+      .references(() => siteWizards.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    note: text("note").notNull().default(""),
+    tags: jsonb("tags").$type<InspirationTag[]>().notNull().default([]),
+    status: text("status", { enum: ["captured", "uploaded", "waiting", "left-out"] }).notNull(),
+    shots: jsonb("shots").$type<ReferenceShotKept[]>().notNull().default([]),
+    ownSite: boolean("own_site").notNull().default(false),
+    ownSiteConfirmedBy: uuid("own_site_confirmed_by").references(() => staff.id, { onDelete: "set null" }),
+    ownSiteConfirmedAt: timestamp("own_site_confirmed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("site_wizard_links_wizard").on(t.wizardId), uniqueIndex("site_wizard_links_one_own_site").on(t.wizardId).where(sql`${t.ownSite}`)],
+);

@@ -9,6 +9,6 @@ export async function POST(request: Request, { params }: WizardRouteContext) {
   const { workspace, wizard } = await params;
   return handleStaffForm(request, workspace, `/new-site/${wizard}/brief`, async (signedIn, form) => {
     await saveWizardBrief(getDb(), signedIn.staff, wizard, field(form, "brief"));
-    return `/new-site/${wizard}/check`;
+    return `/new-site/${wizard}/images`;
   });
 }

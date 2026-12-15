@@ -206,11 +206,10 @@ export async function startDesignSession(
     siteId,
     model: model.name,
     images: images.length,
-    imagesForSite: images.filter((i) => i.useOnSite).length,
     referenceSites: references.length,
   });
   try {
-    await storeBriefImages(db, actor, site.artistId, session.id, images, options.storage);
+    await storeBriefImages(db, session.id, images, options.storage);
   } catch (error) {
     // A brief whose images could not be kept was not sent: it goes, and does not count toward the day's briefs.
     await db.delete(designSessions).where(eq(designSessions.id, session.id));

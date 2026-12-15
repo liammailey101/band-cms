@@ -21,7 +21,7 @@ export default async function WizardPhotosStep({ params, searchParams }: WizardP
       base={base}
       wizard={wizard}
       step="photos"
-      intro={`Real photos of ${wizard.artistName || "the band"} for the Site, such as for the home page banner and the About page. The designer picks colours that suit them. Optional: without photos, previews show grey sample pictures.`}
+      intro={`Real photos of ${wizard.artistName || "the band"} for the Site, such as for the home page banner and the About page. The AI site creator picks colours that suit them. Optional: without photos, previews show grey sample pictures.`}
     >
       <div className="grid gap-6">
         <PhotoThumbs base={base} wizardId={wizard.id} photos={wizard.photos} remove />
