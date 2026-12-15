@@ -170,8 +170,8 @@ function ReleaseMetaLine({ release, upcoming, typeName, showLabel = true }: { re
   );
 }
 
-/** Compact: small artwork beside one line of kind, year and label, then the title. Text: the same with no artwork. */
-function CompactItem({ release, headingLevel, typeName, showArtwork }: { release: ListedRelease; headingLevel: 2 | 3 | 4; typeName: string; showArtwork: boolean }) {
+/** Compact and text layouts: one line of kind, year and label above the title, with small artwork beside them (compact) or none (text). */
+function LineItem({ release, headingLevel, typeName, showArtwork }: { release: ListedRelease; headingLevel: 2 | 3 | 4; typeName: string; showArtwork: boolean }) {
   const Heading = `h${headingLevel}` as const;
   return (
     <li className="c-release-discography__item">
@@ -211,7 +211,7 @@ export function ReleaseDiscography({ heading, groupByType, showTypeFilter, type,
     layout === "grid" ? (
       <DiscographyItem key={release.id} release={release} headingLevel={headingLevel} />
     ) : (
-      <CompactItem key={release.id} release={release} headingLevel={headingLevel} typeName={kinds.find((k) => k.type === release.type)!.name} showArtwork={layout === "compact"} />
+      <LineItem key={release.id} release={release} headingLevel={headingLevel} typeName={kinds.find((k) => k.type === release.type)!.name} showArtwork={layout === "compact"} />
     );
   return (
     <section className={`c-release-discography c-release-discography--${layout}`} aria-label={heading ? undefined : "Discography"}>
@@ -707,7 +707,7 @@ export function ReleaseHeader({ showLabel, metaFirst, typeNames, data }: HeaderP
   if (!data) return null;
   const { release, upcoming } = data;
   // The Release as JSON-LD (src/content/release-structured-data.ts), for search engines.
-  const album = <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(releaseAlbum(release, data.artistName)) }} />;
+  const album = <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(releaseAlbum(release, data.artistName, { upcoming })) }} />;
   if (metaFirst) {
     return (
       <header className="c-release-header c-release-header--meta-first">
@@ -721,13 +721,13 @@ export function ReleaseHeader({ showLabel, metaFirst, typeNames, data }: HeaderP
   }
   return (
     <header className="c-release-header">
-      {album}
       <h1>{release.title}</h1>
       <p className="c-release-header__meta">
         {`${releaseTypeName(release.type, typeNames)}, `}
         <ReleaseDate release={release} upcoming={upcoming} />
       </p>
       {showLabel && release.label ? <p className="c-release-header__label">{release.label}</p> : null}
+      {album}
     </header>
   );
 }

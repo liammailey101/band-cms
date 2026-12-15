@@ -546,7 +546,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-photo-gallery-list__title` | Photo gallery list: its title, linking to the gallery |
 | `.c-photo-gallery-list__meta` | Photo gallery list: its date and photo count |
 | `.c-photo-gallery-list__empty` | Photo gallery list: shown when there are no galleries |
-| `.c-photo-gallery-list--plain, .c-photo-gallery-list--cards` | Photo gallery list: its layout setting |
+| `.c-photo-gallery-list--plain, .c-photo-gallery-list--cards, .c-photo-gallery-list--list` | Photo gallery list: its layout setting |
 | `.c-photo-gallery-list__item--feature` | Photo gallery list: the featured first gallery (Feature the first gallery) |
 | `.c-photo-gallery-list__previews` | Photo gallery list: the small previews under a cover |
 | `.c-photo-gallery-list__preview` | Photo gallery list: one small preview |
@@ -585,7 +585,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-video-gallery-list__meta` | Video gallery list: its date and video count |
 | `.c-video-gallery-list__description` | Video gallery list: its description |
 | `.c-video-gallery-list__empty` | Video gallery list: shown when there are no galleries |
-| `.c-video-gallery-list--plain, .c-video-gallery-list--cards` | Video gallery list: its layout setting |
+| `.c-video-gallery-list--plain, .c-video-gallery-list--cards, .c-video-gallery-list--list` | Video gallery list: its layout setting |
 | `.c-video-gallery-list__item--feature` | Video gallery list: the featured first gallery (Feature the first gallery) |
 | `.c-video-gallery-list__previews` | Video gallery list: the small previews under a cover |
 | `.c-video-gallery-list__preview` | Video gallery list: one small preview |

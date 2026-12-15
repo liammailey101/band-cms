@@ -30,6 +30,15 @@ describe("Gallery lists: the newest gallery as a feature", () => {
   });
 });
 
+describe("Gallery lists as a list", () => {
+  it("can show galleries one to a row", () => {
+    const defaults = videoGalleryListComponent.defaults as Parameters<typeof VideoGalleryList>[0];
+    const html = renderToStaticMarkup(<VideoGalleryList {...defaults} layout="list" data={{ galleries: [videoGallery(1)], ...paged(1) } as never} />);
+    expect(html).toContain("c-video-gallery-list--list");
+    expect(videoGalleryListComponent.css).toMatch(/\.c-video-gallery-list--list \.c-video-gallery-list__items \{\s*grid-template-columns: 1fr;/);
+  });
+});
+
 describe("Photo gallery carousel (WAI-ARIA APG carousel)", () => {
   const props = { ...(photoGalleryComponent.defaults as Parameters<typeof PhotoGallery>[0]), layout: "carousel" as const };
   const data = { id: "g1", title: "Live in Derry", photos: [1, 2, 3].map((n) => ({ image: image(n), caption: "", credit: "" })) };
@@ -39,6 +48,9 @@ describe("Photo gallery carousel (WAI-ARIA APG carousel)", () => {
     expect(html).toContain('aria-roledescription="carousel"');
     expect(html.match(/role="group" aria-roledescription="slide"/g)).toHaveLength(3);
     expect(html).toContain('aria-label="2 of 3"');
+    // The slide already says where it is: its link doesn't say it again.
+    expect(html).not.toContain("Open photo 2 of 3 larger");
+    expect(html).toContain("Open larger");
     expect(photoGalleryComponent.css).not.toMatch(/animation|@keyframes/);
   });
 

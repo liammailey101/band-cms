@@ -57,6 +57,10 @@ describe("Release structured data", () => {
     expect(releaseAlbum({ ...bare, type: "other" }, "")).not.toHaveProperty("albumReleaseType");
   });
 
+  it("gives no publish date for a Release still to come", () => {
+    expect(releaseAlbum(release, "", { upcoming: true })).not.toHaveProperty("datePublished");
+  });
+
   it("gives lengths over an hour in hours", () => {
     expect(releaseAlbum({ ...release, tracks: [{ title: "Long one", length: "1:02:03", lyrics: "" }] }, "").track?.[0]).toMatchObject({ duration: "PT1H2M3S" });
   });

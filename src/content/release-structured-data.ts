@@ -7,7 +7,7 @@ import type { SiteRelease } from "./releases-public";
  * the Page as JSON-LD (with `jsonLdScript` from json-ld.ts).
  */
 
-const SCHEMA = "https://schema.org/";
+const SCHEMA = "https://schema.org";
 
 const RELEASE_KIND: Record<ReleaseType, { release?: string; production?: string }> = {
   album: { release: "AlbumRelease", production: "StudioAlbum" },
@@ -26,16 +26,17 @@ function isoDuration(length: string | null) {
   return `PT${h ? `${Number(h)}H` : ""}${Number(m)}M${Number(s)}S`;
 }
 
-export function releaseAlbum(release: SiteRelease, artistName: string) {
+/** `upcoming`: the Release is still to come, so it has no publish date yet. */
+export function releaseAlbum(release: SiteRelease, artistName: string, { upcoming = false }: { upcoming?: boolean } = {}) {
   const kind = RELEASE_KIND[release.type];
   return {
-    "@context": "https://schema.org",
+    "@context": SCHEMA,
     "@type": "MusicAlbum",
     name: release.title,
     ...(artistName ? { byArtist: { "@type": "MusicGroup", name: artistName } } : {}),
-    datePublished: release.releaseDate,
-    ...(kind.release ? { albumReleaseType: SCHEMA + kind.release } : {}),
-    ...(kind.production ? { albumProductionType: SCHEMA + kind.production } : {}),
+    ...(upcoming ? {} : { datePublished: release.releaseDate }),
+    ...(kind.release ? { albumReleaseType: `${SCHEMA}/${kind.release}` } : {}),
+    ...(kind.production ? { albumProductionType: `${SCHEMA}/${kind.production}` } : {}),
     ...(release.label ? { recordLabel: { "@type": "Organization", name: release.label } } : {}),
     ...(release.tracks.length > 0
       ? {

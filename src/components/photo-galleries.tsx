@@ -5,7 +5,7 @@ import { examplePhotoGallery, liveGalleries, liveGallery, type SitePhotoGallery 
 import { fillUrlPattern } from "../content/url-pattern";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
-import { DateAndCount, GALLERY_HEADER_DEFAULTS, GalleryHeader, GalleryPreviews, galleryHeaderFields, galleryHeaderSchema, galleryListClassNames, galleryListCss, galleryListFields, galleryListSettings, isFeature, listCoverSizes, moreThanShown, type GalleryHeaderProps } from "./gallery-parts";
+import { DateAndCount, GALLERY_HEADER_DEFAULTS, GalleryHeader, GalleryPreviews, galleryHeaderFields, galleryHeaderSchema, galleryListClassNames, galleryListCss, galleryListFields, galleryListSettings, listItem, moreThanShown, type GalleryHeaderProps } from "./gallery-parts";
 import { GalleryLightbox } from "./gallery-lightbox";
 import { galleryOrderField, galleryOrderSchema } from "./list-filter";
 import { focusStyle, resolveMedia, type ResolvedMedia } from "./media";
@@ -105,7 +105,7 @@ export function PhotoGallery({ heading, layout, lightbox, showCaptions, captions
             {lightbox ? (
               <a href={photo.image.src} data-photo={i} className="c-photo-gallery__open">
                 {img}
-                <span className="bc-visually-hidden">{`Open photo ${i + 1} of ${total} larger`}</span>
+                <span className="bc-visually-hidden">{layout === "carousel" ? "Open larger" : `Open photo ${i + 1} of ${total} larger`}</span>
               </a>
             ) : (
               img
@@ -461,8 +461,10 @@ export function PhotoGalleryList({ heading, layout, featureFirst, showDates, emp
         <p className="c-photo-gallery-list__empty">{emptyText || "No photo galleries yet."}</p>
       ) : (
         <ul className="c-photo-gallery-list__items">
-          {galleries.map((gallery, i) => (
-            <li key={gallery.id} className={isFeature(featureFirst, paging.pageNumber, i) ? "c-photo-gallery-list__item c-photo-gallery-list__item--feature" : "c-photo-gallery-list__item"}>
+          {galleries.map((gallery, i) => {
+            const shown = listItem("c-photo-gallery-list", { featureFirst, pageNumber: paging.pageNumber }, i);
+            return (
+              <li key={gallery.id} className={shown.className}>
               {gallery.cover ? (
                 // Decorative: the linked title beside it says what the gallery is.
                 // eslint-disable-next-line @next/next/no-img-element
@@ -471,7 +473,7 @@ export function PhotoGalleryList({ heading, layout, featureFirst, showDates, emp
                   src={gallery.cover.src}
                   style={focusStyle(gallery.cover)}
                   srcSet={gallery.cover.srcSet}
-                  sizes={listCoverSizes(isFeature(featureFirst, paging.pageNumber, i))}
+                  sizes={shown.coverSizes}
                   alt=""
                   width={gallery.cover.width ?? undefined}
                   height={gallery.cover.height ?? undefined}
@@ -484,8 +486,9 @@ export function PhotoGalleryList({ heading, layout, featureFirst, showDates, emp
               <p className="c-photo-gallery-list__meta">
                 <DateAndCount date={showDates ? gallery.date : null} count={photoCount(gallery.photoCount)} />
               </p>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
       <Pager basePath={data.basePath} pageNumber={paging.pageNumber} pageCount={paging.pageCount} label={heading ? `${heading}: pages` : "Photo gallery pages"} />
