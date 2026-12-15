@@ -82,6 +82,7 @@ const NOT_SHOWN_ON_SITES = [
   "design_directions",
   "design_steps",
   "design_brief_images",
+  "site_wizards", // the New Site wizard: admin only
   "design_reference_sites",
   // Paying for the AI site creator: admin only.
   "ai_purchases",

@@ -23,6 +23,7 @@ let signedOut: BrowserContext;
 let signedInDark: BrowserContext;
 let signedOutSystemDark: BrowserContext;
 let undertonesId = "";
+let wizardPath = "";
 let sitePath = "";
 let builderPath = "";
 let componentId = "";
@@ -110,6 +111,10 @@ beforeAll(async () => {
 
   const staffPage = await send(adminHost, "/midnight-mango/staff", { cookie: ownerCookie });
   undertonesId = /for="role:([0-9a-f-]{36})"[^>]*>The Undertones</.exec(staffPage.body)![1];
+  // A New Site wizard part-way through (#292).
+  const wizard = await send(adminHost, "/midnight-mango/new-site/start", { form: { artist: undertonesId, genre: "Punk" }, cookie: ownerCookie });
+  wizardPath = (wizard.headers.location as string).replace(/\/photos$/, "").replace(/^https?:\/\/[^/]+/, "");
+  await send(adminHost, `${wizardPath}/purpose/save`, { form: { purpose: "official-site" }, cookie: ownerCookie });
   await send(adminHost, "/midnight-mango/staff/invite", {
     form: { email: inviteeEmail, name: "A11y Check", [`role:${undertonesId}`]: "designer" },
     cookie: ownerCookie,
@@ -536,6 +541,17 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Site Pages with a field error", () => `/midnight-mango${sitePath}?error=path-invalid&field=slug`],
     ["Theme", () => `/midnight-mango${sitePath}/theme?saved=1`],
     ["Design with AI", () => `/midnight-mango${sitePath}/design`],
+    ["New Site", () => "/midnight-mango/new-site"],
+    ["New Site wizard, Artist", () => "/midnight-mango/new-site/artist"],
+    ["New Site wizard, Artist with an error", () => "/midnight-mango/new-site/artist?error=wizard-artist-missing&field=artist"],
+    ["New Site wizard, photos", () => `${wizardPath}/photos`],
+    ["New Site wizard, photos with an error", () => `${wizardPath}/photos?error=wizard-photos-too-many&field=photos`],
+    ["New Site wizard, purpose", () => `${wizardPath}/purpose`],
+    ["New Site wizard, features", () => `${wizardPath}/features`],
+    ["New Site wizard, features with an error", () => `${wizardPath}/features?error=wizard-features-missing&field=features`],
+    ["New Site wizard, brief", () => `${wizardPath}/brief`],
+    ["New Site wizard, check your answers", () => `${wizardPath}/check`],
+    ["New Site wizard, delete", () => `${wizardPath}/delete`],
     ["Design with AI with a brief error", () => `/midnight-mango${sitePath}/design?error=brief-missing&field=brief`],
     ["Design with AI after asking the owners to pay", () => `/midnight-mango${sitePath}/design?asked=2#creator`],
     ["Design with AI with directions and a mix", () => designSessionScreen],

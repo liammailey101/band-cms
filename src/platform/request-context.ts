@@ -78,13 +78,14 @@ export function field(form: FormData, name: string) {
 /**
  * Handle a form posted to the Platform admin. `action` does the work and
  * returns the path to go to next. A refused request (PlatformError) goes back
- * to `onError` with its code and field.
+ * to `onError` with its code and field, and the `keep` fields' typed values
+ * (never anything private: they travel in the address).
  */
 export async function handlePlatformForm(
   request: Request,
   onError: string,
   action: (staff: SignedInPlatformStaff, form: FormData) => Promise<string>,
-  options: { ownerOnly?: boolean } = {},
+  options: { ownerOnly?: boolean; keep?: readonly string[] } = {},
 ) {
   return withRequestLog("platform.form.handled", request, {}, async () => {
     if (isCrossSitePost(request)) return new Response("Forbidden", { status: 403 });
@@ -99,6 +100,7 @@ export async function handlePlatformForm(
       if (!(error instanceof PlatformError)) throw error;
       log.info("platform.form.refused", { code: error.code, field: error.field });
       const query = new URLSearchParams({ error: error.code, ...(error.field ? { field: error.field } : {}) });
+      for (const name of options.keep ?? []) if (field(form, name)) query.set(name, field(form, name));
       const [path, hash] = onError.split("#");
       return seeOther(`${path}${path.includes("?") ? "&" : "?"}${query}${hash ? `#${hash}` : ""}`);
     }

@@ -4,7 +4,7 @@ import { useTestDb } from "../../tests/db";
 import { givenArtist, givenWorkspace } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
 import { sites } from "../db/schema";
-import { billingForOwner, handleBillingEvent, setSiteFreeUntil, startCheckout } from "./billing";
+import { billingForOwner, handleBillingEvent, startCheckout } from "./billing";
 import type { BillingGateway } from "./gateway";
 import { setSitePlan, siteHasPlus, whatStopsOnStandard, type PlusFeature } from "./plan";
 
@@ -134,7 +134,7 @@ describe("a Site's Plan", () => {
 
   it("gives the pilot's free Sites Plus at no cost", async () => {
     const { workspace } = await given(1);
-    await setSiteFreeUntil(db, "site-0", new Date("2027-12-10T00:00:00Z"), "plus");
+    await db.update(sites).set({ freeUntil: new Date("2027-12-10T00:00:00Z"), plan: "plus" }).where(eq(sites.subdomain, "site-0"));
     const bill = await billingForOwner(db, workspace.id, { now });
     expect(bill.sites[0]).toMatchObject({ plan: "plus" });
     expect(bill.billedSites).toBe(0);

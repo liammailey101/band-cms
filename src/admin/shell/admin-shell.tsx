@@ -12,6 +12,7 @@ import {
   ImagesIcon,
   InboxIcon,
   LayoutDashboardIcon,
+  SparklesIcon,
   MailIcon,
   Share2Icon,
   MusicIcon,
@@ -45,6 +46,7 @@ import { ShellFrame } from "./shell-frame";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   overview: LayoutDashboardIcon,
+  "new-site": SparklesIcon,
   pages: FilesIcon,
   theme: PaletteIcon,
   legal: ShieldCheckIcon,
@@ -89,6 +91,7 @@ type Props = {
   /** The Page or Content item the screen is about, so the breadcrumb ends with its name. */
   item?: { label: string; href: string } | null;
   approves: boolean;
+  makesSites?: boolean;
   children: ReactNode;
 };
 
@@ -98,8 +101,8 @@ type Props = {
  * Content and Workspace, the signed-in Staff member's menu (theme, sign out),
  * and a top bar with where you are.
  */
-export function AdminShell({ slug, path, workspace, staff, theme, artists, artist, artistInPath, item = null, approves, children }: Props) {
-  const groups = adminNav({ path, slug, isOwner: staff.isOwner, approves, artist });
+export function AdminShell({ slug, path, workspace, staff, theme, artists, artist, artistInPath, item = null, approves, makesSites = false, children }: Props) {
+  const groups = adminNav({ path, slug, isOwner: staff.isOwner, approves, makesSites, artist });
   const current = groups.flatMap((g) => g.items).find((item) => item.current);
   const site = artist?.sites.find((s) => s.id === artist.siteId) ?? null;
 

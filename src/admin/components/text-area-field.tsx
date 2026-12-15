@@ -11,6 +11,7 @@ export function TextAreaField({
   maxLength,
   rows,
   error,
+  required,
 }: {
   id: string;
   name: string;
@@ -19,6 +20,7 @@ export function TextAreaField({
   maxLength: number;
   rows: number;
   error: string | null;
+  required?: boolean;
 }) {
   return (
     <div data-invalid={error ? "" : undefined} className={FIELD_GROUP}>
@@ -36,6 +38,7 @@ export function TextAreaField({
         name={name}
         rows={rows}
         maxLength={maxLength}
+        required={required}
         aria-describedby={[error ? `${id}-error` : "", `${id}-hint`].filter(Boolean).join(" ")}
         aria-invalid={error ? true : undefined}
       />
