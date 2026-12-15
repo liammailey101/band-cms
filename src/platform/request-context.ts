@@ -107,6 +107,38 @@ export async function handlePlatformForm(
   });
 }
 
+/** A Platform owner's form that answers with a file to download, such as a Closed Workspace's Artist export. Refusals go back to `onError`, as for handlePlatformForm. */
+export async function handlePlatformDownload(
+  request: Request,
+  onError: string,
+  action: (staff: SignedInPlatformStaff) => Promise<{ filename: string; contentType: string; body: ReadableStream<Uint8Array> | string }>,
+) {
+  return withRequestLog("platform.download", request, {}, async () => {
+    if (isCrossSitePost(request)) return new Response("Forbidden", { status: 403 });
+    const staff = await findSignedInPlatformStaff(getDb(), await platformSessionToken());
+    if (!staff) return seeOther("/sign-in");
+    if (staff.role !== "owner") return new Response("Forbidden", { status: 403 });
+    addLogContext({ platformStaffId: staff.id });
+    try {
+      const file = await action(staff);
+      return new Response(file.body, {
+        headers: {
+          "content-type": file.contentType,
+          "content-disposition": `attachment; filename="${file.filename.replace(/[^\w.-]/g, "-")}"`,
+          // Personal data: never kept by a cache.
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+        },
+      });
+    } catch (error) {
+      if (!(error instanceof PlatformError)) throw error;
+      log.info("platform.form.refused", { code: error.code, field: error.field });
+      const [path, hash] = onError.split("#");
+      return seeOther(`${path}${path.includes("?") ? "&" : "?"}error=${error.code}${hash ? `#${hash}` : ""}`);
+    }
+  });
+}
+
 type SignedInSession = { sessionToken: string; expiresAt: Date };
 
 /**

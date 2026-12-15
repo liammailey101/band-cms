@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { REQUEST_ID_HEADER, requestIdFrom } from "@/observability/request-id";
 import { getDb } from "@/db/client";
 import { internalPath, isAdminHost, isPlatformHost, REQUESTED_PATH_HEADER } from "@/routing/route-request";
-import { adminChangeRefusedResponse, blockableAdminChange, siteIsOffline, siteUnavailableResponse, workspaceIsOffline } from "@/routing/workspace-availability";
+import { adminChangeRefusedResponse, adminClosedResponse, adminRequestIn, siteIsOffline, siteUnavailableResponse, workspaceState } from "@/routing/workspace-availability";
 import { platformDomain } from "@/routing/platform-domain";
 
 /**
@@ -34,8 +34,11 @@ async function offlineResponse(method: string, host: string, path: string, heade
     if (isPlatformHost(host, platformDomain())) return null;
     return (await siteIsOffline(getDb(), host, platformDomain())) ? siteUnavailableResponse() : null;
   }
-  const slug = blockableAdminChange(method, path);
-  return slug && (await workspaceIsOffline(getDb(), slug)) ? adminChangeRefusedResponse(slug, headers) : null;
+  const inWorkspace = adminRequestIn(method, path);
+  if (!inWorkspace) return null;
+  const state = await workspaceState(getDb(), inWorkspace.slug);
+  if (state === "closed") return adminClosedResponse();
+  return state === "suspended" && inWorkspace.changes ? adminChangeRefusedResponse(inWorkspace.slug, headers) : null;
 }
 
 export const config = {

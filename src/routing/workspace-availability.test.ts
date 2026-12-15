@@ -3,19 +3,22 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenSite } from "../../tests/fixtures";
 import { workspaces } from "../db/schema";
-import { blockableAdminChange, siteIsOffline, siteUnavailableResponse, workspaceIsOffline } from "./workspace-availability";
+import { adminRequestIn, siteIsOffline, siteUnavailableResponse, workspaceState } from "./workspace-availability";
 
 const db = useTestDb({ beforeEach, afterAll });
 
 describe("what a Suspended Workspace can still do (#273)", () => {
   it("lets through reading, paying, getting help and exporting, and nothing else that changes the admin", () => {
-    expect(blockableAdminChange("GET", "/mango/artists/a/news/1")).toBeNull();
-    for (const path of ["/mango/sign-in/send", "/mango/sign-out", "/mango/billing/checkout", "/mango/help/send", "/mango/artists/a/export", "/mango/artists/a/fans/export", "/mango/artists/a/fans/f/delete/confirm", "/_stripe/webhook", "/%5Fjobs/billing-sync"]) {
-      expect(blockableAdminChange("POST", path), path).toBeNull();
+    expect(adminRequestIn("GET", "/mango/artists/a/news/1")).toEqual({ slug: "mango", changes: false });
+    for (const path of ["/mango/sign-in/send", "/mango/sign-out", "/mango/billing/checkout", "/mango/help/send", "/mango/artists/a/export", "/mango/artists/a/fans/export", "/mango/artists/a/fans/f/delete/confirm", "/mango/artists/a/pages/p/preview"]) {
+      expect(adminRequestIn("POST", path), path).toEqual({ slug: "mango", changes: false });
     }
-    expect(blockableAdminChange("POST", "/mango/artists/a/news/1/publish")).toBe("mango");
-    expect(blockableAdminChange("POST", "/mango/billing-hack")).toBe("mango");
-    expect(blockableAdminChange("POST", "/mango/artists/a/export-all")).toBe("mango");
+    expect(adminRequestIn("POST", "/_stripe/webhook")).toBeNull();
+    expect(adminRequestIn("POST", "/%5Fjobs/billing-sync")).toBeNull();
+    expect(adminRequestIn("POST", "/mango/artists/a/news/1/publish")).toEqual({ slug: "mango", changes: true });
+    expect(adminRequestIn("POST", "/mango/billing-hack")?.changes).toBe(true);
+    expect(adminRequestIn("POST", "/mango/artists/a/export-all")?.changes).toBe(true);
+    expect(adminRequestIn("POST", "/%E0/x")?.slug).toBe("%E0");
   });
 
   it("takes a Suspended Workspace's Sites offline with a plain 503", async () => {
@@ -24,7 +27,7 @@ describe("what a Suspended Workspace can still do (#273)", () => {
     expect(await siteIsOffline(db, "online-check.bandcms.localhost", "bandcms.localhost")).toBe(false);
     await db.update(workspaces).set({ suspendedAt: new Date(), suspendedFor: "by-hand" }).where(eq(workspaces.id, row.workspaceId));
     expect(await siteIsOffline(db, `${site.subdomain}.bandcms.localhost:3000`, "bandcms.localhost")).toBe(true);
-    expect(await workspaceIsOffline(db, row.slug)).toBe(true);
+    expect(await workspaceState(db, row.slug)).toBe("suspended");
     const response = siteUnavailableResponse();
     expect(response.status).toBe(503);
     expect(response.headers.get("x-robots-tag")).toBe("noindex");

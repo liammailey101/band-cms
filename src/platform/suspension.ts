@@ -26,7 +26,7 @@ async function changeSuspension(db: Db, actor: SignedInPlatformStaff, input: { w
     if (!suspend && workspace.suspendedFor === null) throw new PlatformError("not-suspended");
     await tx
       .update(workspaces)
-      .set(suspend ? { suspendedFor: "by-hand", ...(workspace.suspendedFor ? {} : { suspendedAt: new Date() }) } : { suspendedFor: null, suspendedAt: null })
+      .set(suspend ? { suspendedFor: "by-hand", ...(workspace.suspendedFor ? {} : { suspendedAt: new Date() }) } : { suspendedFor: null, suspendedAt: null, closingWarnings: 0 })
       .where(eq(workspaces.id, workspace.id));
     await recordPlatformChange(tx, {
       actor: { id: actor.id, name: actor.name },

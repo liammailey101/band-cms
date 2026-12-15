@@ -20,8 +20,10 @@ import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
 import { Notice } from "@/admin/components/notice";
 import { Button } from "@/admin/ui/button";
+import { Label } from "@/admin/ui/label";
 import { TextAreaField } from "@/admin/components/text-area-field";
 import { MOST_FREE_BUILDS_AT_ONCE } from "@/platform/free-builds";
+import { deletedOn } from "@/billing/closing";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
 
@@ -43,8 +45,9 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
   // Each form shows only its own refusals: free builds (`form=ai`), suspension (`form=standing`), else invitations.
   const aiError = query.form === "ai" ? error : null;
   const standingError = query.form === "standing" ? error : null;
+  const closingError = query.form === "closing" ? error : null;
   const inviteError = query.form ? null : error;
-  const notice = query.created ? "Workspace created. Its owner has been emailed an invitation." : query.invited ? "Invitation sent." : query.resent ? "Invitation sent again, with a new link." : query.cancelled ? "Invitation cancelled." : query.given ? "Free builds given. The Workspace's owners can see them and your reason." : query.suspended ? "Workspace suspended. Its Sites show a temporarily unavailable page within a few seconds." : query.lifted ? "Suspension lifted. Its Sites are available again within a few seconds." : null;
+  const notice = query.created ? "Workspace created. Its owner has been emailed an invitation." : query.invited ? "Invitation sent." : query.resent ? "Invitation sent again, with a new link." : query.cancelled ? "Invitation cancelled." : query.given ? "Free builds given. The Workspace's owners can see them and your reason." : query.suspended ? "Workspace suspended. Its Sites show a temporarily unavailable page within a few seconds." : query.lifted ? "Suspension lifted. Its Sites are available again within a few seconds." : query.closed ? "Workspace closed. Its owners have been emailed." : query.reopened ? "Workspace reopened. Its Sites are available again within a few seconds." : null;
 
   return (
     <>
@@ -275,6 +278,55 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
                       Keep suspended by hand
                     </Button>
                   ) : null}
+                </div>
+              </form>
+            </SectionCard>
+          </div>
+        ) : null}
+
+        {me.role === "owner" ? (
+          <div id="closing" className="scroll-mt-20">
+            <SectionCard title={workspace.closedAt ? "Closed" : "Close Workspace"}>
+              {workspace.closedAt ? (
+                <>
+                  <p>{`Closed on ${formatSiteDate(workspace.closedAt)}. Everything in it, Fans and media included, is deleted for good on ${formatSiteDate(deletedOn(workspace.closedAt))} unless it is reopened.`}</p>
+                  {detail.artists.length > 0 ? (
+                    <div className="grid gap-2">
+                      <h3 className="font-semibold">Artist exports for the customer</h3>
+                      <ul className="flex flex-wrap gap-3">
+                        {detail.artists.map((artist) => (
+                          <li key={artist.id}>
+                            <form method="post" action={`/workspaces/${workspace.id}/artists/${artist.id}/export`}>
+                              <Button type="submit" variant="outline" size="sm" aria-label={`Download export: ${artist.name}`}>
+                                {`Download ${artist.name}`}
+                              </Button>
+                            </form>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                </>
+              ) : (
+                <p>Closing takes its Sites offline at once and shuts its admin. Billing stops at the end of the period paid for. For 90 days you can reopen it or download its Artists&apos; exports; then everything in it is deleted for good.</p>
+              )}
+              <form method="post" action={`/workspaces/${workspace.id}/${workspace.closedAt ? "reopen" : "close"}`} className="grid gap-4">
+                <FormError message={query.field ? null : closingError} />
+                <TextAreaField id="closing-reason" name="reason" label="Reason" hint="The Workspace's owners see this." maxLength={500} rows={2} required focusOnError error={query.field === "reason" ? closingError : null} />
+                {workspace.closedAt ? null : (
+                  <div className="flex items-center gap-2">
+                    <input id="closing-understood" name="understood" value="yes" type="checkbox" required className="size-4 accent-primary" />
+                    <Label htmlFor="closing-understood">I understand its Sites go offline now and everything in it is deleted after 90 days</Label>
+                  </div>
+                )}
+                <div>
+                  {workspace.closedAt ? (
+                    <Button type="submit">Reopen Workspace</Button>
+                  ) : (
+                    <Button type="submit" variant="destructive">
+                      Close Workspace
+                    </Button>
+                  )}
                 </div>
               </form>
             </SectionCard>

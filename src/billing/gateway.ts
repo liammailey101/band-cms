@@ -19,6 +19,8 @@ export type BillingGateway = {
   portalUrl(input: { customerId: string; returnUrl: string }): Promise<string>;
   /** Bill these Sites at this interval from now on, prorated. */
   setSubscription(input: SubscriptionLines & { subscriptionId: string }): Promise<void>;
+  /** Stop the subscription at the end of the period paid for (a Closed Workspace, #274), or carry on after all (`end: false`, reopened). */
+  endAtPeriodEnd(input: { subscriptionId: string; end: boolean }): Promise<void>;
   /** A webhook call checked against STRIPE_WEBHOOK_SECRET, as the event billing acts on; throws when the signature is wrong. */
   parseEvent(body: string, signature: string): BillingEvent;
 };
@@ -137,6 +139,9 @@ export function makeStripeGateway(stripe: Stripe): BillingGateway {
         if (item && !wanted.some((line) => line.addOn === plan)) items.push({ id: item.id, deleted: true });
       }
       await stripe.subscriptions.update(subscriptionId, { items, proration_behavior: "create_prorations" });
+    },
+    async endAtPeriodEnd({ subscriptionId, end }) {
+      await stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: end });
     },
     parseEvent(body, signature) {
       const secret = process.env.STRIPE_WEBHOOK_SECRET;

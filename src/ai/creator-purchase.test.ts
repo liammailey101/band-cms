@@ -41,6 +41,7 @@ function fakeGateway() {
   const calls: string[] = [];
   let made = 0;
   const gateway: BillingGateway = {
+    async endAtPeriodEnd() {},
     async createCustomer({ workspaceId }) {
       calls.push(`customer ${workspaceId}`);
       return "cus_1";

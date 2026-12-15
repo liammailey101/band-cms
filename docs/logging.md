@@ -104,6 +104,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `platform.site.billing_changed` | `workspaceId`, `siteId`, `plan`, `previous`, `freeUntil`: a Platform owner set a Site's Plan or free period |
 | `platform.workspace.free_builds_given` | `workspaceId`, `count`, `left`: a Platform owner gave free AI builds |
 | `platform.workspace.suspended`, `platform.workspace.lifted` | `workspaceId`: a Platform owner suspended a Workspace by hand, or lifted its suspension |
+| `platform.download` | `method`, `path`, `status`, `durationMs`: a Platform owner downloaded a Closed Workspace's Artist export |
 | `platform.log.recorded` | `kind`, `workspaceId` (or null): an entry was added to the Platform log |
 | `platform.staff.added`, `platform.staff.role_changed`, `platform.staff.removed`, `platform.staff.second_step_reset` | `platformStaffId` (the person changed), `role` where set; the acting Platform owner is in the request's context |
 | `artist.created`, `artist.renamed`, `artist.removed` | `workspaceId`, `artistId` |
@@ -197,6 +198,11 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `billing.standing_email_failed` (error) | `workspaceId`, `standing`, with the error: an owner wasn't emailed about their Workspace's standing |
 | `billing.event_stale` | `status`: a Stripe subscription event older than the status we have arrived late, and was ignored |
 | `billing.standing_failed` (error) | `workspaceId`, with the error: checking whether a suspension lifts after a billing change failed (the change itself still happened; the daily run checks again) |
+| `billing.workspace_closed` | `workspaceId`, `by` (`owner`, `platform`, `non-payment`): a Workspace was closed (#274) |
+| `billing.workspace_reopened` | `workspaceId`: a Platform owner reopened a Closed Workspace |
+| `billing.workspace_deleted` | `workspaceId`, `artists`: everything in a Workspace closed 90 days ago was deleted, media files first |
+| `billing.closing_checked` | `warned`, `closed`, `deleted`: the daily run's closing part |
+| `billing.end_at_period_end_failed` (error) | `workspaceId`, `end`, with the error: Stripe couldn't be told to stop (or carry on) at the period's end |
 | `billing.sync_all` | `workspaces`, `failed`: one daily run finished |
 | `billing.purchase_paid` | `purchaseId`, `siteId`, `kind` (`creator` or `steps`): Stripe said a one-off payment was made; the AI site creator's 30 days start (#215), or a step pack's 25 steps are added for 12 months (#217) |
 | `social.connect_started` | `artistId`, `provider` (`meta`, `tiktok`): Staff pressed Connect on the Social accounts screen |

@@ -9,7 +9,7 @@ import { platformSubdomain } from "../sites/resolve-site";
  * its Sites answer only with a plain "temporarily unavailable" page, and its
  * admin is read-only apart from signing in and out, Billing, Get help,
  * screen preferences and exports (with deleting a Fan on request, which the
- * law doesn't let wait). Checked in the proxy, so every Site address and
+ * law doesn't let wait). A Closed Workspace's admin is shut altogether (#274). Checked in the proxy, so every Site address and
  * every admin form is covered, whatever route serves it.
  */
 
@@ -29,53 +29,52 @@ const STILL_ALLOWED = [
   /\/preview$/,
 ];
 
-/** For an admin request: the Workspace slug a change would be made in, or null when the request changes nothing a suspension stops. */
-export function blockableAdminChange(method: string, pathname: string) {
-  if (method === "GET" || method === "HEAD" || method === "OPTIONS") return null;
-  const [, slug, ...rest] = pathname.split("/");
-  if (!slug || slug.startsWith("_") || slug.startsWith("%5F")) return null;
-  const inside = rest.join("/");
-  if (STILL_ALLOWED.some((allowed) => allowed.test(inside))) return null;
+/** For an admin request: the Workspace slug it is in, and whether it would make a change a suspension stops. Null outside any Workspace (`/_jobs/…`, `/_stripe/…`). */
+export function adminRequestIn(method: string, pathname: string) {
+  const [, segment, ...rest] = pathname.split("/");
+  if (!segment || segment.startsWith("_") || segment.startsWith("%5F")) return null;
+  let slug = segment;
   try {
-    return decodeURIComponent(slug);
-  } catch {
-    return slug;
-  }
+    slug = decodeURIComponent(segment);
+  } catch {}
+  const reads = method === "GET" || method === "HEAD" || method === "OPTIONS";
+  const inside = rest.join("/");
+  return { slug, changes: !reads && !STILL_ALLOWED.some((allowed) => allowed.test(inside)) };
 }
 
-/** How long the proxy reuses an answer: paying lifts a suspension "at once", give or take this. */
+/** How long the proxy reuses an answer for a Site: paying lifts a suspension "at once", give or take this. */
 const REMEMBER_MS = 10_000;
-const remembered = new Map<string, { offline: boolean; until: number }>();
+type WorkspaceState = "open" | "suspended" | "closed";
+const remembered = new Map<string, { state: WorkspaceState; until: number }>();
 
-async function rememberOffline(key: string, look: () => Promise<boolean>) {
+async function remember(key: string, look: () => Promise<WorkspaceState>) {
   const now = Date.now();
   const known = remembered.get(key);
-  if (known && known.until > now) return known.offline;
-  const offline = await look();
+  if (known && known.until > now) return known.state;
+  const state = await look();
   if (remembered.size > 5000) remembered.clear();
-  remembered.set(key, { offline, until: now + REMEMBER_MS });
-  return offline;
+  remembered.set(key, { state, until: now + REMEMBER_MS });
+  return state;
 }
 
-const offlineWhen = { suspendedAt: workspaces.suspendedAt, closedAt: workspaces.closedAt };
-const isOffline = (row: { suspendedAt: Date | null; closedAt: Date | null } | undefined) => Boolean(row && (row.suspendedAt || row.closedAt));
+const stateColumns = { suspendedAt: workspaces.suspendedAt, closedAt: workspaces.closedAt };
+const stateOf = (row: { suspendedAt: Date | null; closedAt: Date | null } | undefined): WorkspaceState => (row?.closedAt ? "closed" : row?.suspendedAt ? "suspended" : "open");
 
 /** Whether the Site at this host belongs to a Suspended or Closed Workspace. False for hosts that aren't a Site. */
 export function siteIsOffline(db: Db, host: string, platformDomain: string) {
   const subdomain = platformSubdomain(host, platformDomain);
   if (!subdomain) return Promise.resolve(false);
-  return rememberOffline(`site:${subdomain}`, async () => {
-    const [row] = await db.select(offlineWhen).from(sites).innerJoin(artists, eq(sites.artistId, artists.id)).innerJoin(workspaces, eq(artists.workspaceId, workspaces.id)).where(eq(sites.subdomain, subdomain));
-    return isOffline(row);
+  const state = remember(`site:${subdomain}`, async () => {
+    const [row] = await db.select(stateColumns).from(sites).innerJoin(artists, eq(sites.artistId, artists.id)).innerJoin(workspaces, eq(artists.workspaceId, workspaces.id)).where(eq(sites.subdomain, subdomain));
+    return stateOf(row);
   });
+  return state.then((found) => found !== "open");
 }
 
-/** Whether the Workspace with this admin slug is Suspended or Closed. */
-export function workspaceIsOffline(db: Db, slug: string) {
-  return rememberOffline(`workspace:${slug}`, async () => {
-    const [row] = await db.select(offlineWhen).from(workspaces).where(eq(workspaces.slug, slug.toLowerCase()));
-    return isOffline(row);
-  });
+/** Whether the Workspace with this admin slug is open, Suspended or Closed. Looked up every time: admin requests are few, and a change shows at once. */
+export async function workspaceState(db: Db, slug: string) {
+  const [row] = await db.select(stateColumns).from(workspaces).where(eq(workspaces.slug, slug.toLowerCase()));
+  return stateOf(row);
 }
 
 const PAGE_STYLE = "body{margin:0;font-family:system-ui,sans-serif;background:#fff;color:#1a1a1a;display:grid;min-height:100vh;place-items:center}main{max-width:32rem;padding:2rem}h1{font-size:1.5rem;margin:0 0 .75rem}p{margin:0;line-height:1.5}a{color:#1d3fcc}@media (prefers-color-scheme:dark){body{background:#111;color:#f2f2f2}a{color:#9db4ff}}";
@@ -107,4 +106,12 @@ export function adminChangeRefusedResponse(slug: string, headers: Headers) {
     status: 403,
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
   });
+}
+
+/** Every admin address of a Closed Workspace: it has left Band CMS. */
+export function adminClosedResponse() {
+  return new Response(
+    page("This Workspace is closed", "<p>Its Sites are offline and its admin can no longer be used. To reopen it within 90 days of closing, or to get a copy of its Artists' content, email Band CMS support.</p>"),
+    { status: 403, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } },
+  );
 }

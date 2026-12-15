@@ -84,5 +84,14 @@ Lost a phone or passkey? A Platform owner resets that person's second step (Plat
   - Its Sites answer every address with a plain "This site is temporarily unavailable" page (503, `noindex`, nothing about money).
   - Its admin refuses every change (403 page with a link to Billing) except signing in and out, Billing, Get help, screen preferences, Artist and Fan exports and deleting a Fan on request. So nothing can be published or saved; reading works.
   - Everyone sees a banner saying so; owners get the Billing link.
-  - The proxy remembers each answer for 10 seconds, so a change can take that long to show.
+  - For Sites the proxy remembers each answer for 10 seconds, so a change can take that long to show there; the admin looks every time.
 - Nothing is deleted.
+
+## Closed Workspaces
+
+`src/billing/closing.ts` and `src/platform/closed-workspaces.ts` (#274). CONTEXT.md: Closed Workspace.
+
+- **An owner closes theirs** at the foot of Billing ("Close this Workspace", then type its name). **A Platform owner closes one** on its page, with a reason and a tick box. A Workspace Suspended for non-payment is **closed by itself** after 6 months: owners are warned at 5 months and a week before (`closing_warnings`).
+- Closing sets `closed_at` and clears any suspension. Its Sites go offline at once (the same 503 page). Its admin answers every address with "This Workspace is closed". Stripe stops the subscription at the end of the period paid for (`endAtPeriodEnd`). Owners are emailed the day everything will be deleted.
+- **For 90 days** a Platform owner can **reopen** it with a reason: Stripe carries on, its Sites come back, and if nothing pays it is Suspended again. They can also **download each Artist's export** for the customer (closed Workspaces only; logged, so owners see it).
+- **After 90 days** the daily `/_jobs/billing-sync` run (`closeAndDeleteDue`) deletes its Artists' media files, then the Workspace and everything in it (database cascades), Fans included. Its Platform log entries stay, as the log is kept 6 years, and a `workspace.deleted` entry is added.

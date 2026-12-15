@@ -49,7 +49,7 @@ async function saveAccount(db: Pick<Db, "insert">, workspaceId: string, values: 
 }
 
 /** Stripe statuses after which the owner starts again with a new Checkout. */
-const ENDED: readonly (string | null)[] = ["canceled", "incomplete_expired"];
+export const ENDED: readonly (string | null)[] = ["canceled", "incomplete_expired"];
 
 async function accountOf(db: Pick<Db, "select">, workspaceId: string) {
   const [row] = await db.select().from(billingAccounts).where(eq(billingAccounts.workspaceId, workspaceId));
