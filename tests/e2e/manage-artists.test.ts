@@ -2,7 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { get, platformDomain, send } from "./http";
 import { adminHost, signInAs } from "./outbox";
 import { readZip } from "../zip";
-import { BASE_TEMPLATES } from "@/templates/base-templates";
 
 /** A Workspace owner manages Artists and Sites against the real app on the seeded database. */
 const ownerEmail = "owner@midnightmango.test";
@@ -46,22 +45,16 @@ describe("Workspace owner adds Artists and Sites", () => {
     expect((await get(`e2e-${run}.${platformDomain}`, "/")).status).toBe(404);
   });
 
-  it("starts a Site from each Base template, with every Page live", async () => {
-    const created = await post("/midnight-mango/artists", { name: `E2E Template ${run}` });
+  it("starts a Site from the default wireframes, with every Page live", async () => {
+    const created = await post("/midnight-mango/artists", { name: `E2E Wireframes ${run}` });
     const artistPath = created.headers.location as string;
-    const screen = (await send(adminHost, artistPath, { cookie })).body;
-    for (const { id: template, name, pages } of BASE_TEMPLATES) {
-      expect(screen).toContain(name);
-      const subdomain = `e2e-${run}-${template}`;
-      expect((await post(`${artistPath}/sites`, { name, subdomain, template })).headers.location).toBe(artistPath);
-      // Each template's own Pages, all live inside its Site frame (templates differ in which Pages they have).
-      for (const { path } of pages) {
-        const page = await get(`${subdomain}.${platformDomain}`, path);
-        expect(page.status, `${template} ${path}`).toBe(200);
-        expect(page.body, `${template} ${path}`).toContain('class="c-header');
-      }
+    const subdomain = `e2e-${run}-wireframes`;
+    expect((await post(`${artistPath}/sites`, { name: "Main", subdomain })).headers.location).toBe(artistPath);
+    for (const path of ["/", "/news", "/gigs", "/releases", "/photos", "/videos", "/about", "/search"]) {
+      const page = await get(`${subdomain}.${platformDomain}`, path);
+      expect(page.status, path).toBe(200);
+      expect(page.body, path).toContain('class="c-header');
     }
-    expect((await post(`${artistPath}/sites`, { name: "Odd", subdomain: `e2e-${run}-odd`, template: "nope" })).headers.location).toBe(`${artistPath}?form=site&error=template-unknown&field=template`);
     await post(`${artistPath}/remove/confirm`);
   });
 

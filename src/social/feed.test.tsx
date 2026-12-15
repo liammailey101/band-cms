@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenWorkspace } from "../../tests/fixtures";
-import { createSite } from "../admin/artists";
+import { createSite, DEFAULT_WIREFRAMES } from "../admin/artists";
 import { setSitePlan, whatStopsOnStandard } from "../billing/plan";
 import { feedAltText, SocialFeed, socialFeedComponent } from "../components/social-feed";
 import type { ComponentContext } from "../components/definition";
@@ -59,7 +59,7 @@ function fakeGateway(posts: InstagramPost[] | SocialNetworkError): InstagramFeed
 async function given(options: { plus?: boolean; instagram?: boolean } = {}) {
   const workspace = await givenWorkspace(db, { slug: "midnight-mango" });
   const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
-  const site = await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones", template: "photo-hero" });
+  const site = await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones" }, { wireframes: DEFAULT_WIREFRAMES });
   if (options.plus ?? true) await setSitePlan(db, workspace.id, site.id, "plus", null);
   if (options.instagram ?? true) {
     await db.insert(socialAccounts).values({ artistId: artist.id, network: "instagram", externalId: "ig-user", name: "@theundertones", accessTokenEncrypted: encryptSecret("page-token") });

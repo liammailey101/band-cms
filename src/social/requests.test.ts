@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenPhoto, givenStaff, givenWorkspace } from "../../tests/fixtures";
-import { createSite, setContributorSettings } from "../admin/artists";
+import { createSite, DEFAULT_WIREFRAMES, setContributorSettings } from "../admin/artists";
 import { setStaffRoles } from "../admin/staff";
 import { setSitePlan } from "../billing/plan";
 import { approvalQueue, approve, sendBack, submitForApproval } from "../content/approvals";
@@ -28,7 +28,7 @@ async function given() {
   const editor = await givenStaff(db, { workspaceId: workspace.id, email: "editor@mm.test" });
   const band = await givenStaff(db, { workspaceId: workspace.id, email: "band@mm.test", name: "Damian" });
   const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
-  const site = await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones", template: "photo-hero" });
+  const site = await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones" }, { wireframes: DEFAULT_WIREFRAMES });
   await setSitePlan(db, workspace.id, site.id, "plus", null);
   await setStaffRoles(db, workspace.id, editor.id, { [artist.id]: "editor" });
   await setContributorSettings(db, workspace.id, artist.id, { enabled: true, approval: true });

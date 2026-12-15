@@ -1,3 +1,4 @@
+import { pageWireframesFor } from "../wireframes/wireframes";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenWorkspace } from "../../tests/fixtures";
@@ -12,6 +13,7 @@ import {
   listArtistsWithSites,
   removeArtist,
   renameArtist,
+  DEFAULT_WIREFRAMES,
 } from "./artists";
 import { WorkspaceError, workspaceErrorMessage } from "./workspace-error";
 
@@ -86,8 +88,21 @@ describe("Sites", () => {
 
     const site = await resolveSiteByHost(db, "undertones.bandcms.test", "bandcms.test");
     expect(site).not.toBeNull();
+    expect(await loadPublishedPage(db, site!.id, "/")).toMatchObject({ title: "Main site", components: [] });
+  });
+
+  it("can be built from wireframes, as a Site added from the Artist screen is, with a Page not found", async () => {
+    const { mine } = await twoWorkspaces();
+    const artist = await createArtist(db, mine.id, { name: "The Undertones" });
+
+    await createSite(db, mine.id, artist.id, { name: "Main site", subdomain: "undertones" }, { wireframes: DEFAULT_WIREFRAMES });
+
+    const site = await resolveSiteByHost(db, "undertones.bandcms.test", "bandcms.test");
+    expect(site).not.toBeNull();
     const home = await loadPublishedPage(db, site!.id, "/");
-    expect(home).toMatchObject({ title: "Main site", components: [] });
+    expect(home?.title).toBe("Main site");
+    expect(home?.components.map((c) => c.type)).toEqual(pageWireframesFor("home")[0].components.map((c) => c.type));
+    expect(await loadPublishedPage(db, site!.id, "/not-found")).not.toBeNull();
   });
 
   it("start as a plain greyscale wireframe until a look is designed (ADR 0014)", async () => {
@@ -113,11 +128,10 @@ describe("Sites", () => {
   it("refuses every problem with a new Site at once, naming each field", async () => {
     const { mine } = await twoWorkspaces();
     const artist = await createArtist(db, mine.id, { name: "The Undertones" });
-    await expect(createSite(db, mine.id, artist.id, { name: " ", subdomain: "under_tones", template: "no-such-template" })).rejects.toMatchObject({
+    await expect(createSite(db, mine.id, artist.id, { name: " ", subdomain: "under_tones" })).rejects.toMatchObject({
       problems: [
         { field: "name", code: "name-missing" },
         { field: "subdomain", code: "address-invalid" },
-        { field: "template", code: "template-unknown" },
       ],
     });
   });

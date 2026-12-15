@@ -1,9 +1,10 @@
+import type { WireframeChoice } from "../wireframes/wireframes";
 import { renderToStaticMarkup } from "react-dom/server";
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
-import { createSite, setContributorSettings } from "../admin/artists";
+import { createSite, DEFAULT_WIREFRAMES, setContributorSettings } from "../admin/artists";
 import { setStaffRoles } from "../admin/staff";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { ComponentContext } from "../components/definition";
@@ -24,7 +25,7 @@ import { grantCreator } from "./creator-purchase";
 const db = useTestDb({ beforeEach, afterAll });
 const now = new Date("2026-12-14T12:00:00Z");
 
-async function givenSite(options: { template?: string } = {}) {
+async function givenSite(options: { wireframes?: WireframeChoice } = {}) {
   const workspace = await givenWorkspace(db, { slug: "midnight-mango" });
   const owner = await givenStaff(db, { workspaceId: workspace.id, email: "owner@x.test", isOwner: true });
   const designer = await givenStaff(db, { workspaceId: workspace.id, email: "designer@x.test" });
@@ -35,7 +36,7 @@ async function givenSite(options: { template?: string } = {}) {
   await setStaffRoles(db, workspace.id, editor.id, { [artist.id]: "editor" });
   await setContributorSettings(db, workspace.id, artist.id, { enabled: true, approval: false });
   await setStaffRoles(db, workspace.id, contributor.id, { [artist.id]: "contributor" });
-  const site = { ...(await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones", template: options.template })), artistId: artist.id };
+  const site = { ...(await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones" }, { wireframes: options.wireframes })), artistId: artist.id };
   // The AI site creator is paid for on this Site (#215: src/ai/creator-purchase.test.ts covers paying).
   await grantCreator(db, site.id);
   const other = { ...(await createSite(db, workspace.id, artist.id, { name: "Tour", subdomain: "undertones-tour" })), artistId: artist.id };
@@ -262,7 +263,7 @@ describe("building the Site from a direction", () => {
   });
 
   it("on a Site with live Pages, gives them Drafts and never deletes or publishes them", async () => {
-    const { designer, site } = await givenSite({ template: "dark-stage" });
+    const { designer, site } = await givenSite({ wireframes: DEFAULT_WIREFRAMES });
     const id = await startDesignSession(db, designer, site.id, { brief: "folk" }, standInDesignModel());
     const [folkDirection] = await directionsOf(id);
     const before = await db.select().from(pages).where(eq(pages.siteId, site.id));

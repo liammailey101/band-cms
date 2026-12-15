@@ -4,7 +4,7 @@ import { pages, sites, type PageDraft } from "../db/schema";
 import type { PlusFeature } from "../billing/plus-feature";
 import { log } from "../observability/log";
 import { insertLiveComponents } from "../page-builder/page-builder";
-import { componentsOf } from "../templates/base-templates";
+import { componentsOf } from "../wireframes/component-specs";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 

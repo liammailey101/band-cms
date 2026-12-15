@@ -11,8 +11,8 @@ import { ADMIN_LABEL, PLATFORM_LABEL } from "../routing/route-request";
 import { log } from "../observability/log";
 import { isUuid } from "./uuid";
 import { WorkspaceError } from "./workspace-error";
-import { templateChoice } from "../templates/base-templates";
-import { applyBaseTemplate } from "../templates/apply-base-template";
+import { applyWireframes } from "../wireframes/apply-wireframes";
+import { pageWireframesFor, type WireframeChoice } from "../wireframes/wireframes";
 import { mainSiteIds } from "../sites/main-site";
 
 
@@ -148,27 +148,29 @@ export async function removeArtist(db: Db, workspaceId: string, artistId: string
   log.info("artist.removed", { workspaceId, artistId });
 }
 
+/** The kinds of Page a Site added from the Artist screen gets, besides its home Page and Page not found. */
+const DEFAULT_KINDS = ["news", "gigs", "releases", "photos", "videos", "about", "search"] as const;
+
+/** What a Site added from the Artist screen is built from (the New Site wizard will choose instead): the Top bar Site wireframe and each kind's first Page wireframe. */
+export const DEFAULT_WIREFRAMES: WireframeChoice = { site: "top-bar", pages: DEFAULT_KINDS.map((kind) => ({ kind, wireframe: pageWireframesFor(kind)[0].id })) };
+
 /**
  * Create a Site for one of the Workspace's Artists. It is live at once at its
- * free platform address, `<subdomain>.<PLATFORM_DOMAIN>`, with an empty
- * published home Page.
+ * free platform address, `<subdomain>.<PLATFORM_DOMAIN>`, in the plain
+ * greyscale look until its look is designed (ADR 0014): built from
+ * `wireframes` when given, else with just an empty home Page.
  */
 export async function createSite(
   db: Db,
   workspaceId: string,
   artistId: string,
-  input: { name: string; subdomain: string; template?: string },
-  options: { createdBy?: string | null } = {},
+  input: { name: string; subdomain: string },
+  options: { createdBy?: string | null; wireframes?: WireframeChoice } = {},
 ) {
   // Every field is checked, so a refused form lists all its problems at once.
-  const { name, subdomain, template } = checkFields({
+  const { name, subdomain } = checkFields({
     name: () => requireName(input.name),
     subdomain: () => requireSubdomain(input.subdomain),
-    template: () => {
-      const template = templateChoice(input.template);
-      if (template === "unknown") throw new WorkspaceError("template-unknown", "template");
-      return template;
-    },
   });
 
   const site = await db.transaction(async (tx) => {
@@ -185,15 +187,14 @@ export async function createSite(
       .returning({ id: sites.id, name: sites.name, subdomain: sites.subdomain });
     if (!site) throw new WorkspaceError("address-taken", "subdomain");
 
-    if (template) await applyBaseTemplate(tx, site, template, { createdBy: options.createdBy });
+    if (options.wireframes) await applyWireframes(tx, site, options.wireframes, { createdBy: options.createdBy });
     else {
       await tx.insert(pages).values({ siteId: site.id, path: "/", title: name, publishedAt: new Date() });
-      // A plain greyscale wireframe until its look is designed (ADR 0014).
       await startSiteTheme(tx, site.id, { tokens: WIREFRAME_TOKENS, customCss: "" }, options.createdBy);
     }
     return site;
   });
-  log.info("site.created", { workspaceId, artistId, siteId: site.id, subdomain: site.subdomain, template: template?.id ?? "blank" });
+  log.info("site.created", { workspaceId, artistId, siteId: site.id, subdomain: site.subdomain, wireframes: options.wireframes?.site ?? null });
   return site;
 }
 

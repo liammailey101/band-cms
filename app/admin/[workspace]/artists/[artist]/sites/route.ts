@@ -1,4 +1,4 @@
-import { createSite } from "@/admin/artists";
+import { createSite, DEFAULT_WIREFRAMES } from "@/admin/artists";
 import { field, handleOwnerForm } from "@/admin/request-context";
 import { syncBillingAfterChange } from "@/billing/billing";
 import { getDb } from "@/db/client";
@@ -15,8 +15,9 @@ export async function POST(request: Request, { params }: Context) {
       getDb(),
       owner.workspace.id,
       artist,
-      { name: field(form, "name"), subdomain: field(form, "subdomain"), template: field(form, "template") },
-      { createdBy: owner.staff.id },
+      { name: field(form, "name"), subdomain: field(form, "subdomain") },
+      // The New Site wizard will choose the wireframes; until then, every Site added here gets the default ones.
+      { createdBy: owner.staff.id, wireframes: DEFAULT_WIREFRAMES },
     );
     await syncBillingAfterChange(getDb(), owner.workspace.id);
     return artistPath;

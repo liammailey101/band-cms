@@ -15,7 +15,6 @@ import { Button } from "@/admin/ui/button";
 import { Label } from "@/admin/ui/label";
 import { getDb } from "@/db/client";
 import { platformDomain } from "@/routing/platform-domain";
-import { BASE_TEMPLATES, BLANK_CHOICE } from "@/templates/base-templates";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
@@ -32,9 +31,7 @@ export default async function ArtistPage({ params, searchParams }: Props) {
   const query = await searchParams;
   // The Add a Site form's controls are site-…, the Rename form's artist-name.
   const prefix = query.form === "site" ? "site" : "artist";
-  const problems = problemsFromQuery(query).map((p) =>
-    p.field === "template" ? { ...p, id: `site-template-${BLANK_CHOICE.id}` } : p.field ? { ...p, id: `${prefix}-${p.field}` } : p,
-  );
+  const problems = problemsFromQuery(query).map((p) => (p.field ? { ...p, id: `${prefix}-${p.field}` } : p));
   const siteProblem = (field: string) => (query.form === "site" ? problems.find((p) => p.field === field)?.message : undefined);
   const { workspace } = await requireOwner(slug);
   const artist = await findArtist(getDb(), workspace.id, artistId);
@@ -67,32 +64,10 @@ export default async function ArtistPage({ params, searchParams }: Props) {
                   suffix={`.${platformDomain()}`}
                   hint="Letters, numbers and hyphens."
                 />
-                <fieldset className="grid gap-3">
-                  <legend className="mb-1 text-sm font-medium">Start from</legend>
-                  {[BLANK_CHOICE, ...BASE_TEMPLATES].map((template) => (
-                    <div key={template.id} className="flex items-start gap-2">
-                      <input
-                        type="radio"
-                        id={`site-template-${template.id}`}
-                        name="template"
-                        value={template.id}
-                        defaultChecked={template.id === BLANK_CHOICE.id}
-                        aria-describedby={`site-template-${template.id}-about`}
-                        className="mt-1 size-4 accent-primary"
-                      />
-                      <div className="grid gap-0.5">
-                        <Label htmlFor={`site-template-${template.id}`}>{template.name}</Label>
-                        <p id={`site-template-${template.id}-about`} className="text-sm text-muted-foreground">
-                          {template.description}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                  <p className="text-sm text-muted-foreground">
-                    A Base template gives the Site ready-made Pages, a Site frame, Detail layouts and a Theme, all live and showing this Artist&apos;s
-                    Content. They are copies: change anything.
-                  </p>
-                </fieldset>
+                <p className="text-sm text-muted-foreground">
+                  The Site starts with Home, News, Gigs, Music, Photos, Videos, About and Search Pages showing this Artist&apos;s Content, in a plain
+                  greyscale look until its look is designed.
+                </p>
                 <Button type="submit" className="justify-self-start">
                   Add Site
                 </Button>

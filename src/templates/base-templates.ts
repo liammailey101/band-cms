@@ -4,11 +4,12 @@ import type { SiteTheme } from "../themes/themes";
 import { styleExampleTheme } from "../ai/style-examples";
 
 /**
- * Base templates (CONTEXT.md): ready-made Pages, Detail layouts, a Site frame
- * and a Theme that a new Site starts from. They are built only from library
- * Components with ordinary settings, so everything a template makes is an
- * editable copy, with no link back to the template. Each one is checked by
- * base-templates.test.ts against the Component library and Theme rules.
+ * Base templates: the first AI site creator's ready-made Pages, Detail
+ * layouts, Site frame and Theme, retiring (ADR 0014, #291). New Sites start
+ * from Wireframes (src/wireframes/); the templates' looks live on as hidden
+ * style examples (src/ai/style-examples.ts). Only the first creator's design
+ * sessions (src/ai/design-sessions.ts, design-preview.ts) still read these,
+ * until the New Site wizard replaces them; then this folder goes.
  */
 
 export { componentsOf, type ComponentSpec } from "../wireframes/component-specs";
@@ -141,9 +142,6 @@ const PHOTO_HERO: BaseTemplate = {
   ],
   detailLayouts: DETAIL_LAYOUTS,
 };
-
-/** Starting a Site with no Base template: a home Page and the default Theme. Offered first. */
-export const BLANK_CHOICE = { id: "blank", name: "Blank", description: "Just a home Page and the default Theme, to build yourself." } as const;
 
 /**
  * Release spotlight: the newest (or next) Release leads, big artwork and
@@ -489,17 +487,10 @@ const MINIMAL_EDITORIAL: BaseTemplate = {
   detailLayouts: DETAIL_LAYOUTS,
 };
 
-/** Every Base template, in the order owners see them. */
+/** Every Base template, for the first creator only. */
 export const BASE_TEMPLATES: readonly BaseTemplate[] = [PHOTO_HERO, RELEASE_SPOTLIGHT, DARK_STAGE, TOUR_POSTER, BOLD_BRAND, MINIMAL_EDITORIAL, HERITAGE, BOOK_US, LIVE_FILM, SIDEBAR];
 
-/** The template with this id, or null for "blank" or an unknown id. */
+/** The template with this id, or null for an unknown id. */
 export function findBaseTemplate(id: string) {
   return BASE_TEMPLATES.find((template) => template.id === id) ?? null;
-}
-
-/** What an owner chose when adding a Site: a template, null for blank (or no choice), or "unknown". */
-export function templateChoice(raw: string | undefined): BaseTemplate | null | "unknown" {
-  const id = raw?.trim() ?? "";
-  if (id === "" || id === BLANK_CHOICE.id) return null;
-  return findBaseTemplate(id) ?? "unknown";
 }
