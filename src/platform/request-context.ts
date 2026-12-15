@@ -111,7 +111,7 @@ export async function handlePlatformForm(
 export async function handlePlatformDownload(
   request: Request,
   onError: string,
-  action: (staff: SignedInPlatformStaff) => Promise<{ filename: string; contentType: string; body: ReadableStream<Uint8Array> | string }>,
+  action: (staff: SignedInPlatformStaff, form: FormData) => Promise<{ filename: string; contentType: string; body: ReadableStream<Uint8Array> | string }>,
 ) {
   return withRequestLog("platform.download", request, {}, async () => {
     if (isCrossSitePost(request)) return new Response("Forbidden", { status: 403 });
@@ -119,8 +119,9 @@ export async function handlePlatformDownload(
     if (!staff) return seeOther("/sign-in");
     if (staff.role !== "owner") return new Response("Forbidden", { status: 403 });
     addLogContext({ platformStaffId: staff.id });
+    const form = await request.formData().catch(() => new FormData());
     try {
-      const file = await action(staff);
+      const file = await action(staff, form);
       return new Response(file.body, {
         headers: {
           "content-type": file.contentType,
@@ -134,7 +135,8 @@ export async function handlePlatformDownload(
       if (!(error instanceof PlatformError)) throw error;
       log.info("platform.form.refused", { code: error.code, field: error.field });
       const [path, hash] = onError.split("#");
-      return seeOther(`${path}${path.includes("?") ? "&" : "?"}error=${error.code}${hash ? `#${hash}` : ""}`);
+      const query = new URLSearchParams({ error: error.code, ...(error.field ? { field: error.field } : {}) });
+      return seeOther(`${path}${path.includes("?") ? "&" : "?"}${query}${hash ? `#${hash}` : ""}`);
     }
   });
 }

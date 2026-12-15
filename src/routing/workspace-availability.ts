@@ -39,7 +39,7 @@ export function adminRequestIn(method: string, pathname: string) {
   } catch {}
   const reads = method === "GET" || method === "HEAD" || method === "OPTIONS";
   const inside = rest.join("/");
-  return { slug, changes: !reads && !STILL_ALLOWED.some((allowed) => allowed.test(inside)) };
+  return { slug, changes: !reads && !STILL_ALLOWED.some((allowed) => allowed.test(inside)), signsOut: inside === "sign-out" };
 }
 
 /** How long the proxy reuses an answer for a Site: paying lifts a suspension "at once", give or take this. */
@@ -91,6 +91,9 @@ export function siteUnavailableResponse() {
   });
 }
 
+/** The admin's own fetches (autosave, JSON forms) read a refusal's `message`. */
+const wantsJson = (headers: Headers) => (headers.get("accept") ?? "").includes("json") || headers.has(AUTOSAVE_HEADER);
+
 const REFUSED_WORDS = "This Workspace is suspended, so changes can't be saved and its Sites are unavailable. Nothing has been deleted.";
 
 /**
@@ -99,8 +102,7 @@ const REFUSED_WORDS = "This Workspace is suspended, so changes can't be saved an
  * admin's fetches, such as autosave, so they can say so.
  */
 export function adminChangeRefusedResponse(slug: string, headers: Headers) {
-  const wantsJson = (headers.get("accept") ?? "").includes("json") || headers.has(AUTOSAVE_HEADER);
-  if (wantsJson) return Response.json({ error: "workspace-suspended", field: null, message: REFUSED_WORDS }, { status: 403, headers: { "cache-control": "no-store" } });
+  if (wantsJson(headers)) return Response.json({ error: "workspace-suspended", field: null, message: REFUSED_WORDS }, { status: 403, headers: { "cache-control": "no-store" } });
   const billing = `/${encodeURIComponent(slug)}/billing`;
   return new Response(page("This Workspace is suspended", `<p>${REFUSED_WORDS.replace("can't", "can&#39;t")} See <a href="${billing}">Billing</a> for what to do next.</p>`), {
     status: 403,
@@ -108,10 +110,14 @@ export function adminChangeRefusedResponse(slug: string, headers: Headers) {
   });
 }
 
-/** Every admin address of a Closed Workspace: it has left Band CMS. */
-export function adminClosedResponse() {
+const CLOSED_WORDS = "This Workspace is closed: its Sites are offline and its admin can no longer be used.";
+
+/** Every admin address of a Closed Workspace but signing out: it has left Band CMS. JSON for the admin's fetches. */
+export function adminClosedResponse(headers: Headers, supportEmail = process.env.SUPPORT_EMAIL) {
+  if (wantsJson(headers)) return Response.json({ error: "workspace-closed", field: null, message: CLOSED_WORDS }, { status: 403, headers: { "cache-control": "no-store" } });
+  const contact = supportEmail ? `<a href="mailto:${encodeURI(supportEmail)}">${supportEmail.replace(/[<>&"]/g, "")}</a>` : "Band CMS support";
   return new Response(
-    page("This Workspace is closed", "<p>Its Sites are offline and its admin can no longer be used. To reopen it within 90 days of closing, or to get a copy of its Artists' content, email Band CMS support.</p>"),
+    page("This Workspace is closed", `<p>Its Sites are offline and its admin can no longer be used. To reopen it within 90 days of closing, or to get a copy of its Artists' content, email ${contact}.</p>`),
     { status: 403, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } },
   );
 }

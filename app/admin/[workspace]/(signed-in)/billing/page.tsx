@@ -205,7 +205,7 @@ export default async function BillingScreen({ params, searchParams }: Props) {
                 />
                 <div className="flex flex-wrap items-center gap-3">
                   <Button type="submit" variant="destructive">
-                    Close Workspace for good
+                    Close Workspace
                   </Button>
                   <Button asChild variant="ghost">
                     <Link href={base}>Keep it open</Link>

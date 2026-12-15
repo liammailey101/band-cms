@@ -164,7 +164,12 @@ export async function syncBillingAfterChange(db: Db, workspaceId: string, gatewa
 
 /** The daily run: every subscribed Workspace brought in step, so free periods that ended start being billed. */
 export async function syncAllBilling(db: Db, gateway: BillingGateway | null, options: Options = {}) {
-  const subscribed = await db.select({ workspaceId: billingAccounts.workspaceId }).from(billingAccounts).where(isNotNull(billingAccounts.stripeSubscriptionId));
+  // A Closed Workspace's bill stays as it was until its subscription ends (#274): no new charges.
+  const subscribed = await db
+    .select({ workspaceId: billingAccounts.workspaceId })
+    .from(billingAccounts)
+    .innerJoin(workspaces, eq(workspaces.id, billingAccounts.workspaceId))
+    .where(and(isNotNull(billingAccounts.stripeSubscriptionId), isNull(workspaces.closedAt)));
   let failed = 0;
   for (const { workspaceId } of subscribed) {
     try {

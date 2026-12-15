@@ -27,6 +27,7 @@ const STANDING_SUBJECTS = {
   lifted: "Your Workspace is back: its Sites are available again",
   "closing-soon": "Your Workspace will be closed unless payment is made",
   closed: "Your Workspace is closed",
+  exported: "Band CMS downloaded an Artist's export from your closed Workspace",
 } as const;
 
 /** What the terminal says an email is, and who it is from. */

@@ -200,9 +200,10 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `billing.standing_failed` (error) | `workspaceId`, with the error: checking whether a suspension lifts after a billing change failed (the change itself still happened; the daily run checks again) |
 | `billing.workspace_closed` | `workspaceId`, `by` (`owner`, `platform`, `non-payment`): a Workspace was closed (#274) |
 | `billing.workspace_reopened` | `workspaceId`: a Platform owner reopened a Closed Workspace |
-| `billing.workspace_deleted` | `workspaceId`, `artists`: everything in a Workspace closed 90 days ago was deleted, media files first |
-| `billing.closing_checked` | `warned`, `closed`, `deleted`: the daily run's closing part |
-| `billing.end_at_period_end_failed` (error) | `workspaceId`, `end`, with the error: Stripe couldn't be told to stop (or carry on) at the period's end |
+| `billing.workspace_deleted` | `workspaceId`, `folders`: everything in a Workspace closed 90 days ago was deleted, then its stored files |
+| `billing.closing_checked` | `warned`, `closed`, `deleted`, `failed`: the daily run's closing part |
+| `billing.closing_failed` (error) | `workspaceId`, with the error: warning, closing or deleting one Workspace failed; the rest carried on |
+| `billing.end_subscription_failed` (error) | `workspaceId`, `when` (`period-end`, `now`, `carry-on`), with the error: Stripe couldn't be told; for a Closed Workspace the daily run asks again |
 | `billing.sync_all` | `workspaces`, `failed`: one daily run finished |
 | `billing.purchase_paid` | `purchaseId`, `siteId`, `kind` (`creator` or `steps`): Stripe said a one-off payment was made; the AI site creator's 30 days start (#215), or a step pack's 25 steps are added for 12 months (#217) |
 | `social.connect_started` | `artistId`, `provider` (`meta`, `tiktok`): Staff pressed Connect on the Social accounts screen |

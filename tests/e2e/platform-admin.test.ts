@@ -246,6 +246,7 @@ describe("Platform admin sign-in", () => {
     const shut = await send(adminHost, `/${slug}/billing`, { cookie });
     expect(shut.status).toBe(403);
     expect(shut.body).toContain("This Workspace is closed");
+    expect((await send(adminHost, `/${slug}/sign-out`, { method: "POST", cookie })).status).toBe(303);
     expect((await emailsTo(email)).at(-1)).toMatchObject({ kind: "workspace-standing", standing: "closed" });
 
     const detail = await send(platformHost, `/workspaces/${workspaceId}`, { cookie: ownerCookie });

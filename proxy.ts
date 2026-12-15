@@ -37,7 +37,7 @@ async function offlineResponse(method: string, host: string, path: string, heade
   const inWorkspace = adminRequestIn(method, path);
   if (!inWorkspace) return null;
   const state = await workspaceState(getDb(), inWorkspace.slug);
-  if (state === "closed") return adminClosedResponse();
+  if (state === "closed") return inWorkspace.signsOut ? null : adminClosedResponse(headers);
   return state === "suspended" && inWorkspace.changes ? adminChangeRefusedResponse(inWorkspace.slug, headers) : null;
 }
 

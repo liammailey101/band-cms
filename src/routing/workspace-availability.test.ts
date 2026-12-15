@@ -9,13 +9,14 @@ const db = useTestDb({ beforeEach, afterAll });
 
 describe("what a Suspended Workspace can still do (#273)", () => {
   it("lets through reading, paying, getting help and exporting, and nothing else that changes the admin", () => {
-    expect(adminRequestIn("GET", "/mango/artists/a/news/1")).toEqual({ slug: "mango", changes: false });
+    expect(adminRequestIn("GET", "/mango/artists/a/news/1")).toMatchObject({ slug: "mango", changes: false });
     for (const path of ["/mango/sign-in/send", "/mango/sign-out", "/mango/billing/checkout", "/mango/help/send", "/mango/artists/a/export", "/mango/artists/a/fans/export", "/mango/artists/a/fans/f/delete/confirm", "/mango/artists/a/pages/p/preview"]) {
-      expect(adminRequestIn("POST", path), path).toEqual({ slug: "mango", changes: false });
+      expect(adminRequestIn("POST", path), path).toMatchObject({ slug: "mango", changes: false });
     }
     expect(adminRequestIn("POST", "/_stripe/webhook")).toBeNull();
     expect(adminRequestIn("POST", "/%5Fjobs/billing-sync")).toBeNull();
-    expect(adminRequestIn("POST", "/mango/artists/a/news/1/publish")).toEqual({ slug: "mango", changes: true });
+    expect(adminRequestIn("POST", "/mango/artists/a/news/1/publish")).toMatchObject({ slug: "mango", changes: true });
+    expect(adminRequestIn("POST", "/mango/sign-out")?.signsOut).toBe(true);
     expect(adminRequestIn("POST", "/mango/billing-hack")?.changes).toBe(true);
     expect(adminRequestIn("POST", "/mango/artists/a/export-all")?.changes).toBe(true);
     expect(adminRequestIn("POST", "/%E0/x")?.slug).toBe("%E0");

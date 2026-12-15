@@ -3,7 +3,7 @@ import { exportArtist } from "../admin/artist-export";
 import { isUuid } from "../admin/uuid";
 import { closeWorkspace, deletedOn, reopenWorkspace } from "../billing/closing";
 import type { BillingGateway } from "../billing/gateway";
-import type { StandingOptions } from "../billing/standing";
+import { emailOwners, type StandingOptions } from "../billing/standing";
 import type { Db } from "../db/client";
 import { artists, workspaces } from "../db/schema";
 import { PlatformError } from "./platform-error";
@@ -34,13 +34,14 @@ export async function reopenWorkspaceAs(db: Db, actor: SignedInPlatformStaff, in
  * One Artist's full export (the owner's own .zip, src/admin/artist-export.ts)
  * from a Closed Workspace, for its customer before everything is deleted.
  * Only while it is closed: an open Workspace's owners export their own.
- * Logged, so its owners see it was taken.
+ * With a reason; logged, and its owners are emailed.
  */
-export async function exportClosedArtistAs(db: Db, actor: SignedInPlatformStaff, input: { workspaceId: string; artistId: string }) {
+export async function exportClosedArtistAs(db: Db, actor: SignedInPlatformStaff, input: { workspaceId: string; artistId: string; reason: string }, options: StandingOptions = {}) {
   requirePlatformOwner(actor);
+  const reason = reasonGiven(input.reason);
   if (!isUuid(input.workspaceId) || !isUuid(input.artistId)) throw new PlatformError("workspace-not-found");
   const [found] = await db
-    .select({ workspaceName: workspaces.name, closedAt: workspaces.closedAt, artistName: artists.name })
+    .select({ workspaceName: workspaces.name, slug: workspaces.slug, closedAt: workspaces.closedAt, artistName: artists.name })
     .from(artists)
     .innerJoin(workspaces, eq(artists.workspaceId, workspaces.id))
     .where(and(eq(artists.id, input.artistId), eq(workspaces.id, input.workspaceId)));
@@ -51,7 +52,10 @@ export async function exportClosedArtistAs(db: Db, actor: SignedInPlatformStaff,
     kind: "workspace.export_downloaded",
     summary: `Downloaded ${found.artistName}'s export from ${found.workspaceName}`,
     workspace: { id: input.workspaceId, name: found.workspaceName, ownerSummary: `Band CMS downloaded ${found.artistName}'s export from your closed Workspace, to pass on to you.` },
+    reason,
   });
+  // Their admin is shut, so the owners hear by email too (ADR 0013: customers know when Band CMS sees their data).
+  await emailOwners(db, { id: input.workspaceId, name: found.workspaceName, slug: found.slug }, "exported", options, { reason });
   // Band CMS acting as the Workspace's owner, for this one export.
   return exportArtist(db, { id: actor.id, workspaceId: input.workspaceId, isOwner: true }, input.artistId);
 }

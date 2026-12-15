@@ -14,7 +14,7 @@ const now = new Date("2026-12-13T12:00:00Z");
 function fakeGateway() {
   const calls: string[] = [];
   const gateway: BillingGateway = {
-    async endAtPeriodEnd() {},
+    async endSubscription() {},
     createCustomer: async () => "cus_1",
     async checkoutUrl({ quantity, plusQuantity, proQuantity, discountPercent }) {
       calls.push(`checkout ${quantity} plus ${plusQuantity}${proQuantity ? ` pro ${proQuantity}` : ""} at ${discountPercent}%`);

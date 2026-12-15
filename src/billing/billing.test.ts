@@ -23,7 +23,7 @@ function fakeGateway() {
   const calls: string[] = [];
   const subscriptions = new Map<string, { interval: string; quantity: number; plusQuantity?: number; discountPercent?: number }>();
   const gateway: BillingGateway = {
-    async endAtPeriodEnd() {},
+    async endSubscription() {},
     async createCustomer({ workspaceId }) {
       calls.push(`customer ${workspaceId}`);
       return "cus_1";

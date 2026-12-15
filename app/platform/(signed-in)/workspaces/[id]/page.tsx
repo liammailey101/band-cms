@@ -16,7 +16,7 @@ import { requirePlatformStaff } from "@/platform/request-context";
 import { workspaceDetail } from "@/platform/workspaces";
 import { pendingOwnerInvitations } from "@/platform/workspace-invitations";
 import { platformErrorMessage } from "@/platform/platform-error";
-import { Field } from "@/admin/components/field";
+import { Field, FIELD_GROUP } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
 import { Notice } from "@/admin/components/notice";
 import { Button } from "@/admin/ui/button";
@@ -47,6 +47,7 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
   const standingError = query.form === "standing" ? error : null;
   const closingError = query.form === "closing" ? error : null;
   const inviteError = query.form ? null : error;
+  // Download refusals are shown by the export form itself.
   const notice = query.created ? "Workspace created. Its owner has been emailed an invitation." : query.invited ? "Invitation sent." : query.resent ? "Invitation sent again, with a new link." : query.cancelled ? "Invitation cancelled." : query.given ? "Free builds given. The Workspace's owners can see them and your reason." : query.suspended ? "Workspace suspended. Its Sites show a temporarily unavailable page within a few seconds." : query.lifted ? "Suspension lifted. Its Sites are available again within a few seconds." : query.closed ? "Workspace closed. Its owners have been emailed." : query.reopened ? "Workspace reopened. Its Sites are available again within a few seconds." : null;
 
   return (
@@ -291,20 +292,28 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
                 <>
                   <p>{`Closed on ${formatSiteDate(workspace.closedAt)}. Everything in it, Fans and media included, is deleted for good on ${formatSiteDate(deletedOn(workspace.closedAt))} unless it is reopened.`}</p>
                   {detail.artists.length > 0 ? (
-                    <div className="grid gap-2">
+                    <form method="post" className="grid gap-3 border-t pt-4">
                       <h3 className="font-semibold">Artist exports for the customer</h3>
-                      <ul className="flex flex-wrap gap-3">
+                      <FormError message={query.form === "export" && !query.field ? error : null} />
+                      <TextAreaField
+                        id="export-reason"
+                        name="reason"
+                        label="Why you're downloading it"
+                        hint="The Workspace's owners are emailed this. Each export holds the Artist's Content and media, not its Fans."
+                        maxLength={500}
+                        rows={2}
+                        required
+                        focusOnError
+                        error={query.form === "export" && query.field === "reason" ? error : null}
+                      />
+                      <div className="flex flex-wrap gap-3">
                         {detail.artists.map((artist) => (
-                          <li key={artist.id}>
-                            <form method="post" action={`/workspaces/${workspace.id}/artists/${artist.id}/export`}>
-                              <Button type="submit" variant="outline" size="sm" aria-label={`Download export: ${artist.name}`}>
-                                {`Download ${artist.name}`}
-                              </Button>
-                            </form>
-                          </li>
+                          <Button key={artist.id} type="submit" variant="outline" size="sm" formAction={`/workspaces/${workspace.id}/artists/${artist.id}/export`}>
+                            {`Download ${artist.name}`}
+                          </Button>
                         ))}
-                      </ul>
-                    </div>
+                      </div>
+                    </form>
                   ) : null}
                 </>
               ) : (
@@ -314,9 +323,26 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
                 <FormError message={query.field ? null : closingError} />
                 <TextAreaField id="closing-reason" name="reason" label="Reason" hint="The Workspace's owners see this." maxLength={500} rows={2} required focusOnError error={query.field === "reason" ? closingError : null} />
                 {workspace.closedAt ? null : (
-                  <div className="flex items-center gap-2">
-                    <input id="closing-understood" name="understood" value="yes" type="checkbox" required className="size-4 accent-primary" />
-                    <Label htmlFor="closing-understood">I understand its Sites go offline now and everything in it is deleted after 90 days</Label>
+                  <div data-invalid={query.field === "understood" && closingError ? "" : undefined} className={FIELD_GROUP}>
+                    {query.field === "understood" && closingError ? (
+                      <p id="closing-understood-error" className="text-sm font-medium text-destructive">
+                        {closingError}
+                      </p>
+                    ) : null}
+                    <div className="flex items-center gap-2">
+                      <input
+                        id="closing-understood"
+                        name="understood"
+                        value="yes"
+                        type="checkbox"
+                        required
+                        className="size-4 accent-primary"
+                        aria-describedby={query.field === "understood" && closingError ? "closing-understood-error" : undefined}
+                        aria-invalid={query.field === "understood" && closingError ? true : undefined}
+                        autoFocus={query.field === "understood" && !!closingError}
+                      />
+                      <Label htmlFor="closing-understood">I understand its Sites go offline now and everything in it is deleted after 90 days</Label>
+                    </div>
                   </div>
                 )}
                 <div>
