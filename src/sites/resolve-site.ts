@@ -18,7 +18,7 @@ export async function resolveSiteByHost(db: Db, host: string, platformDomain: st
 }
 
 /** "undertones.bandcms.com" → "undertones"; null for any other kind of host. */
-function platformSubdomain(host: string, platformDomain: string): string | null {
+export function platformSubdomain(host: string, platformDomain: string): string | null {
   const hostname = host.toLowerCase().replace(/:\d+$/, "");
   const suffix = `.${platformDomain.toLowerCase()}`;
   if (!hostname.endsWith(suffix)) return null;

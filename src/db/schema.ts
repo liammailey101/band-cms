@@ -23,6 +23,9 @@ const createdAt = () =>
   timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
 /** One management company's account (CONTEXT.md: Workspace). */
+/** Why a Workspace is Suspended (#273): payment not made, or a Platform owner's decision. */
+export const suspensionCause = pgEnum("suspension_cause", ["payment", "by-hand"]);
+
 export const workspaces = pgTable("workspaces", {
   id: id(),
   name: text("name").notNull(),
@@ -34,6 +37,8 @@ export const workspaces = pgTable("workspaces", {
   paymentDueBy: timestamp("payment_due_by", { withTimezone: true }),
   /** When it became a Suspended Workspace (CONTEXT.md); null while it isn't. */
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  /** Why it is Suspended (#273): "payment" lifts by itself once it pays; "by-hand" only a Platform owner lifts. Set with `suspendedAt`. */
+  suspendedFor: suspensionCause("suspended_for"),
   /** When it became a Closed Workspace (CONTEXT.md); null while it isn't. */
   closedAt: timestamp("closed_at", { withTimezone: true }),
   createdAt: createdAt(),

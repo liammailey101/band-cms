@@ -19,6 +19,10 @@ export function isAdminHost(host: string, platformDomain: string) {
   return hostLabel(host, platformDomain) === ADMIN_LABEL;
 }
 
+export function isPlatformHost(host: string, platformDomain: string) {
+  return hostLabel(host, platformDomain) === PLATFORM_LABEL;
+}
+
 /** "admin" or "platform" for those hosts of the platform domain, ignoring port and case; null for any other. */
 function hostLabel(host: string, platformDomain: string) {
   const hostname = host.toLowerCase().replace(/:\d+$/, "");

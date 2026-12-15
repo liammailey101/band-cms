@@ -103,6 +103,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `platform.workspace.owner_invited`, `platform.workspace.invitation_resent`, `platform.workspace.invitation_cancelled` | `workspaceId`, and `staffId` for the last two |
 | `platform.site.billing_changed` | `workspaceId`, `siteId`, `plan`, `previous`, `freeUntil`: a Platform owner set a Site's Plan or free period |
 | `platform.workspace.free_builds_given` | `workspaceId`, `count`, `left`: a Platform owner gave free AI builds |
+| `platform.workspace.suspended`, `platform.workspace.lifted` | `workspaceId`: a Platform owner suspended a Workspace by hand, or lifted its suspension |
 | `platform.log.recorded` | `kind`, `workspaceId` (or null): an entry was added to the Platform log |
 | `platform.staff.added`, `platform.staff.role_changed`, `platform.staff.removed`, `platform.staff.second_step_reset` | `platformStaffId` (the person changed), `role` where set; the acting Platform owner is in the request's context |
 | `artist.created`, `artist.renamed`, `artist.removed` | `workspaceId`, `artistId` |
@@ -190,6 +191,10 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `billing.synced` | `workspaceId`, `interval`, `quantity`, `plusQuantity`, `proQuantity`, `previous`, `previousPlus`, `previousPro`: Stripe's quantities changed to the billed Sites and their Plans' add-ons |
 | `billing.custom_needed` (warn) | `workspaceId`, `sites`: over 150 billed Sites, so the bill was left for us to agree by hand |
 | `billing.sync_failed` (error) | `workspaceId`, with the error: Stripe couldn't be updated (the Site change itself still happened; the daily run retries) |
+| `billing.payment_failed` | `workspaceId`: Stripe's status turned to `past_due`; the owners were emailed |
+| `billing.workspace_suspended`, `billing.workspace_lifted` | `workspaceId`: a Workspace became Suspended for non-payment, or that was lifted because nothing is owed now (#273) |
+| `billing.standing_checked` | `workspaces`, `suspended`, `lifted`: the daily run checked Workspaces that might owe |
+| `billing.standing_email_failed` (error) | `workspaceId`, `standing`, with the error: an owner wasn't emailed about their Workspace's standing |
 | `billing.sync_all` | `workspaces`, `failed`: one daily run finished |
 | `billing.purchase_paid` | `purchaseId`, `siteId`, `kind` (`creator` or `steps`): Stripe said a one-off payment was made; the AI site creator's 30 days start (#215), or a step pack's 25 steps are added for 12 months (#217) |
 | `social.connect_started` | `artistId`, `provider` (`meta`, `tiktok`): Staff pressed Connect on the Social accounts screen |

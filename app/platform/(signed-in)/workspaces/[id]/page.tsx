@@ -40,10 +40,11 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
   const { workspace, billing, ai } = detail;
   const [logEntries, invitations] = await Promise.all([listPlatformLog(db, { workspaceId: workspace.id }, { page: 1, size: LOG_SHOWN }), pendingOwnerInvitations(db, workspace.id)]);
   const error = platformErrorMessage(query.error);
-  // The free builds form (`form=ai`) and the invitations form each show only their own refusals.
+  // Each form shows only its own refusals: free builds (`form=ai`), suspension (`form=standing`), else invitations.
   const aiError = query.form === "ai" ? error : null;
-  const inviteError = query.form === "ai" ? null : error;
-  const notice = query.created ? "Workspace created. Its owner has been emailed an invitation." : query.invited ? "Invitation sent." : query.resent ? "Invitation sent again, with a new link." : query.cancelled ? "Invitation cancelled." : query.given ? "Free builds given. The Workspace's owners can see them and your reason." : null;
+  const standingError = query.form === "standing" ? error : null;
+  const inviteError = query.form ? null : error;
+  const notice = query.created ? "Workspace created. Its owner has been emailed an invitation." : query.invited ? "Invitation sent." : query.resent ? "Invitation sent again, with a new link." : query.cancelled ? "Invitation cancelled." : query.given ? "Free builds given. The Workspace's owners can see them and your reason." : query.suspended ? "Workspace suspended. Its Sites show a temporarily unavailable page within a few seconds." : query.lifted ? "Suspension lifted. Its Sites are available again within a few seconds." : null;
 
   return (
     <>
@@ -233,6 +234,48 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
                 <Field id="invite-ownerName" name="ownerName" label="Owner's name" maxLength={200} autoComplete="off" error={query.field === "ownerName" ? inviteError : null} />
                 <Field id="invite-ownerEmail" name="ownerEmail" label="Owner's email address" type="email" required autoComplete="off" error={query.field === "ownerEmail" ? inviteError : null} />
                 <Button type="submit">Invite an owner</Button>
+              </form>
+            </SectionCard>
+          </div>
+        ) : null}
+
+        {me.role === "owner" && !workspace.closedAt ? (
+          <div id="standing" className="scroll-mt-20">
+            <SectionCard title="Suspension">
+              <p>
+                {workspace.suspendedFor === "payment"
+                  ? `Suspended for non-payment since ${formatSiteDate(workspace.suspendedAt!)}. It lifts by itself once it pays.`
+                  : workspace.suspendedFor === "by-hand"
+                    ? `Suspended by Band CMS since ${formatSiteDate(workspace.suspendedAt!)}. Only a Platform owner can lift it.`
+                    : "Not suspended. Suspending it makes its Sites show a temporarily unavailable page and stops changes in its admin; its Staff can still sign in, pay and export. Nothing is deleted."}
+              </p>
+              <form method="post" action={`/workspaces/${workspace.id}/${workspace.suspendedFor ? "lift" : "suspend"}`} className="grid gap-4">
+                <FormError message={query.field ? null : standingError} />
+                <TextAreaField
+                  id="standing-reason"
+                  name="reason"
+                  label="Reason"
+                  hint={workspace.suspendedFor === "payment" ? "The Workspace's owners see this. If it still owes money, the next daily check suspends it again." : "The Workspace's owners see this."}
+                  maxLength={500}
+                  rows={2}
+                  required
+                  focusOnError
+                  error={query.field === "reason" ? standingError : null}
+                />
+                <div className="flex flex-wrap gap-3">
+                  {workspace.suspendedFor ? (
+                    <Button type="submit">Lift suspension</Button>
+                  ) : (
+                    <Button type="submit" variant="destructive">
+                      Suspend Workspace
+                    </Button>
+                  )}
+                  {workspace.suspendedFor === "payment" ? (
+                    <Button type="submit" variant="destructive-outline" formAction={`/workspaces/${workspace.id}/suspend`}>
+                      Keep suspended by hand
+                    </Button>
+                  ) : null}
+                </div>
               </form>
             </SectionCard>
           </div>
