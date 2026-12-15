@@ -51,9 +51,9 @@ export function assembleWireframes(choice: WireframeChoice): AssembledSite {
   chosen.sort((a, b) => Number(b.kind === "home") - Number(a.kind === "home"));
 
   const paths = new Set(chosen.map((w) => PAGE_KINDS[w.kind].path as string));
-  const linksHome = (spec: ComponentSpec) => NEEDED_LINKS.every((key) => typeof spec.props?.[key] !== "string" || paths.has(spec.props[key] as string));
+  const hasNeededPages = (spec: ComponentSpec) => NEEDED_LINKS.every((key) => typeof spec.props?.[key] !== "string" || paths.has(spec.props[key] as string));
   const keepLinks = (specs: ComponentSpec[]): ComponentSpec[] =>
-    specs.filter(linksHome).map((spec) => ({
+    specs.filter(hasNeededPages).map((spec) => ({
       ...spec,
       ...(spec.props ? { props: Object.fromEntries(Object.entries(spec.props).map(([key, value]) => [key, LINK_SETTINGS.includes(key) && typeof value === "string" && value.startsWith("/") && !paths.has(value) ? "" : value])) } : {}),
       ...(spec.slots ? { slots: spec.slots.map(keepLinks) } : {}),

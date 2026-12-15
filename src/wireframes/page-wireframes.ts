@@ -85,6 +85,9 @@ const videoDetail = (layout: "list" | "posters"): PageWireframe["detail"] => ({
   layout: { path: "/videos/{slug}", title: "Video gallery", components: [{ type: "video-gallery-header" }, { type: "video-gallery", props: { layout } }] },
 });
 
+/** One column of big links under the Artist's name, for a link hub home Page or a bio link Page. */
+const LINK_HUB: ComponentSpec[] = [{ type: "link-list", props: { heading: "{name}", headingLevel: "h1", showRelease: true, gigs: 3, news: 1 } }];
+
 export const PAGE_WIREFRAMES: PageWireframe[] = [
   {
     id: "hero-led",
@@ -129,7 +132,7 @@ export const PAGE_WIREFRAMES: PageWireframe[] = [
     kind: "home",
     name: "Link hub",
     description: "One column of big links under the Artist's name: the latest release, next gigs, latest news and the Artist's own links.",
-    components: [{ type: "link-list", props: { heading: "{name}", headingLevel: "h1", showRelease: true, gigs: 3, news: 1 } }],
+    components: LINK_HUB,
   },
   {
     id: "news-card-grid",
@@ -276,18 +279,18 @@ export const PAGE_WIREFRAMES: PageWireframe[] = [
     detail: videoDetail("list"),
   },
   {
-    id: "about-sidebar",
-    kind: "about",
-    name: "Bio beside a photo",
-    description: "The Artist's photo beside its biography (above it on phones), then where to follow.",
-    components: [pageTitle("About"), { type: "artist-bio", props: { length: "both", showPhoto: true } }, { type: "artist-links", props: { heading: "Follow" } }],
-  },
-  {
     id: "about-story",
     kind: "about",
     name: "Full story",
     description: "The Artist's biography, then the line-up, press quotes and links to follow.",
     components: [pageTitle("About"), { type: "artist-bio" }, { type: "lineup-grid" }, { type: "press-quotes" }, { type: "artist-links", props: { heading: "Follow" } }],
+  },
+  {
+    id: "about-sidebar",
+    kind: "about",
+    name: "Bio beside a photo",
+    description: "The Artist's photo beside its biography (above it on phones), then where to follow.",
+    components: [pageTitle("About"), { type: "artist-bio", props: { length: "both", showPhoto: true } }, { type: "artist-links", props: { heading: "Follow" } }],
   },
   {
     id: "lineup-grid",
@@ -376,14 +379,14 @@ export const PAGE_WIREFRAMES: PageWireframe[] = [
     kind: "links",
     name: "Link page",
     description: "A single column of big links for a bio link: the latest release, next gigs, latest news and the Artist's own links.",
-    components: [{ type: "link-list", props: { heading: "{name}", headingLevel: "h1", showRelease: true, gigs: 3, news: 1 } }],
+    components: LINK_HUB,
   },
   {
     id: "countdown-launch",
     kind: "countdown",
     name: "Launch countdown",
-    description: "A countdown to a launch, for a Home takeover, then the mailing list sign-up.",
-    components: [pageTitle("Coming soon"), { type: "countdown" }, { type: "mailing-list" }],
+    description: "A countdown to a launch, for a Home takeover, with an Enter site link (to the news) and the mailing list sign-up.",
+    components: [pageTitle("Coming soon"), { type: "countdown" }, { type: "button", props: { label: "Enter site", link: "/news" } }, { type: "mailing-list" }],
   },
   {
     id: "not-found-page",

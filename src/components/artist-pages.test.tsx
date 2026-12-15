@@ -26,10 +26,13 @@ describe("What a download is, said with its link", () => {
     expect(fileAbout({ filename: "logo-pack.zip", contentType: "application/zip", size: 2_400_000 })).toBe("ZIP, 2.3 MB");
     expect(fileAbout({ filename: "one-sheet.pdf", contentType: "application/pdf", size: 180_000 })).toBe("PDF, 176 KB");
     expect(fileAbout({ filename: "rider", contentType: "application/pdf", size: 900 })).toBe("PDF, 1 KB");
+    expect(fileAbout({ filename: "rider", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", size: 900 })).toBe("File, 1 KB");
   });
 
   it("names a press photo's download as WebP, with its size in pixels", () => {
     expect(photoDownloadAbout(photo)).toBe("WebP, 2400 × 1600 pixels");
+    expect(photoDownloadAbout({ ...photo, src: "/_media/m1/w1200.webp?v=2" })).toBe("WebP, 1200 × 800 pixels");
+    expect(photoDownloadAbout({ ...photo, src: "/sample.svg" })).toBe("Image");
   });
 
   it("puts it in the link of every download, press photo and tech rider", () => {

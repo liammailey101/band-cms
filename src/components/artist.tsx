@@ -761,6 +761,9 @@ const fileId = z.union([z.uuid(), z.literal("")]).default("");
 const label = z.string().trim().max(100).default("");
 const downloadsSchema = z.object({ heading, file1: fileId, label1: label, file2: fileId, label2: label, file3: fileId, label3: label });
 type DownloadsProps = z.infer<typeof downloadsSchema>;
+/** What the Sample content file is, said with its links in previews. */
+const SAMPLE_FILE_ABOUT = "PDF, 120 KB";
+
 /** `about`: its type and size (src/media/file-about.ts), said in the link. */
 type Download = { href: string; label: string; about: string };
 
@@ -806,7 +809,7 @@ export const downloadsComponent = defineComponent<DownloadsProps, Download[]>({
   async load(props, context) {
     const chosen = DOWNLOAD_SLOTS.map((n) => ({ id: props[`file${n}`], label: props[`label${n}`] })).filter((slot) => slot.id);
     // In a preview, with no files chosen yet, Sample content shows how the list looks.
-    if (chosen.length === 0 && context.isPreview) return [{ href: SAMPLE_FILE_HREF, label: "Sample download", about: "PDF, 120 KB" }, { href: SAMPLE_FILE_HREF, label: "Sample download", about: "ZIP, 2.4 MB" }];
+    if (chosen.length === 0 && context.isPreview) return [{ href: SAMPLE_FILE_HREF, label: "Sample download", about: SAMPLE_FILE_ABOUT }, { href: SAMPLE_FILE_HREF, label: "Sample download", about: "ZIP, 2.4 MB" }];
     const found = await loadArtistMedia(context.db, context.artistId, chosen.map((slot) => slot.id));
     return chosen.flatMap((slot) => {
       const file = found.get(slot.id);
@@ -870,7 +873,7 @@ export const techRiderComponent = defineComponent<TechRiderProps, TechRiderData>
   async load(_, context) {
     const profile = await siteArtistProfile(context);
     if (!profile?.techRider) return null;
-    if (profile.techRider === SAMPLE_FILE_HREF) return { href: SAMPLE_FILE_HREF, about: "PDF, 120 KB" };
+    if (profile.techRider === SAMPLE_FILE_HREF) return { href: SAMPLE_FILE_HREF, about: SAMPLE_FILE_ABOUT };
     const file = (await loadArtistMedia(context.db, context.artistId, [profile.techRider])).get(profile.techRider);
     return file?.kind === "file" ? { href: mediaUrl(file.id, "original", file.fileVersion), about: fileAbout(file) } : null;
   },

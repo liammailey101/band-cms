@@ -6,10 +6,10 @@ import type { ResolvedMedia } from "../components/media";
  * (served as its largest WebP copy), "WebP, 2400 × 1600 pixels".
  */
 
-/** The file's type from its name's extension, or else from its content type: "PDF", "ZIP". */
+/** The file's type from its name's extension, or else from a plain content type ("application/pdf"): "PDF", "ZIP"; "File" when neither says. */
 function fileType(filename: string, contentType: string) {
-  const extension = /\.([a-z0-9]{1,5})$/i.exec(filename)?.[1];
-  return (extension ?? contentType.split("/").at(-1)?.split(/[+.;-]/)[0] ?? "file").toUpperCase();
+  const extension = /\.([a-z0-9]{1,5})$/i.exec(filename)?.[1] ?? /^[a-z]+\/([a-z0-9]{2,5})$/i.exec(contentType)?.[1];
+  return extension ? extension.toUpperCase() : "File";
 }
 
 function fileSize(bytes: number) {
@@ -21,9 +21,9 @@ export function fileAbout(file: { filename: string; contentType: string; size: n
   return `${fileType(file.filename, file.contentType)}, ${fileSize(file.size)}`;
 }
 
-/** A press photo's download: the largest copy its srcSet lists, at the photo's shape. */
-export function photoDownloadAbout(image: Pick<ResolvedMedia, "srcSet" | "width" | "height">) {
-  const largest = Number(/(\d+)w$/.exec(image.srcSet.trim())?.[1] ?? image.width ?? 0);
-  if (!largest || !image.width || !image.height) return "WebP";
-  return `WebP, ${largest} × ${Math.round((largest * image.height) / image.width)} pixels`;
+/** A press photo's download, its `src`: a resized WebP copy ("/w2400.webp"), at the photo's shape. */
+export function photoDownloadAbout(image: Pick<ResolvedMedia, "src" | "width" | "height">) {
+  const width = Number(/\/w(\d+)\.webp(\?|$)/.exec(image.src)?.[1] ?? 0);
+  if (!width || !image.width || !image.height) return "Image";
+  return `WebP, ${width} × ${Math.round((width * image.height) / image.width)} pixels`;
 }
