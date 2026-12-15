@@ -182,6 +182,41 @@ describe("the media browser", () => {
     });
   });
 
+  it.each([
+    ["light", "light", "light"],
+    ["dark", "dark", "light"],
+    ["system, on a device set to dark", "system", "dark"],
+  ] as const)("opens in the admin's %s theme, on the theme's popover colours (#252)", async (_, theme, device) => {
+    await upload(`theme-${theme}-${run}.png`, await png("#2255aa"));
+    const created = await send(adminHost, `${artistPath}/news/create`, { method: "POST", form: { title: `Theme ${theme} ${run}` }, cookie });
+    const post = (created.headers.location as string).split("?")[0];
+    await inBrowser(cookie, async (page) => {
+      await page.context().addCookies([{ name: "bc-admin-theme", value: theme, domain: adminHost, path: "/" }]);
+      await page.emulateMedia({ colorScheme: device });
+      await page.goto(`${adminOrigin()}${post}`);
+      await page.getByRole("button", { name: /Choose photo/ }).click();
+      const dialog = page.getByRole("dialog", { name: "Choose a photo" });
+      await dialog.waitFor();
+      // The dialog sits inside the themed element, so the theme's popover colours reach it.
+      const colours = await page.evaluate(() => {
+        const open = document.querySelector("dialog[open]")!;
+        const themed = document.querySelector("[data-theme]")!;
+        const probe = document.createElement("div");
+        probe.style.background = "var(--popover)";
+        probe.style.color = "var(--popover-foreground)";
+        themed.append(probe);
+        const expected = { background: getComputedStyle(probe).backgroundColor, text: getComputedStyle(probe).color };
+        probe.remove();
+        return { inside: themed.contains(open), background: getComputedStyle(open).backgroundColor, text: getComputedStyle(open).color, expected };
+      });
+      expect(colours.inside).toBe(true);
+      expect(colours.background).not.toBe("rgba(0, 0, 0, 0)");
+      expect({ background: colours.background, text: colours.text }).toEqual(colours.expected);
+      const axe = await new AxeBuilder({ page }).include("dialog[open]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    });
+  });
+
   it("adds several photos to a gallery in the order picked, uploading one there and giving another its alt text", async () => {
     const [needsAlt] = idsOf((await upload(`pick-a-${run}.png`, await png("#5500aa"))).headers.location as string);
     const created = await send(adminHost, `${artistPath}/photo-galleries/create`, { method: "POST", form: { title: `Pick ${run}`, date: "1979-12-10" }, cookie });
