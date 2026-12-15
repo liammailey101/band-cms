@@ -61,13 +61,25 @@ describe("admin Page not found", () => {
     await page.context().close();
   });
 
-  it("shows a Workspace address that doesn't exist in the admin's look, outside any shell", async () => {
-    const page = await signedInPage("dark");
-    const res = await page.goto(`${adminOrigin()}/no-such-workspace-${Date.now().toString(36)}`);
-    expect(res?.status()).toBe(404);
-    await page.getByRole("heading", { level: 1, name: "Page not found" }).waitFor();
-    const background = await page.evaluate(() => getComputedStyle(document.querySelector("[data-theme]")!).backgroundColor);
-    expect(background).not.toBe("rgba(0, 0, 0, 0)");
+  it.each(["light", "dark"])(
+    "shows a Workspace address that doesn't exist in the admin's %s look, outside any shell",
+    async (theme) => {
+      const page = await signedInPage(theme);
+      const res = await page.goto(`${adminOrigin()}/no-such-workspace-${Date.now().toString(36)}`);
+      expect(res?.status()).toBe(404);
+      await page.getByRole("heading", { level: 1, name: "Page not found" }).waitFor();
+      const background = await page.evaluate(() => getComputedStyle(document.querySelector("[data-theme]")!).backgroundColor);
+      expect(background).not.toBe("rgba(0, 0, 0, 0)");
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+      await page.context().close();
+    },
+  );
+
+  it("sends someone signed out to sign in, rather than telling them what isn't there", async () => {
+    const page = await browser.newPage();
+    await page.goto(`${adminOrigin()}/midnight-mango/no-such-screen`);
+    expect(new URL(page.url()).pathname).toBe("/midnight-mango/sign-in");
     await page.context().close();
   });
 });
