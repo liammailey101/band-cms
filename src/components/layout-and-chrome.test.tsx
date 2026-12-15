@@ -145,7 +145,9 @@ describe("Site chrome", () => {
   it("knows whether the Page it heads starts with a hero, for the Over the hero arrangement", () => {
     const frame = [{ type: "header", parent: null }, { type: "page-content", parent: null }, { type: "footer", parent: null }];
     expect(leadsWithHero([...frame, { type: "artist-hero", parent: 1 }, { type: "news-list", parent: 1 }])).toBe(true);
-    expect(leadsWithHero([...frame, { type: "hero-banner", parent: 1 }])).toBe(true);
+    expect(leadsWithHero([...frame, { type: "hero-banner", props: { image: "4f0c7a8e-0000-4000-8000-000000000001" }, parent: 1 }])).toBe(true);
+    // A Page's plain title band is no picture to sit over.
+    expect(leadsWithHero([...frame, { type: "hero-banner", props: { image: "" }, parent: 1 }])).toBe(false);
     expect(leadsWithHero([...frame, { type: "news-list", parent: 1 }, { type: "artist-hero", parent: 1 }])).toBe(false);
     expect(leadsWithHero(frame)).toBe(false);
   });

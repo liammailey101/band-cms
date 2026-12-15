@@ -145,14 +145,15 @@ const headerSchema = z.object({
 type HeaderProps = z.infer<typeof headerSchema>;
 type HeaderData = { name: string; logo: ResolvedMedia | null; basePath: string; leadsWithHero: boolean };
 
-/** Components a Page can start with for a header set Over the hero to sit over. */
-const HERO_TYPES = new Set(["artist-hero", "hero-banner"]);
-
-/** Whether a framed Page's own Components start with a hero (src/sites/site-frame.ts puts them in the frame's page-content). */
-export function leadsWithHero(components: readonly { type: string; parent?: number | null }[]) {
+/**
+ * Whether a framed Page's own Components (src/sites/site-frame.ts puts them in the frame's
+ * page-content) start with a hero picture for a header set Over the hero to sit over: the
+ * Artist hero, or a Hero banner with a picture (not a Page's plain title band).
+ */
+export function leadsWithHero(components: readonly { type: string; parent?: number | null; props?: unknown }[]) {
   const holder = components.findIndex((c) => c.type === PAGE_CONTENT_TYPE && (c.parent ?? null) === null);
   const first = components.find((c) => holder >= 0 && c.parent === holder);
-  return first !== undefined && HERO_TYPES.has(first.type);
+  return first?.type === "artist-hero" || (first?.type === "hero-banner" && Boolean((first.props as { image?: unknown } | undefined)?.image));
 }
 
 /** The header class for its arrangement: Over the hero only applies where the Page starts with a hero. */
@@ -440,6 +441,7 @@ export const headerComponent = defineComponent<HeaderProps, HeaderData>({
   inset: 0;
   z-index: 90;
   flex-direction: column;
+  justify-content: flex-start;
   margin: 0;
   padding: calc(var(--bc-space-6) + 44px) var(--bc-space-3) var(--bc-space-4);
   overflow-y: auto;

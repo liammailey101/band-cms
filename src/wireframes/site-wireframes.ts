@@ -17,9 +17,8 @@ export type SiteWireframe = {
   suits: string;
   /** The Home Page wireframe it is shown with unless another is chosen. */
   home: string;
-  /** The header's settings (besides its navigation) and what else the frame holds. */
+  /** The header's settings besides its navigation. */
   header: Record<string, unknown>;
-  footer: Record<string, unknown>;
 };
 
 export const SITE_WIREFRAMES: SiteWireframe[] = [
@@ -30,7 +29,6 @@ export const SITE_WIREFRAMES: SiteWireframe[] = [
     suits: "Most Sites",
     home: "hero-led",
     header: { arrangement: "bar" },
-    footer: {},
   },
   {
     id: "centred-masthead",
@@ -39,16 +37,14 @@ export const SITE_WIREFRAMES: SiteWireframe[] = [
     suits: "Heritage and editorial Sites",
     home: "hero-led",
     header: { arrangement: "centred" },
-    footer: {},
   },
   {
     id: "side-nav",
     name: "Side nav",
-    description: "Name and links in a column down the left from tablet width, beside every Page; phones get a Menu button.",
+    description: "Name and links in a column down the left on wide screens (from 64em), beside every Page; narrower screens get a top bar, phones a Menu button.",
     suits: "Archive-heavy and portfolio Sites",
     home: "hero-led",
     header: { arrangement: "side" },
-    footer: {},
   },
   {
     id: "over-the-hero",
@@ -57,7 +53,6 @@ export const SITE_WIREFRAMES: SiteWireframe[] = [
     suits: "Photo- or video-led Sites",
     home: "hero-led",
     header: { arrangement: "over-hero", width: "full" },
-    footer: {},
   },
   {
     id: "minimal",
@@ -66,7 +61,6 @@ export const SITE_WIREFRAMES: SiteWireframe[] = [
     suits: "Single-release campaigns",
     home: "hero-led",
     header: { arrangement: "menu", width: "full" },
-    footer: {},
   },
 ];
 
@@ -75,6 +69,6 @@ export function siteFrame(wireframe: SiteWireframe, navigation: string, searchLi
   return [
     { type: "header", props: { ...wireframe.header, navigation, searchLink } },
     { type: "page-content" },
-    { type: "footer", props: { ...wireframe.footer, links: footerLinks } },
+    { type: "footer", props: { links: footerLinks } },
   ];
 }

@@ -1,4 +1,5 @@
 import type { ContentType } from "../db/schema";
+import { LEGAL_PATHS } from "../sites/legal-documents";
 import { type ComponentSpec, type WireframePage } from "./component-specs";
 import { PAGE_KINDS, PAGE_WIREFRAMES, type PageKind, type PageWireframe } from "./page-wireframes";
 import { siteFrame, SITE_WIREFRAMES, type SiteWireframe } from "./site-wireframes";
@@ -22,7 +23,8 @@ export const pageWireframesFor = (kind: PageKind): PageWireframe[] => PAGE_WIREF
 /** Settings that link to one of the Site's own Pages; such a link to a Page the Site doesn't have is left empty. */
 const LINK_SETTINGS = ["link", "secondLink", "moreLink", "buttonLink", "aboutPage"];
 
-const FOOTER_LINKS = ["Privacy | /privacy", "Cookies | /cookies", "Accessibility | /accessibility"];
+/** The generated Legal pages every Site has (src/sites/legal-documents.ts), linked from every footer. */
+const FOOTER_LINKS = [`Privacy | ${LEGAL_PATHS.privacy}`, `Cookies | ${LEGAL_PATHS.cookies}`, `Accessibility | ${LEGAL_PATHS.accessibility}`];
 
 /**
  * Put a choice of wireframes together as one Site: the Site wireframe's frame
