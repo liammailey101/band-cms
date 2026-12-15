@@ -30,6 +30,8 @@ export const workspaces = pgTable("workspaces", {
   slug: text("slug").notNull().unique(),
   /** Creator purchases we give the Workspace to use on Sites of its choosing, as for the pilot (#219): how many are left. */
   freeCreatorsLeft: integer("free_creators_left").notNull().default(0),
+  /** For a Workspace we invited (#270): payment details are due by then, unless all its Sites are free. Null for Workspaces made before. */
+  paymentDueBy: timestamp("payment_due_by", { withTimezone: true }),
   /** When it became a Suspended Workspace (CONTEXT.md); null while it isn't. */
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   /** When it became a Closed Workspace (CONTEXT.md); null while it isn't. */
@@ -53,6 +55,8 @@ export const staff = pgTable(
     name: text("name").notNull(),
     /** Workspace owners control Artists, Sites and invitations for the whole Workspace. */
     isOwner: boolean("is_owner").notNull().default(false),
+    /** When Band CMS invited this owner from the Platform admin (#270); null for everyone else. */
+    platformInvitedAt: timestamp("platform_invited_at", { withTimezone: true }),
     /** Rows per page this Staff member chose on each admin list, by list name. A list not here uses its default. */
     listPageSizes: jsonb("list_page_sizes").$type<Record<string, number>>().notNull().default({}),
     /** How each admin list that can be seen two ways is shown to this Staff member, by list name: "grid" or "list". */

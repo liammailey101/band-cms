@@ -46,3 +46,11 @@ Lost a phone or passkey? A Platform owner resets that person's second step (Plat
 
 - **Workspaces** (`/workspaces`): every Workspace with its status (`workspaceStatus`: Active, or Suspended / Closed from `workspaces.suspended_at` / `closed_at`), Sites by Plan, free Sites and monthly bill (ex-VAT, from `quote` for its billed Sites; "Custom price" past the priced limit). The filter bar searches Workspace names and addresses, Artists, Site names and addresses and Staff emails, and filters by status and by having a Site on a Plan; 25 a page.
 - **A Workspace** (`/workspaces/<id>`): its Artists and Sites (address, Plan, free until), billing (bill, interval, payment details, Stripe status and a link to the Stripe customer), AI creator use (bought, given, free builds left, step packs, steps this month), Staff and roles, the 10 latest help requests, and its latest 20 Platform log entries (link to the rest). The breadcrumb ends with the Workspace's name (`platformPathItem`).
+
+## New Workspaces
+
+`src/platform/workspace-invitations.ts` (#270), Platform owners only. Customers join by invitation; public sign-up is designed for later and switched off.
+
+- **New Workspace** (`/workspaces/new`): name, admin address (`admin.<PLATFORM_DOMAIN>/<slug>`; letters, numbers and hyphens, a few reserved) and the first owner's name and email. The owner gets the usual Staff invitation email (7-day sign-in link, "Band CMS" as the inviter) and lands in their new Workspace. The email is sent inside the transaction, so a failed send leaves nothing behind.
+- A Workspace's page lists **owner invitations** not yet used (an owner whose sign-in links have never been used): **Send again** (a new 7-day link) or **Cancel invitation** (the account goes, so its links stop working), and a form to invite another owner. All logged; owners see creation, invitations and cancellations under Changes by Band CMS.
+- **30 days to pay**: an invited Workspace has `payment_due_by` 30 days after it was made. While it has billed Sites (not every Site free) and no payment details, its owners see "N days left to add payment details" over every admin screen (`paymentDue`, `src/billing/payment-due.ts`). What happens when the time is up comes with Suspended Workspaces (#273).

@@ -3,12 +3,14 @@ import { PAGING_CSS } from "../components/paging";
 import { componentRegistry as library, type ComponentRegistry } from "../components/registry";
 import { log } from "../observability/log";
 import { checkCustomCss } from "./custom-css";
+import { LAYOUT_PRIMITIVES_CSS } from "./layout-primitives";
 import { themeCss, type ThemeTokens } from "./tokens";
 
 /**
  * The cascade layers of every Site's CSS, lowest first. A later layer always
  * wins over an earlier one, whatever the selectors' specificity, so customer
- * CSS beats Theme tokens, which beat Component base CSS, which beats the reset.
+ * CSS beats Theme tokens, which beat Component base CSS (after the layout
+ * primitives, src/themes/layout-primitives.ts), which beats the reset.
  */
 export const CSS_LAYERS = ["reset", "components", "theme", "custom"] as const;
 
@@ -110,7 +112,7 @@ export function siteStylesheet({
   return [
     `@layer ${CSS_LAYERS.join(", ")};`,
     layer("reset", `${RESET_CSS}\n${PAGING_CSS}\n${CONSENT_CSS}`),
-    layer("components", componentCss),
+    layer("components", `${LAYOUT_PRIMITIVES_CSS}\n${componentCss}`),
     themeCss(tokens),
     layer("custom", custom),
   ].join("\n");

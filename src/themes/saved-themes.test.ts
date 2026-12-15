@@ -6,7 +6,7 @@ import { setStaffRoles } from "../admin/staff";
 import { setLogSink } from "../observability/log";
 import { applySavedTheme, deleteSavedTheme, saveThemeToWorkspace, savedThemesFor } from "./saved-themes";
 import { loadSiteTheme, publishTheme, saveCustomCss, saveTheme, themeForDesign } from "./themes";
-import { DEFAULT_TOKENS, tokensToForm, type ThemeTokens } from "./tokens";
+import { DEFAULT_TOKENS, tokensToForm, WIREFRAME_TOKENS, type ThemeTokens } from "./tokens";
 
 const db = useTestDb({ beforeEach, afterAll });
 
@@ -77,11 +77,11 @@ describe("Saved themes", () => {
     await saveCustomCss(db, designer, main.id, form({ customCss: ".c-hero { padding: 2rem; }" }));
     const { id } = await saveThemeToWorkspace(db, designer, main.id, form({ name: "Green stage" }));
 
-    expect(await applySavedTheme(db, designer, second.id, id)).toBe(1);
+    expect(await applySavedTheme(db, designer, second.id, id)).toBe(2);
     expect(await loadSiteTheme(db, second.id, { preview: true })).toEqual({ tokens: green, customCss: ".c-hero { padding: 2rem; }" });
-    expect((await loadSiteTheme(db, second.id)).tokens).toEqual(DEFAULT_TOKENS); // not live until published
+    expect((await loadSiteTheme(db, second.id)).tokens).toEqual(WIREFRAME_TOKENS); // not live until published
     expect(await applySavedTheme(db, designer, second.id, id)).toBeNull(); // already the same: no new version
-    await publishTheme(db, designer, second.id, "1");
+    await publishTheme(db, designer, second.id, "2");
 
     // Changing the Saved theme leaves the Site that used it as it was.
     await saveTheme(db, designer, main.id, tokensForm({ ...green, radius: 0 }));
@@ -89,7 +89,7 @@ describe("Saved themes", () => {
     expect((await themeForDesign(db, designer, second.id)).tokens).toEqual(green);
     expect((await loadSiteTheme(db, second.id)).tokens).toEqual(green);
     // The Saved theme itself did change: a Site starting from it now gets the new version.
-    expect(await applySavedTheme(db, designer, second.id, id)).toBe(2);
+    expect(await applySavedTheme(db, designer, second.id, id)).toBe(3);
     expect((await loadSiteTheme(db, second.id, { preview: true })).tokens).toEqual({ ...green, radius: 0 });
   });
 

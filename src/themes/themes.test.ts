@@ -14,7 +14,7 @@ import {
   saveTheme,
   themeForDesign,
 } from "./themes";
-import { DEFAULT_TOKENS, tokensToForm, type ThemeTokens } from "./tokens";
+import { DEFAULT_TOKENS, tokensToForm, WIREFRAME_TOKENS, type ThemeTokens } from "./tokens";
 
 const db = useTestDb({ beforeEach, afterAll });
 
@@ -40,14 +40,14 @@ async function givenSite() {
 const green = { ...DEFAULT_TOKENS, primary: "#14532d" };
 
 describe("Theme tokens", () => {
-  it("start as the default Theme, live and in preview", async () => {
+  it("start as the plain greyscale wireframe Theme, published as version 1 (ADR 0014)", async () => {
     const { designer, site } = await givenSite();
 
-    expect((await loadSiteTheme(db, site.id)).tokens).toEqual(DEFAULT_TOKENS);
+    expect((await loadSiteTheme(db, site.id)).tokens).toEqual(WIREFRAME_TOKENS);
     expect(await themeForDesign(db, designer, site.id)).toMatchObject({
-      tokens: DEFAULT_TOKENS,
-      versions: [],
-      publishedVersion: null,
+      tokens: WIREFRAME_TOKENS,
+      versions: [expect.objectContaining({ number: 1 })],
+      publishedVersion: 1,
       hasUnpublished: false,
     });
   });
@@ -57,14 +57,14 @@ describe("Theme tokens", () => {
 
     await saveTheme(db, designer, site.id, form(green));
 
-    expect((await loadSiteTheme(db, site.id)).tokens).toEqual(DEFAULT_TOKENS);
+    expect((await loadSiteTheme(db, site.id)).tokens).toEqual(WIREFRAME_TOKENS);
     expect((await loadSiteTheme(db, site.id, { preview: true })).tokens).toEqual(green);
     expect(await themeForDesign(db, designer, site.id)).toMatchObject({ tokens: green, hasUnpublished: true });
 
-    await publishTheme(db, designer, site.id, "1");
+    await publishTheme(db, designer, site.id, "2");
 
     expect((await loadSiteTheme(db, site.id)).tokens).toEqual(green);
-    expect(await themeForDesign(db, designer, site.id)).toMatchObject({ publishedVersion: 1, hasUnpublished: false });
+    expect(await themeForDesign(db, designer, site.id)).toMatchObject({ publishedVersion: 2, hasUnpublished: false });
   });
 
   it("keep every save as a version, and restoring one saves it again as the newest", async () => {
@@ -73,10 +73,10 @@ describe("Theme tokens", () => {
     await saveTheme(db, designer, site.id, form({ ...green, radius: 0 }));
     await saveTheme(db, designer, site.id, form({ ...green, radius: 0 })); // unchanged: no new version
 
-    await restoreThemeVersion(db, designer, site.id, "1");
+    await restoreThemeVersion(db, designer, site.id, "2");
 
     const theme = await themeForDesign(db, designer, site.id);
-    expect(theme.versions.map((v) => v.number)).toEqual([3, 2, 1]);
+    expect(theme.versions.map((v) => v.number)).toEqual([4, 3, 2, 1]);
     expect(theme.tokens).toEqual(green);
     await expect(restoreThemeVersion(db, designer, site.id, "9")).rejects.toMatchObject({ code: "theme-version-not-found" });
   });
@@ -86,14 +86,14 @@ describe("Theme tokens", () => {
     await saveTheme(db, designer, site.id, form(green));
     await saveTheme(db, designer, site.id, form({ ...green, radius: 0 }));
 
-    await expect(publishTheme(db, designer, site.id, "1")).rejects.toMatchObject({ code: "theme-changed" });
-    expect((await loadSiteTheme(db, site.id)).tokens).toEqual(DEFAULT_TOKENS);
+    await expect(publishTheme(db, designer, site.id, "2")).rejects.toMatchObject({ code: "theme-changed" });
+    expect((await loadSiteTheme(db, site.id)).tokens).toEqual(WIREFRAME_TOKENS);
   });
 
   it("say when a save changed nothing", async () => {
     const { designer, site } = await givenSite();
 
-    expect(await saveTheme(db, designer, site.id, form(green))).toBe(1);
+    expect(await saveTheme(db, designer, site.id, form(green))).toBe(2);
     expect(await saveTheme(db, designer, site.id, form(green))).toBeNull();
   });
 
@@ -169,11 +169,11 @@ describe("custom CSS", () => {
   it("is saved as a Theme version that only previews show until the Theme is published", async () => {
     const { designer, site } = await givenSite();
 
-    expect(await saveCustomCss(db, designer, site.id, cssForm(css))).toBe(1);
+    expect(await saveCustomCss(db, designer, site.id, cssForm(css))).toBe(2);
 
-    expect(await loadSiteTheme(db, site.id)).toEqual({ tokens: DEFAULT_TOKENS, customCss: "" });
-    expect(await loadSiteTheme(db, site.id, { preview: true })).toEqual({ tokens: DEFAULT_TOKENS, customCss: css });
-    await publishTheme(db, designer, site.id, "1");
+    expect(await loadSiteTheme(db, site.id)).toEqual({ tokens: WIREFRAME_TOKENS, customCss: "" });
+    expect(await loadSiteTheme(db, site.id, { preview: true })).toEqual({ tokens: WIREFRAME_TOKENS, customCss: css });
+    await publishTheme(db, designer, site.id, "2");
     expect((await loadSiteTheme(db, site.id)).customCss).toBe(css);
   });
 
@@ -184,7 +184,7 @@ describe("custom CSS", () => {
     expect(await loadSiteTheme(db, site.id, { preview: true })).toEqual({ tokens: green, customCss: css });
 
     await saveCustomCss(db, designer, site.id, cssForm(""));
-    await restoreThemeVersion(db, designer, site.id, "2");
+    await restoreThemeVersion(db, designer, site.id, "3");
 
     expect(await loadSiteTheme(db, site.id, { preview: true })).toEqual({ tokens: green, customCss: css });
   });

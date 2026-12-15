@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contrastRatio, DEFAULT_TOKENS, fontsNamedIn, fontStylesheetUrl, parseTokens, themeCss, tokensFromForm, tokensToForm } from "./tokens";
+import { contrastRatio, DEFAULT_TOKENS, fontsNamedIn, WIREFRAME_TOKENS, fontStylesheetUrl, parseTokens, themeCss, tokensFromForm, tokensToForm } from "./tokens";
 
 function form(values: Record<string, string>) {
   const f = new FormData();
@@ -8,6 +8,15 @@ function form(values: Record<string, string>) {
 }
 
 describe("design tokens", () => {
+  it("default new Sites to plain greyscale that passes AA contrast, with the platform's fonts (ADR 0014)", () => {
+    expect(parseTokens(WIREFRAME_TOKENS)).toEqual({ ok: true, tokens: WIREFRAME_TOKENS });
+    for (const name of ["background", "contentBackground", "surface", "text", "headingText", "mutedText", "primary", "onPrimary", "link"] as const) {
+      const [r, g, b] = [1, 3, 5].map((i) => WIREFRAME_TOKENS[name].slice(i, i + 2));
+      expect([g, b], name).toEqual([r, r]);
+    }
+    expect(WIREFRAME_TOKENS).toMatchObject({ headingFont: DEFAULT_TOKENS.headingFont, bodyFont: DEFAULT_TOKENS.bodyFont, radius: 0 });
+  });
+
   it("has defaults that meet WCAG AA contrast", () => {
     expect(parseTokens(DEFAULT_TOKENS)).toEqual({ ok: true, tokens: DEFAULT_TOKENS });
   });

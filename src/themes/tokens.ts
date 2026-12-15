@@ -66,6 +66,27 @@ export const DEFAULT_TOKENS: ThemeTokens = {
   contentWidth: 1200,
 };
 
+/**
+ * The tokens of every new Site (ADR 0014): plain greyscale, the platform's
+ * fonts, square corners. A Site's look is written as custom CSS by the AI
+ * site creator; until then the Site shows as a true wireframe. Every text
+ * colour passes AA (4.5:1) on every background.
+ */
+export const WIREFRAME_TOKENS: ThemeTokens = {
+  ...DEFAULT_TOKENS,
+  background: "#ffffff",
+  contentBackground: "#ffffff",
+  surface: "#f2f2f2",
+  text: "#1a1a1a",
+  headingText: "#1a1a1a",
+  mutedText: "#595959",
+  primary: "#333333",
+  onPrimary: "#ffffff",
+  link: "#1a1a1a",
+  radius: 0,
+  buttonStyle: "solid",
+};
+
 export const TOKEN_NAMES = Object.keys(DEFAULT_TOKENS) as TokenName[];
 
 export type TokensResult =
