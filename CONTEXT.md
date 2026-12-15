@@ -194,7 +194,7 @@ One of a few look-free arrangements of Components for one kind of Page, such as 
 _Avoid_: Template, layout, variant
 
 **Design brief**:
-What a Designer gives the AI site creator to start a design for one Site: text ideas, images, and reference sites (a pasted link, which Band CMS screenshots itself, or uploaded screenshots), each image and reference with the Designer's note on what they like about it or should take from it. References are inspiration only; nothing is copied from them. Images are inspiration only too unless the Designer marks one "use on the Site", which puts it in the Artist's media library for the creator to place (needing alt text before publishing like any other).
+What a Designer gives the AI site creator to start a design for one Site: text ideas, images, and reference sites (a pasted link, which Band CMS screenshots itself, or uploaded screenshots), each image and reference with the Designer's note on what they like about it or should take from it. References are inspiration only; nothing is copied from them, except one the Designer marks as the Artist's own current site (confirming the Artist owns it), whose look the creator then matches as closely as it can. Images are inspiration only too unless the Designer marks one "use on the Site", which puts it in the Artist's media library for the creator to place (needing alt text before publishing like any other).
 _Avoid_: Prompt, mood board, requirements
 
 **Design direction**:
