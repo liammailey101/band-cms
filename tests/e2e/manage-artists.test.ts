@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { get, platformDomain, send } from "./http";
 import { adminHost, signInAs } from "./outbox";
 import { readZip } from "../zip";
+import { DEFAULT_PAGES } from "@/wireframes/wireframes";
 
 /** A Workspace owner manages Artists and Sites against the real app on the seeded database. */
 const ownerEmail = "owner@midnightmango.test";
@@ -50,7 +51,7 @@ describe("Workspace owner adds Artists and Sites", () => {
     const artistPath = created.headers.location as string;
     const subdomain = `e2e-${run}-wireframes`;
     expect((await post(`${artistPath}/sites`, { name: "Main", subdomain })).headers.location).toBe(artistPath);
-    for (const path of ["/", "/news", "/gigs", "/releases", "/photos", "/videos", "/about", "/search"]) {
+    for (const path of DEFAULT_PAGES.map((page) => page.path)) {
       const page = await get(`${subdomain}.${platformDomain}`, path);
       expect(page.status, path).toBe(200);
       expect(page.body, path).toContain('class="c-header');

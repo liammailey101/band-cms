@@ -36,42 +36,7 @@ const NAVIGATION = ["Home | /", "News | /news", "Gigs | /gigs", "Music | /releas
 const FOOTER_LINKS = ["Search | /search", "Privacy | /privacy", "Cookies | /cookies", "Accessibility | /accessibility"].join("\n");
 
 /** Lines everything up in one content-width column (a Theme token), as the header and news lists already are. Shared by every template. */
-const ONE_COLUMN_CSS = `/* Everything lines up in one content-width column (a Theme token), as the header and news do. */
-.c-hero-banner--medium {
-  min-height: 0;
-  background: var(--bc-color-surface);
-}
-.c-hero-banner__panel {
-  width: 100%;
-  max-width: var(--bc-content-width);
-  margin: 0 auto;
-  padding: var(--bc-space-6) var(--bc-space-3) var(--bc-space-4);
-  background: none;
-}
-.c-gig-upcoming,
-.c-gig-archive,
-.c-gig-on-this-day {
-  max-width: var(--bc-content-width);
-}
-.c-gig-next,
-.c-release-latest {
-  padding-inline: max(var(--bc-space-3), calc((100% - var(--bc-content-width)) / 2 + var(--bc-space-3)));
-}`;
-
 /** The Artist hero's name, bio and button laid over the foot of its picture, on a fade dark enough to read over any photo. */
-const NAME_OVER_PHOTO_CSS = `.c-artist-hero__text {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0;
-  max-width: none;
-  margin: 0;
-  padding: var(--bc-space-6) max(var(--bc-space-3), calc((100% - var(--bc-content-width)) / 2 + var(--bc-space-3))) var(--bc-space-4);
-  /* At least 75% black behind every line of text (WCAG 1.4.3 over any photo), fading out only above it. */
-  background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.75) calc(100% - var(--bc-space-6)), rgb(0 0 0 / 0));
-  color: #ffffff;
-  --bc-heading-ink: currentColor;
-}`;
-
 /** The frame every R1 template starts with: header with the main navigation, the Page content, footer with the legal pages. */
 const FRAME: ComponentSpec[] = [
   { type: "header", props: { navigation: NAVIGATION } },

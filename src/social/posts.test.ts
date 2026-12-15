@@ -1,7 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenPhoto, givenStaff, givenWorkspace } from "../../tests/fixtures";
-import { createSite, DEFAULT_WIREFRAMES } from "../admin/artists";
+import { createSite } from "../admin/artists";
+import { DEFAULT_WIREFRAMES } from "../wireframes/wireframes";
 import { setSitePlan, whatStopsOnStandard } from "../billing/plan";
 import { artistRoles, newsPosts, socialAccounts } from "../db/schema";
 import type { Email } from "../email/mailer";
@@ -48,7 +49,7 @@ async function given(options: { plus?: boolean; networks?: ("facebook" | "instag
   const workspace = await givenWorkspace(db, { slug: "midnight-mango" });
   const owner = await givenStaff(db, { workspaceId: workspace.id, email: "owner@mm.test", isOwner: true });
   const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
-  // A Base template, so the Site has Detail layouts that give items their addresses.
+  // The default Wireframes, so the Site has Detail layouts that give items their addresses.
   const site = await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones" }, { wireframes: DEFAULT_WIREFRAMES });
   if (options.plus ?? true) await setSitePlan(db, workspace.id, site.id, "plus", null);
   for (const network of options.networks ?? ["facebook", "instagram"]) {

@@ -13,8 +13,8 @@ import {
   listArtistsWithSites,
   removeArtist,
   renameArtist,
-  DEFAULT_WIREFRAMES,
 } from "./artists";
+import { DEFAULT_WIREFRAMES } from "../wireframes/wireframes";
 import { WorkspaceError, workspaceErrorMessage } from "./workspace-error";
 
 const db = useTestDb({ beforeEach, afterAll });

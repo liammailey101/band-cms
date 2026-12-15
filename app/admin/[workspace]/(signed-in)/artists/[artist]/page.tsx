@@ -15,6 +15,7 @@ import { Button } from "@/admin/ui/button";
 import { Label } from "@/admin/ui/label";
 import { getDb } from "@/db/client";
 import { platformDomain } from "@/routing/platform-domain";
+import { DEFAULT_PAGES } from "@/wireframes/wireframes";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string }>;
@@ -65,8 +66,8 @@ export default async function ArtistPage({ params, searchParams }: Props) {
                   hint="Letters, numbers and hyphens."
                 />
                 <p className="text-sm text-muted-foreground">
-                  The Site starts with Home, News, Gigs, Music, Photos, Videos, About and Search Pages showing this Artist&apos;s Content, in a plain
-                  greyscale look until its look is designed.
+                  The Site starts with {listOf(DEFAULT_PAGES.map((page) => page.title))} Pages showing this Artist&apos;s Content, in a plain greyscale
+                  look until its look is designed.
                 </p>
                 <Button type="submit" className="justify-self-start">
                   Add Site
@@ -125,4 +126,9 @@ export default async function ArtistPage({ params, searchParams }: Props) {
       </FormChecks>
     </>
   );
+}
+
+/** "A, B and C". */
+function listOf(items: string[]) {
+  return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }

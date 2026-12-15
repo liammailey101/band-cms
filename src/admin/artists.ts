@@ -12,7 +12,7 @@ import { log } from "../observability/log";
 import { isUuid } from "./uuid";
 import { WorkspaceError } from "./workspace-error";
 import { applyWireframes } from "../wireframes/apply-wireframes";
-import { pageWireframesFor, type WireframeChoice } from "../wireframes/wireframes";
+import type { WireframeChoice } from "../wireframes/wireframes";
 import { mainSiteIds } from "../sites/main-site";
 
 
@@ -148,12 +148,6 @@ export async function removeArtist(db: Db, workspaceId: string, artistId: string
   log.info("artist.removed", { workspaceId, artistId });
 }
 
-/** The kinds of Page a Site added from the Artist screen gets, besides its home Page and Page not found. */
-const DEFAULT_KINDS = ["news", "gigs", "releases", "photos", "videos", "about", "search"] as const;
-
-/** What a Site added from the Artist screen is built from (the New Site wizard will choose instead): the Top bar Site wireframe and each kind's first Page wireframe. */
-export const DEFAULT_WIREFRAMES: WireframeChoice = { site: "top-bar", pages: DEFAULT_KINDS.map((kind) => ({ kind, wireframe: pageWireframesFor(kind)[0].id })) };
-
 /**
  * Create a Site for one of the Workspace's Artists. It is live at once at its
  * free platform address, `<subdomain>.<PLATFORM_DOMAIN>`, in the plain
@@ -194,7 +188,7 @@ export async function createSite(
     }
     return site;
   });
-  log.info("site.created", { workspaceId, artistId, siteId: site.id, subdomain: site.subdomain, wireframes: options.wireframes?.site ?? null });
+  log.info("site.created", { workspaceId, artistId, siteId: site.id, subdomain: site.subdomain, siteWireframe: options.wireframes?.site ?? null });
   return site;
 }
 

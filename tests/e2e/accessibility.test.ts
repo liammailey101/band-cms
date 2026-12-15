@@ -6,6 +6,7 @@ import { baseUrl, platformDomain, send } from "./http";
 import { adminHost, latestLinkFor, signInAs } from "./outbox";
 import { grantCreator } from "@/ai/creator-purchase";
 import { getDb } from "@/db/client";
+import { DEFAULT_PAGES } from "@/wireframes/wireframes";
 
 /**
  * WCAG 2.2 AA checks (docs/adr/0006-wcag-2-2-aa-for-all-ui.md) of every admin screen and a Site Page,
@@ -1044,7 +1045,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
 
   // Every Page a Site added from the Artist screen gets (the default wireframes), with the Undertones' real Content;
   // tests/e2e/wireframes.test.ts checks every Site and Page wireframe with Sample content.
-  it.each(["/", "/news", "/gigs", "/releases", "/photos", "/videos", "/about", "/search"])("default wireframe Site, Page %s", async (path) => {
+  it.each(DEFAULT_PAGES.map((page) => page.path))("default wireframe Site, Page %s", async (path) => {
     const page = await signedOut.newPage();
     expect(await violations(page, `${baseUrl.protocol}//${addedSites.design}.${platformDomain}${port}${path}`)).toEqual([]);
     await page.close();

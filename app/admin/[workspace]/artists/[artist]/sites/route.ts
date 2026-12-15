@@ -1,11 +1,12 @@
-import { createSite, DEFAULT_WIREFRAMES } from "@/admin/artists";
+import { createSite } from "@/admin/artists";
+import { DEFAULT_WIREFRAMES } from "@/wireframes/wireframes";
 import { field, handleOwnerForm } from "@/admin/request-context";
 import { syncBillingAfterChange } from "@/billing/billing";
 import { getDb } from "@/db/client";
 
 type Context = { params: Promise<{ workspace: string; artist: string }> };
 
-/** Add a Site to an Artist, blank or from a Base template; it is live at its free address straight away. */
+/** Add a Site to an Artist, built from the default Wireframes in the plain greyscale look; it is live at its free address straight away. */
 export async function POST(request: Request, { params }: Context) {
   const { workspace, artist } = await params;
   const artistPath = `/artists/${encodeURIComponent(artist)}`;

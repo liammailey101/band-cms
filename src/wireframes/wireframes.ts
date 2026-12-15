@@ -20,6 +20,15 @@ export const findSiteWireframe = (id: string): SiteWireframe | null => SITE_WIRE
 export const findPageWireframe = (id: string): PageWireframe | null => PAGE_WIREFRAMES.find((w) => w.id === id) ?? null;
 export const pageWireframesFor = (kind: PageKind): PageWireframe[] => PAGE_WIREFRAMES.filter((w) => w.kind === kind);
 
+/** The kinds of Page a Site added from the Artist screen gets, besides its home Page and Page not found. */
+const DEFAULT_KINDS = ["news", "gigs", "releases", "photos", "videos", "about", "search"] as const satisfies readonly PageKind[];
+
+/** What a Site added from the Artist screen is built from (the New Site wizard will choose instead): the Top bar Site wireframe and each kind's first Page wireframe. */
+export const DEFAULT_WIREFRAMES: WireframeChoice = { site: "top-bar", pages: DEFAULT_KINDS.map((kind) => ({ kind, wireframe: pageWireframesFor(kind)[0].id })) };
+
+/** The Pages a Site built from DEFAULT_WIREFRAMES shows in its menu, home first. */
+export const DEFAULT_PAGES: { path: string; title: string }[] = (["home", ...DEFAULT_KINDS] as const).map((kind) => ({ path: PAGE_KINDS[kind].path, title: PAGE_KINDS[kind].title }));
+
 /** Settings that link to one of the Site's own Pages; such a link to a Page the Site doesn't have is left empty. */
 const LINK_SETTINGS = ["link", "secondLink", "moreLink", "buttonLink", "aboutPage"];
 /** Settings a Component can't do without; a Component whose such link names a Page the Site doesn't have is left out. */

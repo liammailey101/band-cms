@@ -1,7 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenPhoto, givenStaff, givenWorkspace } from "../../tests/fixtures";
-import { createSite, DEFAULT_WIREFRAMES, setContributorSettings } from "../admin/artists";
+import { createSite, setContributorSettings } from "../admin/artists";
+import { DEFAULT_WIREFRAMES } from "../wireframes/wireframes";
 import { setStaffRoles } from "../admin/staff";
 import { setSitePlan } from "../billing/plan";
 import { approvalQueue, approve, sendBack, submitForApproval } from "../content/approvals";

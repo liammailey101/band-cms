@@ -197,6 +197,10 @@ _Avoid_: Base template, theme, layout
 One of a few look-free arrangements of Components for one kind of Page, such as a gig list laid out as dated rows, as a table, or with the next gig as a banner. The AI site creator picks one for each Page; a Designer can later try another for that Page and keep the Site's look.
 _Avoid_: Template, layout, variant
 
+**Style example**:
+A finished look, written as custom CSS with its colours and fonts, that the AI site creator studies when it writes a Site's look. The ten looks of the retired styled templates are kept this way; customers never see or pick one.
+_Avoid_: Base template, theme, preset
+
 **Design brief**:
 What a Designer gives the AI site creator to start a design for one Site: what the Site is for, which features it has, text ideas, up to five images and up to five reference sites (a pasted link, which Band CMS screenshots itself, or uploaded screenshots), each image and reference with the Designer's note on what they like about it or should take from it. References are inspiration only; nothing is copied from them, except one the Designer marks as the Artist's own current site (confirming the Artist owns it), whose look the creator then matches as closely as it can. Images are inspiration only too, never placed on the Site.
 _Avoid_: Prompt, mood board, requirements

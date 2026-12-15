@@ -21,6 +21,8 @@ describe("Style examples", () => {
     for (const example of STYLE_EXAMPLES) {
       expect(reference).toContain(`${example.name}: ${example.description}`);
       expect(reference).toContain(example.customCss);
+      // Its colours and fonts too, which its CSS reaches through the Theme's variables.
+      for (const value of Object.values(example.tokens)) expect(reference).toContain(String(value));
     }
   });
 });
