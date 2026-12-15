@@ -23,7 +23,7 @@ import { checkDesign, type DesignCheckRun } from "./design-checks";
 import { designCustomCss } from "./design-preview";
 import { standInDesignModel } from "./stand-in-design-model";
 import { pauseError, requireCreatorBought, stepAllowance } from "./creator-purchase";
-import { aiPausedForSite, recordAiCall } from "../platform/ai-spend";
+import { aiPausedForSession, aiPausedForSite, recordAiCall } from "../platform/ai-spend";
 import { devMailer } from "../email/dev-mailer";
 
 /**
@@ -123,6 +123,8 @@ function checkDirections(answer: DirectionLook[], usable: ReadonlySet<string>) {
 
 /** Ask the model, logging what the call used and cost under the Design session, and keeping it for AI spend. */
 export async function askLogged<T>(db: Db, designSessionId: string, model: DesignModel, call: () => Promise<DesignModelAnswer<T>>) {
+  // Every call, retries and fix-ups too: a pause stops work already running (#277).
+  if (await aiPausedForSession(db, designSessionId)) throw new WorkspaceError("ai-paused");
   const started = performance.now();
   const answer = await call();
   const { usage } = answer;

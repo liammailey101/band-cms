@@ -5,7 +5,7 @@ import { givenSite } from "../../tests/fixtures";
 import { stepAllowance } from "../ai/creator-purchase";
 import { aiPurchases, artists, designSessions, platformSettings, sites } from "../db/schema";
 import type { Email } from "../email/mailer";
-import { aiPausedForSite, aiSpendFor, checkAiBudget, costsMoreThanItBrings, monthFromKey, monthOf, recordAiCall, setAiBudgetAs, setAiPausedAs } from "./ai-spend";
+import { aiPausedForSession, aiPausedForSite, aiSpendFor, checkAiBudget, costsMoreThanItBrings, monthFromKey, monthOf, recordAiCall, setAiBudgetAs, setAiPausedAs } from "./ai-spend";
 import { listOwnerPlatformLog, listPlatformLog } from "./platform-log";
 import { addPlatformStaff } from "./platform-staff";
 
@@ -51,6 +51,11 @@ describe("AI spend (#277)", () => {
     // A Pro Site brings in its AI share every month.
     await db.update(sites).set({ plan: "pro" }).where(eq(sites.id, g.site.id));
     expect((await aiSpendFor(db, monthOf(now))).incomePence).toBe(1500);
+    // ...but not in months before it was made.
+    expect((await aiSpendFor(db, monthFromKey("2020-01")!)).incomePence).toBe(0);
+    // A model the price list doesn't know is counted, at no cost.
+    await recordAiCall(db, g.session.id, { ...usage(1), model: "some-new-model" }, { mailer, now });
+    expect(await aiSpendFor(db, monthOf(now))).toMatchObject({ totalMicroUsd: 40_000_000, unpricedCalls: 1 });
   });
 
   it("emails Platform owners once at 80% of the budget and once at 100%, each month", async () => {
@@ -79,6 +84,7 @@ describe("AI spend (#277)", () => {
     for (const budget of ["abc", "1.5", "0", "-3"]) await expect(setAiBudgetAs(db, g.ll, { budget })).rejects.toMatchObject({ code: "ai-budget-invalid", field: "budget" });
     await expect(setAiBudgetAs(db, g.support, { budget: "100" })).rejects.toMatchObject({ code: "not-found" });
     await setAiBudgetAs(db, g.ll, { budget: "1,000" });
+    await setAiBudgetAs(db, g.ll, { budget: "1000" }); // unchanged: not logged, and doesn't warn again
     await setAiBudgetAs(db, g.ll, { budget: "" });
     expect((await listPlatformLog(db, { kind: "ai.budget_set" }, { page: 1, size: 5 })).items.map((e) => e.summary)).toEqual(["Removed the monthly AI budget", "Set the monthly AI budget to $1,000.00"]);
   });
@@ -95,8 +101,10 @@ describe("AI spend (#277)", () => {
     await setAiPausedAs(db, g.ll, { workspaceId: g.workspaceId, paused: false, reason: "Sorted" });
     expect(await aiPausedForSite(db, g.site.id)).toBe(false);
 
+    await expect(setAiPausedAs(db, g.ll, { workspaceId: "nope", paused: true, reason: "x" })).rejects.toMatchObject({ code: "workspace-not-found" });
     await setAiPausedAs(db, g.ll, { paused: true, reason: "Model outage" });
     expect(await aiPausedForSite(db, g.site.id)).toBe(true);
+    expect(await aiPausedForSession(db, g.session.id)).toBe(true);
     await setAiPausedAs(db, g.ll, { paused: false, reason: "Back" });
     expect(await aiPausedForSite(db, g.site.id)).toBe(false);
   });

@@ -1,4 +1,5 @@
-import { and, desc, eq, gte, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { isUuid } from "../admin/uuid";
 import type { ModelUsage } from "../ai/design-model";
 import { costEstimateUsd } from "../ai/design-model";
 import { billedSite } from "../billing/billed-site";
@@ -15,7 +16,8 @@ import type { SignedInPlatformStaff } from "./sign-in";
 /**
  * AI spend (#277): what the AI site creator's model calls cost, by
  * Workspace and Site, beside what each paid for AI; a monthly budget with
- * emails to Platform owners at 80% and 100%; and a switch that pauses the
+ * emails to Platform owners at 80% and 100% (only 100% when one call passes
+ * both); and a switch that pauses the
  * creator for one Workspace or for everyone. Nothing stops by itself beyond
  * the creator's own fair-use caps.
  */
@@ -76,6 +78,12 @@ export async function aiPausedForSite(db: Pick<Db, "select">, siteId: string) {
   return Boolean(row && (row.workspacePaused || row.allPaused));
 }
 
+/** Whether the AI site creator is paused for this Design session's Workspace, or for everyone. */
+export async function aiPausedForSession(db: Pick<Db, "select">, designSessionId: string) {
+  const [session] = await db.select({ siteId: designSessions.siteId }).from(designSessions).where(eq(designSessions.id, designSessionId));
+  return session ? aiPausedForSite(db, session.siteId) : false;
+}
+
 type BudgetOptions = { mailer: Mailer; now?: Date; platformOrigin?: string };
 
 /**
@@ -85,17 +93,17 @@ type BudgetOptions = { mailer: Mailer; now?: Date; platformOrigin?: string };
  */
 export async function recordAiCall(db: Db, designSessionId: string, usage: ModelUsage, options: BudgetOptions) {
   try {
-    const [where] = await db
+    const [owner] = await db
       .select({ siteId: sites.id, workspaceId: artists.workspaceId })
       .from(designSessions)
       .innerJoin(sites, eq(designSessions.siteId, sites.id))
       .innerJoin(artists, eq(sites.artistId, artists.id))
       .where(eq(designSessions.id, designSessionId));
-    if (!where) return;
+    if (!owner) return;
     const cost = costEstimateUsd(usage);
     await db.insert(aiCalls).values({
-      workspaceId: where.workspaceId,
-      siteId: where.siteId,
+      workspaceId: owner.workspaceId,
+      siteId: owner.siteId,
       designSessionId,
       model: usage.model,
       inputTokens: usage.inputTokens,
@@ -173,6 +181,7 @@ export async function aiSpendFor(db: Db, month: Month) {
       siteId: aiCalls.siteId,
       spent: sql<number>`coalesce(sum(${aiCalls.costMicroUsd}), 0)::bigint`,
       calls: sql<number>`count(*)::int`,
+      unpriced: sql<number>`(count(*) filter (where ${aiCalls.costMicroUsd} is null))::int`,
     })
     .from(aiCalls)
     .where(and(gte(aiCalls.createdAt, month.from), lt(aiCalls.createdAt, month.to)))
@@ -182,10 +191,13 @@ export async function aiSpendFor(db: Db, month: Month) {
     .from(aiPurchases)
     .where(and(eq(aiPurchases.status, "paid"), isNotNull(aiPurchases.activeFrom), gte(aiPurchases.activeFrom, month.from), lt(aiPurchases.activeFrom, month.to)))
     .groupBy(aiPurchases.siteId, aiPurchases.kind);
+  // On Pro now, made before the month ended, billed by its end, in a Workspace not closed before it began.
   const proSites = await db
     .select({ siteId: sites.id })
     .from(sites)
-    .where(and(eq(sites.plan, "pro"), billedSite(month.to)));
+    .innerJoin(artists, eq(sites.artistId, artists.id))
+    .innerJoin(workspaces, eq(artists.workspaceId, workspaces.id))
+    .where(and(eq(sites.plan, "pro"), lt(sites.createdAt, month.to), billedSite(month.to), or(isNull(workspaces.closedAt), gte(workspaces.closedAt, month.from))));
 
   const income = new Map<string, number>();
   const add = (siteId: string, pence: number) => income.set(siteId, (income.get(siteId) ?? 0) + pence);
@@ -233,6 +245,8 @@ export async function aiSpendFor(db: Db, month: Month) {
   for (const w of workspacesSpend) w.sites.sort((a, b) => b.spentMicroUsd - a.spentMicroUsd || a.siteName.localeCompare(b.siteName));
   return {
     totalMicroUsd: workspacesSpend.reduce((sum, w) => sum + w.spentMicroUsd, 0),
+    /** Calls to a model the price list doesn't know: their cost isn't in the totals. */
+    unpricedCalls: spend.reduce((sum, s) => sum + s.unpriced, 0),
     incomePence: workspacesSpend.reduce((sum, w) => sum + w.incomePence, 0),
     workspaces: workspacesSpend,
   };
@@ -259,9 +273,10 @@ export async function setAiBudgetAs(db: Db, actor: SignedInPlatformStaff, input:
   if (text !== "" && !/^\d{1,7}$/.test(text)) throw new PlatformError("ai-budget-invalid", "budget");
   const budget = text === "" ? null : Number(text);
   if (budget === 0) throw new PlatformError("ai-budget-invalid", "budget");
-  await db.transaction(async (tx) => {
-    await settings(tx);
-    // A new budget may warn again this month.
+  const unchanged = await db.transaction(async (tx) => {
+    const current = await settings(tx);
+    if (current.aiBudgetUsd === budget) return true;
+    // A different budget may warn again this month.
     await tx.update(platformSettings).set({ aiBudgetUsd: budget, aiBudgetWarnedPercent: 0 }).where(eq(platformSettings.id, 1));
     await recordPlatformChange(tx, {
       actor: { id: actor.id, name: actor.name },
@@ -289,10 +304,11 @@ export async function setAiPausedAs(db: Db, actor: SignedInPlatformStaff, input:
       await recordPlatformChange(tx, { actor: { id: actor.id, name: actor.name }, kind, summary: input.paused ? "Paused the AI site creator for everyone" : "Let the AI site creator run again for everyone", reason });
       return;
     }
+    if (!isUuid(input.workspaceId)) throw new PlatformError("workspace-not-found");
     const [workspace] = await tx
       .update(workspaces)
       .set({ aiPausedAt: input.paused ? now : null })
-      .where(sql`${workspaces.id}::text = ${input.workspaceId}`)
+      .where(eq(workspaces.id, input.workspaceId))
       .returning({ id: workspaces.id, name: workspaces.name });
     if (!workspace) throw new PlatformError("workspace-not-found");
     await recordPlatformChange(tx, {

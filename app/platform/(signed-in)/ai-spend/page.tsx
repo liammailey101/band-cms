@@ -122,7 +122,8 @@ export default async function AiSpendPage({ searchParams }: Props) {
         </TableBody>
       </Table>
       <p className="mt-2 mb-8 max-w-3xl text-sm text-muted-foreground">
-        Paid for AI: creator purchases and step packs paid that month, and each billed Pro Site&apos;s AI share (Pro&apos;s price over Plus&apos;s). Builds and packs given free bring in nothing.
+        Paid for AI: creator purchases and step packs paid that month (at list price), and each billed Pro Site&apos;s AI share (Pro&apos;s price over Plus&apos;s, for Sites on Pro now). Builds and packs given free bring in nothing.
+        {spend.unpricedCalls > 0 ? ` ${spend.unpricedCalls} calls were to a model the price list doesn't know, so their cost isn't counted.` : ""}
       </p>
 
       <div className="grid max-w-3xl gap-6">
