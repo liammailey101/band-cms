@@ -34,6 +34,14 @@ Platform staff who help customers: they see Workspaces, answer help requests and
 A Workspace whose Sites show only a plain "temporarily unavailable" page, and whose Staff can sign in, pay, see Billing and export but not publish. It happens by itself about two weeks after payment fails, or 30 days after an invited Workspace started without adding payment (unless its Sites are free), and Platform staff can suspend or lift one by hand with a reason. Paying lifts it at once; nothing is deleted.
 _Avoid_: Disabled, locked, closed, cancelled
 
+**View as**:
+Platform staff seeing a Workspace's admin exactly as one of its owners would, read-only, to help them. Allowed only while the Workspace has given Support access, except that a Platform owner may in an emergency, giving a reason, when the Workspace's owners are emailed at once. Every use is logged where the Workspace's owners can see it.
+_Avoid_: Impersonate, log in as, masquerade
+
+**Support access**:
+A Workspace owner's permission for Platform staff to use View as on their Workspace for the next 7 days, given on the Get help form or in their admin, and withdrawable at any time.
+_Avoid_: Consent, access grant
+
 ### People and roles
 
 **Staff**:
