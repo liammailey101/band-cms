@@ -1,4 +1,4 @@
-import { BuildingIcon, HistoryIcon, LayoutDashboardIcon, LifeBuoyIcon, SparklesIcon, UserCogIcon, type LucideIcon } from "lucide-react";
+import { BuildingIcon, HistoryIcon, LayoutDashboardIcon, LifeBuoyIcon, SparklesIcon, TrendingUpIcon, UserCogIcon, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ShellFrame } from "../../admin/shell/shell-frame";
@@ -13,6 +13,7 @@ const ICONS: Record<PlatformNavIcon, LucideIcon> = {
   workspaces: BuildingIcon,
   help: LifeBuoyIcon,
   ai: SparklesIcon,
+  business: TrendingUpIcon,
   log: HistoryIcon,
   staff: UserCogIcon,
 };
