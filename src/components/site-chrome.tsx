@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { musicGroup } from "../content/artist-structured-data";
+import { jsonLdScript } from "../content/json-ld";
 import { siteArtistProfile } from "../content/sample-artist";
 import type { ArtistLink } from "../db/schema";
 import { loadArtistMedia } from "../media/media";
@@ -503,7 +505,8 @@ const footerSchema = z.object({
   showSocial: z.boolean(),
 });
 type FooterProps = z.infer<typeof footerSchema>;
-type FooterData = { social: ArtistLink[]; year: number; name: string };
+/** `group`: the Artist as JSON-LD (src/content/artist-structured-data.ts), or null with no profile. */
+type FooterData = { social: ArtistLink[]; year: number; name: string; group: ReturnType<typeof musicGroup> | null };
 
 /** The Site footer: links, social icons and a line of small print, where {year} becomes this year. */
 export function Footer({ links, text, showSocial, data }: FooterProps & { data: FooterData }) {
@@ -528,6 +531,7 @@ export function Footer({ links, text, showSocial, data }: FooterProps & { data: 
         {showSocial ? <SocialIconList links={data.social} label="Follow us" /> : null}
         {smallPrint ? <p className="c-footer__text">{smallPrint}</p> : null}
       </div>
+      {data.group ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(data.group) }} /> : null}
     </footer>
   );
 }
@@ -550,6 +554,7 @@ export const footerComponent = defineComponent<FooterProps, FooterData>({
       social: props.showSocial && profile ? [...profile.socialLinks, ...profile.supporterLinks] : [],
       year: Number(new Intl.DateTimeFormat("en-GB", { year: "numeric", timeZone: "Europe/London" }).format(context.now)),
       name: profile?.name ?? "",
+      group: profile ? musicGroup(profile) : null,
     };
   },
   classNames: [

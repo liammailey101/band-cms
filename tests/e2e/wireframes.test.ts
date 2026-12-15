@@ -8,6 +8,7 @@ import { getDb } from "@/db/client";
 import { pages, sites, staff, workspaces } from "@/db/schema";
 import { createPreviewLink } from "@/page-builder/page-builder";
 import { PREVIEW_PREFIX } from "@/sites/current-site";
+import { LEGAL_PATHS } from "@/sites/legal-documents";
 import { applyWireframes } from "@/wireframes/apply-wireframes";
 import { PAGE_KINDS, PAGE_WIREFRAMES, pageWireframesFor, SITE_WIREFRAMES, type WireframeChoice } from "@/wireframes/wireframes";
 
@@ -32,7 +33,8 @@ const pagesOfRound = (n: number): WireframeChoice["pages"] =>
     return { kind, wireframe: options[Math.min(n, options.length - 1)].id };
   });
 
-type Check = { label: string; url: string };
+/** `status`: the HTTP status the address should answer with (200 when not given). */
+type Check = { label: string; url: string; status?: number };
 const checks: Check[] = [];
 
 let browser: Browser;
@@ -69,6 +71,12 @@ beforeAll(async () => {
       if (build.only && !(kind && build.only.has(kind))) continue;
       const token = await createPreviewLink(db, actor, page.id);
       checks.push({ label: `${build.label} ${page.detailOf ? `${page.detailOf} detail` : page.path}`, url: `${baseUrl.protocol}//${subdomain}.${platformDomain}${port}/${PREVIEW_PREFIX}/${token}` });
+    }
+    // The live Site's generated Legal pages, and its own Page not found at an address it doesn't have.
+    if (build.label === "top-bar") {
+      const live = `${baseUrl.protocol}//${subdomain}.${platformDomain}${port}`;
+      for (const path of Object.values(LEGAL_PATHS)) checks.push({ label: `${build.label} live ${path}`, url: `${live}${path}` });
+      checks.push({ label: `${build.label} live 404`, url: `${live}/no-such-page`, status: 404 });
     }
   }
 
@@ -110,7 +118,7 @@ describe("wireframes with Sample content", () => {
     const failures: string[] = [];
     for (const check of checks) {
       const res = await page.goto(check.url);
-      if ((res?.status() ?? 500) >= 400) {
+      if ((res?.status() ?? 500) !== (check.status ?? 200)) {
         failures.push(`${check.label}: HTTP ${res?.status()}`);
         continue;
       }

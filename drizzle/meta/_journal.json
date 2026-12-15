@@ -579,8 +579,15 @@
     {
       "idx": 82,
       "version": "7",
-      "when": 1797375714974,
-      "tag": "0082_site_wizard_inspiration",
+      "when": 1797373106225,
+      "tag": "0082_workspace_closing",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1797376251852,
+      "tag": "0083_site_wizard_inspiration",
       "breakpoints": true
     }
   ]

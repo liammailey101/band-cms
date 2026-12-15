@@ -1,4 +1,5 @@
 import type { ContentType } from "../db/schema";
+import { NOT_FOUND_PATH } from "../sites/resolve-path";
 import type { ComponentSpec, WireframePage } from "./component-specs";
 
 /**
@@ -29,6 +30,7 @@ export const PAGE_KINDS = {
   links: { path: "/links", title: "Links", nav: null },
   search: { path: "/search", title: "Search", nav: null },
   countdown: { path: "/launch", title: "Coming soon", nav: null },
+  "not-found": { path: NOT_FOUND_PATH, title: "Page not found", nav: null },
 } as const satisfies Record<string, { path: string; title: string; nav: string | null }>;
 
 export type PageKind = keyof typeof PAGE_KINDS;
@@ -83,6 +85,9 @@ const videoDetail = (layout: "list" | "posters"): PageWireframe["detail"] => ({
   layout: { path: "/videos/{slug}", title: "Video gallery", components: [{ type: "video-gallery-header" }, { type: "video-gallery", props: { layout } }] },
 });
 
+/** One column of big links under the Artist's name, for a link hub home Page or a bio link Page. */
+const LINK_HUB: ComponentSpec[] = [{ type: "link-list", props: { heading: "{name}", headingLevel: "h1", showRelease: true, gigs: 3, news: 1 } }];
+
 export const PAGE_WIREFRAMES: PageWireframe[] = [
   {
     id: "hero-led",
@@ -127,7 +132,7 @@ export const PAGE_WIREFRAMES: PageWireframe[] = [
     kind: "home",
     name: "Link hub",
     description: "One column of big links under the Artist's name: the latest release, next gigs, latest news and the Artist's own links.",
-    components: [{ type: "link-list", props: { heading: "{name}", headingLevel: "h1", showRelease: true, gigs: 3, news: 1 } }],
+    components: LINK_HUB,
   },
   {
     id: "news-card-grid",
@@ -279,6 +284,120 @@ export const PAGE_WIREFRAMES: PageWireframe[] = [
     name: "Full story",
     description: "The Artist's biography, then the line-up, press quotes and links to follow.",
     components: [pageTitle("About"), { type: "artist-bio" }, { type: "lineup-grid" }, { type: "press-quotes" }, { type: "artist-links", props: { heading: "Follow" } }],
+  },
+  {
+    id: "about-sidebar",
+    kind: "about",
+    name: "Bio beside a photo",
+    description: "The Artist's photo beside its biography (above it on phones), then where to follow.",
+    components: [pageTitle("About"), { type: "artist-bio", props: { length: "both", showPhoto: true } }, { type: "artist-links", props: { heading: "Follow" } }],
+  },
+  {
+    id: "lineup-grid",
+    kind: "lineup",
+    name: "Line-up grid",
+    description: "Each member's photo, name and part, several to a row, with their bios.",
+    components: [pageTitle("Line-up"), { type: "lineup-grid", props: { heading: "", showBios: true } }],
+  },
+  {
+    id: "lineup-then-past",
+    kind: "lineup",
+    name: "Line-up, then past members",
+    description: "Today's members with photos and bios, then past members by name only.",
+    components: [
+      pageTitle("Line-up"),
+      { type: "lineup-grid", props: { heading: "", which: "current", showBios: true } },
+      { type: "lineup-grid", props: { heading: "Past members", which: "past", showPhotos: false } },
+    ],
+  },
+  {
+    id: "press-quotes",
+    kind: "press",
+    name: "Press quotes",
+    description: "What the press have said, each quote with its source, then the press photos to download.",
+    components: [pageTitle("Press"), { type: "press-quotes", props: { heading: "", limit: 30 } }, { type: "press-photos" }],
+  },
+  {
+    id: "epk",
+    kind: "epk",
+    name: "Electronic press kit",
+    description: "Everything a promoter or journalist needs on one Page: the bio, press photos and files to download (each naming its type and size), quotes, something to listen to, the tech rider and who to book with.",
+    components: [
+      pageTitle("Press kit"),
+      { type: "artist-bio", props: { heading: "Biography", length: "both" } },
+      { type: "press-photos" },
+      { type: "downloads" },
+      { type: "press-quotes", props: { limit: 6 } },
+      { type: "release-latest", props: { heading: "Listen", titleLevel: "h2" } },
+      { type: "tech-rider" },
+      { type: "booking-contact" },
+    ],
+  },
+  {
+    id: "fan-club",
+    kind: "fan-club",
+    name: "Fan club",
+    description: "Sign up or sign in; signed-in Fans see their membership card, presale codes and an invite for a friend; then Fan stories.",
+    components: [pageTitle("Fan club"), { type: "fan-club" }, { type: "membership-card" }, { type: "presale-codes" }, { type: "fan-invite" }, { type: "fan-stories" }],
+  },
+  {
+    id: "mailing-list-page",
+    kind: "mailing-list",
+    name: "Mailing list",
+    description: "The mailing list sign-up on a Page of its own.",
+    components: [pageTitle("Mailing list"), { type: "mailing-list", props: { heading: "", intro: "News, new music and tour dates, straight to your inbox." } }],
+  },
+  {
+    id: "contact-form",
+    kind: "enquiry",
+    name: "Contact form",
+    description: "A contact form, kept under Enquiries in the admin, then who to contact for bookings.",
+    components: [pageTitle("Contact"), { type: "enquiry-form", props: { heading: "", inboxOnly: true } }, { type: "booking-contact" }],
+  },
+  {
+    id: "book-us-form",
+    kind: "book-us",
+    name: "Booking form",
+    description: "A booking enquiry asking for the date, venue, town and audience, then the booking contact and tech rider.",
+    components: [
+      pageTitle("Book us"),
+      {
+        type: "enquiry-form",
+        props: {
+          heading: "",
+          formName: "Booking",
+          fields: "Your name | text | required\nDate of the show | date | required\nVenue or event | text | required\nTown or city | text | required\nExpected audience | number\nAnything else | long text",
+          inboxOnly: true,
+        },
+      },
+      { type: "booking-contact" },
+      { type: "tech-rider" },
+    ],
+  },
+  {
+    id: "links-page",
+    kind: "links",
+    name: "Link page",
+    description: "A single column of big links for a bio link: the latest release, next gigs, latest news and the Artist's own links.",
+    components: LINK_HUB,
+  },
+  {
+    id: "countdown-launch",
+    kind: "countdown",
+    name: "Launch countdown",
+    description: "A countdown to a launch, for a Home takeover, with an Enter site link (to the news) and the mailing list sign-up.",
+    components: [pageTitle("Coming soon"), { type: "countdown" }, { type: "button", props: { label: "Enter site", link: "/news" } }, { type: "mailing-list" }],
+  },
+  {
+    id: "not-found-page",
+    kind: "not-found",
+    name: "Page not found",
+    description: "Says the Page can't be found, links home, and offers search when the Site has it.",
+    components: [
+      pageTitle("Page not found"),
+      { type: "rich-text", props: { blocks: [{ type: "paragraph", text: "Sorry, we can't find that page. It may have moved. Go to the [home page](/)." }] } },
+      { type: "search-box", props: { resultsPage: "/search" } },
+    ],
   },
   {
     id: "search-page",

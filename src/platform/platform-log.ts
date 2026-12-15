@@ -26,6 +26,10 @@ export const PLATFORM_LOG_KINDS = {
   "workspace.free_builds_given": "Free AI builds given",
   "workspace.suspended": "Workspace suspended",
   "workspace.lifted": "Suspension lifted",
+  "workspace.closed": "Workspace closed",
+  "workspace.reopened": "Workspace reopened",
+  "workspace.deleted": "Closed Workspace deleted",
+  "workspace.export_downloaded": "Artist export downloaded",
   "site.billing_changed": "Site's free period or Plan changed",
 } as const;
 

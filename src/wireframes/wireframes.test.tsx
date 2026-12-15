@@ -1,3 +1,4 @@
+import { NOT_FOUND_PATH } from "../sites/resolve-path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PageView } from "../components/page-view";
@@ -114,7 +115,7 @@ describe("Putting wireframes together as a Site", () => {
   it("puts the home Page first, each Page at its kind's address, and links every Page with a menu label in that order", () => {
     const site = assembleWireframes({ site: "top-bar", pages: [{ kind: "gigs", wireframe: "gigs-date-list" }, { kind: "news", wireframe: "news-card-grid" }, { kind: "search", wireframe: "search-page" }] });
 
-    expect(site.pages.map((p) => [p.path, p.title])).toEqual([["/", "Home"], ["/gigs", "Gigs"], ["/news", "News"], ["/search", "Search"]]);
+    expect(site.pages.map((p) => [p.path, p.title])).toEqual([["/", "Home"], ["/gigs", "Gigs"], ["/news", "News"], ["/search", "Search"], ["/not-found", "Page not found"]]);
     const [header, , footer] = componentsOf(site.frame);
     expect(header.props).toMatchObject({ navigation: "Home | /\nGigs | /gigs\nNews | /news", searchLink: "/search", arrangement: "bar" });
     expect(footer.props.links).toBe("Search | /search\nPrivacy | /privacy\nCookies | /cookies\nAccessibility | /accessibility");
@@ -124,10 +125,19 @@ describe("Putting wireframes together as a Site", () => {
   it("leaves out links to Pages the Site doesn't have", () => {
     const site = assembleWireframes({ site: "minimal", pages: [] });
 
-    expect(site.pages.map((p) => p.path)).toEqual(["/"]);
+    expect(site.pages.map((p) => p.path)).toEqual(["/", "/not-found"]);
     const home = componentsOf(site.pages[0].components);
     expect(home.find((c) => c.type === "news-latest")!.props.moreLink).toBe("");
     expect(componentsOf(site.frame)[0].props).toMatchObject({ searchLink: "", arrangement: "menu" });
+  });
+
+  it("always gives the Site its own Page not found, with a search box only when the Site has search", () => {
+    const plain = assembleWireframes({ site: "top-bar", pages: [] });
+    const notFound = plain.pages.find((p) => p.path === NOT_FOUND_PATH)!;
+    expect(componentsOf(notFound.components).map((c) => c.type)).toEqual(["hero-banner", "rich-text"]);
+    const searched = assembleWireframes({ site: "top-bar", pages: [{ kind: "search", wireframe: "search-page" }] });
+    expect(componentsOf(searched.pages.find((p) => p.path === NOT_FOUND_PATH)!.components).map((c) => c.type)).toContain("search-box");
+    expect(componentsOf(searched.frame)[0].props.navigation).not.toContain("not-found");
   });
 
   it("refuses an unknown wireframe, one of another kind, or a kind chosen twice", () => {

@@ -96,6 +96,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "theme-version-unusable": "That Theme version uses something no longer available, such as a font, so it can't be restored.",
   "template-unknown": "That Base template is not available. Choose another, or start blank.",
   "billing-not-configured": "Billing isn't switched on yet. Nothing is charged until it is.",
+  "close-name-wrong": "Type the Workspace's name exactly as shown to close it.",
   "billing-already-set-up": "Payment details are already set up. Use Manage payment details to change them.",
   "billing-not-set-up": "Add payment details first.",
   "billing-nothing-to-pay": "None of your Sites are billed at the moment, so there's nothing to pay yet.",

@@ -47,13 +47,14 @@ async function owesUnpaid(db: Pick<Db, "select">, workspaceId: string, now: Date
   return detailsMissing && row.dueBy !== null && row.dueBy <= now;
 }
 
-async function emailOwners(db: Db, workspace: { id: string; name: string; slug: string }, standing: StandingEmail["standing"], options: StandingOptions) {
+/** Email each owner of the Workspace about its standing, when a mailer and the admin's address are given. A failed send is logged, never thrown. */
+export async function emailOwners(db: Db, workspace: { id: string; name: string; slug: string }, standing: StandingEmail["standing"], options: StandingOptions, extra: Pick<StandingEmail, "on" | "reason"> = {}) {
   if (!options.mailer || !options.adminOrigin) return;
   const owners = await db.select({ email: staff.email }).from(staff).where(and(eq(staff.workspaceId, workspace.id), eq(staff.isOwner, true)));
   const link = `${options.adminOrigin.replace(/\/$/, "")}/${workspace.slug}/billing`;
   for (const owner of owners) {
     try {
-      await options.mailer.send({ kind: "workspace-standing", standing, to: owner.email, workspaceName: workspace.name, link });
+      await options.mailer.send({ kind: "workspace-standing", standing, to: owner.email, workspaceName: workspace.name, link, ...extra });
     } catch (error) {
       log.error("billing.standing_email_failed", error, { workspaceId: workspace.id, standing });
     }
@@ -87,7 +88,7 @@ export async function checkStanding(db: Db, workspaceId: string, options: Standi
       return { workspace, change: "suspended" as const };
     }
     if (!owes && workspace.suspendedFor === "payment") {
-      await tx.update(workspaces).set({ suspendedAt: null, suspendedFor: null }).where(eq(workspaces.id, workspaceId));
+      await tx.update(workspaces).set({ suspendedAt: null, suspendedFor: null, closingWarnings: 0 }).where(eq(workspaces.id, workspaceId));
       await recordPlatformChange(tx, {
         actor: BILLING_ACTOR,
         kind: "workspace.lifted",

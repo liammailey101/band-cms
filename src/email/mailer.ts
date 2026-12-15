@@ -56,9 +56,20 @@ export type PlatformEmail = { kind: "platform-sign-in"; to: string; link: string
 /**
  * To each owner of a Workspace, about its standing (#273): a payment failed
  * (Stripe retries for about two weeks), it was Suspended for non-payment, or
- * that was lifted. `link` opens its Billing screen.
+ * that was lifted; it will be closed soon after months Suspended, or it was
+ * closed (#274). `link` opens its Billing screen.
  */
-export type StandingEmail = { kind: "workspace-standing"; standing: "payment-failed" | "suspended" | "lifted"; to: string; workspaceName: string; link: string };
+export type StandingEmail = {
+  kind: "workspace-standing";
+  standing: "payment-failed" | "suspended" | "lifted" | "closing-soon" | "closed" | "exported";
+  to: string;
+  workspaceName: string;
+  link: string;
+  /** For "closing-soon": the day it will be closed; for "closed": the day everything in it is deleted for good (#274). */
+  on?: string;
+  /** Why Band CMS did it, when a Platform owner did (closed, or downloaded an export). */
+  reason?: string;
+};
 
 /** Every email the platform sends. */
 export type Email = PlatformEmail | StandingEmail | AdminEmail | FanEmail | EnquiryEmail | SocialPostFailedEmail | HelpRequestEmail | AiCreatorAskEmail;
