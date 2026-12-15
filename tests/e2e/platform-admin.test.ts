@@ -1,0 +1,211 @@
+import AxeBuilder from "@axe-core/playwright";
+import { chromium, type Browser, type Page } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { getDb } from "@/db/client";
+import { addPlatformStaff } from "@/platform/platform-staff";
+import { totpCode, totpStep } from "@/platform/totp";
+import { baseUrl, platformDomain, send, type HttpResponse } from "./http";
+import { adminHost, emailsTo, latestLinkFor, signInAs } from "./outbox";
+
+/**
+ * The Platform admin (#267, ADR 0012) at platform.<PLATFORM_DOMAIN>: emailed
+ * link plus a second step, its own sessions, and its shell's accessibility.
+ */
+const platformHost = `platform.${platformDomain}`;
+const port = baseUrl.port ? `:${baseUrl.port}` : "";
+const platform = (path: string) => `${baseUrl.protocol}//${platformHost}${port}${path}`;
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const run = Date.now().toString(36);
+
+function platformCookie(res: HttpResponse) {
+  const pair = [res.headers["set-cookie"] ?? []].flat().find((c) => c.startsWith("bandcms_platform_session="));
+  return pair?.split(";")[0] ?? "";
+}
+
+/** Use the newest emailed link for `email`: the half-finished session's cookie. */
+async function useLink(email: string) {
+  const token = (await latestLinkFor(email)).searchParams.get("token")!;
+  const confirm = await send(platformHost, "/sign-in/confirm", { form: { token } });
+  expect(confirm.status).toBe(303);
+  expect(confirm.headers.location).toBe("/sign-in/second-step");
+  return platformCookie(confirm);
+}
+
+/** Sign in for the first time over HTTP, setting up an authenticator app. Returns the signed-in cookie and the app's secret. */
+async function firstSignIn(email: string) {
+  await send(platformHost, "/sign-in/send", { form: { email } });
+  const half = await useLink(email);
+  const setUp = await send(platformHost, "/sign-in/second-step", { cookie: half });
+  const secret = /data-totp-secret="([A-Z2-7]+)"/.exec(setUp.body)![1];
+  const done = await send(platformHost, "/sign-in/set-up-code", { form: { code: totpCode(secret, totpStep(new Date())) }, cookie: half });
+  expect(done.status).toBe(303);
+  expect(done.headers.location).toBe("/");
+  return { cookie: platformCookie(done), secret };
+}
+
+describe("Platform admin sign-in", () => {
+  const ownerEmail = `owner-${run}@bandcms.test`;
+  const supportEmail = `support-${run}@bandcms.test`;
+  let ownerCookie = "";
+
+  beforeAll(async () => {
+    await addPlatformStaff(getDb(), { email: ownerEmail, name: "Platform Owner", role: "owner" });
+  });
+
+  it("needs the emailed link and then a second step", async () => {
+    expect((await send(platformHost, "/")).headers.location).toBe("/sign-in");
+    await send(platformHost, "/sign-in/send", { form: { email: ownerEmail } });
+    expect((await emailsTo(ownerEmail)).at(-1)).toMatchObject({ kind: "platform-sign-in" });
+    const half = await useLink(ownerEmail);
+    // The link alone opens nothing.
+    expect((await send(platformHost, "/", { cookie: half })).headers.location).toBe("/sign-in/second-step");
+    expect((await send(platformHost, "/staff/add", { form: { name: "X", email: `x-${run}@bandcms.test`, role: "owner" }, cookie: half })).headers.location).toBe("/sign-in");
+
+    const setUp = await send(platformHost, "/sign-in/second-step", { cookie: half });
+    const secret = /data-totp-secret="([A-Z2-7]+)"/.exec(setUp.body)![1];
+    const wrong = await send(platformHost, "/sign-in/set-up-code", { form: { code: "000000" }, cookie: half });
+    expect(wrong.headers.location).toBe("/sign-in/second-step?error=code-wrong");
+    const done = await send(platformHost, "/sign-in/set-up-code", { form: { code: totpCode(secret, totpStep(new Date())) }, cookie: half });
+    ownerCookie = platformCookie(done);
+    expect(ownerCookie).not.toBe(half);
+    expect([done.headers["set-cookie"] ?? []].flat()[0]).toMatch(/HttpOnly/i);
+
+    const home = await send(platformHost, "/", { cookie: ownerCookie });
+    expect(home.status).toBe(200);
+    expect(home.body).toContain("Platform staff");
+    // The half-finished session's token was replaced, not promoted.
+    expect((await send(platformHost, "/", { cookie: half })).headers.location).toBe("/sign-in");
+  });
+
+  it("asks for an authenticator code the next time", async () => {
+    await send(platformHost, "/sign-in/send", { form: { email: ownerEmail } });
+    const half = await useLink(ownerEmail);
+    const page = await send(platformHost, "/sign-in/second-step", { cookie: half });
+    expect(page.body).toContain("Confirm it");
+    expect(page.body).not.toContain("data-totp-secret");
+    // Someone with only the link can't set up a new way in.
+    expect((await send(platformHost, "/sign-in/set-up-code", { form: { code: "123456" }, cookie: half })).headers.location).toBe("/sign-in?error=sign-in-ended");
+  });
+
+  it("keeps Workspace Staff sessions and Platform sessions apart", async () => {
+    const staffCookie = await signInAs("midnight-mango", "owner@midnightmango.test");
+    expect((await send(platformHost, "/", { cookie: staffCookie })).headers.location).toBe("/sign-in");
+    expect((await send(platformHost, "/staff", { cookie: staffCookie })).headers.location).toBe("/sign-in");
+    expect((await send(adminHost, "/midnight-mango", { cookie: ownerCookie })).headers.location).toBe("/midnight-mango/sign-in");
+    // The Workspace admin's sign-in address doesn't know Platform staff.
+    await send(adminHost, "/midnight-mango/sign-in/send", { form: { email: ownerEmail } });
+    expect((await emailsTo(ownerEmail)).filter((e) => e.kind !== "platform-sign-in")).toEqual([]);
+  });
+
+  it("lets a Platform owner add Platform support, who can't manage staff", async () => {
+    const added = await send(platformHost, "/staff/add", { form: { name: "Support Person", email: supportEmail, role: "support" }, cookie: ownerCookie });
+    expect(added.headers.location).toBe("/staff?added=1");
+    expect((await emailsTo(supportEmail)).at(-1)).toMatchObject({ kind: "platform-sign-in" });
+
+    const refused = await send(platformHost, "/staff/add", { form: { name: "Again", email: supportEmail, role: "support" }, cookie: ownerCookie });
+    expect(refused.headers.location).toBe("/staff?error=email-taken&field=email");
+    expect((await send(platformHost, "/staff/add", { form: { name: "X", email: `x-${run}@bandcms.test`, role: "owner" }, cookie: ownerCookie, origin: "https://evil.example" })).status).toBe(403);
+
+    const { cookie: supportCookie } = await firstSignIn(supportEmail);
+    expect((await send(platformHost, "/", { cookie: supportCookie })).body).not.toContain('href="/staff"');
+    expect((await send(platformHost, "/staff", { cookie: supportCookie })).status).toBe(404);
+    expect((await send(platformHost, "/staff/add", { form: { name: "X", email: `x-${run}@bandcms.test`, role: "owner" }, cookie: supportCookie })).status).toBe(403);
+  });
+
+  it("signs out", async () => {
+    await addPlatformStaff(getDb(), { email: `signout-${run}@bandcms.test`, name: "Sign Out", role: "support" });
+    const { cookie } = await firstSignIn(`signout-${run}@bandcms.test`);
+    await send(platformHost, "/sign-out", { method: "POST", cookie });
+    expect((await send(platformHost, "/", { cookie })).headers.location).toBe("/sign-in");
+  });
+});
+
+describe("Platform admin in a browser", () => {
+  let browser: Browser;
+  const passkeyEmail = `passkey-${run}@bandcms.test`;
+  const a11yEmail = (scheme: string) => `a11y-${scheme}-${run}@bandcms.test`;
+
+  beforeAll(async () => {
+    browser = await chromium.launch({
+      executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
+      args: [`--host-resolver-rules=MAP *.${platformDomain} ${baseUrl.hostname}`],
+    });
+    await addPlatformStaff(getDb(), { email: passkeyEmail, name: "Passkey Person", role: "support" });
+    for (const scheme of ["light", "dark"]) await addPlatformStaff(getDb(), { email: a11yEmail(scheme), name: "Access Checker", role: "owner" });
+  });
+  afterAll(async () => {
+    await browser?.close();
+  });
+
+  async function openLink(page: Page, email: string) {
+    await page.goto(platform("/sign-in"));
+    await page.getByLabel("Email address").fill(email);
+    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+    await page.getByText("a sign-in link is on its way").waitFor();
+    await page.goto((await latestLinkFor(email)).href.replace(/^https?:\/\/[^/]+/, platform("")));
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.waitForURL(platform("/sign-in/second-step"));
+  }
+
+  it("sets up a passkey on first sign-in and signs in with it after", async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("WebAuthn.enable");
+    await cdp.send("WebAuthn.addVirtualAuthenticator", {
+      options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+    });
+
+    await openLink(page, passkeyEmail);
+    await page.getByRole("button", { name: "Make a passkey" }).click();
+    await page.waitForURL(platform("/"));
+    await expect(page.getByRole("heading", { name: "Hello, Passkey Person" }).isVisible()).resolves.toBe(true);
+
+    await page.getByRole("button", { name: /Passkey Person/ }).click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.waitForURL(platform("/sign-in"));
+
+    await openLink(page, passkeyEmail);
+    await expect(page.getByLabel("Code from your authenticator app").count()).resolves.toBe(0);
+    await page.getByRole("button", { name: "Use my passkey" }).click();
+    await page.waitForURL(platform("/"));
+    await context.close();
+  });
+
+  async function violations(page: Page, url: string) {
+    const res = await page.goto(url);
+    expect(res?.status(), url).toBeLessThan(400);
+    await page.waitForLoadState("networkidle");
+    const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+    return results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`);
+  }
+
+  it("passes the accessibility checks in light and dark", async () => {
+    for (const colorScheme of ["light", "dark"] as const) {
+      const context = await browser.newContext({ colorScheme });
+      await context.addCookies([{ name: "bc-admin-theme", value: "system", domain: platformHost, path: "/" }]);
+      const page = await context.newPage();
+      expect(await violations(page, platform("/sign-in"))).toEqual([]);
+      await openLink(page, a11yEmail(colorScheme));
+      expect(await violations(page, platform("/sign-in/second-step")), colorScheme).toEqual([]);
+      const secret = (await page.locator("[data-totp-secret]").getAttribute("data-totp-secret"))!;
+      expect(await violations(page, platform("/sign-in/second-step?error=code-wrong")), colorScheme).toEqual([]);
+      await page.getByLabel("Code from your authenticator app").fill(totpCode(secret, totpStep(new Date())));
+      await page.getByRole("button", { name: "Finish setting up" }).click();
+      await page.waitForURL(platform("/"));
+      for (const path of ["/", "/staff", "/staff?error=email-taken&field=email"]) {
+        expect(await violations(page, platform(path)), `${colorScheme} ${path}`).toEqual([]);
+      }
+      const memberHref = await page.locator('main a[href^="/staff/"]').first().getAttribute("href");
+      for (const query of ["", "?confirm=remove", "?confirm=reset"]) {
+        expect(await violations(page, platform(`${memberHref}${query}`)), `${colorScheme} member ${query}`).toEqual([]);
+      }
+      // The second step for someone who has one.
+      await page.getByRole("button", { name: /Access Checker/ }).click();
+      await page.getByRole("button", { name: "Sign out" }).click();
+      await openLink(page, a11yEmail(colorScheme));
+      expect(await violations(page, platform("/sign-in/second-step")), `${colorScheme} code`).toEqual([]);
+      await context.close();
+    }
+  });
+});

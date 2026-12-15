@@ -33,6 +33,14 @@ describe("internalPath", () => {
     );
   });
 
+  it("sends the Platform admin's host to the Platform admin, and keeps each admin's paths to itself", () => {
+    expect(internalPath("platform.bandcms.test", "/", platformDomain)).toBe("/platform/");
+    expect(internalPath("Platform.BandCMS.test:3000", "/sign-in", platformDomain)).toBe("/platform/sign-in");
+    expect(internalPath("platform.bandcms.test", "/midnight-mango", platformDomain)).toBe("/platform/midnight-mango");
+    expect(internalPath("admin.bandcms.test", "/sign-in", platformDomain)).toBe("/admin/sign-in");
+    expect(internalPath("platform.bandcms.test.evil.io", "/", platformDomain)).toBe("/site/");
+  });
+
   it("does not treat a look-alike host as the admin host", () => {
     expect(internalPath("admin.bandcms.test.evil.io", "/x", platformDomain)).toBe("/site/x");
     expect(internalPath("xadmin.bandcms.test", "/x", platformDomain)).toBe("/site/x");

@@ -15,7 +15,7 @@ export function useTestDb(hooks: {
 }): Db {
   const db = createDb(testDatabaseUrl());
   hooks.beforeEach(async () => {
-    await db.execute(sql`TRUNCATE workspaces CASCADE`);
+    await db.execute(sql`TRUNCATE workspaces, platform_staff CASCADE`);
   });
   hooks.afterAll(async () => {
     await db.$client.end();

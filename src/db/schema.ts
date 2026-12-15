@@ -1965,3 +1965,92 @@ export const aiPurchaseAsks = pgTable(
   },
   (t) => [index("ai_purchase_asks_site_time").on(t.siteId, t.createdAt)],
 );
+
+export const platformRole = pgEnum("platform_role", ["owner", "support"]);
+/** What a Platform staff member may do (CONTEXT.md: Platform owner, Platform support). */
+export type PlatformRole = (typeof platformRole.enumValues)[number];
+
+/**
+ * A person at Band CMS who signs in to the Platform admin (CONTEXT.md:
+ * Platform staff). Never Staff of a Workspace: the two kinds of account share
+ * nothing (ADR 0012).
+ */
+export const platformStaff = pgTable(
+  "platform_staff",
+  {
+    id: id(),
+    /** Always stored lower-case (enforced). */
+    email: text("email").notNull().unique(),
+    name: text("name").notNull(),
+    role: platformRole("role").notNull(),
+    /** The authenticator-app secret, encrypted (src/security/secrets.ts). Null until one is set up. */
+    totpSecret: text("totp_secret"),
+    /** The last 30-second step a code was accepted for, so no code works twice. */
+    totpLastStep: bigint("totp_last_step", { mode: "number" }),
+    createdAt: createdAt(),
+  },
+  (t) => [check("platform_staff_email_lower_case", sql`${t.email} = lower(${t.email})`)],
+);
+
+/** A passkey a Platform staff member signs in with as their second step. */
+export const platformPasskeys = pgTable(
+  "platform_passkeys",
+  {
+    id: id(),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => platformStaff.id, { onDelete: "cascade" }),
+    /** The credential id, base64url. */
+    credentialId: text("credential_id").notNull().unique(),
+    /** The COSE public key, base64url. */
+    publicKey: text("public_key").notNull(),
+    counter: bigint("counter", { mode: "number" }).notNull().default(0),
+    transports: jsonb("transports").$type<string[]>().notNull().default([]),
+    createdAt: createdAt(),
+  },
+  (t) => [index("platform_passkeys_staff").on(t.staffId)],
+);
+
+/** An emailed Platform admin sign-in link: the first of the two steps. Only a hash of its token is kept. */
+export const platformSignInLinks = pgTable(
+  "platform_sign_in_links",
+  {
+    id: id(),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => platformStaff.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("platform_sign_in_links_staff_time").on(t.staffId, t.createdAt)],
+);
+
+export const platformSessionStage = pgEnum("platform_session_stage", ["second-step", "signed-in"]);
+
+/**
+ * A Platform admin session. It starts at the "second-step" stage when an
+ * emailed link is used, and is signed in only once a passkey or
+ * authenticator code is given. Only a hash of its token is kept.
+ */
+export const platformSessions = pgTable(
+  "platform_sessions",
+  {
+    id: id(),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => platformStaff.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    stage: platformSessionStage("stage").notNull().default("second-step"),
+    /** The passkey challenge this session was last given, base64url. */
+    challenge: text("challenge"),
+    /** An authenticator-app secret being set up, encrypted, until its first code is given. */
+    pendingTotpSecret: text("pending_totp_secret"),
+    /** Wrong authenticator codes given at the second step; the session ends at 5. */
+    failedCodes: integer("failed_codes").notNull().default(0),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("platform_sessions_staff").on(t.staffId)],
+);

@@ -12,7 +12,7 @@ Code: `src/observability/log.ts` (logger, context, redaction), `src/observabilit
 | `level` | `debug`, `info`, `warn` or `error` |
 | `event` | Stable event name, from the catalogue below. It is the message: events carry data fields, not prose. |
 | `requestId` | The request's id. Taken from an incoming well-formed `x-request-id` header, otherwise generated; returned in the response's `x-request-id` header. Present on everything logged while handling a request. |
-| `workspaceSlug`, `workspaceId`, `artistId`, `siteId`, `staffId` | Who and what the request concerns, where known |
+| `workspaceSlug`, `workspaceId`, `artistId`, `siteId`, `staffId`, `platformStaffId` | Who and what the request concerns, where known (`platformStaffId`: Platform staff in the Platform admin) |
 | `error` | On errors: `{ name, message, stack, digest?, cause? }` |
 
 ## Never logged
@@ -58,6 +58,11 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `admin.download` | info | `method`, `path`, `status`, `durationMs` | A Staff download, such as a Fan list, one Fan's data or a full Artist export (logged when the download starts; a streamed export logs `artist.exported` when it finishes) |
 | `admin.json.handled` | info | `method`, `path`, `status`, `durationMs` | A Staff request sent by script and answered in JSON, such as one file of a drag-and-drop upload (`status` 422 when refused) |
 | `admin.theme_chosen` | info | `method`, `path`, `status`, `durationMs` | A browser chose the admin's Light, Dark or System theme |
+| `platform.sign_in.send`, `platform.sign_in.confirm`, `platform.sign_out` | info | `method`, `path`, `status`, `durationMs` | Platform admin sign-in and sign-out requests |
+| `platform.second_step.handled`, `platform.passkey.options` | info | `method`, `path`, `status`, `durationMs` | A Platform admin second-step answer (code or passkey), or a request for passkey options |
+| `platform.form.refused` | info | `code`, `field` | A Platform admin form was refused with a `PlatformError` code (`src/platform/platform-error.ts`) |
+| `platform.form.handled` | info | `method`, `path`, `status`, `durationMs` | A Platform admin form was handled (any outcome) |
+| `platform.theme_chosen` | info | `method`, `path`, `status`, `durationMs` | A browser chose the Platform admin's theme |
 | `job.bandsintown_sync` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the Bandsintown sync (404 without the right `CRON_SECRET`) |
 | `job.social_posts` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the scheduled Social posts job (404 without the right `CRON_SECRET`) |
 | `job.social_feed` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the Social feed refresh job (404 without the right `CRON_SECRET`) |
@@ -86,6 +91,15 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `auth.signed_in` | `workspaceSlug`, `staffId` |
 | `auth.sign_in.failed` | `workspaceSlug`, `reason` (`unknown-link`, `link-used-or-expired`) |
 | `auth.signed_out` | `staffId` |
+| `platform.sign_in_link.requested` | `matched` (whether the address is Platform staff) |
+| `platform.sign_in_link.limited` (warn) | `platformStaffId`: the address has had 5 links this hour, so none was sent |
+| `platform.sign_in.link_used`, `platform.sign_in.failed` | `platformStaffId`, or `reason` (`link-used-or-expired`) |
+| `platform.second_step.set_up` | `platformStaffId`, `method` (`authenticator`, `passkey`) |
+| `platform.second_step.wrong_code` (warn) | `platformStaffId`, `failedCodes` |
+| `platform.second_step.passkey_refused` (warn) | `platformStaffId` |
+| `platform.signed_in` | `platformStaffId`, `method` |
+| `platform.signed_out` | `platformStaffId` |
+| `platform.staff.added`, `platform.staff.role_changed`, `platform.staff.removed`, `platform.staff.second_step_reset` | `platformStaffId` (the person changed), `role` where set; the acting Platform owner is in the request's context |
 | `artist.created`, `artist.renamed`, `artist.removed` | `workspaceId`, `artistId` |
 | `artist.exported` | `artistId`, `staffId`, `mediaFiles`, `missingFiles` (media rows whose file was not in storage; listed in the archive's missing-files.json), `durationMs`. Logged once the whole archive has been sent. |
 | `artist.export.stopped` | `artistId`, `staffId`, `mediaFiles`, `filesWritten`, `durationMs`: the download was closed part way (cancelled by the browser), so the export stopped. Not a fault. |

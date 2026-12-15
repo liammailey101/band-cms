@@ -16,6 +16,8 @@ export type LogContext = {
   artistId?: string;
   siteId?: string;
   staffId?: string;
+  /** Platform staff (ADR 0012) acting in the Platform admin. */
+  platformStaffId?: string;
 };
 type Level = "debug" | "info" | "warn" | "error";
 type Fields = Record<string, unknown>;
