@@ -25,9 +25,9 @@ export function ArtistStepForm({
   const artistError = problems.find((p) => p.field === "artist")?.message;
   const selected = chosen || (newArtistName ? "new" : artists.length === 1 && !isOwner ? artists[0].id : "");
   return (
-    <FormChecks idPrefix="wizard-artist" problems={problems}>
+    <FormChecks idPrefix="wizard" problems={problems}>
       <form method="post" action={action} noValidate className="grid gap-6">
-        <fieldset data-invalid={artistError ? "" : undefined} className={FIELD_GROUP} aria-describedby={artistError ? "wizard-artist-error" : undefined}>
+        <fieldset id="wizard-artist" tabIndex={-1} data-invalid={artistError ? "" : undefined} className={FIELD_GROUP} aria-describedby={artistError ? "wizard-artist-error" : undefined}>
           <legend className="mb-1 text-sm font-medium">Which Artist is the Site for?</legend>
           {artistError ? (
             <p id="wizard-artist-error" className="text-sm font-medium text-destructive">
@@ -49,7 +49,7 @@ export function ArtistStepForm({
         </fieldset>
         {isOwner ? (
           <Field
-            id="wizard-new-artist-name"
+            id="wizard-newArtistName"
             name="newArtistName"
             label="New Artist's name (if it's a new Artist)"
             hint="The Artist is added to the Workspace only when the Site is built."

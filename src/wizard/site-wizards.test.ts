@@ -7,7 +7,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "../../tests/db";
 import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { setStaffRoles } from "../admin/staff";
-import { artists, gigs, media, sites } from "../db/schema";
+import { artistProfiles, artists, gigs, media, sites } from "../db/schema";
 import { diskStorage, type MediaStorage } from "../media/storage";
 import {
   addWizardPhotos,
@@ -111,6 +111,21 @@ describe("New Site wizard", () => {
     expect((await wizardFor(db, owner, id)).featuresChosen).toBe(false);
   });
 
+  it("keeps the chosen features when step 1 is sent again for the same Artist", async () => {
+    const { owner, artist } = await given();
+    const id = await startWizard(db, owner, { artistId: artist.id });
+    await saveWizardFeatures(db, owner, id, ["news"]);
+    await saveWizardArtist(db, owner, id, { artistId: artist.id, genre: "Punk" });
+    expect(await wizardFor(db, owner, id)).toMatchObject({ featuresChosen: true, features: ["news"], genre: "Punk" });
+  });
+
+  it("takes the genre from the Artist's profile when none is given", async () => {
+    const { owner, artist } = await given();
+    await db.insert(artistProfiles).values({ artistId: artist.id, genre: "Punk rock" });
+    const id = await startWizard(db, owner, { artistId: artist.id });
+    expect((await wizardFor(db, owner, id)).genre).toBe("Punk rock");
+  });
+
   it("keeps at most five photos, removes one, and serves their bytes to those who may see the wizard", async () => {
     const { owner } = await given();
     const id = await startWizard(db, owner, { newArtistName: "New Band" });
@@ -137,6 +152,30 @@ describe("New Site wizard", () => {
     await saveWizardFeatures(db, owner, id, ["songs"]);
     await confirmWizardAnswers(db, owner, id);
     expect((await wizardFor(db, owner, id)).checkedAt).not.toBeNull();
+  });
+
+  it("asks for the answers to be checked again after any change", async () => {
+    const { owner, artist } = await given();
+    const id = await startWizard(db, owner, { artistId: artist.id });
+    await saveWizardPurpose(db, owner, id, "archive");
+    await saveWizardFeatures(db, owner, id, ["songs"]);
+    await confirmWizardAnswers(db, owner, id);
+    await saveWizardBrief(db, owner, id, "Keep it simple.");
+    expect((await wizardFor(db, owner, id)).checkedAt).toBeNull();
+  });
+
+  it("lets the step list reach every step up to the first required one unanswered, and carries on from there", async () => {
+    const { owner, artist } = await given();
+    const id = await startWizard(db, owner, { artistId: artist.id });
+    const fresh = await wizardFor(db, owner, id);
+    expect([...fresh.reachable]).toEqual(["artist", "photos", "purpose"]);
+    expect([...fresh.answered]).toEqual(["artist"]);
+    expect((await wizardsFor(db, owner))[0].resumeStep).toBe("purpose");
+
+    await saveWizardPurpose(db, owner, id, "archive");
+    await saveWizardFeatures(db, owner, id, ["songs"]);
+    expect([...(await wizardFor(db, owner, id)).reachable]).toEqual(["artist", "photos", "purpose", "features", "brief", "check"]);
+    expect((await wizardsFor(db, owner))[0].resumeStep).toBe("check");
   });
 
   it("deletes a wizard with its photos", async () => {

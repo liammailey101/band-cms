@@ -9,9 +9,9 @@ import type { WizardStepId } from "@/wizard/site-wizards";
 
 export const generateMetadata = ({ searchParams }: Pick<WizardPageProps, "searchParams">) => wizardMetadata("check", searchParams);
 
-/** Check your answers (GOV.UK pattern): every answer with a Change link, before the designer starts work. */
+/** Check your answers (GOV.UK pattern): every answer with a Change link, before the AI site creator starts work. */
 export default async function WizardCheckStep({ params, searchParams }: WizardPageProps) {
-  const { wizard, base, answered } = await loadWizard(params);
+  const { wizard, base } = await loadWizard(params);
   const query = await searchParams;
   const missing = new Set<WizardStepId>(wizard.missing);
   const notGiven = <span className="text-muted-foreground">Not given</span>;
@@ -27,9 +27,9 @@ export default async function WizardCheckStep({ params, searchParams }: WizardPa
     { step: "brief", label: "Your brief", answer: wizard.brief ? <span className="whitespace-pre-line">{wizard.brief}</span> : notGiven },
   ];
   return (
-    <WizardFrame base={base} wizardId={wizard.id} step="check" answered={answered} intro="Check your answers before the designer starts. You can change any of them.">
+    <WizardFrame base={base} wizard={wizard} step="check" intro="Check your answers before the AI site creator starts. You can change any of them.">
       {wizard.checkedAt && query.confirmed ? (
-        <Notice className="mb-6">Your answers are saved. The designer's three designs for them arrive with the next stage of the New Site wizard.</Notice>
+        <Notice className="mb-6">Your answers are saved. The AI site creator's three designs for them arrive with the next stage of the New Site wizard.</Notice>
       ) : null}
       <dl className="grid gap-0 divide-y border-y">
         {rows.map((row) => (

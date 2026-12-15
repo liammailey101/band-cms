@@ -55,7 +55,8 @@ describe("New Site wizard", () => {
 
     const list = await send(adminHost, "/midnight-mango/new-site", { cookie });
     expect(list.body).toContain("New Site for Zz Wizard Band");
-    expect(path((await send(adminHost, `${wizard}/delete`, { method: "POST", cookie })).headers.location)).toBe("/midnight-mango/new-site?deleted=1");
+    expect((await send(adminHost, `${wizard}/delete`, { cookie })).body).toContain("Delete the New Site for");
+    expect(path((await send(adminHost, `${wizard}/delete/confirm`, { method: "POST", cookie })).headers.location)).toBe("/midnight-mango/new-site?deleted=1");
     expect((await send(adminHost, `${wizard}/check`, { cookie })).status).toBe(404);
   });
 
@@ -64,6 +65,6 @@ describe("New Site wizard", () => {
     const wizard = path(started.headers.location).replace(/\/photos$/, "");
     const confirm = await send(adminHost, `${wizard}/check/save`, { method: "POST", cookie });
     expect(path(confirm.headers.location)).toBe(`${wizard}/purpose?error=wizard-step-missing&field=purpose`);
-    await send(adminHost, `${wizard}/delete`, { method: "POST", cookie });
+    await send(adminHost, `${wizard}/delete/confirm`, { method: "POST", cookie });
   });
 });

@@ -12,21 +12,20 @@ export const generateMetadata = ({ searchParams }: Pick<WizardPageProps, "search
 
 /** Step 2: up to five photos of the band for the Site itself, kept with the wizard until the Site is built. */
 export default async function WizardPhotosStep({ params, searchParams }: WizardPageProps) {
-  const { wizard, base, answered } = await loadWizard(params);
+  const { wizard, base } = await loadWizard(params);
   const problems = problemsFromQuery(await searchParams);
   const error = problems.find((p) => p.field === "photos")?.message;
   const left = WIZARD_PHOTOS_MAX - wizard.photos.length;
   return (
     <WizardFrame
       base={base}
-      wizardId={wizard.id}
+      wizard={wizard}
       step="photos"
-      answered={answered}
       intro={`Real photos of ${wizard.artistName || "the band"} for the Site, such as for the home page banner and the About page. The designer picks colours that suit them. Optional: without photos, previews show grey sample pictures.`}
     >
       <div className="grid gap-6">
         <PhotoThumbs base={base} wizardId={wizard.id} photos={wizard.photos} remove />
-        <FormChecks idPrefix="wizard-photos" problems={problems}>
+        <FormChecks idPrefix="wizard" problems={problems}>
           <form method="post" action={`${base}/new-site/${wizard.id}/photos/save`} encType="multipart/form-data" noValidate className="grid gap-6">
             {left > 0 ? (
               <div data-invalid={error ? "" : undefined} className={FIELD_GROUP}>

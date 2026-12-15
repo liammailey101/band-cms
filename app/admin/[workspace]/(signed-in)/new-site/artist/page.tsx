@@ -21,7 +21,7 @@ export default async function NewWizardArtistStep({ params, searchParams }: Prop
   const db = getDb();
   if (!(await mayStartWizard(db, staff))) notFound();
   return (
-    <WizardFrame base={adminPath(slug)} wizardId={null} step="artist" answered={new Set()} intro="Start with who the Site is for.">
+    <WizardFrame base={adminPath(slug)} wizard={null} step="artist" intro="Start with who the Site is for.">
       <ArtistStepForm
         action={adminPath(slug, "/new-site/start")}
         artists={await designableArtists(db, staff)}

@@ -27,4 +27,5 @@ ALTER TABLE "site_wizards" ADD CONSTRAINT "site_wizards_workspace_id_workspaces_
 ALTER TABLE "site_wizards" ADD CONSTRAINT "site_wizards_created_by_staff_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."staff"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "site_wizards" ADD CONSTRAINT "site_wizards_artist_id_artists_id_fk" FOREIGN KEY ("artist_id") REFERENCES "public"."artists"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "site_wizard_photos_wizard" ON "site_wizard_photos" USING btree ("wizard_id");--> statement-breakpoint
-CREATE INDEX "site_wizards_workspace" ON "site_wizards" USING btree ("workspace_id");
+CREATE INDEX "site_wizards_workspace" ON "site_wizards" USING btree ("workspace_id");--> statement-breakpoint
+CREATE INDEX "site_wizards_artist" ON "site_wizards" USING btree ("artist_id");

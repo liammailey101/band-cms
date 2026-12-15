@@ -10,14 +10,14 @@ export const generateMetadata = ({ searchParams }: Pick<WizardPageProps, "search
 
 /** Step 3: what the Site is for, which shapes its features and its layout. */
 export default async function WizardPurposeStep({ params, searchParams }: WizardPageProps) {
-  const { wizard, base, answered } = await loadWizard(params);
+  const { wizard, base } = await loadWizard(params);
   const problems = problemsFromQuery(await searchParams);
   const error = problems.find((p) => p.field === "purpose")?.message;
   return (
-    <WizardFrame base={base} wizardId={wizard.id} step="purpose" answered={answered} intro="This decides which features we suggest next and how the home page is laid out.">
-      <FormChecks idPrefix="wizard-purpose" problems={problems}>
+    <WizardFrame base={base} wizard={wizard} step="purpose" intro="This decides which features we suggest next and how the home page is laid out.">
+      <FormChecks idPrefix="wizard" problems={problems}>
         <form method="post" action={`${base}/new-site/${wizard.id}/purpose/save`} noValidate className="grid gap-6">
-          <fieldset data-invalid={error ? "" : undefined} className={FIELD_GROUP} aria-describedby={error ? "wizard-purpose-error" : undefined}>
+          <fieldset id="wizard-purpose" tabIndex={-1} data-invalid={error ? "" : undefined} className={FIELD_GROUP} aria-describedby={error ? "wizard-purpose-error" : undefined}>
             <legend className="mb-1 text-sm font-medium">What is the Site mainly for?</legend>
             {error ? (
               <p id="wizard-purpose-error" className="text-sm font-medium text-destructive">

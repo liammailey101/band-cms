@@ -12,7 +12,7 @@ export const generateMetadata = ({ searchParams }: Pick<WizardPageProps, "search
 
 /** Step 4: the features, ticked to start with from the purpose and the Artist's Content. */
 export default async function WizardFeaturesStep({ params, searchParams }: WizardPageProps) {
-  const { wizard, base, answered } = await loadWizard(params);
+  const { wizard, base } = await loadWizard(params);
   // Suggestions come from the purpose: ask that first.
   if (!wizard.purpose) redirect(`${base}/new-site/${wizard.id}/purpose`);
   const problems = problemsFromQuery(await searchParams);
@@ -21,18 +21,17 @@ export default async function WizardFeaturesStep({ params, searchParams }: Wizar
   return (
     <WizardFrame
       base={base}
-      wizardId={wizard.id}
+      wizard={wizard}
       step="features"
-      answered={answered}
       intro={
         wizard.featuresChosen
           ? "Each ticked feature gets its pages and a place in the menu."
           : "We've ticked what this kind of Site usually has, and anything the Artist already has content for. Each ticked feature gets its pages and a place in the menu."
       }
     >
-      <FormChecks idPrefix="wizard-features" problems={problems}>
+      <FormChecks idPrefix="wizard" problems={problems}>
         <form method="post" action={`${base}/new-site/${wizard.id}/features/save`} noValidate className="grid gap-6">
-          <fieldset data-invalid={error ? "" : undefined} className={FIELD_GROUP} aria-describedby={error ? "wizard-features-error" : undefined}>
+          <fieldset id="wizard-features" tabIndex={-1} data-invalid={error ? "" : undefined} className={FIELD_GROUP} aria-describedby={error ? "wizard-features-error" : undefined}>
             <legend className="mb-1 text-sm font-medium">Which features should the Site have?</legend>
             {error ? (
               <p id="wizard-features-error" className="text-sm font-medium text-destructive">

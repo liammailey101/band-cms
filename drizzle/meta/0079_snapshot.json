@@ -1,5 +1,5 @@
 {
-  "id": "6092894f-9d72-4cd9-9d35-3c0170eef2cf",
+  "id": "64245143-68c8-4e5e-8fb6-e599a75fb392",
   "prevId": "bf41365d-7d44-4114-b1ec-5e8e465cb52b",
   "version": "7",
   "dialect": "postgresql",
@@ -7001,6 +7001,21 @@
           "columns": [
             {
               "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "site_wizards_artist": {
+          "name": "site_wizards_artist",
+          "columns": [
+            {
+              "expression": "artist_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

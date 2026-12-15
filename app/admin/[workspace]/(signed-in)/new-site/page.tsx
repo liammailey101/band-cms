@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { Notice } from "@/admin/components/notice";
+import { problemsFromQuery } from "@/admin/forms/problems";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { formatSiteDateTime } from "@/content/dates";
@@ -22,12 +23,18 @@ export default async function NewSitePage({ params, searchParams }: Props) {
   const db = getDb();
   if (!(await mayStartWizard(db, staff))) notFound();
   const wizards = await wizardsFor(db, staff);
+  const [problem] = problemsFromQuery(query);
   return (
     <>
       <PageHeader title="New Site">
-        A few questions about the band and the Site, then the AI designer offers three designs to choose from. Nothing is made until {staff.isOwner ? "you build" : "an owner builds"} one.
+        A few questions about the band and the Site, then the AI site creator offers three designs to choose from. Nothing is made until {staff.isOwner ? "you build" : "an owner builds"} one.
       </PageHeader>
       {query.deleted ? <Notice className="mb-6 max-w-2xl">Deleted.</Notice> : null}
+      {problem ? (
+        <p role="alert" className="mb-6 font-medium text-destructive">
+          {problem.message}
+        </p>
+      ) : null}
       <Button asChild className="mb-8">
         <Link href={adminPath(slug, "/new-site/artist")}>Start a new Site</Link>
       </Button>
@@ -37,16 +44,16 @@ export default async function NewSitePage({ params, searchParams }: Props) {
             {wizards.map((w) => (
               <li key={w.id} className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <Link href={adminPath(slug, `/new-site/${w.id}/check`)} className="font-medium underline-offset-4 hover:underline">
+                  <Link href={adminPath(slug, `/new-site/${w.id}/${w.resumeStep}`)} className="font-medium underline-offset-4 hover:underline">
                     {`New Site for ${w.artistName}`}
                   </Link>
                   <p className="text-sm text-muted-foreground">{`Last changed ${formatSiteDateTime(w.updatedAt)}${w.startedBy && staff.isOwner ? ` · started by ${w.startedBy}` : ""}`}</p>
                 </div>
-                <form method="post" action={adminPath(slug, `/new-site/${w.id}/delete`)}>
-                  <Button type="submit" variant="outline" size="sm">
+                <Button asChild variant="destructive-outline" size="sm">
+                  <Link href={adminPath(slug, `/new-site/${w.id}/delete`)}>
                     Delete<span className="sr-only">{` the New Site for ${w.artistName}`}</span>
-                  </Button>
-                </form>
+                  </Link>
+                </Button>
               </li>
             ))}
           </ul>

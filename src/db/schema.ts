@@ -2111,7 +2111,7 @@ export const siteWizards = pgTable(
     newArtistName: text("new_artist_name"),
     /** The kind of music, in the Designer's words, for the creator. */
     genre: text("genre").notNull().default(""),
-    /** What the Site is for (src/wizard/site-purposes.ts); null until that step is answered. */
+    /** What the Site is for (SITE_PURPOSES in src/wizard/site-features.ts); null until that step is answered. */
     purpose: text("purpose"),
     /** The features ticked (src/wizard/site-features.ts); null until that step is answered. */
     features: jsonb("features").$type<string[]>(),
@@ -2121,7 +2121,7 @@ export const siteWizards = pgTable(
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("site_wizards_workspace").on(t.workspaceId)],
+  (t) => [index("site_wizards_workspace").on(t.workspaceId), index("site_wizards_artist").on(t.artistId)],
 );
 
 /** A photo for the Site given in a New Site wizard: kept with the wizard, and put in the Artist's media library only when the Site is built. */

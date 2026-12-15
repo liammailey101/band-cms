@@ -9,9 +9,9 @@ export const generateMetadata = ({ searchParams }: Pick<WizardPageProps, "search
 
 /** Step 1, coming back to it: change the Artist or the kind of music. */
 export default async function WizardArtistStep({ params, searchParams }: WizardPageProps) {
-  const { staff, wizard, base, answered } = await loadWizard(params);
+  const { staff, wizard, base } = await loadWizard(params);
   return (
-    <WizardFrame base={base} wizardId={wizard.id} step="artist" answered={answered} intro="Who the Site is for.">
+    <WizardFrame base={base} wizard={wizard} step="artist" intro="Who the Site is for.">
       <ArtistStepForm
         action={`${base}/new-site/${wizard.id}/artist/save`}
         artists={await designableArtists(getDb(), staff)}

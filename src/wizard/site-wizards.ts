@@ -4,7 +4,7 @@ import { mayOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
-import { artists, gigs, newsPosts, photoGalleries, releases, siteWizardPhotos, siteWizards, songs, staff, videoGalleries } from "../db/schema";
+import { artistProfiles, artists, gigs, newsPosts, photoGalleries, releases, siteWizardPhotos, siteWizards, songs, staff, videoGalleries } from "../db/schema";
 import { inspectUpload } from "../media/inspect";
 import { mediaStorage, type MediaStorage } from "../media/storage";
 import { log } from "../observability/log";
@@ -92,23 +92,28 @@ export async function startWizard(db: Db, actor: Actor, input: WizardArtist) {
 /** The wizard, if this Staff member may work on it (as a not-found refusal otherwise, so others' wizards look like ones that don't exist). */
 async function requireWizard(db: Db, actor: Actor, wizardId: string): Promise<WizardRow> {
   const [row] = isUuid(wizardId) ? await db.select().from(siteWizards).where(and(eq(siteWizards.id, wizardId), eq(siteWizards.workspaceId, actor.workspaceId))) : [];
-  if (!row) throw new WorkspaceError("wizard-not-found");
-  if (actor.isOwner) return row;
-  if (row.createdBy !== actor.id) throw new WorkspaceError("wizard-not-found");
-  // A Designer who has since lost the Artist loses the wizard too.
-  if (!row.artistId || !(await mayOnArtist(db, actor, row.artistId, "edit-design"))) throw new WorkspaceError("wizard-not-found");
+  if (!row || !(await mayWorkOn(db, actor, row))) throw new WorkspaceError("wizard-not-found");
   return row;
 }
 
-async function update(db: Db, wizardId: string, values: Partial<typeof siteWizards.$inferInsert>) {
-  await db.update(siteWizards).set({ ...values, updatedAt: new Date() }).where(eq(siteWizards.id, wizardId));
+/** Owners work on every wizard in the Workspace; others only on their own, while they may still edit that Artist's design. */
+async function mayWorkOn(db: Db, actor: Actor, row: Pick<WizardRow, "createdBy" | "artistId">) {
+  if (actor.isOwner) return true;
+  if (row.createdBy !== actor.id || !row.artistId) return false;
+  return mayOnArtist(db, actor, row.artistId, "edit-design");
+}
+
+/** Save answers. Any change takes back the confirmed Check your answers, which must be confirmed again. */
+async function saveAnswers(db: Db, wizardId: string, values: Partial<typeof siteWizards.$inferInsert>) {
+  await db.update(siteWizards).set({ checkedAt: null, ...values, updatedAt: new Date() }).where(eq(siteWizards.id, wizardId));
 }
 
 export async function saveWizardArtist(db: Db, actor: Actor, wizardId: string, input: WizardArtist) {
-  await requireWizard(db, actor, wizardId);
+  const row = await requireWizard(db, actor, wizardId);
   const artist = await checkedArtist(db, actor, input);
-  // Features were suggested from the old Artist's Content: suggest again.
-  await update(db, wizardId, { ...artist, features: null });
+  // Features were suggested from the old Artist's Content: a different Artist gets a fresh suggestion.
+  const sameArtist = artist.artistId === row.artistId && artist.newArtistName === row.newArtistName;
+  await saveAnswers(db, wizardId, sameArtist ? artist : { ...artist, features: null });
 }
 
 /** Add photos for the Site (empty file slots ignored), up to WIZARD_PHOTOS_MAX in all. Kept with the wizard only. */
@@ -131,14 +136,16 @@ export async function addWizardPhotos(db: Db, actor: Actor, wizardId: string, fi
     await storage.put(photoKey(wizardId, id), photo.bytes);
     await db.insert(siteWizardPhotos).values({ id, wizardId, filename: photo.file.name.slice(0, 200) || "photo", contentType: photo.contentType, size: photo.bytes.length });
   }
-  await update(db, wizardId, {});
+  await saveAnswers(db, wizardId, {});
 }
 
 export async function removeWizardPhoto(db: Db, actor: Actor, wizardId: string, photoId: string, storage: MediaStorage = mediaStorage()) {
   await requireWizard(db, actor, wizardId);
   if (!isUuid(photoId)) return;
   const removed = await db.delete(siteWizardPhotos).where(and(eq(siteWizardPhotos.id, photoId), eq(siteWizardPhotos.wizardId, wizardId))).returning({ id: siteWizardPhotos.id });
-  if (removed.length) await storage.deleteFolder(`${wizardId}/${photoId.toLowerCase()}`);
+  if (!removed.length) return;
+  await storage.deleteFolder(`${wizardId}/${photoId.toLowerCase()}`);
+  await saveAnswers(db, wizardId, {});
 }
 
 /** A wizard photo's bytes, for its thumbnail on the admin screens. */
@@ -154,7 +161,7 @@ export async function wizardPhotoBytes(db: Db, actor: Actor, wizardId: string, p
 export async function saveWizardPurpose(db: Db, actor: Actor, wizardId: string, purpose: string) {
   await requireWizard(db, actor, wizardId);
   if (!isSitePurpose(purpose)) throw new WorkspaceError("wizard-purpose-missing", "purpose");
-  await update(db, wizardId, { purpose });
+  await saveAnswers(db, wizardId, { purpose });
 }
 
 /**
@@ -167,14 +174,14 @@ export async function saveWizardFeatures(db: Db, actor: Actor, wizardId: string,
   if (features.some((f) => !isSiteFeature(f))) throw new WorkspaceError("wizard-feature-unknown", "features");
   if (features.some(isPlusFeature)) throw new WorkspaceError("wizard-feature-needs-plus", "features");
   if (features.length === 0) throw new WorkspaceError("wizard-features-missing", "features");
-  await update(db, wizardId, { features });
+  await saveAnswers(db, wizardId, { features });
 }
 
 export async function saveWizardBrief(db: Db, actor: Actor, wizardId: string, brief: string) {
   await requireWizard(db, actor, wizardId);
   const text = brief.trim();
   if (text.length > WIZARD_BRIEF_MAX_LENGTH) throw new WorkspaceError("wizard-brief-too-long", "brief");
-  await update(db, wizardId, { brief: text });
+  await saveAnswers(db, wizardId, { brief: text });
 }
 
 /** How many of each kind of Content the Artist has, to suggest features. */
@@ -189,13 +196,46 @@ export async function contentCounts(db: Db, artistId: string): Promise<Record<Co
   return Object.fromEntries(entries) as Record<ContentKind, number>;
 }
 
+/** Whether a step has its answer saved (an optional step once it holds something). */
+function answered(row: WizardRow, photoCount: number, step: WizardStepId) {
+  switch (step) {
+    case "artist":
+      return Boolean(row.artistId || row.newArtistName);
+    case "photos":
+      return photoCount > 0;
+    case "purpose":
+      return Boolean(row.purpose);
+    case "features":
+      return Boolean(row.features?.length);
+    case "brief":
+      return Boolean(row.brief);
+    case "check":
+      return row.checkedAt !== null;
+  }
+}
+
 /** The required steps still unanswered. */
 function missingSteps(row: WizardRow): WizardStepId[] {
-  const missing: WizardStepId[] = [];
-  if (!row.artistId && !row.newArtistName) missing.push("artist");
-  if (!row.purpose) missing.push("purpose");
-  if (!row.features?.length) missing.push("features");
-  return missing;
+  return WIZARD_STEPS.filter((s) => s.required && s.id !== "check" && !answered(row, 0, s.id)).map((s) => s.id);
+}
+
+/**
+ * The steps a Designer can open from the step list: every step up to and
+ * including the first required one still unanswered (optional steps can be
+ * passed by), and Check your answers once nothing required is missing.
+ */
+function reachableSteps(row: WizardRow): WizardStepId[] {
+  const reachable: WizardStepId[] = [];
+  for (const step of WIZARD_STEPS) {
+    reachable.push(step.id);
+    if (step.required && step.id !== "check" && !answered(row, 0, step.id)) break;
+  }
+  return reachable;
+}
+
+/** Where to carry on a draft wizard: the first required step unanswered, else Check your answers. */
+function resumeStep(row: WizardRow): WizardStepId {
+  return missingSteps(row)[0] ?? "check";
 }
 
 /** Confirm the answers on Check your answers: refused, naming the first, while a required step is unanswered. */
@@ -203,7 +243,7 @@ export async function confirmWizardAnswers(db: Db, actor: Actor, wizardId: strin
   const row = await requireWizard(db, actor, wizardId);
   const [first] = missingSteps(row);
   if (first) throw new WorkspaceError("wizard-step-missing", first);
-  await update(db, wizardId, { checkedAt: new Date() });
+  await saveAnswers(db, wizardId, { checkedAt: new Date() });
 }
 
 export type WizardView = Awaited<ReturnType<typeof wizardFor>>;
@@ -211,7 +251,9 @@ export type WizardView = Awaited<ReturnType<typeof wizardFor>>;
 /** Everything a wizard screen shows. */
 export async function wizardFor(db: Db, actor: Actor, wizardId: string) {
   const row = await requireWizard(db, actor, wizardId);
-  const [artist] = row.artistId ? await db.select({ name: artists.name }).from(artists).where(eq(artists.id, row.artistId)) : [];
+  const [artist] = row.artistId
+    ? await db.select({ name: artists.name, genre: artistProfiles.genre }).from(artists).leftJoin(artistProfiles, eq(artistProfiles.artistId, artists.id)).where(eq(artists.id, row.artistId))
+    : [];
   const photos = await db.select({ id: siteWizardPhotos.id, filename: siteWizardPhotos.filename }).from(siteWizardPhotos).where(eq(siteWizardPhotos.wizardId, row.id)).orderBy(asc(siteWizardPhotos.createdAt));
   const counts = row.artistId ? await contentCounts(db, row.artistId) : {};
   const suggested: SiteFeature[] = row.purpose && isSitePurpose(row.purpose) ? suggestedFeatures(row.purpose, counts) : [];
@@ -220,7 +262,8 @@ export async function wizardFor(db: Db, actor: Actor, wizardId: string) {
     artistId: row.artistId,
     newArtistName: row.newArtistName,
     artistName: artist?.name ?? row.newArtistName ?? "",
-    genre: row.genre,
+    /** The genre given here, else the one on the Artist's profile (not asked twice). */
+    genre: row.genre || artist?.genre || "",
     photos,
     purpose: (row.purpose as SitePurpose | null) ?? null,
     /** What to show ticked: the Designer's choice once made, else the suggestion. */
@@ -229,6 +272,9 @@ export async function wizardFor(db: Db, actor: Actor, wizardId: string) {
     brief: row.brief,
     checkedAt: row.checkedAt,
     missing: missingSteps(row),
+    /** Steps with an answer saved, marked done in the step list. */
+    answered: new Set(WIZARD_STEPS.filter((s) => answered(row, photos.length, s.id)).map((s) => s.id)),
+    reachable: new Set(reachableSteps(row)),
     updatedAt: row.updatedAt,
   };
 }
@@ -236,16 +282,16 @@ export async function wizardFor(db: Db, actor: Actor, wizardId: string) {
 /** The wizards this Staff member can carry on: all of the Workspace's for owners, their own for others. Newest first. */
 export async function wizardsFor(db: Db, actor: Actor) {
   const rows = await db
-    .select({ id: siteWizards.id, artistId: siteWizards.artistId, newArtistName: siteWizards.newArtistName, artistName: artists.name, startedBy: staff.name, createdBy: siteWizards.createdBy, updatedAt: siteWizards.updatedAt })
+    .select({ wizard: siteWizards, artistName: artists.name, startedBy: staff.name })
     .from(siteWizards)
     .leftJoin(artists, eq(artists.id, siteWizards.artistId))
     .leftJoin(staff, eq(staff.id, siteWizards.createdBy))
     .where(eq(siteWizards.workspaceId, actor.workspaceId))
     .orderBy(desc(siteWizards.updatedAt));
   const visible = [];
-  for (const row of rows) {
-    if (!actor.isOwner && (row.createdBy !== actor.id || !row.artistId || !(await mayOnArtist(db, actor, row.artistId, "edit-design")))) continue;
-    visible.push({ id: row.id, artistName: row.artistName ?? row.newArtistName ?? "", startedBy: row.startedBy, updatedAt: row.updatedAt });
+  for (const { wizard, artistName, startedBy } of rows) {
+    if (!(await mayWorkOn(db, actor, wizard))) continue;
+    visible.push({ id: wizard.id, artistName: artistName ?? wizard.newArtistName ?? "", startedBy, updatedAt: wizard.updatedAt, resumeStep: resumeStep(wizard) });
   }
   return visible;
 }

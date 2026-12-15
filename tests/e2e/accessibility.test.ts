@@ -551,6 +551,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["New Site wizard, features with an error", () => `${wizardPath}/features?error=wizard-features-missing&field=features`],
     ["New Site wizard, brief", () => `${wizardPath}/brief`],
     ["New Site wizard, check your answers", () => `${wizardPath}/check`],
+    ["New Site wizard, delete", () => `${wizardPath}/delete`],
     ["Design with AI with a brief error", () => `/midnight-mango${sitePath}/design?error=brief-missing&field=brief`],
     ["Design with AI after asking the owners to pay", () => `/midnight-mango${sitePath}/design?asked=2#creator`],
     ["Design with AI with directions and a mix", () => designSessionScreen],

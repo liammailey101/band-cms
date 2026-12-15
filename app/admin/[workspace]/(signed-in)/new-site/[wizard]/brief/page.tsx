@@ -21,12 +21,12 @@ const GUIDANCE = [
 
 /** Step 5: the Designer's brief in their own words, with guidance on what to cover. Optional. */
 export default async function WizardBriefStep({ params, searchParams }: WizardPageProps) {
-  const { wizard, base, answered } = await loadWizard(params);
+  const { wizard, base } = await loadWizard(params);
   const problems = problemsFromQuery(await searchParams);
   const error = problems.find((p) => p.field === "brief")?.message;
   return (
-    <WizardFrame base={base} wizardId={wizard.id} step="brief" answered={answered} intro="Tell the designer about the band and the Site in your own words. Optional, but the more you say, the closer the first designs get.">
-      <FormChecks idPrefix="wizard-brief" problems={problems}>
+    <WizardFrame base={base} wizard={wizard} step="brief" intro="Tell the AI site creator about the band and the Site in your own words. Optional, but the more you say, the closer the first designs get.">
+      <FormChecks idPrefix="wizard" problems={problems}>
         <form method="post" action={`${base}/new-site/${wizard.id}/brief/save`} noValidate className="grid gap-6">
           <div data-invalid={error ? "" : undefined} className={FIELD_GROUP}>
             <Label htmlFor="wizard-brief">Your brief (optional)</Label>
