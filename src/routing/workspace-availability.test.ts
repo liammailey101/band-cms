@@ -22,6 +22,12 @@ describe("what a Suspended Workspace can still do (#273)", () => {
     expect(adminRequestIn("POST", "/%E0/x")?.slug).toBe("%E0");
   });
 
+  it("tells View as's way out and plain reads apart from every other request (ADR 0013)", () => {
+    expect(adminRequestIn("POST", "/mango/view-as/exit")).toMatchObject({ reads: false, exitsViewAs: true });
+    expect(adminRequestIn("POST", "/mango/billing/portal")).toMatchObject({ reads: false, exitsViewAs: false });
+    expect(adminRequestIn("HEAD", "/mango/billing")).toMatchObject({ reads: true });
+  });
+
   it("takes a Suspended Workspace's Sites offline with a plain 503", async () => {
     const site = await givenSite(db, { subdomain: "offline-check" });
     const [row] = await db.select({ workspaceId: workspaces.id, slug: workspaces.slug }).from(workspaces);

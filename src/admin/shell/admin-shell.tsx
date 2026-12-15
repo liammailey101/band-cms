@@ -92,6 +92,8 @@ type Props = {
   item?: { label: string; href: string } | null;
   approves: boolean;
   makesSites?: boolean;
+  /** Over every screen, in the sticky top bar: the View as banner. */
+  banner?: ReactNode;
   children: ReactNode;
 };
 
@@ -101,7 +103,7 @@ type Props = {
  * Content and Workspace, the signed-in Staff member's menu (theme, sign out),
  * and a top bar with where you are.
  */
-export function AdminShell({ slug, path, workspace, staff, theme, artists, artist, artistInPath, item = null, approves, makesSites = false, children }: Props) {
+export function AdminShell({ slug, path, workspace, staff, theme, artists, artist, artistInPath, item = null, approves, makesSites = false, banner, children }: Props) {
   const groups = adminNav({ path, slug, isOwner: staff.isOwner, approves, makesSites, artist });
   const current = groups.flatMap((g) => g.items).find((item) => item.current);
   const site = artist?.sites.find((s) => s.id === artist.siteId) ?? null;
@@ -275,7 +277,7 @@ export function AdminShell({ slug, path, workspace, staff, theme, artists, artis
   );
 
   return (
-    <ShellFrame sidebar={sidebar} topBar={<>{topBar}{search}{searchLink}</>}>
+    <ShellFrame sidebar={sidebar} topBar={<>{topBar}{search}{searchLink}</>} banner={banner}>
       {children}
     </ShellFrame>
   );

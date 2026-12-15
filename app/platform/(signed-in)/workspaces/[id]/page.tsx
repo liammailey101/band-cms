@@ -24,6 +24,8 @@ import { Label } from "@/admin/ui/label";
 import { TextAreaField } from "@/admin/components/text-area-field";
 import { MOST_FREE_BUILDS_AT_ONCE } from "@/platform/free-builds";
 import { deletedOn } from "@/billing/closing";
+import { supportAccessOf } from "@/platform/support-access";
+import { VIEW_AS_MINUTES } from "@/platform/view-as";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
 
@@ -40,12 +42,13 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
   const detail = await workspaceDetail(db, id);
   if (!detail) notFound();
   const { workspace, billing, ai } = detail;
-  const [logEntries, invitations] = await Promise.all([listPlatformLog(db, { workspaceId: workspace.id }, { page: 1, size: LOG_SHOWN }), pendingOwnerInvitations(db, workspace.id)]);
+  const [logEntries, invitations, access] = await Promise.all([listPlatformLog(db, { workspaceId: workspace.id }, { page: 1, size: LOG_SHOWN }), pendingOwnerInvitations(db, workspace.id), supportAccessOf(db, workspace.id)]);
   const error = platformErrorMessage(query.error);
-  // Each form shows only its own refusals: free builds (`form=ai`), suspension (`form=standing`), else invitations.
+  // Each form shows only its own refusals: free builds (`form=ai`), suspension (`form=standing`), closing, View as, else invitations.
   const aiError = query.form === "ai" ? error : null;
   const standingError = query.form === "standing" ? error : null;
   const closingError = query.form === "closing" ? error : null;
+  const viewAsError = query.form === "view-as" ? error : null;
   const inviteError = query.form ? null : error;
   // Download refusals are shown by the export form itself.
   const notice = query.created ? "Workspace created. Its owner has been emailed an invitation." : query.invited ? "Invitation sent." : query.resent ? "Invitation sent again, with a new link." : query.cancelled ? "Invitation cancelled." : query.given ? "Free builds given. The Workspace's owners can see them and your reason." : query.suspended ? "Workspace suspended. Its Sites show a temporarily unavailable page within a few seconds." : query.lifted ? "Suspension lifted. Its Sites are available again within a few seconds." : query.closed ? "Workspace closed. Its owners have been emailed." : query.reopened ? "Workspace reopened. Its Sites are available again within a few seconds." : null;
@@ -239,6 +242,46 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
                 <Field id="invite-ownerEmail" name="ownerEmail" label="Owner's email address" type="email" required autoComplete="off" error={query.field === "ownerEmail" ? inviteError : null} />
                 <Button type="submit">Invite an owner</Button>
               </form>
+            </SectionCard>
+          </div>
+        ) : null}
+
+        {!workspace.closedAt ? (
+          <div id="view-as" className="scroll-mt-20">
+            <SectionCard title="View as">
+              <p>
+                {access
+                  ? `Support access given by ${access.givenByName ?? "an owner"} until ${formatSiteDate(access.expiresAt)}. View as shows this Workspace's admin as an owner sees it, read-only, for ${VIEW_AS_MINUTES} minutes. Its owners see that you looked.`
+                  : "No Support access: an owner gives it on Get help, for 7 days."}
+              </p>
+              {access ? (
+                <form method="post" action={`/workspaces/${workspace.id}/view-as`} className="mt-4">
+                  <FormError message={viewAsError} />
+                  <Button type="submit">View as an owner</Button>
+                </form>
+              ) : me.role === "owner" ? (
+                <form method="post" action={`/workspaces/${workspace.id}/view-as`} className="mt-4 grid gap-4 border-t pt-4">
+                  <h3 className="font-semibold">Emergency View as</h3>
+                  <FormError message={query.field ? null : viewAsError} />
+                  <input type="hidden" name="emergency" value="yes" />
+                  <TextAreaField
+                    id="view-as-reason"
+                    name="reason"
+                    label="Reason"
+                    hint="Only without Support access, when it can't wait. The Workspace's owners are emailed at once with this reason."
+                    maxLength={500}
+                    rows={2}
+                    required
+                    focusOnError
+                    error={query.field === "reason" ? viewAsError : null}
+                  />
+                  <Button type="submit" variant="destructive-outline" className="justify-self-start">
+                    View as in an emergency
+                  </Button>
+                </form>
+              ) : (
+                <FormError message={viewAsError} />
+              )}
             </SectionCard>
           </div>
         ) : null}

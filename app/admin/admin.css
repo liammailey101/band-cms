@@ -117,6 +117,10 @@
   html {
     scroll-padding-top: 4.5rem;
   }
+  /* The View as banner makes the sticky top bar taller. */
+  html:has([data-view-as-banner]) {
+    scroll-padding-top: 8rem;
+  }
   body {
     @apply bg-background text-foreground antialiased;
   }
