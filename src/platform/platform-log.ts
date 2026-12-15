@@ -18,6 +18,10 @@ export const PLATFORM_LOG_KINDS = {
   "staff.role_changed": "Platform staff role changed",
   "staff.removed": "Platform staff removed",
   "staff.second_step_reset": "Second step reset",
+  "workspace.created": "Workspace created",
+  "workspace.owner_invited": "Owner invited",
+  "workspace.invitation_resent": "Invitation sent again",
+  "workspace.invitation_cancelled": "Invitation cancelled",
 } as const;
 
 export type PlatformLogKind = keyof typeof PLATFORM_LOG_KINDS;

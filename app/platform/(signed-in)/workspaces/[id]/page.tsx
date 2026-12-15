@@ -14,22 +14,31 @@ import { billText, WorkspaceStatusBadge } from "@/platform/components/workspace-
 import { listPlatformLog } from "@/platform/platform-log";
 import { requirePlatformStaff } from "@/platform/request-context";
 import { workspaceDetail } from "@/platform/workspaces";
+import { pendingOwnerInvitations } from "@/platform/workspace-invitations";
+import { platformErrorMessage } from "@/platform/platform-error";
+import { Field } from "@/admin/components/field";
+import { FormError } from "@/admin/components/form-error";
+import { Notice } from "@/admin/components/notice";
+import { Button } from "@/admin/ui/button";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
 
 export const metadata: Metadata = { title: "Workspace" };
 
 const LOG_SHOWN = 20;
 
 /** One Workspace: its Artists and Sites, Staff, billing, AI creator use, help requests and Platform log. Both Platform roles. */
-export default async function WorkspacePage({ params }: Props) {
-  await requirePlatformStaff();
+export default async function WorkspacePage({ params, searchParams }: Props) {
+  const me = await requirePlatformStaff();
   const { id } = await params;
+  const query = await searchParams;
   const db = getDb();
   const detail = await workspaceDetail(db, id);
   if (!detail) notFound();
   const { workspace, billing, ai } = detail;
-  const logEntries = await listPlatformLog(db, { workspaceId: workspace.id }, { page: 1, size: LOG_SHOWN });
+  const [logEntries, invitations] = await Promise.all([listPlatformLog(db, { workspaceId: workspace.id }, { page: 1, size: LOG_SHOWN }), pendingOwnerInvitations(db, workspace.id)]);
+  const error = platformErrorMessage(query.error);
+  const notice = query.created ? "Workspace created. Its owner has been emailed an invitation." : query.invited ? "Invitation sent." : query.resent ? "Invitation sent again, with a new link." : query.cancelled ? "Invitation cancelled." : null;
 
   return (
     <>
@@ -39,6 +48,7 @@ export default async function WorkspacePage({ params }: Props) {
           {`admin.${platformDomain()}/${workspace.slug} · since ${formatSiteDate(workspace.createdAt)}`}
         </span>
       </PageHeader>
+      {notice ? <Notice className="mb-6">{notice}</Notice> : null}
       <div className="grid gap-6">
         <SectionCard title="Artists and Sites">
           {detail.artists.length === 0 ? (
@@ -143,6 +153,51 @@ export default async function WorkspacePage({ params }: Props) {
             </TableBody>
           </Table>
         </SectionCard>
+
+        {me.role === "owner" ? (
+          <div id="invitations" className="scroll-mt-20">
+            <SectionCard title="Owner invitations">
+              <FormError message={query.field ? null : error} />
+              {invitations.length === 0 ? (
+                <p>Every owner has signed in.</p>
+              ) : (
+                <ul className="grid gap-3">
+                  {invitations.map((invite) => (
+                    <li key={invite.id} className="flex flex-wrap items-center gap-3">
+                      <span className="min-w-0 flex-1">{`${invite.email}, invited ${formatSiteDate(invite.invitedAt!)}, not signed in yet`}</span>
+                      <form method="post" action={`/workspaces/${workspace.id}/invitations/${invite.id}/resend`}>
+                        <Button type="submit" variant="outline" size="sm" aria-label={`Send again: ${invite.email}`}>
+                          Send again
+                        </Button>
+                      </form>
+                      {query.confirm === invite.id ? (
+                        <form method="post" action={`/workspaces/${workspace.id}/invitations/${invite.id}/cancel`} className="flex items-center gap-3">
+                          <Button type="submit" variant="destructive" size="sm" autoFocus aria-label={`Yes, cancel invitation: ${invite.email}`}>
+                            Yes, cancel invitation
+                          </Button>
+                          <Link href={`/workspaces/${workspace.id}#invitations`} className="underline underline-offset-4">
+                            Keep it
+                          </Link>
+                        </form>
+                      ) : (
+                        <Button asChild variant="destructive-outline" size="sm">
+                          <Link href={`/workspaces/${workspace.id}?confirm=${invite.id}#invitations`} aria-label={`Cancel invitation: ${invite.email}`}>
+                            Cancel invitation
+                          </Link>
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <form method="post" action={`/workspaces/${workspace.id}/invite`} className="grid gap-4 border-t pt-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                <Field id="invite-ownerName" name="ownerName" label="Owner's name" maxLength={200} autoComplete="off" error={query.field === "ownerName" ? error : null} />
+                <Field id="invite-ownerEmail" name="ownerEmail" label="Owner's email address" type="email" required autoComplete="off" error={query.field === "ownerEmail" ? error : null} />
+                <Button type="submit">Invite an owner</Button>
+              </form>
+            </SectionCard>
+          </div>
+        ) : null}
 
         <SectionCard title="Recent help requests">
           {detail.helpRequests.length === 0 ? (
