@@ -405,6 +405,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-gig-upcoming__empty` | Upcoming gig list: shown when no Gigs are announced |
 | `.c-gig-upcoming__more` | Upcoming gig list: the link to all Gigs, after the list |
 | `.c-gig-upcoming__items--stacked, .c-gig-upcoming__items--line` | Upcoming gig list: the list in its chosen layout |
+| `.c-gig-upcoming__table` | Upcoming gig list, table layout: the table (each row a .c-gig-upcoming__item, its date the row's th) |
 | `.c-gig-upcoming__line` | Upcoming gig list, one-line layout: a Gig's date, place and status (status in .c-gig-upcoming__status) |
 | `.c-gig-upcoming__dash` | Upcoming gig list, one-line layout: the dash after the date (hidden in narrow lists) |
 | `.c-gig-upcoming__where` | Upcoming gig list, one-line layout: venue, city and country |
@@ -426,6 +427,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-gig-archive__filters` | Paged gig archive: the year and venue filters |
 | `.c-gig-archive__count` | Paged gig archive: how many Gigs match, and which page (unless set to show the page count) |
 | `.c-gig-archive__items--stacked, .c-gig-archive__items--line` | Paged gig archive: the list in its chosen layout |
+| `.c-gig-archive__table` | Paged gig archive, table layout: the table (each row a .c-gig-archive__item, its date the row's th) |
 | `.c-gig-archive__line` | Paged gig archive, one-line layout: a Gig's date, place and status (status in .c-gig-archive__status) |
 | `.c-gig-archive__dash` | Paged gig archive, one-line layout: the dash after the date (hidden in narrow lists) |
 | `.c-gig-archive__where` | Paged gig archive, one-line layout: venue, city and country |

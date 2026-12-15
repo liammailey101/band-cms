@@ -395,18 +395,25 @@ export const releaseDiscographyComponent = defineComponent<DiscographyProps, Dis
   render: ReleaseDiscography,
 });
 
-const latestSchema = z.object({ heading: z.string().trim().max(200), includeUpcoming: z.boolean(), showArtwork: z.boolean() });
+const latestSchema = z.object({
+  heading: z.string().trim().max(200),
+  includeUpcoming: z.boolean(),
+  showArtwork: z.boolean(),
+  /** The Release's title as plain text, or as the Page's main heading (a Release-led home Page) or a section heading. */
+  titleLevel: z.enum(["p", "h1", "h2"]).default("p"),
+});
 type LatestProps = z.infer<typeof latestSchema>;
 
 /** The latest release banner: the newest Release out (or the next one coming, with its pre-save link), with a Listen button. */
-export function ReleaseLatest({ heading, showArtwork, data }: LatestProps & { data: ListedRelease | null }) {
+export function ReleaseLatest({ heading, showArtwork, titleLevel, data }: LatestProps & { data: ListedRelease | null }) {
   if (!data) return null;
+  const Title = titleLevel;
   return (
     <section className="c-release-latest" aria-label={heading || (data.upcoming ? "Coming soon" : "Latest release")}>
       {showArtwork ? <Artwork cover={data.cover} className="c-release-latest__artwork" sizes="(min-width: 40rem) 20rem, 100vw" /> : null}
       <div className="c-release-latest__text">
         {heading ? <p className="c-release-latest__heading">{heading}</p> : null}
-        <p className="c-release-latest__title">{data.href ? <a href={data.href}>{data.title}</a> : data.title}</p>
+        <Title className="c-release-latest__title">{data.href ? <a href={data.href}>{data.title}</a> : data.title}</Title>
         <p className="c-release-latest__meta">
           {`${RELEASE_TYPE_LABELS[data.type]}, `}
           <ReleaseDate release={data} upcoming={data.upcoming} />
@@ -422,9 +429,19 @@ export const releaseLatestComponent = defineComponent<LatestProps, ListedRelease
   name: "Latest release banner",
   description: "The newest Release with its artwork and a Listen button (the smart link where set); can show the next one coming instead, with Pre-save.",
   schema: latestSchema,
-  defaults: { heading: "Latest release", includeUpcoming: false, showArtwork: true },
+  defaults: { heading: "Latest release", includeUpcoming: false, showArtwork: true, titleLevel: "p" },
   fields: [
     { name: "heading", label: "Label", kind: "text", hint: "Optional, such as Latest release or Out now." },
+    {
+      name: "titleLevel",
+      label: "The Release's title is",
+      kind: "select",
+      options: [
+        { value: "p", label: "Plain text" },
+        { value: "h1", label: "The Page's main heading (when the banner leads the Page)" },
+        { value: "h2", label: "A section heading" },
+      ],
+    },
     { name: "includeUpcoming", label: "Show the next Release coming, when one is announced", kind: "checkbox" },
     { name: "showArtwork", label: "Show artwork", kind: "checkbox" },
   ],

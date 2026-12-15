@@ -20,3 +20,8 @@ export function gigName(gig: Pick<GigDraft, "venue" | "city">) {
 export function gigPlace(gig: Pick<GigDraft, "city" | "country">) {
   return [gig.city, gig.country].filter(Boolean).join(", ");
 }
+
+/** A Gig's start as a machine-readable date, with its time when it has one: for `<time dateTime>` and structured data. */
+export function gigStart(gig: { date: string; time: string | null }) {
+  return gig.time ? `${gig.date}T${gig.time}` : gig.date;
+}
