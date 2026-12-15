@@ -14,6 +14,16 @@ _Avoid_: Account, organisation, agency, tenant
 A solo act or a band managed within a Workspace.
 _Avoid_: Band, act, client
 
+### Platform
+
+**Platform admin**:
+The admin where we, the people running Band CMS, look after every Workspace, Site, Plan and bill. Separate from every Workspace's own admin.
+_Avoid_: Site owner admin, back office, super admin
+
+**Platform staff**:
+People at Band CMS who can sign in to the Platform admin. Not Staff of any Workspace.
+_Avoid_: Admins, operators, super users
+
 ### People and roles
 
 **Staff**:
