@@ -227,6 +227,8 @@ function StepsMeter({ allowance }: { allowance: StepAllowance }) {
 function pausedMessage({ paused, resumesAt, hourCap, pro }: StepAllowance) {
   const more = ` A Workspace owner can buy a step pack of ${STEP_PACK_STEPS} more on the Design with AI screen. You can still change the Pages and Theme by hand.`;
   switch (paused) {
+    case "platform":
+      return "Paused: Band CMS has paused the AI site creator for now. Nothing you've made is affected, and you can still change the Pages and Theme by hand.";
     case "hourly":
       return `Paused: this Site has taken ${hourCap} steps in the last hour, the most for now. Steps start again at ${resumesAt ? formatSiteDateTime(resumesAt) : "the end of the hour"}.`;
     case "pro-used-up":

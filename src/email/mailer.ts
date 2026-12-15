@@ -87,7 +87,10 @@ export type HelpReplyEmail = { kind: "help-reply"; to: string; replyTo: string; 
 /** To Band CMS support: a customer answered a help request (#276). `link` opens it in the Platform admin. */
 export type HelpCustomerRepliedEmail = { kind: "help-customer-replied"; to: string; subject: string; workspaceName: string; staffName: string; body: string; link: string };
 
-export type Email = PlatformEmail | StandingEmail | AdminEmail | FanEmail | EnquiryEmail | SocialPostFailedEmail | HelpRequestEmail | HelpReplyEmail | HelpCustomerRepliedEmail | AiCreatorAskEmail | WizardBuildAskEmail;
+/** To Platform owners: the AI site creator's spend this month passed 80% or 100% of the budget (#277). `link` opens AI spend. */
+export type AiBudgetEmail = { kind: "ai-budget"; to: string; percent: 80 | 100; spent: string; budget: string; month: string; link: string };
+
+export type Email = AiBudgetEmail | PlatformEmail | StandingEmail | AdminEmail | FanEmail | EnquiryEmail | SocialPostFailedEmail | HelpRequestEmail | HelpReplyEmail | HelpCustomerRepliedEmail | AiCreatorAskEmail | WizardBuildAskEmail;
 
 /** Sends the platform's emails. Swapped for a real email service when deployed. */
 export type Mailer = { send(email: Email): Promise<void> };

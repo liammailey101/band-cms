@@ -43,6 +43,8 @@ export const workspaces = pgTable("workspaces", {
   closedAt: timestamp("closed_at", { withTimezone: true }),
   /** Warnings sent that a Workspace Suspended for non-payment is about to be closed (#274): 1 at 5 months, 2 a week before. Back to 0 when lifted. */
   closingWarnings: integer("closing_warnings").notNull().default(0),
+  /** When a Platform owner paused the AI site creator for this Workspace (#277); null while it runs. */
+  aiPausedAt: timestamp("ai_paused_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [check("workspaces_suspended_with_cause", sql`(${t.suspendedAt} is null) = (${t.suspendedFor} is null)`)]);
 
@@ -2391,4 +2393,48 @@ export const creatorAsks = pgTable(
     uniqueIndex("creator_asks_wizard_number").on(t.wizardId, t.number),
     check("creator_asks_one_owner", sql`(${t.stepId} is null) <> (${t.wizardId} is null)`),
   ],
+);
+
+/**
+ * Every call the AI site creator makes to the model (#277): what it used and
+ * cost, by Workspace and Site, for the Platform admin's AI spend. Kept when
+ * the Site goes; gone with its Workspace.
+ */
+export const aiCalls = pgTable(
+  "ai_calls",
+  {
+    id: id(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    siteId: uuid("site_id").references(() => sites.id, { onDelete: "set null" }),
+    designSessionId: uuid("design_session_id").references(() => designSessions.id, { onDelete: "set null" }),
+    model: text("model").notNull(),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    cacheReadTokens: integer("cache_read_tokens").notNull().default(0),
+    cacheWriteTokens: integer("cache_write_tokens").notNull().default(0),
+    /** Millionths of a US dollar, from the price list; null when the list doesn't know the model. */
+    costMicroUsd: bigint("cost_micro_usd", { mode: "number" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("ai_calls_time").on(t.createdAt), index("ai_calls_workspace_time").on(t.workspaceId, t.createdAt)],
+);
+
+/**
+ * The Platform admin's own settings (#277): one row (id 1). The monthly AI
+ * budget in US dollars, which budget emails went out this month, and the
+ * switch that pauses the AI site creator for everyone.
+ */
+export const platformSettings = pgTable(
+  "platform_settings",
+  {
+    id: smallint("id").primaryKey().default(1),
+    aiBudgetUsd: integer("ai_budget_usd"),
+    /** "2026-12" and 80 or 100: the last budget email sent, so each goes once a month. */
+    aiBudgetWarnedMonth: text("ai_budget_warned_month"),
+    aiBudgetWarnedPercent: smallint("ai_budget_warned_percent").notNull().default(0),
+    aiPausedAt: timestamp("ai_paused_at", { withTimezone: true }),
+  },
+  (t) => [check("platform_settings_one_row", sql`${t.id} = 1`)],
 );

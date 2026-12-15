@@ -87,6 +87,8 @@ const NOT_SHOWN_ON_SITES = [
   // Paying for the AI site creator: admin only.
   "ai_purchases",
   "ai_purchase_asks",
+  // Each model call the AI site creator makes: Platform admin only.
+  "ai_calls",
 ];
 
 describe("tables Site pages read (#152)", () => {

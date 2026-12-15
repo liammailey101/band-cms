@@ -7,6 +7,7 @@ import type { Db } from "../db/client";
 import { aiPurchaseAsks, aiPurchases, artists, designSessions, designSteps, sites, staff, workspaces, type AiPurchaseKind, type StepSource } from "../db/schema";
 import { siteHasPro } from "../billing/plus-check";
 import { PRO_STEPS_PER_MONTH, STEP_PACK_STEPS } from "../billing/pricing";
+import { aiPausedForSite } from "../platform/ai-spend";
 import { parseSiteDateTime, siteDateParts } from "../content/dates";
 import type { Mailer } from "../email/mailer";
 import { log } from "../observability/log";
@@ -123,8 +124,8 @@ export async function requireCreatorBought(db: Db, siteId: string, now: Date) {
   throw new WorkspaceError((await everBought(db, siteId)) ? "creator-ended" : "creator-not-bought");
 }
 
-/** Why steps are paused: never bought, its days ended, all its steps used (the free ones, the sprint's, this month's Pro steps or the step packs'), or too many in the last hour. */
-export type StepPause = "not-bought" | "free-used-up" | "ended" | "used-up" | "pro-used-up" | "packs-used-up" | "hourly";
+/** Why steps are paused: never bought, its days ended, all its steps used (the free ones, the sprint's, this month's Pro steps or the step packs'), too many in the last hour, or Band CMS paused the creator (#277). */
+export type StepPause = "not-bought" | "free-used-up" | "ended" | "used-up" | "pro-used-up" | "packs-used-up" | "hourly" | "platform";
 
 /** What a step is taken from: a built Site's free steps first, then the sprint's days, then the Pro Plan's month, then step packs. */
 export type { StepSource };
@@ -224,7 +225,10 @@ async function allowanceAndPack(db: Pick<Db, "select">, siteId: string, now: Dat
   const packs = livePacks.length > 0 ? { left: livePacks.reduce((sum, p) => sum + p.left, 0), expiresAt: nextPack?.expiresAt ?? null } : null;
   const source: StepSource | null =
     free && free.left > 0 ? "free" : creator && creator.used < creator.cap ? "creator" : pro && pro.used < pro.cap ? "pro" : nextPack ? "pack" : null;
-  const paused: StepPause | null = !source
+  // Band CMS paused the creator for this Workspace or for everyone (#277): before anything else.
+  const paused: StepPause | null = (await aiPausedForSite(db, siteId))
+    ? "platform"
+    : !source
     ? pro
       ? "pro-used-up"
       : creator
@@ -254,6 +258,7 @@ const PAUSE_ERRORS: Record<StepPause, WorkspaceErrorCode> = {
   "pro-used-up": "pro-steps-used-up",
   "packs-used-up": "pack-steps-used-up",
   hourly: "design-steps-hourly",
+  platform: "ai-paused",
 };
 
 /**

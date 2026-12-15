@@ -41,6 +41,7 @@ export const PLATFORM_ERROR_MESSAGES = {
   "support-access-needed": "This Workspace hasn't given Support access. Ask an owner to give it on Get help, or, as a Platform owner in an emergency, give a reason.",
   "no-owner": "This Workspace has no owner to view as.",
   "help-request-not-found": "There's no such help request.",
+  "ai-budget-invalid": "Enter a whole number of dollars, such as 500, or leave it empty for no budget.",
   "help-reply-missing": "Write your reply.",
   "help-reply-too-long": "Replies must be 5,000 characters or fewer.",
   "close-not-confirmed": "Tick to confirm you understand what closing does.",

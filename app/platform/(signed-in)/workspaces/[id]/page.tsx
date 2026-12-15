@@ -46,12 +46,13 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
   const error = platformErrorMessage(query.error);
   // Each form shows only its own refusals: free builds (`form=ai`), suspension (`form=standing`), closing, View as, else invitations.
   const aiError = query.form === "ai" ? error : null;
+  const aiPauseError = query.form === "ai-pause" ? error : null;
   const standingError = query.form === "standing" ? error : null;
   const closingError = query.form === "closing" ? error : null;
   const viewAsError = query.form === "view-as" ? error : null;
   const inviteError = query.form ? null : error;
   // Download refusals are shown by the export form itself.
-  const notice = query.created ? "Workspace created. Its owner has been emailed an invitation." : query.invited ? "Invitation sent." : query.resent ? "Invitation sent again, with a new link." : query.cancelled ? "Invitation cancelled." : query.given ? "Free builds given. The Workspace's owners can see them and your reason." : query.suspended ? "Workspace suspended. Its Sites show a temporarily unavailable page within a few seconds." : query.lifted ? "Suspension lifted. Its Sites are available again within a few seconds." : query.closed ? "Workspace closed. Its owners have been emailed." : query.reopened ? "Workspace reopened. Its Sites are available again within a few seconds." : null;
+  const notice = query.created ? "Workspace created. Its owner has been emailed an invitation." : query.invited ? "Invitation sent." : query.resent ? "Invitation sent again, with a new link." : query.cancelled ? "Invitation cancelled." : query.given ? "Free builds given. The Workspace's owners can see them and your reason." : query.suspended ? "Workspace suspended. Its Sites show a temporarily unavailable page within a few seconds." : query.lifted ? "Suspension lifted. Its Sites are available again within a few seconds." : query.closed ? "Workspace closed. Its owners have been emailed." : query.reopened ? "Workspace reopened. Its Sites are available again within a few seconds." : query["ai-paused"] ? "AI site creator paused for this Workspace." : query["ai-running"] ? "AI site creator running again for this Workspace." : null;
 
   return (
     <>
@@ -170,6 +171,22 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
                   <TextAreaField id="free-reason" name="reason" label="Reason" hint="The Workspace's owners see this." maxLength={500} rows={2} required focusOnError error={query.field === "reason" ? aiError : null} />
                   <div>
                     <Button type="submit">Give free builds</Button>
+                  </div>
+                </form>
+              ) : null}
+              {me.role === "owner" ? (
+                <form method="post" action={`/workspaces/${workspace.id}/ai-pause`} className="grid gap-4 border-t pt-4">
+                  <h3 className="font-semibold">{workspace.aiPausedAt ? `Paused since ${formatSiteDate(workspace.aiPausedAt)}` : "Pause the AI site creator"}</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {workspace.aiPausedAt ? "Its Designers can't start briefs, mixes or steps until it runs again." : "Its Designers see that it is paused and can't start briefs, mixes or steps. Nothing they made changes."}
+                  </p>
+                  <FormError message={query.field ? null : aiPauseError} />
+                  <input type="hidden" name="paused" value={workspace.aiPausedAt ? "no" : "yes"} />
+                  <TextAreaField id="ai-pause-reason" name="reason" label="Reason" hint="The Workspace's owners see this." maxLength={500} rows={2} required focusOnError error={query.field === "reason" ? aiPauseError : null} />
+                  <div>
+                    <Button type="submit" variant={workspace.aiPausedAt ? "default" : "destructive-outline"}>
+                      {workspace.aiPausedAt ? "Let it run again" : "Pause for this Workspace"}
+                    </Button>
                   </div>
                 </form>
               ) : null}

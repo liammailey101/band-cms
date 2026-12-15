@@ -23,6 +23,8 @@ import { checkDesign, type DesignCheckRun } from "./design-checks";
 import { designCustomCss } from "./design-preview";
 import { standInDesignModel } from "./stand-in-design-model";
 import { pauseError, requireCreatorBought, stepAllowance } from "./creator-purchase";
+import { aiPausedForSite, recordAiCall } from "../platform/ai-spend";
+import { devMailer } from "../email/dev-mailer";
 
 /**
  * The AI site creator's Design sessions (CONTEXT.md: Design session). A
@@ -119,8 +121,8 @@ function checkDirections(answer: DirectionLook[], usable: ReadonlySet<string>) {
   return { looks, problem: problems.join(" ") || null };
 }
 
-/** Ask the model, logging what the call used and cost under the Design session. */
-export async function askLogged<T>(designSessionId: string, model: DesignModel, call: () => Promise<DesignModelAnswer<T>>) {
+/** Ask the model, logging what the call used and cost under the Design session, and keeping it for AI spend. */
+export async function askLogged<T>(db: Db, designSessionId: string, model: DesignModel, call: () => Promise<DesignModelAnswer<T>>) {
   const started = performance.now();
   const answer = await call();
   const { usage } = answer;
@@ -136,6 +138,8 @@ export async function askLogged<T>(designSessionId: string, model: DesignModel, 
     costEstimateUsd: usage ? costEstimateUsd(usage) : null,
     durationMs: Math.round(performance.now() - started),
   });
+  // Kept for AI spend (#277), which checks the monthly budget.
+  if (usage) await recordAiCall(db, designSessionId, usage, { mailer: devMailer() });
   return answer;
 }
 
@@ -186,6 +190,7 @@ export async function startDesignSession(
 ) {
   const site = await siteForDesign(db, actor, siteId);
   if (!model) throw new WorkspaceError("ai-not-set-up");
+  await requireAiRunning(db, siteId);
   const brief = input.brief.trim();
   if (!brief) throw new WorkspaceError("brief-missing", "brief");
   if (brief.length > DESIGN_BRIEF_MAX_LENGTH) throw new WorkspaceError("brief-too-long", "brief");
@@ -252,6 +257,7 @@ export async function answerReferenceSite(
 ) {
   const { site, session, directions } = await sessionForDesign(db, actor, siteId, sessionId);
   if (!model) throw new WorkspaceError("ai-not-set-up");
+  await requireAiRunning(db, siteId);
   if (directions.length > 0 || session.failure) throw new WorkspaceError("reference-not-waiting");
   const checked = answer === "leave-out" ? "leave-out" : { screenshots: await checkScreenshots(answer.screenshots).catch(onField(`reference${number}`)) };
   // Only the answer that leaves none waiting sends the brief.
@@ -272,7 +278,7 @@ const onField = (field: string) => (error: unknown) => {
 };
 
 async function offerDirections(db: Db, sessionId: string, model: DesignModel, context: DesignContext) {
-  let answer = await askLogged(sessionId, model, () => model.directions(context));
+  let answer = await askLogged(db, sessionId, model, () => model.directions(context));
   const usable = usableImages(context);
   let checked = answer.ok ? checkDirections(answer.answer, usable) : null;
   if (answer.ok && checked?.problem) {
@@ -281,7 +287,7 @@ async function offerDirections(db: Db, sessionId: string, model: DesignModel, co
       problem: checked.problem,
     });
     const retry = { answer: answer.answer, problem: checked.problem };
-    const second = await askLogged(sessionId, model, () => model.directions({ ...context, retry }));
+    const second = await askLogged(db, sessionId, model, () => model.directions({ ...context, retry }));
     const rechecked = second.ok ? checkDirections(second.answer, usable) : null;
     // Keep whichever answer gave more usable directions.
     if (rechecked && rechecked.looks.length >= checked.looks.length) [answer, checked] = [second, rechecked];
@@ -325,6 +331,7 @@ export async function sessionForDesign(db: Db, actor: Actor, siteId: string, ses
 export async function mixDirections(db: Db, actor: Actor, siteId: string, sessionId: string, input: { instruction: string }, model: DesignModel | null) {
   const { site, session, directions } = await sessionForDesign(db, actor, siteId, sessionId);
   if (!model) throw new WorkspaceError("ai-not-set-up");
+  await requireAiRunning(db, siteId);
   if (directions.length === 0) throw new WorkspaceError("design-not-found");
   const instruction = input.instruction.trim();
   if (!instruction) throw new WorkspaceError("mix-missing", "instruction");
@@ -339,7 +346,7 @@ export async function mixDirections(db: Db, actor: Actor, siteId: string, sessio
   let look: DirectionLook | null = null;
   let failure: "refused" | "failed" = "failed";
   try {
-    let answer = await askLogged(session.id, model, () => model.mix(request));
+    let answer = await askLogged(db, session.id, model, () => model.mix(request));
     let checked: Checked | null = answer.ok ? checkLook(answer.answer, usableImages(request)) : null;
     if (answer.ok && checked && !checked.ok) {
       log.info("design.answer_refused", {
@@ -347,7 +354,7 @@ export async function mixDirections(db: Db, actor: Actor, siteId: string, sessio
         problem: checked.problem,
       });
       const retry = { answer: answer.answer, problem: checked.problem };
-      answer = await askLogged(session.id, model, () => model.mix({ ...request, retry }));
+      answer = await askLogged(db, session.id, model, () => model.mix({ ...request, retry }));
       checked = answer.ok ? checkLook(answer.answer, usableImages(request)) : null;
     }
     if (checked?.ok) look = checked.look;
@@ -579,4 +586,9 @@ export async function designSessionsFor(db: Db, actor: Actor, siteId: string, op
     };
   });
   return { site, sessions };
+}
+
+/** Refused while Band CMS has paused the AI site creator for this Workspace or everyone (#277). */
+async function requireAiRunning(db: Db, siteId: string) {
+  if (await aiPausedForSite(db, siteId)) throw new WorkspaceError("ai-paused");
 }
