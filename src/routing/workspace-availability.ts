@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { AUTOSAVE_HEADER } from "../admin/autosave";
 import type { Db } from "../db/client";
 import { artists, sites, workspaces } from "../db/schema";
 import { platformSubdomain } from "../sites/resolve-site";
@@ -24,6 +25,8 @@ const STILL_ALLOWED = [
   /^artists\/[^/]+\/export$/,
   /^artists\/[^/]+\/fans\/export$/,
   /^artists\/[^/]+\/fans\/[^/]+\/(export|delete\/confirm)$/,
+  // Previews only read: a private link to see a Page or Theme as it would look.
+  /\/preview$/,
 ];
 
 /** For an admin request: the Workspace slug a change would be made in, or null when the request changes nothing a suspension stops. */
@@ -32,7 +35,12 @@ export function blockableAdminChange(method: string, pathname: string) {
   const [, slug, ...rest] = pathname.split("/");
   if (!slug || slug.startsWith("_") || slug.startsWith("%5F")) return null;
   const inside = rest.join("/");
-  return STILL_ALLOWED.some((allowed) => allowed.test(inside)) ? null : decodeURIComponent(slug);
+  if (STILL_ALLOWED.some((allowed) => allowed.test(inside))) return null;
+  try {
+    return decodeURIComponent(slug);
+  } catch {
+    return slug;
+  }
 }
 
 /** How long the proxy reuses an answer: paying lifts a suspension "at once", give or take this. */
@@ -84,11 +92,19 @@ export function siteUnavailableResponse() {
   });
 }
 
-/** What a change in a Suspended Workspace's admin gets: why, and where to lift it. */
-export function adminChangeRefusedResponse(slug: string) {
+const REFUSED_WORDS = "This Workspace is suspended, so changes can't be saved and its Sites are unavailable. Nothing has been deleted.";
+
+/**
+ * What a change in a Suspended Workspace's admin gets: why, and where to go
+ * next. As JSON (`message`, as the admin's own JSON refusals) for the
+ * admin's fetches, such as autosave, so they can say so.
+ */
+export function adminChangeRefusedResponse(slug: string, headers: Headers) {
+  const wantsJson = (headers.get("accept") ?? "").includes("json") || headers.has(AUTOSAVE_HEADER);
+  if (wantsJson) return Response.json({ error: "workspace-suspended", field: null, message: REFUSED_WORDS }, { status: 403, headers: { "cache-control": "no-store" } });
   const billing = `/${encodeURIComponent(slug)}/billing`;
-  return new Response(
-    page("Your Workspace is suspended", `<p>Changes can't be saved while it is suspended, and its Sites are unavailable. An owner can make them available again at once on <a href="${billing}">Billing</a>.</p>`),
-    { status: 403, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } },
-  );
+  return new Response(page("This Workspace is suspended", `<p>${REFUSED_WORDS.replace("can't", "can&#39;t")} See <a href="${billing}">Billing</a> for what to do next.</p>`), {
+    status: 403,
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+  });
 }

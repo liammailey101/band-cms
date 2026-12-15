@@ -76,6 +76,22 @@ describe("Suspended Workspaces (#273)", () => {
     expect(sent.map((e) => "standing" in e && e.standing)).toEqual(["payment-failed", "suspended"]);
   });
 
+  it("ignores a Stripe event older than the status it has, so a late failure can't suspend a Workspace that has paid", async () => {
+    const { workspace } = await given(-40);
+    const { mailer } = recordingMailer();
+    const at = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+    await handleBillingEvent(db, { type: "checkout-completed", workspaceId: workspace.id, customerId: "cus_1", subscriptionId: "sub_1" }, options(mailer));
+    await handleBillingEvent(db, { type: "subscription-changed", subscriptionId: "sub_1", customerId: "cus_1", status: "active", interval: "month", at: at(10) }, options(mailer));
+    await handleBillingEvent(db, { type: "subscription-changed", subscriptionId: "sub_1", customerId: "cus_1", status: "unpaid", interval: "month", at: at(5) }, options(mailer));
+    expect(await workspaceStanding(db, workspace.id)).toEqual({ suspendedFor: null, paymentFailing: false });
+  });
+
+  it("never suspends after a billing change, only lifts", async () => {
+    const { workspace } = await given(-1);
+    expect(await checkStanding(db, workspace.id, { now, liftOnly: true })).toBeNull();
+    expect((await suspension(workspace.id)).for).toBeNull();
+  });
+
   it("finds Workspaces to suspend and lift in the daily run", async () => {
     const { workspace, site } = await given(-1);
     expect(await checkAllStanding(db, { now })).toEqual({ suspended: 1, lifted: 0 });

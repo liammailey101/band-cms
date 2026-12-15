@@ -221,7 +221,9 @@ describe("Platform admin sign-in", () => {
     expect(offline.body).toContain("This site is temporarily unavailable");
     const blocked = await send(adminHost, `/pilot-${run}/artists`, { form: { name: "New band" }, cookie: pilot.cookie });
     expect(blocked.status).toBe(403);
-    expect(blocked.body).toContain("Your Workspace is suspended");
+    expect(blocked.body).toContain("This Workspace is suspended");
+    const autosave = await send(adminHost, `/pilot-${run}/artists`, { form: { name: "New band" }, cookie: pilot.cookie, headers: { accept: "application/json" } });
+    expect(JSON.parse(autosave.body)).toMatchObject({ error: "workspace-suspended" });
     const billing = await send(adminHost, `/pilot-${run}/billing`, { cookie: pilot.cookie });
     expect(billing.status).toBe(200);
     expect(billing.body).toContain("Band CMS has suspended this Workspace");

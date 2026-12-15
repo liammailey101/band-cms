@@ -195,6 +195,8 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `billing.workspace_suspended`, `billing.workspace_lifted` | `workspaceId`: a Workspace became Suspended for non-payment, or that was lifted because nothing is owed now (#273) |
 | `billing.standing_checked` | `workspaces`, `suspended`, `lifted`: the daily run checked Workspaces that might owe |
 | `billing.standing_email_failed` (error) | `workspaceId`, `standing`, with the error: an owner wasn't emailed about their Workspace's standing |
+| `billing.event_stale` | `status`: a Stripe subscription event older than the status we have arrived late, and was ignored |
+| `billing.standing_failed` (error) | `workspaceId`, with the error: checking whether a suspension lifts after a billing change failed (the change itself still happened; the daily run checks again) |
 | `billing.sync_all` | `workspaces`, `failed`: one daily run finished |
 | `billing.purchase_paid` | `purchaseId`, `siteId`, `kind` (`creator` or `steps`): Stripe said a one-off payment was made; the AI site creator's 30 days start (#215), or a step pack's 25 steps are added for 12 months (#217) |
 | `social.connect_started` | `artistId`, `provider` (`meta`, `tiktok`): Staff pressed Connect on the Social accounts screen |

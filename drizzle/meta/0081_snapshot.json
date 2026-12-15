@@ -1,5 +1,5 @@
 {
-  "id": "1003a035-1eef-4c93-b5f1-c84755f6ef56",
+  "id": "07aa4859-3b0f-4459-82cf-b0e5903deeda",
   "prevId": "503def0f-857b-47bf-914b-d354c2edc0fd",
   "version": "7",
   "dialect": "postgresql",
@@ -1471,6 +1471,12 @@
         "status": {
           "name": "status",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status_at": {
+          "name": "status_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -8707,7 +8713,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "workspaces_suspended_with_cause": {
+          "name": "workspaces_suspended_with_cause",
+          "value": "(\"workspaces\".\"suspended_at\" is null) = (\"workspaces\".\"suspended_for\" is null)"
+        }
+      },
       "isRLSEnabled": false
     }
   },

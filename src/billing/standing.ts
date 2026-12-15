@@ -14,8 +14,13 @@ import { billedSite } from "./billed-site";
  * Platform owner's suspension by hand is left alone here.
  */
 
-/** Stripe statuses after which no more money is coming without the owner acting: retries ended, or the subscription ended. */
-const NOT_PAYING: readonly string[] = ["unpaid", "canceled", "incomplete_expired"];
+/**
+ * Stripe statuses after which no more money is coming without the owner
+ * acting: the retries for a failed payment ended (`unpaid`, or `canceled`
+ * when Stripe is set to cancel then), or the owner cancelled. A Checkout that
+ * never finished is the 30-day rule's business, not this one.
+ */
+const NOT_PAYING: readonly string[] = ["unpaid", "canceled"];
 /** Stripe statuses while a payment is failing and Stripe is still retrying. */
 export const PAYMENT_FAILING: readonly string[] = ["past_due"];
 /** Stripe statuses that mean payment details are in place. */
@@ -23,7 +28,7 @@ export const PAYMENT_SET_UP: readonly string[] = ["active", "trialing", "past_du
 
 export const BILLING_ACTOR = { script: "Billing" } as const;
 
-export type StandingOptions = { now?: Date; mailer?: Mailer | null; adminOrigin?: string };
+export type StandingOptions = { now?: Date; mailer?: Mailer | null; adminOrigin?: string; /** Only lift a suspension for non-payment, never suspend. */ liftOnly?: boolean };
 
 /** Whether the Workspace owes money it isn't paying: billed Sites, and Stripe has given up, or payment details are overdue. */
 async function owesUnpaid(db: Pick<Db, "select">, workspaceId: string, now: Date) {
@@ -70,7 +75,7 @@ export async function checkStanding(db: Db, workspaceId: string, options: Standi
       .for("update");
     if (!workspace || workspace.closedAt || workspace.suspendedFor === "by-hand") return null;
     const owes = await owesUnpaid(tx, workspaceId, now);
-    if (owes && workspace.suspendedFor === null) {
+    if (owes && workspace.suspendedFor === null && !options.liftOnly) {
       await tx.update(workspaces).set({ suspendedAt: now, suspendedFor: "payment" }).where(eq(workspaces.id, workspaceId));
       await recordPlatformChange(tx, {
         actor: BILLING_ACTOR,

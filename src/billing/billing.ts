@@ -154,8 +154,12 @@ export async function syncBillingAfterChange(db: Db, workspaceId: string, gatewa
   } catch (error) {
     log.error("billing.sync_failed", error, { workspaceId });
   }
-  // Every Site now free, say: a suspension for non-payment lifts.
-  await checkStanding(db, workspaceId);
+  // Every Site now free, say: a suspension for non-payment lifts. (Suspending waits for the webhook or the daily run, which email the owners.)
+  try {
+    await checkStanding(db, workspaceId, { liftOnly: true });
+  } catch (error) {
+    log.error("billing.standing_failed", error, { workspaceId });
+  }
 }
 
 /** The daily run: every subscribed Workspace brought in step, so free periods that ended start being billed. */
@@ -211,8 +215,13 @@ export async function handleBillingEvent(db: Db, event: BillingEvent, options: O
     log.info("billing.subscribed", { workspaceId: event.workspaceId });
     return;
   }
-  const [before] = await db.select({ status: billingAccounts.status }).from(billingAccounts).where(eq(billingAccounts.stripeSubscriptionId, event.subscriptionId));
-  const values = { status: event.status, ...(event.interval ? { interval: event.interval } : {}), updatedAt: new Date() };
+  const [before] = await db.select({ status: billingAccounts.status, statusAt: billingAccounts.statusAt }).from(billingAccounts).where(eq(billingAccounts.stripeSubscriptionId, event.subscriptionId));
+  if (before?.statusAt && event.at && event.at < before.statusAt) {
+    // Older than what we have: acting on it could suspend a Workspace that has since paid (#273).
+    log.info("billing.event_stale", { status: event.status });
+    return;
+  }
+  const values = { status: event.status, statusAt: event.at ?? null, ...(event.interval ? { interval: event.interval } : {}), updatedAt: new Date() };
   let changed = await db
     .update(billingAccounts)
     .set(values)

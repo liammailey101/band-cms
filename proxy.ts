@@ -17,7 +17,7 @@ export async function proxy(request: NextRequest) {
   url.pathname = internalPath(host, url.pathname, platformDomain());
 
   // A Suspended or Closed Workspace (#273): its Sites are unavailable and its admin takes no changes but paying and exporting.
-  const offline = await offlineResponse(request.method, host, requestedPath);
+  const offline = await offlineResponse(request.method, host, requestedPath, request.headers);
   if (offline) return offline;
 
   const requestId = requestIdFrom(request.headers.get(REQUEST_ID_HEADER));
@@ -29,13 +29,13 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-async function offlineResponse(method: string, host: string, path: string) {
+async function offlineResponse(method: string, host: string, path: string, headers: Headers) {
   if (!isAdminHost(host, platformDomain())) {
     if (isPlatformHost(host, platformDomain())) return null;
     return (await siteIsOffline(getDb(), host, platformDomain())) ? siteUnavailableResponse() : null;
   }
   const slug = blockableAdminChange(method, path);
-  return slug && (await workspaceIsOffline(getDb(), slug)) ? adminChangeRefusedResponse(slug) : null;
+  return slug && (await workspaceIsOffline(getDb(), slug)) ? adminChangeRefusedResponse(slug, headers) : null;
 }
 
 export const config = {
