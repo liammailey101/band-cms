@@ -4,5 +4,5 @@ import { signInWithCode } from "@/platform/sign-in";
 
 /** Second step: a code from the authenticator app set up before. */
 export async function POST(request: Request) {
-  return handleSecondStep(request, false, async (found, req) => signInWithCode(getDb(), found, field(await req.formData(), "code")));
+  return handleSecondStep(request, "form", async (found, req) => signInWithCode(getDb(), found, field(await req.formData(), "code")));
 }

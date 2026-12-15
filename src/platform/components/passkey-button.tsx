@@ -30,18 +30,23 @@ export function PasskeyButton({ mode, label, optionsUrl, verifyUrl }: Props) {
     setProblem("");
     try {
       const options = await fetch(optionsUrl, { method: "POST" });
-      if (!options.ok) throw new Error((await options.json().catch(() => null))?.message ?? "");
-      const optionsJSON = await options.json();
+      const optionsJSON = await options.json().catch(() => null);
+      // A sign-in that has ended goes back to the start, which says why.
+      if (!options.ok) return optionsJSON?.next ? window.location.assign(optionsJSON.next) : fail(optionsJSON?.message);
       const answer = mode === "register" ? await startRegistration({ optionsJSON }) : await startAuthentication({ optionsJSON });
       const verified = await fetch(verifyUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(answer) });
       const result = await verified.json().catch(() => null);
-      if (!verified.ok || !result?.next) throw new Error(result?.message ?? "");
-      window.location.assign(result.next);
+      if (result?.next) return window.location.assign(result.next);
+      fail(result?.message);
     } catch (error) {
       const cancelled = error instanceof Error && error.name === "NotAllowedError";
-      setProblem(cancelled ? "The passkey wasn't used. Try again when you're ready." : (error instanceof Error && error.message) || "That passkey couldn't be checked. Try again, or use another way to sign in.");
-      setWorking(false);
+      fail(cancelled ? "The passkey wasn't used. Try again when you're ready." : undefined);
     }
+  }
+
+  function fail(message?: string) {
+    setProblem(message || "That passkey couldn't be checked. Try again, or use another way to sign in.");
+    setWorking(false);
   }
 
   if (supported === false) return <p className="text-muted-foreground">This browser can&apos;t use passkeys here.</p>;

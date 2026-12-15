@@ -84,7 +84,7 @@ describe("Platform admin sign-in", () => {
     expect(page.body).toContain("Confirm it");
     expect(page.body).not.toContain("data-totp-secret");
     // Someone with only the link can't set up a new way in.
-    expect((await send(platformHost, "/sign-in/set-up-code", { form: { code: "123456" }, cookie: half })).headers.location).toBe("/sign-in?failed=1");
+    expect((await send(platformHost, "/sign-in/set-up-code", { form: { code: "123456" }, cookie: half })).headers.location).toBe("/sign-in?error=sign-in-ended");
   });
 
   it("keeps Workspace Staff sessions and Platform sessions apart", async () => {
@@ -123,7 +123,7 @@ describe("Platform admin sign-in", () => {
 describe("Platform admin in a browser", () => {
   let browser: Browser;
   const passkeyEmail = `passkey-${run}@bandcms.test`;
-  const a11yEmail = `a11y-${run}@bandcms.test`;
+  const a11yEmail = (scheme: string) => `a11y-${scheme}-${run}@bandcms.test`;
 
   beforeAll(async () => {
     browser = await chromium.launch({
@@ -131,7 +131,7 @@ describe("Platform admin in a browser", () => {
       args: [`--host-resolver-rules=MAP *.${platformDomain} ${baseUrl.hostname}`],
     });
     await addPlatformStaff(getDb(), { email: passkeyEmail, name: "Passkey Person", role: "support" });
-    await addPlatformStaff(getDb(), { email: a11yEmail, name: "Access Checker", role: "owner" });
+    for (const scheme of ["light", "dark"]) await addPlatformStaff(getDb(), { email: a11yEmail(scheme), name: "Access Checker", role: "owner" });
   });
   afterAll(async () => {
     await browser?.close();
@@ -186,25 +186,26 @@ describe("Platform admin in a browser", () => {
       await context.addCookies([{ name: "bc-admin-theme", value: "system", domain: platformHost, path: "/" }]);
       const page = await context.newPage();
       expect(await violations(page, platform("/sign-in"))).toEqual([]);
-      await openLink(page, a11yEmail);
-      expect(await violations(page, platform("/sign-in/second-step"))).toEqual([]);
-      if (colorScheme === "light") {
-        const secret = (await page.locator("[data-totp-secret]").getAttribute("data-totp-secret"))!;
-        await page.getByLabel("Code from your authenticator app").fill(totpCode(secret, totpStep(new Date())));
-        await page.getByRole("button", { name: "Finish setting up" }).click();
-        await page.waitForURL(platform("/"));
-        await context.storageState().then((state) => (signedInState = state));
-      } else {
-        await context.addCookies(signedInState!.cookies);
-      }
+      await openLink(page, a11yEmail(colorScheme));
+      expect(await violations(page, platform("/sign-in/second-step")), colorScheme).toEqual([]);
+      const secret = (await page.locator("[data-totp-secret]").getAttribute("data-totp-secret"))!;
+      expect(await violations(page, platform("/sign-in/second-step?error=code-wrong")), colorScheme).toEqual([]);
+      await page.getByLabel("Code from your authenticator app").fill(totpCode(secret, totpStep(new Date())));
+      await page.getByRole("button", { name: "Finish setting up" }).click();
+      await page.waitForURL(platform("/"));
       for (const path of ["/", "/staff", "/staff?error=email-taken&field=email"]) {
         expect(await violations(page, platform(path)), `${colorScheme} ${path}`).toEqual([]);
       }
       const memberHref = await page.locator('main a[href^="/staff/"]').first().getAttribute("href");
-      expect(await violations(page, platform(`${memberHref}?confirm=remove`)), colorScheme).toEqual([]);
+      for (const query of ["", "?confirm=remove", "?confirm=reset"]) {
+        expect(await violations(page, platform(`${memberHref}${query}`)), `${colorScheme} member ${query}`).toEqual([]);
+      }
+      // The second step for someone who has one.
+      await page.getByRole("button", { name: /Access Checker/ }).click();
+      await page.getByRole("button", { name: "Sign out" }).click();
+      await openLink(page, a11yEmail(colorScheme));
+      expect(await violations(page, platform("/sign-in/second-step")), `${colorScheme} code`).toEqual([]);
       await context.close();
     }
   });
 });
-
-let signedInState: Awaited<ReturnType<import("playwright").BrowserContext["storageState"]>> | undefined;

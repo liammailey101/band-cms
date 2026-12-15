@@ -23,18 +23,20 @@ export const metadata: Metadata = { title: "Second step" };
 export default async function SecondStepPage({ searchParams }: Props) {
   const { error } = await searchParams;
   const found = await currentPlatformSession();
-  if (!found) redirect("/sign-in?failed=1");
+  if (!found) redirect("/sign-in?error=sign-in-ended");
   if (found.session.stage === "signed-in") redirect("/");
   const problem = platformErrorMessage(error);
+  const codeProblem = error === "code-wrong" ? problem : null;
+  const otherProblem = error === "code-wrong" ? null : problem;
 
   if (hasSecondStep(found)) {
     return (
       <PlatformSignInCard title="Confirm it's you">
-        <FormError message={error === "code-wrong" ? null : problem} />
+        <FormError message={otherProblem} />
         {found.passkeyCount > 0 ? <PasskeyButton mode="sign-in" label="Use my passkey" optionsUrl="/sign-in/passkey/options" verifyUrl="/sign-in/passkey/verify" /> : null}
         {found.staff.totpSecret ? (
           <form method="post" action="/sign-in/code" className="grid gap-4">
-            <Field id="code" name="code" label="Code from your authenticator app" hint="6 digits" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" maxLength={7} required error={problem && error === "code-wrong" ? problem : null} />
+            <Field id="code" name="code" label="Code from your authenticator app" hint="6 digits" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" maxLength={7} required error={codeProblem} />
             <Button type="submit">Sign in</Button>
           </form>
         ) : null}
@@ -48,7 +50,7 @@ export default async function SecondStepPage({ searchParams }: Props) {
   return (
     <PlatformSignInCard title="Set up your second step">
       <p>Each time you sign in you&apos;ll use a passkey or a code from an authenticator app as well as the emailed link. Choose one now.</p>
-      <FormError message={error === "code-wrong" ? null : problem} />
+      <FormError message={otherProblem} />
       <section aria-labelledby="passkey-heading" className="grid gap-2">
         <h2 id="passkey-heading" className="font-semibold">
           Use a passkey
@@ -66,7 +68,7 @@ export default async function SecondStepPage({ searchParams }: Props) {
           Key: <code className="font-mono text-[13px] break-all" data-totp-secret={secret}>{groupedSecret(secret)}</code>
         </p>
         <form method="post" action="/sign-in/set-up-code" className="grid gap-4">
-          <Field id="code" name="code" label="Code from your authenticator app" hint="6 digits" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" maxLength={7} required error={error === "code-wrong" ? problem : null} />
+          <Field id="code" name="code" label="Code from your authenticator app" hint="6 digits" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" maxLength={7} required error={codeProblem} />
           <Button type="submit">Finish setting up</Button>
         </form>
       </section>

@@ -6,7 +6,7 @@ import {
   type AuthenticationResponseJSON,
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
-import { and, count, eq, gt, isNull } from "drizzle-orm";
+import { and, count, eq, gt, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { platformPasskeys, platformSessions, platformSignInLinks, platformStaff } from "../db/schema";
 import type { Mailer } from "../email/mailer";
@@ -60,22 +60,27 @@ export async function requestPlatformSignInLink(
   log.info("platform.sign_in_link.requested", { matched: Boolean(found) });
   if (!found) return;
 
-  const [recent] = await db
-    .select({ n: count() })
-    .from(platformSignInLinks)
-    .where(and(eq(platformSignInLinks.staffId, found.id), gt(platformSignInLinks.createdAt, new Date(now.getTime() - 60 * 60 * 1000))));
-  if (recent.n >= PLATFORM_LINKS_PER_HOUR) {
+  const token = await db.transaction(async (tx) => {
+    // Lock the account's row so simultaneous requests count one after another.
+    await tx.select({ id: platformStaff.id }).from(platformStaff).where(eq(platformStaff.id, found.id)).for("update");
+    const [recent] = await tx
+      .select({ n: count() })
+      .from(platformSignInLinks)
+      .where(and(eq(platformSignInLinks.staffId, found.id), gt(platformSignInLinks.createdAt, new Date(now.getTime() - 60 * 60 * 1000))));
+    if (recent.n >= PLATFORM_LINKS_PER_HOUR) return null;
+    const made = newToken();
+    await tx.insert(platformSignInLinks).values({
+      staffId: found.id,
+      tokenHash: hashToken(made),
+      expiresAt: new Date(now.getTime() + PLATFORM_LINK_LIFETIME_MS),
+      createdAt: now,
+    });
+    return made;
+  });
+  if (!token) {
     log.warn("platform.sign_in_link.limited", { platformStaffId: found.id });
     return;
   }
-
-  const token = newToken();
-  await db.insert(platformSignInLinks).values({
-    staffId: found.id,
-    tokenHash: hashToken(token),
-    expiresAt: new Date(now.getTime() + PLATFORM_LINK_LIFETIME_MS),
-    createdAt: now,
-  });
   await mailer.send({ kind: "platform-sign-in", to: found.email, link: `${input.origin}/sign-in/verify?token=${token}` });
 }
 
@@ -142,18 +147,27 @@ export function hasSecondStep(found: PlatformSession) {
 }
 
 function requireSecondStepStage(found: PlatformSession | null): asserts found is PlatformSession {
-  if (!found || found.session.stage !== "second-step") throw new PlatformError("not-found");
+  if (!found || found.session.stage !== "second-step") throw new PlatformError("sign-in-ended");
 }
 
 /** The authenticator-app secret being set up for this half-finished sign-in, made the first time it is asked for. */
 export async function totpSetupSecret(db: Db, found: PlatformSession) {
   requireSecondStepStage(found);
-  if (hasSecondStep(found)) throw new PlatformError("not-found");
+  if (hasSecondStep(found)) throw new PlatformError("sign-in-ended");
   const pending = found.session.pendingTotpSecret && decryptSecret(found.session.pendingTotpSecret);
   if (pending) return pending;
   const secret = newTotpSecret();
-  await db.update(platformSessions).set({ pendingTotpSecret: encryptSecret(secret) }).where(eq(platformSessions.id, found.session.id));
-  return secret;
+  // Only the first of two simultaneous page loads keeps its secret; the other shows that one.
+  const [kept] = await db
+    .update(platformSessions)
+    .set({ pendingTotpSecret: encryptSecret(secret) })
+    .where(and(eq(platformSessions.id, found.session.id), isNull(platformSessions.pendingTotpSecret)))
+    .returning({ id: platformSessions.id });
+  if (kept) return secret;
+  const [stored] = await db.select({ pending: platformSessions.pendingTotpSecret }).from(platformSessions).where(eq(platformSessions.id, found.session.id));
+  const other = stored?.pending && decryptSecret(stored.pending);
+  if (!other) throw new PlatformError("sign-in-ended");
+  return other;
 }
 
 /**
@@ -162,7 +176,7 @@ export async function totpSetupSecret(db: Db, found: PlatformSession) {
  */
 export async function finishTotpSetup(db: Db, found: PlatformSession | null, code: string, now = new Date()) {
   requireSecondStepStage(found);
-  if (hasSecondStep(found)) throw new PlatformError("not-found");
+  if (hasSecondStep(found)) throw new PlatformError("sign-in-ended");
   const secret = found.session.pendingTotpSecret && decryptSecret(found.session.pendingTotpSecret);
   const step = secret ? matchTotp(secret, code, now) : null;
   if (!secret || step === null) return wrongCode(db, found);
@@ -173,7 +187,7 @@ export async function finishTotpSetup(db: Db, found: PlatformSession | null, cod
       .set({ totpSecret: encryptSecret(secret), totpLastStep: step })
       .where(and(eq(platformStaff.id, found.staff.id), isNull(platformStaff.totpSecret)))
       .returning({ id: platformStaff.id });
-    if (!set) throw new PlatformError("not-found");
+    if (!set) throw new PlatformError("sign-in-ended");
     log.info("platform.second_step.set_up", { platformStaffId: found.staff.id, method: "authenticator" });
     return completeSignIn(tx, found, now, "authenticator");
   });
@@ -201,7 +215,7 @@ export async function signInWithCode(db: Db, found: PlatformSession | null, code
 async function wrongCode(db: Db, found: PlatformSession): Promise<never> {
   const [after] = await db
     .update(platformSessions)
-    .set({ failedCodes: found.session.failedCodes + 1 })
+    .set({ failedCodes: sql`${platformSessions.failedCodes} + 1` })
     .where(eq(platformSessions.id, found.session.id))
     .returning({ failedCodes: platformSessions.failedCodes });
   log.warn("platform.second_step.wrong_code", { platformStaffId: found.staff.id, failedCodes: after?.failedCodes ?? null });
@@ -215,7 +229,7 @@ async function wrongCode(db: Db, found: PlatformSession): Promise<never> {
 /** What the browser needs to make a passkey for this person; the challenge is kept on the session. */
 export async function passkeyRegistrationOptions(db: Db, found: PlatformSession | null, rp: RelyingParty) {
   requireSecondStepStage(found);
-  if (hasSecondStep(found)) throw new PlatformError("not-found");
+  if (hasSecondStep(found)) throw new PlatformError("sign-in-ended");
   const options = await generateRegistrationOptions({
     rpName: "Band CMS Platform",
     rpID: rp.id,
@@ -232,7 +246,7 @@ export async function passkeyRegistrationOptions(db: Db, found: PlatformSession 
 /** Keep the passkey the browser made and sign in with it. Returns the new session. */
 export async function finishPasskeyRegistration(db: Db, found: PlatformSession | null, response: RegistrationResponseJSON, rp: RelyingParty, now = new Date()) {
   requireSecondStepStage(found);
-  if (hasSecondStep(found) || !found.session.challenge) throw new PlatformError("not-found");
+  if (hasSecondStep(found) || !found.session.challenge) throw new PlatformError("sign-in-ended");
   const result = await verifyRegistrationResponse({
     response,
     expectedChallenge: found.session.challenge,
@@ -246,7 +260,7 @@ export async function finishPasskeyRegistration(db: Db, found: PlatformSession |
     // Lock the account's row: only one first passkey may be added for a half-finished sign-in.
     await tx.select({ id: platformStaff.id }).from(platformStaff).where(eq(platformStaff.id, found.staff.id)).for("update");
     const [existing] = await tx.select({ n: count() }).from(platformPasskeys).where(eq(platformPasskeys.staffId, found.staff.id));
-    if (existing.n > 0) throw new PlatformError("not-found");
+    if (existing.n > 0) throw new PlatformError("sign-in-ended");
     await tx.insert(platformPasskeys).values({
       staffId: found.staff.id,
       credentialId: credential.id,
@@ -263,7 +277,7 @@ export async function finishPasskeyRegistration(db: Db, found: PlatformSession |
 export async function passkeyAuthenticationOptions(db: Db, found: PlatformSession | null, rp: RelyingParty) {
   requireSecondStepStage(found);
   const passkeys = await db.select().from(platformPasskeys).where(eq(platformPasskeys.staffId, found.staff.id));
-  if (passkeys.length === 0) throw new PlatformError("not-found");
+  if (passkeys.length === 0) throw new PlatformError("sign-in-ended");
   const options = await generateAuthenticationOptions({
     rpID: rp.id,
     allowCredentials: passkeys.map((p) => ({ id: p.credentialId, transports: p.transports })),
@@ -311,7 +325,7 @@ async function completeSignIn(tx: Tx, found: PlatformSession, now: Date, method:
     .delete(platformSessions)
     .where(and(eq(platformSessions.id, found.session.id), eq(platformSessions.stage, "second-step")))
     .returning({ id: platformSessions.id });
-  if (!ended) throw new PlatformError("not-found");
+  if (!ended) throw new PlatformError("sign-in-ended");
   const sessionToken = newToken();
   const expiresAt = new Date(now.getTime() + PLATFORM_SESSION_LIFETIME_MS);
   await tx.insert(platformSessions).values({ staffId: found.staff.id, tokenHash: hashToken(sessionToken), stage: "signed-in", expiresAt });

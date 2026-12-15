@@ -58,6 +58,11 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `admin.download` | info | `method`, `path`, `status`, `durationMs` | A Staff download, such as a Fan list, one Fan's data or a full Artist export (logged when the download starts; a streamed export logs `artist.exported` when it finishes) |
 | `admin.json.handled` | info | `method`, `path`, `status`, `durationMs` | A Staff request sent by script and answered in JSON, such as one file of a drag-and-drop upload (`status` 422 when refused) |
 | `admin.theme_chosen` | info | `method`, `path`, `status`, `durationMs` | A browser chose the admin's Light, Dark or System theme |
+| `platform.sign_in.send`, `platform.sign_in.confirm`, `platform.sign_out` | info | `method`, `path`, `status`, `durationMs` | Platform admin sign-in and sign-out requests |
+| `platform.second_step.handled`, `platform.passkey.options` | info | `method`, `path`, `status`, `durationMs` | A Platform admin second-step answer (code or passkey), or a request for passkey options |
+| `platform.form.refused` | info | `code`, `field` | A Platform admin form was refused with a `PlatformError` code (`src/platform/platform-error.ts`) |
+| `platform.form.handled` | info | `method`, `path`, `status`, `durationMs` | A Platform admin form was handled (any outcome) |
+| `platform.theme_chosen` | info | `method`, `path`, `status`, `durationMs` | A browser chose the Platform admin's theme |
 | `job.bandsintown_sync` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the Bandsintown sync (404 without the right `CRON_SECRET`) |
 | `job.social_posts` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the scheduled Social posts job (404 without the right `CRON_SECRET`) |
 | `job.social_feed` | info | `method`, `path`, `status`, `durationMs` | The scheduler called the Social feed refresh job (404 without the right `CRON_SECRET`) |

@@ -4,5 +4,5 @@ import { signInWithPasskey } from "@/platform/sign-in";
 
 /** Second step: check the passkey's answer and sign in. */
 export async function POST(request: Request) {
-  return handleSecondStep(request, true, async (found, req) => signInWithPasskey(getDb(), found, await req.json().catch(() => ({})), relyingParty(req.headers)));
+  return handleSecondStep(request, "json", async (found, req) => signInWithPasskey(getDb(), found, await req.json().catch(() => ({})), relyingParty(req.headers)));
 }

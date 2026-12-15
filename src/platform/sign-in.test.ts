@@ -117,8 +117,8 @@ describe("Platform admin sign-in", () => {
     const found = (await findPlatformSession(db, half, later))!;
     expect(hasSecondStep(found)).toBe(true);
     // Someone with only the emailed link can't set up a second way in.
-    await expect(totpSetupSecret(db, found)).rejects.toMatchObject({ code: "not-found" });
-    await expect(passkeyRegistrationOptions(db, found, rp)).rejects.toMatchObject({ code: "not-found" });
+    await expect(totpSetupSecret(db, found)).rejects.toMatchObject({ code: "sign-in-ended" });
+    await expect(passkeyRegistrationOptions(db, found, rp)).rejects.toMatchObject({ code: "sign-in-ended" });
 
     const code = totpCode(secret, totpStep(later));
     const signedIn = await signInWithCode(db, found, code, later);
@@ -136,6 +136,15 @@ describe("Platform admin sign-in", () => {
       await expect(signInWithCode(db, await findPlatformSession(db, half), "000000")).rejects.toMatchObject({ code: "code-wrong" });
     }
     await expect(signInWithCode(db, await findPlatformSession(db, half), "000000")).rejects.toMatchObject({ code: "too-many-codes" });
+    expect(await findPlatformSession(db, half)).toBeNull();
+  });
+
+  it("counts wrong codes sent at the same moment", async () => {
+    await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" });
+    await firstSignIn("ll@bandcms.test");
+    const half = await halfSignedIn("ll@bandcms.test");
+    const found = await findPlatformSession(db, half);
+    await Promise.allSettled(Array.from({ length: MAX_WRONG_CODES }, () => signInWithCode(db, found, "000000")));
     expect(await findPlatformSession(db, half)).toBeNull();
   });
 

@@ -1,4 +1,4 @@
-import { and, asc, count, eq, ne } from "drizzle-orm";
+import { asc, count, eq } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { platformPasskeys, platformSessions, platformStaff, type PlatformRole } from "../db/schema";
 import { isUuid } from "../admin/uuid";
@@ -68,11 +68,18 @@ export async function findPlatformStaffMember(db: Db, staffId: string) {
   return (await listPlatformStaff(db)).find((s) => s.id === staffId) ?? null;
 }
 
-async function otherStaff(db: Db | Tx, actor: SignedInPlatformStaff, staffId: string) {
+/**
+ * Someone other than the acting Platform owner, inside a transaction. Every
+ * owner's row is locked first, and the actor must still be an owner, so two
+ * owners demoting or removing each other at once can't leave none.
+ */
+async function otherStaff(tx: Tx, actor: SignedInPlatformStaff, staffId: string) {
   requirePlatformOwner(actor);
   if (staffId === actor.id) throw new PlatformError("own-account");
   if (!isUuid(staffId)) throw new PlatformError("not-found");
-  const [found] = await db.select().from(platformStaff).where(eq(platformStaff.id, staffId)).for("update");
+  const owners = await tx.select({ id: platformStaff.id }).from(platformStaff).where(eq(platformStaff.role, "owner")).orderBy(asc(platformStaff.id)).for("update");
+  if (!owners.some((o) => o.id === actor.id)) throw new PlatformError("not-found");
+  const [found] = await tx.select().from(platformStaff).where(eq(platformStaff.id, staffId)).for("update");
   if (!found) throw new PlatformError("not-found");
   return found;
 }
@@ -92,7 +99,7 @@ export async function changePlatformRole(db: Db, actor: SignedInPlatformStaff, s
     const found = await otherStaff(tx, actor, staffId);
     if (found.role === role) return found;
     await tx.update(platformStaff).set({ role: role as PlatformRole }).where(eq(platformStaff.id, staffId));
-    // Owners stay at least one: the actor is an owner and isn't this person, so demoting never empties the role.
+    // Owners stay at least one: the actor is a locked, current owner and isn't this person.
     log.info("platform.staff.role_changed", { platformStaffId: staffId, role });
     return { ...found, role: role as PlatformRole };
   });
@@ -102,10 +109,6 @@ export async function changePlatformRole(db: Db, actor: SignedInPlatformStaff, s
 export async function removePlatformStaff(db: Db, actor: SignedInPlatformStaff, staffId: string) {
   return db.transaction(async (tx) => {
     const found = await otherStaff(tx, actor, staffId);
-    if (found.role === "owner") {
-      const [owners] = await tx.select({ n: count() }).from(platformStaff).where(and(eq(platformStaff.role, "owner"), ne(platformStaff.id, staffId)));
-      if (owners.n === 0) throw new PlatformError("last-owner");
-    }
     await tx.delete(platformStaff).where(eq(platformStaff.id, staffId));
     log.info("platform.staff.removed", { platformStaffId: staffId });
     return found;

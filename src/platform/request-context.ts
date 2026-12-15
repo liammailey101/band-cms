@@ -7,7 +7,7 @@ import { addLogContext, log } from "../observability/log";
 import { withRequestLog } from "../observability/request-log";
 import { isCrossSitePost, requestOrigin, seeOther } from "../routing/http";
 import { PlatformError } from "./platform-error";
-import { findPlatformSession, findSignedInPlatformStaff, type RelyingParty, type SignedInPlatformStaff } from "./sign-in";
+import { findPlatformSession, findSignedInPlatformStaff, type PlatformSession, type RelyingParty, type SignedInPlatformStaff } from "./sign-in";
 
 export { isCrossSitePost, seeOther };
 
@@ -107,37 +107,42 @@ export async function handlePlatformForm(
 type SignedInSession = { sessionToken: string; expiresAt: Date };
 
 /**
- * A second-step answer: a typed code as a form, or a passkey's answer as JSON
- * (`json`). Success swaps the cookie for the signed-in session and goes to the
- * Platform admin's home. A wrong code goes back to the second step; a sign-in
- * that has ended goes back to the start.
+ * A second-step answer: a typed code posted as a form, or a passkey's answer
+ * as JSON (`answers: "json"`). Success swaps the cookie for the signed-in
+ * session and goes to the Platform admin's home. A wrong code or refused
+ * passkey goes back to the second step; a sign-in that has ended goes back to
+ * the start (JSON says where in `next`).
  */
-export async function handleSecondStep(request: Request, json: boolean, action: (found: Awaited<ReturnType<typeof currentPlatformSession>>, request: Request) => Promise<SignedInSession>) {
+export async function handleSecondStep(
+  request: Request,
+  answers: "form" | "json",
+  action: (found: PlatformSession | null, request: Request) => Promise<SignedInSession>,
+) {
   return withRequestLog("platform.second_step.handled", request, {}, async () => {
     if (isCrossSitePost(request)) return new Response("Forbidden", { status: 403 });
     try {
       const signedIn = await action(await currentPlatformSession(), request);
-      const response = json ? NextResponse.json({ next: "/" }) : seeOther("/");
+      const response = answers === "json" ? NextResponse.json({ next: "/" }) : seeOther("/");
       setPlatformSessionCookie(response, request, { token: signedIn.sessionToken, expiresAt: signedIn.expiresAt });
       return response;
     } catch (error) {
       if (!(error instanceof PlatformError)) throw error;
-      const restart = error.code !== "code-wrong" && error.code !== "passkey-failed";
-      if (json) return NextResponse.json({ message: error.message, next: restart ? "/sign-in?failed=1" : null }, { status: 422 });
-      return seeOther(restart ? `/sign-in?${error.code === "too-many-codes" ? "error=too-many-codes" : "failed=1"}` : `/sign-in/second-step?error=${error.code}`);
+      const retry = error.code === "code-wrong" || error.code === "passkey-failed";
+      const next = retry ? `/sign-in/second-step?error=${error.code}` : `/sign-in?error=${error.code}`;
+      return answers === "json" ? NextResponse.json({ message: error.message, next: retry ? null : next }, { status: 422 }) : seeOther(next);
     }
   });
 }
 
-/** The JSON a passkey options request answers with, or a 422 when this sign-in can't use one. */
-export async function handlePasskeyOptions(request: Request, action: (found: Awaited<ReturnType<typeof currentPlatformSession>>) => Promise<unknown>) {
+/** The JSON a passkey options request answers with, or a 422 (with where to go) when this sign-in can't use one. */
+export async function handlePasskeyOptions(request: Request, action: (found: PlatformSession | null) => Promise<unknown>) {
   return withRequestLog("platform.passkey.options", request, {}, async () => {
     if (isCrossSitePost(request)) return new Response("Forbidden", { status: 403 });
     try {
       return NextResponse.json(await action(await currentPlatformSession()));
     } catch (error) {
       if (!(error instanceof PlatformError)) throw error;
-      return NextResponse.json({ message: "This sign-in has ended. Ask for a new sign-in link." }, { status: 422 });
+      return NextResponse.json({ message: error.message, next: `/sign-in?error=${error.code}` }, { status: 422 });
     }
   });
 }

@@ -4,5 +4,5 @@ import { finishTotpSetup } from "@/platform/sign-in";
 
 /** First sign-in: the authenticator app's first code finishes setting it up. */
 export async function POST(request: Request) {
-  return handleSecondStep(request, false, async (found, req) => finishTotpSetup(getDb(), found, field(await req.formData(), "code")));
+  return handleSecondStep(request, "form", async (found, req) => finishTotpSetup(getDb(), found, field(await req.formData(), "code")));
 }

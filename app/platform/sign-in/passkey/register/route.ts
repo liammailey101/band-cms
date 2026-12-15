@@ -4,5 +4,5 @@ import { finishPasskeyRegistration } from "@/platform/sign-in";
 
 /** First sign-in: keep the new passkey and sign in with it. */
 export async function POST(request: Request) {
-  return handleSecondStep(request, true, async (found, req) => finishPasskeyRegistration(getDb(), found, await req.json().catch(() => ({})), relyingParty(req.headers)));
+  return handleSecondStep(request, "json", async (found, req) => finishPasskeyRegistration(getDb(), found, await req.json().catch(() => ({})), relyingParty(req.headers)));
 }

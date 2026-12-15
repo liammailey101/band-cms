@@ -47,6 +47,13 @@ describe("Platform staff", () => {
     await expect(changePlatformRole(db, owner, owner.id, "support")).rejects.toMatchObject({ code: "own-account" });
   });
 
+  it("keeps a Platform owner when two owners demote or remove each other at once", async () => {
+    const a = await addPlatformStaff(db, { email: "a@bandcms.test", name: "A", role: "owner" });
+    const b = await addPlatformStaff(db, { email: "b@bandcms.test", name: "B", role: "owner" });
+    await Promise.allSettled([changePlatformRole(db, a, b.id, "support"), removePlatformStaff(db, b, a.id)]);
+    expect((await listPlatformStaff(db)).filter((s) => s.role === "owner")).toHaveLength(1);
+  });
+
   it("resets someone's second step, ending their sessions", async () => {
     const owner = await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" });
     const other = await addPlatformStaff(db, { email: "help@bandcms.test", name: "Help", role: "support" });

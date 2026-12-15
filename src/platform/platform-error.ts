@@ -20,12 +20,11 @@ export const PLATFORM_ERROR_MESSAGES = {
   "role-invalid": "Choose Platform owner or Platform support.",
   "email-taken": "That address already belongs to Platform staff.",
   "not-found": "That person is not Platform staff.",
+  "sign-in-ended": "This sign-in has ended. Ask for a new sign-in link.",
   "own-account": "You can't remove yourself or change your own role. Ask another Platform owner.",
-  "last-owner": "There must always be at least one Platform owner.",
   "code-wrong": "That code didn't work. Enter the 6-digit code your authenticator app shows now.",
   "too-many-codes": "Too many wrong codes. Ask for a new sign-in link and start again.",
   "passkey-failed": "That passkey couldn't be checked. Try again, or use another way to sign in.",
-  "reason-missing": "Say why.",
 } as const;
 
 export type PlatformErrorCode = keyof typeof PLATFORM_ERROR_MESSAGES;
