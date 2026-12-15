@@ -5,7 +5,7 @@ import { examplePhotoGallery, liveGalleries, liveGallery, type SitePhotoGallery 
 import { fillUrlPattern } from "../content/url-pattern";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
-import { DateAndCount, GALLERY_HEADER_DEFAULTS, GalleryHeader, GalleryPreviews, galleryHeaderFields, galleryHeaderSchema, galleryListClassNames, galleryListCss, galleryListFields, galleryListSettings, moreThanShown, type GalleryHeaderProps } from "./gallery-parts";
+import { DateAndCount, GALLERY_HEADER_DEFAULTS, GalleryHeader, GalleryPreviews, galleryHeaderFields, galleryHeaderSchema, galleryListClassNames, galleryListCss, galleryListFields, galleryListSettings, isFeature, listCoverSizes, moreThanShown, type GalleryHeaderProps } from "./gallery-parts";
 import { GalleryLightbox } from "./gallery-lightbox";
 import { galleryOrderField, galleryOrderSchema } from "./list-filter";
 import { focusStyle, resolveMedia, type ResolvedMedia } from "./media";
@@ -100,28 +100,39 @@ export function PhotoGallery({ heading, layout, lightbox, showCaptions, captions
             decoding="async"
           />
         );
+        const figure = (
+          <figure>
+            {lightbox ? (
+              <a href={photo.image.src} data-photo={i} className="c-photo-gallery__open">
+                {img}
+                <span className="bc-visually-hidden">{`Open photo ${i + 1} of ${total} larger`}</span>
+              </a>
+            ) : (
+              img
+            )}
+            {showCaptions ? <Caption photo={photo} /> : null}
+          </figure>
+        );
         return (
           // In rows, each photo keeps its own shape: its width follows from the row's height.
           <li key={i} className="c-photo-gallery__item" style={layout === "rows" ? ({ "--c-photo-gallery-ratio": photoRatio(photo.image) } as CSSProperties) : undefined}>
-            <figure>
-              {lightbox ? (
-                <a href={photo.image.src} data-photo={i} className="c-photo-gallery__open">
-                  {img}
-                  <span className="bc-visually-hidden">{`Open photo ${i + 1} of ${total} larger`}</span>
-                </a>
-              ) : (
-                img
-              )}
-              {showCaptions ? <Caption photo={photo} /> : null}
-            </figure>
+            {layout === "carousel" ? (
+              // A carousel's slides are named "N of M", as the WAI-ARIA carousel pattern has them.
+              <div role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${total}`}>
+                {figure}
+              </div>
+            ) : (
+              figure
+            )}
           </li>
         );
       })}
     </ul>
   );
   // A carousel scrolls sideways: its region can take focus, so keyboard users can scroll it too.
+  // It only ever moves when the visitor scrolls it, so it needs no pause button.
   const shown = layout === "carousel" ? (
-    <div className="c-photo-gallery__scroller" tabIndex={0} role="region" aria-label={`${label}, scroll sideways for more`}>
+    <div className="c-photo-gallery__scroller" tabIndex={0} role="region" aria-roledescription="carousel" aria-label={`${label}, scroll sideways for more`}>
       {list}
     </div>
   ) : (
@@ -260,6 +271,8 @@ export const photoGalleryComponent = defineComponent<GalleryProps, GalleryData>(
 .c-photo-gallery--carousel .c-photo-gallery__item {
   flex: 0 0 min(30rem, 85%);
   scroll-snap-align: start;
+  /* Holds each photo's visually hidden label inside the scroller, or the Page would scroll sideways too. */
+  position: relative;
 }
 .c-photo-gallery--rows .c-photo-gallery__items {
   --c-photo-gallery-row-height: 12rem;
@@ -438,7 +451,7 @@ type ListedGallery = { id: string; title: string; date: string; photoCount: numb
 type ListData = PagedData & { galleries: ListedGallery[]; basePath: string };
 
 /** The photo gallery list: the Artist's galleries, newest first or in their hand-set order, a page at a time, each with its cover, previews and photo count. */
-export function PhotoGalleryList({ heading, layout, showDates, emptyText, data }: ListProps & { data: ListData }) {
+export function PhotoGalleryList({ heading, layout, featureFirst, showDates, emptyText, data }: ListProps & { data: ListData }) {
   const { galleries, paging } = data;
   const Heading = heading ? ("h3" as const) : ("h2" as const);
   return (
@@ -448,8 +461,8 @@ export function PhotoGalleryList({ heading, layout, showDates, emptyText, data }
         <p className="c-photo-gallery-list__empty">{emptyText || "No photo galleries yet."}</p>
       ) : (
         <ul className="c-photo-gallery-list__items">
-          {galleries.map((gallery) => (
-            <li key={gallery.id} className="c-photo-gallery-list__item">
+          {galleries.map((gallery, i) => (
+            <li key={gallery.id} className={isFeature(featureFirst, paging.pageNumber, i) ? "c-photo-gallery-list__item c-photo-gallery-list__item--feature" : "c-photo-gallery-list__item"}>
               {gallery.cover ? (
                 // Decorative: the linked title beside it says what the gallery is.
                 // eslint-disable-next-line @next/next/no-img-element
@@ -458,7 +471,7 @@ export function PhotoGalleryList({ heading, layout, showDates, emptyText, data }
                   src={gallery.cover.src}
                   style={focusStyle(gallery.cover)}
                   srcSet={gallery.cover.srcSet}
-                  sizes="(min-width: 40rem) 20rem, 100vw"
+                  sizes={listCoverSizes(isFeature(featureFirst, paging.pageNumber, i))}
                   alt=""
                   width={gallery.cover.width ?? undefined}
                   height={gallery.cover.height ?? undefined}
@@ -485,7 +498,7 @@ export const photoGalleryListComponent = defineComponent<ListProps, ListData>({
   name: "Photo gallery list",
   description: "The Artist's Photo galleries, newest first or in a hand-set order, with covers and photo counts, a page at a time.",
   schema: listSchema,
-  defaults: { heading: "Photos", pageSize: 12, order: "newest", layout: "plain", showDates: true, hideEmpty: false, previews: 0, emptyText: "" },
+  defaults: { heading: "Photos", pageSize: 12, order: "newest", layout: "plain", featureFirst: false, showDates: true, hideEmpty: false, previews: 0, emptyText: "" },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
     { name: "pageSize", label: "Galleries per page", kind: "number", hint: "From 1 to 50." },

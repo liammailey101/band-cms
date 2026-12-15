@@ -69,14 +69,19 @@ const RELEASE_DETAIL: PageWireframe["detail"] = {
     ],
   },
 };
-const GALLERY_DETAIL: PageWireframe["detail"] = {
+const SONG_DETAIL: PageWireframe["detail"] = {
+  contentType: "song",
+  layout: { path: "/songs/{slug}", title: "Song", components: [{ type: "song-header" }, { type: "song-notes" }, { type: "song-lyrics" }, { type: "song-releases" }] },
+};
+/** A photo gallery's own Page, its photos in the given layout, each opening larger in the lightbox (a modal dialog). */
+const galleryDetail = (layout: "grid" | "masonry" | "carousel"): PageWireframe["detail"] => ({
   contentType: "photo-gallery",
-  layout: { path: "/photos/{slug}", title: "Photo gallery", components: [{ type: "photo-gallery-header" }, { type: "photo-gallery", props: { layout: "grid" } }] },
-};
-const VIDEO_DETAIL: PageWireframe["detail"] = {
+  layout: { path: "/photos/{slug}", title: "Photo gallery", components: [{ type: "photo-gallery-header" }, { type: "photo-gallery", props: { layout, lightbox: true } }] },
+});
+const videoDetail = (layout: "list" | "posters"): PageWireframe["detail"] => ({
   contentType: "video-gallery",
-  layout: { path: "/videos/{slug}", title: "Video gallery", components: [{ type: "video-gallery-header" }, { type: "video-gallery" }] },
-};
+  layout: { path: "/videos/{slug}", title: "Video gallery", components: [{ type: "video-gallery-header" }, { type: "video-gallery", props: { layout } }] },
+});
 
 export const PAGE_WIREFRAMES: PageWireframe[] = [
   {
@@ -193,20 +198,80 @@ export const PAGE_WIREFRAMES: PageWireframe[] = [
     detail: RELEASE_DETAIL,
   },
   {
+    id: "releases-latest-spotlight",
+    kind: "releases",
+    name: "Latest spotlight + grid",
+    description: "The newest release (or the next one coming) large with its Listen button, then every release as a cover grid.",
+    components: [
+      pageTitle("Music"),
+      { type: "release-latest", props: { heading: "Latest", includeUpcoming: true, titleLevel: "h2" } },
+      { type: "release-discography", props: { heading: "All releases" } },
+    ],
+    detail: RELEASE_DETAIL,
+  },
+  {
+    id: "releases-text-discography",
+    kind: "releases",
+    name: "Text discography",
+    description: "Every release as a line of kind, year, label and title, no pictures, grouped by kind.",
+    components: [pageTitle("Music"), { type: "release-discography", props: { heading: "", layout: "text", groupByType: true } }],
+    detail: RELEASE_DETAIL,
+  },
+  {
+    id: "songs-a-z",
+    kind: "songs",
+    name: "A–Z index",
+    description: "Every song by its first letter, A to Z, each linking to its own Page with the lyrics.",
+    components: [pageTitle("Songs"), { type: "song-list", props: { heading: "", layout: "letters" } }],
+    detail: SONG_DETAIL,
+  },
+  {
+    id: "songs-plain-list",
+    kind: "songs",
+    name: "Plain list",
+    description: "Every song in one list, with who wrote it, each linking to its own Page.",
+    components: [pageTitle("Songs"), { type: "song-list", props: { heading: "", layout: "list", showWriters: true } }],
+    detail: SONG_DETAIL,
+  },
+  {
     id: "photos-gallery-grid",
     kind: "photos",
     name: "Gallery card grid",
-    description: "Every photo gallery as a card with its cover picture, several to a row.",
+    description: "Every photo gallery as a card with its cover picture, several to a row. A gallery's own Page shows its photos as a grid.",
+    components: [pageTitle("Photos"), { type: "photo-gallery-list", props: { heading: "", layout: "cards" } }],
+    detail: galleryDetail("grid"),
+  },
+  {
+    id: "photos-feature-grid",
+    kind: "photos",
+    name: "Feature + grid",
+    description: "The newest gallery across the whole row with a few of its photos, then the rest as cards. A gallery's own Page shows its photos as masonry, each its own shape.",
+    components: [pageTitle("Photos"), { type: "photo-gallery-list", props: { heading: "", layout: "cards", featureFirst: true, previews: 3 } }],
+    detail: galleryDetail("masonry"),
+  },
+  {
+    id: "photos-reel",
+    kind: "photos",
+    name: "Gallery list + reel",
+    description: "Every photo gallery with its cover, title and date. A gallery's own Page shows its photos in one row the visitor scrolls sideways.",
     components: [pageTitle("Photos"), { type: "photo-gallery-list", props: { heading: "" } }],
-    detail: GALLERY_DETAIL,
+    detail: galleryDetail("carousel"),
   },
   {
     id: "videos-poster-grid",
     kind: "videos",
     name: "Poster grid",
-    description: "Every video gallery as its poster picture with the title under it, several to a row.",
+    description: "Every video gallery as its poster picture with the title under it, several to a row. A gallery's own Page shows its videos as stills, each playing in a pop-up.",
     components: [pageTitle("Videos"), { type: "video-gallery-list", props: { heading: "" } }],
-    detail: VIDEO_DETAIL,
+    detail: videoDetail("posters"),
+  },
+  {
+    id: "videos-feature-grid",
+    kind: "videos",
+    name: "Feature + grid",
+    description: "The newest video gallery across the whole row with its description, then the rest. A gallery's own Page shows one large video after another.",
+    components: [pageTitle("Videos"), { type: "video-gallery-list", props: { heading: "", featureFirst: true, showDescriptions: true } }],
+    detail: videoDetail("list"),
   },
   {
     id: "about-story",
