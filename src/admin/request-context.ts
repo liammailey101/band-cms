@@ -10,6 +10,10 @@ import { addLogContext, log, tagRequest } from "../observability/log";
 import { currentRequestId, withRequestLog } from "../observability/request-log";
 import { WorkspaceError, workspaceErrorMessage } from "./workspace-error";
 import { findSignedInStaff, findWorkspaceBySlug } from "./sign-in";
+import { findViewAs, VIEW_AS_COOKIE } from "../platform/view-as";
+
+/** Who is viewing as an owner, when Platform staff are (ADR 0013). */
+export type ViewAs = { by: string; byId: string; expiresAt: Date; emergency: boolean };
 
 export { adminPath, isCrossSitePost, seeOther };
 
@@ -38,6 +42,26 @@ export function setSessionCookie(
   });
 }
 
+/** The View as cookie (ADR 0013), on its Workspace's admin path only; empty with a past date to clear it. */
+export function setViewAsCookie(response: NextResponse, request: Request, view: { workspaceSlug: string; token: string; expiresAt: Date }) {
+  response.cookies.set(VIEW_AS_COOKIE, view.token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: adminOrigin(request.headers).startsWith("https:"),
+    path: adminPath(view.workspaceSlug),
+    expires: view.expiresAt,
+  });
+}
+
+/** Clear the View as cookie on its way back to the Platform admin. */
+export function clearViewAsCookie(response: NextResponse, request: Request, workspaceSlug: string) {
+  setViewAsCookie(response, request, { workspaceSlug, token: "", expiresAt: new Date(0) });
+}
+
+export async function viewAsTokenFromCookie() {
+  return (await cookies()).get(VIEW_AS_COOKIE)?.value ?? "";
+}
+
 export function clearSessionCookie(response: NextResponse, request: Request, workspaceSlug: string) {
   setSessionCookie(response, request, { workspaceSlug, token: "", expiresAt: new Date(0) });
 }
@@ -53,8 +77,16 @@ export const requireWorkspace = cache(async (workspaceSlug: string) => {
  * The signed-in Staff member for this Workspace. Every admin screen calls this
  * first: signed-out visitors are sent to the Workspace's sign-in page.
  */
-export const requireStaff = cache(async (workspaceSlug: string) => {
+export const requireStaff = cache(async (workspaceSlug: string): Promise<SignedIn & { viewAs?: ViewAs }> => {
   await requireWorkspace(workspaceSlug);
+  // Platform staff viewing as an owner (ADR 0013): read-only, which the proxy enforces.
+  const viewAsToken = await viewAsTokenFromCookie();
+  if (viewAsToken) {
+    const viewing = await findViewAs(getDb(), workspaceSlug, viewAsToken);
+    if (!viewing) redirect(adminPath(workspaceSlug, "/view-as/ended"));
+    tagRequest({ requestId: await currentRequestId(), workspaceSlug, workspaceId: viewing.workspace.id, platformStaffId: viewing.viewAs.byId });
+    return viewing;
+  }
   const sessionToken = await sessionTokenFromCookie();
   const signedIn = await findSignedInStaff(getDb(), { workspaceSlug, sessionToken });
   if (!signedIn) redirect(adminPath(workspaceSlug, "/sign-in"));
@@ -88,6 +120,8 @@ export type SignedIn = NonNullable<Awaited<ReturnType<typeof findSignedInStaff>>
 async function staffForPost(request: Request, workspaceSlug: string, ownerOnly: boolean) {
   const forbidden = { refused: new Response("Forbidden", { status: 403 }), signedIn: null };
   if (isCrossSitePost(request)) return forbidden;
+  // View as is read-only: the proxy refuses changes, and so does every form handler.
+  if (await viewAsTokenFromCookie()) return forbidden;
   const signedIn = await findSignedInStaff(getDb(), {
     workspaceSlug,
     sessionToken: await sessionTokenFromCookie(),

@@ -2152,3 +2152,41 @@ export const siteWizardPhotos = pgTable(
   },
   (t) => [index("site_wizard_photos_wizard").on(t.wizardId)],
 );
+
+/**
+ * A Workspace's Support access (ADR 0013): while it lasts, Platform staff may
+ * View as. An owner gives it for 7 days at a time and can withdraw it.
+ */
+export const supportAccess = pgTable("support_access", {
+  workspaceId: uuid("workspace_id")
+    .primaryKey()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  givenBy: uuid("given_by").references(() => staff.id, { onDelete: "set null" }),
+  givenAt: timestamp("given_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+/**
+ * One View as (ADR 0013): Platform staff seeing a Workspace's admin as an
+ * owner does, read-only. Started in the Platform admin with a one-time
+ * hand-over link to the admin host, which swaps it for the session cookie.
+ */
+export const viewAsSessions = pgTable("view_as_sessions", {
+  id: id(),
+  workspaceId: uuid("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  platformStaffId: uuid("platform_staff_id")
+    .notNull()
+    .references(() => platformStaff.id, { onDelete: "cascade" }),
+  /** The hand-over link's token, until used (a minute at most). */
+  handoverHash: text("handover_hash").unique(),
+  handoverExpiresAt: timestamp("handover_expires_at", { withTimezone: true }),
+  /** The admin-host cookie's token, once the hand-over link is used. */
+  tokenHash: text("token_hash").unique(),
+  /** Without Support access: a Platform owner's emergency, with its reason. */
+  emergency: boolean("emergency").notNull().default(false),
+  reason: text("reason"),
+  createdAt: createdAt(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (t) => [index("view_as_sessions_workspace").on(t.workspaceId), index("view_as_sessions_platform_staff").on(t.platformStaffId)]);

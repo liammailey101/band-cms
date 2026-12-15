@@ -30,6 +30,9 @@ export const PLATFORM_LOG_KINDS = {
   "workspace.reopened": "Workspace reopened",
   "workspace.deleted": "Closed Workspace deleted",
   "workspace.export_downloaded": "Artist export downloaded",
+  "support_access.given": "Support access given",
+  "support_access.withdrawn": "Support access withdrawn",
+  "workspace.viewed_as": "Viewed as an owner",
   "site.billing_changed": "Site's free period or Plan changed",
 } as const;
 
