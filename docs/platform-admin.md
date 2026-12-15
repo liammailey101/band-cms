@@ -60,6 +60,7 @@ Lost a phone or passkey? A Platform owner resets that person's second step (Plat
 `src/platform/site-billing.ts` (#271), Platform owners only. This replaces the old `billing:free-site` script.
 
 - **A Site** (`/workspaces/<id>/sites/<siteId>`, linked from the Workspace's Artists and Sites table): set its Plan and a "free until" date (UK midnight; empty = billed as usual), always with a reason the Workspace's owners see.
-- Moving a Site off Plus or Pro to Standard first shows what stops (as on the owner's own Move to Standard screen) when it uses any Plus features; Plus features start or stop as they do on the owner's Billing screen (`changePlusFeatures`). Nothing is deleted.
+- On a Plus or Pro Site the screen lists what moving to Standard stops (`stopsOnStandard`, as on the owner's own Move to Standard screen), and choosing Standard needs its tick box. Plus features start or stop as they do on the owner's Billing screen (`changePlusFeatures`); nothing is deleted. The Site is changed under a row lock, so a Plan the owner changes meanwhile isn't overwritten unseen.
+- A refused save keeps the Plan and date typed (`handlePlatformForm`'s `keep`), but not the reason, which stays out of addresses. Saving with nothing changed logs nothing.
 - Each change is one Platform log entry (`site.billing_changed`, with the reason), shown to owners as, for example, "Band CMS made Undertones free until 10 December 2027 and put it on Pro (was Standard)". Stripe is then brought in step (`syncBillingAfterChange`).
 - Pilot: give the pilot Sites Pro free for a year here instead of the script.

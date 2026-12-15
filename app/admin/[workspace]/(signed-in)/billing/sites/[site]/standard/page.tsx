@@ -6,8 +6,8 @@ import { SectionCard } from "@/admin/components/section-card";
 import { adminPath, requireOwner } from "@/admin/request-context";
 import { WorkspaceError } from "@/admin/workspace-error";
 import { Button } from "@/admin/ui/button";
-import { planHasPlus, planHasPro, siteForPlan, whatStopsOnStandard } from "@/billing/plan";
-import { PLAN_NAMES, PRO_STEPS_PER_MONTH } from "@/billing/pricing";
+import { planHasPlus, siteForPlan, stopsOnStandard } from "@/billing/plan";
+import { PLAN_NAMES } from "@/billing/pricing";
 import { getDb } from "@/db/client";
 
 type Props = { params: Promise<{ workspace: string; site: string }> };
@@ -24,9 +24,8 @@ export default async function MoveToStandardScreen({ params }: Props) {
     throw error;
   });
   if (!planHasPlus(site.plan)) notFound();
-  const features = await whatStopsOnStandard(db, site.id);
   // Pro's own extras stop too (#216); the steps already taken stay in the Site's history.
-  const stops = planHasPro(site.plan) ? [{ feature: "Pro", stops: [`${PRO_STEPS_PER_MONTH} AI site creator steps a month`, "Priority support"] }, ...features] : features;
+  const stops = await stopsOnStandard(db, site);
   const planName = PLAN_NAMES[site.plan];
   const billing = adminPath(slug, "/billing");
 

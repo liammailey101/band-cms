@@ -6,7 +6,7 @@ import type { PlusFeature } from "../billing/plan";
 import { sites } from "../db/schema";
 import { listOwnerPlatformLog, listPlatformLog } from "./platform-log";
 import { addPlatformStaff } from "./platform-staff";
-import { setSiteBillingAs, StandardNeedsConfirming } from "./site-billing";
+import { setSiteBillingAs } from "./site-billing";
 
 const TEST_ACTOR = { script: "test set-up" };
 const db = useTestDb({ beforeEach, afterAll });
@@ -56,17 +56,30 @@ describe("free periods and Plans from the Platform admin", () => {
     expect((await listOwnerPlatformLog(db, workspace.id)).items[0].ownerSummary).toBe("Band CMS made Undertones billed as usual again");
   });
 
-  it("shows what stops before moving a Site back to Standard, and stops it once confirmed", async () => {
+  it("moves a Site back to Standard only once confirmed, stopping its Plus features", async () => {
     const { owner, workspace, site } = await given();
     await db.update(sites).set({ plan: "plus" }).where(eq(sites.id, site.id));
     const { feature, calls } = recordingFeature();
     const change = { ...base, workspaceId: workspace.id, siteId: site.id, plan: "standard", reason: "Pilot over" };
-    const refused = await setSiteBillingAs(db, owner, change, { now, gateway: null, features: [feature] }).catch((e) => e);
-    expect(refused).toBeInstanceOf(StandardNeedsConfirming);
-    expect(refused.stops).toEqual([{ feature: "Countdown", stops: ["The Countdown on Launch"] }]);
+    await expect(setSiteBillingAs(db, owner, change, { now, gateway: null, features: [feature] })).rejects.toMatchObject({ code: "standard-needs-confirming", field: "confirmedStandard" });
     expect(calls).toEqual([]);
-    await setSiteBillingAs(db, owner, { ...change, confirmedStandard: true }, { now, gateway: null, features: [feature] });
+    expect((await db.select().from(sites).where(eq(sites.id, site.id)))[0].plan).toBe("plus");
+    expect(await setSiteBillingAs(db, owner, { ...change, confirmedStandard: true }, { now, gateway: null, features: [feature] })).toBe(true);
     expect(calls).toEqual([`stop ${site.id}`]);
+  });
+
+  it("asks for confirmation leaving Pro even when no Plus feature is in use, but not between Plus and Pro", async () => {
+    const { owner, workspace, site } = await given();
+    await db.update(sites).set({ plan: "pro" }).where(eq(sites.id, site.id));
+    const change = { ...base, workspaceId: workspace.id, siteId: site.id, reason: "Change" };
+    await expect(setSiteBillingAs(db, owner, { ...change, plan: "standard" }, { now, gateway: null, features: [] })).rejects.toMatchObject({ code: "standard-needs-confirming" });
+    expect(await setSiteBillingAs(db, owner, { ...change, plan: "plus" }, { now, gateway: null, features: [] })).toBe(true);
+  });
+
+  it("logs nothing when nothing changes", async () => {
+    const { owner, workspace, site } = await given();
+    expect(await setSiteBillingAs(db, owner, { ...base, workspaceId: workspace.id, siteId: site.id }, { now, gateway: null, features: [] })).toBe(false);
+    expect((await listOwnerPlatformLog(db, workspace.id)).items).toEqual([]);
   });
 
   it("needs a reason and a future date, a Site of that Workspace, and a Platform owner", async () => {

@@ -191,7 +191,6 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `billing.sync_failed` (error) | `workspaceId`, with the error: Stripe couldn't be updated (the Site change itself still happened; the daily run retries) |
 | `billing.sync_all` | `workspaces`, `failed`: one daily run finished |
 | `billing.purchase_paid` | `purchaseId`, `siteId`, `kind` (`creator` or `steps`): Stripe said a one-off payment was made; the AI site creator's 30 days start (#215), or a step pack's 25 steps are added for 12 months (#217) |
-| `billing.site_free` | `siteId`, `until` (ISO time, or null when billed again) |
 | `social.connect_started` | `artistId`, `provider` (`meta`, `tiktok`): Staff pressed Connect on the Social accounts screen |
 | `social.connect_failed` (warn) | `artistId`, `provider`, `reason` (`auth`, `unavailable`, `refused`), `detail` (the network's message). Never a token. |
 | `social.pages_received` | `artistId`, `pages`: how many Facebook Pages the person manages |
@@ -292,4 +291,4 @@ New features add their events here in the same pull request.
 
 ## Retired event names
 
-None yet.
+- `billing.site_free` (until #271): the `billing:free-site` script set a Site's free period. A Platform owner now does it in the Platform admin: `platform.site.billing_changed`.

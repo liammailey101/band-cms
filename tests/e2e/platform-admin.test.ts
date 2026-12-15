@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { artists, sites, workspaces } from "@/db/schema";
 import { recordPlatformChange } from "@/platform/platform-log";
 import { addPlatformStaff } from "@/platform/platform-staff";
+import { givenWorkspace } from "../fixtures";
 import { totpCode, totpStep } from "@/platform/totp";
 import { baseUrl, platformDomain, send, type HttpResponse } from "./http";
 import { adminHost, emailsTo, latestLinkFor, signInAs, signInWithLink } from "./outbox";
@@ -178,7 +179,8 @@ describe("Platform admin sign-in", () => {
 
     const nextYear = `${new Date().getUTCFullYear() + 1}-12-10`;
     const missing = await send(platformHost, `${screen}/billing`, { form: { plan: "pro", freeUntil: nextYear, reason: " " }, cookie: ownerCookie });
-    expect(missing.headers.location).toBe(`${screen}?error=reason-missing&field=reason`);
+    expect(missing.headers.location).toBe(`${screen}?error=reason-missing&field=reason&plan=pro&freeUntil=${nextYear}`);
+    expect((await send(platformHost, missing.headers.location as string, { cookie: ownerCookie })).body).toContain(`value="${nextYear}"`);
     const saved = await send(platformHost, `${screen}/billing`, { form: { plan: "pro", freeUntil: nextYear, reason: "Pilot terms" }, cookie: ownerCookie });
     expect(saved.headers.location).toBe(`${screen}?saved=1`);
     const [after] = await getDb().select().from(sites).where(eq(sites.id, site.id));
@@ -188,6 +190,11 @@ describe("Platform admin sign-in", () => {
     const changes = await send(adminHost, `/pilot-${run}/band-cms-changes`, { cookie: pilot.cookie });
     expect(changes.body).toContain(`Band CMS made Pilot Site ${run} free until 10 December ${new Date().getUTCFullYear() + 1} and put it on Pro (was Standard)`);
     expect(changes.body).toContain("Pilot terms");
+
+    const back = { plan: "standard", freeUntil: "", reason: "Pilot over" };
+    expect((await send(platformHost, `${screen}/billing`, { form: back, cookie: ownerCookie })).headers.location).toBe(`${screen}?error=standard-needs-confirming&field=confirmedStandard&plan=standard`);
+    expect((await send(platformHost, `${screen}/billing`, { form: { ...back, confirmedStandard: "yes" }, cookie: ownerCookie })).headers.location).toBe(`${screen}?saved=1`);
+    expect((await send(platformHost, `${screen}/billing`, { form: { ...back, confirmedStandard: "yes" }, cookie: ownerCookie })).headers.location).toBe(`${screen}?unchanged=1`);
   });
 
   it("signs out", async () => {
@@ -274,7 +281,11 @@ describe("Platform admin in a browser", () => {
       const [mango] = await getDb().select().from(workspaces).where(eq(workspaces.slug, "midnight-mango"));
       const [undertones] = await getDb().select().from(sites).where(eq(sites.subdomain, "undertones"));
       const siteScreen = `/workspaces/${mango.id}/sites/${undertones.id}`;
-      for (const path of ["/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, siteScreen, `${siteScreen}?error=reason-missing&field=reason`, `${siteScreen}?saved=1`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/log", "/staff", "/staff?error=email-taken&field=email"]) {
+      const plusOwner = await givenWorkspace(getDb(), { name: `A11y ${colorScheme} ${run}`, slug: `a11y-${colorScheme}-${run}` });
+      const [plusArtist] = await getDb().insert(artists).values({ workspaceId: plusOwner.id, name: "A11y Band" }).returning();
+      const [plusSite] = await getDb().insert(sites).values({ artistId: plusArtist.id, name: "A11y Site", subdomain: `a11y-${colorScheme}-${run}`, plan: "pro" }).returning();
+      const plusScreen = `/workspaces/${plusOwner.id}/sites/${plusSite.id}`;
+      for (const path of ["/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, siteScreen, `${siteScreen}?error=date-not-future&field=freeUntil&freeUntil=2020-01-01`, `${siteScreen}?saved=1`, `${plusScreen}?error=standard-needs-confirming&field=confirmedStandard&plan=standard`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/log", "/staff", "/staff?error=email-taken&field=email"]) {
         expect(await violations(page, platform(path)), `${colorScheme} ${path}`).toEqual([]);
       }
       const memberHref = await page.locator('main a[href^="/staff/"]').first().getAttribute("href");
