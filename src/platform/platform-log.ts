@@ -4,6 +4,7 @@ import { fetchPage, limited, type PageRequest } from "../db/paging";
 import type { ListFilterSpec } from "../admin/lists/list-filter";
 import { platformLog, workspaces } from "../db/schema";
 import { log } from "../observability/log";
+import { PlatformError } from "./platform-error";
 
 /**
  * The Platform log (CONTEXT.md): every Platform admin change goes through
@@ -19,13 +20,22 @@ export const PLATFORM_LOG_KINDS = {
   "staff.removed": "Platform staff removed",
   "staff.second_step_reset": "Second step reset",
   "workspace.created": "Workspace created",
-  "site.billing_changed": "Site's free period or Plan changed",
   "workspace.owner_invited": "Owner invited",
   "workspace.invitation_resent": "Invitation sent again",
   "workspace.invitation_cancelled": "Invitation cancelled",
+  "workspace.free_builds_given": "Free AI builds given",
+  "site.billing_changed": "Site's free period or Plan changed",
 } as const;
 
 export type PlatformLogKind = keyof typeof PLATFORM_LOG_KINDS;
+
+/** The reason typed for a change the Workspace's owners will see: required, at most 500 characters. */
+export function reasonGiven(typed: string) {
+  const reason = typed.trim();
+  if (!reason) throw new PlatformError("reason-missing", "reason");
+  if (reason.length > 500) throw new PlatformError("reason-too-long", "reason");
+  return reason;
+}
 
 /** Who made a change: a Platform staff member, or a named script or job. */
 export type PlatformActor = { id: string; name: string } | { script: string };

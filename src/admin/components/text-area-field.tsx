@@ -12,6 +12,7 @@ export function TextAreaField({
   rows,
   error,
   required,
+  focusOnError,
 }: {
   id: string;
   name: string;
@@ -21,6 +22,8 @@ export function TextAreaField({
   rows: number;
   error: string | null;
   required?: boolean;
+  /** In a form with no error summary: a refusal puts focus here, as `Field` does. */
+  focusOnError?: boolean;
 }) {
   return (
     <div data-invalid={error ? "" : undefined} className={FIELD_GROUP}>
@@ -39,6 +42,7 @@ export function TextAreaField({
         rows={rows}
         maxLength={maxLength}
         required={required}
+        autoFocus={focusOnError && !!error}
         aria-describedby={[error ? `${id}-error` : "", `${id}-hint`].filter(Boolean).join(" ")}
         aria-invalid={error ? true : undefined}
       />
