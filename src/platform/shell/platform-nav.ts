@@ -1,0 +1,22 @@
+import type { PlatformRole } from "../../db/schema";
+
+export type PlatformNavIcon = "overview" | "staff";
+
+export type PlatformNavItem = { label: string; href: string; icon: PlatformNavIcon; current: boolean };
+
+type Entry = { label: string; href: string; icon: PlatformNavIcon; ownersOnly?: boolean };
+
+/** Every Platform admin screen in the sidebar, in order. */
+const ENTRIES: Entry[] = [
+  { label: "Overview", href: "/", icon: "overview" },
+  { label: "Platform staff", href: "/staff", icon: "staff", ownersOnly: true },
+];
+
+/** The sidebar's items for this role, with the one the path is in marked current. */
+export function platformNav({ path, role }: { path: string; role: PlatformRole }): PlatformNavItem[] {
+  const items = ENTRIES.filter((entry) => !entry.ownersOnly || role === "owner");
+  const current = items
+    .filter((item) => (item.href === "/" ? path === "/" : path === item.href || path.startsWith(`${item.href}/`)))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  return items.map(({ label, href, icon }) => ({ label, href, icon, current: href === current?.href }));
+}

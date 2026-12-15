@@ -94,6 +94,10 @@ Editors start a Video gallery from **Video galleries** on the admin home, then p
 
 Editors fill in the **Profile** (short and long bio, genre, logo, hero images, social and supporter links, and the press kit: press photos, tech rider, booking contact), the **Line-up** (members with role, photo and bio, current or past, put in order by dragging or Move up and Move down) and **Press quotes**. These are live on every Site as soon as they are saved, and their images need alt text first. Designers show them with the **Artist hero**, **Artist bio**, **Line-up**, **Press quotes** and **Artist links** Components; an **EPK** is a Page that adds **Press photos**, **Tech rider** and **Booking contact**.
 
+## Platform admin
+
+Band CMS's own admin across every Workspace is at `platform.<PLATFORM_DOMAIN>` (locally <http://platform.bandcms.localhost:3000>). Create the first Platform owner with `npm run platform:add-owner -- you@example.com "Your Name"`, ask for a link at `/sign-in` (printed in the terminal locally), then set up a passkey or authenticator app. Sessions last 8 hours. See `docs/platform-admin.md`.
+
 ## Get help
 
 Every admin screen links to **Get help** (`src/support/help.ts`): a Staff member's question, emailed to `SUPPORT_EMAIL` with their Workspace, the Site they pick (pre-chosen from the screen they came from), its Plan and a link to that screen; replies go to the Staff member. Requests about a Site on a Plan in `PRIORITY_PLANS` (Pro) say PRIORITY in the subject and promise a reply within 1 working day; others within 3. Each request is kept in `help_requests` (so a failed email loses nothing), and each Staff member may send 5 an hour.

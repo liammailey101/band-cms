@@ -24,6 +24,8 @@ export function devMailer(outboxDir = process.env.EMAIL_OUTBOX_DIR): Mailer {
 /** What the terminal says an email is, and who it is from. */
 function describe(email: Email): { what: string; from: string } {
   switch (email.kind) {
+    case "platform-sign-in":
+      return { what: "Platform admin sign-in link", from: "Band CMS" };
     case "sign-in":
       return { what: "Sign-in link", from: email.workspaceName };
     case "invitation":

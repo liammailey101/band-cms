@@ -1,0 +1,64 @@
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { useTestDb } from "../../tests/db";
+import { platformPasskeys, platformSessions, platformStaff } from "../db/schema";
+import { encryptSecret } from "../security/secrets";
+import { hashToken } from "../security/tokens";
+import {
+  addPlatformStaff,
+  addPlatformStaffAs,
+  changePlatformRole,
+  listPlatformStaff,
+  removePlatformStaff,
+  resetSecondStep,
+} from "./platform-staff";
+
+const db = useTestDb({ beforeEach, afterAll });
+
+describe("Platform staff", () => {
+  it("adds staff with a checked address, name and role", async () => {
+    await expect(addPlatformStaff(db, { email: "not an email", name: "X", role: "owner" })).rejects.toMatchObject({ code: "email-invalid", field: "email" });
+    await expect(addPlatformStaff(db, { email: "a@b.test", name: " ", role: "owner" })).rejects.toMatchObject({ code: "name-missing" });
+    await expect(addPlatformStaff(db, { email: "a@b.test", name: "A", role: "admin" })).rejects.toMatchObject({ code: "role-invalid" });
+    await addPlatformStaff(db, { email: "A@B.test", name: "A", role: "owner" });
+    await expect(addPlatformStaff(db, { email: "a@b.test", name: "A again", role: "support" })).rejects.toMatchObject({ code: "email-taken" });
+  });
+
+  it("lets only Platform owners add, change or remove staff", async () => {
+    const support = await addPlatformStaff(db, { email: "help@bandcms.test", name: "Help", role: "support" });
+    const owner = await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" });
+    await expect(addPlatformStaffAs(db, support, { email: "x@bandcms.test", name: "X", role: "owner" })).rejects.toMatchObject({ code: "not-found" });
+    await expect(changePlatformRole(db, support, owner.id, "support")).rejects.toMatchObject({ code: "not-found" });
+    await expect(removePlatformStaff(db, support, owner.id)).rejects.toMatchObject({ code: "not-found" });
+
+    const added = await addPlatformStaffAs(db, owner, { email: "x@bandcms.test", name: "X", role: "support" });
+    await changePlatformRole(db, owner, added.id, "owner");
+    expect((await listPlatformStaff(db)).map((s) => [s.email, s.role])).toEqual([
+      ["ll@bandcms.test", "owner"],
+      ["x@bandcms.test", "owner"],
+      ["help@bandcms.test", "support"],
+    ]);
+    await removePlatformStaff(db, owner, added.id);
+    expect((await listPlatformStaff(db)).map((s) => s.email)).toEqual(["ll@bandcms.test", "help@bandcms.test"]);
+  });
+
+  it("never lets owners remove themselves or change their own role, so one owner always remains", async () => {
+    const owner = await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" });
+    await expect(removePlatformStaff(db, owner, owner.id)).rejects.toMatchObject({ code: "own-account" });
+    await expect(changePlatformRole(db, owner, owner.id, "support")).rejects.toMatchObject({ code: "own-account" });
+  });
+
+  it("resets someone's second step, ending their sessions", async () => {
+    const owner = await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" });
+    const other = await addPlatformStaff(db, { email: "help@bandcms.test", name: "Help", role: "support" });
+    await db.update(platformStaff).set({ totpSecret: encryptSecret("ABC") });
+    await db.insert(platformPasskeys).values({ staffId: other.id, credentialId: "cred", publicKey: "key" });
+    await db.insert(platformSessions).values({ staffId: other.id, tokenHash: hashToken("t"), stage: "signed-in", expiresAt: new Date(Date.now() + 60_000) });
+    expect((await listPlatformStaff(db)).find((s) => s.id === other.id)?.secondStep).toBe("authenticator");
+
+    await resetSecondStep(db, owner, other.id);
+    const after = (await listPlatformStaff(db)).find((s) => s.id === other.id);
+    expect(after?.secondStep).toBeNull();
+    expect(await db.select().from(platformSessions)).toEqual([]);
+    expect(await db.select().from(platformPasskeys)).toEqual([]);
+  });
+});

@@ -1,18 +1,31 @@
-/** The admin screens answer at this label of the platform domain. */
+/** The Workspaces' admin screens answer at this label of the platform domain. */
 export const ADMIN_LABEL = "admin";
+/** The Platform admin (ADR 0012) answers at this label of the platform domain. */
+export const PLATFORM_LABEL = "platform";
 
 /**
  * Which part of the app serves a request. The admin host
- * (`admin.<PLATFORM_DOMAIN>`) goes to `app/admin`; every other host is a Site
- * and goes to `app/site`, so no Site path can ever reach an admin screen.
+ * (`admin.<PLATFORM_DOMAIN>`) goes to `app/admin`, the Platform admin's host
+ * (`platform.<PLATFORM_DOMAIN>`) to `app/platform`; every other host is a
+ * Site and goes to `app/site`, so no Site path can ever reach an admin screen,
+ * and neither admin can reach the other's.
  */
 export function internalPath(host: string, pathname: string, platformDomain: string) {
-  return (isAdminHost(host, platformDomain) ? "/admin" : "/site") + pathname;
+  const label = hostLabel(host, platformDomain);
+  return (label === ADMIN_LABEL ? "/admin" : label === PLATFORM_LABEL ? "/platform" : "/site") + pathname;
 }
 
 export function isAdminHost(host: string, platformDomain: string) {
+  return hostLabel(host, platformDomain) === ADMIN_LABEL;
+}
+
+/** "admin" or "platform" for those hosts of the platform domain, ignoring port and case; null for any other. */
+function hostLabel(host: string, platformDomain: string) {
   const hostname = host.toLowerCase().replace(/:\d+$/, "");
-  return hostname === `${ADMIN_LABEL}.${platformDomain.toLowerCase()}`;
+  for (const label of [ADMIN_LABEL, PLATFORM_LABEL]) {
+    if (hostname === `${label}.${platformDomain.toLowerCase()}`) return label;
+  }
+  return null;
 }
 
 /** The path a visitor asked for, before the rewrite: admin layouts read it to mark where they are in the navigation, and a Site's Page not found to send the cookie banner back there. */
