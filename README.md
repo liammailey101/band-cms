@@ -50,7 +50,7 @@ CI (`.github/workflows/ci.yml`) runs all three on every push.
 
 ## Admin UI
 
-Admin screens use shadcn/ui (ADR 0007). Generated shadcn components live in `src/admin/ui` (add more with `npx shadcn@latest add <name>`, then point its `cn` import at `@/admin/ui/utils` and remove the `cn` package the CLI adds); our own admin components live in `src/admin/components`, so shadcn never overwrites them. The theme is the `:root` block in `app/admin/admin.css`. Tailwind is scanned and loaded for the admin only, never for band Sites. Every screen must pass the accessibility checks (ADR 0006).
+Admin screens use shadcn/ui (ADR 0007). Generated shadcn components live in `src/admin/ui` (add more with `npx shadcn@latest add <name>`, then point its `cn` import at `@/admin/ui/utils` and remove the `cn` package the CLI adds); our own admin components live in `src/admin/components`, so shadcn never overwrites them. The theme is the `[data-theme]` block in `app/admin/admin.css`, on the element the admin layout wraps round every screen; portals go inside it (`adminPortalRoot`). Tailwind is scanned and loaded for the admin only, never for band Sites. Every screen must pass the accessibility checks (ADR 0006).
 
 ## Pages and Components
 

@@ -201,7 +201,7 @@ export function MediaBrowser({ browse, accept, format, upload, multiple = false,
       onInput={stopHere}
       onChange={stopHere}
       onBlur={stopHere}
-      className="m-auto h-[min(56rem,calc(100dvh-2rem))] w-[min(80rem,calc(100vw-2rem))] max-w-none rounded-xl border bg-background p-0 text-foreground shadow-popover backdrop:bg-black/60"
+      className="m-auto h-[min(56rem,calc(100dvh-2rem))] w-[min(80rem,calc(100vw-2rem))] max-w-none rounded-xl border bg-popover p-0 text-popover-foreground shadow-popover backdrop:bg-black/60"
     >
       <div className="grid h-full grid-rows-[auto_1fr_auto]">
         <div className="flex items-center justify-between gap-3 border-b px-5 py-3">

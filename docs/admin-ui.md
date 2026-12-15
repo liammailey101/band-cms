@@ -4,8 +4,9 @@ The admin is built from shadcn/ui components (ADR 0007) with one theme, "Studio"
 
 ## Theme
 
-- Tokens live in `app/admin/admin.css` as shadcn CSS variables: light values on `:root`, dark ones under `[data-theme="dark"]`, and under `[data-theme="system"]` when the device prefers dark. Tailwind's `dark:` variant follows the same rule.
+- Tokens live in `app/admin/admin.css` as shadcn CSS variables: on the `[data-theme]` element that `app/admin/layout.tsx` puts round every screen (as `light-dark()` pairs: light, dark under `[data-theme="dark"]`, and under `[data-theme="system"]` when the device prefers dark), not on `:root`. Tailwind's `dark:` variant follows the same rule.
 - Studio adds four tokens of its own: `--primary-hover`, `--success`, `--warning` / `--warning-surface` and `--destructive-foreground`.
+- Anything rendered in a portal goes inside that element, through `adminPortalRoot()` (`src/admin/components/admin-portal-root.ts`): outside it no token is defined, so it has no background and black text (#252). Dialogs and menus use `--popover`.
 - Use the tokens, never fixed colours. Badges have `success` (live), `warning` (unpublished changes) and `muted` (draft) variants. Buttons have a solid `destructive` variant for the confirming step and `destructive-outline` before it.
 - Fonts are Inter (UI) and Inter Tight (headings, via `--font-display`). They are self-hosted from `@fontsource-variable`, so no font service sees admin visitors.
 - Every text pair meets WCAG AA. Form borders (`--input`) and the focus ring meet 3:1. The axe checks in `tests/e2e/accessibility.test.ts` run in light mode, dark mode by choice, and dark mode from the device.
