@@ -30,6 +30,8 @@ export const workspaces = pgTable("workspaces", {
   slug: text("slug").notNull().unique(),
   /** Creator purchases we give the Workspace to use on Sites of its choosing, as for the pilot (#219): how many are left. */
   freeCreatorsLeft: integer("free_creators_left").notNull().default(0),
+  /** For a Workspace we invited (#270): payment details are due by then, unless all its Sites are free. Null for Workspaces made before. */
+  paymentDueBy: timestamp("payment_due_by", { withTimezone: true }),
   /** When it became a Suspended Workspace (CONTEXT.md); null while it isn't. */
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   /** When it became a Closed Workspace (CONTEXT.md); null while it isn't. */
