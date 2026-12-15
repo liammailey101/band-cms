@@ -37,9 +37,11 @@ describe("Gig structured data", () => {
     expect(gigEvent({ ...gig, status: "cancelled" }, "X").eventStatus).toBe("https://schema.org/EventCancelled");
     expect(gigEvent({ ...gig, status: "postponed" }, "X").eventStatus).toBe("https://schema.org/EventPostponed");
     const bare = gigEvent({ ...gig, time: null, city: "", country: "", ticketUrl: null, supportActs: [], status: "tickets-soon" }, "");
-    expect(bare).toMatchObject({ name: "Ulster Hall", startDate: "2027-05-03", location: { "@type": "Place", name: "Ulster Hall" } });
+    expect(bare).toMatchObject({ name: "Ulster Hall", startDate: "2027-05-03", location: { "@type": "Place", name: "Ulster Hall", address: "Ulster Hall" } });
+    // Tickets not on sale yet: no offer.
     expect(bare).not.toHaveProperty("offers");
-    expect(bare.location).not.toHaveProperty("address");
+    expect(gigEvent({ ...gig, status: "tickets-soon" }, "X")).not.toHaveProperty("offers");
+    expect(gigEvent({ ...gig, status: "postponed" }, "X")).not.toHaveProperty("offers");
     expect(bare.performer).toEqual([]);
   });
 

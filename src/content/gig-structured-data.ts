@@ -1,3 +1,4 @@
+import { gigStart } from "./gig-names";
 import type { SiteGig } from "./gigs-public";
 
 /**
@@ -11,21 +12,27 @@ const EVENT_STATUS: Partial<Record<SiteGig["status"], string>> = {
   postponed: "https://schema.org/EventPostponed",
 };
 
+const OFFER_AVAILABILITY: Partial<Record<SiteGig["status"], string>> = {
+  "on-sale": "https://schema.org/InStock",
+  "sold-out": "https://schema.org/SoldOut",
+  free: "https://schema.org/InStock",
+};
+
 export function gigEvent(gig: SiteGig, artistName: string) {
-  const address = gig.city || gig.country ? { address: { "@type": "PostalAddress", ...(gig.city ? { addressLocality: gig.city } : {}), ...(gig.country ? { addressCountry: gig.country } : {}) } } : {};
+  // Search engines need an address: the town and country where known, else the venue's name.
+  const address = gig.city || gig.country ? { "@type": "PostalAddress", ...(gig.city ? { addressLocality: gig.city } : {}), ...(gig.country ? { addressCountry: gig.country } : {}) } : gig.venue;
   const where = gig.city ? `${gig.venue}, ${gig.city}` : gig.venue;
   return {
     "@context": "https://schema.org",
     "@type": "MusicEvent",
     name: artistName ? `${artistName} at ${where}` : where,
-    startDate: gig.time ? `${gig.date}T${gig.time}` : gig.date,
+    startDate: gigStart(gig),
     eventStatus: EVENT_STATUS[gig.status] ?? "https://schema.org/EventScheduled",
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-    location: { "@type": "Place", name: gig.venue, ...address },
+    location: { "@type": "Place", name: gig.venue, address },
     performer: [...(artistName ? [artistName] : []), ...gig.supportActs].map((name) => ({ "@type": "MusicGroup", name })),
-    ...(gig.ticketUrl && gig.status !== "cancelled"
-      ? { offers: { "@type": "Offer", url: gig.ticketUrl, availability: gig.status === "sold-out" ? "https://schema.org/SoldOut" : "https://schema.org/InStock" } }
-      : {}),
+    // An offer only while tickets are on sale or gone; not before they go on sale, nor for a Gig that isn't going ahead.
+    ...(gig.ticketUrl && OFFER_AVAILABILITY[gig.status] ? { offers: { "@type": "Offer", url: gig.ticketUrl, availability: OFFER_AVAILABILITY[gig.status] } } : {}),
   };
 }
 

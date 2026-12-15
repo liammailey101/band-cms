@@ -112,7 +112,7 @@ export const PAGE_WIREFRAMES: PageWireframe[] = [
     components: [
       { type: "artist-hero", props: { showName: true, showShortBio: false } },
       { type: "gig-next" },
-      { type: "gig-upcoming", props: { heading: "Tour dates", limit: 10, layout: "table", moreLink: "/gigs", moreLabel: "All gigs" } },
+      { type: "gig-upcoming", props: { heading: "More dates", limit: 10, layout: "table", leaveOutNext: true, moreLink: "/gigs", moreLabel: "All gigs", hideWhenEmpty: true } },
       { type: "release-latest" },
       { type: "mailing-list" },
     ],
@@ -169,7 +169,7 @@ export const PAGE_WIREFRAMES: PageWireframe[] = [
     kind: "gigs",
     name: "Next-gig banner + list",
     description: "The next gig as a banner, then the rest one to a line.",
-    components: [pageTitle("Gigs"), { type: "gig-next" }, { type: "gig-upcoming", props: { heading: "More dates", layout: "line" } }],
+    components: [pageTitle("Gigs"), { type: "gig-next" }, { type: "gig-upcoming", props: { heading: "More dates", layout: "line", leaveOutNext: true } }],
     detail: GIG_DETAIL,
   },
   {
