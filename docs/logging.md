@@ -104,6 +104,9 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `platform.site.billing_changed` | `workspaceId`, `siteId`, `plan`, `previous`, `freeUntil`: a Platform owner set a Site's Plan or free period |
 | `platform.workspace.free_builds_given` | `workspaceId`, `count`, `left`: a Platform owner gave free AI builds |
 | `platform.workspace.suspended`, `platform.workspace.lifted` | `workspaceId`: a Platform owner suspended a Workspace by hand, or lifted its suspension |
+| `platform.view_as.started` | `workspaceId`, `emergency`: Platform staff started a View as (ADR 0013) |
+| `support.access_given`, `support.access_withdrawn` | `workspaceId`, and `expiresAt` when given: a Workspace owner gave or withdrew Support access |
+| `admin.view_as.handover`, `admin.view_as.exit` | `method`, `path`, `status`, `durationMs`: the admin took a View as hand-over link, or Platform staff exited View as |
 | `platform.download` | `method`, `path`, `status`, `durationMs`: a Platform owner downloaded a Closed Workspace's Artist export |
 | `platform.log.recorded` | `kind`, `workspaceId` (or null): an entry was added to the Platform log |
 | `platform.staff.added`, `platform.staff.role_changed`, `platform.staff.removed`, `platform.staff.second_step_reset` | `platformStaffId` (the person changed), `role` where set; the acting Platform owner is in the request's context |

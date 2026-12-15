@@ -10,9 +10,10 @@ const WIDE = "(min-width: 1024px)";
  * The signed-in admin's frame: sidebar, top bar and main area. From 1024px
  * the sidebar always shows; below that it opens over the page from the Menu
  * button as a modal: the rest of the page is inert, and Escape, its Close
- * button or following a link closes it, with focus back on Menu.
+ * button or following a link closes it, with focus back on Menu. A banner
+ * (View as) sits in the sticky top bar, above the breadcrumb.
  */
-export function ShellFrame({ sidebar, topBar, children }: { sidebar: ReactNode; topBar: ReactNode; children: ReactNode }) {
+export function ShellFrame({ sidebar, topBar, banner, children }: { sidebar: ReactNode; topBar: ReactNode; banner?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -83,7 +84,9 @@ export function ShellFrame({ sidebar, topBar, children }: { sidebar: ReactNode; 
         {sidebar}
       </div>
       <div className="flex min-w-0 flex-col" inert={open || undefined}>
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-card px-4 lg:px-8">
+        <header className="sticky top-0 z-20 border-b bg-card">
+          {banner}
+          <div className="flex h-14 items-center gap-3 px-4 lg:px-8">
           <button
             ref={menuButton}
             type="button"
@@ -96,6 +99,7 @@ export function ShellFrame({ sidebar, topBar, children }: { sidebar: ReactNode; 
             <span className="sr-only">Menu</span>
           </button>
           {topBar}
+          </div>
         </header>
         <main id="main" className="mx-auto w-full max-w-[1180px] px-4 py-7 sm:px-8">
           {children}

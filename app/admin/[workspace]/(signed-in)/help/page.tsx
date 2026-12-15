@@ -12,7 +12,9 @@ import { Button } from "@/admin/ui/button";
 import { Label } from "@/admin/ui/label";
 import { Textarea } from "@/admin/ui/textarea";
 import { PLAN_NAMES, isPlan } from "@/billing/pricing";
+import { formatSiteDate } from "@/content/dates";
 import { getDb } from "@/db/client";
+import { SUPPORT_ACCESS_DAYS, supportAccessOf } from "@/platform/support-access";
 import { HELP_MESSAGE_MAX, hasPrioritySupport, ownAdminPath, replyPromise, sitesForHelp } from "@/support/help";
 
 type Props = {
@@ -35,7 +37,7 @@ export default async function HelpPage({ params, searchParams }: Props) {
   const db = getDb();
   // The screen asked from: only an admin path in this Workspace.
   const from = ownAdminPath(slug, query.from ?? "") || adminPath(slug);
-  const [sites, context] = await Promise.all([sitesForHelp(db, staff), shellContext(db, staff, slug, from)]);
+  const [sites, context, access] = await Promise.all([sitesForHelp(db, staff), shellContext(db, staff, slug, from), staff.isOwner ? supportAccessOf(db, staff.workspaceId) : null]);
   const chosen = query.site ?? context.artist?.siteId ?? (sites.length === 1 ? sites[0].id : "");
   const messageError = problems.find((p) => p.field === "message")?.message;
 
@@ -45,6 +47,8 @@ export default async function HelpPage({ params, searchParams }: Props) {
       {query.sent ? (
         <Notice className="mb-6 max-w-2xl">{`Sent. We'll reply ${replyPromise(query.sent === "priority")}.`}</Notice>
       ) : null}
+      {query.access === "withdrawn" ? <Notice className="mb-6 max-w-2xl">Support access withdrawn.</Notice> : null}
+      {query.access === "given" && access ? <Notice className="mb-6 max-w-2xl">{`Support access given until ${formatSiteDate(access.expiresAt)}.`}</Notice> : null}
       <FormChecks idPrefix="help" problems={problems}>
         <SectionCard title="What do you need help with?" className="max-w-2xl">
           <p className="mb-4 text-sm text-muted-foreground">
@@ -87,12 +91,55 @@ export default async function HelpPage({ params, searchParams }: Props) {
                 aria-invalid={messageError ? true : undefined}
               />
             </div>
+            {staff.isOwner && !access ? (
+              <div className="flex items-start gap-2">
+                <input type="checkbox" id="help-supportAccess" name="supportAccess" value="yes" aria-describedby="help-supportAccess-hint" className="mt-0.5 size-4 accent-primary" />
+                <div className="grid gap-0.5">
+                  <Label htmlFor="help-supportAccess">{`Give Band CMS support access for ${SUPPORT_ACCESS_DAYS} days`}</Label>
+                  <p id="help-supportAccess-hint" className="text-sm text-muted-foreground">
+                    So we can see this Workspace's admin as you do, read-only. You can withdraw it at any time.
+                  </p>
+                </div>
+              </div>
+            ) : null}
             <Button type="submit" className="justify-self-start">
               Send to support
             </Button>
           </form>
         </SectionCard>
       </FormChecks>
+      {staff.isOwner ? (
+        <div id="support-access" className="mt-6 max-w-2xl scroll-mt-20">
+          <SectionCard title="Support access">
+            <p className="mb-4 text-sm text-muted-foreground">
+              {`Support access lets the Band CMS team see this Workspace's admin as an owner does, read-only, for ${SUPPORT_ACCESS_DAYS} days. They can't change anything, and every time they look is listed on Changes by Band CMS.`}
+            </p>
+            {access ? (
+              <>
+                <p className="mb-4">{`Given by ${access.givenByName ?? "an owner"} until ${formatSiteDate(access.expiresAt)}.`}</p>
+                <div className="flex flex-wrap gap-3">
+                  <form method="post" action={adminPath(slug, "/help/support-access/withdraw")}>
+                    <Button type="submit" variant="outline">
+                      Withdraw Support access
+                    </Button>
+                  </form>
+                  <form method="post" action={adminPath(slug, "/help/support-access/give")}>
+                    <Button type="submit" variant="outline">
+                      {`Renew for ${SUPPORT_ACCESS_DAYS} days`}
+                    </Button>
+                  </form>
+                </div>
+              </>
+            ) : (
+              <form method="post" action={adminPath(slug, "/help/support-access/give")}>
+                <Button type="submit" variant="outline">
+                  {`Give Support access for ${SUPPORT_ACCESS_DAYS} days`}
+                </Button>
+              </form>
+            )}
+          </SectionCard>
+        </div>
+      ) : null}
     </>
   );
 }

@@ -61,7 +61,7 @@ export type PlatformEmail = { kind: "platform-sign-in"; to: string; link: string
  */
 export type StandingEmail = {
   kind: "workspace-standing";
-  standing: "payment-failed" | "suspended" | "lifted" | "closing-soon" | "closed" | "exported";
+  standing: "payment-failed" | "suspended" | "lifted" | "closing-soon" | "closed" | "exported" | "viewed-as";
   to: string;
   workspaceName: string;
   link: string;

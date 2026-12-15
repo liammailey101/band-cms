@@ -7,6 +7,7 @@ import { pageSizesOf } from "@/admin/list-page-sizes";
 import { readListFilter } from "@/admin/lists/list-filter";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { Button } from "@/admin/ui/button";
+import { Notice } from "@/admin/components/notice";
 import { getDb } from "@/db/client";
 import { billText, WorkspaceStatusBadge } from "@/platform/components/workspace-status-badge";
 import { requirePlatformStaff } from "@/platform/request-context";
@@ -35,6 +36,8 @@ export default async function WorkspacesPage({ searchParams }: Props) {
           ) : null
         }
       />
+      {query["view-as"] === "ended" ? <Notice className="mb-6">View as has ended: it ran out of time, its Support access was withdrawn or ran out, or the Workspace closed.</Notice> : null}
+      {query["view-as"] === "exited" ? <Notice className="mb-6">You have left View as.</Notice> : null}
       <FilterBar workspace={null} path="/workspaces" id="workspaces" spec={WORKSPACE_LIST_FILTERS} filter={filter} total={listed.total} noun={["Workspace", "Workspaces"]} />
       {listed.total === 0 ? <p className="mb-6">No Workspaces match.</p> : null}
       <Table>
