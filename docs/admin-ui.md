@@ -27,6 +27,10 @@ Each browser chooses in the staff menu at the foot of the sidebar. The choice is
 
 The current Artist comes from the requested path: an Artist, Site or Page in the URL, or the Staff member's only Artist. `proxy.ts` passes that path to layouts in the `x-bc-requested-path` header. Below 1024px the sidebar opens over the page from the Menu button.
 
+## Page not found and errors
+
+An admin address no screen has (the catch-all `[...missing]` page) or a screen that calls `notFound()` shows Page not found inside the app shell (`(signed-in)/not-found.tsx`); a screen that throws shows Something went wrong there too (`(signed-in)/error.tsx`), with Try again and the error's digest as a reference, which the server's log line for the error carries. Both link to the Overview and to Get help from that address (`ProblemScreen`, `src/admin/components/problem-screen.tsx`). Outside the shell (an unknown Workspace, or the shell itself failing) the same screen stands in a centred card. Next draws these in the browser from its error shell (#113), so each sets the tab title with a `<title>` element: metadata exports don't reach it.
+
 ## Page builder
 
 Two panes (issue #60): the Component list, and a ~340px settings panel (sticky from 1024px; below it, it follows the list).
