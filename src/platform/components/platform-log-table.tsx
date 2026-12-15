@@ -1,4 +1,4 @@
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../admin/ui/table";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../../admin/ui/table";
 import { formatSiteDateTime } from "../../content/dates";
 import type { platformLog } from "../../db/schema";
 
@@ -9,6 +9,7 @@ export function PlatformLogTable({ entries, showWorkspace = true }: { entries: E
   if (entries.length === 0) return <p>No changes yet.</p>;
   return (
     <Table>
+      <TableCaption className="sr-only">Platform log</TableCaption>
       <TableHeader>
         <TableRow>
           <TableHead scope="col">When</TableHead>

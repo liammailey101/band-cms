@@ -1,7 +1,9 @@
 import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { ListFilter, ListFilterSpec } from "../admin/lists/list-filter";
 import { isUuid } from "../admin/uuid";
+import { billedSite } from "../billing/billing";
 import { PLAN_NAMES, PLANS, quote, type BilledSites, type Plan } from "../billing/pricing";
+import { proMonth } from "../ai/creator-purchase";
 import type { Db } from "../db/client";
 import { containing } from "../db/like";
 import { fetchPage, limited, type PageRequest } from "../db/paging";
@@ -81,7 +83,7 @@ function listWhere(db: Db, filter: ListFilter) {
 /** Sites per Workspace, by Plan: all of them, and the billed ones (no free period running at `now`). */
 async function siteCounts(db: Db, workspaceIds: string[], now: Date) {
   if (workspaceIds.length === 0) return new Map<string, { all: BilledSites; billed: BilledSites; free: number }>();
-  const billed = or(isNull(sites.freeUntil), sql`${sites.freeUntil} <= ${now}`);
+  const billed = billedSite(now);
   const rows = await db
     .select({
       workspaceId: artists.workspaceId,
@@ -91,7 +93,7 @@ async function siteCounts(db: Db, workspaceIds: string[], now: Date) {
     })
     .from(sites)
     .innerJoin(artists, eq(sites.artistId, artists.id))
-    .where(sql`${artists.workspaceId} in ${workspaceIds}`)
+    .where(inArray(artists.workspaceId, workspaceIds))
     .groupBy(artists.workspaceId, sites.plan);
   const counts = new Map<string, { all: BilledSites; billed: BilledSites; free: number }>();
   for (const id of workspaceIds) counts.set(id, { all: { standard: 0, plus: 0, pro: 0 }, billed: { standard: 0, plus: 0, pro: 0 }, free: 0 });
@@ -104,10 +106,15 @@ async function siteCounts(db: Db, workspaceIds: string[], now: Date) {
   return counts;
 }
 
-/** What a Workspace is billed a month for these Sites, in pence, ex-VAT; null past the priced limit (a custom price). */
-function monthlyPence(billed: BilledSites) {
+/**
+ * What a Workspace's billed Sites cost a month, in pence, ex-VAT, on monthly
+ * billing (a yearly bill is shown as this monthly price); "custom" past the
+ * priced limit, and "none" for a Closed Workspace, which is no longer billed.
+ */
+function monthlyBill(billed: BilledSites, status: WorkspaceStatus): number | "custom" | "none" {
+  if (status === "closed") return "none";
   const priced = quote(billed, "month");
-  return priced.kind === "priced" ? priced.totalPence : null;
+  return priced.kind === "priced" ? priced.totalPence : "custom";
 }
 
 /** Every Workspace matching the filter, a page at a time, with its status, Sites by Plan and monthly bill. */
@@ -133,7 +140,8 @@ export async function listWorkspaces(db: Db, filter: ListFilter, page: PageReque
     ...paged,
     items: paged.items.map((w) => {
       const c = counts.get(w.id)!;
-      return { id: w.id, name: w.name, slug: w.slug, createdAt: w.createdAt, status: workspaceStatus(w), sitesByPlan: c.all, freeSites: c.free, monthlyPence: monthlyPence(c.billed) };
+      const status = workspaceStatus(w);
+      return { id: w.id, name: w.name, slug: w.slug, createdAt: w.createdAt, status, sitesByPlan: c.all, freeSites: c.free, monthlyBill: monthlyBill(c.billed, status) };
     }),
   };
 }
@@ -143,7 +151,8 @@ export async function workspaceDetail(db: Db, workspaceId: string, now = new Dat
   if (!isUuid(workspaceId)) return null;
   const [workspace] = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId));
   if (!workspace) return null;
-  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  // The UK calendar month, as the Pro allowance counts it.
+  const monthStart = proMonth(now).from;
   const [siteRows, people, roles, [account], purchases, [steps], help, counts] = await Promise.all([
     db
       .select({ id: sites.id, name: sites.name, subdomain: sites.subdomain, plan: sites.plan, freeUntil: sites.freeUntil, artistId: artists.id, artistName: artists.name })
@@ -191,8 +200,9 @@ export async function workspaceDetail(db: Db, workspaceId: string, now = new Dat
   }
   const c = counts.get(workspaceId)!;
   const purchaseCount = (kind: "creator" | "steps", status: "paid" | "free") => purchases.find((p) => p.kind === kind && p.status === status)?.n ?? 0;
+  const status = workspaceStatus(workspace);
   return {
-    workspace: { id: workspace.id, name: workspace.name, slug: workspace.slug, createdAt: workspace.createdAt, status: workspaceStatus(workspace) },
+    workspace: { id: workspace.id, name: workspace.name, slug: workspace.slug, createdAt: workspace.createdAt, status },
     artists: [...artistList.values()],
     staff: people.map((p) => ({ ...p, roles: roles.filter((r) => r.staffId === p.id).map((r) => ({ role: r.role, artistName: r.artistName })) })),
     billing: {
@@ -202,12 +212,13 @@ export async function workspaceDetail(db: Db, workspaceId: string, now = new Dat
       stripeCustomerId: account?.stripeCustomerId ?? null,
       sitesByPlan: c.all,
       freeSites: c.free,
-      monthlyPence: monthlyPence(c.billed),
+      monthlyBill: monthlyBill(c.billed, status),
     },
     ai: {
       creatorsPaid: purchaseCount("creator", "paid"),
       creatorsFree: purchaseCount("creator", "free"),
-      stepPacks: purchaseCount("steps", "paid"),
+      stepPacksPaid: purchaseCount("steps", "paid"),
+      stepPacksFree: purchaseCount("steps", "free"),
       freeCreatorsLeft: workspace.freeCreatorsLeft,
       stepsThisMonth: steps.n,
     },

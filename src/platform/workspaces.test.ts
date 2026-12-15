@@ -27,8 +27,8 @@ describe("Workspaces in the Platform admin", () => {
     await givenWorkspace(db, { name: "Another Co", slug: "another" });
     const listed = await listWorkspaces(db, {}, page, now);
     expect(listed.items.map((w) => w.name)).toEqual(["Another Co", "Midnight Mango"]);
-    expect(listed.items[1]).toMatchObject({ id: mango.id, status: "active", sitesByPlan: { standard: 1, plus: 1, pro: 1 }, freeSites: 1, monthlyPence: 1200 + 1700 });
-    expect(listed.items[0]).toMatchObject({ sitesByPlan: { standard: 0, plus: 0, pro: 0 }, monthlyPence: 0 });
+    expect(listed.items[1]).toMatchObject({ id: mango.id, status: "active", sitesByPlan: { standard: 1, plus: 1, pro: 1 }, freeSites: 1, monthlyBill: 1200 + 1700 });
+    expect(listed.items[0]).toMatchObject({ sitesByPlan: { standard: 0, plus: 0, pro: 0 }, monthlyBill: 0 });
   });
 
   it("finds Workspaces by their name, an Artist, a Site address or a Staff email", async () => {
@@ -49,7 +49,7 @@ describe("Workspaces in the Platform admin", () => {
     expect((await listWorkspaces(db, { plan: "pro" }, page, now)).items.map((w) => w.id)).toEqual([mango.id]);
     expect((await listWorkspaces(db, { sort: "newest" }, page, now)).items.map((w) => w.id)).toEqual([other.id, mango.id]);
     await db.update(workspaces).set({ closedAt: now }).where(eq(workspaces.id, other.id));
-    expect((await listWorkspaces(db, { status: "closed" }, page, now)).items.map((w) => w.status)).toEqual(["closed"]);
+    expect((await listWorkspaces(db, { status: "closed" }, page, now)).items.map((w) => [w.status, w.monthlyBill])).toEqual([["closed", "none"]]);
   });
 
   it("shows one Workspace's Artists, Sites, Staff and billing", async () => {
@@ -67,8 +67,8 @@ describe("Workspaces in the Platform admin", () => {
       },
     ]);
     expect(detail.staff).toEqual([{ id: expect.any(String), name: "Owner", email: "owner@midnightmango.test", isOwner: true, roles: [] }]);
-    expect(detail.billing).toMatchObject({ status: null, hasPaymentDetails: false, monthlyPence: 2900, freeSites: 1 });
-    expect(detail.ai).toEqual({ creatorsPaid: 0, creatorsFree: 0, stepPacks: 0, freeCreatorsLeft: 0, stepsThisMonth: 0 });
+    expect(detail.billing).toMatchObject({ status: null, hasPaymentDetails: false, monthlyBill: 2900, freeSites: 1 });
+    expect(detail.ai).toEqual({ creatorsPaid: 0, creatorsFree: 0, stepPacksPaid: 0, stepPacksFree: 0, freeCreatorsLeft: 0, stepsThisMonth: 0 });
     expect(await workspaceDetail(db, "not-an-id")).toBeNull();
     expect(await workspaceDetail(db, crypto.randomUUID())).toBeNull();
   });

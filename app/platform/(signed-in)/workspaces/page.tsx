@@ -5,10 +5,9 @@ import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
 import { pageSizesOf } from "@/admin/list-page-sizes";
 import { readListFilter } from "@/admin/lists/list-filter";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
-import { formatPounds } from "@/billing/pricing";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { getDb } from "@/db/client";
-import { WorkspaceStatusBadge } from "@/platform/components/workspace-status-badge";
+import { billText, WorkspaceStatusBadge } from "@/platform/components/workspace-status-badge";
 import { requirePlatformStaff } from "@/platform/request-context";
 import { listWorkspaces, WORKSPACE_LIST_FILTERS } from "@/platform/workspaces";
 
@@ -27,7 +26,9 @@ export default async function WorkspacesPage({ searchParams }: Props) {
     <>
       <PageHeader title="Workspaces" />
       <FilterBar workspace={null} path="/workspaces" id="workspaces" spec={WORKSPACE_LIST_FILTERS} filter={filter} total={listed.total} noun={["Workspace", "Workspaces"]} />
+      {listed.total === 0 ? <p className="mb-6">No Workspaces match.</p> : null}
       <Table>
+        <TableCaption className="sr-only">Workspaces</TableCaption>
         <TableHeader>
           <TableRow>
             <TableHead scope="col">Workspace</TableHead>
@@ -55,7 +56,7 @@ export default async function WorkspacesPage({ searchParams }: Props) {
               <TableCell className="text-right tabular-nums">{w.sitesByPlan.plus}</TableCell>
               <TableCell className="text-right tabular-nums">{w.sitesByPlan.pro}</TableCell>
               <TableCell className="text-right tabular-nums">{w.freeSites}</TableCell>
-              <TableCell className="text-right tabular-nums">{w.monthlyPence === null ? "Custom price" : formatPounds(w.monthlyPence)}</TableCell>
+              <TableCell className="text-right tabular-nums">{billText(w.monthlyBill)}</TableCell>
             </TableRow>
           ))}
         </TableBody>

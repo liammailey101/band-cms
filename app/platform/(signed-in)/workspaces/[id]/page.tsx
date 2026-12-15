@@ -4,13 +4,13 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { ROLE_NAMES } from "@/admin/permissions";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
-import { formatPounds, PLAN_NAMES } from "@/billing/pricing";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
+import { PLAN_NAMES } from "@/billing/pricing";
 import { formatSiteDate, formatSiteDateTime } from "@/content/dates";
 import { getDb } from "@/db/client";
 import { platformDomain } from "@/routing/platform-domain";
 import { PlatformLogTable } from "@/platform/components/platform-log-table";
-import { WorkspaceStatusBadge } from "@/platform/components/workspace-status-badge";
+import { billText, WorkspaceStatusBadge } from "@/platform/components/workspace-status-badge";
 import { listPlatformLog } from "@/platform/platform-log";
 import { requirePlatformStaff } from "@/platform/request-context";
 import { workspaceDetail } from "@/platform/workspaces";
@@ -45,6 +45,7 @@ export default async function WorkspacePage({ params }: Props) {
             <p>No Artists yet.</p>
           ) : (
             <Table>
+              <TableCaption className="sr-only">Artists and Sites</TableCaption>
               <TableHeader>
                 <TableRow>
                   <TableHead scope="col">Artist</TableHead>
@@ -82,7 +83,7 @@ export default async function WorkspacePage({ params }: Props) {
           <SectionCard title="Billing">
             <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
               <dt className="text-muted-foreground">Monthly bill (ex-VAT)</dt>
-              <dd>{billing.monthlyPence === null ? "Custom price" : formatPounds(billing.monthlyPence)}</dd>
+              <dd>{billText(billing.monthlyBill)}</dd>
               <dt className="text-muted-foreground">Billed</dt>
               <dd>{billing.interval === "year" ? "Yearly" : "Monthly"}</dd>
               <dt className="text-muted-foreground">Sites</dt>
@@ -110,7 +111,9 @@ export default async function WorkspacePage({ params }: Props) {
               <dt className="text-muted-foreground">Free builds left</dt>
               <dd>{ai.freeCreatorsLeft}</dd>
               <dt className="text-muted-foreground">Step packs bought</dt>
-              <dd>{ai.stepPacks}</dd>
+              <dd>{ai.stepPacksPaid}</dd>
+              <dt className="text-muted-foreground">Step packs given free</dt>
+              <dd>{ai.stepPacksFree}</dd>
               <dt className="text-muted-foreground">AI steps this month</dt>
               <dd>{ai.stepsThisMonth}</dd>
             </dl>
@@ -119,6 +122,7 @@ export default async function WorkspacePage({ params }: Props) {
 
         <SectionCard title="Staff">
           <Table>
+            <TableCaption className="sr-only">Staff</TableCaption>
             <TableHeader>
               <TableRow>
                 <TableHead scope="col">Name</TableHead>
