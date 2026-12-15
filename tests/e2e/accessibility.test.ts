@@ -7,6 +7,11 @@ import { adminHost, latestLinkFor, signInAs } from "./outbox";
 import { grantCreator } from "@/ai/creator-purchase";
 import { getDb } from "@/db/client";
 import { BASE_TEMPLATES } from "@/templates/base-templates";
+import { eq } from "drizzle-orm";
+import { viewAsSessions, workspaces } from "@/db/schema";
+import { addPlatformStaff } from "@/platform/platform-staff";
+import { VIEW_AS_COOKIE } from "@/platform/view-as";
+import { hashToken, newToken } from "@/security/tokens";
 
 /**
  * WCAG 2.2 AA checks (docs/adr/0006-wcag-2-2-aa-for-all-ui.md) of every admin screen and a Site Page,
@@ -1170,6 +1175,26 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await expect.poll(() => page.locator("main ol > li").nth(1).getAttribute("id")).toBe(`c-${componentId}`);
     await send(adminHost, `/midnight-mango${builderPath}/components/${dividerId}/remove`, { method: "POST", cookie: ownerCookie });
     await page.close();
+  });
+
+  it("shows the View as banner accessibly, in light and dark, and keeps focus clear of it (ADR 0013)", async () => {
+    const db = getDb();
+    const [mango] = await db.select().from(workspaces).where(eq(workspaces.slug, "midnight-mango"));
+    const viewer = await addPlatformStaff(db, { email: `a11y-viewer-${Date.now().toString(36)}@bandcms.test`, name: "A11y Viewer", role: "owner" }, { script: "end-to-end test set-up" });
+    const token = newToken();
+    await db.insert(viewAsSessions).values({ workspaceId: mango.id, platformStaffId: viewer.id, tokenHash: hashToken(token), emergency: true, reason: "Accessibility check", expiresAt: new Date(Date.now() + 30 * 60_000) });
+    try {
+      for (const colorScheme of ["light", "dark"] as const) {
+        const context = await browser.newContext({ colorScheme });
+        await context.addCookies([{ name: VIEW_AS_COOKIE, value: token, domain: adminHost, path: "/midnight-mango" }]);
+        const page = await context.newPage();
+        for (const path of ["/midnight-mango", "/midnight-mango/help"]) expect(await violations(page, admin(path)), `${colorScheme} ${path}`).toEqual([]);
+        await expect.poll(() => page.getByRole("region", { name: "View as" }).textContent()).toContain("read-only");
+        await context.close();
+      }
+    } finally {
+      await db.delete(viewAsSessions).where(eq(viewAsSessions.tokenHash, hashToken(token)));
+    }
   });
 
   it("offers a skip link as the first thing keyboard users reach, with visible focus", async () => {

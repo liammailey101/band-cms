@@ -234,6 +234,49 @@ describe("Platform admin sign-in", () => {
     expect(after.suspendedAt).toBeNull();
   });
 
+  it("views a Workspace as an owner, read-only, once an owner gives Support access (ADR 0013)", async () => {
+    const slug = `pilot-${run}`;
+    const viewAsCookie = (res: HttpResponse) => [res.headers["set-cookie"] ?? []].flat().find((c) => c.startsWith("bandcms_view_as="))?.split(";")[0] ?? "";
+    /** Start a View as from the Platform admin and follow the hand-over link: the admin's View as cookie. */
+    const startViewing = async (form: Record<string, string> = {}) => {
+      const started = await send(platformHost, `/workspaces/${pilot.id}/view-as`, { method: "POST", form, cookie: ownerCookie });
+      const handover = new URL(started.headers.location as string);
+      expect(handover.host).toBe(adminHost);
+      const landed = await send(adminHost, handover.pathname + handover.search);
+      expect(landed.status).toBe(303);
+      expect(new URL(landed.headers.location as string, `http://${adminHost}`).pathname).toBe(`/${slug}`);
+      // The link works once.
+      expect((await send(adminHost, handover.pathname + handover.search)).status).toBe(410);
+      return viewAsCookie(landed);
+    };
+
+    expect((await send(platformHost, `/workspaces/${pilot.id}/view-as`, { method: "POST", cookie: ownerCookie })).headers.location).toBe(`/workspaces/${pilot.id}?form=view-as&error=support-access-needed#view-as`);
+    expect((await send(adminHost, `/${slug}/help/support-access/give`, { method: "POST", cookie: pilot.cookie })).headers.location).toBe(`/${slug}/help?access=given#support-access`);
+    const cookie = await startViewing();
+    const staffScreen = await send(adminHost, `/${slug}/staff`, { cookie });
+    expect(staffScreen.status).toBe(200);
+    expect(staffScreen.body).toContain(`Viewing Pilot ${run} as an owner, read-only.`);
+    // Every change is refused, even alongside a real owner's session, and so is signing out.
+    for (const path of [`/${slug}/artists`, `/${slug}/billing/portal`, `/${slug}/help/send`, `/${slug}/sign-out`]) {
+      const refused = await send(adminHost, path, { form: { name: "New band", message: "hi" }, cookie: `${cookie}; ${pilot.cookie}` });
+      expect(refused.status, path).toBe(403);
+      expect(refused.body, path).toContain("read-only");
+    }
+    const exited = await send(adminHost, `/${slug}/view-as/exit`, { method: "POST", cookie });
+    const back = new URL(exited.headers.location as string);
+    expect(back.hostname + back.pathname + back.search).toBe(`${platformHost}/workspaces?view-as=exited`);
+    expect((await send(adminHost, `/${slug}/staff`, { cookie })).headers.location).toBe(`/${slug}/view-as/ended`);
+    expect((await send(adminHost, `/${slug}/band-cms-changes`, { cookie: pilot.cookie })).body).toContain("viewed your admin as an owner, read-only, with your Support access");
+
+    // Withdrawn, only a Platform owner's emergency with a reason gets in, and the owners are emailed.
+    expect((await send(adminHost, `/${slug}/help/support-access/withdraw`, { method: "POST", cookie: pilot.cookie })).headers.location).toBe(`/${slug}/help?access=withdrawn#support-access`);
+    expect((await send(platformHost, `/workspaces/${pilot.id}/view-as`, { form: { emergency: "yes", reason: "" }, cookie: ownerCookie })).headers.location).toBe(`/workspaces/${pilot.id}?form=view-as&error=reason-missing&field=reason#view-as`);
+    const emergency = await startViewing({ emergency: "yes", reason: "Every page is blank" });
+    expect((await send(adminHost, `/${slug}/staff`, { cookie: emergency })).body).toContain("in an emergency");
+    expect((await emailsTo(`boss-${run}@example.com`)).at(-1)).toMatchObject({ kind: "workspace-standing", standing: "viewed-as", reason: "Every page is blank" });
+    await send(adminHost, `/${slug}/view-as/exit`, { method: "POST", cookie: emergency });
+  });
+
   it("lets an owner close their Workspace, which a Platform owner can reopen", async () => {
     const slug = `closing-${run}`;
     const email = `closer-${run}@example.com`;
@@ -344,7 +387,7 @@ describe("Platform admin in a browser", () => {
       const [plusArtist] = await getDb().insert(artists).values({ workspaceId: plusOwner.id, name: "A11y Band" }).returning();
       const [plusSite] = await getDb().insert(sites).values({ artistId: plusArtist.id, name: "A11y Site", subdomain: `a11y-${colorScheme}-${run}`, plan: "pro" }).returning();
       const plusScreen = `/workspaces/${plusOwner.id}/sites/${plusSite.id}`;
-      for (const path of ["/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, `/workspaces/${mango.id}?form=ai&error=free-builds-invalid&field=count&count=50`, `/workspaces/${mango.id}?form=standing&error=reason-missing&field=reason`, siteScreen, `${siteScreen}?error=date-not-future&field=freeUntil&freeUntil=2020-01-01`, `${siteScreen}?saved=1`, `/workspaces/${plusOwner.id}?form=closing&error=close-not-confirmed&field=understood`, `${plusScreen}?error=standard-needs-confirming&field=confirmedStandard&plan=standard`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/log", "/staff", "/staff?error=email-taken&field=email"]) {
+      for (const path of ["/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, `/workspaces/${mango.id}?form=ai&error=free-builds-invalid&field=count&count=50`, `/workspaces/${mango.id}?form=standing&error=reason-missing&field=reason`, `/workspaces/${mango.id}?form=view-as&error=reason-missing&field=reason`, "/workspaces?view-as=ended", siteScreen, `${siteScreen}?error=date-not-future&field=freeUntil&freeUntil=2020-01-01`, `${siteScreen}?saved=1`, `/workspaces/${plusOwner.id}?form=closing&error=close-not-confirmed&field=understood`, `${plusScreen}?error=standard-needs-confirming&field=confirmedStandard&plan=standard`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/log", "/staff", "/staff?error=email-taken&field=email"]) {
         expect(await violations(page, platform(path)), `${colorScheme} ${path}`).toEqual([]);
       }
       const memberHref = await page.locator('main a[href^="/staff/"]').first().getAttribute("href");

@@ -34,6 +34,13 @@ export function adminOriginBeside(platformOrigin: string) {
   return url.origin;
 }
 
+/** The Platform admin's origin beside an admin origin: admin.bandcms.com → platform.bandcms.com. */
+export function platformOriginBeside(adminOrigin: string) {
+  const url = new URL(adminOrigin);
+  url.hostname = url.hostname.replace(/^admin\./, "platform.");
+  return url.origin;
+}
+
 function checkedOwner(input: { ownerEmail: string; ownerName: string }) {
   const email = normaliseEmail(input.ownerEmail);
   if (!EMAIL.test(email) || email.length > 254) throw new PlatformError("email-invalid", "ownerEmail");

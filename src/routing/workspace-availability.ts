@@ -39,7 +39,7 @@ export function adminRequestIn(method: string, pathname: string) {
   } catch {}
   const reads = method === "GET" || method === "HEAD" || method === "OPTIONS";
   const inside = rest.join("/");
-  return { slug, changes: !reads && !STILL_ALLOWED.some((allowed) => allowed.test(inside)), signsOut: inside === "sign-out" };
+  return { slug, reads, changes: !reads && !STILL_ALLOWED.some((allowed) => allowed.test(inside)), signsOut: inside === "sign-out", exitsViewAs: inside === "view-as/exit" };
 }
 
 /** How long the proxy reuses an answer for a Site: paying lifts a suspension "at once", give or take this. */
@@ -120,4 +120,12 @@ export function adminClosedResponse(headers: Headers, supportEmail = process.env
     page("This Workspace is closed", `<p>Its Sites are offline and its admin can no longer be used. To reopen it within 90 days of closing, or to get a copy of its Artists' content, email ${contact}.</p>`),
     { status: 403, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } },
   );
+}
+
+const VIEW_AS_WORDS = "You're viewing this Workspace as an owner, read-only: nothing can be changed. Exit View as to stop.";
+
+/** Any change while Platform staff View as (ADR 0013): read-only on every route. */
+export function viewAsChangeRefusedResponse(headers: Headers) {
+  if (wantsJson(headers)) return Response.json({ error: "view-as-read-only", field: null, message: VIEW_AS_WORDS }, { status: 403, headers: { "cache-control": "no-store" } });
+  return new Response(page("Read-only while viewing as an owner", `<p>${VIEW_AS_WORDS.replace("You're", "You&#39;re")}</p>`), { status: 403, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }

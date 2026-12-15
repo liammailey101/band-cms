@@ -38,6 +38,8 @@ export const PLATFORM_ERROR_MESSAGES = {
   "free-builds-invalid": "Enter how many free builds to give, from 1 to 20.",
   "workspace-closed": "That Workspace is closed. Reopen it first.",
   "workspace-not-closed": "That Workspace isn't closed.",
+  "support-access-needed": "This Workspace hasn't given Support access. Ask an owner to give it on Get help, or, as a Platform owner in an emergency, give a reason.",
+  "no-owner": "This Workspace has no owner to view as.",
   "close-not-confirmed": "Tick to confirm you understand what closing does.",
   "reopen-too-late": "It's been more than 90 days, so everything in it has been or is being deleted.",
   "already-suspended": "That Workspace is already suspended by Band CMS.",
