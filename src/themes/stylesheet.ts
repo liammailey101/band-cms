@@ -3,6 +3,7 @@ import { PAGING_CSS } from "../components/paging";
 import { componentRegistry as library, type ComponentRegistry } from "../components/registry";
 import { log } from "../observability/log";
 import { checkCustomCss } from "./custom-css";
+import { LAYOUT_PRIMITIVES_CSS } from "./layout-primitives";
 import { themeCss, type ThemeTokens } from "./tokens";
 
 /**
@@ -110,7 +111,7 @@ export function siteStylesheet({
   return [
     `@layer ${CSS_LAYERS.join(", ")};`,
     layer("reset", `${RESET_CSS}\n${PAGING_CSS}\n${CONSENT_CSS}`),
-    layer("components", componentCss),
+    layer("components", `${LAYOUT_PRIMITIVES_CSS}\n${componentCss}`),
     themeCss(tokens),
     layer("custom", custom),
   ].join("\n");
