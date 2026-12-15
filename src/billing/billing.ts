@@ -226,21 +226,3 @@ export async function handleBillingEvent(db: Db, event: BillingEvent, options: O
   else log.info("billing.status_changed", { workspaceId: changed[0].workspaceId, status: event.status });
 }
 
-/**
- * Mark a Site free until a time (such as the pilot's free first year), or
- * billed as usual again with null, and optionally set its Plan (the pilot's
- * Sites are on Plus, then Pro, for free). For us to run (npm run billing:free-site), never Workspaces.
- * Only onto Plus or Pro: moving a Site back to Standard goes through setSitePlan
- * (src/billing/plan.ts), which stops its Plus features first.
- */
-export async function setSiteFreeUntil(db: Db, subdomain: string, until: Date | null, plan?: Extract<Plan, "plus" | "pro">) {
-  const updated = await db
-    .update(sites)
-    .set({ freeUntil: until, ...(plan ? { plan } : {}) })
-    .where(eq(sites.subdomain, subdomain))
-    .returning({ id: sites.id, artistId: sites.artistId });
-  if (updated.length === 0) throw new Error(`No Site has the address ${subdomain}`);
-  const [owner] = await db.select({ workspaceId: artists.workspaceId }).from(artists).where(eq(artists.id, updated[0].artistId));
-  log.info("billing.site_free", { siteId: updated[0].id, until: until?.toISOString() ?? null, plan: plan ?? null });
-  await syncBillingAfterChange(db, owner.workspaceId);
-}
