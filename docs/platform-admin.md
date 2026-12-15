@@ -39,3 +39,10 @@ Lost a phone or passkey? A Platform owner resets that person's second step (Plat
 - Append-only: database triggers refuse any update, any delete of an entry less than 6 years old, and TRUNCATE (the test database lifts that one between tests, in `tests/db.ts`). `at` is always the database's own time.
 - **Platform log** screen (`/log`, both roles): the admin's standard `FilterBar` and `ListPager` (both take `workspace={null}` in the Platform admin, where the path is the whole address and the page size is fixed at 25) with filters for Workspace, who made the change (anyone in the log, removed people too) and kind (`platformLogFilterSpec`). `PlatformLogTable` shows the same on a Workspace's detail page.
 - Workspace owners see their entries under **Changes by Band CMS** (`/<workspace>/band-cms-changes`, owners only).
+
+## Workspaces
+
+`src/platform/workspaces.ts` (#269), both roles.
+
+- **Workspaces** (`/workspaces`): every Workspace with its status (`workspaceStatus`: Active, or Suspended / Closed from `workspaces.suspended_at` / `closed_at`), Sites by Plan, free Sites and monthly bill (ex-VAT, from `quote` for its billed Sites; "Custom price" past the priced limit). The filter bar searches Workspace names and addresses, Artists, Site names and addresses and Staff emails, and filters by status and by having a Site on a Plan; 25 a page.
+- **A Workspace** (`/workspaces/<id>`): its Artists and Sites (address, Plan, free until), billing (bill, interval, payment details, Stripe status and a link to the Stripe customer), AI creator use (bought, given, free builds left, step packs, steps this month), Staff and roles, the 10 latest help requests, and its latest 20 Platform log entries (link to the rest). The breadcrumb ends with the Workspace's name (`platformPathItem`).
