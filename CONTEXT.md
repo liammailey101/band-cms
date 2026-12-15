@@ -30,6 +30,10 @@ Platform staff who can do everything in the Platform admin, including giving fre
 **Platform support**:
 Platform staff who help customers: they see Workspaces, answer help requests and use View as, but cannot change money, suspend a Workspace or see business numbers.
 
+**Suspended Workspace**:
+A Workspace whose Sites show only a plain "temporarily unavailable" page, and whose Staff can sign in, pay, see Billing and export but not publish. It happens by itself about two weeks after payment fails, or 30 days after an invited Workspace started without adding payment (unless its Sites are free), and Platform staff can suspend or lift one by hand with a reason. Paying lifts it at once; nothing is deleted.
+_Avoid_: Disabled, locked, closed, cancelled
+
 ### People and roles
 
 **Staff**:
