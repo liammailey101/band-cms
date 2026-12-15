@@ -5,12 +5,14 @@ import type { Mailer } from "../email/mailer";
 import { listVisibleArtists, type Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import { log } from "../observability/log";
+import { platformOriginBeside } from "../platform/workspace-invitations";
 
 /**
  * Get help (issue #218): a Staff member's request from any admin screen,
  * emailed to Band CMS support with the Workspace, Site, admin page and Plan.
  * Requests about a Site on a Plan with priority support (Pro) say PRIORITY in
  * the subject and get a reply within 1 working day; everyone else within 3.
+ * Platform staff answer it from the Help requests inbox (help-inbox.ts).
  */
 
 /** Plans whose Sites get priority support. Pro joins the Plans with issue #216; until then no Site has it. */
@@ -98,7 +100,7 @@ export async function sendHelpRequest(db: Db, mailer: Mailer, input: HelpInput):
   const priority = hasPrioritySupport(site?.plan ?? null);
   const [row] = await db
     .insert(helpRequests)
-    .values({ workspaceId: input.workspace.id, staffId: input.staff.id, siteId: site?.id ?? null, page, plan: site?.plan ?? null, priority, message, createdAt: now })
+    .values({ workspaceId: input.workspace.id, staffId: input.staff.id, siteId: site?.id ?? null, page, plan: site?.plan ?? null, priority, message, createdAt: now, awaitingSince: now })
     .returning({ id: helpRequests.id });
 
   const about = site ? `${site.artistName}: ${site.name}` : "No one Site";
@@ -114,6 +116,7 @@ export async function sendHelpRequest(db: Db, mailer: Mailer, input: HelpInput):
       plan: site ? site.plan : "None",
       message,
       link: page ? `${input.adminOrigin}${page}` : `${input.adminOrigin}/${input.workspace.slug}`,
+      inboxLink: `${platformOriginBeside(input.adminOrigin)}/help-requests/${row.id}`,
     });
   } catch (error) {
     log.error("help.email_failed", error, { helpRequestId: row.id });

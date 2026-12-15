@@ -1927,6 +1927,8 @@ export const designSteps = pgTable(
  * member sends an hour. Workspace, Site, admin page and Plan are as they were
  * when sent.
  */
+export const helpStatus = pgEnum("help_status", ["new", "waiting", "closed"]);
+
 export const helpRequests = pgTable(
   "help_requests",
   {
@@ -1943,9 +1945,45 @@ export const helpRequests = pgTable(
     priority: boolean("priority").notNull().default(false),
     message: text("message").notNull(),
     emailStatus: text("email_status").notNull().default("failed"),
+    /** Where it stands in the Platform admin's Help requests inbox (#276). */
+    status: helpStatus("status").notNull().default("new"),
+    /** Since when the customer has been waiting for a reply: sent, or their last reply; null once answered. A reply is due 1 or 3 working days after. */
+    awaitingSince: timestamp("awaiting_since", { withTimezone: true }).defaultNow(),
+    /** The tag in the reply-to address of Band CMS's replies, so the customer's email reply threads back (#276). */
+    replyKey: text("reply_key").unique(),
     createdAt: createdAt(),
   },
-  (t) => [index("help_requests_staff_time").on(t.staffId, t.createdAt), index("help_requests_workspace").on(t.workspaceId)],
+  (t) => [
+    index("help_requests_staff_time").on(t.staffId, t.createdAt),
+    index("help_requests_workspace").on(t.workspaceId),
+    index("help_requests_inbox").on(t.status, t.priority, t.awaitingSince),
+  ],
+);
+
+/** A help request's state (#276): new or answered by the customer, waiting on the customer, or closed. */
+export type HelpStatus = (typeof helpStatus.enumValues)[number];
+
+/**
+ * The conversation on a help request after the first message (#276):
+ * Band CMS's replies, sent from the Platform admin by email, and the
+ * customer's, by email reply or from Get help.
+ */
+export const helpMessages = pgTable(
+  "help_messages",
+  {
+    id: id(),
+    helpRequestId: uuid("help_request_id")
+      .notNull()
+      .references(() => helpRequests.id, { onDelete: "cascade" }),
+    fromCustomer: boolean("from_customer").notNull(),
+    /** Who at Band CMS replied; null for the customer's messages, or once they've left. */
+    platformStaffId: uuid("platform_staff_id").references(() => platformStaff.id, { onDelete: "set null" }),
+    /** The name shown with it, kept as it was when sent. */
+    authorName: text("author_name").notNull(),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("help_messages_request_time").on(t.helpRequestId, t.createdAt)],
 );
 
 export const aiPurchaseKind = pgEnum("ai_purchase_kind", ["creator", "steps"]);

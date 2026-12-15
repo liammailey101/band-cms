@@ -31,6 +31,7 @@ export const ADMIN_LISTS = {
   enquiries: "table",
   imports: "table",
   "band-cms-changes": "table",
+  "platform-help": "table",
   "platform-log": "table",
   "platform-workspaces": "table",
 } as const satisfies Record<string, keyof typeof PAGE_SIZE_CHOICES>;

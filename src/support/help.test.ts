@@ -56,6 +56,8 @@ describe("Get help", () => {
       message: "The Theme won't publish.",
       link: `https://admin.bandcms.test/${g.workspace.slug}/sites/${g.site.id}/theme`,
     });
+    const [kept] = await db.select().from(helpRequests);
+    expect(email.inboxLink).toBe(`https://platform.bandcms.test/help-requests/${kept.id}`);
     expect(email.subject).toBe(`Help: ${g.workspace.name} (Test Artist: Main site)`);
     const [row] = await db.select().from(helpRequests);
     expect(row).toMatchObject({ staffId: g.staff.id, siteId: g.site.id, plan: "standard", priority: false, emailStatus: "sent" });

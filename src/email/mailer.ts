@@ -44,6 +44,8 @@ export type HelpRequestEmail = {
   plan: string;
   message: string;
   link: string;
+  /** The request in the Platform admin's Help requests inbox, to reply from (#276). */
+  inboxLink: string;
 };
 
 /** To a Workspace owner: a Designer asks them to pay for the AI site creator on a Site; `link` opens its Design with AI screen. */
@@ -75,7 +77,17 @@ export type StandingEmail = {
 };
 
 /** Every email the platform sends. */
-export type Email = PlatformEmail | StandingEmail | AdminEmail | FanEmail | EnquiryEmail | SocialPostFailedEmail | HelpRequestEmail | AiCreatorAskEmail | WizardBuildAskEmail;
+/**
+ * Band CMS's reply to a help request (#276), to the Staff member who asked.
+ * `replyTo` carries the request's tag, so their email reply threads back;
+ * `link` opens the request under Get help.
+ */
+export type HelpReplyEmail = { kind: "help-reply"; to: string; replyTo: string; subject: string; workspaceName: string; fromName: string; body: string; link: string };
+
+/** To Band CMS support: a customer answered a help request (#276). `link` opens it in the Platform admin. */
+export type HelpCustomerRepliedEmail = { kind: "help-customer-replied"; to: string; subject: string; workspaceName: string; staffName: string; body: string; link: string };
+
+export type Email = PlatformEmail | StandingEmail | AdminEmail | FanEmail | EnquiryEmail | SocialPostFailedEmail | HelpRequestEmail | HelpReplyEmail | HelpCustomerRepliedEmail | AiCreatorAskEmail | WizardBuildAskEmail;
 
 /** Sends the platform's emails. Swapped for a real email service when deployed. */
 export type Mailer = { send(email: Email): Promise<void> };

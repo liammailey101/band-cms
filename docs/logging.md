@@ -104,6 +104,10 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `platform.site.billing_changed` | `workspaceId`, `siteId`, `plan`, `previous`, `freeUntil`: a Platform owner set a Site's Plan or free period |
 | `platform.workspace.free_builds_given` | `workspaceId`, `count`, `left`: a Platform owner gave free AI builds |
 | `platform.workspace.suspended`, `platform.workspace.lifted` | `workspaceId`: a Platform owner suspended a Workspace by hand, or lifted its suspension |
+| `help.replied` | `helpRequestId`, `closed`, `emailed`: Platform staff answered a help request (#276) |
+| `help.status_changed` | `helpRequestId`, `status`, `platformStaffId`: a help request was closed or opened again without a reply |
+| `help.customer_replied` | `helpRequestId`: the customer answered, by email or under Get help; `help.notify_failed` when support couldn't be emailed about it |
+| `help.inbound`, `help.inbound_received` | the inbound-email webhook's request, and `result` (`attached`, `unknown`, `sender-unknown`, `empty`); `help.inbound_refused` (warn) when the sender isn't the request's Staff member or an owner |
 | `platform.view_as.started` | `workspaceId`, `emergency`: Platform staff started a View as (ADR 0013) |
 | `support.access_given`, `support.access_withdrawn` | `workspaceId`, and `expiresAt` when given: a Workspace owner gave or withdrew Support access |
 | `admin.view_as.handover`, `admin.view_as.exit` | `method`, `path`, `status`, `durationMs`: the admin took a View as hand-over link, or Platform staff exited View as |

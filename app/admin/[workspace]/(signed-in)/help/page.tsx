@@ -12,10 +12,13 @@ import { Button } from "@/admin/ui/button";
 import { Label } from "@/admin/ui/label";
 import { Textarea } from "@/admin/ui/textarea";
 import { PLAN_NAMES, isPlan } from "@/billing/pricing";
-import { formatSiteDate } from "@/content/dates";
 import { getDb } from "@/db/client";
 import { SUPPORT_ACCESS_DAYS, supportAccessOf } from "@/platform/support-access";
 import { HELP_MESSAGE_MAX, hasPrioritySupport, ownAdminPath, replyPromise, sitesForHelp } from "@/support/help";
+import { helpSubject, ownHelpRequests } from "@/support/help-inbox";
+import { HelpStatusBadge } from "@/support/help-status-badge";
+import Link from "next/link";
+import { formatSiteDate, formatSiteDateTime } from "@/content/dates";
 
 type Props = {
   params: Promise<{ workspace: string }>;
@@ -37,7 +40,7 @@ export default async function HelpPage({ params, searchParams }: Props) {
   const db = getDb();
   // The screen asked from: only an admin path in this Workspace.
   const from = ownAdminPath(slug, query.from ?? "") || adminPath(slug);
-  const [sites, context, access] = await Promise.all([sitesForHelp(db, staff), shellContext(db, staff, slug, from), staff.isOwner ? supportAccessOf(db, staff.workspaceId) : null]);
+  const [sites, context, access, requests] = await Promise.all([sitesForHelp(db, staff), shellContext(db, staff, slug, from), staff.isOwner ? supportAccessOf(db, staff.workspaceId) : null, ownHelpRequests(db, staff)]);
   const chosen = query.site ?? context.artist?.siteId ?? (sites.length === 1 ? sites[0].id : "");
   const messageError = problems.find((p) => p.field === "message")?.message;
 
@@ -108,6 +111,27 @@ export default async function HelpPage({ params, searchParams }: Props) {
           </form>
         </SectionCard>
       </FormChecks>
+      {requests.length > 0 ? (
+        <div id="requests" className="mt-6 max-w-2xl scroll-mt-20">
+          <SectionCard title={staff.isOwner ? "This Workspace's help requests" : "Your help requests"}>
+            <ul className="grid gap-3">
+              {requests.map((r) => (
+                <li key={r.id} className="grid gap-1 border-b pb-3 last:border-b-0">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <Link href={adminPath(slug, `/help/requests/${r.id}`)} className="font-medium underline underline-offset-4">
+                      {helpSubject(r.message)}
+                    </Link>
+                    <HelpStatusBadge status={r.status} />
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {`${staff.isOwner ? `${r.staffName ?? "Former Staff"} · ` : ""}${formatSiteDateTime(r.createdAt)} · ${r.replies === 1 ? "1 reply" : `${r.replies} replies`} from Band CMS`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </SectionCard>
+        </div>
+      ) : null}
       {staff.isOwner ? (
         <div id="support-access" className="mt-6 max-w-2xl scroll-mt-20">
           <SectionCard title="Support access">

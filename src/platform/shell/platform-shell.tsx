@@ -1,4 +1,4 @@
-import { BuildingIcon, HistoryIcon, LayoutDashboardIcon, UserCogIcon, type LucideIcon } from "lucide-react";
+import { BuildingIcon, HistoryIcon, LayoutDashboardIcon, LifeBuoyIcon, UserCogIcon, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ShellFrame } from "../../admin/shell/shell-frame";
@@ -11,6 +11,7 @@ import { platformNav, type PlatformNavIcon } from "./platform-nav";
 const ICONS: Record<PlatformNavIcon, LucideIcon> = {
   overview: LayoutDashboardIcon,
   workspaces: BuildingIcon,
+  help: LifeBuoyIcon,
   log: HistoryIcon,
   staff: UserCogIcon,
 };
