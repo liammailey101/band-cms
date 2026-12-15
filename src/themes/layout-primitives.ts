@@ -63,7 +63,7 @@ export const LAYOUT_PRIMITIVES: LayoutPrimitive[] = [
   {
     name: "Cover",
     className: "bc-cover",
-    description: "At least a set height, its .bc-cover__centre child centred down it and any others at its top and foot",
+    description: "At least a set height, its `.bc-cover__center` child centred down it and any others at its top and foot",
     properties: [
       { name: "--bc-cover-height", description: "The least height (default 80vh)" },
       { name: "--bc-cover-space", description: "The space round its children (default the third spacing step)" },
@@ -72,7 +72,7 @@ export const LAYOUT_PRIMITIVES: LayoutPrimitive[] = [
   {
     name: "Reel",
     className: "bc-reel",
-    description: "Its children in one row that scrolls sideways (keyboard users scroll it once focused)",
+    description: 'Its children in one row that scrolls sideways (markup using it gives it `tabindex="0"`, a role and a label, so keyboard users can scroll it)',
     properties: [
       { name: "--bc-reel-item-width", description: "Each child's width (default 16rem, never wider than the reel)" },
       { name: "--bc-reel-space", description: "The space between them (default the third spacing step)" },
@@ -108,11 +108,11 @@ export const LAYOUT_PRIMITIVES_CSS = `/* Layout primitives (docs/site-css.md): l
   flex-wrap: wrap;
   gap: var(--bc-sidebar-space, var(--bc-space-3));
 }
-.bc-sidebar > :first-child {
+.bc-sidebar > :first-child:not(:only-child) {
   flex-basis: var(--bc-sidebar-width, 20rem);
   flex-grow: 1;
 }
-.bc-sidebar > :last-child {
+.bc-sidebar > :last-child:not(:only-child) {
   flex-basis: 0;
   flex-grow: 999;
   min-inline-size: 50%;
@@ -128,7 +128,7 @@ export const LAYOUT_PRIMITIVES_CSS = `/* Layout primitives (docs/site-css.md): l
 }
 .bc-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(var(--bc-grid-min, 16rem), 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--bc-grid-min, 16rem), 100%), 1fr));
   gap: var(--bc-grid-space, var(--bc-space-3));
 }
 .bc-cover {
@@ -140,13 +140,13 @@ export const LAYOUT_PRIMITIVES_CSS = `/* Layout primitives (docs/site-css.md): l
 .bc-cover > * {
   margin-block: var(--bc-cover-space, var(--bc-space-3));
 }
-.bc-cover > :first-child:not(.bc-cover__centre) {
+.bc-cover > :first-child:not(.bc-cover__center) {
   margin-block-start: 0;
 }
-.bc-cover > :last-child:not(.bc-cover__centre) {
+.bc-cover > :last-child:not(.bc-cover__center) {
   margin-block-end: 0;
 }
-.bc-cover > .bc-cover__centre {
+.bc-cover > .bc-cover__center {
   margin-block: auto;
 }
 .bc-reel {

@@ -4,7 +4,8 @@ import type { ListFilter } from "./lists/list-filter";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import type { Db } from "../db/client";
-import { artists, pages, sites, themeVersions } from "../db/schema";
+import { artists, pages, sites } from "../db/schema";
+import { startSiteTheme } from "../themes/themes";
 import { WIREFRAME_TOKENS } from "../themes/tokens";
 import { ADMIN_LABEL, PLATFORM_LABEL } from "../routing/route-request";
 import { log } from "../observability/log";
@@ -188,8 +189,7 @@ export async function createSite(
     else {
       await tx.insert(pages).values({ siteId: site.id, path: "/", title: name, publishedAt: new Date() });
       // A plain greyscale wireframe until its look is designed (ADR 0014).
-      await tx.insert(themeVersions).values({ siteId: site.id, number: 1, tokens: WIREFRAME_TOKENS, customCss: "", createdBy: options.createdBy ?? null });
-      await tx.update(sites).set({ publishedThemeVersion: 1 }).where(eq(sites.id, site.id));
+      await startSiteTheme(tx, site.id, { tokens: WIREFRAME_TOKENS, customCss: "" }, options.createdBy);
     }
     return site;
   });

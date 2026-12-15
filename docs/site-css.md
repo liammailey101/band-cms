@@ -13,7 +13,7 @@ A later layer always wins over an earlier one, whatever the selectors' specifici
 | Layer | Holds | From |
 |---|---|---|
 | `reset` | Box sizing, plain-element defaults, shared `bc-` classes (`.bc-button`, `.bc-pager`, `.bc-list-summary`, `.bc-skip-link`, `.bc-consent`, `.bc-cookie-settings`, `.bc-legal-links`, `.bc-preview-note`), reduced motion | `src/themes/stylesheet.ts`, `src/components/paging.tsx`, `src/components/consent-banner.tsx` |
-| `components` | Each Component's base CSS | the `css` of each definition in the Component library |
+| `components` | The layout primitives (`.bc-stack` and the rest, see below), then each Component's base CSS | `src/themes/layout-primitives.ts`, then the `css` of each definition in the Component library |
 | `theme` | The Site's design tokens as custom properties on `:root`; those made from other tokens (button colours) again on `.bc-page` (see "Styling one Page or part of a Site") | the Site's Theme (`src/themes/tokens.ts`) |
 | `custom` | The Site's own custom CSS | the Site's Theme (see below) |
 
@@ -55,8 +55,8 @@ Every Site wireframe and Page wireframe (ADR 0014) is arranged with these few in
 | Sidebar | `.bc-sidebar` | Two children side by side, the first a narrow sidebar, the second taking the rest; one above the other when the second would be under half the width | `--bc-sidebar-width`: The sidebar's width when side by side (default 20rem)<br>`--bc-sidebar-space`: The space between them (default the third spacing step) |
 | Switcher | `.bc-switcher` | Its children in one row of equal columns, or all one above another when the row is narrower than the threshold | `--bc-switcher-threshold`: The row width below which they stack (default 40rem)<br>`--bc-switcher-space`: The space between them (default the third spacing step) |
 | Grid | `.bc-grid` | Its children in as many equal columns as fit, each at least the minimum width (or the whole row on narrow screens) | `--bc-grid-min`: The narrowest a column may be (default 16rem)<br>`--bc-grid-space`: The space between them (default the third spacing step) |
-| Cover | `.bc-cover` | At least a set height, its `.bc-cover__centre` child centred down it and any others at its top and foot | `--bc-cover-height`: The least height (default 80vh)<br>`--bc-cover-space`: The space round its children (default the third spacing step) |
-| Reel | `.bc-reel` | Its children in one row that scrolls sideways (keyboard users scroll it once focused) | `--bc-reel-item-width`: Each child's width (default 16rem, never wider than the reel)<br>`--bc-reel-space`: The space between them (default the third spacing step) |
+| Cover | `.bc-cover` | At least a set height, its `.bc-cover__center` child centred down it and any others at its top and foot | `--bc-cover-height`: The least height (default 80vh)<br>`--bc-cover-space`: The space round its children (default the third spacing step) |
+| Reel | `.bc-reel` | Its children in one row that scrolls sideways (markup using it gives it `tabindex="0"`, a role and a label, so keyboard users can scroll it) | `--bc-reel-item-width`: Each child's width (default 16rem, never wider than the reel)<br>`--bc-reel-space`: The space between them (default the third spacing step) |
 | Center | `.bc-center` | Its contents in a column no wider than a measure, centred, with space at either side on narrow screens | `--bc-center-max`: The column's widest (default the Theme's content width)<br>`--bc-center-gutter`: The space at either side (default the third spacing step) |
 
 ## Class names (public contract)

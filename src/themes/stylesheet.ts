@@ -9,7 +9,8 @@ import { themeCss, type ThemeTokens } from "./tokens";
 /**
  * The cascade layers of every Site's CSS, lowest first. A later layer always
  * wins over an earlier one, whatever the selectors' specificity, so customer
- * CSS beats Theme tokens, which beat Component base CSS, which beats the reset.
+ * CSS beats Theme tokens, which beat Component base CSS (after the layout
+ * primitives, src/themes/layout-primitives.ts), which beats the reset.
  */
 export const CSS_LAYERS = ["reset", "components", "theme", "custom"] as const;
 

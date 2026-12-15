@@ -19,9 +19,11 @@ describe("Layout primitives", () => {
 
   it("are published in docs/site-css.md with the custom properties that tune them", () => {
     for (const primitive of LAYOUT_PRIMITIVES) {
-      expect(docs, primitive.className).toContain(`\`.${primitive.className}\``);
+      const row = docs.split("\n").find((line) => line.includes(`| \`.${primitive.className}\` |`));
+      expect(row, primitive.className).toContain(` ${primitive.name} `);
+      expect(row, primitive.className).toContain(primitive.description);
       for (const property of primitive.properties) {
-        expect(docs, property.name).toContain(`\`${property.name}\``);
+        expect(row, property.name).toContain(`\`${property.name}\`: ${property.description}`);
         expect(LAYOUT_PRIMITIVES_CSS, property.name).toContain(`var(${property.name},`);
       }
     }

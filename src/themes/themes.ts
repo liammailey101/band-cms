@@ -22,6 +22,12 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** What a Site's stylesheet is built from. */
 export type SiteTheme = { tokens: ThemeTokens; customCss: string };
+
+/** Give a new Site its first Theme version, live, inside the transaction that makes the Site. */
+export async function startSiteTheme(tx: Tx, siteId: string, theme: SiteTheme, createdBy: string | null = null) {
+  await tx.insert(themeVersions).values({ siteId, number: 1, ...theme, createdBy });
+  await tx.update(sites).set({ publishedThemeVersion: 1 }).where(eq(sites.id, siteId));
+}
 const DEFAULT_THEME: SiteTheme = { tokens: DEFAULT_TOKENS, customCss: "" };
 
 /** A refused attempt is kept whole if it is up to twice the limit (so "too long" can still be trimmed in place). */
