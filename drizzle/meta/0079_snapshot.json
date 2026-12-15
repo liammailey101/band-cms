@@ -1,5 +1,5 @@
 {
-  "id": "642d7fa9-cf19-4e90-9961-f6822b1c263f",
+  "id": "a79e7d80-6db7-4734-9941-8655df22156a",
   "prevId": "bf41365d-7d44-4114-b1ec-5e8e465cb52b",
   "version": "7",
   "dialect": "postgresql",
@@ -7943,6 +7943,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "platform_invited_at": {
+          "name": "platform_invited_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "list_page_sizes": {
           "name": "list_page_sizes",

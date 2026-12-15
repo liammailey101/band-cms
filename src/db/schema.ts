@@ -55,6 +55,8 @@ export const staff = pgTable(
     name: text("name").notNull(),
     /** Workspace owners control Artists, Sites and invitations for the whole Workspace. */
     isOwner: boolean("is_owner").notNull().default(false),
+    /** When Band CMS invited this owner from the Platform admin (#270); null for everyone else. */
+    platformInvitedAt: timestamp("platform_invited_at", { withTimezone: true }),
     /** Rows per page this Staff member chose on each admin list, by list name. A list not here uses its default. */
     listPageSizes: jsonb("list_page_sizes").$type<Record<string, number>>().notNull().default({}),
     /** How each admin list that can be seen two ways is shown to this Staff member, by list name: "grid" or "list". */

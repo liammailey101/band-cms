@@ -22,6 +22,8 @@ export const PLATFORM_ERROR_MESSAGES = {
   "not-found": "That person is not Platform staff.",
   "sign-in-ended": "This sign-in has ended. Ask for a new sign-in link.",
   "own-account": "You can't remove yourself or change your own role. Ask another Platform owner.",
+  "workspace-name-missing": "Enter the Workspace's name.",
+  "workspace-not-found": "That Workspace isn't there any more.",
   "address-invalid": "An address can use only letters, numbers and hyphens, must start and end with a letter or number, and must be 63 characters or fewer.",
   "address-reserved": "That address is reserved for Band CMS itself. Choose another.",
   "address-taken": "That address is already in use. Choose another.",

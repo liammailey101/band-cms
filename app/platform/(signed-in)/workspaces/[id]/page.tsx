@@ -157,24 +157,35 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
         {me.role === "owner" ? (
           <div id="invitations" className="scroll-mt-20">
             <SectionCard title="Owner invitations">
-              <FormError message={error} />
+              <FormError message={query.field ? null : error} />
               {invitations.length === 0 ? (
                 <p>Every owner has signed in.</p>
               ) : (
                 <ul className="grid gap-3">
                   {invitations.map((invite) => (
                     <li key={invite.id} className="flex flex-wrap items-center gap-3">
-                      <span className="min-w-0 flex-1">{`${invite.email}, invited ${formatSiteDate(invite.invitedAt)}, not signed in yet`}</span>
+                      <span className="min-w-0 flex-1">{`${invite.email}, invited ${formatSiteDate(invite.invitedAt!)}, not signed in yet`}</span>
                       <form method="post" action={`/workspaces/${workspace.id}/invitations/${invite.id}/resend`}>
-                        <Button type="submit" variant="outline" size="sm" aria-label={`Send ${invite.email}'s invitation again`}>
+                        <Button type="submit" variant="outline" size="sm" aria-label={`Send again: ${invite.email}`}>
                           Send again
                         </Button>
                       </form>
-                      <form method="post" action={`/workspaces/${workspace.id}/invitations/${invite.id}/cancel`}>
-                        <Button type="submit" variant="destructive-outline" size="sm" aria-label={`Cancel ${invite.email}'s invitation`}>
-                          Cancel invitation
+                      {query.confirm === invite.id ? (
+                        <form method="post" action={`/workspaces/${workspace.id}/invitations/${invite.id}/cancel`} className="flex items-center gap-3">
+                          <Button type="submit" variant="destructive" size="sm" autoFocus aria-label={`Yes, cancel invitation: ${invite.email}`}>
+                            Yes, cancel invitation
+                          </Button>
+                          <Link href={`/workspaces/${workspace.id}#invitations`} className="underline underline-offset-4">
+                            Keep it
+                          </Link>
+                        </form>
+                      ) : (
+                        <Button asChild variant="destructive-outline" size="sm">
+                          <Link href={`/workspaces/${workspace.id}?confirm=${invite.id}#invitations`} aria-label={`Cancel invitation: ${invite.email}`}>
+                            Cancel invitation
+                          </Link>
                         </Button>
-                      </form>
+                      )}
                     </li>
                   ))}
                 </ul>

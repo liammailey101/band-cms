@@ -1,1 +1,0 @@
-ALTER TABLE "workspaces" ADD COLUMN "payment_due_by" timestamp with time zone;

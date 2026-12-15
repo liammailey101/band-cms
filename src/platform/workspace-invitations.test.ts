@@ -79,6 +79,14 @@ describe("creating a Workspace and inviting its owner", () => {
     expect((await listPlatformLog(db, { workspaceId: workspace.id })).items.map((e) => e.kind)).toEqual(["workspace.owner_invited", "workspace.invitation_cancelled", "workspace.invitation_resent", "workspace.created"]);
   });
 
+  it("never treats an owner Band CMS didn't invite as an invitation", async () => {
+    const actor = await givenOwner();
+    const workspace = await createWorkspaceAndInvite(db, recordingMailer().mailer, actor, input);
+    const [seeded] = await db.insert(staff).values({ workspaceId: workspace.id, email: "seeded@example.com", name: "Seeded", isOwner: true }).returning();
+    expect((await pendingOwnerInvitations(db, workspace.id)).map((p) => p.email)).toEqual(["boss@midnightmango.test"]);
+    await expect(cancelOwnerInvitation(db, actor, { workspaceId: workspace.id, staffId: seeded.id })).rejects.toMatchObject({ code: "invitation-not-found" });
+  });
+
   it("won't send again or cancel an invitation once it has been used", async () => {
     const actor = await givenOwner();
     const { mailer, sent } = recordingMailer();
@@ -102,7 +110,10 @@ describe("creating a Workspace and inviting its owner", () => {
     await db.update(sites).set({ freeUntil: new Date("2027-12-01T00:00:00Z") }).where(eq(sites.id, site.id));
     expect(await paymentDue(db, workspace.id, now)).toBeNull();
     await db.update(sites).set({ freeUntil: null }).where(eq(sites.id, site.id));
-    await db.insert(billingAccounts).values({ workspaceId: workspace.id, stripeSubscriptionId: "sub_1" });
+    // A Checkout never finished leaves no paying subscription.
+    await db.insert(billingAccounts).values({ workspaceId: workspace.id, stripeSubscriptionId: "sub_1", status: "incomplete_expired" });
+    expect(await paymentDue(db, workspace.id, now)).toMatchObject({ daysLeft: 30 });
+    await db.update(billingAccounts).set({ status: "active" }).where(eq(billingAccounts.workspaceId, workspace.id));
     expect(await paymentDue(db, workspace.id, now)).toBeNull();
   });
 
