@@ -35,6 +35,7 @@ export const PLATFORM_ERROR_MESSAGES = {
   "date-not-future": "The free period must end after today. Leave it empty for billed as usual.",
   "reason-too-long": "Reasons must be 500 characters or fewer.",
   "site-not-found": "That Site isn't in this Workspace.",
+  "free-builds-invalid": "Enter how many free builds to give, from 1 to 20.",
   "standard-needs-confirming": "Check what stops on Standard, then tick to confirm, or choose another Plan.",
   "code-wrong": "That code didn't work. Enter the 6-digit code your authenticator app shows now.",
   "too-many-codes": "Too many wrong codes. Ask for a new sign-in link and start again.",

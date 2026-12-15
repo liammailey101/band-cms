@@ -115,7 +115,7 @@ export default async function SiteBillingPage({ params, searchParams }: Props) {
               autoFocus={!!dateError}
             />
           </div>
-          <TextAreaField id="site-reason" name="reason" label="Reason" hint="The Workspace's owners see this with the change." maxLength={500} rows={3} required error={fieldError("reason")} />
+          <TextAreaField id="site-reason" name="reason" label="Reason" hint="The Workspace's owners see this with the change." maxLength={500} rows={3} required focusOnError error={fieldError("reason")} />
           <div>
             <Button type="submit">Save</Button>
           </div>
