@@ -13,7 +13,7 @@ import { findSignedInStaff, findWorkspaceBySlug } from "./sign-in";
 import { findViewAs, VIEW_AS_COOKIE } from "../platform/view-as";
 
 /** Who is viewing as an owner, when Platform staff are (ADR 0013). */
-export type ViewAs = { by: string; expiresAt: Date; emergency: boolean };
+export type ViewAs = { by: string; byId: string; expiresAt: Date; emergency: boolean };
 
 export { adminPath, isCrossSitePost, seeOther };
 
@@ -53,6 +53,11 @@ export function setViewAsCookie(response: NextResponse, request: Request, view: 
   });
 }
 
+/** Clear the View as cookie on its way back to the Platform admin. */
+export function clearViewAsCookie(response: NextResponse, request: Request, workspaceSlug: string) {
+  setViewAsCookie(response, request, { workspaceSlug, token: "", expiresAt: new Date(0) });
+}
+
 export async function viewAsTokenFromCookie() {
   return (await cookies()).get(VIEW_AS_COOKIE)?.value ?? "";
 }
@@ -79,6 +84,7 @@ export const requireStaff = cache(async (workspaceSlug: string): Promise<SignedI
   if (viewAsToken) {
     const viewing = await findViewAs(getDb(), workspaceSlug, viewAsToken);
     if (!viewing) redirect(adminPath(workspaceSlug, "/view-as/ended"));
+    tagRequest({ requestId: await currentRequestId(), workspaceSlug, workspaceId: viewing.workspace.id, platformStaffId: viewing.viewAs.byId });
     return viewing;
   }
   const sessionToken = await sessionTokenFromCookie();

@@ -48,6 +48,7 @@ export default async function HelpPage({ params, searchParams }: Props) {
         <Notice className="mb-6 max-w-2xl">{`Sent. We'll reply ${replyPromise(query.sent === "priority")}.`}</Notice>
       ) : null}
       {query.access === "withdrawn" ? <Notice className="mb-6 max-w-2xl">Support access withdrawn.</Notice> : null}
+      {query.access === "given" && access ? <Notice className="mb-6 max-w-2xl">{`Support access given until ${formatSiteDate(access.expiresAt)}.`}</Notice> : null}
       <FormChecks idPrefix="help" problems={problems}>
         <SectionCard title="What do you need help with?" className="max-w-2xl">
           <p className="mb-4 text-sm text-muted-foreground">

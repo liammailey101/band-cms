@@ -23,4 +23,6 @@ CREATE TABLE "view_as_sessions" (
 ALTER TABLE "support_access" ADD CONSTRAINT "support_access_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "support_access" ADD CONSTRAINT "support_access_given_by_staff_id_fk" FOREIGN KEY ("given_by") REFERENCES "public"."staff"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "view_as_sessions" ADD CONSTRAINT "view_as_sessions_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "view_as_sessions" ADD CONSTRAINT "view_as_sessions_platform_staff_id_platform_staff_id_fk" FOREIGN KEY ("platform_staff_id") REFERENCES "public"."platform_staff"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "view_as_sessions" ADD CONSTRAINT "view_as_sessions_platform_staff_id_platform_staff_id_fk" FOREIGN KEY ("platform_staff_id") REFERENCES "public"."platform_staff"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "view_as_sessions_workspace" ON "view_as_sessions" USING btree ("workspace_id");--> statement-breakpoint
+CREATE INDEX "view_as_sessions_platform_staff" ON "view_as_sessions" USING btree ("platform_staff_id");

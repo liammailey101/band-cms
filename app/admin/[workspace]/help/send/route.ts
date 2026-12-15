@@ -21,8 +21,8 @@ export async function POST(request: Request, { params }: Context) {
       adminOrigin: adminOrigin(request.headers),
     });
     // The tick box owners see (ADR 0013): Support access for 7 days, so support can View as.
-    const access = staff.isOwner && field(form, "supportAccess") === "yes";
-    if (access) await giveSupportAccess(getDb(), signedIn);
-    return `/help?from=${encodeURIComponent(page)}&sent=${priority ? "priority" : "standard"}${access ? "&access=given" : ""}`;
+    const givesAccess = staff.isOwner && field(form, "supportAccess") === "yes";
+    if (givesAccess) await giveSupportAccess(getDb(), signedIn);
+    return `/help?from=${encodeURIComponent(page)}&sent=${priority ? "priority" : "standard"}${givesAccess ? "&access=given" : ""}`;
   });
 }

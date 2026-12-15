@@ -121,6 +121,11 @@
   html:has([data-view-as-banner]) {
     scroll-padding-top: 8rem;
   }
+  @media (max-width: 1023px) {
+    html:has([data-view-as-banner]) {
+      scroll-padding-top: 12rem;
+    }
+  }
   body {
     @apply bg-background text-foreground antialiased;
   }
@@ -207,7 +212,8 @@
  * The Platform admin (ADR 0012): the same Studio theme with a deep purple
  * accent, so nobody mistakes it for a Workspace's admin. Same contrast rules.
  */
-[data-theme][data-accent="platform"] {
+[data-theme][data-accent="platform"],
+[data-theme] [data-accent="platform"] {
   --primary: light-dark(#6d28d9, #a78bfa);
   --primary-hover: light-dark(#5b21b6, #c4b5fd);
   --accent: light-dark(#f3effe, #2a1f45);

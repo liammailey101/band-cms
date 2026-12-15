@@ -2189,4 +2189,4 @@ export const viewAsSessions = pgTable("view_as_sessions", {
   reason: text("reason"),
   createdAt: createdAt(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-});
+}, (t) => [index("view_as_sessions_workspace").on(t.workspaceId), index("view_as_sessions_platform_staff").on(t.platformStaffId)]);

@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 import { isUuid } from "../admin/uuid";
 import { emailOwners, type StandingOptions } from "../billing/standing";
 import type { Db } from "../db/client";
@@ -71,19 +71,23 @@ export async function startViewAs(db: Db, actor: SignedInPlatformStaff, input: {
   return `${options.adminOrigin.replace(/\/$/, "")}/${workspace.slug}/view-as?token=${encodeURIComponent(handover)}`;
 }
 
-/** Swap a hand-over link's token (once, within a minute) for the View as cookie's token. Null when it is used, late or for another Workspace. */
+/** Swap a hand-over link's token (once, within a minute) for the View as cookie's token. Null when it is used, late or for another Workspace (which leaves it unused). */
 export async function redeemViewAs(db: Db, workspaceSlug: string, handover: string, now = new Date()) {
   if (!handover) return null;
   const token = newToken();
   const [session] = await db
     .update(viewAsSessions)
     .set({ handoverHash: null, handoverExpiresAt: null, tokenHash: hashToken(token) })
-    .where(and(eq(viewAsSessions.handoverHash, hashToken(handover)), gt(viewAsSessions.handoverExpiresAt, now), isNull(viewAsSessions.tokenHash)))
-    .returning({ workspaceId: viewAsSessions.workspaceId, expiresAt: viewAsSessions.expiresAt });
-  if (!session) return null;
-  const [workspace] = await db.select({ slug: workspaces.slug }).from(workspaces).where(eq(workspaces.id, session.workspaceId));
-  if (workspace?.slug !== workspaceSlug) return null;
-  return { token, expiresAt: session.expiresAt };
+    .where(
+      and(
+        eq(viewAsSessions.handoverHash, hashToken(handover)),
+        gt(viewAsSessions.handoverExpiresAt, now),
+        isNull(viewAsSessions.tokenHash),
+        inArray(viewAsSessions.workspaceId, db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.slug, workspaceSlug))),
+      ),
+    )
+    .returning({ expiresAt: viewAsSessions.expiresAt });
+  return session ? { token, expiresAt: session.expiresAt } : null;
 }
 
 /**
@@ -94,7 +98,7 @@ export async function redeemViewAs(db: Db, workspaceSlug: string, handover: stri
 export async function findViewAs(db: Db, workspaceSlug: string, token: string, now = new Date()) {
   if (!token) return null;
   const [session] = await db
-    .select({ workspaceId: viewAsSessions.workspaceId, emergency: viewAsSessions.emergency, expiresAt: viewAsSessions.expiresAt, by: platformStaff.name, closedAt: workspaces.closedAt })
+    .select({ workspaceId: viewAsSessions.workspaceId, emergency: viewAsSessions.emergency, expiresAt: viewAsSessions.expiresAt, by: platformStaff.name, byId: platformStaff.id, closedAt: workspaces.closedAt })
     .from(viewAsSessions)
     .innerJoin(workspaces, eq(viewAsSessions.workspaceId, workspaces.id))
     .innerJoin(platformStaff, eq(viewAsSessions.platformStaffId, platformStaff.id))
@@ -103,7 +107,7 @@ export async function findViewAs(db: Db, workspaceSlug: string, token: string, n
   if (!session.emergency && !(await supportAccessOf(db, session.workspaceId, now))) return null;
   const owner = await ownerToViewAs(db, session.workspaceId);
   if (!owner) return null;
-  return { ...owner, viewAs: { by: session.by, expiresAt: session.expiresAt, emergency: session.emergency } };
+  return { ...owner, viewAs: { by: session.by, byId: session.byId, expiresAt: session.expiresAt, emergency: session.emergency } };
 }
 
 /** Exit a View as: its token stops working. */

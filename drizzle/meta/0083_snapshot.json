@@ -1,5 +1,5 @@
 {
-  "id": "56a3c44a-15f1-43a5-bbe3-599755ce5542",
+  "id": "94538ff5-e37a-49cc-8d34-d178b9b4c8e2",
   "prevId": "78487542-1be1-467b-b743-cb943b011a3a",
   "version": "7",
   "dialect": "postgresql",
@@ -8770,7 +8770,38 @@
           "notNull": true
         }
       },
-      "indexes": {},
+      "indexes": {
+        "view_as_sessions_workspace": {
+          "name": "view_as_sessions_workspace",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "view_as_sessions_platform_staff": {
+          "name": "view_as_sessions_platform_staff",
+          "columns": [
+            {
+              "expression": "platform_staff_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "view_as_sessions_workspace_id_workspaces_id_fk": {
           "name": "view_as_sessions_workspace_id_workspaces_id_fk",
