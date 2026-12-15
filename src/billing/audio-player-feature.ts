@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { componentInstances, pages } from "../db/schema";
-import type { PlusFeature } from "./plan";
+import type { PlusFeature } from "./plus-feature";
 
 /**
  * The Audio player (#185) as a Plus feature: on Standard it is not shown

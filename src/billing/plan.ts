@@ -12,6 +12,7 @@ import { planHasPlus } from "./plus-check";
 import { countdownFeature } from "../sites/countdown-feature";
 import { homeTakeoverFeature } from "../sites/home-takeover";
 import { linkInBioFeature } from "../sites/link-in-bio";
+import type { PlusFeature } from "./plus-feature";
 import { SOCIAL_FEED, SOCIAL_POSTING } from "../social/plus-feature";
 
 /**
@@ -23,20 +24,7 @@ import { SOCIAL_FEED, SOCIAL_POSTING } from "../social/plus-feature";
 // The check itself lives apart, so Components can ask it without loading the Plus features (which load the Page builder).
 export { artistHasPlusSite, planHasPlus, planHasPro, siteHasPlus } from "./plus-check";
 
-/**
- * A Plus feature, for moving a Site back to Standard: `whatStops` says, in
- * words for the owner, what of it the Site uses that will stop (nothing when
- * it uses none), and `stop` does whatever must happen then, such as
- * cancelling something booked. Nothing is deleted (CONTEXT.md: Plan).
- */
-export type PlusFeature = {
-  name: string;
-  whatStops(db: Db, siteId: string): Promise<string[]>;
-  /** Run in the transaction that moves the Site to Standard. */
-  stop?(tx: Tx, siteId: string): Promise<void>;
-  /** Run in the transaction that puts the Site on Plus, such as giving it a Page the feature needs. */
-  start?(tx: Tx, siteId: string): Promise<void>;
-};
+export type { PlusFeature } from "./plus-feature";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
