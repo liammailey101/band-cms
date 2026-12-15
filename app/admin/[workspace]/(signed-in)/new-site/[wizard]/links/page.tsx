@@ -10,7 +10,7 @@ import { InspirationItem, NoteField, TagsField } from "@/admin/wizard/inspiratio
 import { WizardFrame } from "@/admin/wizard/wizard-frame";
 import { loadWizard, wizardMetadata, type WizardPageProps } from "@/admin/wizard/wizard-page";
 import { getDb } from "@/db/client";
-import { WIZARD_LINKS_MAX, wizardInspiration } from "@/wizard/inspiration";
+import { WIZARD_LINKS_MAX, waitingShotsField, wizardInspiration } from "@/wizard/inspiration";
 
 export const generateMetadata = ({ searchParams }: Pick<WizardPageProps, "searchParams">) => wizardMetadata("links", searchParams);
 
@@ -43,18 +43,40 @@ export default async function WizardLinksStep({ params, searchParams }: WizardPa
         {links.length ? (
           <ul className="grid gap-3" aria-label="Sites added">
             {links.map((link) => (
-              <InspirationItem key={link.id} note={link.note} tags={link.tags} removeAction={`${stepPath}/links/${link.id}/remove`} name={hostOf(link.url)}>
+              <InspirationItem key={link.id} note={link.note} tags={link.tags} removeAction={`${stepPath}/links/${link.id}/remove`} name={link.url}>
                 <p className="flex flex-wrap items-center gap-2">
                   <span className="font-medium break-all">{link.url}</span>
                   {link.ownSite ? <Badge variant="outline">Our own site: match its look</Badge> : null}
                 </p>
-                {link.status === "left-out" ? <p className="text-sm text-muted-foreground">Left out: we couldn&apos;t take screenshots of it.</p> : null}
+                {link.status === "left-out" ? (
+                  <p className="text-sm text-muted-foreground">
+                    {link.ownSite ? "Left out: we couldn't take screenshots of it, so the new Site can't match it. Remove it and add it again with your own screenshots." : "Left out: we couldn't take screenshots of it."}
+                  </p>
+                ) : null}
                 {link.status === "waiting" ? (
                   <div className="mt-2 grid gap-3 rounded-md border border-dashed p-3">
-                    <p className="text-sm">We couldn&apos;t take screenshots of this site. Many sites turn automatic visits away. Upload one or two of your own, or carry on without it.</p>
-                    <form method="post" action={`${stepPath}/links/${link.id}/screenshots`} encType="multipart/form-data" className="grid gap-2">
-                      <Label htmlFor={`wizard-shots-${link.id}`}>{`Screenshots of ${hostOf(link.url)} (up to 2)`}</Label>
-                      <input id={`wizard-shots-${link.id}`} name="screenshots" type="file" multiple accept={SCREENSHOT_TYPES} className="text-sm" />
+                    <p className="text-sm">
+                      {link.ownSite
+                        ? "We couldn't take screenshots of this site. Many sites turn automatic visits away. Upload one or two of your own: without them, the new Site can't match it."
+                        : "We couldn't take screenshots of this site. Many sites turn automatic visits away. Upload one or two of your own, or carry on without it."}
+                    </p>
+                    <form method="post" action={`${stepPath}/links/${link.id}/screenshots`} encType="multipart/form-data" className="grid gap-2" data-invalid={errorOf(waitingShotsField(link.id)) ? "" : undefined}>
+                      <Label htmlFor={`wizard-${waitingShotsField(link.id)}`}>{`Screenshots of ${hostOf(link.url)} (up to 2)`}</Label>
+                      {errorOf(waitingShotsField(link.id)) ? (
+                        <p id={`wizard-${waitingShotsField(link.id)}-error`} className="text-sm font-medium text-destructive">
+                          {errorOf(waitingShotsField(link.id))}
+                        </p>
+                      ) : null}
+                      <input
+                        id={`wizard-${waitingShotsField(link.id)}`}
+                        name="screenshots"
+                        type="file"
+                        multiple
+                        accept={SCREENSHOT_TYPES}
+                        aria-describedby={errorOf(waitingShotsField(link.id)) ? `wizard-${waitingShotsField(link.id)}-error` : undefined}
+                        aria-invalid={errorOf(waitingShotsField(link.id)) ? true : undefined}
+                        className="text-sm"
+                      />
                       <Button type="submit" variant="secondary" size="sm" className="justify-self-start">
                         Upload screenshots
                       </Button>
@@ -70,11 +92,6 @@ export default async function WizardLinksStep({ params, searchParams }: WizardPa
             ))}
           </ul>
         ) : null}
-        {errorOf("screenshots") && !errorOf("url") ? (
-          <p role="alert" className="font-medium text-destructive">
-            {errorOf("screenshots")}
-          </p>
-        ) : null}
         {left > 0 ? (
           <FormChecks idPrefix="wizard" problems={problems}>
             <form method="post" action={`${stepPath}/links/save`} encType="multipart/form-data" noValidate className="grid gap-6 rounded-md border p-4">
@@ -83,11 +100,17 @@ export default async function WizardLinksStep({ params, searchParams }: WizardPa
               <NoteField about="this site" error={errorOf("note")} />
               <TagsField error={errorOf("tags")} />
               {hasOwnSite ? null : (
-                <fieldset id="wizard-ownSite" tabIndex={-1} data-invalid={errorOf("ownSite") || errorOf("ownSiteConfirmed") ? "" : undefined} className={FIELD_GROUP}>
-                  <legend className="mb-1 text-sm font-medium">Is this the band&apos;s own site?</legend>
-                  {errorOf("ownSiteConfirmed") || errorOf("ownSite") ? (
+                <fieldset
+                  id="wizard-ownSite"
+                  tabIndex={-1}
+                  data-invalid={errorOf("ownSiteConfirmed") ? "" : undefined}
+                  aria-describedby={errorOf("ownSiteConfirmed") ? "wizard-ownSite-error" : undefined}
+                  className={FIELD_GROUP}
+                >
+                  <legend className="mb-1 text-sm font-medium">Is this the Artist&apos;s own site?</legend>
+                  {errorOf("ownSiteConfirmed") ? (
                     <p id="wizard-ownSite-error" className="text-sm font-medium text-destructive">
-                      {errorOf("ownSiteConfirmed") ?? errorOf("ownSite")}
+                      {errorOf("ownSiteConfirmed")}
                     </p>
                   ) : null}
                   <div className="flex items-start gap-2">
@@ -110,13 +133,18 @@ export default async function WizardLinksStep({ params, searchParams }: WizardPa
                 <p id="wizard-screenshots-hint" className="text-sm text-muted-foreground">
                   Up to 2, PNG, JPEG, WebP or GIF. Leave empty and we&apos;ll take them ourselves.
                 </p>
+                {errorOf("screenshots") ? (
+                  <p id="wizard-screenshots-error" className="text-sm font-medium text-destructive">
+                    {errorOf("screenshots")}
+                  </p>
+                ) : null}
                 <input
                   id="wizard-screenshots"
                   name="screenshots"
                   type="file"
                   multiple
                   accept={SCREENSHOT_TYPES}
-                  aria-describedby="wizard-screenshots-hint"
+                  aria-describedby={errorOf("screenshots") ? "wizard-screenshots-error wizard-screenshots-hint" : "wizard-screenshots-hint"}
                   aria-invalid={errorOf("screenshots") ? true : undefined}
                   className="text-sm"
                 />

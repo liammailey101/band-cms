@@ -1,6 +1,6 @@
 import { handleStaffForm } from "@/admin/request-context";
 import { getDb } from "@/db/client";
-import { answerWaitingLink } from "@/wizard/inspiration";
+import { leaveOutWaitingLink } from "@/wizard/inspiration";
 
 type Context = { params: Promise<{ workspace: string; wizard: string; link: string }> };
 
@@ -8,7 +8,7 @@ type Context = { params: Promise<{ workspace: string; wizard: string; link: stri
 export async function POST(request: Request, { params }: Context) {
   const { workspace, wizard, link } = await params;
   return handleStaffForm(request, workspace, `/new-site/${wizard}/links`, async (signedIn) => {
-    await answerWaitingLink(getDb(), signedIn.staff, wizard, link, "leave-out");
+    await leaveOutWaitingLink(getDb(), signedIn.staff, wizard, link);
     return `/new-site/${wizard}/links`;
   });
 }

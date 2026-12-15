@@ -13,9 +13,10 @@ import { diskStorage, type MediaStorage } from "../media/storage";
 import {
   addWizardImage,
   addWizardLink,
-  answerWaitingLink,
+  leaveOutWaitingLink,
   removeWizardImage,
   removeWizardLink,
+  uploadWaitingShots,
   wizardImageBytes,
   wizardInspiration,
   wizardInspirationForModel,
@@ -80,10 +81,12 @@ describe("inspiration in the New Site wizard", () => {
     expect(captured).toMatchObject({ url: "https://example.com/", note: "The grid", tags: ["layout"], status: "captured", ownSite: false });
     expect(waiting.status).toBe("waiting");
 
-    await expect(answerWaitingLink(db, designer, wizardId, waiting.id, { screenshots: [] }, storage)).rejects.toMatchObject({ code: "reference-screenshots-missing" });
-    await answerWaitingLink(db, designer, wizardId, waiting.id, { screenshots: [await picture("shot.jpg")] }, storage);
+    await expect(uploadWaitingShots(db, designer, wizardId, waiting.id, [], storage)).rejects.toMatchObject({ code: "reference-screenshots-missing", field: `shots-${waiting.id}` });
+    await uploadWaitingShots(db, designer, wizardId, waiting.id, [await picture("shot.jpg")], storage);
     expect((await wizardInspiration(db, wizardId)).links[1].status).toBe("uploaded");
-    await expect(answerWaitingLink(db, designer, wizardId, waiting.id, "leave-out", storage)).rejects.toMatchObject({ code: "reference-not-waiting" });
+    // Already answered: left as it is.
+    await leaveOutWaitingLink(db, designer, wizardId, waiting.id);
+    expect((await wizardInspiration(db, wizardId)).links[1].status).toBe("uploaded");
 
     for (let i = 2; i < WIZARD_LINKS_MAX; i++) await addWizardLink(db, designer, wizardId, link(`https://example${i}.com`), standInSiteCapture, storage);
     await expect(addWizardLink(db, designer, wizardId, link("https://one-more.com"), standInSiteCapture, storage)).rejects.toMatchObject({ code: "wizard-links-too-many" });
@@ -103,7 +106,7 @@ describe("inspiration in the New Site wizard", () => {
     await addWizardLink(db, designer, wizardId, link("https://theundertones.com", { ownSite: true, ownSiteConfirmed: true }), standInSiteCapture, storage);
     const [row] = await db.select().from(siteWizardLinks);
     expect(row).toMatchObject({ ownSite: true, ownSiteConfirmedBy: designer.id, ownSiteConfirmedAt: expect.any(Date) });
-    await expect(addWizardLink(db, designer, wizardId, link("https://other.com", { ownSite: true, ownSiteConfirmed: true }), standInSiteCapture, storage)).rejects.toMatchObject({ code: "wizard-own-site-taken" });
+    await expect(addWizardLink(db, designer, wizardId, link("https://other.com", { ownSite: true, ownSiteConfirmed: true }), standInSiteCapture, storage)).rejects.toMatchObject({ code: "wizard-own-site-taken", field: "url" });
   });
 
   it("marks the steps answered and asks for the answers to be checked again", async () => {
@@ -122,19 +125,19 @@ describe("inspiration in the New Site wizard", () => {
     const { designer, wizardId } = await given();
     await addWizardImage(db, designer, wizardId, { file: await picture(), note: "The torn paper", tags: ["colours", "mood"] }, storage);
     await addWizardLink(db, designer, wizardId, link("https://example.com", { note: "Clean grid", tags: ["layout"] }), standInSiteCapture, storage);
-    await addWizardLink(db, designer, wizardId, link("https://theundertones.com", { ownSite: true, ownSiteConfirmed: true }), standInSiteCapture, storage);
     await addWizardLink(db, designer, wizardId, link("https://blocked.example.org"), standInSiteCapture, storage);
+    await addWizardLink(db, designer, wizardId, link("https://theundertones.com", { ownSite: true, ownSiteConfirmed: true }), standInSiteCapture, storage);
 
     const { images, references } = await wizardInspirationForModel(db, wizardId, storage);
     expect(images).toMatchObject([{ number: 1, note: "The torn paper", tags: ["colours", "mood"], mediaId: null, base64: expect.any(String) }]);
-    // The link still waiting for screenshots isn't sent.
+    // The site still waiting for screenshots isn't sent, and the numbers leave no gap for it.
     expect(references).toMatchObject([
       { number: 1, url: "https://example.com/", tags: ["layout"], ownSite: false },
       { number: 2, url: "https://theundertones.com/", ownSite: true },
     ]);
 
     const message = directionsMessage({ artistName: "The Undertones", siteName: "Main", brief: "Punk", images, references, templates: [], classNames: "", fonts: [] } as unknown as Parameters<typeof directionsMessage>[0]);
-    expect(message).toContain("The torn paper. Take its colours and mood.");
+    expect(message).toContain("The torn paper. Take its colours, mood.");
     expect(message).toContain("Clean grid. Take its layout.");
     expect(message).toMatch(/theundertones\.com.*own current site.*match its look closely/);
   });

@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { Notice } from "@/admin/components/notice";
 import { Button } from "@/admin/ui/button";
-import { tagWords } from "@/admin/wizard/inspiration-parts";
 import { PhotoThumbs } from "@/admin/wizard/photo-thumbs";
 import { WizardFrame, stepHref } from "@/admin/wizard/wizard-frame";
 import { loadWizard, wizardMetadata, type WizardPageProps } from "@/admin/wizard/wizard-page";
 import { SITE_FEATURES, SITE_PURPOSES } from "@/wizard/site-features";
 import { getDb } from "@/db/client";
 import { wizardInspiration } from "@/wizard/inspiration";
+import { tagWords } from "@/wizard/inspiration-tags";
 import type { WizardStepId } from "@/wizard/site-wizards";
 
 export const generateMetadata = ({ searchParams }: Pick<WizardPageProps, "searchParams">) => wizardMetadata("check", searchParams);
@@ -19,7 +19,8 @@ export default async function WizardCheckStep({ params, searchParams }: WizardPa
   const missing = new Set<WizardStepId>(wizard.missing);
   const notGiven = <span className="text-muted-foreground">Not given</span>;
   const { images, links } = await wizardInspiration(getDb(), wizard.id);
-  const withNote = (name: string, note: string, tags: Parameters<typeof tagWords>[0]) => [name, note, tags.length ? `take ${tagWords(tags).toLowerCase()}` : ""].filter(Boolean).join(": ");
+  /** "poster.jpg: The torn paper: take colours, mood". */
+  const describeInspiration = (name: string, note: string, tags: Parameters<typeof tagWords>[0]) => [name, note, tags.length ? `take ${tagWords(tags).toLowerCase()}` : ""].filter(Boolean).join(": ");
   const rows: { step: WizardStepId; label: string; answer: React.ReactNode }[] = [
     { step: "artist", label: "Artist", answer: `${wizard.artistName}${wizard.newArtistName ? " (new)" : ""}${wizard.genre ? `: ${wizard.genre}` : ""}` },
     { step: "photos", label: "Photos for the Site", answer: wizard.photos.length ? <PhotoThumbs base={base} wizardId={wizard.id} photos={wizard.photos} /> : notGiven },
@@ -36,7 +37,7 @@ export default async function WizardCheckStep({ params, searchParams }: WizardPa
       answer: images.length ? (
         <ul className="grid gap-1">
           {images.map((image) => (
-            <li key={image.id}>{withNote(image.filename, image.note, image.tags)}</li>
+            <li key={image.id}>{describeInspiration(image.filename, image.note, image.tags)}</li>
           ))}
         </ul>
       ) : (
@@ -50,7 +51,7 @@ export default async function WizardCheckStep({ params, searchParams }: WizardPa
         <ul className="grid gap-1">
           {links.map((link) => (
             <li key={link.id} className="break-all">
-              {withNote(link.url, link.note, link.tags)}
+              {describeInspiration(link.url, link.note, link.tags)}
               {link.ownSite ? " (our own site: match its look)" : ""}
               {link.status === "waiting" ? " (waiting for screenshots)" : link.status === "left-out" ? " (left out)" : ""}
             </li>

@@ -4,10 +4,7 @@ import { Button } from "@/admin/ui/button";
 import { Label } from "@/admin/ui/label";
 import { BRIEF_NOTE_MAX_LENGTH } from "@/ai/design-brief-images";
 import type { InspirationTag } from "@/db/schema";
-import { INSPIRATION_TAGS } from "@/wizard/inspiration";
-
-/** Every problem on the image and link forms, by field. */
-export type InspirationErrors = Partial<Record<string, string>>;
+import { INSPIRATION_TAGS, tagWords } from "@/wizard/inspiration-tags";
 
 /** The note on what to take from an image or site. */
 export function NoteField({ about, error }: { about: string; error?: string }) {
@@ -26,7 +23,7 @@ export function NoteField({ about, error }: { about: string; error?: string }) {
 /** The tags on what to take: colours, mood, type, layout, photo style. */
 export function TagsField({ error }: { error?: string }) {
   return (
-    <fieldset id="wizard-tags" tabIndex={-1} data-invalid={error ? "" : undefined} className={FIELD_GROUP} aria-describedby={error ? "wizard-tags-error" : "wizard-tags-hint"}>
+    <fieldset id="wizard-tags" tabIndex={-1} data-invalid={error ? "" : undefined} className={FIELD_GROUP} aria-describedby={error ? "wizard-tags-error wizard-tags-hint" : "wizard-tags-hint"}>
       <legend className="mb-1 text-sm font-medium">What to take from it (optional)</legend>
       <p id="wizard-tags-hint" className="text-sm text-muted-foreground">
         Tick any that apply.
@@ -46,13 +43,6 @@ export function TagsField({ error }: { error?: string }) {
       </div>
     </fieldset>
   );
-}
-
-/** "Colours, mood": an image's or site's tags as words. */
-export function tagWords(tags: readonly InspirationTag[]) {
-  return INSPIRATION_TAGS.filter((t) => tags.includes(t.id))
-    .map((t) => t.label)
-    .join(", ");
 }
 
 /** One added image or site: what it is, its note and tags, and a Remove button. */

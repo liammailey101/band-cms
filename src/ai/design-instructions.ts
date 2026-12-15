@@ -1,4 +1,5 @@
 import type { DirectionLook, InspirationTag } from "../db/schema";
+import { tagWords } from "../wizard/inspiration-tags";
 import type { DesignContext, DirectionsRequest, MixRequest, RefineRequest } from "./design-model";
 
 /**
@@ -57,14 +58,9 @@ function briefOf(request: Pick<DesignContext, "artistName" | "siteName" | "brief
   return parts.join("\n\n");
 }
 
-const TAG_WORDS: Record<InspirationTag, string> = { colours: "colours", mood: "mood", type: "type", layout: "layout", "photo-style": "photo style" };
-
-/** The Designer's tags on an image or site, as words: " Take its colours and mood." */
+/** The Designer's tags on an image or site, as words: " Take its colours, mood." */
 function takeFrom(tags: readonly InspirationTag[]) {
-  if (tags.length === 0) return "";
-  const words = tags.map((t) => TAG_WORDS[t]);
-  const list = words.length === 1 ? words[0] : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
-  return ` Take its ${list}.`;
+  return tags.length ? ` Take its ${tagWords(tags).toLowerCase()}.` : "";
 }
 
 const ordinal = (n: number) => ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"][n - 1] ?? `${n}th`;
