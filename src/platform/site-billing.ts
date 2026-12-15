@@ -9,7 +9,7 @@ import type { Db } from "../db/client";
 import { artists, sites, workspaces } from "../db/schema";
 import { log } from "../observability/log";
 import { PlatformError } from "./platform-error";
-import { recordPlatformChange } from "./platform-log";
+import { reasonGiven, recordPlatformChange } from "./platform-log";
 import { requirePlatformOwner } from "./platform-staff";
 import type { SignedInPlatformStaff } from "./sign-in";
 
@@ -81,9 +81,7 @@ export async function setSiteBillingAs(
   if (!isPlan(change.plan)) throw new PlatformError("plan-invalid", "plan");
   const plan = change.plan;
   const freeUntil = freeUntilFrom(change.freeUntil, now);
-  const reason = change.reason.trim();
-  if (!reason) throw new PlatformError("reason-missing", "reason");
-  if (reason.length > 500) throw new PlatformError("reason-too-long", "reason");
+  const reason = reasonGiven(change.reason);
 
   const changed = await db.transaction(async (tx) => {
     const site = await siteForPlatform(tx, change.workspaceId, change.siteId, now, { lock: true });
