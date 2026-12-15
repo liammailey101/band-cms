@@ -1,4 +1,4 @@
-import type { DirectionLook } from "../db/schema";
+import type { DirectionLook, InspirationTag } from "../db/schema";
 import type { Aim } from "./design-aim";
 
 /**
@@ -36,11 +36,31 @@ export type DesignContext = {
   references: ReferenceSite[];
 };
 
-/** An image in a Design brief: the picture, the Designer's note, and its media id when ticked "use on the Site" (null: inspiration only). */
-export type BriefImage = { number: number; name: string; note: string; mediaType: "image/png" | "image/jpeg" | "image/webp" | "image/gif"; base64: string; mediaId: string | null };
+/**
+ * An image in a Design brief: the picture, the Designer's note and tags on
+ * what to take from it, and a media id only on briefs from before #293,
+ * when an image could be ticked "use on the Site" (null: inspiration only).
+ */
+export type BriefImage = {
+  number: number;
+  name: string;
+  note: string;
+  tags: readonly InspirationTag[];
+  mediaType: "image/png" | "image/jpeg" | "image/webp" | "image/gif";
+  base64: string;
+  mediaId: string | null;
+};
 
 /** A reference site in a Design brief: its address, the Designer's note, and its screenshots (captured at desktop and phone widths, or uploaded). */
-export type ReferenceSite = { number: number; url: string; note: string; shots: { view: "desktop" | "phone" | "upload"; mediaType: BriefImage["mediaType"]; base64: string }[] };
+export type ReferenceSite = {
+  number: number;
+  url: string;
+  note: string;
+  tags: readonly InspirationTag[];
+  /** The Artist's own current site, which the Designer confirmed they own: match its look closely. */
+  ownSite: boolean;
+  shots: { view: "desktop" | "phone" | "upload"; mediaType: BriefImage["mediaType"]; base64: string }[];
+};
 
 /** Every picture in the brief, in the order the model is shown them: brief images, then reference sites' screenshots. */
 export function briefPictures(context: Pick<DesignContext, "images" | "references">): { mediaType: BriefImage["mediaType"]; base64: string }[] {

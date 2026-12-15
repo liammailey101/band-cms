@@ -124,7 +124,7 @@ describe("Design with AI", () => {
     expect((await send(preview.hostname, "/")).body).not.toContain("Stand-in design");
   }, 120_000);
 
-  it("takes images with notes in the brief, keeping inspiration apart and putting ticked ones in the media library", async () => {
+  it("takes images with notes in the brief, as inspiration only (#293)", async () => {
     const jpeg = await sharp({ create: { width: 64, height: 48, channels: 3, background: "#cc2200" } }).jpeg().toBuffer();
     const form = new FormData();
     form.append("brief", "A loud punk band.");
@@ -132,15 +132,14 @@ describe("Design with AI", () => {
     form.append("note1", "The torn-paper type");
     form.append("image2", new Blob([new Uint8Array(jpeg)], { type: "image/jpeg" }), "zz-band-photo.jpg");
     form.append("note2", "Our new band photo");
-    form.append("use2", "yes");
 
     const made = await send(adminHost, `${designPath}/start`, { method: "POST", multipart: form, cookie });
     const screen = await send(adminHost, String(made.headers.location), { cookie });
 
     expect(screen.body).toContain("Image 1, zz-poster.jpg: The torn-paper type. ");
     expect(screen.body).toContain("Image 2, zz-band-photo.jpg: Our new band photo. ");
-    expect(screen.body).toContain("In the media library; the AI may place it.");
-    expect(screen.body).toContain("Inspiration only.");
+    expect(screen.body).not.toContain("the AI may place it");
+    expect(screen.body).toMatch(/zz-band-photo\.jpg: Our new band photo\. (<!-- -->)?<span class="text-muted-foreground">Inspiration only\./);
   });
 
   it("screenshots reference sites, and asks for screenshots of one it couldn't open before offering directions", async () => {

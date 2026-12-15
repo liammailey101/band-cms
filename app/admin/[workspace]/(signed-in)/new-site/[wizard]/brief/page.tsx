@@ -54,7 +54,7 @@ export default async function WizardBriefStep({ params, searchParams }: WizardPa
             />
           </div>
           <Button type="submit" className="justify-self-start">
-            Save and check your answers
+            Save and continue to images you like
           </Button>
         </form>
       </FormChecks>

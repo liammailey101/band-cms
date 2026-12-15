@@ -129,7 +129,7 @@ export async function referenceSitesOf(db: Db, sessionId: string, storage: Media
         }),
       );
       const found = shots.filter((shot) => shot !== null);
-      return found.length > 0 ? { number: row.number, url: row.url, note: row.note, shots: found } : null;
+      return found.length > 0 ? { number: row.number, url: row.url, note: row.note, tags: [], ownSite: false, shots: found } : null;
     }),
   );
   return sites.filter((site) => site !== null);

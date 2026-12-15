@@ -121,6 +121,16 @@ beforeAll(async () => {
   const wizard = await send(adminHost, "/midnight-mango/new-site/start", { form: { artist: undertonesId, genre: "Punk" }, cookie: ownerCookie });
   wizardPath = (wizard.headers.location as string).replace(/\/photos$/, "").replace(/^https?:\/\/[^/]+/, "");
   await send(adminHost, `${wizardPath}/purpose/save`, { form: { purpose: "official-site" }, cookie: ownerCookie });
+  const ownSite = new FormData();
+  ownSite.append("url", "https://theundertones.com");
+  ownSite.append("note", "Our site today");
+  ownSite.append("tags", "colours");
+  ownSite.append("ownSite", "yes");
+  ownSite.append("ownSiteConfirmed", "yes");
+  await send(adminHost, `${wizardPath}/links/save`, { method: "POST", multipart: ownSite, cookie: ownerCookie });
+  const blocked = new FormData();
+  blocked.append("url", "https://blocked.example.org");
+  await send(adminHost, `${wizardPath}/links/save`, { method: "POST", multipart: blocked, cookie: ownerCookie });
   await send(adminHost, "/midnight-mango/staff/invite", {
     form: { email: inviteeEmail, name: "A11y Check", [`role:${undertonesId}`]: "designer" },
     cookie: ownerCookie,
@@ -556,6 +566,10 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["New Site wizard, features", () => `${wizardPath}/features`],
     ["New Site wizard, features with an error", () => `${wizardPath}/features?error=wizard-features-missing&field=features`],
     ["New Site wizard, brief", () => `${wizardPath}/brief`],
+    ["New Site wizard, images", () => `${wizardPath}/images`],
+    ["New Site wizard, images with an error", () => `${wizardPath}/images?error=wizard-image-missing&field=image`],
+    ["New Site wizard, sites (own site and one waiting)", () => `${wizardPath}/links`],
+    ["New Site wizard, sites with an error", () => `${wizardPath}/links?error=reference-url-invalid&field=url`],
     ["New Site wizard, check your answers", () => `${wizardPath}/check`],
     ["New Site wizard, delete", () => `${wizardPath}/delete`],
     ["Design with AI with a brief error", () => `/midnight-mango${sitePath}/design?error=brief-missing&field=brief`],

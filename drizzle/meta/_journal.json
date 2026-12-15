@@ -589,6 +589,13 @@
       "when": 1797373130117,
       "tag": "0083_view_as",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1797377846422,
+      "tag": "0084_site_wizard_inspiration",
+      "breakpoints": true
     }
   ]
 }

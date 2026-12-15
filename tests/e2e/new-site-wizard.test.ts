@@ -29,7 +29,7 @@ describe("New Site wizard", () => {
     photos.append("photos", new File([new Uint8Array(jpeg)], "band.jpg", { type: "image/jpeg" }));
     expect(path((await send(adminHost, `${wizard}/photos/save`, { method: "POST", multipart: photos, cookie })).headers.location)).toBe(`${wizard}/purpose`);
     const photoPage = await send(adminHost, `${wizard}/photos`, { cookie });
-    expect(photoPage.body).toContain("<title>Step 2 of 6: Photos for the Site");
+    expect(photoPage.body).toContain("<title>Step 2 of 8: Photos for the Site");
     const photoSrc = /src="(\/midnight-mango\/new-site\/[^"]+\/photos\/[0-9a-f-]{36})"/.exec(photoPage.body)![1];
     expect((await send(adminHost, photoSrc, { cookie })).headers["content-type"]).toBe("image/jpeg");
     expect((await send(adminHost, photoSrc, {})).status).toBe(404);
@@ -42,7 +42,7 @@ describe("New Site wizard", () => {
     const plus = await send(adminHost, `${wizard}/features/save`, { form: { features: ["gigs", "audio-player"] }, cookie });
     expect(path(plus.headers.location)).toContain("error=wizard-feature-needs-plus");
     expect(path((await send(adminHost, `${wizard}/features/save`, { form: { features: ["gigs", "news"] }, cookie })).headers.location)).toBe(`${wizard}/brief`);
-    expect(path((await send(adminHost, `${wizard}/brief/save`, { form: { brief: "Sunny and loud." }, cookie })).headers.location)).toBe(`${wizard}/check`);
+    expect(path((await send(adminHost, `${wizard}/brief/save`, { form: { brief: "Sunny and loud." }, cookie })).headers.location)).toBe(`${wizard}/images`);
 
     const check = await send(adminHost, `${wizard}/check`, { cookie });
     expect(check.body).toContain("Zz Wizard Band (new): Surf rock");
@@ -58,6 +58,45 @@ describe("New Site wizard", () => {
     expect((await send(adminHost, `${wizard}/delete`, { cookie })).body).toContain("Delete the New Site for");
     expect(path((await send(adminHost, `${wizard}/delete/confirm`, { method: "POST", cookie })).headers.location)).toBe("/midnight-mango/new-site?deleted=1");
     expect((await send(adminHost, `${wizard}/check`, { cookie })).status).toBe(404);
+  });
+
+  it("takes images and sites the Designer likes, with notes and tags, and one own site to match", async () => {
+    const started = await send(adminHost, "/midnight-mango/new-site/start", { form: { artist: undertonesId }, cookie });
+    const wizard = path(started.headers.location).replace(/\/photos$/, "");
+
+    const image = new FormData();
+    const jpeg = await sharp({ create: { width: 30, height: 20, channels: 3, background: "#aa2211" } }).jpeg().toBuffer();
+    image.append("image", new File([new Uint8Array(jpeg)], "poster.jpg", { type: "image/jpeg" }));
+    image.append("note", "The torn paper");
+    image.append("tags", "colours");
+    image.append("tags", "mood");
+    expect(path((await send(adminHost, `${wizard}/images/save`, { method: "POST", multipart: image, cookie })).headers.location)).toBe(`${wizard}/images?added=1`);
+    const images = await send(adminHost, `${wizard}/images`, { cookie });
+    expect(images.body).toContain("Take: Colours, Mood");
+    const imageSrc = /src="(\/midnight-mango\/new-site\/[^"]+\/images\/[0-9a-f-]{36})"/.exec(images.body)![1];
+    expect((await send(adminHost, imageSrc, { cookie })).headers["content-type"]).toBe("image/jpeg");
+    expect((await send(adminHost, imageSrc, {})).status).toBe(404);
+
+    const site = (fields: Record<string, string>) => {
+      const form = new FormData();
+      for (const [key, value] of Object.entries(fields)) form.append(key, value);
+      return send(adminHost, `${wizard}/links/save`, { method: "POST", multipart: form, cookie });
+    };
+    // Unconfirmed: refused, back to the form saying why.
+    expect(path((await site({ url: "https://theundertones.com", ownSite: "yes" })).headers.location)).toContain("error=wizard-own-site-unconfirmed");
+    expect(path((await site({ url: "https://theundertones.com", ownSite: "yes", ownSiteConfirmed: "yes", tags: "layout" })).headers.location)).toBe(`${wizard}/links?added=1`);
+    expect(path((await site({ url: "https://blocked.example.org" })).headers.location)).toBe(`${wizard}/links?waiting=1`);
+    const links = await send(adminHost, `${wizard}/links`, { cookie });
+    expect(links.body).toContain("Our own site: match its look");
+    expect(links.body).toContain("Carry on without it");
+    const waitingId = /\/links\/([0-9a-f-]{36})\/leave-out/.exec(links.body)![1];
+    await send(adminHost, `${wizard}/links/${waitingId}/leave-out`, { method: "POST", cookie });
+
+    const check = await send(adminHost, `${wizard}/check`, { cookie });
+    expect(check.body).toContain("poster.jpg: The torn paper: take colours, mood");
+    expect(check.body).toContain("(our own site: match its look)");
+    expect(check.body).toContain("(left out)");
+    await send(adminHost, `${wizard}/delete/confirm`, { method: "POST", cookie });
   });
 
   it("sends a Designer back to a required step they skipped", async () => {

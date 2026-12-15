@@ -564,13 +564,13 @@ const PICTURE_TYPES = "image/png,image/jpeg,image/webp,image/gif";
 
 const hostOf = (url: string) => URL.parse(url)?.hostname ?? url;
 
-/** Up to four images for the brief, each with a note and whether it may go on the Site. Plain fields, so they work without JavaScript. */
+/** Up to four images for the brief, each with a note. Inspiration only (ADR 0014). Plain fields, so they work without JavaScript. */
 function BriefImagesFields({ error }: { error: string | null }) {
   return (
     <fieldset id="design-images" aria-describedby={[error ? "design-images-error" : "", "design-images-hint"].filter(Boolean).join(" ")} data-invalid={error ? "" : undefined} className={`${FIELD_GROUP} gap-4`}>
       <legend className="text-sm font-medium">Images (optional)</legend>
       <p id="design-images-hint" className="text-sm text-muted-foreground">
-        {`Up to ${BRIEF_IMAGES_MAX} PNG, JPEG, WebP or GIF images, 5 MB each: posters, photos, artwork. Say what to take from each. They're only for inspiration, kept with the brief and never shown on the Site, unless you tick "Use on the Site": then they're added to the Artist's media library (add alt text there before publishing) and the AI may place them.`}
+        {`Up to ${BRIEF_IMAGES_MAX} PNG, JPEG, WebP or GIF images, 5 MB each: posters, photos, artwork. Say what to take from each. They're only for inspiration, kept with the brief and never shown on the Site.`}
       </p>
       {error ? (
         <p id="design-images-error" className="text-sm font-medium text-destructive">
@@ -583,10 +583,6 @@ function BriefImagesFields({ error }: { error: string | null }) {
           <Input id={`design-image${n}`} name={`image${n}`} type="file" accept={PICTURE_TYPES} />
           <Label htmlFor={`design-note${n}`}>{`What to take from image ${n}`}</Label>
           <Input id={`design-note${n}`} name={`note${n}`} maxLength={BRIEF_NOTE_MAX_LENGTH} />
-          <div className="flex items-center gap-2">
-            <input id={`design-use${n}`} name={`use${n}`} type="checkbox" value="yes" className="size-4" />
-            <Label htmlFor={`design-use${n}`}>{`Use image ${n} on the Site`}</Label>
-          </div>
         </div>
       ))}
     </fieldset>

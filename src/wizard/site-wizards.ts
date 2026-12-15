@@ -4,7 +4,7 @@ import { mayOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
-import { artistProfiles, artists, gigs, newsPosts, photoGalleries, releases, siteWizardPhotos, siteWizards, songs, staff, videoGalleries } from "../db/schema";
+import { artistProfiles, artists, gigs, newsPosts, photoGalleries, releases, siteWizardImages, siteWizardLinks, siteWizardPhotos, siteWizards, songs, staff, videoGalleries } from "../db/schema";
 import { inspectUpload } from "../media/inspect";
 import { mediaStorage, type MediaStorage } from "../media/storage";
 import { log } from "../observability/log";
@@ -32,6 +32,8 @@ export const WIZARD_STEPS = [
   { id: "purpose", label: "What the Site is for", required: true },
   { id: "features", label: "Features", required: true },
   { id: "brief", label: "Your brief", required: false },
+  { id: "images", label: "Images you like", required: false },
+  { id: "links", label: "Sites you like", required: false },
   { id: "check", label: "Check your answers", required: true },
 ] as const;
 
@@ -90,7 +92,7 @@ export async function startWizard(db: Db, actor: Actor, input: WizardArtist) {
 }
 
 /** The wizard, if this Staff member may work on it (as a not-found refusal otherwise, so others' wizards look like ones that don't exist). */
-async function requireWizard(db: Db, actor: Actor, wizardId: string): Promise<WizardRow> {
+export async function requireWizard(db: Db, actor: Actor, wizardId: string): Promise<WizardRow> {
   const [row] = isUuid(wizardId) ? await db.select().from(siteWizards).where(and(eq(siteWizards.id, wizardId), eq(siteWizards.workspaceId, actor.workspaceId))) : [];
   if (!row || !(await mayWorkOn(db, actor, row))) throw new WorkspaceError("wizard-not-found");
   return row;
@@ -104,7 +106,7 @@ async function mayWorkOn(db: Db, actor: Actor, row: Pick<WizardRow, "createdBy" 
 }
 
 /** Save answers. Any change takes back the confirmed Check your answers, which must be confirmed again. */
-async function saveAnswers(db: Db, wizardId: string, values: Partial<typeof siteWizards.$inferInsert>) {
+export async function saveAnswers(db: Db, wizardId: string, values: Partial<typeof siteWizards.$inferInsert>) {
   await db.update(siteWizards).set({ checkedAt: null, ...values, updatedAt: new Date() }).where(eq(siteWizards.id, wizardId));
 }
 
@@ -196,13 +198,21 @@ export async function contentCounts(db: Db, artistId: string): Promise<Record<Co
   return Object.fromEntries(entries) as Record<ContentKind, number>;
 }
 
+/** How many photos, inspiration images and links a wizard holds. */
+type Held = { photos: number; images: number; links: number };
+const NOTHING_HELD: Held = { photos: 0, images: 0, links: 0 };
+
 /** Whether a step has its answer saved (an optional step once it holds something). */
-function answered(row: WizardRow, photoCount: number, step: WizardStepId) {
+function answered(row: WizardRow, held: Held, step: WizardStepId) {
   switch (step) {
     case "artist":
       return Boolean(row.artistId || row.newArtistName);
     case "photos":
-      return photoCount > 0;
+      return held.photos > 0;
+    case "images":
+      return held.images > 0;
+    case "links":
+      return held.links > 0;
     case "purpose":
       return Boolean(row.purpose);
     case "features":
@@ -216,7 +226,7 @@ function answered(row: WizardRow, photoCount: number, step: WizardStepId) {
 
 /** The required steps still unanswered. */
 function missingSteps(row: WizardRow): WizardStepId[] {
-  return WIZARD_STEPS.filter((s) => s.required && s.id !== "check" && !answered(row, 0, s.id)).map((s) => s.id);
+  return WIZARD_STEPS.filter((s) => s.required && s.id !== "check" && !answered(row, NOTHING_HELD, s.id)).map((s) => s.id);
 }
 
 /**
@@ -228,7 +238,7 @@ function reachableSteps(row: WizardRow): WizardStepId[] {
   const reachable: WizardStepId[] = [];
   for (const step of WIZARD_STEPS) {
     reachable.push(step.id);
-    if (step.required && step.id !== "check" && !answered(row, 0, step.id)) break;
+    if (step.required && step.id !== "check" && !answered(row, NOTHING_HELD, step.id)) break;
   }
   return reachable;
 }
@@ -256,6 +266,11 @@ export async function wizardFor(db: Db, actor: Actor, wizardId: string) {
     : [];
   const photos = await db.select({ id: siteWizardPhotos.id, filename: siteWizardPhotos.filename }).from(siteWizardPhotos).where(eq(siteWizardPhotos.wizardId, row.id)).orderBy(asc(siteWizardPhotos.createdAt));
   const counts = row.artistId ? await contentCounts(db, row.artistId) : {};
+  const [[images], [links]] = await Promise.all([
+    db.select({ n: count() }).from(siteWizardImages).where(eq(siteWizardImages.wizardId, row.id)),
+    db.select({ n: count() }).from(siteWizardLinks).where(eq(siteWizardLinks.wizardId, row.id)),
+  ]);
+  const held: Held = { photos: photos.length, images: images.n, links: links.n };
   const suggested: SiteFeature[] = row.purpose && isSitePurpose(row.purpose) ? suggestedFeatures(row.purpose, counts) : [];
   return {
     id: row.id,
@@ -273,7 +288,7 @@ export async function wizardFor(db: Db, actor: Actor, wizardId: string) {
     checkedAt: row.checkedAt,
     missing: missingSteps(row),
     /** Steps with an answer saved, marked done in the step list. */
-    answered: new Set(WIZARD_STEPS.filter((s) => answered(row, photos.length, s.id)).map((s) => s.id)),
+    answered: new Set(WIZARD_STEPS.filter((s) => answered(row, held, s.id)).map((s) => s.id)),
     reachable: new Set(reachableSteps(row)),
     updatedAt: row.updatedAt,
   };

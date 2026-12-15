@@ -1,27 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { asc, eq, inArray } from "drizzle-orm";
-import type { Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
 import { designBriefImages } from "../db/schema";
 import { inspectUpload } from "../media/inspect";
-import { uploadMedia } from "../media/media";
 import { mediaStorage, type MediaStorage } from "../media/storage";
 import type { BriefImage } from "./design-model";
 
 /**
  * Images in a Design brief (#208): each with the Designer's note on what to
- * take from it. They are inspiration only, kept privately with the Design
- * session and never served to visitors, unless ticked "use on the Site":
- * then a copy also goes into the Artist's media library (alt text needed
- * before publishing, as for any media), and only those may be placed.
+ * take from it. They are inspiration only (ADR 0014, #293), kept privately
+ * with the Design session and never served to visitors or placed on the Site.
+ * (Rows from before #293 may still carry a media id from the old "use on the
+ * Site" tick; the image stays in the media library, as any upload would.)
  */
 
 export const BRIEF_IMAGES_MAX = 4;
 export const BRIEF_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const BRIEF_NOTE_MAX_LENGTH = 500;
-/** The media library tag on brief images ticked "use on the Site". */
-export const BRIEF_IMAGE_TAG = "design brief";
 /** Pictures the model can look at. */
 const IMAGE_TYPES: readonly BriefImage["mediaType"][] = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 
@@ -32,7 +28,7 @@ export async function pictureTypeOf(bytes: Uint8Array): Promise<BriefImage["medi
 }
 
 /** An image as it came from the brief form. */
-export type SentBriefImage = { file: File; note: string; useOnSite: boolean };
+export type SentBriefImage = { file: File; note: string };
 
 /** A brief image checked by its bytes, ready to keep. */
 export type CheckedBriefImage = SentBriefImage & { bytes: Uint8Array; mediaType: BriefImage["mediaType"] };
@@ -63,13 +59,11 @@ export async function checkBriefImages(sent: SentBriefImage[]): Promise<CheckedB
   );
 }
 
-/** Keep a session's brief images, copying those ticked "use on the Site" into the Artist's media library. */
-export async function storeBriefImages(db: Db, actor: Actor, artistId: string, sessionId: string, images: CheckedBriefImage[], storage: MediaStorage = mediaStorage()) {
+/** Keep a session's brief images, with the session only. */
+export async function storeBriefImages(db: Db, sessionId: string, images: CheckedBriefImage[], storage: MediaStorage = mediaStorage()) {
   for (const [index, image] of images.entries()) {
     const id = randomUUID();
     await storage.put(briefImageKey(sessionId, id), image.bytes);
-    // Tagged, as every photo in the library must be, so the Designer can find what came from briefs.
-    const item = image.useOnSite ? await uploadMedia(db, actor, artistId, image.file, { storage, tags: { names: [BRIEF_IMAGE_TAG], createSimilar: true } }) : null;
     await db.insert(designBriefImages).values({
       id,
       sessionId,
@@ -78,7 +72,6 @@ export async function storeBriefImages(db: Db, actor: Actor, artistId: string, s
       contentType: image.mediaType,
       size: image.file.size,
       note: image.note.trim(),
-      mediaId: item?.id ?? null,
     });
   }
 }
@@ -91,7 +84,7 @@ export async function briefImagesOf(db: Db, sessionId: string, storage: MediaSto
       const bytes = await storage.get(briefImageKey(sessionId, row.id));
       const mediaType = IMAGE_TYPES.find((type) => type === row.contentType);
       if (!bytes || !mediaType) return null;
-      return { number: row.number, name: row.filename, note: row.note, mediaType, base64: Buffer.from(bytes).toString("base64"), mediaId: row.mediaId };
+      return { number: row.number, name: row.filename, note: row.note, tags: [], mediaType, base64: Buffer.from(bytes).toString("base64"), mediaId: row.mediaId };
     }),
   );
   return images.filter((image) => image !== null);

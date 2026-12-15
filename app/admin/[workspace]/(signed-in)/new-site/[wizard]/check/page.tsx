@@ -5,6 +5,9 @@ import { PhotoThumbs } from "@/admin/wizard/photo-thumbs";
 import { WizardFrame, stepHref } from "@/admin/wizard/wizard-frame";
 import { loadWizard, wizardMetadata, type WizardPageProps } from "@/admin/wizard/wizard-page";
 import { SITE_FEATURES, SITE_PURPOSES } from "@/wizard/site-features";
+import { getDb } from "@/db/client";
+import { wizardInspiration } from "@/wizard/inspiration";
+import { tagWords } from "@/wizard/inspiration-tags";
 import type { WizardStepId } from "@/wizard/site-wizards";
 
 export const generateMetadata = ({ searchParams }: Pick<WizardPageProps, "searchParams">) => wizardMetadata("check", searchParams);
@@ -15,6 +18,9 @@ export default async function WizardCheckStep({ params, searchParams }: WizardPa
   const query = await searchParams;
   const missing = new Set<WizardStepId>(wizard.missing);
   const notGiven = <span className="text-muted-foreground">Not given</span>;
+  const { images, links } = await wizardInspiration(getDb(), wizard.id);
+  /** "poster.jpg: The torn paper: take colours, mood". */
+  const describeInspiration = (name: string, note: string, tags: Parameters<typeof tagWords>[0]) => [name, note, tags.length ? `take ${tagWords(tags).toLowerCase()}` : ""].filter(Boolean).join(": ");
   const rows: { step: WizardStepId; label: string; answer: React.ReactNode }[] = [
     { step: "artist", label: "Artist", answer: `${wizard.artistName}${wizard.newArtistName ? " (new)" : ""}${wizard.genre ? `: ${wizard.genre}` : ""}` },
     { step: "photos", label: "Photos for the Site", answer: wizard.photos.length ? <PhotoThumbs base={base} wizardId={wizard.id} photos={wizard.photos} /> : notGiven },
@@ -25,6 +31,36 @@ export default async function WizardCheckStep({ params, searchParams }: WizardPa
       answer: wizard.featuresChosen ? SITE_FEATURES.filter((f) => wizard.features.includes(f.id)).map((f) => f.label).join(", ") : notGiven,
     },
     { step: "brief", label: "Your brief", answer: wizard.brief ? <span className="whitespace-pre-line">{wizard.brief}</span> : notGiven },
+    {
+      step: "images",
+      label: "Images you like",
+      answer: images.length ? (
+        <ul className="grid gap-1">
+          {images.map((image) => (
+            <li key={image.id}>{describeInspiration(image.filename, image.note, image.tags)}</li>
+          ))}
+        </ul>
+      ) : (
+        notGiven
+      ),
+    },
+    {
+      step: "links",
+      label: "Sites you like",
+      answer: links.length ? (
+        <ul className="grid gap-1">
+          {links.map((link) => (
+            <li key={link.id} className="break-all">
+              {describeInspiration(link.url, link.note, link.tags)}
+              {link.ownSite ? " (our own site: match its look)" : ""}
+              {link.status === "waiting" ? " (waiting for screenshots)" : link.status === "left-out" ? " (left out)" : ""}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        notGiven
+      ),
+    },
   ];
   return (
     <WizardFrame base={base} wizard={wizard} step="check" intro="Check your answers before the AI site creator starts. You can change any of them.">
