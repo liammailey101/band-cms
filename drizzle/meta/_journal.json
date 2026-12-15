@@ -568,6 +568,13 @@
       "when": 1797370022879,
       "tag": "0080_site_wizards",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1797373100319,
+      "tag": "0081_workspace_suspension",
+      "breakpoints": true
     }
   ]
 }

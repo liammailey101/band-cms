@@ -43,7 +43,7 @@ describe("Workspaces in the Platform admin", () => {
   it("filters by status and Plan, and sorts newest first", async () => {
     const mango = await givenMango();
     const other = await givenWorkspace(db, { name: "Another Co", slug: "another" });
-    await db.update(workspaces).set({ suspendedAt: now }).where(eq(workspaces.id, other.id));
+    await db.update(workspaces).set({ suspendedAt: now, suspendedFor: "by-hand" }).where(eq(workspaces.id, other.id));
     expect((await listWorkspaces(db, { status: "suspended" }, page, now)).items.map((w) => w.id)).toEqual([other.id]);
     expect((await listWorkspaces(db, { status: "active" }, page, now)).items.map((w) => w.id)).toEqual([mango.id]);
     expect((await listWorkspaces(db, { plan: "pro" }, page, now)).items.map((w) => w.id)).toEqual([mango.id]);

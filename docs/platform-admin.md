@@ -72,3 +72,17 @@ Lost a phone or passkey? A Platform owner resets that person's second step (Plat
 - On a Workspace's page, the AI site creator card shows the free builds left and a **Give free builds** form (1 to 20 at once, with a reason). They add to what the Workspace has; its owners use each on a Site of their choosing instead of paying for the creator.
 - Logged as `workspace.free_builds_given`; owners see, for example, "Band CMS gave you 2 free builds of the AI site creator, to use on Sites of your choosing (2 left)".
 - Pilot: give Midnight Mango its 2 free builds here, unless the old script already did (check "Free builds left" first).
+
+## Suspended Workspaces
+
+`src/billing/standing.ts` and `src/routing/workspace-availability.ts` (#273). CONTEXT.md: Suspended Workspace.
+
+- **By itself** (`checkStanding`): a Workspace with billed Sites is Suspended (`suspended_for = 'payment'`) when Stripe's status is `unpaid` or `canceled` (the retries ended, or the owner cancelled), or when an invited Workspace's `payment_due_by` has passed with no payment details. Checked on every Stripe subscription event and in the daily `/_jobs/billing-sync` run (`checkAllStanding`), which email the owners both ways; both are logged as Billing. Paying lifts it at once; so does every Site going free (checked after every Site billing change, which only ever lifts). Stripe events older than the status we hold (`billing_accounts.status_at`) are ignored, since Stripe may deliver them out of order.
+- **While a payment fails** (Stripe `past_due`): owners are emailed once and see a banner over every admin screen until it is paid or the retries end. In Stripe's settings, set "if all retries for a payment fail" to **mark the subscription as unpaid** (cancelling works too, but the owner must then start a new Checkout).
+- **By hand** (Workspace page, Platform owners): Suspend or Lift, with a reason owners see. A suspension by hand (`by-hand`) isn't lifted by paying. On a Workspace suspended for non-payment, "Keep suspended by hand" turns it into one. Lifting a non-payment suspension while money is still owed lasts until the next daily check.
+- **What it stops**, in `proxy.ts`, so every route is covered:
+  - Its Sites answer every address with a plain "This site is temporarily unavailable" page (503, `noindex`, nothing about money).
+  - Its admin refuses every change (403 page with a link to Billing) except signing in and out, Billing, Get help, screen preferences, Artist and Fan exports and deleting a Fan on request. So nothing can be published or saved; reading works.
+  - Everyone sees a banner saying so; owners get the Billing link.
+  - The proxy remembers each answer for 10 seconds, so a change can take that long to show.
+- Nothing is deleted.

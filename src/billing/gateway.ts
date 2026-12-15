@@ -26,7 +26,15 @@ export type BillingGateway = {
 export type BillingEvent =
   | { type: "checkout-completed"; workspaceId: string; customerId: string; subscriptionId: string }
   | { type: "payment-completed"; checkoutId: string }
-  | { type: "subscription-changed"; subscriptionId: string; customerId: string | null; status: string; interval: BillingInterval | null }
+  | {
+      type: "subscription-changed";
+      subscriptionId: string;
+      customerId: string | null;
+      status: string;
+      interval: BillingInterval | null;
+      /** When Stripe made the event: Stripe doesn't promise to deliver events in order, so an older one than the status we have is ignored. */
+      at?: Date;
+    }
   | { type: "ignored" };
 
 /** The Stripe prices billing uses, found by lookup key; `npm run billing:setup` makes them. Every billed Site, volume-tiered: */
@@ -148,7 +156,7 @@ export function makeStripeGateway(stripe: Stripe): BillingGateway {
         const subscription = event.data.object;
         const customerId = typeof subscription.customer === "string" ? subscription.customer : (subscription.customer?.id ?? null);
         const siteItem = subscription.items.data.find((item) => addOnOfLookupKey(item.price.lookup_key) === null);
-        return { type: "subscription-changed", subscriptionId: subscription.id, customerId, status: subscription.status, interval: intervalOfLookupKey(siteItem?.price.lookup_key) };
+        return { type: "subscription-changed", subscriptionId: subscription.id, customerId, status: subscription.status, interval: intervalOfLookupKey(siteItem?.price.lookup_key), at: new Date(event.created * 1000) };
       }
       return { type: "ignored" };
     },

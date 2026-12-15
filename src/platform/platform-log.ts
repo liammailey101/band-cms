@@ -24,6 +24,8 @@ export const PLATFORM_LOG_KINDS = {
   "workspace.invitation_resent": "Invitation sent again",
   "workspace.invitation_cancelled": "Invitation cancelled",
   "workspace.free_builds_given": "Free AI builds given",
+  "workspace.suspended": "Workspace suspended",
+  "workspace.lifted": "Suspension lifted",
   "site.billing_changed": "Site's free period or Plan changed",
 } as const;
 
