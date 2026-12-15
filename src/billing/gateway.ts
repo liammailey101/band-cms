@@ -19,6 +19,8 @@ export type BillingGateway = {
   portalUrl(input: { customerId: string; returnUrl: string }): Promise<string>;
   /** Bill these Sites at this interval from now on, prorated. */
   setSubscription(input: SubscriptionLines & { subscriptionId: string }): Promise<void>;
+  /** End the subscription at the end of the period paid for (a Closed Workspace, #274) or now (closed for non-payment, or about to be deleted), or carry on after all (reopened). */
+  endSubscription(input: { subscriptionId: string; when: "period-end" | "now" | "carry-on" }): Promise<void>;
   /** A webhook call checked against STRIPE_WEBHOOK_SECRET, as the event billing acts on; throws when the signature is wrong. */
   parseEvent(body: string, signature: string): BillingEvent;
 };
@@ -26,7 +28,15 @@ export type BillingGateway = {
 export type BillingEvent =
   | { type: "checkout-completed"; workspaceId: string; customerId: string; subscriptionId: string }
   | { type: "payment-completed"; checkoutId: string }
-  | { type: "subscription-changed"; subscriptionId: string; customerId: string | null; status: string; interval: BillingInterval | null }
+  | {
+      type: "subscription-changed";
+      subscriptionId: string;
+      customerId: string | null;
+      status: string;
+      interval: BillingInterval | null;
+      /** When Stripe made the event: Stripe doesn't promise to deliver events in order, so an older one than the status we have is ignored. */
+      at?: Date;
+    }
   | { type: "ignored" };
 
 /** The Stripe prices billing uses, found by lookup key; `npm run billing:setup` makes them. Every billed Site, volume-tiered: */
@@ -130,6 +140,10 @@ export function makeStripeGateway(stripe: Stripe): BillingGateway {
       }
       await stripe.subscriptions.update(subscriptionId, { items, proration_behavior: "create_prorations" });
     },
+    async endSubscription({ subscriptionId, when }) {
+      if (when === "now") await stripe.subscriptions.cancel(subscriptionId, { prorate: false, invoice_now: false });
+      else await stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: when === "period-end" });
+    },
     parseEvent(body, signature) {
       const secret = process.env.STRIPE_WEBHOOK_SECRET;
       if (!secret) throw new Error("STRIPE_WEBHOOK_SECRET is not set");
@@ -148,7 +162,7 @@ export function makeStripeGateway(stripe: Stripe): BillingGateway {
         const subscription = event.data.object;
         const customerId = typeof subscription.customer === "string" ? subscription.customer : (subscription.customer?.id ?? null);
         const siteItem = subscription.items.data.find((item) => addOnOfLookupKey(item.price.lookup_key) === null);
-        return { type: "subscription-changed", subscriptionId: subscription.id, customerId, status: subscription.status, interval: intervalOfLookupKey(siteItem?.price.lookup_key) };
+        return { type: "subscription-changed", subscriptionId: subscription.id, customerId, status: subscription.status, interval: intervalOfLookupKey(siteItem?.price.lookup_key), at: new Date(event.created * 1000) };
       }
       return { type: "ignored" };
     },

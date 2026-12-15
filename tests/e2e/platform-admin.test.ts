@@ -209,6 +209,53 @@ describe("Platform admin sign-in", () => {
     expect(changes.body).toContain("Band CMS gave you 2 free builds of the AI site creator, to use on Sites of your choosing (2 left)");
   });
 
+  it("suspends a Workspace by hand: its Sites go offline and its admin takes no changes but paying", async () => {
+    const [site] = await getDb().select().from(sites).where(eq(sites.subdomain, `pilot-site-${run}`));
+    const refused = await send(platformHost, `/workspaces/${pilot.id}/suspend`, { form: { reason: "" }, cookie: ownerCookie });
+    expect(refused.headers.location).toBe(`/workspaces/${pilot.id}?form=standing&error=reason-missing&field=reason#standing`);
+    const suspended = await send(platformHost, `/workspaces/${pilot.id}/suspend`, { form: { reason: "Checking a report" }, cookie: ownerCookie });
+    expect(suspended.headers.location).toBe(`/workspaces/${pilot.id}?suspended=1#standing`);
+
+    const offline = await send(`${site.subdomain}.${platformDomain}`, "/");
+    expect(offline.status).toBe(503);
+    expect(offline.body).toContain("This site is temporarily unavailable");
+    const blocked = await send(adminHost, `/pilot-${run}/artists`, { form: { name: "New band" }, cookie: pilot.cookie });
+    expect(blocked.status).toBe(403);
+    expect(blocked.body).toContain("This Workspace is suspended");
+    const autosave = await send(adminHost, `/pilot-${run}/artists`, { form: { name: "New band" }, cookie: pilot.cookie, headers: { accept: "application/json" } });
+    expect(JSON.parse(autosave.body)).toMatchObject({ error: "workspace-suspended" });
+    const billing = await send(adminHost, `/pilot-${run}/billing`, { cookie: pilot.cookie });
+    expect(billing.status).toBe(200);
+    expect(billing.body).toContain("Band CMS has suspended this Workspace");
+    expect((await send(adminHost, `/pilot-${run}/band-cms-changes`, { cookie: pilot.cookie })).body).toContain("Checking a report");
+
+    expect((await send(platformHost, `/workspaces/${pilot.id}/lift`, { form: { reason: "All fine" }, cookie: ownerCookie })).headers.location).toBe(`/workspaces/${pilot.id}?lifted=1#standing`);
+    const [after] = await getDb().select().from(workspaces).where(eq(workspaces.id, pilot.id));
+    expect(after.suspendedAt).toBeNull();
+  });
+
+  it("lets an owner close their Workspace, which a Platform owner can reopen", async () => {
+    const slug = `closing-${run}`;
+    const email = `closer-${run}@example.com`;
+    const created = await send(platformHost, "/workspaces/new/create", { form: { name: `Closing ${run}`, slug, ownerName: "Closer", ownerEmail: email }, cookie: ownerCookie });
+    const workspaceId = /\/workspaces\/([0-9a-f-]{36})/.exec(created.headers.location as string)![1];
+    const cookie = await signInWithLink(slug, new URL((await emailsTo(email)).at(-1)!.link));
+    expect((await send(adminHost, `/${slug}/billing?close=1`, { cookie })).body).toContain(`Type Closing ${run} to confirm`);
+    expect((await send(adminHost, `/${slug}/billing/close`, { form: { confirmName: "nope" }, cookie })).headers.location).toContain("close-name-wrong");
+    expect((await send(adminHost, `/${slug}/billing/close`, { form: { confirmName: `Closing ${run}` }, cookie })).headers.location).toBe(`/${slug}/`);
+    const shut = await send(adminHost, `/${slug}/billing`, { cookie });
+    expect(shut.status).toBe(403);
+    expect(shut.body).toContain("This Workspace is closed");
+    expect((await send(adminHost, `/${slug}/sign-out`, { method: "POST", cookie })).status).toBe(303);
+    expect((await emailsTo(email)).at(-1)).toMatchObject({ kind: "workspace-standing", standing: "closed" });
+
+    const detail = await send(platformHost, `/workspaces/${workspaceId}`, { cookie: ownerCookie });
+    expect(detail.body).toContain("Reopen Workspace");
+    expect((await send(platformHost, `/workspaces/${workspaceId}/reopen`, { form: { reason: "They changed their mind" }, cookie: ownerCookie })).headers.location).toBe(`/workspaces/${workspaceId}?reopened=1#closing`);
+    const [after] = await getDb().select().from(workspaces).where(eq(workspaces.id, workspaceId));
+    expect(after.closedAt).toBeNull();
+  });
+
   it("signs out", async () => {
     await addPlatformStaff(getDb(), { email: `signout-${run}@bandcms.test`, name: "Sign Out", role: "support" }, TEST_ACTOR);
     const { cookie } = await firstSignIn(`signout-${run}@bandcms.test`);
@@ -297,7 +344,7 @@ describe("Platform admin in a browser", () => {
       const [plusArtist] = await getDb().insert(artists).values({ workspaceId: plusOwner.id, name: "A11y Band" }).returning();
       const [plusSite] = await getDb().insert(sites).values({ artistId: plusArtist.id, name: "A11y Site", subdomain: `a11y-${colorScheme}-${run}`, plan: "pro" }).returning();
       const plusScreen = `/workspaces/${plusOwner.id}/sites/${plusSite.id}`;
-      for (const path of ["/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, `/workspaces/${mango.id}?form=ai&error=free-builds-invalid&field=count&count=50`, siteScreen, `${siteScreen}?error=date-not-future&field=freeUntil&freeUntil=2020-01-01`, `${siteScreen}?saved=1`, `${plusScreen}?error=standard-needs-confirming&field=confirmedStandard&plan=standard`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/log", "/staff", "/staff?error=email-taken&field=email"]) {
+      for (const path of ["/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, `/workspaces/${mango.id}?form=ai&error=free-builds-invalid&field=count&count=50`, `/workspaces/${mango.id}?form=standing&error=reason-missing&field=reason`, siteScreen, `${siteScreen}?error=date-not-future&field=freeUntil&freeUntil=2020-01-01`, `${siteScreen}?saved=1`, `/workspaces/${plusOwner.id}?form=closing&error=close-not-confirmed&field=understood`, `${plusScreen}?error=standard-needs-confirming&field=confirmedStandard&plan=standard`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/log", "/staff", "/staff?error=email-taken&field=email"]) {
         expect(await violations(page, platform(path)), `${colorScheme} ${path}`).toEqual([]);
       }
       const memberHref = await page.locator('main a[href^="/staff/"]').first().getAttribute("href");

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { FIELD_GROUP } from "@/admin/components/field";
+import Link from "next/link";
+import { Field, FIELD_GROUP } from "@/admin/components/field";
 import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
@@ -11,6 +12,7 @@ import { Label } from "@/admin/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { billingForOwner } from "@/billing/billing";
+import { KEPT_DAYS } from "@/billing/closing";
 import { stripeGateway } from "@/billing/gateway";
 import { BILLING_INTERVALS, PRO_STEPS_PER_MONTH, formatPounds, MAX_PRICED_SITES, PLAN_NAMES, PLAN_PENCE_PER_SITE_MONTH, PLANS, VOLUME_DISCOUNTS } from "@/billing/pricing";
 import { NativeSelect, NativeSelectOption } from "@/admin/ui/native-select";
@@ -18,7 +20,7 @@ import { getDb } from "@/db/client";
 
 type Props = {
   params: Promise<{ workspace: string }>;
-  searchParams: Promise<{ error?: string; field?: string; problems?: string; added?: string; interval?: string; plan?: string }>;
+  searchParams: Promise<{ error?: string; field?: string; problems?: string; added?: string; interval?: string; plan?: string; close?: string }>;
 };
 
 export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
@@ -185,6 +187,39 @@ export default async function BillingScreen({ params, searchParams }: Props) {
             )}
           </SectionCard>
           </div>
+
+          <SectionCard title="Close this Workspace">
+            <p className="max-w-prose">
+              {`Closing takes every Site in this Workspace offline at once and stops billing at the end of the period you've paid for. Download your Artists' exports first: after ${KEPT_DAYS} days everything in it, Fans and media included, is deleted for good. Until then, Band CMS support can reopen it.`}
+            </p>
+            {query.close ? (
+              <form method="post" action={`${base}/close`} className="grid max-w-md gap-3">
+                <Field
+                  id="billing-confirmName"
+                  name="confirmName"
+                  label={`Type ${workspace.name} to confirm`}
+                  autoComplete="off"
+                  required
+                  error={problems.find((problem) => problem.field === "confirmName")?.message ?? null}
+                  summarised
+                />
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button type="submit" variant="destructive">
+                    Close Workspace
+                  </Button>
+                  <Button asChild variant="ghost">
+                    <Link href={base}>Keep it open</Link>
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <div>
+                <Button asChild variant="destructive-outline">
+                  <Link href={`${base}?close=1#billing-confirmName`}>Close this Workspace</Link>
+                </Button>
+              </div>
+            )}
+          </SectionCard>
         </div>
       </FormChecks>
     </>

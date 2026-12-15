@@ -72,3 +72,26 @@ Lost a phone or passkey? A Platform owner resets that person's second step (Plat
 - On a Workspace's page, the AI site creator card shows the free builds left and a **Give free builds** form (1 to 20 at once, with a reason). They add to what the Workspace has; its owners use each on a Site of their choosing instead of paying for the creator.
 - Logged as `workspace.free_builds_given`; owners see, for example, "Band CMS gave you 2 free builds of the AI site creator, to use on Sites of your choosing (2 left)".
 - Pilot: give Midnight Mango its 2 free builds here, unless the old script already did (check "Free builds left" first).
+
+## Suspended Workspaces
+
+`src/billing/standing.ts` and `src/routing/workspace-availability.ts` (#273). CONTEXT.md: Suspended Workspace.
+
+- **By itself** (`checkStanding`): a Workspace with billed Sites is Suspended (`suspended_for = 'payment'`) when Stripe's status is `unpaid` or `canceled` (the retries ended, or the owner cancelled), or when an invited Workspace's `payment_due_by` has passed with no payment details. Checked on every Stripe subscription event and in the daily `/_jobs/billing-sync` run (`checkAllStanding`), which email the owners both ways; both are logged as Billing. Paying lifts it at once; so does every Site going free (checked after every Site billing change, which only ever lifts). Stripe events older than the status we hold (`billing_accounts.status_at`) are ignored, since Stripe may deliver them out of order.
+- **While a payment fails** (Stripe `past_due`): owners are emailed once and see a banner over every admin screen until it is paid or the retries end. In Stripe's settings, set "if all retries for a payment fail" to **mark the subscription as unpaid** (cancelling works too, but the owner must then start a new Checkout).
+- **By hand** (Workspace page, Platform owners): Suspend or Lift, with a reason owners see. A suspension by hand (`by-hand`) isn't lifted by paying. On a Workspace suspended for non-payment, "Keep suspended by hand" turns it into one. Lifting a non-payment suspension while money is still owed lasts until the next daily check.
+- **What it stops**, in `proxy.ts`, so every route is covered:
+  - Its Sites answer every address with a plain "This site is temporarily unavailable" page (503, `noindex`, nothing about money).
+  - Its admin refuses every change (403 page with a link to Billing) except signing in and out, Billing, Get help, screen preferences, Artist and Fan exports and deleting a Fan on request. So nothing can be published or saved; reading works.
+  - Everyone sees a banner saying so; owners get the Billing link.
+  - For Sites the proxy remembers each answer for 10 seconds, so a change can take that long to show there; the admin looks every time.
+- Nothing is deleted.
+
+## Closed Workspaces
+
+`src/billing/closing.ts` and `src/platform/closed-workspaces.ts` (#274). CONTEXT.md: Closed Workspace.
+
+- **An owner closes theirs** at the foot of Billing ("Close this Workspace", then type its name). **A Platform owner closes one** on its page, with a reason and a tick box. A Workspace Suspended for non-payment is **closed by itself** after 6 months: owners are warned at 5 months and a week before (`closing_warnings`).
+- Closing sets `closed_at` and clears any suspension. Its Sites go offline at once (the same 503 page). Its admin answers every address but sign-out with "This Workspace is closed" (JSON for the admin's fetches). Stripe stops the subscription at the end of the period paid for, or at once when closed for non-payment (`endSubscription`); the daily run asks again for every Closed Workspace in case that failed, and `syncAllBilling` leaves Closed Workspaces' bills alone. Owners are emailed the day everything will be deleted (and a Platform owner's reason).
+- **For 90 days** a Platform owner can **reopen** it with a reason: Stripe carries on, its Sites come back, and if nothing pays it is Suspended again. They can also **download each Artist's export** for the customer: closed Workspaces only, with a reason; logged, and the owners are emailed (ADR 0013).
+- **After 90 days** the daily `/_jobs/billing-sync` run (`closeAndDeleteDue`) ends any subscription still running (a yearly one can outlast 90 days), deletes the Workspace and everything in it (database cascades, Fans included), then its files: media under each Artist and the AI creator's brief images and reference shots under each design session. One Workspace failing doesn't stop the rest. Its Platform log entries stay, as the log is kept 6 years, and a `workspace.deleted` entry is added.
