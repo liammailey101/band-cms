@@ -131,6 +131,18 @@ describe("Platform admin sign-in", () => {
     expect(changes.body).not.toContain("Internal only");
   });
 
+  it("lists and shows Workspaces to both roles", async () => {
+    const [mango] = await getDb().select().from(workspaces).where(eq(workspaces.slug, "midnight-mango"));
+    const found = await send(platformHost, "/workspaces?q=undertones", { cookie: ownerCookie });
+    expect(found.body).toContain(`href="/workspaces/${mango.id}"`);
+    expect((await send(platformHost, "/workspaces?q=zzqqxx", { cookie: ownerCookie })).body).not.toContain(`href="/workspaces/${mango.id}"`);
+    const detail = await send(platformHost, `/workspaces/${mango.id}`, { cookie: ownerCookie });
+    expect(detail.status).toBe(200);
+    expect(detail.body).toContain("owner@midnightmango.test");
+    expect(detail.body).toContain(`undertones.${platformDomain}`);
+    expect((await send(platformHost, "/workspaces/not-an-id", { cookie: ownerCookie })).status).toBe(404);
+  });
+
   it("signs out", async () => {
     await addPlatformStaff(getDb(), { email: `signout-${run}@bandcms.test`, name: "Sign Out", role: "support" }, TEST_ACTOR);
     const { cookie } = await firstSignIn(`signout-${run}@bandcms.test`);
@@ -212,7 +224,8 @@ describe("Platform admin in a browser", () => {
       await page.getByLabel("Code from your authenticator app").fill(totpCode(secret, totpStep(new Date())));
       await page.getByRole("button", { name: "Finish setting up" }).click();
       await page.waitForURL(platform("/"));
-      for (const path of ["/", "/log", "/staff", "/staff?error=email-taken&field=email"]) {
+      const [mango] = await getDb().select().from(workspaces).where(eq(workspaces.slug, "midnight-mango"));
+      for (const path of ["/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, "/log", "/staff", "/staff?error=email-taken&field=email"]) {
         expect(await violations(page, platform(path)), `${colorScheme} ${path}`).toEqual([]);
       }
       const memberHref = await page.locator('main a[href^="/staff/"]').first().getAttribute("href");

@@ -1,0 +1,172 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { PageHeader } from "@/admin/components/page-header";
+import { SectionCard } from "@/admin/components/section-card";
+import { ROLE_NAMES } from "@/admin/permissions";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
+import { formatPounds, PLAN_NAMES } from "@/billing/pricing";
+import { formatSiteDate, formatSiteDateTime } from "@/content/dates";
+import { getDb } from "@/db/client";
+import { platformDomain } from "@/routing/platform-domain";
+import { PlatformLogTable } from "@/platform/components/platform-log-table";
+import { WorkspaceStatusBadge } from "@/platform/components/workspace-status-badge";
+import { listPlatformLog } from "@/platform/platform-log";
+import { requirePlatformStaff } from "@/platform/request-context";
+import { workspaceDetail } from "@/platform/workspaces";
+
+type Props = { params: Promise<{ id: string }> };
+
+export const metadata: Metadata = { title: "Workspace" };
+
+const LOG_SHOWN = 20;
+
+/** One Workspace: its Artists and Sites, Staff, billing, AI creator use, help requests and Platform log. Both Platform roles. */
+export default async function WorkspacePage({ params }: Props) {
+  await requirePlatformStaff();
+  const { id } = await params;
+  const db = getDb();
+  const detail = await workspaceDetail(db, id);
+  if (!detail) notFound();
+  const { workspace, billing, ai } = detail;
+  const logEntries = await listPlatformLog(db, { workspaceId: workspace.id }, { page: 1, size: LOG_SHOWN });
+
+  return (
+    <>
+      <PageHeader title={workspace.name} back={{ href: "/workspaces", label: "Workspaces" }}>
+        <span className="flex flex-wrap items-center gap-2">
+          <WorkspaceStatusBadge status={workspace.status} />
+          {`admin.${platformDomain()}/${workspace.slug} · since ${formatSiteDate(workspace.createdAt)}`}
+        </span>
+      </PageHeader>
+      <div className="grid gap-6">
+        <SectionCard title="Artists and Sites">
+          {detail.artists.length === 0 ? (
+            <p>No Artists yet.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Artist</TableHead>
+                  <TableHead scope="col">Site</TableHead>
+                  <TableHead scope="col">Address</TableHead>
+                  <TableHead scope="col">Plan</TableHead>
+                  <TableHead scope="col">Free until</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {detail.artists.flatMap((artist) =>
+                  artist.sites.length === 0
+                    ? [
+                        <TableRow key={artist.id}>
+                          <TableCell>{artist.name}</TableCell>
+                          <TableCell colSpan={4}>No Sites yet</TableCell>
+                        </TableRow>,
+                      ]
+                    : artist.sites.map((site) => (
+                        <TableRow key={site.id}>
+                          <TableCell>{artist.name}</TableCell>
+                          <TableCell>{site.name}</TableCell>
+                          <TableCell>{`${site.subdomain}.${platformDomain()}`}</TableCell>
+                          <TableCell>{PLAN_NAMES[site.plan]}</TableCell>
+                          <TableCell>{site.freeUntil ? formatSiteDate(site.freeUntil) : "Billed"}</TableCell>
+                        </TableRow>
+                      )),
+                )}
+              </TableBody>
+            </Table>
+          )}
+        </SectionCard>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <SectionCard title="Billing">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+              <dt className="text-muted-foreground">Monthly bill (ex-VAT)</dt>
+              <dd>{billing.monthlyPence === null ? "Custom price" : formatPounds(billing.monthlyPence)}</dd>
+              <dt className="text-muted-foreground">Billed</dt>
+              <dd>{billing.interval === "year" ? "Yearly" : "Monthly"}</dd>
+              <dt className="text-muted-foreground">Sites</dt>
+              <dd>{`${billing.sitesByPlan.standard} Standard, ${billing.sitesByPlan.plus} Plus, ${billing.sitesByPlan.pro} Pro (${billing.freeSites} free)`}</dd>
+              <dt className="text-muted-foreground">Payment details</dt>
+              <dd>{billing.hasPaymentDetails ? "Added" : "Not added yet"}</dd>
+              <dt className="text-muted-foreground">Stripe status</dt>
+              <dd>{billing.status ?? "None yet"}</dd>
+            </dl>
+            {billing.stripeCustomerId ? (
+              <p>
+                <a href={`https://dashboard.stripe.com/customers/${billing.stripeCustomerId}`} className="underline underline-offset-4" target="_blank" rel="noreferrer">
+                  Open in Stripe<span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </p>
+            ) : null}
+          </SectionCard>
+
+          <SectionCard title="AI site creator">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+              <dt className="text-muted-foreground">Creator bought</dt>
+              <dd>{ai.creatorsPaid}</dd>
+              <dt className="text-muted-foreground">Creator given free</dt>
+              <dd>{ai.creatorsFree}</dd>
+              <dt className="text-muted-foreground">Free builds left</dt>
+              <dd>{ai.freeCreatorsLeft}</dd>
+              <dt className="text-muted-foreground">Step packs bought</dt>
+              <dd>{ai.stepPacks}</dd>
+              <dt className="text-muted-foreground">AI steps this month</dt>
+              <dd>{ai.stepsThisMonth}</dd>
+            </dl>
+          </SectionCard>
+        </div>
+
+        <SectionCard title="Staff">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Name</TableHead>
+                <TableHead scope="col">Email</TableHead>
+                <TableHead scope="col">Roles</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {detail.staff.map((person) => (
+                <TableRow key={person.id}>
+                  <TableCell className="font-medium">{person.name}</TableCell>
+                  <TableCell>{person.email}</TableCell>
+                  <TableCell className="whitespace-normal">
+                    {person.isOwner ? ROLE_NAMES.owner : person.roles.length > 0 ? person.roles.map((r) => `${ROLE_NAMES[r.role]} of ${r.artistName}`).join(", ") : "No Artists yet"}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </SectionCard>
+
+        <SectionCard title="Recent help requests">
+          {detail.helpRequests.length === 0 ? (
+            <p>None.</p>
+          ) : (
+            <ul className="grid gap-3">
+              {detail.helpRequests.map((help) => (
+                <li key={help.id} className="grid gap-1 border-b pb-3 last:border-b-0">
+                  <span className="text-xs text-muted-foreground">
+                    <time dateTime={help.createdAt.toISOString()}>{formatSiteDateTime(help.createdAt)}</time>
+                    {` · ${help.staffName ?? "Former Staff"}${help.priority ? " · Priority" : ""}`}
+                  </span>
+                  <span className="line-clamp-2">{help.message}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SectionCard>
+
+        <SectionCard title="Platform log">
+          <PlatformLogTable entries={logEntries.items} showWorkspace={false} />
+          {logEntries.total > LOG_SHOWN ? (
+            <p>
+              <Link href={`/log?workspace=${workspace.id}`} className="underline underline-offset-4">{`See all ${logEntries.total} entries`}</Link>
+            </p>
+          ) : null}
+        </SectionCard>
+      </div>
+    </>
+  );
+}

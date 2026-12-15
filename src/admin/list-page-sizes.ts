@@ -32,6 +32,7 @@ export const ADMIN_LISTS = {
   imports: "table",
   "band-cms-changes": "table",
   "platform-log": "table",
+  "platform-workspaces": "table",
 } as const satisfies Record<string, keyof typeof PAGE_SIZE_CHOICES>;
 
 export type AdminList = keyof typeof ADMIN_LISTS;
