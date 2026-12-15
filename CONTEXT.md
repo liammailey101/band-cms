@@ -209,6 +209,10 @@ _Avoid_: Onboarding, setup, site generator
 One Site's work with the AI site creator: its Design brief, the Design directions offered, and every step since, each step being one suggestion from the Designer (typed, optionally aimed at a clicked part of the preview, or an upload) and the change the creator made to the Site's Drafts in answer. If asked for words by someone who may add Content (never a Designer, for whom the preview's Sample content stands in), the creator may also start new News posts as Drafts (marked as written by AI) and propose Artist profile text, which is saved only when a person who may edit the profile accepts it; it never changes existing Content. Any step can be undone, back to any earlier point. Nothing in it is live until the Designer publishes.
 _Avoid_: Chat, conversation, AI job
 
+**Creator ask**:
+A question or a request for a file (such as a wide photo for the home banner) that the AI site creator puts to the Designer whenever it needs one, in the New Site wizard or during any step, at most two per step. The Designer answers, uploads, or lets the creator choose; the step carries on either way. Open asks wait for the Designer on the Site's look and in a draft wizard.
+_Avoid_: Prompt, request, blocker
+
 **Design check**:
 The accessibility check (WCAG 2.2 AA, at desktop and phone width, with Sample content) of a Site designed with the AI site creator, run after it is built and after every step. The creator fixes what fails before the step is shown; what it can't fix is listed in plain words, and the Site's Pages and Theme can't be published until a Design check of them as they are now passes.
 _Avoid_: Audit, scan, lint
