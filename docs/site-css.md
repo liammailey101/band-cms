@@ -405,6 +405,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-gig-upcoming__empty` | Upcoming gig list: shown when no Gigs are announced |
 | `.c-gig-upcoming__more` | Upcoming gig list: the link to all Gigs, after the list |
 | `.c-gig-upcoming__items--stacked, .c-gig-upcoming__items--line` | Upcoming gig list: the list in its chosen layout |
+| `.c-gig-upcoming__table` | Upcoming gig list, table layout: the table (each row a .c-gig-upcoming__item, its date the row's th) |
 | `.c-gig-upcoming__line` | Upcoming gig list, one-line layout: a Gig's date, place and status (status in .c-gig-upcoming__status) |
 | `.c-gig-upcoming__dash` | Upcoming gig list, one-line layout: the dash after the date (hidden in narrow lists) |
 | `.c-gig-upcoming__where` | Upcoming gig list, one-line layout: venue, city and country |
@@ -426,6 +427,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-gig-archive__filters` | Paged gig archive: the year and venue filters |
 | `.c-gig-archive__count` | Paged gig archive: how many Gigs match, and which page (unless set to show the page count) |
 | `.c-gig-archive__items--stacked, .c-gig-archive__items--line` | Paged gig archive: the list in its chosen layout |
+| `.c-gig-archive__table` | Paged gig archive, table layout: the table (each row a .c-gig-archive__item, its date the row's th) |
 | `.c-gig-archive__line` | Paged gig archive, one-line layout: a Gig's date, place and status (status in .c-gig-archive__status) |
 | `.c-gig-archive__dash` | Paged gig archive, one-line layout: the dash after the date (hidden in narrow lists) |
 | `.c-gig-archive__where` | Paged gig archive, one-line layout: venue, city and country |
@@ -465,8 +467,8 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-release-discography__title` | Discography grid: its title, linking to the Release |
 | `.c-release-discography__meta` | Discography grid: its kind and year (or release date, when still to come) |
 | `.c-release-discography__empty` | Discography grid: shown when there are no Releases |
-| `.c-release-discography--grid, .c-release-discography--compact` | Discography grid: its layout setting |
-| `.c-release-discography__text` | Discography grid: a Release's kind, year, label and title beside its artwork (compact layout) |
+| `.c-release-discography--grid, .c-release-discography--compact, .c-release-discography--text` | Discography grid: its layout setting |
+| `.c-release-discography__text` | Discography grid: a Release's kind, year, label and title (beside its artwork in the compact layout) |
 | `.c-release-discography__more` | Discography grid: the link after the Releases |
 | `.c-release-latest` | Latest release banner: the whole banner |
 | `.c-release-latest__artwork` | Latest release banner: the artwork |
@@ -544,7 +546,8 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-photo-gallery-list__title` | Photo gallery list: its title, linking to the gallery |
 | `.c-photo-gallery-list__meta` | Photo gallery list: its date and photo count |
 | `.c-photo-gallery-list__empty` | Photo gallery list: shown when there are no galleries |
-| `.c-photo-gallery-list--plain, .c-photo-gallery-list--cards` | Photo gallery list: its layout setting |
+| `.c-photo-gallery-list--plain, .c-photo-gallery-list--cards, .c-photo-gallery-list--list` | Photo gallery list: its layout setting |
+| `.c-photo-gallery-list__item--feature` | Photo gallery list: the featured first gallery (Feature the first gallery) |
 | `.c-photo-gallery-list__previews` | Photo gallery list: the small previews under a cover |
 | `.c-photo-gallery-list__preview` | Photo gallery list: one small preview |
 | `.c-photo-gallery-list__more` | Photo gallery list: how many more there are, after the previews |
@@ -582,7 +585,8 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-video-gallery-list__meta` | Video gallery list: its date and video count |
 | `.c-video-gallery-list__description` | Video gallery list: its description |
 | `.c-video-gallery-list__empty` | Video gallery list: shown when there are no galleries |
-| `.c-video-gallery-list--plain, .c-video-gallery-list--cards` | Video gallery list: its layout setting |
+| `.c-video-gallery-list--plain, .c-video-gallery-list--cards, .c-video-gallery-list--list` | Video gallery list: its layout setting |
+| `.c-video-gallery-list__item--feature` | Video gallery list: the featured first gallery (Feature the first gallery) |
 | `.c-video-gallery-list__previews` | Video gallery list: the small previews under a cover |
 | `.c-video-gallery-list__preview` | Video gallery list: one small preview |
 | `.c-video-gallery-list__more` | Video gallery list: how many more there are, after the previews |

@@ -3,6 +3,8 @@ import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
 import { aiPurchases, artists, billingAccounts, sites, workspaces } from "../db/schema";
 import { log } from "../observability/log";
+import { billedSite } from "./billed-site";
+import { checkStanding, paymentFailed, PAYMENT_FAILING, type StandingOptions } from "./standing";
 import { stripeGateway, type BillingEvent, type BillingGateway } from "./gateway";
 import { discountFor, isBillingInterval, quote, type BilledSites, type Plan } from "./pricing";
 
@@ -17,8 +19,7 @@ import { discountFor, isBillingInterval, quote, type BilledSites, type Plan } fr
 
 type Options = { now?: Date };
 
-/** Where a Site counts towards the bill at this time. */
-export const billedSite = (now: Date) => or(isNull(sites.freeUntil), lte(sites.freeUntil, now));
+export { billedSite };
 
 async function countBilled(db: Pick<Db, "select">, workspaceId: string, now: Date): Promise<BilledSites> {
   const [row] = await db
@@ -153,6 +154,12 @@ export async function syncBillingAfterChange(db: Db, workspaceId: string, gatewa
   } catch (error) {
     log.error("billing.sync_failed", error, { workspaceId });
   }
+  // Every Site now free, say: a suspension for non-payment lifts. (Suspending waits for the webhook or the daily run, which email the owners.)
+  try {
+    await checkStanding(db, workspaceId, { liftOnly: true });
+  } catch (error) {
+    log.error("billing.standing_failed", error, { workspaceId });
+  }
 }
 
 /** The daily run: every subscribed Workspace brought in step, so free periods that ended start being billed. */
@@ -177,7 +184,7 @@ export async function syncAllBilling(db: Db, gateway: BillingGateway | null, opt
  * order, so a subscription change can arrive first (matched by its
  * customer) and the Checkout then leaves its status alone.
  */
-export async function handleBillingEvent(db: Db, event: BillingEvent, options: Options = {}) {
+export async function handleBillingEvent(db: Db, event: BillingEvent, options: Options & StandingOptions = {}) {
   if (event.type === "ignored") return;
   if (event.type === "payment-completed") {
     // A one-off payment: the AI site creator (#215), whose 30 days start now, or a step pack (#217), whose 12 months start now. Stripe may send this twice.
@@ -208,7 +215,13 @@ export async function handleBillingEvent(db: Db, event: BillingEvent, options: O
     log.info("billing.subscribed", { workspaceId: event.workspaceId });
     return;
   }
-  const values = { status: event.status, ...(event.interval ? { interval: event.interval } : {}), updatedAt: new Date() };
+  const [before] = await db.select({ status: billingAccounts.status, statusAt: billingAccounts.statusAt }).from(billingAccounts).where(eq(billingAccounts.stripeSubscriptionId, event.subscriptionId));
+  if (before?.statusAt && event.at && event.at < before.statusAt) {
+    // Older than what we have: acting on it could suspend a Workspace that has since paid (#273).
+    log.info("billing.event_stale", { status: event.status });
+    return;
+  }
+  const values = { status: event.status, statusAt: event.at ?? null, ...(event.interval ? { interval: event.interval } : {}), updatedAt: new Date() };
   let changed = await db
     .update(billingAccounts)
     .set(values)
@@ -222,25 +235,14 @@ export async function handleBillingEvent(db: Db, event: BillingEvent, options: O
       .where(and(eq(billingAccounts.stripeCustomerId, event.customerId), or(isNull(billingAccounts.stripeSubscriptionId), inArray(billingAccounts.status, ["canceled", "incomplete_expired"]))))
       .returning({ workspaceId: billingAccounts.workspaceId });
   }
-  if (changed.length === 0) log.warn("billing.event_unmatched", { event: "subscription-changed", status: event.status });
-  else log.info("billing.status_changed", { workspaceId: changed[0].workspaceId, status: event.status });
+  if (changed.length === 0) {
+    log.warn("billing.event_unmatched", { event: "subscription-changed", status: event.status });
+    return;
+  }
+  const workspaceId = changed[0].workspaceId;
+  log.info("billing.status_changed", { workspaceId, status: event.status });
+  // A payment failing: the owners hear once, and see a banner while Stripe retries. Retries ending (or paying) changes the Workspace's standing (#273).
+  if (PAYMENT_FAILING.includes(event.status) && !PAYMENT_FAILING.includes(before?.status ?? "")) await paymentFailed(db, workspaceId, options);
+  await checkStanding(db, workspaceId, options);
 }
 
-/**
- * Mark a Site free until a time (such as the pilot's free first year), or
- * billed as usual again with null, and optionally set its Plan (the pilot's
- * Sites are on Plus, then Pro, for free). For us to run (npm run billing:free-site), never Workspaces.
- * Only onto Plus or Pro: moving a Site back to Standard goes through setSitePlan
- * (src/billing/plan.ts), which stops its Plus features first.
- */
-export async function setSiteFreeUntil(db: Db, subdomain: string, until: Date | null, plan?: Extract<Plan, "plus" | "pro">) {
-  const updated = await db
-    .update(sites)
-    .set({ freeUntil: until, ...(plan ? { plan } : {}) })
-    .where(eq(sites.subdomain, subdomain))
-    .returning({ id: sites.id, artistId: sites.artistId });
-  if (updated.length === 0) throw new Error(`No Site has the address ${subdomain}`);
-  const [owner] = await db.select({ workspaceId: artists.workspaceId }).from(artists).where(eq(artists.id, updated[0].artistId));
-  log.info("billing.site_free", { siteId: updated[0].id, until: until?.toISOString() ?? null, plan: plan ?? null });
-  await syncBillingAfterChange(db, owner.workspaceId);
-}

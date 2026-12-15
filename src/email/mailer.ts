@@ -53,8 +53,15 @@ export type AiCreatorAskEmail = { kind: "ai-creator-ask"; buying: AiPurchaseKind
 /** A Platform admin sign-in link, to Platform staff (ADR 0012). */
 export type PlatformEmail = { kind: "platform-sign-in"; to: string; link: string };
 
+/**
+ * To each owner of a Workspace, about its standing (#273): a payment failed
+ * (Stripe retries for about two weeks), it was Suspended for non-payment, or
+ * that was lifted. `link` opens its Billing screen.
+ */
+export type StandingEmail = { kind: "workspace-standing"; standing: "payment-failed" | "suspended" | "lifted"; to: string; workspaceName: string; link: string };
+
 /** Every email the platform sends. */
-export type Email = PlatformEmail | AdminEmail | FanEmail | EnquiryEmail | SocialPostFailedEmail | HelpRequestEmail | AiCreatorAskEmail;
+export type Email = PlatformEmail | StandingEmail | AdminEmail | FanEmail | EnquiryEmail | SocialPostFailedEmail | HelpRequestEmail | AiCreatorAskEmail;
 
 /** Sends the platform's emails. Swapped for a real email service when deployed. */
 export type Mailer = { send(email: Email): Promise<void> };

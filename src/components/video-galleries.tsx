@@ -6,7 +6,7 @@ import { exampleVideoGallery, liveVideoGalleries, liveVideoGallery, type SiteVid
 import { EMBED_SOURCE_NAMES as SOURCE_NAMES, embedUrl, watchUrl } from "../content/video-links";
 import type { GalleryVideo } from "../db/schema";
 import { loadArtistMedia } from "../media/media";
-import { DateAndCount, GALLERY_HEADER_DEFAULTS, GalleryHeader, GalleryPreviews, galleryHeaderFields, galleryHeaderSchema, galleryListClassNames, galleryListCss, galleryListFields, galleryListSettings, moreThanShown, type GalleryHeaderProps, type GalleryPreview } from "./gallery-parts";
+import { DateAndCount, GALLERY_HEADER_DEFAULTS, GalleryHeader, GalleryPreviews, galleryHeaderFields, galleryHeaderSchema, galleryListClassNames, galleryListCss, galleryListFields, galleryListSettings, listItem, moreThanShown, type GalleryHeaderProps, type GalleryPreview } from "./gallery-parts";
 import type { ComponentContext } from "./definition";
 import { defineComponent } from "./definition";
 import { focusStyle, mediaUrl, resolveMedia, videoThumbnailUrl, type ResolvedMedia } from "./media";
@@ -339,7 +339,7 @@ function stillOf(video: GalleryVideo) {
 }
 
 /** The video gallery list: the Artist's Video galleries, newest first or in their hand-set order, a page at a time, each with its cover, previews, date and description. */
-export function VideoGalleryList({ heading, showDescriptions, layout, showDates, emptyText, data }: ListProps & { data: ListData }) {
+export function VideoGalleryList({ heading, showDescriptions, layout, featureFirst, showDates, emptyText, data }: ListProps & { data: ListData }) {
   const { galleries, paging } = data;
   const Heading = heading ? ("h3" as const) : ("h2" as const);
   return (
@@ -349,8 +349,10 @@ export function VideoGalleryList({ heading, showDescriptions, layout, showDates,
         <p className="c-video-gallery-list__empty">{emptyText || "No video galleries yet."}</p>
       ) : (
         <ul className="c-video-gallery-list__items">
-          {galleries.map((gallery) => (
-            <li key={gallery.id} className="c-video-gallery-list__item">
+          {galleries.map((gallery, i) => {
+            const shown = listItem("c-video-gallery-list", { featureFirst, pageNumber: paging.pageNumber }, i);
+            return (
+              <li key={gallery.id} className={shown.className}>
               {/* Decorative: the linked title beside it says what the gallery is. */}
               {gallery.cover ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -359,7 +361,7 @@ export function VideoGalleryList({ heading, showDescriptions, layout, showDates,
                   src={gallery.cover.src}
                   style={focusStyle(gallery.cover)}
                   srcSet={gallery.cover.srcSet}
-                  sizes="(min-width: 40rem) 20rem, 100vw"
+                  sizes={shown.coverSizes}
                   alt=""
                   width={gallery.cover.width ?? undefined}
                   height={gallery.cover.height ?? undefined}
@@ -376,8 +378,9 @@ export function VideoGalleryList({ heading, showDescriptions, layout, showDates,
                 <DateAndCount date={showDates ? gallery.date : null} count={videoCount(gallery.videoCount)} />
               </p>
               {showDescriptions && gallery.description ? <p className="c-video-gallery-list__description">{gallery.description}</p> : null}
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
       <Pager basePath={data.basePath} pageNumber={paging.pageNumber} pageCount={paging.pageCount} label={heading ? `${heading}: pages` : "Video gallery pages"} />
@@ -390,7 +393,7 @@ export const videoGalleryListComponent = defineComponent<ListProps, ListData>({
   name: "Video gallery list",
   description: "The Artist's Video galleries, newest first or in a hand-set order, with covers, dates and descriptions, a page at a time.",
   schema: listSchema,
-  defaults: { heading: "Videos", pageSize: 12, showDescriptions: true, order: "newest", layout: "plain", showDates: true, hideEmpty: false, previews: 0, emptyText: "" },
+  defaults: { heading: "Videos", pageSize: 12, showDescriptions: true, order: "newest", layout: "plain", featureFirst: false, showDates: true, hideEmpty: false, previews: 0, emptyText: "" },
   fields: [
     { name: "heading", label: "Heading", kind: "text", hint: "Optional." },
     { name: "pageSize", label: "Galleries per page", kind: "number", hint: "From 1 to 50." },

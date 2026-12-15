@@ -21,11 +21,19 @@ export function devMailer(outboxDir = process.env.EMAIL_OUTBOX_DIR): Mailer {
   };
 }
 
+const STANDING_SUBJECTS = {
+  "payment-failed": "Your payment didn't go through: update your payment details",
+  suspended: "Your Workspace is suspended until payment is made",
+  lifted: "Your Workspace is back: its Sites are available again",
+} as const;
+
 /** What the terminal says an email is, and who it is from. */
 function describe(email: Email): { what: string; from: string } {
   switch (email.kind) {
     case "platform-sign-in":
       return { what: "Platform admin sign-in link", from: "Band CMS" };
+    case "workspace-standing":
+      return { what: STANDING_SUBJECTS[email.standing], from: "Band CMS" };
     case "sign-in":
       return { what: "Sign-in link", from: email.workspaceName };
     case "invitation":

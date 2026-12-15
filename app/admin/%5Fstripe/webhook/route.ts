@@ -1,6 +1,8 @@
 import { handleBillingEvent } from "@/billing/billing";
 import { stripeGateway } from "@/billing/gateway";
+import { adminOrigin } from "@/admin/request-context";
 import { getDb } from "@/db/client";
+import { devMailer } from "@/email/dev-mailer";
 import { log } from "@/observability/log";
 import { withRequestLog } from "@/observability/request-log";
 
@@ -21,7 +23,7 @@ export async function POST(request: Request) {
       log.warn("billing.webhook_refused", { reason: error instanceof Error ? error.name : "unknown" });
       return new Response("Bad signature", { status: 400 });
     }
-    await handleBillingEvent(getDb(), event);
+    await handleBillingEvent(getDb(), event, { mailer: devMailer(), adminOrigin: adminOrigin(request.headers) });
     return Response.json({ received: true });
   });
 }

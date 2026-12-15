@@ -12,11 +12,13 @@ import { focusStyle } from "./media";
  * are left out, the small previews under each cover, and the empty text.
  */
 
-export const GALLERY_LIST_LAYOUTS = ["plain", "cards"] as const;
+export const GALLERY_LIST_LAYOUTS = ["plain", "cards", "list"] as const;
 
 
 export const galleryListSettings = {
   layout: z.enum(GALLERY_LIST_LAYOUTS).default("plain"),
+  /** The first gallery on the first page across the whole row, larger than the rest. */
+  featureFirst: z.boolean().default(false),
   showDates: z.boolean().default(true),
   hideEmpty: z.boolean().default(false),
   previews: z.number().int().min(0).max(MAX_PREVIEWS).default(0),
@@ -33,8 +35,10 @@ export function galleryListFields(items: string): SettingsField[] {
       options: [
         { value: "plain", label: "Plain: cover, title and details" },
         { value: "cards", label: "Cards: each gallery framed, the whole card opening it" },
+        { value: "list", label: "List: one gallery to a row" },
       ],
     },
+    { name: "featureFirst", label: "Feature the first gallery", kind: "checkbox", hint: "On the first page, the first gallery takes the whole row." },
     { name: "showDates", label: "Show dates", kind: "checkbox" },
     { name: "hideEmpty", label: `Leave out galleries with no ${items} yet`, kind: "checkbox" },
     { name: "previews", label: `Small previews under each cover`, kind: "number", hint: `From 0 to ${MAX_PREVIEWS}: the gallery's next ${items}, then how many more there are.` },
@@ -122,15 +126,37 @@ export function GalleryHeader({
 
 export function galleryListClassNames(block: string, name: string) {
   return [
-    { selector: `.${block}--plain, .${block}--cards`, description: `${name}: its layout setting` },
+    { selector: `.${block}--plain, .${block}--cards, .${block}--list`, description: `${name}: its layout setting` },
+    { selector: `.${block}__item--feature`, description: `${name}: the featured first gallery (Feature the first gallery)` },
     { selector: `.${block}__previews`, description: `${name}: the small previews under a cover` },
     { selector: `.${block}__preview`, description: `${name}: one small preview` },
     { selector: `.${block}__more`, description: `${name}: how many more there are, after the previews` },
   ];
 }
 
+/**
+ * How a list shows its gallery at `index`: its class, and its cover's sizes.
+ * With `featureFirst`, the first gallery on the first page is the feature,
+ * across the whole row.
+ */
+export function listItem(block: string, { featureFirst, pageNumber }: { featureFirst: boolean; pageNumber: number }, index: number) {
+  const feature = featureFirst && pageNumber === 1 && index === 0;
+  return feature
+    ? { className: `${block}__item ${block}__item--feature`, coverSizes: "(min-width: 60rem) 60rem, 100vw" }
+    : { className: `${block}__item`, coverSizes: "(min-width: 40rem) 20rem, 100vw" };
+}
+
 export function galleryListCss(block: string) {
-  return `.${block}__previews {
+  return `.${block}--list .${block}__items {
+  grid-template-columns: 1fr;
+}
+.${block}__item--feature {
+  grid-column: 1 / -1;
+}
+.${block}__item--feature .${block}__cover {
+  aspect-ratio: 16 / 9;
+}
+.${block}__previews {
   display: flex;
   gap: var(--bc-space-1);
   margin-block: var(--bc-space-1);

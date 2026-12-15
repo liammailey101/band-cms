@@ -22,6 +22,9 @@ const id = () => uuid("id").primaryKey().defaultRandom();
 const createdAt = () =>
   timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
+/** Why a Workspace is Suspended (#273): payment not made, or a Platform owner's decision. */
+export const suspensionCause = pgEnum("suspension_cause", ["payment", "by-hand"]);
+
 /** One management company's account (CONTEXT.md: Workspace). */
 export const workspaces = pgTable("workspaces", {
   id: id(),
@@ -34,10 +37,12 @@ export const workspaces = pgTable("workspaces", {
   paymentDueBy: timestamp("payment_due_by", { withTimezone: true }),
   /** When it became a Suspended Workspace (CONTEXT.md); null while it isn't. */
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  /** Why it is Suspended (#273): "payment" lifts by itself once it pays; "by-hand" only a Platform owner lifts. Set with `suspendedAt`. */
+  suspendedFor: suspensionCause("suspended_for"),
   /** When it became a Closed Workspace (CONTEXT.md); null while it isn't. */
   closedAt: timestamp("closed_at", { withTimezone: true }),
   createdAt: createdAt(),
-});
+}, (t) => [check("workspaces_suspended_with_cause", sql`(${t.suspendedAt} is null) = (${t.suspendedFor} is null)`)]);
 
 /**
  * A person who works in one Workspace (CONTEXT.md: Staff). The same email can
@@ -1359,6 +1364,8 @@ export const billingAccounts = pgTable("billing_accounts", {
   stripeSubscriptionId: text("stripe_subscription_id"),
   /** Stripe's subscription status (active, past_due, canceled...), or null before payment details are added. */
   status: text("status"),
+  /** When Stripe made the event that set `status`: older events arriving late are ignored (#273). */
+  statusAt: timestamp("status_at", { withTimezone: true }),
   /** The billed Sites (every Plan) last sent to Stripe. */
   quantity: integer("quantity"),
   /** The billed Plus Sites last sent to Stripe, as the Plus add-on. */

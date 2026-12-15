@@ -93,7 +93,7 @@ describe("photo galleries on Sites", () => {
     expect(masonry).not.toContain("c-photo-gallery__lightbox");
 
     const carousel = (await visit(site, "/carousel")).html;
-    expect(carousel).toContain('<div class="c-photo-gallery__scroller" tabindex="0" role="region" aria-label="Belfast, scroll sideways for more"><ul class="c-photo-gallery__items">');
+    expect(carousel).toContain('<div class="c-photo-gallery__scroller" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Belfast, scroll sideways for more"><ul class="c-photo-gallery__items">');
     expect(carousel).not.toContain("<figcaption>");
   });
 

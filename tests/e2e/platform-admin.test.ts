@@ -3,9 +3,10 @@ import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
 import { eq } from "drizzle-orm";
-import { workspaces } from "@/db/schema";
+import { artists, sites, workspaces } from "@/db/schema";
 import { recordPlatformChange } from "@/platform/platform-log";
 import { addPlatformStaff } from "@/platform/platform-staff";
+import { givenWorkspace } from "../fixtures";
 import { totpCode, totpStep } from "@/platform/totp";
 import { baseUrl, platformDomain, send, type HttpResponse } from "./http";
 import { adminHost, emailsTo, latestLinkFor, signInAs, signInWithLink } from "./outbox";
@@ -51,6 +52,7 @@ describe("Platform admin sign-in", () => {
   const ownerEmail = `owner-${run}@bandcms.test`;
   const supportEmail = `support-${run}@bandcms.test`;
   let ownerCookie = "";
+  let pilot = { id: "", cookie: "" };
 
   beforeAll(async () => {
     await addPlatformStaff(getDb(), { email: ownerEmail, name: "Platform Owner", role: "owner" }, TEST_ACTOR);
@@ -114,6 +116,12 @@ describe("Platform admin sign-in", () => {
     expect((await send(platformHost, "/", { cookie: supportCookie })).body).not.toContain('href="/staff"');
     expect((await send(platformHost, "/staff", { cookie: supportCookie })).status).toBe(404);
     expect((await send(platformHost, "/staff/add", { form: { name: "X", email: `x-${run}@bandcms.test`, role: "owner" }, cookie: supportCookie })).status).toBe(403);
+    const [mango] = await getDb().select().from(workspaces).where(eq(workspaces.slug, "midnight-mango"));
+    const [undertones] = await getDb().select().from(sites).where(eq(sites.subdomain, "undertones"));
+    expect((await send(platformHost, `/workspaces/${mango.id}/sites/${undertones.id}`, { cookie: supportCookie })).status).toBe(404);
+    expect((await send(platformHost, `/workspaces/${mango.id}/sites/${undertones.id}/billing`, { form: { plan: "pro", freeUntil: "", reason: "x" }, cookie: supportCookie })).status).toBe(403);
+    expect((await send(platformHost, `/workspaces/${mango.id}/free-builds`, { form: { count: "2", reason: "x" }, cookie: supportCookie })).status).toBe(403);
+    expect((await send(platformHost, `/workspaces/${mango.id}`, { cookie: supportCookie })).body).not.toContain("Give free builds");
   });
 
   it("logs every change in the Platform log, and shows a Workspace's owners theirs", async () => {
@@ -161,6 +169,69 @@ describe("Platform admin sign-in", () => {
     expect(home.status).toBe(200);
     expect(home.body).toContain(`Pilot ${run}`);
     expect((await send(platformHost, created.headers.location as string, { cookie: ownerCookie })).body).not.toContain(`${ownerOf}, invited`);
+    pilot = { id: /\/workspaces\/([0-9a-f-]{36})/.exec(created.headers.location as string)![1], cookie };
+  });
+
+  it("makes a Site free on a Plan, with a reason its owners see", async () => {
+    const [artist] = await getDb().insert(artists).values({ workspaceId: pilot.id, name: `Pilot Band ${run}` }).returning();
+    const [site] = await getDb().insert(sites).values({ artistId: artist.id, name: `Pilot Site ${run}`, subdomain: `pilot-site-${run}` }).returning();
+    const screen = `/workspaces/${pilot.id}/sites/${site.id}`;
+    expect((await send(platformHost, `/workspaces/${pilot.id}`, { cookie: ownerCookie })).body).toContain(`href="${screen}"`);
+    expect((await send(platformHost, screen, { cookie: ownerCookie })).status).toBe(200);
+
+    const nextYear = `${new Date().getUTCFullYear() + 1}-12-10`;
+    const missing = await send(platformHost, `${screen}/billing`, { form: { plan: "pro", freeUntil: nextYear, reason: " " }, cookie: ownerCookie });
+    expect(missing.headers.location).toBe(`${screen}?error=reason-missing&field=reason&plan=pro&freeUntil=${nextYear}`);
+    expect((await send(platformHost, missing.headers.location as string, { cookie: ownerCookie })).body).toContain(`value="${nextYear}"`);
+    const saved = await send(platformHost, `${screen}/billing`, { form: { plan: "pro", freeUntil: nextYear, reason: "Pilot terms" }, cookie: ownerCookie });
+    expect(saved.headers.location).toBe(`${screen}?saved=1`);
+    const [after] = await getDb().select().from(sites).where(eq(sites.id, site.id));
+    expect(after.plan).toBe("pro");
+    expect(after.freeUntil).not.toBeNull();
+
+    const changes = await send(adminHost, `/pilot-${run}/band-cms-changes`, { cookie: pilot.cookie });
+    expect(changes.body).toContain(`Band CMS made Pilot Site ${run} free until 10 December ${new Date().getUTCFullYear() + 1} and put it on Pro (was Standard)`);
+    expect(changes.body).toContain("Pilot terms");
+
+    const back = { plan: "standard", freeUntil: "", reason: "Pilot over" };
+    expect((await send(platformHost, `${screen}/billing`, { form: back, cookie: ownerCookie })).headers.location).toBe(`${screen}?error=standard-needs-confirming&field=confirmedStandard&plan=standard`);
+    expect((await send(platformHost, `${screen}/billing`, { form: { ...back, confirmedStandard: "yes" }, cookie: ownerCookie })).headers.location).toBe(`${screen}?saved=1`);
+    expect((await send(platformHost, `${screen}/billing`, { form: { ...back, confirmedStandard: "yes" }, cookie: ownerCookie })).headers.location).toBe(`${screen}?unchanged=1`);
+  });
+
+  it("gives a Workspace free AI builds, with a reason its owners see", async () => {
+    const refused = await send(platformHost, `/workspaces/${pilot.id}/free-builds`, { form: { count: "50", reason: "Pilot" }, cookie: ownerCookie });
+    expect(refused.headers.location).toBe(`/workspaces/${pilot.id}?form=ai&error=free-builds-invalid&field=count&count=50#ai`);
+    const given = await send(platformHost, `/workspaces/${pilot.id}/free-builds`, { form: { count: "2", reason: "Pilot terms" }, cookie: ownerCookie });
+    expect(given.headers.location).toBe(`/workspaces/${pilot.id}?given=1#ai`);
+    expect((await send(platformHost, `/workspaces/${pilot.id}`, { cookie: ownerCookie })).body).toMatch(/Free builds left<\/dt><dd>2<\/dd>/);
+    const changes = await send(adminHost, `/pilot-${run}/band-cms-changes`, { cookie: pilot.cookie });
+    expect(changes.body).toContain("Band CMS gave you 2 free builds of the AI site creator, to use on Sites of your choosing (2 left)");
+  });
+
+  it("suspends a Workspace by hand: its Sites go offline and its admin takes no changes but paying", async () => {
+    const [site] = await getDb().select().from(sites).where(eq(sites.subdomain, `pilot-site-${run}`));
+    const refused = await send(platformHost, `/workspaces/${pilot.id}/suspend`, { form: { reason: "" }, cookie: ownerCookie });
+    expect(refused.headers.location).toBe(`/workspaces/${pilot.id}?form=standing&error=reason-missing&field=reason#standing`);
+    const suspended = await send(platformHost, `/workspaces/${pilot.id}/suspend`, { form: { reason: "Checking a report" }, cookie: ownerCookie });
+    expect(suspended.headers.location).toBe(`/workspaces/${pilot.id}?suspended=1#standing`);
+
+    const offline = await send(`${site.subdomain}.${platformDomain}`, "/");
+    expect(offline.status).toBe(503);
+    expect(offline.body).toContain("This site is temporarily unavailable");
+    const blocked = await send(adminHost, `/pilot-${run}/artists`, { form: { name: "New band" }, cookie: pilot.cookie });
+    expect(blocked.status).toBe(403);
+    expect(blocked.body).toContain("This Workspace is suspended");
+    const autosave = await send(adminHost, `/pilot-${run}/artists`, { form: { name: "New band" }, cookie: pilot.cookie, headers: { accept: "application/json" } });
+    expect(JSON.parse(autosave.body)).toMatchObject({ error: "workspace-suspended" });
+    const billing = await send(adminHost, `/pilot-${run}/billing`, { cookie: pilot.cookie });
+    expect(billing.status).toBe(200);
+    expect(billing.body).toContain("Band CMS has suspended this Workspace");
+    expect((await send(adminHost, `/pilot-${run}/band-cms-changes`, { cookie: pilot.cookie })).body).toContain("Checking a report");
+
+    expect((await send(platformHost, `/workspaces/${pilot.id}/lift`, { form: { reason: "All fine" }, cookie: ownerCookie })).headers.location).toBe(`/workspaces/${pilot.id}?lifted=1#standing`);
+    const [after] = await getDb().select().from(workspaces).where(eq(workspaces.id, pilot.id));
+    expect(after.suspendedAt).toBeNull();
   });
 
   it("signs out", async () => {
@@ -245,7 +316,13 @@ describe("Platform admin in a browser", () => {
       await page.getByRole("button", { name: "Finish setting up" }).click();
       await page.waitForURL(platform("/"));
       const [mango] = await getDb().select().from(workspaces).where(eq(workspaces.slug, "midnight-mango"));
-      for (const path of ["/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/log", "/staff", "/staff?error=email-taken&field=email"]) {
+      const [undertones] = await getDb().select().from(sites).where(eq(sites.subdomain, "undertones"));
+      const siteScreen = `/workspaces/${mango.id}/sites/${undertones.id}`;
+      const plusOwner = await givenWorkspace(getDb(), { name: `A11y ${colorScheme} ${run}`, slug: `a11y-${colorScheme}-${run}` });
+      const [plusArtist] = await getDb().insert(artists).values({ workspaceId: plusOwner.id, name: "A11y Band" }).returning();
+      const [plusSite] = await getDb().insert(sites).values({ artistId: plusArtist.id, name: "A11y Site", subdomain: `a11y-${colorScheme}-${run}`, plan: "pro" }).returning();
+      const plusScreen = `/workspaces/${plusOwner.id}/sites/${plusSite.id}`;
+      for (const path of ["/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, `/workspaces/${mango.id}?form=ai&error=free-builds-invalid&field=count&count=50`, `/workspaces/${mango.id}?form=standing&error=reason-missing&field=reason`, siteScreen, `${siteScreen}?error=date-not-future&field=freeUntil&freeUntil=2020-01-01`, `${siteScreen}?saved=1`, `${plusScreen}?error=standard-needs-confirming&field=confirmedStandard&plan=standard`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/log", "/staff", "/staff?error=email-taken&field=email"]) {
         expect(await violations(page, platform(path)), `${colorScheme} ${path}`).toEqual([]);
       }
       const memberHref = await page.locator('main a[href^="/staff/"]').first().getAttribute("href");

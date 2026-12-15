@@ -20,6 +20,8 @@ import { Field } from "@/admin/components/field";
 import { FormError } from "@/admin/components/form-error";
 import { Notice } from "@/admin/components/notice";
 import { Button } from "@/admin/ui/button";
+import { TextAreaField } from "@/admin/components/text-area-field";
+import { MOST_FREE_BUILDS_AT_ONCE } from "@/platform/free-builds";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
 
@@ -38,7 +40,11 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
   const { workspace, billing, ai } = detail;
   const [logEntries, invitations] = await Promise.all([listPlatformLog(db, { workspaceId: workspace.id }, { page: 1, size: LOG_SHOWN }), pendingOwnerInvitations(db, workspace.id)]);
   const error = platformErrorMessage(query.error);
-  const notice = query.created ? "Workspace created. Its owner has been emailed an invitation." : query.invited ? "Invitation sent." : query.resent ? "Invitation sent again, with a new link." : query.cancelled ? "Invitation cancelled." : null;
+  // Each form shows only its own refusals: free builds (`form=ai`), suspension (`form=standing`), else invitations.
+  const aiError = query.form === "ai" ? error : null;
+  const standingError = query.form === "standing" ? error : null;
+  const inviteError = query.form ? null : error;
+  const notice = query.created ? "Workspace created. Its owner has been emailed an invitation." : query.invited ? "Invitation sent." : query.resent ? "Invitation sent again, with a new link." : query.cancelled ? "Invitation cancelled." : query.given ? "Free builds given. The Workspace's owners can see them and your reason." : query.suspended ? "Workspace suspended. Its Sites show a temporarily unavailable page within a few seconds." : query.lifted ? "Suspension lifted. Its Sites are available again within a few seconds." : null;
 
   return (
     <>
@@ -77,7 +83,15 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
                     : artist.sites.map((site) => (
                         <TableRow key={site.id}>
                           <TableCell>{artist.name}</TableCell>
-                          <TableCell>{site.name}</TableCell>
+                          <TableCell>
+                            {me.role === "owner" ? (
+                              <Link href={`/workspaces/${workspace.id}/sites/${site.id}`} className="font-medium underline underline-offset-4">
+                                {site.name}
+                              </Link>
+                            ) : (
+                              site.name
+                            )}
+                          </TableCell>
                           <TableCell>{`${site.subdomain}.${platformDomain()}`}</TableCell>
                           <TableCell>{PLAN_NAMES[site.plan]}</TableCell>
                           <TableCell>{site.freeUntil ? formatSiteDate(site.freeUntil) : "Billed"}</TableCell>
@@ -112,22 +126,48 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
             ) : null}
           </SectionCard>
 
-          <SectionCard title="AI site creator">
-            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-              <dt className="text-muted-foreground">Creator bought</dt>
-              <dd>{ai.creatorsPaid}</dd>
-              <dt className="text-muted-foreground">Creator given free</dt>
-              <dd>{ai.creatorsFree}</dd>
-              <dt className="text-muted-foreground">Free builds left</dt>
-              <dd>{ai.freeCreatorsLeft}</dd>
-              <dt className="text-muted-foreground">Step packs bought</dt>
-              <dd>{ai.stepPacksPaid}</dd>
-              <dt className="text-muted-foreground">Step packs given free</dt>
-              <dd>{ai.stepPacksFree}</dd>
-              <dt className="text-muted-foreground">AI steps this month</dt>
-              <dd>{ai.stepsThisMonth}</dd>
-            </dl>
-          </SectionCard>
+          <div id="ai" className="scroll-mt-20">
+            <SectionCard title="AI site creator">
+              <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+                <dt className="text-muted-foreground">Creator bought</dt>
+                <dd>{ai.creatorsPaid}</dd>
+                <dt className="text-muted-foreground">Creator given free</dt>
+                <dd>{ai.creatorsFree}</dd>
+                <dt className="text-muted-foreground">Free builds left</dt>
+                <dd>{ai.freeCreatorsLeft}</dd>
+                <dt className="text-muted-foreground">Step packs bought</dt>
+                <dd>{ai.stepPacksPaid}</dd>
+                <dt className="text-muted-foreground">Step packs given free</dt>
+                <dd>{ai.stepPacksFree}</dd>
+                <dt className="text-muted-foreground">AI steps this month</dt>
+                <dd>{ai.stepsThisMonth}</dd>
+              </dl>
+              {me.role === "owner" ? (
+                <form method="post" action={`/workspaces/${workspace.id}/free-builds`} className="grid gap-4 border-t pt-4">
+                  <h3 className="font-semibold">Give free builds</h3>
+                  <FormError message={query.field ? null : aiError} />
+                  <Field
+                    id="free-count"
+                    name="count"
+                    label="How many"
+                    hint="Its owners use each on a Site of their choosing, instead of paying for the creator."
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={MOST_FREE_BUILDS_AT_ONCE}
+                    required
+                    defaultValue={query.count ?? ""}
+                    className="w-24"
+                    error={query.field === "count" ? aiError : null}
+                  />
+                  <TextAreaField id="free-reason" name="reason" label="Reason" hint="The Workspace's owners see this." maxLength={500} rows={2} required focusOnError error={query.field === "reason" ? aiError : null} />
+                  <div>
+                    <Button type="submit">Give free builds</Button>
+                  </div>
+                </form>
+              ) : null}
+            </SectionCard>
+          </div>
         </div>
 
         <SectionCard title="Staff">
@@ -157,7 +197,7 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
         {me.role === "owner" ? (
           <div id="invitations" className="scroll-mt-20">
             <SectionCard title="Owner invitations">
-              <FormError message={query.field ? null : error} />
+              <FormError message={query.field ? null : inviteError} />
               {invitations.length === 0 ? (
                 <p>Every owner has signed in.</p>
               ) : (
@@ -191,9 +231,51 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
                 </ul>
               )}
               <form method="post" action={`/workspaces/${workspace.id}/invite`} className="grid gap-4 border-t pt-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-                <Field id="invite-ownerName" name="ownerName" label="Owner's name" maxLength={200} autoComplete="off" error={query.field === "ownerName" ? error : null} />
-                <Field id="invite-ownerEmail" name="ownerEmail" label="Owner's email address" type="email" required autoComplete="off" error={query.field === "ownerEmail" ? error : null} />
+                <Field id="invite-ownerName" name="ownerName" label="Owner's name" maxLength={200} autoComplete="off" error={query.field === "ownerName" ? inviteError : null} />
+                <Field id="invite-ownerEmail" name="ownerEmail" label="Owner's email address" type="email" required autoComplete="off" error={query.field === "ownerEmail" ? inviteError : null} />
                 <Button type="submit">Invite an owner</Button>
+              </form>
+            </SectionCard>
+          </div>
+        ) : null}
+
+        {me.role === "owner" && !workspace.closedAt ? (
+          <div id="standing" className="scroll-mt-20">
+            <SectionCard title="Suspension">
+              <p>
+                {workspace.suspendedFor === "payment"
+                  ? `Suspended for non-payment since ${formatSiteDate(workspace.suspendedAt!)}. It lifts by itself once it pays.`
+                  : workspace.suspendedFor === "by-hand"
+                    ? `Suspended by Band CMS since ${formatSiteDate(workspace.suspendedAt!)}. Only a Platform owner can lift it.`
+                    : "Not suspended. Suspending it makes its Sites show a temporarily unavailable page and stops changes in its admin; its Staff can still sign in, pay and export. Nothing is deleted."}
+              </p>
+              <form method="post" action={`/workspaces/${workspace.id}/${workspace.suspendedFor ? "lift" : "suspend"}`} className="grid gap-4">
+                <FormError message={query.field ? null : standingError} />
+                <TextAreaField
+                  id="standing-reason"
+                  name="reason"
+                  label="Reason"
+                  hint={workspace.suspendedFor === "payment" ? "The Workspace's owners see this. If it still owes money, the next daily check suspends it again." : "The Workspace's owners see this."}
+                  maxLength={500}
+                  rows={2}
+                  required
+                  focusOnError
+                  error={query.field === "reason" ? standingError : null}
+                />
+                <div className="flex flex-wrap gap-3">
+                  {workspace.suspendedFor ? (
+                    <Button type="submit">Lift suspension</Button>
+                  ) : (
+                    <Button type="submit" variant="destructive">
+                      Suspend Workspace
+                    </Button>
+                  )}
+                  {workspace.suspendedFor === "payment" ? (
+                    <Button type="submit" variant="destructive-outline" formAction={`/workspaces/${workspace.id}/suspend`}>
+                      Keep suspended by hand
+                    </Button>
+                  ) : null}
+                </div>
               </form>
             </SectionCard>
           </div>

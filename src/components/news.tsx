@@ -173,10 +173,11 @@ function ListedPostItem({ post, block, headingLevel, showSummary, showCover, sho
             {summary}
           </>
         ) : (
+          // The cover comes after the title in source (Inclusive Components cards), and shows above it (CSS order).
           <>
-            {cover}
             {bylineFirst ? byline : null}
             {title}
+            {cover}
             {bylineFirst ? null : byline}
             {summary}
           </>
@@ -430,6 +431,13 @@ export const newsListComponent = defineComponent<NewsListProps, NewsListData>({
 }
 .c-news-list--headlines .c-news-list__items {
   gap: var(--bc-space-2);
+}
+.c-news-list--cards .c-news-list__items > .c-news-list__item > article {
+  display: flex;
+  flex-direction: column;
+}
+.c-news-list--cards .c-news-list__items > .c-news-list__item > article > .c-news-list__cover {
+  order: -1;
 }
 .c-news-list__cover {
   width: 100%;

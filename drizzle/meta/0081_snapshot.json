@@ -1,5 +1,5 @@
 {
-  "id": "c36ff328-b17c-45f7-b3bf-51b1aae8f522",
+  "id": "07aa4859-3b0f-4459-82cf-b0e5903deeda",
   "prevId": "503def0f-857b-47bf-914b-d354c2edc0fd",
   "version": "7",
   "dialect": "postgresql",
@@ -1471,6 +1471,12 @@
         "status": {
           "name": "status",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status_at": {
+          "name": "status_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -6832,245 +6838,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.site_wizard_images": {
-      "name": "site_wizard_images",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "wizard_id": {
-          "name": "wizard_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "filename": {
-          "name": "filename",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "content_type": {
-          "name": "content_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "size": {
-          "name": "size",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "tags": {
-          "name": "tags",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "site_wizard_images_wizard": {
-          "name": "site_wizard_images_wizard",
-          "columns": [
-            {
-              "expression": "wizard_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "site_wizard_images_wizard_id_site_wizards_id_fk": {
-          "name": "site_wizard_images_wizard_id_site_wizards_id_fk",
-          "tableFrom": "site_wizard_images",
-          "tableTo": "site_wizards",
-          "columnsFrom": [
-            "wizard_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.site_wizard_links": {
-      "name": "site_wizard_links",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "wizard_id": {
-          "name": "wizard_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "tags": {
-          "name": "tags",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "shots": {
-          "name": "shots",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "own_site": {
-          "name": "own_site",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "own_site_confirmed_by": {
-          "name": "own_site_confirmed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "own_site_confirmed_at": {
-          "name": "own_site_confirmed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "site_wizard_links_wizard": {
-          "name": "site_wizard_links_wizard",
-          "columns": [
-            {
-              "expression": "wizard_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "site_wizard_links_one_own_site": {
-          "name": "site_wizard_links_one_own_site",
-          "columns": [
-            {
-              "expression": "wizard_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"site_wizard_links\".\"own_site\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "site_wizard_links_wizard_id_site_wizards_id_fk": {
-          "name": "site_wizard_links_wizard_id_site_wizards_id_fk",
-          "tableFrom": "site_wizard_links",
-          "tableTo": "site_wizards",
-          "columnsFrom": [
-            "wizard_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "site_wizard_links_own_site_confirmed_by_staff_id_fk": {
-          "name": "site_wizard_links_own_site_confirmed_by_staff_id_fk",
-          "tableFrom": "site_wizard_links",
-          "tableTo": "staff",
-          "columnsFrom": [
-            "own_site_confirmed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.site_wizard_photos": {
       "name": "site_wizard_photos",
       "schema": "",
@@ -8912,6 +8679,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "suspended_for": {
+          "name": "suspended_for",
+          "type": "suspension_cause",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
         "closed_at": {
           "name": "closed_at",
           "type": "timestamp with time zone",
@@ -8939,7 +8713,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "workspaces_suspended_with_cause": {
+          "name": "workspaces_suspended_with_cause",
+          "value": "(\"workspaces\".\"suspended_at\" is null) = (\"workspaces\".\"suspended_for\" is null)"
+        }
+      },
       "isRLSEnabled": false
     }
   },
@@ -9118,6 +8897,14 @@
         "sent",
         "failed",
         "cancelled"
+      ]
+    },
+    "public.suspension_cause": {
+      "name": "suspension_cause",
+      "schema": "public",
+      "values": [
+        "payment",
+        "by-hand"
       ]
     }
   },

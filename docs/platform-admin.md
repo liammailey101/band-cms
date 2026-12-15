@@ -54,3 +54,35 @@ Lost a phone or passkey? A Platform owner resets that person's second step (Plat
 - **New Workspace** (`/workspaces/new`): name, admin address (`admin.<PLATFORM_DOMAIN>/<slug>`; letters, numbers and hyphens, a few reserved) and the first owner's name and email. The owner gets the usual Staff invitation email (7-day sign-in link, "Band CMS" as the inviter) and lands in their new Workspace. The email is sent inside the transaction, so a failed send leaves nothing behind.
 - A Workspace's page lists **owner invitations** not yet used (an owner whose sign-in links have never been used): **Send again** (a new 7-day link) or **Cancel invitation** (the account goes, so its links stop working), and a form to invite another owner. All logged; owners see creation, invitations and cancellations under Changes by Band CMS.
 - **30 days to pay**: an invited Workspace has `payment_due_by` 30 days after it was made. While it has billed Sites (not every Site free) and no payment details, its owners see "N days left to add payment details" over every admin screen (`paymentDue`, `src/billing/payment-due.ts`). What happens when the time is up comes with Suspended Workspaces (#273).
+
+## Free periods and Plans for Sites
+
+`src/platform/site-billing.ts` (#271), Platform owners only. This replaces the old `billing:free-site` script.
+
+- **A Site** (`/workspaces/<id>/sites/<siteId>`, linked from the Workspace's Artists and Sites table): set its Plan and a "free until" date (UK midnight; empty = billed as usual), always with a reason the Workspace's owners see.
+- On a Plus or Pro Site the screen lists what moving to Standard stops (`stopsOnStandard`, as on the owner's own Move to Standard screen), and choosing Standard needs its tick box. Plus features start or stop as they do on the owner's Billing screen (`changePlusFeatures`); nothing is deleted. The Site is changed under a row lock, so a Plan the owner changes meanwhile isn't overwritten unseen.
+- A refused save keeps the Plan and date typed (`handlePlatformForm`'s `keep`), but not the reason, which stays out of addresses. Saving with nothing changed logs nothing.
+- Each change is one Platform log entry (`site.billing_changed`, with the reason), shown to owners as, for example, "Band CMS made Undertones free until 10 December 2027 and put it on Pro (was Standard)". Stripe is then brought in step (`syncBillingAfterChange`).
+- Pilot: give the pilot Sites Pro free for a year here instead of the script.
+
+## Free AI builds
+
+`src/platform/free-builds.ts` (#272), Platform owners only. This replaces the old `billing:free-creators` script.
+
+- On a Workspace's page, the AI site creator card shows the free builds left and a **Give free builds** form (1 to 20 at once, with a reason). They add to what the Workspace has; its owners use each on a Site of their choosing instead of paying for the creator.
+- Logged as `workspace.free_builds_given`; owners see, for example, "Band CMS gave you 2 free builds of the AI site creator, to use on Sites of your choosing (2 left)".
+- Pilot: give Midnight Mango its 2 free builds here, unless the old script already did (check "Free builds left" first).
+
+## Suspended Workspaces
+
+`src/billing/standing.ts` and `src/routing/workspace-availability.ts` (#273). CONTEXT.md: Suspended Workspace.
+
+- **By itself** (`checkStanding`): a Workspace with billed Sites is Suspended (`suspended_for = 'payment'`) when Stripe's status is `unpaid` or `canceled` (the retries ended, or the owner cancelled), or when an invited Workspace's `payment_due_by` has passed with no payment details. Checked on every Stripe subscription event and in the daily `/_jobs/billing-sync` run (`checkAllStanding`), which email the owners both ways; both are logged as Billing. Paying lifts it at once; so does every Site going free (checked after every Site billing change, which only ever lifts). Stripe events older than the status we hold (`billing_accounts.status_at`) are ignored, since Stripe may deliver them out of order.
+- **While a payment fails** (Stripe `past_due`): owners are emailed once and see a banner over every admin screen until it is paid or the retries end. In Stripe's settings, set "if all retries for a payment fail" to **mark the subscription as unpaid** (cancelling works too, but the owner must then start a new Checkout).
+- **By hand** (Workspace page, Platform owners): Suspend or Lift, with a reason owners see. A suspension by hand (`by-hand`) isn't lifted by paying. On a Workspace suspended for non-payment, "Keep suspended by hand" turns it into one. Lifting a non-payment suspension while money is still owed lasts until the next daily check.
+- **What it stops**, in `proxy.ts`, so every route is covered:
+  - Its Sites answer every address with a plain "This site is temporarily unavailable" page (503, `noindex`, nothing about money).
+  - Its admin refuses every change (403 page with a link to Billing) except signing in and out, Billing, Get help, screen preferences, Artist and Fan exports and deleting a Fan on request. So nothing can be published or saved; reading works.
+  - Everyone sees a banner saying so; owners get the Billing link.
+  - The proxy remembers each answer for 10 seconds, so a change can take that long to show.
+- Nothing is deleted.
