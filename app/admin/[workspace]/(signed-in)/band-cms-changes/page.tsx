@@ -37,7 +37,7 @@ export default async function BandCmsChangesPage({ params, searchParams }: Props
               <TableCell className="whitespace-nowrap">
                 <time dateTime={entry.at.toISOString()}>{formatSiteDateTime(entry.at)}</time>
               </TableCell>
-              <TableCell className="whitespace-normal">{entry.summary}</TableCell>
+              <TableCell className="whitespace-normal">{entry.ownerSummary}</TableCell>
               <TableCell className="whitespace-normal">{entry.reason ?? ""}</TableCell>
             </TableRow>
           ))}

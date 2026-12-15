@@ -29,11 +29,8 @@ function checkedDetails(input: { email: string; name: string; role: string }) {
   return { email, name, role: input.role as PlatformRole };
 }
 
-/**
- * Add a Platform staff member: by the deploy script for the first Platform
- * owner (and test set-up), or by a Platform owner. Logged in the Platform log.
- */
-export async function addPlatformStaff(db: Db, input: { email: string; name: string; role: string }, actor: PlatformActor = { script: "npm run platform:add-owner" }) {
+/** Add a Platform staff member: by the deploy script for the first Platform owner, or by a Platform owner. Logged in the Platform log. */
+export async function addPlatformStaff(db: Db, input: { email: string; name: string; role: string }, actor: PlatformActor) {
   const details = checkedDetails(input);
   return db.transaction(async (tx) => {
     const [added] = await tx.insert(platformStaff).values(details).onConflictDoNothing().returning();

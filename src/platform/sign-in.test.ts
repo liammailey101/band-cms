@@ -22,6 +22,7 @@ import {
 } from "./sign-in";
 import { totpCode, totpStep } from "./totp";
 
+const TEST_ACTOR = { script: "test set-up" };
 const db = useTestDb({ beforeEach, afterAll });
 const origin = "https://platform.bandcms.test";
 const rp = { id: "platform.bandcms.test", origin };
@@ -54,7 +55,7 @@ async function firstSignIn(email: string, now = new Date()) {
 
 describe("Platform admin sign-in", () => {
   it("emails a link to the Platform admin's own address", async () => {
-    await addPlatformStaff(db, { email: "LL@BandCMS.test", name: "LL", role: "owner" });
+    await addPlatformStaff(db, { email: "LL@BandCMS.test", name: "LL", role: "owner" }, TEST_ACTOR);
     const { mailer, sent } = recordingMailer();
     await requestPlatformSignInLink(db, mailer, { email: " ll@bandcms.test ", origin });
     expect(sent).toEqual([{ kind: "platform-sign-in", to: "ll@bandcms.test", link: expect.stringMatching(/^https:\/\/platform\.bandcms\.test\/sign-in\/verify\?token=[\w-]{40,}$/) }]);
@@ -65,7 +66,7 @@ describe("Platform admin sign-in", () => {
   });
 
   it("sends at most five links an hour to one address", async () => {
-    await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" });
+    await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" }, TEST_ACTOR);
     const now = new Date();
     for (let i = 0; i < PLATFORM_LINKS_PER_HOUR; i++) expect(await linkToken("ll@bandcms.test", now)).not.toBeNull();
     expect(await linkToken("ll@bandcms.test", now)).toBeNull();
@@ -73,21 +74,21 @@ describe("Platform admin sign-in", () => {
   });
 
   it("is not signed in by the link alone", async () => {
-    await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" });
+    await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" }, TEST_ACTOR);
     const half = await halfSignedIn("ll@bandcms.test");
     expect(await findSignedInPlatformStaff(db, half)).toBeNull();
     expect((await findPlatformSession(db, half))?.session.stage).toBe("second-step");
   });
 
   it("uses each link once", async () => {
-    await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" });
+    await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" }, TEST_ACTOR);
     const token = (await linkToken("ll@bandcms.test"))!;
     expect(await redeemPlatformSignInLink(db, { token })).not.toBeNull();
     expect(await redeemPlatformSignInLink(db, { token })).toBeNull();
   });
 
   it("sets up an authenticator app on first sign-in, then signs in under a new token for 8 hours", async () => {
-    await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" });
+    await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" }, TEST_ACTOR);
     const now = new Date("2026-12-15T10:00:00Z");
     const half = await halfSignedIn("ll@bandcms.test", now);
     const found = (await findPlatformSession(db, half, now))!;
@@ -108,7 +109,7 @@ describe("Platform admin sign-in", () => {
   });
 
   it("asks for a code from the app next time, and never takes the same code twice", async () => {
-    await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" });
+    await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" }, TEST_ACTOR);
     const now = new Date("2026-12-15T10:00:00Z");
     const { secret } = await firstSignIn("ll@bandcms.test", now);
 
@@ -129,7 +130,7 @@ describe("Platform admin sign-in", () => {
   });
 
   it("ends the half-finished sign-in after five wrong codes", async () => {
-    await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" });
+    await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" }, TEST_ACTOR);
     await firstSignIn("ll@bandcms.test");
     const half = await halfSignedIn("ll@bandcms.test");
     for (let i = 1; i < MAX_WRONG_CODES; i++) {
@@ -140,7 +141,7 @@ describe("Platform admin sign-in", () => {
   });
 
   it("counts wrong codes sent at the same moment", async () => {
-    await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" });
+    await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" }, TEST_ACTOR);
     await firstSignIn("ll@bandcms.test");
     const half = await halfSignedIn("ll@bandcms.test");
     const found = await findPlatformSession(db, half);
@@ -149,14 +150,14 @@ describe("Platform admin sign-in", () => {
   });
 
   it("signs out", async () => {
-    await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" });
+    await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" }, TEST_ACTOR);
     const { token } = await firstSignIn("ll@bandcms.test");
     await endPlatformSession(db, token);
     expect(await findSignedInPlatformStaff(db, token)).toBeNull();
   });
 
   it("removes nothing when a removed person's old session comes back", async () => {
-    const added = await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" });
+    const added = await addPlatformStaff(db, { email: "ll@bandcms.test", name: "LL", role: "owner" }, TEST_ACTOR);
     const { token } = await firstSignIn("ll@bandcms.test");
     await db.delete(platformStaff).where(eq(platformStaff.id, added.id));
     expect(await findSignedInPlatformStaff(db, token)).toBeNull();

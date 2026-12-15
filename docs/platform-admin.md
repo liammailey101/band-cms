@@ -36,6 +36,6 @@ Lost a phone or passkey? A Platform owner resets that person's second step (Plat
 
 - Every Platform admin change calls `recordPlatformChange` **inside the transaction that makes it**, so a change and its entry stand or fall together. An entry has who (Platform staff, or a named script or job), when, the kind (`PLATFORM_LOG_KINDS`, which the log's filter lists), a summary for Platform staff, details, and the reason where one was asked for.
 - An entry about a Workspace copies the Workspace's id and name (not a foreign key), so it outlives the Workspace. `ownerSummary` is what that Workspace's owners are told in plain words ("Band CMS made Undertones free until 10 Dec 2027"); entries without it are for Platform staff only.
-- Append-only: a database trigger refuses any update, and any delete of an entry less than 6 years old.
-- **Platform log** screen (`/log`, both roles): filters by Workspace, Platform staff member and kind, 50 a page. `PlatformLogTable` shows the same on a Workspace's detail page.
+- Append-only: database triggers refuse any update, any delete of an entry less than 6 years old, and TRUNCATE (the test database lifts that one between tests, in `tests/db.ts`). `at` is always the database's own time.
+- **Platform log** screen (`/log`, both roles): the admin's standard `FilterBar` and `ListPager` (both take `workspace={null}` in the Platform admin, where the path is the whole address and the page size is fixed at 25) with filters for Workspace, who made the change (anyone in the log, removed people too) and kind (`platformLogFilterSpec`). `PlatformLogTable` shows the same on a Workspace's detail page.
 - Workspace owners see their entries under **Changes by Band CMS** (`/<workspace>/band-cms-changes`, owners only).

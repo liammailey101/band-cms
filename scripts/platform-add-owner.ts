@@ -19,7 +19,7 @@ const db = createDb(url);
 try {
   const [existing] = await db.select({ n: count() }).from(platformStaff);
   if (existing.n > 0) throw new Error("There are Platform staff already: a Platform owner adds more in the Platform admin (Platform staff).");
-  const owner = await addPlatformStaff(db, { email, name: nameParts.join(" ") || email.split("@")[0], role: "owner" });
+  const owner = await addPlatformStaff(db, { email, name: nameParts.join(" ") || email.split("@")[0], role: "owner" }, { script: "npm run platform:add-owner" });
   console.log("%s is a Platform owner. Sign in at https://platform.%s/sign-in (emailed link, then set up a passkey or authenticator app).", owner.email, platformDomain());
 } catch (error) {
   if (!(error instanceof PlatformError)) throw error;

@@ -24,3 +24,10 @@ BEGIN
 END;
 $$;--> statement-breakpoint
 CREATE TRIGGER "platform_log_append_only" BEFORE UPDATE OR DELETE ON "platform_log" FOR EACH ROW EXECUTE FUNCTION "platform_log_append_only"();
+--> statement-breakpoint
+CREATE FUNCTION "platform_log_no_truncate"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'The Platform log can''t be emptied: entries are kept unchanged for 6 years';
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "platform_log_no_truncate" BEFORE TRUNCATE ON "platform_log" FOR EACH STATEMENT EXECUTE FUNCTION "platform_log_no_truncate"();

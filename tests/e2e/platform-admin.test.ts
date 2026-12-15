@@ -14,6 +14,7 @@ import { adminHost, emailsTo, latestLinkFor, signInAs } from "./outbox";
  * The Platform admin (#267, ADR 0012) at platform.<PLATFORM_DOMAIN>: emailed
  * link plus a second step, its own sessions, and its shell's accessibility.
  */
+const TEST_ACTOR = { script: "end-to-end test set-up" };
 const platformHost = `platform.${platformDomain}`;
 const port = baseUrl.port ? `:${baseUrl.port}` : "";
 const platform = (path: string) => `${baseUrl.protocol}//${platformHost}${port}${path}`;
@@ -52,7 +53,7 @@ describe("Platform admin sign-in", () => {
   let ownerCookie = "";
 
   beforeAll(async () => {
-    await addPlatformStaff(getDb(), { email: ownerEmail, name: "Platform Owner", role: "owner" });
+    await addPlatformStaff(getDb(), { email: ownerEmail, name: "Platform Owner", role: "owner" }, TEST_ACTOR);
   });
 
   it("needs the emailed link and then a second step", async () => {
@@ -131,7 +132,7 @@ describe("Platform admin sign-in", () => {
   });
 
   it("signs out", async () => {
-    await addPlatformStaff(getDb(), { email: `signout-${run}@bandcms.test`, name: "Sign Out", role: "support" });
+    await addPlatformStaff(getDb(), { email: `signout-${run}@bandcms.test`, name: "Sign Out", role: "support" }, TEST_ACTOR);
     const { cookie } = await firstSignIn(`signout-${run}@bandcms.test`);
     await send(platformHost, "/sign-out", { method: "POST", cookie });
     expect((await send(platformHost, "/", { cookie })).headers.location).toBe("/sign-in");
@@ -148,8 +149,8 @@ describe("Platform admin in a browser", () => {
       executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
       args: [`--host-resolver-rules=MAP *.${platformDomain} ${baseUrl.hostname}`],
     });
-    await addPlatformStaff(getDb(), { email: passkeyEmail, name: "Passkey Person", role: "support" });
-    for (const scheme of ["light", "dark"]) await addPlatformStaff(getDb(), { email: a11yEmail(scheme), name: "Access Checker", role: "owner" });
+    await addPlatformStaff(getDb(), { email: passkeyEmail, name: "Passkey Person", role: "support" }, TEST_ACTOR);
+    for (const scheme of ["light", "dark"]) await addPlatformStaff(getDb(), { email: a11yEmail(scheme), name: "Access Checker", role: "owner" }, TEST_ACTOR);
   });
   afterAll(async () => {
     await browser?.close();

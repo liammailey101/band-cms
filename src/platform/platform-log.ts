@@ -1,7 +1,8 @@
 import { and, desc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { fetchPage, limited, type PageRequest } from "../db/paging";
-import { platformLog, platformStaff } from "../db/schema";
+import type { ListFilterSpec } from "../admin/lists/list-filter";
+import { platformLog, workspaces } from "../db/schema";
 import { log } from "../observability/log";
 
 /**
@@ -35,7 +36,6 @@ export type PlatformChange = {
   workspace?: { id: string; name: string; ownerSummary?: string };
   reason?: string;
   details?: Record<string, unknown>;
-  at?: Date;
 };
 
 /** Add an entry. Call it inside the transaction that makes the change. */
@@ -43,7 +43,6 @@ export async function recordPlatformChange(db: Writer, change: PlatformChange) {
   const actor = "script" in change.actor ? { platformStaffId: null, actorName: change.actor.script } : { platformStaffId: change.actor.id, actorName: change.actor.name };
   await db.insert(platformLog).values({
     ...actor,
-    ...(change.at ? { at: change.at } : {}),
     workspaceId: change.workspace?.id ?? null,
     workspaceName: change.workspace?.name ?? null,
     kind: change.kind,
@@ -56,6 +55,7 @@ export async function recordPlatformChange(db: Writer, change: PlatformChange) {
 }
 
 export type PlatformLogFilter = { workspaceId?: string; platformStaffId?: string; kind?: string };
+
 
 /** The Platform log, newest first, filtered by Workspace, Platform staff member and kind. */
 export function listPlatformLog(db: Db, filter: PlatformLogFilter, page?: PageRequest) {
@@ -70,7 +70,7 @@ export function listPlatformLog(db: Db, filter: PlatformLogFilter, page?: PageRe
 /** What a Workspace's owners see of the Platform log: entries about their Workspace that have owner wording, newest first. */
 export async function listOwnerPlatformLog(db: Db, workspaceId: string, page?: PageRequest) {
   const paged = await pagedEntries(db, and(eq(platformLog.workspaceId, workspaceId), isNotNull(platformLog.ownerSummary)), page);
-  return { ...paged, items: paged.items.map((e) => ({ id: e.id, at: e.at, summary: e.ownerSummary!, reason: e.reason })) };
+  return { ...paged, items: paged.items.flatMap((e) => (e.ownerSummary === null ? [] : [{ id: e.id, at: e.at, ownerSummary: e.ownerSummary, reason: e.reason }])) };
 }
 
 function pagedEntries(db: Db, where: SQL | undefined, page?: PageRequest) {
@@ -81,7 +81,26 @@ function pagedEntries(db: Db, where: SQL | undefined, page?: PageRequest) {
   );
 }
 
-/** Who has made changes, for the log's filter: current Platform staff by name. */
-export function platformLogPeople(db: Db) {
-  return db.select({ id: platformStaff.id, name: platformStaff.name }).from(platformStaff).orderBy(platformStaff.name);
+/**
+ * The Platform log's filter bar: Workspace, who made the change (anyone in
+ * the log, removed Platform staff too) and kind. Choices come from the
+ * database, so a value in the address is used only if it is one of them.
+ */
+export async function platformLogFilterSpec(db: Db): Promise<ListFilterSpec> {
+  const [people, allWorkspaces] = await Promise.all([
+    db
+      .selectDistinctOn([platformLog.platformStaffId], { id: platformLog.platformStaffId, name: platformLog.actorName })
+      .from(platformLog)
+      .where(isNotNull(platformLog.platformStaffId))
+      .orderBy(platformLog.platformStaffId, desc(platformLog.at)),
+    db.select({ id: workspaces.id, name: workspaces.name }).from(workspaces).orderBy(workspaces.name),
+  ]);
+  return {
+    filters: [
+      { name: "workspace", label: "Workspace", choices: allWorkspaces.map((w) => ({ value: w.id, label: w.name })) },
+      { name: "by", label: "Changed by", choices: people.map((p) => ({ value: p.id!, label: p.name })).sort((a, b) => a.label.localeCompare(b.label)) },
+      { name: "kind", label: "Kind", choices: Object.entries(PLATFORM_LOG_KINDS).map(([value, label]) => ({ value, label })) },
+    ],
+    sorts: [{ value: "newest", label: "Newest first" }],
+  };
 }

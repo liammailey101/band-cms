@@ -9,7 +9,8 @@ import { NativeSelect, NativeSelectOption } from "@/admin/ui/native-select";
 import { FilterBarForm } from "./filter-bar-form";
 
 type Props = {
-  workspace: string;
+  /** The Workspace whose admin the list is in; null in the Platform admin, where `path` is the whole address. */
+  workspace: string | null;
   /** The list's address inside the Workspace, such as `/artists/<id>/gigs`. */
   path: string;
   /** The list's name, for its fields' ids. */
@@ -33,7 +34,7 @@ const chipClass =
  * lives in the address. How many match is announced politely as it changes.
  */
 export function FilterBar({ workspace, path, id, spec, filter, total, noun, keep = {} }: Props) {
-  const action = adminPath(workspace, path);
+  const action = workspace === null ? path : adminPath(workspace, path);
   const kept = Object.entries(keep).filter((entry): entry is [string, string] => !!entry[1]);
   const hrefOf = (settings: ListFilter) => {
     const search = new URLSearchParams([...kept, ...Object.entries(settings)]);
