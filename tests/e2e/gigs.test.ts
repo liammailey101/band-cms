@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { get, platformDomain, send } from "./http";
 import { adminHost, signInAs } from "./outbox";
+import { addBlankSite } from "./blank-site";
 
 /** Editors add Gigs; the Artist's Sites list them, archive them and show each through the gig Detail layout. */
 const run = Date.now().toString(36);
@@ -48,8 +49,8 @@ describe("gigs", () => {
   beforeAll(async () => {
     cookie = await signInAs("midnight-mango", "owner@midnightmango.test");
     artistPath = (await post("/midnight-mango/artists", { name: `Gig check ${run}` })).headers.location as string;
-    await post(`${artistPath}/sites`, { name: `gigs-${run}`, subdomain: `gigs-${run}` });
-    sitePath = /href="(\/midnight-mango\/sites\/[0-9a-f-]{36})"/.exec((await send(adminHost, artistPath, { cookie })).body)![1];
+    // Blank, as this check builds its own Pages.
+    sitePath = await addBlankSite(artistPath, { name: `gigs-${run}`, subdomain: `gigs-${run}` });
   });
 
   afterAll(async () => {

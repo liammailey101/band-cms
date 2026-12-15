@@ -2,6 +2,7 @@ import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { get, platformDomain, send } from "./http";
 import { adminHost, signInAs } from "./outbox";
+import { addBlankSite } from "./blank-site";
 
 /** Editors build Photo galleries from the media library; the Artist's Sites list them and show each with a lightbox. */
 const run = Date.now().toString(36);
@@ -29,8 +30,8 @@ describe("photo galleries", () => {
   beforeAll(async () => {
     cookie = await signInAs("midnight-mango", "owner@midnightmango.test");
     artistPath = (await post("/midnight-mango/artists", { name: `Gallery check ${run}` })).headers.location as string;
-    await post(`${artistPath}/sites`, { name: `photos-${run}`, subdomain: `photos-${run}` });
-    sitePath = /href="(\/midnight-mango\/sites\/[0-9a-f-]{36})"/.exec((await send(adminHost, artistPath, { cookie })).body)![1];
+    // Blank, as this check builds its own Pages.
+    sitePath = await addBlankSite(artistPath, { name: `photos-${run}`, subdomain: `photos-${run}` });
   });
 
   afterAll(async () => {
