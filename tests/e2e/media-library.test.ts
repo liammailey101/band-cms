@@ -182,6 +182,37 @@ describe("the media browser", () => {
     });
   });
 
+  it.each(["light", "dark"])("opens in the admin's %s theme, with its own background (#252)", async (theme) => {
+    await upload(`theme-${theme}-${run}.png`, await png("#2255aa"));
+    const created = await send(adminHost, `${artistPath}/news/create`, { method: "POST", form: { title: `Theme ${theme} ${run}` }, cookie });
+    const post = (created.headers.location as string).split("?")[0];
+    await inBrowser(cookie, async (page) => {
+      await page.context().addCookies([{ name: "bc-admin-theme", value: theme, domain: adminHost, path: "/" }]);
+      await page.goto(`${adminOrigin()}${post}`);
+      await page.getByRole("button", { name: /Choose photo/ }).click();
+      const dialog = page.getByRole("dialog", { name: "Choose a photo" });
+      await dialog.waitFor();
+      // The dialog sits inside the themed element, so it takes the theme's background and text colours.
+      const colours = await page.evaluate(() => {
+        const open = document.querySelector("dialog[open]")!;
+        const themed = document.querySelector("[data-theme]")!;
+        return {
+          inside: themed.contains(open),
+          background: getComputedStyle(open).backgroundColor,
+          text: getComputedStyle(open).color,
+          themeBackground: getComputedStyle(themed).backgroundColor,
+          themeText: getComputedStyle(themed).color,
+        };
+      });
+      expect(colours.inside).toBe(true);
+      expect(colours.background).not.toBe("rgba(0, 0, 0, 0)");
+      expect(colours.background).toBe(colours.themeBackground);
+      expect(colours.text).toBe(colours.themeText);
+      const axe = await new AxeBuilder({ page }).include("dialog[open]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    });
+  });
+
   it("adds several photos to a gallery in the order picked, uploading one there and giving another its alt text", async () => {
     const [needsAlt] = idsOf((await upload(`pick-a-${run}.png`, await png("#5500aa"))).headers.location as string);
     const created = await send(adminHost, `${artistPath}/photo-galleries/create`, { method: "POST", form: { title: `Pick ${run}`, date: "1979-12-10" }, cookie });

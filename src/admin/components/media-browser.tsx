@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
+import { adminPortalRoot } from "./admin-portal-root";
 import type { MediaKind } from "@/db/schema";
 import { LIMITS } from "../forms/rules";
 import { WORKSPACE_ERROR_MESSAGES } from "../workspace-error";
@@ -331,7 +332,7 @@ export function MediaBrowser({ browse, accept, format, upload, multiple = false,
         </div>
       </div>
     </dialog>,
-    document.body,
+    adminPortalRoot(),
   );
 }
 
