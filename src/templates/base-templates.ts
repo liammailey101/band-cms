@@ -1,6 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { componentRegistry, type ComponentRegistry } from "../components/registry";
-import type { ContentType, PageDraft } from "../db/schema";
+import type { ContentType } from "../db/schema";
+import type { ComponentSpec } from "../wireframes/component-specs";
 import type { SiteTheme } from "../themes/themes";
 import { DEFAULT_TOKENS } from "../themes/tokens";
 
@@ -12,8 +11,7 @@ import { DEFAULT_TOKENS } from "../themes/tokens";
  * base-templates.test.ts against the Component library and Theme rules.
  */
 
-/** One Component in a template: its type, the settings that differ from its defaults, and what each slot holds (layout Components only). */
-export type ComponentSpec = { type: string; props?: Record<string, unknown>; slots?: ComponentSpec[][] };
+export { componentsOf, type ComponentSpec } from "../wireframes/component-specs";
 
 export type TemplatePage = { path: string; title: string; components: ComponentSpec[] };
 
@@ -29,26 +27,6 @@ export type BaseTemplate = {
   pages: TemplatePage[];
   detailLayouts: Partial<Record<ContentType, TemplatePage>>;
 };
-
-type DraftComponent = PageDraft["components"][number];
-
-/**
- * A template's Components as a Page's Draft holds them: in order, each with
- * a new id, its defaults overlaid with the template's settings, and those in
- * a layout Component naming it as parent.
- */
-export function componentsOf(specs: ComponentSpec[], registry: ComponentRegistry = componentRegistry, newId: () => string = randomUUID): DraftComponent[] {
-  const placed: DraftComponent[] = [];
-  const add = (spec: ComponentSpec, inside?: { parent: string; slot: number }) => {
-    const definition = registry.get(spec.type);
-    if (!definition) throw new Error(`Base template Component "${spec.type}" is not in the library`);
-    const id = newId();
-    placed.push({ id, type: spec.type, props: { ...structuredClone(definition.defaults), ...spec.props }, ...(inside ?? {}) });
-    spec.slots?.forEach((slot, index) => slot.forEach((child) => add(child, { parent: id, slot: index })));
-  };
-  specs.forEach((spec) => add(spec));
-  return placed;
-}
 
 /** A Page's title band: its name as the main heading, over the Theme's colours. */
 const titleBand = (heading: string, text = ""): ComponentSpec => ({ type: "hero-banner", props: { heading, headingLevel: "1", text } });

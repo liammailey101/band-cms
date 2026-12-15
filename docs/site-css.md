@@ -44,6 +44,10 @@ A new Site starts with plain greyscale tokens (`WIREFRAME_TOKENS` in `src/themes
 
 Saving a Theme is refused when a text colour falls below WCAG AA contrast (4.5:1) against its background (ADR 0006): text on the page, content and panel backgrounds, quiet text, links, text on the main colour, and the main colour itself for outline buttons.
 
+## Wireframes
+
+New Sites are built from a Site wireframe and a Page wireframe for each Page (ADR 0014, `src/wireframes/`): data only, from library Components with ordinary settings, and no CSS of their own. The Site wireframes differ in the Header's Arrangement setting (`.c-header--centred`, `--side`, `--over-hero`, `--menu`); Page wireframes differ in which Components they hold and their settings. So any Page can try another wireframe and keep the Site's look. `tests/e2e/wireframes.test.ts` checks every wireframe with axe (WCAG 2.2 AA) and Sample content at 1280px and 390px wide, with the greyscale tokens and no custom CSS.
+
 ## Layout primitives (public contract)
 
 Every Site wireframe and Page wireframe (ADR 0014) is arranged with these few intrinsic layouts, after [Every Layout](https://every-layout.dev/layouts). Each reflows by itself with no breakpoints, down to a 320px screen, and each is layout only: no colour, font, border or shadow, so the whole look stays in the Site's custom CSS (ADR 0011). They come first in the `components` layer (`src/themes/layout-primitives.ts`), so Component CSS and custom CSS build on them. Custom CSS tunes one through its custom properties, set on the element itself or any parent, such as `.c-news-list { --bc-grid-min: 20rem; }`.
@@ -92,6 +96,10 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 | `.c-divider--content, .c-divider--wide, .c-divider--full` | Divider: its width |
 | `.c-header` | Header: the whole header |
 | `.c-header--full` | Header: when it is set to go across the whole screen |
+| `.c-header--centred` | Header: arranged as a centred masthead, the logo above a centred row of links |
+| `.c-header--side` | Header: arranged as a column down the left of the Page from 64em |
+| `.c-header--over-hero` | Header: sitting over the hero picture that starts the Page (only on such Pages) |
+| `.c-header--menu` | Header: logo and Menu button only, the links in a full-screen menu at every width |
 | `.c-header__inner` | Header: its contents, side by side on wide screens |
 | `.c-header__brand` | Header: the logo and name, linking home |
 | `.c-header__logo` | Header: the logo |

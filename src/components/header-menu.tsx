@@ -11,8 +11,9 @@ export type MenuLink = { label: string; href: string; current: boolean; shop: bo
  *
  * As a full-screen menu, the open list covers the Page: the Page behind
  * doesn't scroll, and Tab stays within the menu and its Close button.
+ * `alwaysFolded` keeps the Menu button at every width, not only on phones.
  */
-export function HeaderMenu({ links, label, fullScreen = false }: { links: MenuLink[]; label: string; fullScreen?: boolean }) {
+export function HeaderMenu({ links, label, fullScreen = false, alwaysFolded = false }: { links: MenuLink[]; label: string; fullScreen?: boolean; alwaysFolded?: boolean }) {
   const [enhanced, setEnhanced] = useState(false);
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -23,7 +24,8 @@ export function HeaderMenu({ links, label, fullScreen = false }: { links: MenuLi
   const covering = fullScreen && open;
   useEffect(() => {
     if (!covering) return;
-    const narrow = window.matchMedia("(max-width: 47.99em)");
+    // Folded at every width (a Menu-button-only header), the open menu always covers the Page.
+    const narrow = window.matchMedia(alwaysFolded ? "all" : "(max-width: 47.99em)");
     const root = document.documentElement;
     const lock = () => (root.style.overflow = narrow.matches ? "hidden" : "");
     lock();
@@ -32,7 +34,7 @@ export function HeaderMenu({ links, label, fullScreen = false }: { links: MenuLi
       narrow.removeEventListener("change", lock);
       root.style.overflow = "";
     };
-  }, [covering]);
+  }, [covering, alwaysFolded]);
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === "Escape" && open) {
