@@ -120,6 +120,8 @@ describe("Platform admin sign-in", () => {
     const [undertones] = await getDb().select().from(sites).where(eq(sites.subdomain, "undertones"));
     expect((await send(platformHost, `/workspaces/${mango.id}/sites/${undertones.id}`, { cookie: supportCookie })).status).toBe(404);
     expect((await send(platformHost, `/workspaces/${mango.id}/sites/${undertones.id}/billing`, { form: { plan: "pro", freeUntil: "", reason: "x" }, cookie: supportCookie })).status).toBe(403);
+    expect((await send(platformHost, `/workspaces/${mango.id}/free-builds`, { form: { count: "2", reason: "x" }, cookie: supportCookie })).status).toBe(403);
+    expect((await send(platformHost, `/workspaces/${mango.id}`, { cookie: supportCookie })).body).not.toContain("Give free builds");
   });
 
   it("logs every change in the Platform log, and shows a Workspace's owners theirs", async () => {
@@ -195,6 +197,16 @@ describe("Platform admin sign-in", () => {
     expect((await send(platformHost, `${screen}/billing`, { form: back, cookie: ownerCookie })).headers.location).toBe(`${screen}?error=standard-needs-confirming&field=confirmedStandard&plan=standard`);
     expect((await send(platformHost, `${screen}/billing`, { form: { ...back, confirmedStandard: "yes" }, cookie: ownerCookie })).headers.location).toBe(`${screen}?saved=1`);
     expect((await send(platformHost, `${screen}/billing`, { form: { ...back, confirmedStandard: "yes" }, cookie: ownerCookie })).headers.location).toBe(`${screen}?unchanged=1`);
+  });
+
+  it("gives a Workspace free AI builds, with a reason its owners see", async () => {
+    const refused = await send(platformHost, `/workspaces/${pilot.id}/free-builds`, { form: { count: "50", reason: "Pilot" }, cookie: ownerCookie });
+    expect(refused.headers.location).toBe(`/workspaces/${pilot.id}?form=ai&error=free-builds-invalid&field=count&count=50#ai`);
+    const given = await send(platformHost, `/workspaces/${pilot.id}/free-builds`, { form: { count: "2", reason: "Pilot terms" }, cookie: ownerCookie });
+    expect(given.headers.location).toBe(`/workspaces/${pilot.id}?given=1#ai`);
+    expect((await send(platformHost, `/workspaces/${pilot.id}`, { cookie: ownerCookie })).body).toMatch(/Free builds left<\/dt><dd>2<\/dd>/);
+    const changes = await send(adminHost, `/pilot-${run}/band-cms-changes`, { cookie: pilot.cookie });
+    expect(changes.body).toContain("Band CMS gave you 2 free builds of the AI site creator, to use on Sites of your choosing (2 left)");
   });
 
   it("signs out", async () => {
@@ -285,7 +297,7 @@ describe("Platform admin in a browser", () => {
       const [plusArtist] = await getDb().insert(artists).values({ workspaceId: plusOwner.id, name: "A11y Band" }).returning();
       const [plusSite] = await getDb().insert(sites).values({ artistId: plusArtist.id, name: "A11y Site", subdomain: `a11y-${colorScheme}-${run}`, plan: "pro" }).returning();
       const plusScreen = `/workspaces/${plusOwner.id}/sites/${plusSite.id}`;
-      for (const path of ["/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, siteScreen, `${siteScreen}?error=date-not-future&field=freeUntil&freeUntil=2020-01-01`, `${siteScreen}?saved=1`, `${plusScreen}?error=standard-needs-confirming&field=confirmedStandard&plan=standard`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/log", "/staff", "/staff?error=email-taken&field=email"]) {
+      for (const path of ["/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, `/workspaces/${mango.id}?form=ai&error=free-builds-invalid&field=count&count=50`, siteScreen, `${siteScreen}?error=date-not-future&field=freeUntil&freeUntil=2020-01-01`, `${siteScreen}?saved=1`, `${plusScreen}?error=standard-needs-confirming&field=confirmedStandard&plan=standard`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/log", "/staff", "/staff?error=email-taken&field=email"]) {
         expect(await violations(page, platform(path)), `${colorScheme} ${path}`).toEqual([]);
       }
       const memberHref = await page.locator('main a[href^="/staff/"]').first().getAttribute("href");

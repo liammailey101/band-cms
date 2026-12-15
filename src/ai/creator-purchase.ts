@@ -366,7 +366,7 @@ export async function useFreeCreator(db: Db, actor: Actor, siteId: string, optio
 }
 
 /** Give a Workspace this many more creator purchases to use on Sites of its choosing, as for the pilot. For us, never Workspaces. */
-export async function grantFreeCreators(db: Db, workspaceId: string, count: number) {
+export async function grantFreeCreators(db: Pick<Db, "update">, workspaceId: string, count: number) {
   if (!Number.isInteger(count) || count < 1) throw new Error(`Not a number of free creators: ${count}`);
   const [workspace] = await db
     .update(workspaces)
