@@ -14,6 +14,42 @@ _Avoid_: Account, organisation, agency, tenant
 A solo act or a band managed within a Workspace.
 _Avoid_: Band, act, client
 
+### Platform
+
+**Platform admin**:
+The admin where we, the people running Band CMS, look after every Workspace, Site, Plan and bill. Separate from every Workspace's own admin.
+_Avoid_: Site owner admin, back office, super admin
+
+**Platform staff**:
+People at Band CMS who can sign in to the Platform admin. Not Staff of any Workspace.
+_Avoid_: Admins, operators, super users
+
+**Platform owner**:
+Platform staff who can do everything in the Platform admin, including giving free periods and Plans, suspending Workspaces, seeing business numbers and adding Platform staff.
+
+**Platform support**:
+Platform staff who help customers: they see Workspaces, answer help requests and use View as, but cannot change money, suspend a Workspace or see business numbers.
+
+**Suspended Workspace**:
+A Workspace whose Sites show only a plain "temporarily unavailable" page, and whose Staff can sign in, pay, see Billing and export but not publish. It happens by itself about two weeks after payment fails, or 30 days after an invited Workspace started without adding payment (unless its Sites are free), and Platform staff can suspend or lift one by hand with a reason. Paying lifts it at once; nothing is deleted.
+_Avoid_: Disabled, locked, closed, cancelled
+
+**Closed Workspace**:
+A Workspace that has left Band CMS, closed by one of its owners on the Billing screen or by a Platform owner, or by itself after 6 months Suspended for non-payment. Billing stops at the end of the paid period and its Sites go offline at once. For 90 days a Platform owner can reopen it or download its Artist exports; then everything in it, Fans and media included, is deleted for good.
+_Avoid_: Cancelled, deleted, archived
+
+**View as**:
+Platform staff seeing a Workspace's admin exactly as one of its owners would, read-only, to help them. Allowed only while the Workspace has given Support access, except that a Platform owner may in an emergency, giving a reason, when the Workspace's owners are emailed at once. Every use is logged where the Workspace's owners can see it.
+_Avoid_: Impersonate, log in as, masquerade
+
+**Support access**:
+A Workspace owner's permission for Platform staff to use View as on their Workspace for the next 7 days, given on the Get help form or in their admin, and withdrawable at any time.
+_Avoid_: Consent, access grant
+
+**Help request**:
+A Staff member's question to Band CMS from Get help, about their Workspace and optionally one Site. Platform staff answer it in the Platform admin, and replies go back and forth by email and show under Get help, until it is closed. Requests about a Site on Pro come first, due a reply within 1 working day; others within 3.
+_Avoid_: Ticket, support case, enquiry (that is a visitor's message to an Artist)
+
 ### People and roles
 
 **Staff**:
