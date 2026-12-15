@@ -198,8 +198,12 @@ What a Designer gives the AI site creator to start a design for one Site: what t
 _Avoid_: Prompt, mood board, requirements
 
 **Design direction**:
-One of three different looks the AI site creator first offers for a Design brief, each a Base template with its whole look written as custom CSS, shown as a home page preview. The Designer picks one, or asks for a mix of them, before the creator builds out every Page.
+One of three different looks the AI site creator first offers for a Design brief, each a Site wireframe and a Page wireframe for every Page, with the whole look written as custom CSS, shown as a home page preview whose other Pages can be opened too. The Designer picks one, asks for a mix of them, or asks for one with another Site wireframe, before the creator builds out every Page.
 _Avoid_: Option, variant, concept
+
+**New Site wizard**:
+The only way a new Site is made: guided steps that gather a Design brief (which Artist, a new one if an owner is making it; photos for the Site; what the Site is for; which features it has; text ideas; images and reference sites; answers to design questions the creator asks), then show three Design directions. Nothing is saved as a Site, Artist or photo until an owner builds a direction; until then it is a draft that can be left and resumed. An existing Site runs the same steps from its look to get a new design.
+_Avoid_: Onboarding, setup, site generator
 
 **Design session**:
 One Site's work with the AI site creator: its Design brief, the Design directions offered, and every step since, each step being one suggestion from the Designer (typed, optionally aimed at a clicked part of the preview, or an upload) and the change the creator made to the Site's Drafts in answer. If asked for words by someone who may add Content (never a Designer, for whom the preview's Sample content stands in), the creator may also start new News posts as Drafts (marked as written by AI) and propose Artist profile text, which is saved only when a person who may edit the profile accepts it; it never changes existing Content. Any step can be undone, back to any earlier point. Nothing in it is live until the Designer publishes.
@@ -210,7 +214,7 @@ The accessibility check (WCAG 2.2 AA, at desktop and phone width, with Sample co
 _Avoid_: Audit, scan, lint
 
 **Creator purchase**:
-Paying for the AI site creator on one Site: a one-off charge that only a Workspace owner can approve (a Designer asks them), paid before the Site can be built from a Design direction. Before it, a Site may write two Design briefs and see their directions free. From the payment it opens 30 days of building, more briefs and steps, with a fair-use cap on steps in all and in any hour; at a cap, steps pause until another allowance applies. We may give a Workspace some Creator purchases free (a "free build"), which its owners use on Sites of their choosing.
+Paying for a design sprint with the AI site creator on one Site: a one-off charge that only a Workspace owner can approve (a Designer asks them). Every Site's first design is free without it: the New Site wizard's directions (within limits), the build, and a small number of steps after it. From the payment it opens 30 days of building, more briefs and steps, with a fair-use cap on steps in all and in any hour; at a cap, steps pause until another allowance applies. We may give a Workspace some Creator purchases free (a "free build"), which its owners use on Sites of their choosing.
 _Avoid_: AI fee, AI subscription
 
 **Step pack**:
@@ -222,7 +226,7 @@ Obviously fake items (lorem ipsum text, grey placeholder pictures) that fill a C
 _Avoid_: Placeholder Content, dummy data, demo content
 
 **Theme**:
-The look of one Site: its design tokens and custom CSS.
+The look of one Site: its design tokens and custom CSS. On Sites designed with the AI site creator the tokens stay at a plain greyscale default and the whole look is custom CSS; nobody picks colours or fonts by hand. Staff see it as the Site's look.
 _Avoid_: Skin, style, template
 
 **Billed Site**:
