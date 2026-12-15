@@ -1,5 +1,5 @@
 import { and, asc, eq, isNotNull } from "drizzle-orm";
-import type { PlusFeature } from "../billing/plan";
+import type { PlusFeature } from "../billing/plus-feature";
 import { componentInstances, pages } from "../db/schema";
 
 /**

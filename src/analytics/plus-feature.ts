@@ -1,5 +1,5 @@
 import type { Db } from "../db/client";
-import type { PlusFeature } from "../billing/plan";
+import type { PlusFeature } from "../billing/plus-feature";
 import { siteHasPlus } from "../billing/plus-check";
 
 /** Site analytics as a Plus feature: on Standard, visits stop being counted and past counts are kept (CONTEXT.md: Plan). */

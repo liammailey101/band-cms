@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
-import type { PlusFeature } from "../billing/plan";
+import type { PlusFeature } from "../billing/plus-feature";
 import { formatSiteDateTime } from "../content/dates";
 import type { Db } from "../db/client";
 import { componentInstances, pages, sites, socialPosts, socialPostTargets } from "../db/schema";

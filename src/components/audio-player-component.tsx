@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { siteHasPlus } from "../billing/plan";
+import { siteHasPlus } from "../billing/plus-check";
 import { isoSiteDate } from "../content/dates";
 import { latestRelease, liveReleaseById, liveReleasesBySlug, type SiteRelease } from "../content/releases-public";
 import { playableTracks } from "../content/track-audio-public";

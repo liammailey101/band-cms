@@ -1,7 +1,7 @@
 import { and, eq, or, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { pages, sites, type PageDraft } from "../db/schema";
-import type { PlusFeature } from "../billing/plan";
+import type { PlusFeature } from "../billing/plus-feature";
 import { log } from "../observability/log";
 import { insertLiveComponents } from "../page-builder/page-builder";
 import { componentsOf } from "../templates/base-templates";
