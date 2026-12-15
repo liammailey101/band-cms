@@ -30,6 +30,7 @@ import {
   type LucideIcon,
   SearchIcon,
   LifeBuoyIcon,
+  HistoryIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { Input } from "../ui/input";
@@ -70,6 +71,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   staff: UserCogIcon,
   billing: CreditCardIcon,
   analytics: ChartColumnIcon,
+  history: HistoryIcon,
 };
 
 const THEME_NAMES: Record<ThemePreference, string> = { light: "Light", dark: "Dark", system: "System" };

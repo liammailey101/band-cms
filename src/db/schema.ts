@@ -2054,3 +2054,34 @@ export const platformSessions = pgTable(
   },
   (t) => [index("platform_sessions_staff").on(t.staffId)],
 );
+
+/**
+ * The Platform log (CONTEXT.md): every change made in the Platform admin, who
+ * made it and why. Append-only: a trigger (drizzle/*_platform_log.sql) refuses any update,
+ * and any delete of an entry less than 6 years old. Names are copied in, and
+ * the Workspace is not a foreign key, so an entry outlives the Platform staff
+ * member and the Workspace it is about.
+ */
+export const platformLog = pgTable(
+  "platform_log",
+  {
+    id: id(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    /** Who made the change; null for a script or a job (`actorName` says which). */
+    platformStaffId: uuid("platform_staff_id"),
+    actorName: text("actor_name").notNull(),
+    /** The Workspace the change is about, if one; kept after the Workspace is deleted. */
+    workspaceId: uuid("workspace_id"),
+    workspaceName: text("workspace_name"),
+    /** What kind of change, such as "staff.added" or "site.free_until_set" (PLATFORM_LOG_KINDS). */
+    kind: text("kind").notNull(),
+    /** What changed, in plain words for Platform staff. */
+    summary: text("summary").notNull(),
+    /** The same, in plain words for the Workspace's owners; null when owners don't see it. */
+    ownerSummary: text("owner_summary"),
+    reason: text("reason"),
+    /** Ids and values behind the summary, for looking into later. */
+    details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
+  },
+  (t) => [index("platform_log_at").on(t.at), index("platform_log_workspace_at").on(t.workspaceId, t.at), index("platform_log_staff_at").on(t.platformStaffId, t.at)],
+);

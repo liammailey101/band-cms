@@ -30,6 +30,7 @@ export const ADMIN_LISTS = {
   "presale-codes": "table",
   enquiries: "table",
   imports: "table",
+  "band-cms-changes": "table",
 } as const satisfies Record<string, keyof typeof PAGE_SIZE_CHOICES>;
 
 export type AdminList = keyof typeof ADMIN_LISTS;
