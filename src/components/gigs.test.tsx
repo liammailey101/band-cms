@@ -20,7 +20,7 @@ const gig = (n: number, extra: Partial<SiteGig> = {}): SiteGig & { href: string 
   ...extra,
 });
 
-const showing = { showSummary: false, pagerAt: "below", noun: "", emptyText: "", hideWhenEmpty: false } as const;
+const showing = { showSummary: false, pagerAt: "below", noun: "", emptyText: "", hideWhenEmpty: false, leaveOutNext: false } as const;
 
 describe("Gig lists as a table", () => {
   it("head each column with th scope=col and each row with its date, naming the show on each ticket link and status in words", () => {
