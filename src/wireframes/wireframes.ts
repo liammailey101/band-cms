@@ -22,6 +22,8 @@ export const pageWireframesFor = (kind: PageKind): PageWireframe[] => PAGE_WIREF
 
 /** Settings that link to one of the Site's own Pages; such a link to a Page the Site doesn't have is left empty. */
 const LINK_SETTINGS = ["link", "secondLink", "moreLink", "buttonLink", "aboutPage"];
+/** Settings a Component can't do without; a Component whose such link names a Page the Site doesn't have is left out. */
+const NEEDED_LINKS = ["resultsPage"];
 
 /** The generated Legal pages every Site has (src/sites/legal-documents.ts), linked from every footer. */
 const FOOTER_LINKS = [`Privacy | ${LEGAL_PATHS.privacy}`, `Cookies | ${LEGAL_PATHS.cookies}`, `Accessibility | ${LEGAL_PATHS.accessibility}`];
@@ -41,14 +43,17 @@ export function assembleWireframes(choice: WireframeChoice): AssembledSite {
     return found;
   });
   if (!chosen.some((w) => w.kind === "home")) chosen.unshift(findPageWireframe(site.home)!);
+  // Every Site has its own Page not found.
+  if (!chosen.some((w) => w.kind === "not-found")) chosen.push(pageWireframesFor("not-found")[0]);
   const kinds = chosen.map((w) => w.kind);
   if (new Set(kinds).size !== kinds.length) throw new Error("Each kind of Page may be chosen once");
   // Home first, then the rest in the order chosen.
   chosen.sort((a, b) => Number(b.kind === "home") - Number(a.kind === "home"));
 
   const paths = new Set(chosen.map((w) => PAGE_KINDS[w.kind].path as string));
+  const linksHome = (spec: ComponentSpec) => NEEDED_LINKS.every((key) => typeof spec.props?.[key] !== "string" || paths.has(spec.props[key] as string));
   const keepLinks = (specs: ComponentSpec[]): ComponentSpec[] =>
-    specs.map((spec) => ({
+    specs.filter(linksHome).map((spec) => ({
       ...spec,
       ...(spec.props ? { props: Object.fromEntries(Object.entries(spec.props).map(([key, value]) => [key, LINK_SETTINGS.includes(key) && typeof value === "string" && value.startsWith("/") && !paths.has(value) ? "" : value])) } : {}),
       ...(spec.slots ? { slots: spec.slots.map(keepLinks) } : {}),

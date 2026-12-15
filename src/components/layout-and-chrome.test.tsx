@@ -199,7 +199,7 @@ describe("Site chrome", () => {
 
   it("fills in the footer's year and name", () => {
     const html = renderToStaticMarkup(
-      <Footer links="Privacy | /privacy" text="© {year} {name}" showSocial data={{ social: [], year: 2026, name: "The Undertones" }} />,
+      <Footer links="Privacy | /privacy" text="© {year} {name}" showSocial data={{ social: [], year: 2026, name: "The Undertones", group: null }} />,
     );
     expect(html).toContain('<nav class="c-footer__nav" aria-label="Footer">');
     expect(html).toContain('<p class="c-footer__text">© 2026 The Undertones</p>');

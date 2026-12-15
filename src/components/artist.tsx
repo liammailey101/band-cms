@@ -3,6 +3,7 @@ import { z } from "zod";
 import { type ArtistProfile } from "../content/artist-profile";
 import { formatSiteDay } from "../content/dates";
 import { type PressQuote } from "../content/press";
+import { fileAbout, photoDownloadAbout } from "../media/file-about";
 import { SAMPLE_FILE_HREF, siteArtistProfile, siteLineup, sitePressQuotes } from "../content/sample-artist";
 import { loadListMedia } from "../content/sample-content";
 import { loadArtistMedia } from "../media/media";
@@ -56,20 +57,20 @@ const heading = z.string().trim().max(200);
 
 /* ---------- Bio ---------- */
 
-const bioSchema = z.object({ heading, length: z.enum(["short", "long", "both"]), showLogo: z.boolean(), showGenre: z.boolean() });
+const bioSchema = z.object({ heading, length: z.enum(["short", "long", "both"]), showLogo: z.boolean(), showGenre: z.boolean(), showPhoto: z.boolean().default(false) });
 type BioProps = z.infer<typeof bioSchema>;
-type BioData = { profile: ArtistProfile; logo: ResolvedMedia | null } | null;
+/** `photo`: the profile's first hero picture, shown beside the bio when set to. */
+type BioData = { profile: ArtistProfile; logo: ResolvedMedia | null; photo: ResolvedMedia | null } | null;
 
-/** The Artist's bio: short, long or both, with its logo and genre if chosen. */
-export function ArtistBio({ heading, length, showLogo, showGenre, data, media }: BioProps & { data: BioData; media?: MediaLookup }) {
+/** The Artist's bio: short, long or both, with its logo and genre if chosen, and its photo beside it (the Sidebar layout primitive). */
+export function ArtistBio({ heading, length, showLogo, showGenre, showPhoto, data, media }: BioProps & { data: BioData; media?: MediaLookup }) {
   if (!data) return null;
-  const { profile, logo } = data;
+  const { profile, logo, photo } = data;
   const short = length !== "long" && profile.shortBio ? profile.shortBio : "";
   const long = length !== "short" ? profile.longBio : [];
   if (!short && long.length === 0 && !(showLogo && logo)) return null;
-  return (
-    <section className="c-artist-bio" aria-label={heading ? undefined : `About ${profile.name}`}>
-      {heading ? <h2 className="c-artist-bio__heading">{heading}</h2> : null}
+  const text = (
+    <>
       {showLogo && logo ? <Img image={logo} sizes="16rem" className="c-artist-bio__logo" /> : null}
       {showGenre && profile.genre ? <p className="c-artist-bio__genre">{profile.genre}</p> : null}
       {short ? <p className="c-artist-bio__short">{short}</p> : null}
@@ -78,6 +79,19 @@ export function ArtistBio({ heading, length, showLogo, showGenre, data, media }:
           <RichTextBlocks blocks={underHeading(long, !!heading)} media={media} />
         </div>
       ) : null}
+    </>
+  );
+  return (
+    <section className={showPhoto && photo ? "c-artist-bio c-artist-bio--with-photo" : "c-artist-bio"} aria-label={heading ? undefined : `About ${profile.name}`}>
+      {heading ? <h2 className="c-artist-bio__heading">{heading}</h2> : null}
+      {showPhoto && photo ? (
+        <div className="c-artist-bio__inner bc-sidebar">
+          <Img image={photo} sizes="(min-width: 48rem) 20rem, 100vw" className="c-artist-bio__photo" />
+          <div className="c-artist-bio__text">{text}</div>
+        </div>
+      ) : (
+        text
+      )}
     </section>
   );
 }
@@ -87,7 +101,7 @@ export const artistBioComponent = defineComponent<BioProps, BioData>({
   name: "Artist bio",
   description: "The Artist's short or long bio from its profile, with its logo and genre.",
   schema: bioSchema,
-  defaults: { heading: "", length: "long", showLogo: false, showGenre: false },
+  defaults: { heading: "", length: "long", showLogo: false, showGenre: false, showPhoto: false },
   fields: [
     headingField,
     {
@@ -102,12 +116,14 @@ export const artistBioComponent = defineComponent<BioProps, BioData>({
     },
     { name: "showLogo", label: "Show the logo", kind: "checkbox" },
     { name: "showGenre", label: "Show the genre", kind: "checkbox" },
+    { name: "showPhoto", label: "Show the Artist's photo beside the bio", kind: "checkbox", hint: "The first hero picture from the Artist profile. Above the bio on narrow screens." },
   ],
-  async load(_, context) {
+  async load({ showPhoto }, context) {
     const profile = await siteArtistProfile(context);
     if (!profile) return null;
     const [logo] = profile.logo ? await imagesOf(context, [profile.logo]) : [];
-    return { profile, logo: logo ?? null };
+    const [photo] = showPhoto && profile.heroImages[0] ? await imagesOf(context, [profile.heroImages[0]]) : [];
+    return { profile, logo: logo ?? null, photo: photo ?? null };
   },
   classNames: [
     { selector: ".c-artist-bio", description: "Artist bio: the whole bio" },
@@ -116,11 +132,22 @@ export const artistBioComponent = defineComponent<BioProps, BioData>({
     { selector: ".c-artist-bio__genre", description: "Artist bio: the genre" },
     { selector: ".c-artist-bio__short", description: "Artist bio: the short bio" },
     { selector: ".c-artist-bio__long", description: "Artist bio: the long bio" },
+    { selector: ".c-artist-bio--with-photo", description: "Artist bio: with the Artist's photo beside it" },
+    { selector: ".c-artist-bio__inner", description: "Artist bio: the photo and the text, side by side (a Sidebar layout primitive)" },
+    { selector: ".c-artist-bio__photo", description: "Artist bio: the Artist's photo" },
+    { selector: ".c-artist-bio__text", description: "Artist bio: the text beside the photo" },
   ],
   css: `.c-artist-bio {
   max-width: 70ch;
   margin: var(--bc-space-4) auto;
   padding-inline: var(--bc-space-3);
+}
+.c-artist-bio--with-photo {
+  max-width: var(--bc-content-width);
+}
+.c-artist-bio__photo {
+  width: 100%;
+  height: auto;
 }
 .c-artist-bio__logo {
   display: block;
@@ -604,7 +631,7 @@ export function PressPhotos({ heading, intro, layout, showCaptions, ratio, empty
                     {layout === "photo" ? (
                       <a href={download} download className="c-press-photos__photo-link">
                         <Img image={image} sizes="(min-width: 40rem) 20rem, 100vw" />
-                        <span className="bc-visually-hidden"> (download)</span>
+                        <span className="bc-visually-hidden">{` (download, ${photoDownloadAbout(photo)})`}</span>
                       </a>
                     ) : (
                       <Img image={photo} sizes="(min-width: 40rem) 20rem, 100vw" />
@@ -615,6 +642,7 @@ export function PressPhotos({ heading, intro, layout, showCaptions, ratio, empty
                     <a href={download} download className="c-press-photos__download">
                       {`Download photo ${i + 1}`}
                       <span className="bc-visually-hidden">{`: ${photo.alt || photo.title}`}</span>
+                      <span className="c-press-photos__about">{` (${photoDownloadAbout(photo)})`}</span>
                     </a>
                   ) : null}
                 </li>
@@ -674,6 +702,7 @@ export const pressPhotosComponent = defineComponent<PressPhotosProps, ResolvedMe
     { selector: ".c-press-photos__caption", description: "Press photos: a photo's caption and credit" },
     { selector: ".c-press-photos__credit", description: "Press photos: who to credit for a photo" },
     { selector: ".c-press-photos__download", description: "Press photos: a download link" },
+    { selector: ".c-press-photos__about", description: "Press photos: the download's type and size in pixels, in its link" },
   ],
   css: `.c-press-photos {
   max-width: var(--bc-content-width);
@@ -732,7 +761,8 @@ const fileId = z.union([z.uuid(), z.literal("")]).default("");
 const label = z.string().trim().max(100).default("");
 const downloadsSchema = z.object({ heading, file1: fileId, label1: label, file2: fileId, label2: label, file3: fileId, label3: label });
 type DownloadsProps = z.infer<typeof downloadsSchema>;
-type Download = { href: string; label: string };
+/** `about`: its type and size (src/media/file-about.ts), said in the link. */
+type Download = { href: string; label: string; about: string };
 
 /** Files from the media library to download, such as a logo pack or a one-sheet; shows nothing when none is set. */
 export function Downloads({ heading, data }: DownloadsProps & { data: Download[] }) {
@@ -751,6 +781,7 @@ export function Downloads({ heading, data }: DownloadsProps & { data: Download[]
           <li key={i} className="c-downloads__item">
             <a href={file.href} download className="bc-button c-downloads__link">
               {file.label}
+              <span className="c-downloads__about">{` (${file.about})`}</span>
             </a>
           </li>
         ))}
@@ -775,11 +806,11 @@ export const downloadsComponent = defineComponent<DownloadsProps, Download[]>({
   async load(props, context) {
     const chosen = DOWNLOAD_SLOTS.map((n) => ({ id: props[`file${n}`], label: props[`label${n}`] })).filter((slot) => slot.id);
     // In a preview, with no files chosen yet, Sample content shows how the list looks.
-    if (chosen.length === 0 && context.isPreview) return [{ href: SAMPLE_FILE_HREF, label: "Sample download (PDF)" }, { href: SAMPLE_FILE_HREF, label: "Sample download (ZIP)" }];
+    if (chosen.length === 0 && context.isPreview) return [{ href: SAMPLE_FILE_HREF, label: "Sample download", about: "PDF, 120 KB" }, { href: SAMPLE_FILE_HREF, label: "Sample download", about: "ZIP, 2.4 MB" }];
     const found = await loadArtistMedia(context.db, context.artistId, chosen.map((slot) => slot.id));
     return chosen.flatMap((slot) => {
       const file = found.get(slot.id);
-      return file?.kind === "file" ? [{ href: mediaUrl(file.id, "original", file.fileVersion), label: slot.label || `Download ${file.title}` }] : [];
+      return file?.kind === "file" ? [{ href: mediaUrl(file.id, "original", file.fileVersion), label: slot.label || `Download ${file.title}`, about: fileAbout(file) }] : [];
     });
   },
   classNames: [
@@ -788,6 +819,7 @@ export const downloadsComponent = defineComponent<DownloadsProps, Download[]>({
     { selector: ".c-downloads__items", description: "Downloads: the list of files" },
     { selector: ".c-downloads__item", description: "Downloads: one file" },
     { selector: ".c-downloads__link", description: "Downloads: a file's download button" },
+    { selector: ".c-downloads__about", description: "Downloads: a file's type and size, in its button" },
   ],
   css: `.c-downloads {
   max-width: var(--bc-content-width);
@@ -812,20 +844,23 @@ export const downloadsComponent = defineComponent<DownloadsProps, Download[]>({
 
 const techRiderSchema = z.object({ label: z.string().trim().max(200) });
 type TechRiderProps = z.infer<typeof techRiderSchema>;
+/** `about`: the file's type and size (src/media/file-about.ts), said in the link. */
+type TechRiderData = { href: string; about: string } | null;
 
 /** A link to download the Artist's tech rider, if its profile has one. */
-export function TechRider({ label, data }: TechRiderProps & { data: { href: string } | null }) {
+export function TechRider({ label, data }: TechRiderProps & { data: TechRiderData }) {
   if (!data) return null;
   return (
     <p className="c-tech-rider">
       <a href={data.href} className="bc-button">
         {label || "Download the tech rider"}
+        <span className="c-tech-rider__about">{` (${data.about})`}</span>
       </a>
     </p>
   );
 }
 
-export const techRiderComponent = defineComponent<TechRiderProps, { href: string } | null>({
+export const techRiderComponent = defineComponent<TechRiderProps, TechRiderData>({
   type: "tech-rider",
   name: "Tech rider",
   description: "A download link for the tech rider from the Artist profile. For EPK pages.",
@@ -835,11 +870,14 @@ export const techRiderComponent = defineComponent<TechRiderProps, { href: string
   async load(_, context) {
     const profile = await siteArtistProfile(context);
     if (!profile?.techRider) return null;
-    if (profile.techRider === SAMPLE_FILE_HREF) return { href: SAMPLE_FILE_HREF };
+    if (profile.techRider === SAMPLE_FILE_HREF) return { href: SAMPLE_FILE_HREF, about: "PDF, 120 KB" };
     const file = (await loadArtistMedia(context.db, context.artistId, [profile.techRider])).get(profile.techRider);
-    return file?.kind === "file" ? { href: mediaUrl(file.id, "original", file.fileVersion) } : null;
+    return file?.kind === "file" ? { href: mediaUrl(file.id, "original", file.fileVersion), about: fileAbout(file) } : null;
   },
-  classNames: [{ selector: ".c-tech-rider", description: "Tech rider: the paragraph holding the download link" }],
+  classNames: [
+    { selector: ".c-tech-rider", description: "Tech rider: the paragraph holding the download link" },
+    { selector: ".c-tech-rider__about", description: "Tech rider: the file's type and size, in its link" },
+  ],
   css: `.c-tech-rider {
   max-width: 70ch;
   margin: var(--bc-space-3) auto;
