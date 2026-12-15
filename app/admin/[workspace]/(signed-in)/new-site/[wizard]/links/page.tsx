@@ -158,7 +158,8 @@ export default async function WizardLinksStep({ params, searchParams }: WizardPa
           <p className="text-sm text-muted-foreground">That&apos;s five sites, the most a brief can have. Remove one to add another.</p>
         )}
         <Button asChild className="justify-self-start">
-          <Link href={`${stepPath}/check`}>Continue to check your answers</Link>
+          {/* Matching the Artist's own site, there are no design questions. */}
+          <Link href={`${stepPath}/${hasOwnSite ? "check" : "questions"}`}>{hasOwnSite ? "Continue to check your answers" : "Continue to design questions"}</Link>
         </Button>
       </div>
     </WizardFrame>

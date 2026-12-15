@@ -29,7 +29,7 @@ describe("New Site wizard", () => {
     photos.append("photos", new File([new Uint8Array(jpeg)], "band.jpg", { type: "image/jpeg" }));
     expect(path((await send(adminHost, `${wizard}/photos/save`, { method: "POST", multipart: photos, cookie })).headers.location)).toBe(`${wizard}/purpose`);
     const photoPage = await send(adminHost, `${wizard}/photos`, { cookie });
-    expect(photoPage.body).toContain("<title>Step 2 of 8: Photos for the Site");
+    expect(photoPage.body).toContain("<title>Step 2 of 9: Photos for the Site");
     const photoSrc = /src="(\/midnight-mango\/new-site\/[^"]+\/photos\/[0-9a-f-]{36})"/.exec(photoPage.body)![1];
     expect((await send(adminHost, photoSrc, { cookie })).headers["content-type"]).toBe("image/jpeg");
     expect((await send(adminHost, photoSrc, {})).status).toBe(404);
@@ -44,7 +44,17 @@ describe("New Site wizard", () => {
     expect(path((await send(adminHost, `${wizard}/features/save`, { form: { features: ["gigs", "news"] }, cookie })).headers.location)).toBe(`${wizard}/brief`);
     expect(path((await send(adminHost, `${wizard}/brief/save`, { form: { brief: "Sunny and loud." }, cookie })).headers.location)).toBe(`${wizard}/images`);
 
+    // Design questions (#294): asked from the answers so far, with "you choose" always there.
+    expect((await send(adminHost, `${wizard}/questions`, { cookie })).body).toContain("Get my design questions");
+    expect(path((await send(adminHost, `${wizard}/questions/ask`, { method: "POST", cookie })).headers.location)).toBe(`${wizard}/questions`);
+    const questions = await send(adminHost, `${wizard}/questions`, { cookie });
+    expect(questions.body).toContain("Your brief already covers: how loud.");
+    expect(questions.body).toContain("Should the Site be light or dark?");
+    expect(questions.body.match(/Not sure, you choose/g)?.length).toBeGreaterThanOrEqual(4);
+    expect(path((await send(adminHost, `${wizard}/questions/save`, { form: { "light-dark": "1" }, cookie })).headers.location)).toBe(`${wizard}/check`);
+
     const check = await send(adminHost, `${wizard}/check`, { cookie });
+    expect(check.body).toContain("Should the Site be light or dark? Dark: pale words on a dark background");
     expect(check.body).toContain("Zz Wizard Band (new): Surf rock");
     expect(check.body).toContain("Touring");
     expect(check.body).toContain("News, Gigs");
@@ -92,7 +102,9 @@ describe("New Site wizard", () => {
     const waitingId = /\/links\/([0-9a-f-]{36})\/leave-out/.exec(links.body)![1];
     await send(adminHost, `${wizard}/links/${waitingId}/leave-out`, { method: "POST", cookie });
 
+    expect((await send(adminHost, `${wizard}/questions`, { cookie })).body).toContain("There are no design questions to answer.");
     const check = await send(adminHost, `${wizard}/check`, { cookie });
+    expect(check.body).toContain("None: the new Site matches your own site");
     expect(check.body).toContain("poster.jpg: The torn paper: take colours, mood");
     expect(check.body).toContain("(our own site: match its look)");
     expect(check.body).toContain("(left out)");

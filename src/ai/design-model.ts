@@ -15,7 +15,29 @@ export interface DesignModel {
   mix(request: MixRequest): Promise<DesignModelAnswer<DirectionLook>>;
   /** One refining step on a built Site, as the Designer suggested. */
   refine(request: RefineRequest): Promise<DesignModelAnswer<StepAnswer>>;
+  /** Design questions for a New Site wizard's brief (#294): the core topics the brief leaves open, with answers tailored to it, and a few of its own. */
+  questions(request: QuestionsRequest): Promise<DesignModelAnswer<QuestionsAnswer>>;
 }
+
+/** What the creator is asked design questions from: the wizard's answers so far. */
+export type QuestionsRequest = Pick<DesignContext, "artistName" | "brief" | "images" | "references"> & {
+  genre: string;
+  /** What the Site is for, in words. */
+  purpose: string;
+  /** The features ticked, in words. */
+  features: string[];
+  /** Library fonts a type answer may show, by family name. */
+  fonts: string[];
+};
+
+/** A picture for an answer, as the model gives it (checked before use). */
+export type ModelQuestionPicture = { kind: "palette" | "type" | "none"; colours: string[]; font: string };
+
+/** The model's design questions: which core topics the brief already answers, and the questions to ask. */
+export type QuestionsAnswer = {
+  answeredByBrief: string[];
+  questions: { topic: string; question: string; answers: { label: string; picture: ModelQuestionPicture }[] }[];
+};
 
 /** What every request to the creator's model carries: the brief, and what a design may use. */
 export type DesignContext = {
