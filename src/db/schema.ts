@@ -2133,6 +2133,8 @@ export const siteWizards = pgTable(
     artistId: uuid("artist_id").references(() => artists.id, { onDelete: "cascade" }),
     /** The name of a new Artist, made when the Site is built (owners only). */
     newArtistName: text("new_artist_name"),
+    /** The Site a redesign is for (#301): run from its Look screen, building puts the direction in its Drafts instead of making a Site. One open redesign per Site. */
+    siteId: uuid("site_id").references(() => sites.id, { onDelete: "cascade" }),
     /** The kind of music, in the Designer's words, for the creator. */
     genre: text("genre").notNull().default(""),
     /** What the Site is for (SITE_PURPOSES in src/wizard/site-features.ts); null until that step is answered. */
@@ -2161,7 +2163,7 @@ export const siteWizards = pgTable(
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("site_wizards_workspace").on(t.workspaceId), index("site_wizards_artist").on(t.artistId)],
+  (t) => [index("site_wizards_workspace").on(t.workspaceId), index("site_wizards_artist").on(t.artistId), uniqueIndex("site_wizards_site").on(t.siteId)],
 );
 
 /** A photo for the Site given in a New Site wizard: kept with the wizard, and put in the Artist's media library only when the Site is built. */

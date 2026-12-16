@@ -40,14 +40,20 @@ const FOOTER_LINKS = [`Privacy | ${LEGAL_PATHS.privacy}`, `Cookies | ${LEGAL_PAT
 /**
  * A wireframe's Components fitted to a Site with Pages at these addresses: a
  * link to a Page it doesn't have is left empty, and a Component that can't do
- * without such a Page is left out.
+ * without such a Page is left out. `moved` first points links at the address
+ * the Site has that kind of Page at, such as "/gigs" to "/tour-dates" (#301).
  */
-export function keepLinksTo(paths: ReadonlySet<string>) {
-  const hasNeededPages = (spec: ComponentSpec) => NEEDED_LINKS.every((key) => typeof spec.props?.[key] !== "string" || paths.has(spec.props[key] as string));
+export function keepLinksTo(paths: ReadonlySet<string>, moved: ReadonlyMap<string, string> = new Map()) {
+  const linkTo = (key: string, value: unknown) => {
+    if (![...LINK_SETTINGS, ...NEEDED_LINKS].includes(key) || typeof value !== "string" || !value.startsWith("/")) return value;
+    const target = moved.get(value) ?? value;
+    return paths.has(target) || NEEDED_LINKS.includes(key) ? target : "";
+  };
+  const hasNeededPages = (spec: ComponentSpec) => NEEDED_LINKS.every((key) => typeof spec.props?.[key] !== "string" || paths.has(linkTo(key, spec.props[key]) as string));
   const keepLinks = (specs: ComponentSpec[]): ComponentSpec[] =>
     specs.filter(hasNeededPages).map((spec) => ({
       ...spec,
-      ...(spec.props ? { props: Object.fromEntries(Object.entries(spec.props).map(([key, value]) => [key, LINK_SETTINGS.includes(key) && typeof value === "string" && value.startsWith("/") && !paths.has(value) ? "" : value])) } : {}),
+      ...(spec.props ? { props: Object.fromEntries(Object.entries(spec.props).map(([key, value]) => [key, linkTo(key, value)])) } : {}),
       ...(spec.slots ? { slots: spec.slots.map(keepLinks) } : {}),
     }));
   return keepLinks;

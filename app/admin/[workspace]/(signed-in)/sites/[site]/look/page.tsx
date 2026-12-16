@@ -132,10 +132,15 @@ export default async function LookScreen({ params, searchParams }: Props) {
         </section>
 
         <SectionCard title="Change the look">
-          <p className="text-sm text-muted-foreground">Say what to change and the AI site creator does it, one step at a time, into the Drafts and a new unpublished version.</p>
+          <p className="text-sm text-muted-foreground">Say what to change and the AI site creator does it, one step at a time, into the Drafts and a new unpublished version. Or start again with the New Site wizard: its directions keep the Site's addresses and Content, and nothing changes live until you publish.</p>
           <div className="flex flex-wrap items-center gap-3">
             <form method="post" action={adminPath(slug, `/sites/${siteId}/design/refine`)}>
               <Button type="submit">Refine with AI</Button>
+            </form>
+            <form method="post" action={`${base}/redesign`}>
+              <Button type="submit" variant="outline">
+                Redesign with the New Site wizard
+              </Button>
             </form>
             <Link href={adminPath(slug, `/sites/${siteId}/design`)} className="text-sm underline underline-offset-4">
               Design with AI: steps, the design sprint and step packs

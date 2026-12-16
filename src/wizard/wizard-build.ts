@@ -8,7 +8,7 @@ import { checkDesign, type DesignCheckRun } from "../ai/design-checks";
 import { syncBillingAfterChange } from "../billing/billing";
 import type { BillingGateway } from "../billing/gateway";
 import type { Db } from "../db/client";
-import { artistProfiles, artists, designSessions, media, siteWizardDirections, siteWizardPhotos, siteWizards, staff, workspaces } from "../db/schema";
+import { artistProfiles, artists, designSessions, media, siteWizardDirections, siteWizardPhotos, siteWizards, sites, staff, workspaces } from "../db/schema";
 import type { Mailer } from "../email/mailer";
 import { inspectUpload } from "../media/inspect";
 import { cleanFilename, newMediaRow, storeMediaFiles } from "../media/media";
@@ -37,8 +37,33 @@ type BuildOptions = {
   gateway?: BillingGateway | null;
 };
 
+/**
+ * Store a wizard's photos as the Artist's media files, ahead of the
+ * transaction that adds their media rows (newMediaRow). `discardAll` takes
+ * the files away again if that transaction fails; nothing is left behind if
+ * storing itself fails.
+ */
+export async function storeWizardPhotos(db: Db, storage: MediaStorage, wizardId: string, artistId: string) {
+  const photos = await db.select().from(siteWizardPhotos).where(eq(siteWizardPhotos.wizardId, wizardId)).orderBy(asc(siteWizardPhotos.createdAt), asc(siteWizardPhotos.id));
+  const stored: { files: Awaited<ReturnType<typeof storeMediaFiles>>; filename: string }[] = [];
+  const discardAll = () => Promise.all(stored.map((s) => s.files.discard()));
+  try {
+    for (const photo of photos) {
+      const bytes = await storage.get(wizardPhotoKey(wizardId, photo.id));
+      if (!bytes) continue;
+      const inspected = await inspectUpload(bytes);
+      if (!inspected.ok || inspected.kind !== "image") continue;
+      stored.push({ files: await storeMediaFiles(storage, artistId, bytes, inspected), filename: cleanFilename(photo.filename) });
+    }
+  } catch (error) {
+    await discardAll();
+    throw error;
+  }
+  return { stored, discardAll };
+}
+
 /** A wizard's direction, if it is one of this wizard's. */
-async function directionOf(db: Db, wizardId: string, directionId: string) {
+export async function directionOf(db: Db, wizardId: string, directionId: string) {
   const [direction] = isUuid(directionId)
     ? await db.select().from(siteWizardDirections).where(and(eq(siteWizardDirections.id, directionId), eq(siteWizardDirections.wizardId, wizardId)))
     : [];
@@ -57,7 +82,8 @@ async function artistNameOf(db: Db, row: { artistId: string | null; newArtistNam
 export async function directionToBuild(db: Db, actor: Actor, wizardId: string, directionId: string) {
   const row = await requireWizard(db, actor, wizardId);
   const direction = await directionOf(db, wizardId, directionId);
-  return { number: direction.number, name: direction.name, artistName: await artistNameOf(db, row), newArtist: row.artistId === null };
+  const [site] = row.siteId ? await db.select({ id: sites.id, name: sites.name }).from(sites).where(eq(sites.id, row.siteId)) : [];
+  return { number: direction.number, name: direction.name, artistName: await artistNameOf(db, row), newArtist: row.artistId === null, redesigns: site ?? null };
 }
 
 /**
@@ -75,27 +101,15 @@ export async function buildWizardDirection(
 ) {
   if (!actor.isOwner) throw new WorkspaceError("wizard-build-owners-only");
   const row = await requireWizard(db, actor, wizardId);
+  // A redesign builds on its Site (src/wizard/redesign.ts), not a new one: there is no such New Site to build.
+  if (row.siteId) throw new WorkspaceError("wizard-not-found");
   const direction = await directionOf(db, wizardId, directionId);
   const fields = checkedSiteFields(input);
   const storage = options.storage ?? mediaStorage();
   // The Artist's id is known before the transaction, so the photos' files can be stored under it first.
   const artistId = row.artistId ?? randomUUID();
 
-  const photos = await db.select().from(siteWizardPhotos).where(eq(siteWizardPhotos.wizardId, wizardId)).orderBy(asc(siteWizardPhotos.createdAt), asc(siteWizardPhotos.id));
-  const stored: { files: Awaited<ReturnType<typeof storeMediaFiles>>; filename: string }[] = [];
-  const discardAll = () => Promise.all(stored.map((s) => s.files.discard()));
-  try {
-    for (const photo of photos) {
-      const bytes = await storage.get(wizardPhotoKey(wizardId, photo.id));
-      if (!bytes) continue;
-      const inspected = await inspectUpload(bytes);
-      if (!inspected.ok || inspected.kind !== "image") continue;
-      stored.push({ files: await storeMediaFiles(storage, artistId, bytes, inspected), filename: cleanFilename(photo.filename) });
-    }
-  } catch (error) {
-    await discardAll();
-    throw error;
-  }
+  const { stored, discardAll } = await storeWizardPhotos(db, storage, wizardId, artistId);
 
   let built: { site: { id: string; name: string; subdomain: string }; sessionId: string };
   try {

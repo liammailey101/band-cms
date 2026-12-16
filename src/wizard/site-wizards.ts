@@ -4,7 +4,7 @@ import { mayOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
-import { artistProfiles, artists, creatorAsks, gigs, newsPosts, photoGalleries, releases, siteWizardImages, siteWizardLinks, siteWizardPhotos, siteWizards, songs, staff, videoGalleries } from "../db/schema";
+import { artistProfiles, artists, creatorAsks, gigs, newsPosts, photoGalleries, releases, siteWizardImages, siteWizardLinks, siteWizardPhotos, siteWizards, sites, songs, staff, videoGalleries } from "../db/schema";
 import { inspectUpload } from "../media/inspect";
 import { mediaStorage, type MediaStorage } from "../media/storage";
 import { log } from "../observability/log";
@@ -124,6 +124,8 @@ export async function saveAnswers(db: Db, wizardId: string, values: Partial<type
 export async function saveWizardArtist(db: Db, actor: Actor, wizardId: string, input: WizardArtist) {
   const row = await requireWizard(db, actor, wizardId);
   const artist = await checkedArtist(db, actor, input);
+  // A redesign is for its Site's Artist (#301): only the kind of music can change.
+  if (row.siteId && artist.artistId !== row.artistId) throw new WorkspaceError("redesign-artist-fixed", "artist");
   // Features were suggested from the old Artist's Content: a different Artist gets a fresh suggestion.
   const sameArtist = artist.artistId === row.artistId && artist.newArtistName === row.newArtistName;
   await saveAnswers(db, wizardId, sameArtist ? artist : { ...artist, features: null });
@@ -295,6 +297,7 @@ export async function wizardFor(db: Db, actor: Actor, wizardId: string) {
   const [artist] = row.artistId
     ? await db.select({ name: artists.name, genre: artistProfiles.genre }).from(artists).leftJoin(artistProfiles, eq(artistProfiles.artistId, artists.id)).where(eq(artists.id, row.artistId))
     : [];
+  const [site] = row.siteId ? await db.select({ name: sites.name }).from(sites).where(eq(sites.id, row.siteId)) : [];
   const photos = await db.select({ id: siteWizardPhotos.id, filename: siteWizardPhotos.filename }).from(siteWizardPhotos).where(eq(siteWizardPhotos.wizardId, row.id)).orderBy(asc(siteWizardPhotos.createdAt));
   const counts = row.artistId ? await contentCounts(db, row.artistId) : {};
   const [[images], [links], [own]] = await Promise.all([
@@ -308,6 +311,9 @@ export async function wizardFor(db: Db, actor: Actor, wizardId: string) {
     id: row.id,
     artistId: row.artistId,
     newArtistName: row.newArtistName,
+    /** The Site a redesign is for (#301); null for a new Site. */
+    siteId: row.siteId,
+    siteName: site?.name ?? null,
     artistName: artist?.name ?? row.newArtistName ?? "",
     /** The genre given here, else the one on the Artist's profile (not asked twice). */
     genre: row.genre || artist?.genre || "",
@@ -332,6 +338,7 @@ export async function wizardsFor(db: Db, actor: Actor) {
     .select({
       wizard: siteWizards,
       artistName: artists.name,
+      siteName: sites.name,
       startedBy: staff.name,
       // The creator asked something not yet answered (#300).
       waiting: sql<boolean>`exists (select 1 from ${creatorAsks} where ${creatorAsks.wizardId} = ${siteWizards.id} and ${creatorAsks.answeredAt} is null)`,
@@ -339,12 +346,14 @@ export async function wizardsFor(db: Db, actor: Actor) {
     .from(siteWizards)
     .leftJoin(artists, eq(artists.id, siteWizards.artistId))
     .leftJoin(staff, eq(staff.id, siteWizards.createdBy))
+    .leftJoin(sites, eq(sites.id, siteWizards.siteId))
     .where(eq(siteWizards.workspaceId, actor.workspaceId))
     .orderBy(desc(siteWizards.updatedAt));
   const visible = [];
-  for (const { wizard, artistName, startedBy, waiting } of rows) {
+  for (const { wizard, artistName, siteName, startedBy, waiting } of rows) {
     if (!(await mayWorkOn(db, actor, wizard))) continue;
-    visible.push({ id: wizard.id, artistName: artistName ?? wizard.newArtistName ?? "", startedBy, updatedAt: wizard.updatedAt, resumeStep: waiting ? ("directions" as const) : resumeStep(wizard), waiting });
+    const name = artistName ?? wizard.newArtistName ?? "";
+    visible.push({ id: wizard.id, artistName: name, title: siteName ? `Redesign of ${siteName} (${name})` : `New Site for ${name}`, startedBy, updatedAt: wizard.updatedAt, resumeStep: waiting ? ("directions" as const) : resumeStep(wizard), waiting });
   }
   return visible;
 }

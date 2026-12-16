@@ -73,7 +73,9 @@ export default async function RefineScreen({ params, searchParams }: Props) {
   const asking = steps.some((s) => s.status === "asking");
   const askProblems: AskProblems = query.ask ? { askId: query.ask, problems } : null;
   const inPlace = steps.filter((s) => s.status === "done" && !s.undone);
-  const notice = query.built
+  const notice = query.built === "redesign"
+    ? "Built: the new design is in the Pages' Drafts and a new unpublished version of the look. Visitors see the Site as it was until you publish them."
+    : query.built
     ? "Built: the new Site's Pages are Drafts and its look an unpublished version. Nothing is live until you publish them."
     : query.asked
     ? `Before changing anything in step ${query.asked}, the creator asks you something. Answer it below, or choose Skip, you choose.`

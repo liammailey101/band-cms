@@ -46,7 +46,7 @@ export default async function NewSitePage({ params, searchParams }: Props) {
               <li key={w.id} className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <Link href={adminPath(slug, `/new-site/${w.id}/${w.resumeStep}`)} className="font-medium underline-offset-4 hover:underline">
-                    {`New Site for ${w.artistName}`}
+                    {w.title}
                   </Link>
                   {w.waiting ? (
                     <Badge variant="warning" className="ml-2">
@@ -57,7 +57,7 @@ export default async function NewSitePage({ params, searchParams }: Props) {
                 </div>
                 <Button asChild variant="destructive-outline" size="sm">
                   <Link href={adminPath(slug, `/new-site/${w.id}/delete`)}>
-                    Delete<span className="sr-only">{` the New Site for ${w.artistName}`}</span>
+                    Delete<span className="sr-only">{` (${w.title})`}</span>
                   </Link>
                 </Button>
               </li>

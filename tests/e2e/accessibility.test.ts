@@ -43,6 +43,8 @@ let designConfirmScreen = "";
 let refineScreen = "";
 let askingRefineScreen = "";
 let wizardAsksPath = "";
+let redesignPath = "";
+let redesignBuildPath = "";
 let mediaItemPath = "";
 let inviteeId = "";
 let newsPostPath = "";
@@ -194,6 +196,13 @@ beforeAll(async () => {
   askingRefineScreen = String(refining.headers.location).replace(/^https?:\/\/[^/]+/, "");
   await send(adminHost, `${askingRefineScreen}/step`, { form: { suggestion: "ask me and ask for a photo" }, cookie: ownerCookie });
   await send(adminHost, `${newsBuilder}/layouts/try`, { form: { wireframe: "news-text-index" }, cookie: ownerCookie });
+  // The Plus Site redesigned with the New Site wizard (#301), up to building a direction: its News Page's Draft is in the way.
+  const redesign = await send(adminHost, `/midnight-mango/sites/${plusSiteId}/look/redesign`, { method: "POST", cookie: ownerCookie });
+  redesignPath = String(redesign.headers.location).replace(/\/purpose$/, "").replace(/^https?:\/\/[^/]+/, "");
+  await send(adminHost, `${redesignPath}/purpose/save`, { form: { purpose: "official-site" }, cookie: ownerCookie });
+  await send(adminHost, `${redesignPath}/check/save`, { method: "POST", cookie: ownerCookie });
+  await send(adminHost, `${redesignPath}/directions/ask`, { method: "POST", cookie: ownerCookie });
+  redesignBuildPath = /href="([^"]+\/directions\/[0-9a-f-]{36}\/build)"/.exec((await send(adminHost, `${redesignPath}/directions`, { cookie: ownerCookie })).body)![1];
   const launchPreview = await send(adminHost, `${launchBuilder}/preview`, { method: "POST", cookie: ownerCookie });
   launchPreviewUrl = `${baseUrl.protocol}//${addedSites.plus}.${platformDomain}${port}${new URL(launchPreview.headers.location as string).pathname}`;
   // Design with AI offers its three directions (stand-in model) and a mix, so the screen lists them; on a Site of its own, as building changes Drafts.
@@ -631,6 +640,10 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Look screen with asks waiting", () => `/midnight-mango/sites/${plusSiteId}/look`],
     ["New Site wizard, the creator asking before its directions", () => `${wizardAsksPath}/directions`],
     ["New Sites with one waiting on you", () => "/midnight-mango/new-site"],
+    ["Redesign a Site with the New Site wizard, About the Artist", () => `${redesignPath}/artist`],
+    ["Redesign a Site with the New Site wizard, features", () => `${redesignPath}/features`],
+    ["Redesign a Site, build a direction over unpublished changes", () => redesignBuildPath],
+    ["Redesign a Site, build a direction with an error", () => `${redesignBuildPath}?error=redesign-drafts-in-the-way&field=replaceDrafts`],
     ["Refine with AI with a suggestion error", () => `${refineScreen.split("?")[0]}?error=step-missing&field=suggestion`],
     ["Refine with AI with an aim error", () => `${refineScreen.split("?")[0]}?error=aim-not-found&field=aim`],
     ["Media library", () => `/midnight-mango/artists/${undertonesId}/media?uploaded=1`],

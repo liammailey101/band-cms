@@ -210,7 +210,7 @@ One of three different looks the AI site creator first offers for a Design brief
 _Avoid_: Option, variant, concept
 
 **New Site wizard**:
-The only way a new Site is made: guided steps that gather a Design brief (which Artist, a new one if an owner is making it; photos for the Site; what the Site is for; which features it has; text ideas; images and reference sites; answers to design questions the creator asks), then show three Design directions. Nothing is saved as a Site, Artist or photo until an owner builds a direction; until then it is a draft that can be left and resumed. An existing Site runs the same steps from its look to get a new design.
+The only way a new Site is made: guided steps that gather a Design brief (which Artist, a new one if an owner is making it; photos for the Site; what the Site is for; which features it has; text ideas; images and reference sites; answers to design questions the creator asks), then show three Design directions. Nothing is saved as a Site, Artist or photo until an owner builds a direction; until then it is a draft that can be left and resumed. An existing Site runs the same steps from its look to get a new design (a redesign): anyone who may design the Site builds a direction into its Drafts and a new version of its look, keeping its addresses and Content, and nothing changes for visitors until it is published.
 _Avoid_: Onboarding, setup, site generator
 
 **Design session**:
