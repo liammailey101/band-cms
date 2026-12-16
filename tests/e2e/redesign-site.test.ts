@@ -41,8 +41,8 @@ describe("Redesign a Site with the New Site wizard", () => {
     await send(adminHost, `${wizard}/purpose/save`, { form: { purpose: "official-site" }, cookie });
     const features = (await send(adminHost, `${wizard}/features`, { cookie })).body;
     // The default Site has News, Gigs, Music, Photos, Videos, About and Search Pages.
-    for (const feature of ["news", "gigs", "releases", "photos", "videos", "about", "search"]) expect(features).toMatch(new RegExp(`value="${feature}"[^>]*checked`));
-    expect(features).not.toMatch(/value="songs"[^>]*checked/);
+    const ticked = (features.match(/<input[^>]*name="features"[^>]*>/g) ?? []).filter((input) => input.includes("checked")).map((input) => /value="([^"]+)"/.exec(input)![1]);
+    expect(ticked).toEqual(["news", "gigs", "releases", "photos", "videos", "about", "search"]);
 
     await send(adminHost, `${wizard}/check/save`, { method: "POST", cookie });
     await send(adminHost, `${wizard}/directions/ask`, { method: "POST", cookie });
