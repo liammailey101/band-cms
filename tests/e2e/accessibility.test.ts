@@ -7,8 +7,8 @@ import { adminHost, latestLinkFor, signInAs } from "./outbox";
 import { grantCreator } from "@/ai/creator-purchase";
 import { getDb } from "@/db/client";
 import { DEFAULT_PAGES } from "@/wireframes/wireframes";
-import { eq } from "drizzle-orm";
-import { viewAsSessions, workspaces } from "@/db/schema";
+import { and, eq } from "drizzle-orm";
+import { pages, viewAsSessions, workspaces } from "@/db/schema";
 import { addPlatformStaff } from "@/platform/platform-staff";
 import { VIEW_AS_COOKIE } from "@/platform/view-as";
 import { hashToken, newToken } from "@/security/tokens";
@@ -74,6 +74,7 @@ let enquiryPageUrl = "";
 let videoPicksPageUrl = "";
 let plusSiteId = "";
 let launchBuilder = "";
+let newsBuilder = "";
 let launchPreviewUrl = "";
 const siteSubdomain = (label: string) => `a11y-${label}-${Date.now().toString(36)}`.slice(0, 63);
 /** Two Sites added from the Artist screen, so built from the default wireframes: one moved to Plus, one for Design with AI. */
@@ -174,6 +175,10 @@ beforeAll(async () => {
   await send(adminHost, `${launchBuilder}/publish`, { method: "POST", cookie: ownerCookie });
   // Booked as a Home takeover far ahead, so the Plus Site's home Page is unchanged today.
   await send(adminHost, `${launchBuilder}/takeover`, { form: { takeoverStartsAt: "2099-01-01T09:00", takeoverEndsAt: "2099-01-02T09:00" }, cookie: ownerCookie });
+  // The Plus Site's News Page switched to another layout (#299), so its settings offer Undo and Match the look.
+  const [plusNews] = await getDb().select({ id: pages.id }).from(pages).where(and(eq(pages.siteId, plusSiteId), eq(pages.path, "/news")));
+  newsBuilder = `/midnight-mango/pages/${plusNews.id}`;
+  await send(adminHost, `${newsBuilder}/layouts/try`, { form: { wireframe: "news-text-index" }, cookie: ownerCookie });
   const launchPreview = await send(adminHost, `${launchBuilder}/preview`, { method: "POST", cookie: ownerCookie });
   launchPreviewUrl = `${baseUrl.protocol}//${addedSites.plus}.${platformDomain}${port}${new URL(launchPreview.headers.location as string).pathname}`;
   // Design with AI offers its three directions (stand-in model) and a mix, so the screen lists them; on a Site of its own, as building changes Drafts.
@@ -630,6 +635,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Media library, filtered by alt text, use and year", () => `/midnight-mango/artists/${undertonesId}/media?alt=missing&used=no&year=2026`],
     ["Page settings with a Home takeover booked", () => `${launchBuilder}?tab=page&takeover=booked`],
     ["Page settings with a refused Home takeover", () => `${launchBuilder}?error=takeover-end-before-start&field=takeoverEndsAt`],
+    ["Page settings after trying another layout", () => `${newsBuilder}?tab=page&layout=changed`],
+    ["Page settings with a refused layout", () => `${newsBuilder}?error=layout-unknown&field=wireframe`],
     ["Media library with an item's side panel open", () => `/midnight-mango/artists/${undertonesId}/media?item=${mediaItemPath.split("/").pop()}&saved=1`],
     ["Media side panel with a refused save", () => `/midnight-mango/artists/${undertonesId}/media?item=${mediaItemPath.split("/").pop()}&error=name-missing&field=title`],
     ["Media item after replacing its file", () => `/midnight-mango${mediaItemPath}?replaced=1`],

@@ -43,6 +43,9 @@ describe("building a Site from wireframes", () => {
     expect((await editablePage(db, owner, frame.id)).draft.components.map((c) => c.id)).toEqual(live.map((c) => c.id));
 
     expect(await loadSiteTheme(db, site.id)).toEqual({ tokens: WIREFRAME_TOKENS, customCss: css });
+    // Each Page remembers its Page wireframe, for Try another layout; the frame and Detail layouts have none.
+    const recorded = await db.select({ path: pages.path, wireframe: pages.wireframe }).from(pages).where(eq(pages.siteId, site.id));
+    expect(Object.fromEntries(recorded.map((p) => [p.path, p.wireframe]))).toMatchObject({ "/": "hero-led", "/news": "news-card-grid", "/releases": "releases-cover-grid", "/news/{slug}": null, "/_frame": null });
   });
 
   it("can make everything a Draft and the Theme unpublished, so nothing is live until the Designer publishes", async () => {

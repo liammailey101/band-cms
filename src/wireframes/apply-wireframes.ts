@@ -29,7 +29,7 @@ export async function applyWireframes(
   const registry = options.registry ?? componentRegistry;
   const publish = options.publish ?? true;
   const now = new Date();
-  const make = async (page: WireframePage, extra: { detailOf?: ContentType; isFrame?: boolean } = {}) => {
+  const make = async (page: WireframePage, extra: { detailOf?: ContentType; isFrame?: boolean; wireframe?: string } = {}) => {
     const title = page.path === "/" ? site.name : page.title;
     const draft: PageDraft = { path: page.path, title, seoTitle: null, seoDescription: null, components: componentsOf(page.components, registry) };
     const [created] = await tx
@@ -39,7 +39,7 @@ export async function applyWireframes(
     if (publish) await insertLiveComponents(tx, created.id, draft);
   };
 
-  for (const page of sitePages) await make(page);
+  for (const { wireframe, ...page } of sitePages) await make(page, { wireframe });
   await make({ path: FRAME_PATH, title: "Site frame", components: frame }, { isFrame: true });
   for (const [contentType, layout] of Object.entries(detailLayouts) as [ContentType, WireframePage][]) await make(layout, { detailOf: contentType });
 

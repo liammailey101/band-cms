@@ -1,3 +1,5 @@
+import { PageLayoutSettings } from "@/admin/components/page-layout-settings";
+import { pageLayouts } from "@/wireframes/page-layouts";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EllipsisIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
@@ -110,6 +112,7 @@ type Props = {
     saved?: string;
     tab?: string;
     takeover?: string;
+    layout?: string;
   }>;
 };
 
@@ -134,12 +137,13 @@ export default async function PageBuilder({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const page = await editablePage(getDb(), staff, pageId).catch(notFoundOnRefusal);
   const { draft } = page;
-  const [media, content, attention, plus, takeovers] = await Promise.all([
+  const [media, content, attention, plus, takeovers, layouts] = await Promise.all([
     mediaPickerOptions(getDb(), staff, slug, page.site.artistId, mediaIdsOf(draft)),
     contentPickerOptions(getDb(), staff, page.site.artistId),
     pagesNeedingAttention(getDb(), staff, page.site.id, [page.id]),
     siteHasPlus(getDb(), page.site.id),
     bookedTakeovers(getDb(), page.site.id, new Date()),
+    pageLayouts(getDb(), staff, page.id),
   ]);
   const problems = problemsFromQuery(query);
   const errorOnComponent = query.component && draft.components.some((c) => c.id === query.component) ? query.component : null;
@@ -516,6 +520,14 @@ export default async function PageBuilder({ params, searchParams }: Props) {
                 </Button>
               </form>
                   )}
+                  {layouts ? (
+                    <PageLayoutSettings
+                      action={base}
+                      layouts={layouts}
+                      error={errorOn("wireframe")}
+                      done={query.layout === "changed" || query.layout === "undone" ? query.layout : undefined}
+                    />
+                  ) : null}
                   {page.isFrame || page.detailOf ? null : (
                     <HomeTakeoverSettings
                       action={`${base}/takeover`}

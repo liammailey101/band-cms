@@ -43,7 +43,7 @@ type Options = { registry?: ComponentRegistry };
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** The kinds of change a Draft can take, as logged in `page.draft_saved`. */
-export type DraftChange = "settings" | "component_added" | "component_changed" | "component_moved" | "component_removed";
+export type DraftChange = "settings" | "layout_changed" | "component_added" | "component_changed" | "component_moved" | "component_removed";
 
 /** Why a preview link showed nothing, as logged in `site.preview.refused`. */
 export type PreviewRefusal = "unknown" | "expired" | "other-site";
@@ -754,7 +754,7 @@ type LogFields = Record<string, string>;
  * published has no live version, so its address and title follow the Draft:
  * that frees an address it no longer uses. `edit` may add fields to the log.
  */
-async function changeDraft(
+export async function changeDraft(
   db: Db,
   actor: Actor,
   pageId: string,
