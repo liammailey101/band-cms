@@ -93,7 +93,7 @@ describe("Design with AI", () => {
     const [firstId, secondId] = [...screen.body.matchAll(new RegExp(`${designPath}/${sessionId}/([0-9a-f-]{36})/build`, "g"))].map((m) => m[1]);
     const built = await send(adminHost, `${designPath}/${sessionId}/${firstId}/build`, { method: "POST", form: {}, cookie });
     expect(built.headers.location).toMatch(new RegExp(`^${designPath}\\?session=${sessionId}&built=${firstId}&made=\\d+&changed=\\d+&skipped=0&theme=new#`));
-    expect((await send(adminHost, String(built.headers.location), { cookie })).body).toContain("The Theme has a new unpublished version.");
+    expect((await send(adminHost, String(built.headers.location), { cookie })).body).toContain("The look has a new unpublished version.");
 
     // Building another direction would replace those Drafts, so it asks first.
     const asked = await send(adminHost, `${designPath}/${sessionId}/${secondId}/build`, { method: "POST", form: {}, cookie });
