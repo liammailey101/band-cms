@@ -513,8 +513,7 @@ export const REFINE_SITE_BRIEF = "Refine the Site as it is.";
 export async function startRefiningSite(db: Db, actor: Actor, siteId: string, options: { now?: Date } = {}) {
   const site = await siteForDesign(db, actor, siteId);
   const allowance = await stepAllowance(db, siteId, options.now ?? new Date());
-  const freeLeft = allowance.free !== null && allowance.free.used < allowance.free.cap;
-  if (!allowance.pro && !allowance.packs && !freeLeft) throw new WorkspaceError("refine-needs-steps");
+  if (!allowance.pro && !allowance.packs && !allowance.free?.left) throw new WorkspaceError(allowance.free ? "free-steps-used-up" : "refine-needs-steps");
   if (allowance.paused) throw pauseError(allowance.paused);
   const [open] = await db.select({ id: designSessions.id }).from(designSessions).where(and(eq(designSessions.siteId, siteId), eq(designSessions.refinesSite, true))).limit(1);
   if (open) return open.id;

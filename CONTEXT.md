@@ -230,7 +230,7 @@ Paying for a design sprint with the AI site creator on one Site: a one-off charg
 _Avoid_: AI fee, AI subscription
 
 **Step pack**:
-A fixed number of extra AI steps bought for one Site, on any Plan, by a Workspace owner (a Designer asks them). Its steps are used only once the Creator purchase's days and the Pro Plan's steps for the month are used or absent, and any left expire a year after it was bought.
+A fixed number of extra AI steps bought for one Site, on any Plan, by a Workspace owner (a Designer asks them). Its steps are used only once a new Site's free steps, the Creator purchase's days and the Pro Plan's steps for the month are used or absent, and any left expire a year after it was bought.
 _Avoid_: Top-up, credits
 
 **Sample content**:

@@ -279,7 +279,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "creator-asked-recently": "Your Workspace owners were asked to pay for this on this Site in the last hour. Give them a little time to answer.",
   "owner-only": "Only a Workspace owner can do that.",
   "design-steps-used-up": "This Site has used all 300 steps of its 30 days with the AI site creator, so steps are paused. A Workspace owner can buy a step pack for more.",
-  "refine-needs-steps": "Refining a Site as it is, without building it with the AI site creator, needs AI steps: the Pro Plan's 30 a month, or a step pack a Workspace owner buys on the Design with AI screen.",
+  "refine-needs-steps": "Refining a Site as it is needs AI steps: the free ones a New Site gets, the Pro Plan's 30 a month, or a step pack a Workspace owner buys on the Design with AI screen.",
   "pro-steps-used-up": "This Site has used this month's 30 AI steps on the Pro Plan. They start again on the 1st of next month, or a Workspace owner can buy a step pack.",
   "pack-steps-used-up": "This Site has used all the steps in its step packs. A Workspace owner can buy another on the Design with AI screen.",
   "design-steps-hourly": "This Site has taken 60 steps in the last hour, the most for now. Steps start again within the hour.",

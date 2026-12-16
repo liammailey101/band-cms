@@ -68,13 +68,17 @@ async function everBought(db: Pick<Db, "select">, siteId: string) {
   return Boolean(row);
 }
 
-/** A built Site's free steps (#297): null for a Site never built from a direction; else those used (failed ones give theirs back) of FREE_STEPS. */
+/**
+ * A Site's free steps (#297): the New Site wizard's free first design.
+ * Null for a Site never built by the wizard (a sprint's build gets none);
+ * else those used (failed ones give theirs back) and left, of FREE_STEPS.
+ */
 async function freeStepsOf(db: Pick<Db, "select">, siteId: string) {
   const [[built], [{ used }]] = await Promise.all([
     db
       .select({ id: designSessions.id })
       .from(designSessions)
-      .where(and(eq(designSessions.siteId, siteId), isNotNull(designSessions.builtAt)))
+      .where(and(eq(designSessions.siteId, siteId), isNotNull(designSessions.builtAt), eq(designSessions.refinesSite, true)))
       .limit(1),
     db
       .select({ used: count() })
@@ -82,7 +86,7 @@ async function freeStepsOf(db: Pick<Db, "select">, siteId: string) {
       .innerJoin(designSessions, eq(designSteps.sessionId, designSessions.id))
       .where(and(eq(designSessions.siteId, siteId), eq(designSteps.allowance, "free"), ne(designSteps.status, "failed"))),
   ]);
-  return built ? { used, cap: FREE_STEPS } : null;
+  return built ? { used, cap: FREE_STEPS, left: Math.max(0, FREE_STEPS - used) } : null;
 }
 
 /** What the creator screen says about paying: the design sprint's days open now, and whether an owner's payment is on its way. */
@@ -130,7 +134,7 @@ export type StepTaken = { allowance: StepSource; packId: string | null };
 
 export type StepAllowance = {
   /** A built Site's free steps (#297): used of the cap, for ever. Null for a Site never built from a direction. */
-  free: { used: number; cap: number } | null;
+  free: { used: number; cap: number; left: number } | null;
   /** The creator's days, while open: steps taken in them (done, undone or still working; failed ones don't count) of the cap. */
   creator: { used: number; cap: number; endsAt: Date } | null;
   /** The Pro Plan's steps this month, while the Site is on Pro: used of the cap, and when they start again. */
@@ -194,9 +198,10 @@ export function proMonth(now: Date) {
 
 /**
  * How many steps the Site has used and has left, what its next step is
- * taken from, and whether steps are paused now. The creator's days are used
- * first, then the Pro Plan's steps for the month, then step packs, the one
- * expiring soonest first.
+ * taken from, and whether steps are paused now. A Site built by the New
+ * Site wizard uses its free steps first, then the design sprint's days, then
+ * the Pro Plan's steps for the month, then step packs, the one expiring
+ * soonest first.
  */
 export async function stepAllowance(db: Pick<Db, "select">, siteId: string, now: Date): Promise<StepAllowance> {
   return (await allowanceAndPack(db, siteId, now)).allowance;
@@ -218,7 +223,7 @@ async function allowanceAndPack(db: Pick<Db, "select">, siteId: string, now: Dat
   const nextPack = livePacks.find((p) => p.left > 0) ?? null;
   const packs = livePacks.length > 0 ? { left: livePacks.reduce((sum, p) => sum + p.left, 0), expiresAt: nextPack?.expiresAt ?? null } : null;
   const source: StepSource | null =
-    free && free.used < free.cap ? "free" : creator && creator.used < creator.cap ? "creator" : pro && pro.used < pro.cap ? "pro" : nextPack ? "pack" : null;
+    free && free.left > 0 ? "free" : creator && creator.used < creator.cap ? "creator" : pro && pro.used < pro.cap ? "pro" : nextPack ? "pack" : null;
   const paused: StepPause | null = !source
     ? pro
       ? "pro-used-up"

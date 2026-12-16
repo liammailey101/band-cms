@@ -18,7 +18,7 @@ import { setSitePlan } from "../billing/plan";
 import { answerProfileProposal, checkDesignAgain, checkStep, designStepsFor, FIX_ROUNDS, takeDesignStep, undoDesignSteps } from "./design-steps";
 import type { A11yFailure, PageChecker, PageToCheck } from "./page-checks";
 import { standInDesignModel } from "./stand-in-design-model";
-import { CREATOR_STEP_CAP, FREE_STEPS, grantCreator, grantStepPack } from "./creator-purchase";
+import { CREATOR_STEP_CAP, grantCreator, grantStepPack } from "./creator-purchase";
 
 const db = useTestDb({ beforeEach, afterAll });
 const now = new Date("2026-12-14T12:00:00Z");
@@ -119,13 +119,10 @@ describe("refining a built Site in steps", () => {
     expect((await designStepsFor(db, designer, site.id, sessionId)).allowance).toMatchObject({ packs: { left: 24 }, next: "pack" });
   });
 
-  it("pauses steps at the creator's fair-use cap, once the free ones are used (#215, #297)", async () => {
+  it("pauses steps at the creator's fair-use cap (#215)", async () => {
     const { designer, site, sessionId } = await built();
     const [other] = await db.insert(designSessions).values({ siteId: site.id, brief: "old" }).returning();
-    await db.insert(designSteps).values([
-      ...Array.from({ length: FREE_STEPS }, (_, i) => ({ sessionId: other.id, number: i + 1, suggestion: "x", status: "done", allowance: "free" as const })),
-      ...Array.from({ length: CREATOR_STEP_CAP }, (_, i) => ({ sessionId: other.id, number: FREE_STEPS + i + 1, suggestion: "x", status: "done" })),
-    ]);
+    await db.insert(designSteps).values(Array.from({ length: CREATOR_STEP_CAP }, (_, i) => ({ sessionId: other.id, number: i + 1, suggestion: "x", status: "done" })));
     await expect(takeDesignStep(db, designer, site.id, sessionId, { suggestion: "darker", pictures: [] }, standInDesignModel(), { now })).rejects.toMatchObject({ code: "design-steps-used-up" });
     expect(await stepsOf(sessionId)).toEqual([]);
   });
@@ -150,8 +147,8 @@ describe("refining a built Site in steps", () => {
     expect(still).toBe(published);
     const { steps, allowance } = await designStepsFor(db, designer, site.id, sessionId);
     expect(steps).toMatchObject([{ number: 1, suggestion: "Darker header, louder words", status: "done", reply: "Darkened the header and renamed it.", undone: false }]);
-    // A built Site's free steps come first (#297).
-    expect(allowance).toMatchObject({ free: { used: 1, cap: 20 }, creator: { used: 0, cap: 300 }, pro: null, next: "free", paused: null });
+    // A Site built with the design sprint gets no free steps: those are the New Site wizard's (#297).
+    expect(allowance).toMatchObject({ free: null, creator: { used: 1, cap: 300 }, pro: null, next: "creator", paused: null });
     expect(logged.map((l) => l.event)).toEqual(expect.arrayContaining(["design.step_started", "design.model_called", "design.step_taken"]));
   });
 
@@ -249,7 +246,7 @@ describe("refining a built Site in steps", () => {
     expect(await siteDrafts(db, site.id)).toEqual(draftsBuilt);
     const { steps, allowance } = await designStepsFor(db, designer, site.id, sessionId);
     expect(steps.map((s) => s.undone)).toEqual([true, true, true]);
-    expect(allowance.free?.used).toBe(3);
+    expect(allowance.creator?.used).toBe(3);
     expect(await undoDesignSteps(db, designer, site.id, sessionId, 0)).toBe(0);
   });
 

@@ -92,17 +92,19 @@ describe("paying for the AI site creator", () => {
   it("gives every built Site 20 free steps, used before the design sprint's, and pauses once they are gone", async () => {
     const { site } = await given();
     expect(FREE_STEPS).toBe(20);
-    // A Site never built from a direction has none.
+    // A Site never built by the New Site wizard has none, even one built from a direction with the sprint.
+    expect((await stepAllowance(db, site.id, now)).free).toBeNull();
+    await db.insert(designSessions).values({ siteId: site.id, brief: "sprint", builtAt: now });
     expect((await stepAllowance(db, site.id, now)).free).toBeNull();
     const [session] = await db.insert(designSessions).values({ siteId: site.id, brief: "punk", builtAt: now, refinesSite: true }).returning();
-    expect(await stepAllowance(db, site.id, now)).toMatchObject({ free: { used: 0, cap: 20 }, next: "free", paused: null });
+    expect(await stepAllowance(db, site.id, now)).toMatchObject({ free: { used: 0, cap: 20, left: 20 }, next: "free", paused: null });
 
     const at = (i: number) => new Date(now.getTime() - (i + 1) * 3 * 3600_000);
     await db.insert(designSteps).values(
       Array.from({ length: 21 }, (_, i) => ({ sessionId: session.id, number: i + 1, suggestion: "x", status: i === 0 ? "failed" : "done", allowance: "free" as StepSource, createdAt: at(i) })),
     );
     // A failed step gives its free one back: 20 used of 20.
-    expect(await stepAllowance(db, site.id, now)).toMatchObject({ free: { used: 20, cap: 20 }, next: null, paused: "free-used-up" });
+    expect(await stepAllowance(db, site.id, now)).toMatchObject({ free: { used: 20, cap: 20, left: 0 }, next: null, paused: "free-used-up" });
     await expect(db.transaction((tx) => requireStepAllowed(tx, site.id, now))).rejects.toMatchObject({ code: "free-steps-used-up" });
 
     // The sprint's steps come after, and don't count the free ones.

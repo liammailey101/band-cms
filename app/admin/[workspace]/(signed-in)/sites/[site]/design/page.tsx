@@ -117,7 +117,7 @@ export default async function DesignScreen({ params, searchParams }: Props) {
       {!ready ? (
         <Notice className="mb-6">Design with AI is not set up yet on this copy of Band CMS, so briefs can&apos;t be sent. Everything else works as usual.</Notice>
       ) : !creator.window ? (
-        <Notice className="mb-10">{WORKSPACE_ERROR_MESSAGES["creator-not-bought"]}</Notice>
+        <Notice className="mb-10">{WORKSPACE_ERROR_MESSAGES[creator.bought ? "creator-ended" : "creator-not-bought"]}</Notice>
       ) : (
         <FormChecks idPrefix="design" problems={problems.filter((p) => p.field === "brief" || p.field === "images" || p.field === "references")}>
           <form id="brief" method="post" action={`${base}/start`} encType="multipart/form-data" noValidate className="mb-10 grid max-w-3xl gap-4">
@@ -386,8 +386,8 @@ const CREATOR_PRICE = price(AI_CREATOR_PENCE);
 const STEP_PACK_PRICE = price(STEP_PACK_PENCE);
 
 /**
- * Paying for Design with AI on this Site (#215): free briefs left, the
- * price and what it includes, and the way to pay (owners) or ask (Designers);
+ * Paying for Design with AI on this Site (#215, #297): the free steps left
+ * after a New Site build, the design sprint's price and what it includes, and the way to pay (owners) or ask (Designers);
  * once paid, the days left and steps used. Then the Pro Plan's steps (#216)
  * and step packs (#217), which can refine the Site as it is.
  */
@@ -398,7 +398,7 @@ function CreatorPanel({ creator, allowance, buildAs, buyPacksAs, base }: { creat
         Paying for Design with AI
       </h2>
       {allowance.free ? (
-        <p className="text-sm">{`Free with the build: ${Math.max(0, allowance.free.cap - allowance.free.used)} of ${allowance.free.cap} AI steps left.`}</p>
+        <p className="text-sm">{`Free with the New Site build: ${allowance.free.left} of ${allowance.free.cap} AI steps left.`}</p>
       ) : null}
       {allowance.pro ? (
         <div className="grid gap-2">
@@ -442,7 +442,7 @@ function CreatorPanel({ creator, allowance, buildAs, buyPacksAs, base }: { creat
         </>
       )}
       <StepPacks allowance={allowance} buyAs={buyPacksAs} base={base} />
-      {(allowance.pro || allowance.packs || allowance.free) && allowance.next ? (
+      {(allowance.pro || allowance.packs || allowance.free?.left) && allowance.next ? (
         <form method="post" action={`${base}/refine`}>
           <Button type="submit" variant="outline">
             Refine the Site as it is
