@@ -45,7 +45,6 @@ export default async function ReleasesScreen({ params, searchParams }: Props) {
     <>
       <PageHeader
         title={`${artist.name}: Releases`}
-        back={{ href: adminPath(slug), label: "Artists" }}
         actions={
           <Button asChild>
             <Link href={`${base}/new`}>Add a Release</Link>

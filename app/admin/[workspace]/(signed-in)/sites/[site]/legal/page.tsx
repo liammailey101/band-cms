@@ -60,7 +60,7 @@ export default async function SiteLegalScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={`${site.name}: Privacy and cookies`} back={{ href: adminPath(slug, `/sites/${site.id}`), label: "Pages" }} />
+      <PageHeader title={`${site.name}: Privacy and cookies`} />
       <FormChecks idPrefix="legal" problems={problems}>
         {query.saved ? <Notice className="mb-6">Saved. The Site&apos;s privacy, cookie and accessibility pages now use these details.</Notice> : null}
 

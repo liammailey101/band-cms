@@ -36,7 +36,7 @@ export default async function MediaTagsScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={`${artist.name}: Media tags`} back={{ href: library, label: "Media library" }}>
+      <PageHeader title={`${artist.name}: Media tags`}>
         Tags are the words {artist.name}&apos;s media is found by. Renaming or merging a tag changes every item that has it.
       </PageHeader>
       {query.done && Object.hasOwn(DONE, query.done) ? <Notice className="mb-6">{DONE[query.done]}</Notice> : null}

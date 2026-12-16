@@ -21,7 +21,7 @@ export default async function DeletePhotoGalleryScreen({ params }: Props) {
 
   return (
     <>
-      <PageHeader title={`Delete ${name}?`} back={{ href: galleryPath, label: name }}>
+      <PageHeader title={`Delete ${name}?`}>
         {gallery.status !== "draft"
           ? "This takes it off every Site and deletes it for good, but its photos stay in the media library. It cannot be undone. To take it down but keep it, unpublish it instead."
           : "This deletes it for good. It cannot be undone."}

@@ -20,7 +20,7 @@ export default async function DeletePresaleCodeScreen({ params }: Props) {
 
   return (
     <>
-      <PageHeader title={`Delete the presale code “${presale.title}”?`} back={{ href: codePath, label: presale.title }}>
+      <PageHeader title={`Delete the presale code “${presale.title}”?`}>
         Fans stop seeing it on every Site. It cannot be undone.
       </PageHeader>
       <form method="post" action={`${codePath}/delete/confirm`} className="flex items-center gap-3">

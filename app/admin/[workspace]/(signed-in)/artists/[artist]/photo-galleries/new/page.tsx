@@ -30,7 +30,7 @@ export default async function NewPhotoGalleryScreen({ params, searchParams }: Pr
 
   return (
     <>
-      <PageHeader title="Add a Photo gallery" back={{ href: list, label: `${artist.name}: Photo galleries` }}>
+      <PageHeader title="Add a Photo gallery">
         Give it a title and date, then add photos from the media library. It is saved as a Draft.
       </PageHeader>
       <FormChecks idPrefix="gallery" problems={problems}>

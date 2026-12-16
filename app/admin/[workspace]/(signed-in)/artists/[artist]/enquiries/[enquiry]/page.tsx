@@ -29,7 +29,7 @@ export default async function EnquiryScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={`${enquiry.formName} from ${enquiry.replyTo}`} back={{ href: list, label: "Enquiries" }}>
+      <PageHeader title={`${enquiry.formName} from ${enquiry.replyTo}`}>
         Sent {formatSiteDateTime(enquiry.createdAt)} (UK time) from {enquiry.siteName}.
       </PageHeader>
       <FormError message={workspaceErrorMessage(query.error)} className="mb-6" />

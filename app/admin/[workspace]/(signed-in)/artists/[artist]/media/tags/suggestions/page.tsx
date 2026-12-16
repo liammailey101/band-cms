@@ -39,7 +39,7 @@ export default async function TagSuggestionsScreen({ params, searchParams }: Pro
 
   return (
     <>
-      <PageHeader title={`${artist.name}: Suggested tags`} back={{ href: `${library}/tags`, label: "Media tags" }}>
+      <PageHeader title={`${artist.name}: Suggested tags`}>
         Tags suggested for photos and videos that have none, from where each is used and from looking at each photo. Nothing is saved until you apply it. Untick
         anything that&apos;s wrong, change its tags, or add tags to a whole group.
       </PageHeader>

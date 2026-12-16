@@ -10,6 +10,7 @@ export type NavIcon =
   | "new-site"
   | "pages"
   | "theme"
+  | "design"
   | "legal"
   | "redirects"
   | "media"
@@ -51,9 +52,10 @@ type NavInput = {
 };
 
 /**
- * The sidebar's groups for one screen: Overview; the current Artist's Site
- * (Pages, Theme, Privacy and cookies, Redirects, Analytics, Media library), Content, Fan club and Inbox (Enquiries); and the Workspace (Approvals,
- * Staff and roles, Analytics, Billing). Each Staff member sees only what their role allows.
+ * The sidebar's groups for one screen: Overview; the current Artist's Site (Pages, Look, Design with AI,
+ * Analytics, Privacy and cookies, Redirects), Content, Artist (Profile, Line-up, Press quotes, Media
+ * library), Fan club, Inbox and Connections (Social accounts, Bandsintown, Mailing list, Import); and the
+ * Workspace (Approvals, Staff and roles, Analytics, Billing). Each Staff member sees only what their role allows.
  */
 export function adminNav({ path, slug, isOwner, approves, makesSites = false, artist }: NavInput): NavGroup[] {
   const base = `/${slug}`;
@@ -62,14 +64,21 @@ export function adminNav({ path, slug, isOwner, approves, makesSites = false, ar
   if (artist) {
     const at = `${base}/artists/${artist.id}`;
     const site = artist.sites.find((s) => s.id === artist.siteId) ?? artist.sites[0];
-    if (site && roleAllows(artist.access, "edit-design")) {
-      draft.push({ group: "Site", label: "Pages", href: `${base}/sites/${site.id}`, icon: "pages" });
-      draft.push({ group: "Site", label: "Look", href: `${base}/sites/${site.id}/look`, icon: "theme" });
-      draft.push({ group: "Site", label: "Privacy and cookies", href: `${base}/sites/${site.id}/legal`, icon: "legal" });
-      draft.push({ group: "Site", label: "Redirects", href: `${base}/sites/${site.id}/redirects`, icon: "redirects" });
+    const designs = site && roleAllows(artist.access, "edit-design");
+    if (designs) {
+      draft.push(
+        { group: "Site", label: "Pages", href: `${base}/sites/${site.id}`, icon: "pages" },
+        { group: "Site", label: "Look", href: `${base}/sites/${site.id}/look`, icon: "theme" },
+        { group: "Site", label: "Design with AI", href: `${base}/sites/${site.id}/design`, icon: "design" },
+      );
     }
     if (site && roleAllows(artist.access, "view-analytics")) draft.push({ group: "Site", label: "Analytics", href: `${base}/sites/${site.id}/analytics`, icon: "analytics" });
-    if (roleAllows(artist.access, "use-media")) draft.push({ group: "Site", label: "Media library", href: `${at}/media`, icon: "media" });
+    if (designs) {
+      draft.push(
+        { group: "Site", label: "Privacy and cookies", href: `${base}/sites/${site.id}/legal`, icon: "legal" },
+        { group: "Site", label: "Redirects", href: `${base}/sites/${site.id}/redirects`, icon: "redirects" },
+      );
+    }
     if (roleAllows(artist.access, "edit-content")) {
       draft.push(
         { group: "Content", label: "News", href: `${at}/news`, icon: "news" },
@@ -78,23 +87,24 @@ export function adminNav({ path, slug, isOwner, approves, makesSites = false, ar
         { group: "Content", label: "Photo galleries", href: `${at}/photo-galleries`, icon: "photos" },
         { group: "Content", label: "Video galleries", href: `${at}/video-galleries`, icon: "videos" },
         { group: "Content", label: "Songs", href: `${at}/songs`, icon: "songs" },
-        { group: "Content", label: "Import", href: `${at}/import`, icon: "import" },
       );
     }
-    if (roleAllows(artist.access, "manage-gig-sync")) draft.push({ group: "Content", label: "Bandsintown", href: `${at}/bandsintown`, icon: "sync" });
     if (roleAllows(artist.access, "edit-live-content")) {
       draft.push(
-        { group: "Content", label: "Profile", href: `${at}/profile`, icon: "profile" },
-        { group: "Content", label: "Line-up", href: `${at}/lineup`, icon: "lineup" },
-        { group: "Content", label: "Press quotes", href: `${at}/press`, icon: "press" },
+        { group: "Artist", label: "Profile", href: `${at}/profile`, icon: "profile" },
+        { group: "Artist", label: "Line-up", href: `${at}/lineup`, icon: "lineup" },
+        { group: "Artist", label: "Press quotes", href: `${at}/press`, icon: "press" },
       );
     }
+    if (roleAllows(artist.access, "use-media")) draft.push({ group: "Artist", label: "Media library", href: `${at}/media`, icon: "media" });
     if (roleAllows(artist.access, "view-fans")) draft.push({ group: "Fan club", label: "Fans", href: `${at}/fans`, icon: "fans" });
     if (roleAllows(artist.access, "approve-content")) draft.push({ group: "Fan club", label: "Fan stories", href: `${at}/fan-stories`, icon: "stories" });
     if (roleAllows(artist.access, "manage-presale-codes")) draft.push({ group: "Fan club", label: "Presale codes", href: `${at}/presale-codes`, icon: "presale" });
-    if (roleAllows(artist.access, "manage-mailing-list")) draft.push({ group: "Fan club", label: "Mailing list", href: `${at}/mailing-list`, icon: "mailing" });
-    if (roleAllows(artist.access, "manage-social")) draft.push({ group: "Social", label: "Social accounts", href: `${at}/social`, icon: "social" });
     if (roleAllows(artist.access, "view-enquiries")) draft.push({ group: "Inbox", label: "Enquiries", href: `${at}/enquiries`, icon: "enquiries" });
+    if (roleAllows(artist.access, "manage-social")) draft.push({ group: "Connections", label: "Social accounts", href: `${at}/social`, icon: "social" });
+    if (roleAllows(artist.access, "manage-gig-sync")) draft.push({ group: "Connections", label: "Bandsintown", href: `${at}/bandsintown`, icon: "sync" });
+    if (roleAllows(artist.access, "manage-mailing-list")) draft.push({ group: "Connections", label: "Mailing list", href: `${at}/mailing-list`, icon: "mailing" });
+    if (roleAllows(artist.access, "edit-content")) draft.push({ group: "Connections", label: "Import", href: `${at}/import`, icon: "import" });
   }
   if (approves) draft.push({ group: "Workspace", label: "Approvals", href: `${base}/approvals`, icon: "approvals" });
   if (isOwner) draft.push({ group: "Workspace", label: "Staff and roles", href: `${base}/staff`, icon: "staff" });

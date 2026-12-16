@@ -40,7 +40,7 @@ export default async function EditCssScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={`${theme.site.name}: Edit the CSS`} back={{ href: base, label: `${theme.site.name}: Look` }}>
+      <PageHeader title={`${theme.site.name}: Edit the CSS`}>
         The Site&apos;s look is CSS. It wins over the Components&apos; own styles. Saving makes a new version; the accessibility check must pass before it is published.
       </PageHeader>
       <FormChecks idPrefix="look" problems={problems}>

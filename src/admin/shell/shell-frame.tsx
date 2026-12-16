@@ -1,6 +1,7 @@
 "use client";
 
 import { MenuIcon, XIcon } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 /** The width from which the sidebar always shows (Tailwind's lg). */
@@ -13,8 +14,29 @@ const WIDE = "(min-width: 1024px)";
  * button or following a link closes it, with focus back on Menu. A banner
  * (View as) sits in the sticky top bar, above the breadcrumb.
  */
-export function ShellFrame({ sidebar, topBar, banner, children }: { sidebar: ReactNode; topBar: ReactNode; banner?: ReactNode; children: ReactNode }) {
+export function ShellFrame({
+  sidebar,
+  topBar,
+  banner,
+  path,
+  children,
+}: {
+  sidebar: ReactNode;
+  topBar: ReactNode;
+  banner?: ReactNode;
+  /** The path the shell was drawn for (its menu's current item, its breadcrumb). */
+  path?: string;
+  children: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const router = useRouter();
+
+  // Following a link draws only the new screen: the shell, a layout, keeps what it showed for the last
+  // one. So once the address moves on, it is drawn again for it (its Artist, menu item and breadcrumb).
+  useEffect(() => {
+    if (path && pathname !== path) router.refresh();
+  }, [path, pathname, router]);
   const menuButton = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 

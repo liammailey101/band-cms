@@ -29,7 +29,7 @@ export default async function NewNewsPostScreen({ params, searchParams }: Props)
 
   return (
     <>
-      <PageHeader title="Write a News post" back={{ href: list, label: `${artist.name}: News` }}>
+      <PageHeader title="Write a News post">
         Give it a title to start. It is saved as a Draft until you publish it.
       </PageHeader>
       <FormChecks idPrefix="news" problems={problems}>

@@ -27,7 +27,7 @@ export default async function FanScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={fan.email} back={{ href: list, label: "Fans" }}>
+      <PageHeader title={fan.email}>
         Member number {fan.memberNumber}.
       </PageHeader>
       <FormError message={workspaceErrorMessage(query.error)} className="mb-6" />

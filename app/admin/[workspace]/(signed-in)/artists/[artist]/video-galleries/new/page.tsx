@@ -30,7 +30,7 @@ export default async function NewVideoGalleryScreen({ params, searchParams }: Pr
 
   return (
     <>
-      <PageHeader title="Add a Video gallery" back={{ href: list, label: `${artist.name}: Video galleries` }}>
+      <PageHeader title="Add a Video gallery">
         Give it a title and date, then add videos from YouTube, Vimeo or the media library. It is saved as a Draft.
       </PageHeader>
       <FormChecks idPrefix="gallery" problems={problems}>

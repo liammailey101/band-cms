@@ -34,7 +34,7 @@ export default async function StaffMemberPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={person.name} back={{ href: adminPath(slug, "/staff"), label: "Staff and roles" }}>
+      <PageHeader title={person.name}>
         {person.email}
       </PageHeader>
       <FormChecks idPrefix="staff" problems={problems}>

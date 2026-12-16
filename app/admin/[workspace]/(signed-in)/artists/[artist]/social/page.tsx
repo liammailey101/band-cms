@@ -72,7 +72,7 @@ export default async function SocialAccountsScreen({ params, searchParams }: Pro
 
   return (
     <>
-      <PageHeader title={`${artist.name}: Social accounts`} back={{ href: adminPath(slug), label: "Artists" }}>
+      <PageHeader title={`${artist.name}: Social accounts`}>
         Connect {artist.name}&apos;s accounts so Staff can post Content to them when they publish it. Band CMS never sees the band&apos;s passwords.
       </PageHeader>
       <FormChecks idPrefix="social" problems={problems}>

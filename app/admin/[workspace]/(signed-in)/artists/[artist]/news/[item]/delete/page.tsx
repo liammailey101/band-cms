@@ -20,7 +20,7 @@ export default async function DeleteNewsPostScreen({ params }: Props) {
 
   return (
     <>
-      <PageHeader title={`Delete ${post.draft.title}?`} back={{ href: postPath, label: post.draft.title }}>
+      <PageHeader title={`Delete ${post.draft.title}?`}>
         {post.publishedAt
           ? "This takes it off every Site and deletes it for good. It cannot be undone. To take it down but keep it, unpublish it instead."
           : "This deletes it for good. It cannot be undone."}

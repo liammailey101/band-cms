@@ -37,8 +37,62 @@ describe("admin app shell", () => {
     await expect(nav.getByRole("list", { name: "Site" }).getByRole("link", { name: "Look" }).count()).resolves.toBe(1);
     await expect(nav.getByRole("list", { name: "Workspace" }).getByRole("link", { name: "Staff and roles" }).count()).resolves.toBe(1);
     const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
-    await expect(crumbs.getByRole("listitem").allTextContents()).resolves.toEqual(["Midnight Mango", "/The Undertones", "/Gigs"]);
+    await expect(crumbs.getByRole("listitem").allTextContents()).resolves.toEqual(["Midnight Mango", "/Artist: The Undertones", "/Gigs"]);
     await page.close();
+  });
+
+  it("closes a group from its heading and remembers it, keeping the current screen's group open (#256)", async () => {
+    const page = await context.newPage();
+    await page.goto(admin(`/midnight-mango/artists/${undertonesId}/gigs`));
+    const nav = page.getByRole("navigation", { name: "Admin" });
+    const fanClub = nav.getByRole("button", { name: "Fan club" });
+    await expect(fanClub.getAttribute("aria-expanded")).resolves.toBe("true");
+    await fanClub.click();
+    await expect(fanClub.getAttribute("aria-expanded")).resolves.toBe("false");
+    await expect(nav.getByRole("link", { name: "Fans", exact: true }).isVisible()).resolves.toBe(false);
+    // The group holding the current screen has no button: it can't be closed.
+    await expect(nav.getByRole("button", { name: "Content" }).count()).resolves.toBe(0);
+    await page.reload();
+    await expect(nav.getByRole("button", { name: "Fan club" }).getAttribute("aria-expanded")).resolves.toBe("false");
+    // Opening Fans makes its group current, so it shows open.
+    await page.goto(admin(`/midnight-mango/artists/${undertonesId}/fans`));
+    await expect(nav.getByRole("link", { name: "Fans", exact: true }).getAttribute("aria-current")).resolves.toBe("page");
+    await page.evaluate(() => window.localStorage.removeItem("bc-admin-nav-closed"));
+    await page.close();
+  });
+
+  it("shows Design with AI as its own item, and on phones a link up in place of the breadcrumb", async () => {
+    const page = await context.newPage();
+    await page.goto(admin(`/midnight-mango/artists/${undertonesId}/gigs`));
+    const design = page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Design with AI" });
+    await design.click();
+    await page.waitForURL(/\/design$/);
+    // The shell is drawn again for the new screen once the link has been followed.
+    await expect.poll(() => design.getAttribute("aria-current")).toBe("page");
+    const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
+    await expect.poll(() => crumbs.getByRole("listitem").allTextContents()).toEqual(expect.arrayContaining([expect.stringMatching(/^\/Site: /), "/Design with AI"]));
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(crumbs.isVisible()).resolves.toBe(false);
+    await expect(page.getByRole("link", { name: /^Back to Site: / }).isVisible()).resolves.toBe(true);
+    await page.close();
+  });
+
+  it("reaches every Site of an Artist from the Site switcher, keeping to the same screen", async () => {
+    const cookie = (await context.cookies()).map((c) => `${c.name}=${c.value}`).join("; ");
+    const artistPath = (await send(adminHost, "/midnight-mango/artists", { method: "POST", form: { name: `Two Sites ${Date.now().toString(36)}` }, cookie })).headers.location as string;
+    const run = Date.now().toString(36);
+    for (const name of ["first", "second"]) await send(adminHost, `${artistPath}/sites`, { method: "POST", form: { name: `${name} ${run}`, subdomain: `shell-${name}-${run}` }, cookie });
+    const page = await context.newPage();
+    await page.goto(admin(`${artistPath}/news`));
+    await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Look" }).click();
+    await page.waitForURL(/\/look$/);
+    const switcher = page.getByRole("button", { name: `Site: first ${run}` });
+    await switcher.click();
+    await page.getByRole("list", { name: "Switch Site" }).getByRole("link", { name: `second ${run}` }).click();
+    await page.getByRole("button", { name: `Site: second ${run}` }).waitFor();
+    expect(new URL(page.url()).pathname).toMatch(/\/sites\/[0-9a-f-]{36}\/look$/);
+    await page.close();
+    await send(adminHost, `${artistPath}/remove/confirm`, { method: "POST", cookie });
   });
 
   it("switches Artist from the sidebar, closing with Escape back on its button", async () => {

@@ -39,7 +39,7 @@ export default async function SiteRedirectsScreen({ params, searchParams }: Prop
 
   return (
     <>
-      <PageHeader title={`${site.name}: Redirects`} back={{ href: adminPath(slug, `/sites/${site.id}`), label: "Pages" }} />
+      <PageHeader title={`${site.name}: Redirects`} />
       <FormChecks idPrefix="redirects" problems={problems}>
         {query.saved ? <Notice className="mb-6">Saved. The redirects are live.</Notice> : null}
 

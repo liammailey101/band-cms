@@ -39,7 +39,6 @@ export default async function PresaleCodesScreen({ params, searchParams }: Props
     <>
       <PageHeader
         title={`${artist.name}: Presale codes`}
-        back={{ href: adminPath(slug), label: "Artists" }}
         actions={
           <Button asChild>
             <Link href={`${base}/new`}>Add a presale code</Link>

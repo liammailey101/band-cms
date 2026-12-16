@@ -19,13 +19,13 @@ Each browser chooses in the staff menu at the foot of the sidebar. The choice is
 
 `src/admin/shell/` wraps every signed-in screen.
 
-- **Sidebar** (248px): the Workspace mark, the Artist switcher, the navigation and the staff menu.
-  - Navigation groups are Overview; Site (Pages, Look, Privacy and cookies, Redirects, Analytics, Media library), Content, Fan club (Fans, Fan stories, Presale codes, Mailing list) and Inbox (Enquiries) for the current Artist; and Workspace (Approvals, Staff and roles, Analytics, Billing for owners). Each Staff member sees only what their role allows.
-  - `adminNav` in `admin-nav.ts` decides what each role sees and which item is current.
-- **Top bar** (56px): the breadcrumb, ending with the Page or Content item's name on its screens (`pathItem` in `admin-nav.ts`), and the search field (Pages and Content the Staff member may open; `src/admin/search/admin-search.ts`, results at `/<workspace>/search`). Below 640px the field is a Search link.
+- **Sidebar** (248px): the Workspace mark, the Artist switcher, a Site switcher when the Artist has more than one Site (it keeps to the same screen, such as Look), the navigation and the staff menu.
+  - Navigation groups are Overview and New Site; Site (Pages, Look, Design with AI, Analytics, Privacy and cookies, Redirects), Content (News to Songs), Artist (Profile, Line-up, Press quotes, Media library), Fan club (Fans, Fan stories, Presale codes), Inbox (Enquiries) and Connections (Social accounts, Bandsintown, Mailing list, Import) for the current Artist; and Workspace (Approvals, Staff and roles, Analytics, Billing for owners). Each Staff member sees only what their role allows.
+  - `adminNav` in `admin-nav.ts` decides what each role sees and which item is current; `SidebarNav` (`sidebar-nav.tsx`) draws it. Each group closes from its heading, remembered per browser (`bc-admin-nav-closed` in local storage); the current screen's group is always open. A fade at the foot shows when there is more below.
+- **Top bar** (56px): from 1024px the breadcrumb, each level saying what it is ("Artist: The Undertones", "Site: …", "Page: Home", "Gig: …"), ending with the Page or Content item on its screens (`pathItem` in `admin-nav.ts`); below 1024px only a link up to its parent. Admin screens don't add a "← back" link of their own (`PageHeader`'s `back`) unless it goes somewhere the breadcrumb doesn't name, such as a wizard's last step. Then the search field (Pages and Content the Staff member may open; `src/admin/search/admin-search.ts`, results at `/<workspace>/search`). Below 640px the field is a Search link.
 - **Main**: up to 1180px wide.
 
-The current Artist comes from the requested path: an Artist, Site or Page in the URL, or the Staff member's only Artist. `proxy.ts` passes that path to layouts in the `x-bc-requested-path` header. Below 1024px the sidebar opens over the page from the Menu button.
+The current Artist comes from the requested path: an Artist, Site or Page in the URL, or the Staff member's only Artist. `proxy.ts` passes that path to layouts in the `x-bc-requested-path` header. Following a link renders only the new screen, not the layout, so `ShellFrame` refreshes once the address no longer matches the path the shell was drawn for. Below 1024px the sidebar opens over the page from the Menu button.
 
 ## Page not found and errors
 

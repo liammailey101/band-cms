@@ -20,7 +20,7 @@ export default async function DeleteLineupMemberScreen({ params }: Props) {
 
   return (
     <>
-      <PageHeader title={`Delete ${member.name}?`} back={{ href: memberPath, label: member.name }}>
+      <PageHeader title={`Delete ${member.name}?`}>
         This takes them off every Site for good; their photo stays in the media library. To keep them as a former member, untick &quot;In the current line-up&quot; instead.
       </PageHeader>
       <form method="post" action={`${memberPath}/delete/confirm`} className="flex items-center gap-3">

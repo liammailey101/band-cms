@@ -138,7 +138,7 @@ export function PlatformShell({ path, staff, theme, item = null, children }: Pro
   );
 
   return (
-    <ShellFrame sidebar={sidebar} topBar={topBar}>
+    <ShellFrame sidebar={sidebar} topBar={topBar} path={path}>
       {children}
     </ShellFrame>
   );

@@ -42,7 +42,7 @@ export default async function ArtistProfileScreen({ params, searchParams }: Prop
 
   return (
     <>
-      <PageHeader title={`${profile.name}: profile`} back={{ href: adminPath(slug), label: "Artists" }}>
+      <PageHeader title={`${profile.name}: profile`}>
         Shown on every one of {profile.name}&apos;s Sites as soon as you save. Images come from the{" "}
         <Link href={`${base}/media`} className="underline underline-offset-4">
           media library

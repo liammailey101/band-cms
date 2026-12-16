@@ -78,7 +78,6 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
     <>
       <PageHeader
         title={`${artist.name}: Media library`}
-        back={{ href: adminPath(slug), label: "Artists" }}
         actions={
           showUpload ? null : (
             <Button asChild>

@@ -34,7 +34,6 @@ export default async function LineupScreen({ params, searchParams }: Props) {
     <>
       <PageHeader
         title={`${artist.name}: Line-up`}
-        back={{ href: adminPath(slug), label: "Artists" }}
         actions={
           <Button asChild>
             <Link href={`${base}/new`}>Add a Line-up member</Link>

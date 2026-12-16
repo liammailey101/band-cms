@@ -20,7 +20,7 @@ export default async function DeleteFanScreen({ params }: Props) {
 
   return (
     <>
-      <PageHeader title={`Delete ${fan.email}?`} back={{ href: fanPath, label: fan.email }}>
+      <PageHeader title={`Delete ${fan.email}?`}>
         This deletes their fan club account and sign-ins, their fan stories and photos, and the invitations they sent or were sent. It cannot be undone. Their member number is not
         given to anyone else.
       </PageHeader>

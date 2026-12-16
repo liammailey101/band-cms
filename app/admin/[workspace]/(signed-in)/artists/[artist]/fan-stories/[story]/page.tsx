@@ -31,7 +31,7 @@ export default async function FanStoryScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={story.title} back={{ href: list, label: "Fan stories" }}>
+      <PageHeader title={story.title}>
         From {story.authorName}
         {story.siteName ? `, sent on ${story.siteName}` : ""} {formatSiteDateTime(story.createdAt)} (UK time).
       </PageHeader>

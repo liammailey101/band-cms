@@ -55,7 +55,7 @@ export default async function ReleaseScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={release.draft.title} back={{ href: list, label: `${artist.name}: Releases` }}>
+      <PageHeader title={release.draft.title}>
         <span className="mr-2">{`${RELEASE_TYPE_LABELS[release.draft.type]}, ${formatSiteDay(release.draft.releaseDate)}`}</span>
       </PageHeader>
       {notice ? <Notice className="mb-6">{notice}</Notice> : null}

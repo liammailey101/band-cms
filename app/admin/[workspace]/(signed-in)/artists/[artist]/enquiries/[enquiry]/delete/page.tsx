@@ -20,7 +20,7 @@ export default async function DeleteEnquiryScreen({ params }: Props) {
 
   return (
     <>
-      <PageHeader title={`Delete the enquiry from ${enquiry.replyTo}?`} back={{ href: enquiryPath, label: "Enquiry" }}>
+      <PageHeader title={`Delete the enquiry from ${enquiry.replyTo}?`}>
         It is removed from the admin for good. Copies already emailed are not affected.
       </PageHeader>
       <form method="post" action={`${enquiryPath}/delete/confirm`} className="flex items-center gap-3">

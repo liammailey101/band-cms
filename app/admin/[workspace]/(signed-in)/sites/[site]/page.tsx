@@ -75,7 +75,7 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={`${site.name}: Pages`} back={{ href: adminPath(slug), label: "Artists" }}>
+      <PageHeader title={`${site.name}: Pages`}>
         {`${site.artistName} · `}
         <a href={address} className="underline underline-offset-4">
           {address}

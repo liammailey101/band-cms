@@ -317,10 +317,6 @@ export default async function PageBuilder({ params, searchParams }: Props) {
     <>
       <PageHeader
         title={draft.title}
-        back={{
-          href: adminPath(slug, `/sites/${page.site.id}`),
-          label: `${page.site.name}: Pages`,
-        }}
         actions={
           <>
             {page.hasDraft && page.isPublished ? (

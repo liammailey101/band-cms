@@ -45,7 +45,7 @@ describe("the Page builder's two panes, search and breadcrumbs", () => {
 
   it("ends the breadcrumb with the Page's name", async () => {
     const page = await send(adminHost, builder, { cookie });
-    expect(page.body).toMatch(new RegExp(`aria-current="page"[^>]*>Panes ${run}<`));
+    expect(page.body).toMatch(new RegExp(`aria-current="page"[^>]*>Page: Panes ${run}<`));
   });
 
   it("finds Pages from the top-bar search", async () => {

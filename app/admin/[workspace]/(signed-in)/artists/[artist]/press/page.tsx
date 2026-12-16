@@ -39,7 +39,6 @@ export default async function PressQuotesScreen({ params, searchParams }: Props)
     <>
       <PageHeader
         title={`${artist.name}: Press quotes`}
-        back={{ href: adminPath(slug), label: "Artists" }}
         actions={
           <Button asChild>
             <Link href={`${base}/new`}>Add a press quote</Link>
