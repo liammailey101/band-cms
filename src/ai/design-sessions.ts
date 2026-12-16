@@ -22,7 +22,7 @@ import { pictureFieldOf, withPlacedImages } from "./placed-images";
 import { checkDesign, type DesignCheckRun } from "./design-checks";
 import { designCustomCss } from "./design-preview";
 import { standInDesignModel } from "./stand-in-design-model";
-import { pauseError, requireCreatorBought, requireFreeBrief, stepAllowance } from "./creator-purchase";
+import { pauseError, requireCreatorBought, stepAllowance } from "./creator-purchase";
 
 /**
  * The AI site creator's Design sessions (CONTEXT.md: Design session). A
@@ -197,7 +197,7 @@ export async function startDesignSession(
     .from(designSessions)
     .where(and(eq(designSessions.siteId, siteId), gte(designSessions.createdAt, since), eq(designSessions.refinesSite, false)));
   if (sent >= DESIGN_BRIEFS_PER_DAY) throw new WorkspaceError("design-briefs-used-up");
-  await requireFreeBrief(db, siteId, new Date());
+  await requireCreatorBought(db, siteId, new Date());
 
   const [session] = await db.insert(designSessions).values({ siteId, createdBy: actor.id, brief }).returning({ id: designSessions.id });
   log.info("design.session_started", {
@@ -513,7 +513,8 @@ export const REFINE_SITE_BRIEF = "Refine the Site as it is.";
 export async function startRefiningSite(db: Db, actor: Actor, siteId: string, options: { now?: Date } = {}) {
   const site = await siteForDesign(db, actor, siteId);
   const allowance = await stepAllowance(db, siteId, options.now ?? new Date());
-  if (!allowance.pro && !allowance.packs) throw new WorkspaceError("refine-needs-steps");
+  const freeLeft = allowance.free !== null && allowance.free.used < allowance.free.cap;
+  if (!allowance.pro && !allowance.packs && !freeLeft) throw new WorkspaceError("refine-needs-steps");
   if (allowance.paused) throw pauseError(allowance.paused);
   const [open] = await db.select({ id: designSessions.id }).from(designSessions).where(and(eq(designSessions.siteId, siteId), eq(designSessions.refinesSite, true))).limit(1);
   if (open) return open.id;

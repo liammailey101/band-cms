@@ -271,9 +271,8 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "brief-missing": "Describe the Site you want: the band, the feel, colours, anything you like.",
   "brief-too-long": "Design briefs must be 4,000 characters or fewer.",
   "design-briefs-used-up": "This Site has sent 5 Design briefs in the last day, the most for now. Try again tomorrow.",
-  "design-free-briefs-used":
-    "This Site has used its 2 free Design briefs. Build the Site from one of the directions you have (a Workspace owner pays £149 for the AI site creator); while its 30 days last you can write more.",
-  "creator-not-bought": "Building a Site with AI costs £149 (plus VAT) once, paid by a Workspace owner. Ask your owner, or pay if you are one.",
+  "free-steps-used-up": "This Site has used its 20 free AI steps. A Workspace owner can buy the design sprint (£149 plus VAT, 30 days of steps) or a step pack on the Design with AI screen.",
+  "creator-not-bought": "Briefs on this screen, and building from them, need the design sprint: £149 (plus VAT) once, paid by a Workspace owner. Ask your owner, or pay if you are one. A New Site's first design is free.",
   "creator-ended": "This Site's 30 days with the AI site creator have ended, so it can't build or take steps for now. A Workspace owner can buy a step pack for more steps.",
   "creator-already-bought": "The AI site creator is already paid for on this Site.",
   "creator-payment-waiting": "Someone went to pay for the AI site creator on this Site in the last hour. Wait for Stripe to confirm that payment before paying again.",

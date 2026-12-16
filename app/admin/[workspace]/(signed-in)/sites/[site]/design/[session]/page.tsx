@@ -194,12 +194,15 @@ function fixSuggestion(check: DesignCheck) {
 /** Steps used of the creator's days (#215) and of the Pro Plan's month (#216), each as words with a bar beside them. */
 function StepsMeter({ allowance }: { allowance: StepAllowance }) {
   const meters = [
+    ...(allowance.free ? [{ key: "free", used: allowance.free.used, cap: allowance.free.cap, words: "free steps used", after: "" }] : []),
     ...(allowance.creator ? [{ key: "creator", used: allowance.creator.used, cap: allowance.creator.cap, words: "steps used", after: `, until ${formatSiteDate(allowance.creator.endsAt)}` }] : []),
     ...(allowance.pro ? [{ key: "pro", used: allowance.pro.used, cap: allowance.pro.cap, words: "Pro steps used this month", after: `, more from ${formatSiteDate(allowance.pro.resetsAt)}` }] : []),
   ];
   if (meters.length === 0 && !allowance.packs) return null;
+  const freeLeft = allowance.free ? Math.max(0, allowance.free.cap - allowance.free.used) : 0;
   return (
     <div id="steps-used" className="grid gap-3">
+      {allowance.free ? <p className="text-sm font-medium">{`${freeLeft} free ${freeLeft === 1 ? "step" : "steps"} left`}</p> : null}
       {allowance.packs ? <p className="text-sm">{`${allowance.packs.left} ${allowance.packs.left === 1 ? "step" : "steps"} left in step packs`}</p> : null}
       {meters.map(({ key, used, cap, words, after }) => {
         const shown = Math.min(used, cap);
@@ -233,6 +236,8 @@ function pausedMessage({ paused, resumesAt, hourCap, pro }: StepAllowance) {
       return `Paused: this Site has used all its steps with the AI site creator.${more}`;
     case "ended":
       return `Paused: this Site's 30 days with the AI site creator have ended.${more}`;
+    case "free-used-up":
+      return `Paused: this Site has used its free AI steps. A Workspace owner can buy the design sprint, or a step pack of ${STEP_PACK_STEPS}, on the Design with AI screen. You can still change the Pages and Theme by hand.`;
     case "not-bought":
     default:
       return "Paused: this Site has no AI steps. A Workspace owner can pay for Design with AI, or buy a step pack, on the Design with AI screen.";

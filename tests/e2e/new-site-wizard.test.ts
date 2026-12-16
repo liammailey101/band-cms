@@ -118,7 +118,12 @@ describe("New Site wizard", () => {
     expect(built.status).toBe(303);
     const refine = path(built.headers.location);
     expect(refine).toMatch(/\/sites\/[0-9a-f-]{36}\/design\/[0-9a-f-]{36}\?built=new$/);
-    expect((await send(adminHost, refine, { cookie })).body).toContain("Built: the new Site&#x27;s Pages are Drafts");
+    const refineScreen = (await send(adminHost, refine, { cookie })).body;
+    expect(refineScreen).toContain("Built: the new Site&#x27;s Pages are Drafts");
+    // Its first design is free, with free steps to refine it (#297).
+    expect(refineScreen).toContain("20 free steps left");
+    await send(adminHost, `${refine.replace(/\?.*$/, "")}/step`, { form: { suggestion: "Make the header louder" }, cookie });
+    expect((await send(adminHost, refine.replace(/\?.*$/, ""), { cookie })).body).toContain("19 free steps left");
     // The wizard is gone; the Artist is made.
     expect((await send(adminHost, `${wizard}/check`, { cookie })).status).toBe(404);
     expect((await send(adminHost, "/midnight-mango/staff", { cookie })).body).toContain("Zz Built Band");

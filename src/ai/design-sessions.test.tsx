@@ -304,23 +304,21 @@ describe("building the Site from a direction", () => {
     expect(await sessionRow(id)).toMatchObject({ builtDirectionId: second.id });
   });
 
-  it("needs the AI site creator bought for the Site, after its 2 free briefs (#215)", async () => {
+  it("needs the design sprint bought for the Site to write a brief here (#297; a New Site's free design is the wizard's)", async () => {
     const { designer, other } = await givenSite();
-    const first = await startDesignSession(db, designer, other.id, { brief: "punk" }, standInDesignModel());
-    await startDesignSession(db, designer, other.id, { brief: "folk" }, standInDesignModel());
-    await expect(startDesignSession(db, designer, other.id, { brief: "stage" }, standInDesignModel())).rejects.toMatchObject({ code: "design-free-briefs-used" });
-    const [direction] = await directionsOf(first);
-    await expect(buildFromDirection(db, designer, other.id, first, direction.id, { replaceDrafts: true })).rejects.toMatchObject({ code: "creator-not-bought" });
-    expect(await sessionRow(first)).toMatchObject({ builtDirectionId: null });
-
+    await expect(startDesignSession(db, designer, other.id, { brief: "punk" }, standInDesignModel())).rejects.toMatchObject({ code: "creator-not-bought" });
+    expect(await db.select().from(designSessions).where(eq(designSessions.siteId, other.id))).toEqual([]);
     await grantCreator(db, other.id);
+    const first = await startDesignSession(db, designer, other.id, { brief: "punk" }, standInDesignModel());
+    const [direction] = await directionsOf(first);
     await buildFromDirection(db, designer, other.id, first, direction.id, { replaceDrafts: true });
-    await startDesignSession(db, designer, other.id, { brief: "stage" }, standInDesignModel());
+    expect(await sessionRow(first)).toMatchObject({ builtDirectionId: direction.id });
   });
 
   it("refuses a direction from another session or Site", async () => {
     const { designer, site, other } = await givenSite();
     const id = await startDesignSession(db, designer, site.id, { brief: "punk" }, standInDesignModel());
+    await grantCreator(db, other.id);
     const otherId = await startDesignSession(db, designer, other.id, { brief: "punk" }, standInDesignModel());
     const [theirs] = await directionsOf(otherId);
 

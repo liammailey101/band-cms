@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, gte, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import type { Actor } from "../admin/permissions";
 import { WorkspaceError, type WorkspaceErrorCode } from "../admin/workspace-error";
 import { customerIdFor } from "../billing/billing";
@@ -13,17 +13,18 @@ import { log } from "../observability/log";
 import { siteForDesign } from "../page-builder/page-builder";
 
 /**
- * Paying for the AI site creator (#215). Writing a Design brief and seeing
- * its directions is free for a Site's first FREE_BRIEFS briefs. Building a
- * Site from a direction needs the creator bought for that Site: £149 once,
- * paid by a Workspace owner on a Stripe Checkout page (a Designer asks the
- * owners by email instead). Paying opens CREATOR_DAYS days of steps, fair-use
- * capped at CREATOR_STEP_CAP in all and CREATOR_STEPS_PER_HOUR in any hour;
- * at a cap, steps pause.
+ * Paying for the AI site creator (#215, reworked in #297). The first design
+ * is free: the New Site wizard's directions and build, then FREE_STEPS
+ * refinement steps for every built Site. The £149 purchase is the design
+ * sprint on top: paid once per Site by a Workspace owner on a Stripe Checkout
+ * page (a Designer asks the owners by email instead), it opens CREATOR_DAYS
+ * days of steps, fair-use capped at CREATOR_STEP_CAP in all, and briefs on
+ * the Design with AI screen. Every source shares CREATOR_STEPS_PER_HOUR in
+ * any hour; at a cap, steps pause.
  */
 
-/** Design briefs a Site may write before the creator is bought. */
-export const FREE_BRIEFS = 2;
+/** Refinement steps every built Site gets free, once (#297). */
+export const FREE_STEPS = 20;
 /** How long the creator stays open on a Site after it is paid for. */
 export const CREATOR_DAYS = 30;
 /** Fair use: the most steps in those days, and in any hour. */
@@ -67,21 +68,28 @@ async function everBought(db: Pick<Db, "select">, siteId: string) {
   return Boolean(row);
 }
 
-/** Briefs that used up a free one: all but those that came back with nothing (sessions refining the Site as it is have no brief). */
-async function briefsWritten(db: Pick<Db, "select">, siteId: string) {
-  const [{ written }] = await db
-    .select({ written: count() })
-    .from(designSessions)
-    .where(and(eq(designSessions.siteId, siteId), isNull(designSessions.failure), eq(designSessions.refinesSite, false)));
-  return written;
+/** A built Site's free steps (#297): null for a Site never built from a direction; else those used (failed ones give theirs back) of FREE_STEPS. */
+async function freeStepsOf(db: Pick<Db, "select">, siteId: string) {
+  const [[built], [{ used }]] = await Promise.all([
+    db
+      .select({ id: designSessions.id })
+      .from(designSessions)
+      .where(and(eq(designSessions.siteId, siteId), isNotNull(designSessions.builtAt)))
+      .limit(1),
+    db
+      .select({ used: count() })
+      .from(designSteps)
+      .innerJoin(designSessions, eq(designSteps.sessionId, designSessions.id))
+      .where(and(eq(designSessions.siteId, siteId), eq(designSteps.allowance, "free"), ne(designSteps.status, "failed"))),
+  ]);
+  return built ? { used, cap: FREE_STEPS } : null;
 }
 
-/** What the creator screen says about paying: the days open now, the free briefs used, and whether an owner's payment is on its way. */
+/** What the creator screen says about paying: the design sprint's days open now, and whether an owner's payment is on its way. */
 export async function creatorFor(db: Pick<Db, "select">, siteId: string, now: Date) {
-  const [window, bought, briefs, [pending], [{ freeLeft }]] = await Promise.all([
+  const [window, bought, [pending], [{ freeLeft }]] = await Promise.all([
     windowOf(db, siteId, now),
     everBought(db, siteId),
-    briefsWritten(db, siteId),
     db
       .select({ id: aiPurchases.id })
       .from(aiPurchases)
@@ -97,7 +105,6 @@ export async function creatorFor(db: Pick<Db, "select">, siteId: string, now: Da
   return {
     window,
     bought,
-    freeBriefsLeft: window ? null : Math.max(0, FREE_BRIEFS - briefs),
     waitingForPayment: !window && Boolean(pending),
     /** Creator purchases the Workspace was given and hasn't used yet (#219). */
     freeCreatorsLeft: freeLeft,
@@ -106,28 +113,24 @@ export async function creatorFor(db: Pick<Db, "select">, siteId: string, now: Da
 
 export type CreatorStatus = Awaited<ReturnType<typeof creatorFor>>;
 
-/** Before a brief is sent: past the free briefs, only while the creator is bought and its days last. */
-export async function requireFreeBrief(db: Db, siteId: string, now: Date) {
-  if (await windowOf(db, siteId, now)) return;
-  if ((await briefsWritten(db, siteId)) >= FREE_BRIEFS) throw new WorkspaceError("design-free-briefs-used");
-}
-
-/** Before building from a direction: the creator is bought for the Site and its days haven't ended. */
+/** Before a brief is sent on the Design with AI screen, or a direction built from one: the design sprint is bought for the Site and its days haven't ended. A free first design is the New Site wizard's. */
 export async function requireCreatorBought(db: Db, siteId: string, now: Date) {
   if (await windowOf(db, siteId, now)) return;
   throw new WorkspaceError((await everBought(db, siteId)) ? "creator-ended" : "creator-not-bought");
 }
 
-/** Why steps are paused: never bought, its days ended, all its steps used (the creator's, this month's Pro steps or the step packs'), or too many in the last hour. */
-export type StepPause = "not-bought" | "ended" | "used-up" | "pro-used-up" | "packs-used-up" | "hourly";
+/** Why steps are paused: never bought, its days ended, all its steps used (the free ones, the sprint's, this month's Pro steps or the step packs'), or too many in the last hour. */
+export type StepPause = "not-bought" | "free-used-up" | "ended" | "used-up" | "pro-used-up" | "packs-used-up" | "hourly";
 
-/** What a step is taken from: the creator's days first, then the Pro Plan's month, then step packs. */
+/** What a step is taken from: a built Site's free steps first, then the sprint's days, then the Pro Plan's month, then step packs. */
 export type { StepSource };
 
 /** What a step is taken from, kept on it: a step pack's steps are counted by pack. */
 export type StepTaken = { allowance: StepSource; packId: string | null };
 
 export type StepAllowance = {
+  /** A built Site's free steps (#297): used of the cap, for ever. Null for a Site never built from a direction. */
+  free: { used: number; cap: number } | null;
   /** The creator's days, while open: steps taken in them (done, undone or still working; failed ones don't count) of the cap. */
   creator: { used: number; cap: number; endsAt: Date } | null;
   /** The Pro Plan's steps this month, while the Site is on Pro: used of the cap, and when they start again. */
@@ -200,12 +203,12 @@ export async function stepAllowance(db: Pick<Db, "select">, siteId: string, now:
 }
 
 async function allowanceAndPack(db: Pick<Db, "select">, siteId: string, now: Date): Promise<{ allowance: StepAllowance; packId: string | null }> {
-  const [window, onPro, livePacks] = await Promise.all([windowOf(db, siteId, now), siteHasPro(db, siteId), packsOf(db, siteId, now)]);
+  const [free, window, onPro, livePacks] = await Promise.all([freeStepsOf(db, siteId), windowOf(db, siteId, now), siteHasPro(db, siteId), packsOf(db, siteId, now)]);
   const month = proMonth(now);
   const hourAgo = new Date(now.getTime() - HOUR_MS);
   const earliest = [hourAgo, ...(window ? [window.from] : []), ...(onPro ? [month.from] : [])].reduce((a, b) => (a < b ? a : b));
   const steps = await stepsSince(db, siteId, earliest);
-  const creatorUsed = window ? steps.filter((s) => s.createdAt >= window.from && s.source !== "pro").length : 0;
+  const creatorUsed = window ? steps.filter((s) => s.createdAt >= window.from && (s.source === "creator" || s.source === null)).length : 0;
   const proUsed = onPro ? steps.filter((s) => s.createdAt >= month.from && s.source === "pro").length : 0;
   const recent = steps.filter((s) => s.createdAt > hourAgo && s.createdAt <= now);
   const resumesAt = recent.length >= CREATOR_STEPS_PER_HOUR ? new Date(recent[recent.length - CREATOR_STEPS_PER_HOUR].createdAt.getTime() + HOUR_MS) : null;
@@ -214,7 +217,8 @@ async function allowanceAndPack(db: Pick<Db, "select">, siteId: string, now: Dat
   const pro = onPro ? { used: proUsed, cap: PRO_STEPS_PER_MONTH, resetsAt: month.resetsAt } : null;
   const nextPack = livePacks.find((p) => p.left > 0) ?? null;
   const packs = livePacks.length > 0 ? { left: livePacks.reduce((sum, p) => sum + p.left, 0), expiresAt: nextPack?.expiresAt ?? null } : null;
-  const source: StepSource | null = creator && creator.used < creator.cap ? "creator" : pro && pro.used < pro.cap ? "pro" : nextPack ? "pack" : null;
+  const source: StepSource | null =
+    free && free.used < free.cap ? "free" : creator && creator.used < creator.cap ? "creator" : pro && pro.used < pro.cap ? "pro" : nextPack ? "pack" : null;
   const paused: StepPause | null = !source
     ? pro
       ? "pro-used-up"
@@ -224,11 +228,13 @@ async function allowanceAndPack(db: Pick<Db, "select">, siteId: string, now: Dat
           ? "packs-used-up"
           : (await everBought(db, siteId))
             ? "ended"
-            : "not-bought"
+            : free
+              ? "free-used-up"
+              : "not-bought"
     : resumesAt
       ? "hourly"
       : null;
-  const allowance = { creator, pro, packs, hourUsed: recent.length, hourCap: CREATOR_STEPS_PER_HOUR, resumesAt, next: paused ? null : source, paused };
+  const allowance = { free, creator, pro, packs, hourUsed: recent.length, hourCap: CREATOR_STEPS_PER_HOUR, resumesAt, next: paused ? null : source, paused };
   return { allowance, packId: !paused && source === "pack" ? nextPack!.id : null };
 }
 
@@ -237,6 +243,7 @@ export const pauseError = (paused: StepPause) => new WorkspaceError(PAUSE_ERRORS
 
 const PAUSE_ERRORS: Record<StepPause, WorkspaceErrorCode> = {
   "not-bought": "creator-not-bought",
+  "free-used-up": "free-steps-used-up",
   ended: "creator-ended",
   "used-up": "design-steps-used-up",
   "pro-used-up": "pro-steps-used-up",
