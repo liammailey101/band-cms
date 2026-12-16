@@ -442,28 +442,28 @@ beforeAll(async () => {
   previewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(preview.headers.location as string).pathname}`;
   // The Site's news Detail layout (created once; later runs reuse it) and its preview, filled with the newest post.
   await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "news" }, cookie: ownerCookie });
-  const sitePages = await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie });
+  const sitePages = await send(adminHost, `/midnight-mango${sitePath}/layouts`, { cookie: ownerCookie });
   layoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>News post layout</.exec(sitePages.body)![1];
   const layoutPreview = await send(adminHost, `/midnight-mango${layoutPath}/preview`, { method: "POST", cookie: ownerCookie });
   layoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(layoutPreview.headers.location as string).pathname}`;
   await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "gig" }, cookie: ownerCookie });
-  const gigLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Gig layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
+  const gigLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Gig layout</.exec((await send(adminHost, `/midnight-mango${sitePath}/layouts`, { cookie: ownerCookie })).body)![1];
   const gigLayoutPreview = await send(adminHost, `/midnight-mango${gigLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
   gigLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(gigLayoutPreview.headers.location as string).pathname}`;
   await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "release" }, cookie: ownerCookie });
-  const releaseLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Release layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
+  const releaseLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Release layout</.exec((await send(adminHost, `/midnight-mango${sitePath}/layouts`, { cookie: ownerCookie })).body)![1];
   const releaseLayoutPreview = await send(adminHost, `/midnight-mango${releaseLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
   releaseLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(releaseLayoutPreview.headers.location as string).pathname}`;
   await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "photo-gallery" }, cookie: ownerCookie });
-  const galleryLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Photo gallery layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
+  const galleryLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Photo gallery layout</.exec((await send(adminHost, `/midnight-mango${sitePath}/layouts`, { cookie: ownerCookie })).body)![1];
   const galleryLayoutPreview = await send(adminHost, `/midnight-mango${galleryLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
   galleryLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(galleryLayoutPreview.headers.location as string).pathname}`;
   await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "video-gallery" }, cookie: ownerCookie });
-  const videoLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Video gallery layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
+  const videoLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Video gallery layout</.exec((await send(adminHost, `/midnight-mango${sitePath}/layouts`, { cookie: ownerCookie })).body)![1];
   const videoLayoutPreview = await send(adminHost, `/midnight-mango${videoLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
   videoLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(videoLayoutPreview.headers.location as string).pathname}`;
   await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "song" }, cookie: ownerCookie });
-  const songLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Song layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
+  const songLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Song layout</.exec((await send(adminHost, `/midnight-mango${sitePath}/layouts`, { cookie: ownerCookie })).body)![1];
   const songLayoutPreview = await send(adminHost, `/midnight-mango${songLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
   songLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(songLayoutPreview.headers.location as string).pathname}`;
   // A live Page with an Enquiry form, and one enquiry sent with it (deleted again afterwards).
