@@ -6,6 +6,7 @@ import { WizardFrame, stepHref } from "@/admin/wizard/wizard-frame";
 import { loadWizard, wizardMetadata, type WizardPageProps } from "@/admin/wizard/wizard-page";
 import { SITE_FEATURES, SITE_PURPOSES } from "@/wizard/site-features";
 import { getDb } from "@/db/client";
+import { questionsFor, YOU_CHOOSE } from "@/wizard/design-questions";
 import { wizardInspiration } from "@/wizard/inspiration";
 import { tagWords } from "@/wizard/inspiration-tags";
 import type { WizardStepId } from "@/wizard/site-wizards";
@@ -14,7 +15,8 @@ export const generateMetadata = ({ searchParams }: Pick<WizardPageProps, "search
 
 /** Check your answers (GOV.UK pattern): every answer with a Change link, before the AI site creator starts work. */
 export default async function WizardCheckStep({ params, searchParams }: WizardPageProps) {
-  const { wizard, base } = await loadWizard(params);
+  const { wizard, base, staff } = await loadWizard(params);
+  const asked = await questionsFor(getDb(), staff, wizard.id);
   const query = await searchParams;
   const missing = new Set<WizardStepId>(wizard.missing);
   const notGiven = <span className="text-muted-foreground">Not given</span>;
@@ -59,6 +61,22 @@ export default async function WizardCheckStep({ params, searchParams }: WizardPa
         </ul>
       ) : (
         notGiven
+      ),
+    },
+    {
+      step: "questions",
+      label: "Design questions",
+      answer: asked.ownSite ? (
+        "None: the new Site matches your own site"
+      ) : asked.questions ? (
+        <ul className="grid gap-1">
+          {asked.questions.map((question) => {
+            const chosen = asked.answers[question.id] ?? YOU_CHOOSE;
+            return <li key={question.id}>{`${question.question} ${(chosen !== YOU_CHOOSE && question.answers[chosen]?.label) || "Not sure, you choose"}`}</li>;
+          })}
+        </ul>
+      ) : (
+        <span className="text-muted-foreground">Not asked: the AI site creator chooses</span>
       ),
     },
   ];

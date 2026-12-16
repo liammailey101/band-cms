@@ -34,6 +34,7 @@ export const WIZARD_STEPS = [
   { id: "brief", label: "Your brief", required: false },
   { id: "images", label: "Images you like", required: false },
   { id: "links", label: "Sites you like", required: false },
+  { id: "questions", label: "Design questions", required: false },
   { id: "check", label: "Check your answers", required: true },
 ] as const;
 
@@ -199,8 +200,8 @@ export async function contentCounts(db: Db, artistId: string): Promise<Record<Co
 }
 
 /** How many photos, inspiration images and links a wizard holds. */
-type Held = { photos: number; images: number; links: number };
-const NOTHING_HELD: Held = { photos: 0, images: 0, links: 0 };
+type Held = { photos: number; images: number; links: number; ownSite: boolean };
+const NOTHING_HELD: Held = { photos: 0, images: 0, links: 0, ownSite: false };
 
 /** Whether a step has its answer saved (an optional step once it holds something). */
 function answered(row: WizardRow, held: Held, step: WizardStepId) {
@@ -213,6 +214,9 @@ function answered(row: WizardRow, held: Held, step: WizardStepId) {
       return held.images > 0;
     case "links":
       return held.links > 0;
+    case "questions":
+      // Matching the Artist's own site, there are none to answer.
+      return held.ownSite || Object.keys(row.questionAnswers).length > 0;
     case "purpose":
       return Boolean(row.purpose);
     case "features":
@@ -266,11 +270,12 @@ export async function wizardFor(db: Db, actor: Actor, wizardId: string) {
     : [];
   const photos = await db.select({ id: siteWizardPhotos.id, filename: siteWizardPhotos.filename }).from(siteWizardPhotos).where(eq(siteWizardPhotos.wizardId, row.id)).orderBy(asc(siteWizardPhotos.createdAt));
   const counts = row.artistId ? await contentCounts(db, row.artistId) : {};
-  const [[images], [links]] = await Promise.all([
+  const [[images], [links], [own]] = await Promise.all([
     db.select({ n: count() }).from(siteWizardImages).where(eq(siteWizardImages.wizardId, row.id)),
     db.select({ n: count() }).from(siteWizardLinks).where(eq(siteWizardLinks.wizardId, row.id)),
+    db.select({ n: count() }).from(siteWizardLinks).where(and(eq(siteWizardLinks.wizardId, row.id), eq(siteWizardLinks.ownSite, true))),
   ]);
-  const held: Held = { photos: photos.length, images: images.n, links: links.n };
+  const held: Held = { photos: photos.length, images: images.n, links: links.n, ownSite: own.n > 0 };
   const suggested: SiteFeature[] = row.purpose && isSitePurpose(row.purpose) ? suggestedFeatures(row.purpose, counts) : [];
   return {
     id: row.id,

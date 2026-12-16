@@ -28,6 +28,8 @@ let signedOut: BrowserContext;
 let signedInDark: BrowserContext;
 let signedOutSystemDark: BrowserContext;
 let undertonesId = "";
+let wizardAskedPath = "";
+let wizardFreshPath = "";
 let wizardPath = "";
 let sitePath = "";
 let builderPath = "";
@@ -128,6 +130,14 @@ beforeAll(async () => {
   ownSite.append("ownSite", "yes");
   ownSite.append("ownSiteConfirmed", "yes");
   await send(adminHost, `${wizardPath}/links/save`, { method: "POST", multipart: ownSite, cookie: ownerCookie });
+  // A second wizard whose design questions were asked, and a third not yet asked.
+  const asking = await send(adminHost, "/midnight-mango/new-site/start", { form: { artist: undertonesId }, cookie: ownerCookie });
+  wizardAskedPath = (asking.headers.location as string).replace(/\/photos$/, "").replace(/^https?:\/\/[^/]+/, "");
+  await send(adminHost, `${wizardAskedPath}/purpose/save`, { form: { purpose: "official-site" }, cookie: ownerCookie });
+  await send(adminHost, `${wizardAskedPath}/questions/ask`, { method: "POST", cookie: ownerCookie });
+  const fresh = await send(adminHost, "/midnight-mango/new-site/start", { form: { artist: undertonesId }, cookie: ownerCookie });
+  wizardFreshPath = (fresh.headers.location as string).replace(/\/photos$/, "").replace(/^https?:\/\/[^/]+/, "");
+  await send(adminHost, `${wizardFreshPath}/purpose/save`, { form: { purpose: "touring" }, cookie: ownerCookie });
   const blocked = new FormData();
   blocked.append("url", "https://blocked.example.org");
   await send(adminHost, `${wizardPath}/links/save`, { method: "POST", multipart: blocked, cookie: ownerCookie });
@@ -570,6 +580,11 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["New Site wizard, images with an error", () => `${wizardPath}/images?error=wizard-image-missing&field=image`],
     ["New Site wizard, sites (own site and one waiting)", () => `${wizardPath}/links`],
     ["New Site wizard, sites with an error", () => `${wizardPath}/links?error=reference-url-invalid&field=url`],
+    ["New Site wizard, design questions (not asked yet)", () => `${wizardFreshPath}/questions`],
+    ["New Site wizard, design questions", () => `${wizardAskedPath}/questions`],
+    ["New Site wizard, design questions with an error", () => `${wizardAskedPath}/questions?error=wizard-answer-unknown&field=light-dark`],
+    ["New Site wizard, design questions when matching our own site", () => `${wizardPath}/questions`],
+    ["New Site wizard, check your answers with questions", () => `${wizardAskedPath}/check`],
     ["New Site wizard, check your answers", () => `${wizardPath}/check`],
     ["New Site wizard, delete", () => `${wizardPath}/delete`],
     ["Design with AI with a brief error", () => `/midnight-mango${sitePath}/design?error=brief-missing&field=brief`],

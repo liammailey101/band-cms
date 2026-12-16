@@ -1,5 +1,6 @@
 import type { DirectionLook } from "../db/schema";
-import { STAND_IN, type DesignModel, type DesignModelAnswer, type DirectionsRequest, type MixRequest, type ModelUsage, type RefineRequest, type StepAnswer } from "./design-model";
+import { STAND_IN, type DesignModel, type DesignModelAnswer, type DirectionsRequest, type MixRequest, type ModelUsage, type QuestionsAnswer, type QuestionsRequest, type RefineRequest, type StepAnswer } from "./design-model";
+import { CORE_TOPICS, DEFAULT_QUESTIONS, type CoreTopic } from "../wizard/question-topics";
 import { pictureFieldOf } from "./placed-images";
 import { RECORDED_DIRECTIONS } from "./recorded-designs";
 import { findBaseTemplate } from "../templates/base-templates";
@@ -7,7 +8,12 @@ import { findBaseTemplate } from "../templates/base-templates";
 /** One answer the stand-in gives: what was asked for, or what a model that declined or failed gives. */
 export type StandInAnswer<T> = T | { refused: true } | { failed: true };
 
-type Given = { directions?: readonly StandInAnswer<DirectionLook[]>[]; mixes?: readonly StandInAnswer<DirectionLook>[]; steps?: readonly StandInAnswer<StepAnswer>[] };
+type Given = {
+  directions?: readonly StandInAnswer<DirectionLook[]>[];
+  mixes?: readonly StandInAnswer<DirectionLook>[];
+  steps?: readonly StandInAnswer<StepAnswer>[];
+  questions?: readonly StandInAnswer<QuestionsAnswer>[];
+};
 
 /**
  * A model that answers from recordings and costs nothing (ADR 0010), for
@@ -18,8 +24,10 @@ type Given = { directions?: readonly StandInAnswer<DirectionLook[]>[]; mixes?: r
  * and the page background a shade darker, so a step visibly changes the
  * preview. Every request it gets is kept.
  */
-export function standInDesignModel(given: Given = {}): DesignModel & { requests: { directions: DirectionsRequest[]; mixes: MixRequest[]; steps: RefineRequest[] } } {
-  const requests = { directions: [] as DirectionsRequest[], mixes: [] as MixRequest[], steps: [] as RefineRequest[] };
+export function standInDesignModel(
+  given: Given = {},
+): DesignModel & { requests: { directions: DirectionsRequest[]; mixes: MixRequest[]; steps: RefineRequest[]; questions: QuestionsRequest[] } } {
+  const requests = { directions: [] as DirectionsRequest[], mixes: [] as MixRequest[], steps: [] as RefineRequest[], questions: [] as QuestionsRequest[] };
   return {
     name: STAND_IN,
     requests,
@@ -34,6 +42,10 @@ export function standInDesignModel(given: Given = {}): DesignModel & { requests:
     async refine(request) {
       requests.steps.push(request);
       return answerWith(nth(given.steps, requests.steps.length) ?? recordedStep(request), request.suggestion, (step) => step.css.length);
+    },
+    async questions(request) {
+      requests.questions.push(request);
+      return answerWith(nth(given.questions, requests.questions.length) ?? recordedQuestions(request), request.brief, (answer) => answer.questions.length);
     },
   };
 }
@@ -78,4 +90,29 @@ function recordedStep(request: RefineRequest): StepAnswer {
     : [];
   const profileProposal = /\bbio\b/i.test(said) ? { shortBio: `Stand-in bio: ${said}`.slice(0, 500), longBio: null, genre: null } : null;
   return { reply: `Stand-in step: noted "${said}" in the CSS and darkened the page a touch.`, css, componentChanges: [], newsDrafts, profileProposal };
+}
+
+/** Words in a brief that answer a core topic, for the stand-in's questions. */
+const ANSWERED_BY: Record<CoreTopic, RegExp> = {
+  "light-dark": /\b(dark|light|black background|white background)\b/i,
+  loudness: /\b(loud|quiet|calm|bold|minimal)\b/i,
+  type: /\b(font|lettering|typeface|serif)\b/i,
+  colours: /\b(colou?rs?|palette)\b/i,
+};
+
+/** The plain core questions the brief leaves open, and one extra of the stand-in's own. */
+function recordedQuestions(request: QuestionsRequest): QuestionsAnswer {
+  const answeredByBrief = CORE_TOPICS.map((t) => t.id).filter((topic) => ANSWERED_BY[topic].test(request.brief));
+  const asked = CORE_TOPICS.map((t) => t.id)
+    .filter((topic) => !answeredByBrief.includes(topic))
+    .map((topic) => DEFAULT_QUESTIONS[topic]);
+  const extra = {
+    topic: "extra",
+    question: `How much should photos of ${request.artistName} lead the design?`,
+    answers: [
+      { label: "Big photos everywhere", picture: { kind: "none" as const, colours: [], font: "" } },
+      { label: "A few, with words leading", picture: { kind: "none" as const, colours: [], font: "" } },
+    ],
+  };
+  return { answeredByBrief, questions: [...asked, extra] };
 }

@@ -2129,6 +2129,16 @@ export const siteWizards = pgTable(
     /** The features ticked (src/wizard/site-features.ts); null until that step is answered. */
     features: jsonb("features").$type<string[]>(),
     brief: text("brief").notNull().default(""),
+    /** The design questions the AI site creator asked (src/wizard/design-questions.ts, #294); null until asked. */
+    questions: jsonb("questions").$type<DesignQuestion[]>(),
+    /** Core topics the brief already answered, so not asked. */
+    questionsSkipped: jsonb("questions_skipped").$type<string[]>().notNull().default([]),
+    /** A fingerprint of the answers the questions were asked from: when it no longer matches, they can be asked again. */
+    questionsFor: text("questions_for"),
+    /** How many times questions were asked (each a model call), capped per wizard. */
+    questionRuns: integer("question_runs").notNull().default(0),
+    /** The Designer's answers by question id: an answer's index, or "you-choose". */
+    questionAnswers: jsonb("question_answers").$type<Record<string, number | "you-choose">>().notNull().default({}),
     /** When the Designer last confirmed their answers on Check your answers. */
     checkedAt: timestamp("checked_at", { withTimezone: true }),
     createdAt: createdAt(),
@@ -2204,6 +2214,12 @@ export const siteWizardLinks = pgTable(
   },
   (t) => [index("site_wizard_links_wizard").on(t.wizardId), uniqueIndex("site_wizard_links_one_own_site").on(t.wizardId).where(sql`${t.ownSite}`)],
 );
+
+/** A picture beside a design question's answer: a colour palette, or the band's name set in a library font. */
+export type QuestionPicture = { kind: "palette"; colours: string[] } | { kind: "type"; font: string };
+
+/** One design question in the New Site wizard (#294): a core topic or one of the AI site creator's own. */
+export type DesignQuestion = { id: string; topic: string; question: string; answers: { label: string; picture: QuestionPicture | null }[] };
 
 /**
  * A Workspace's Support access (ADR 0013): while it lasts, Platform staff may
