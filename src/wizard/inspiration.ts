@@ -177,6 +177,15 @@ async function keepShots(wizardId: string, linkId: string, shots: ReferenceShot[
   return shots.map(({ view, mediaType }) => ({ view, mediaType }));
 }
 
+/** Whether one of the wizard's sites is marked as the Artist's own, to match. */
+export async function hasOwnSite(db: Db, wizardId: string) {
+  const [own] = await db
+    .select({ id: siteWizardLinks.id })
+    .from(siteWizardLinks)
+    .where(and(eq(siteWizardLinks.wizardId, wizardId), eq(siteWizardLinks.ownSite, true)));
+  return Boolean(own);
+}
+
 /** The field of a waiting site's own screenshots box: "shots-<link id>". */
 export const waitingShotsField = (linkId: string) => `shots-${linkId}`;
 

@@ -7,7 +7,7 @@ import type { Db } from "../db/client";
 import { artists, pages, sites } from "../db/schema";
 import { startSiteTheme } from "../themes/themes";
 import { WIREFRAME_TOKENS } from "../themes/tokens";
-import { ADMIN_LABEL, PLATFORM_LABEL } from "../routing/route-request";
+import { ADMIN_LABEL, PLATFORM_LABEL, PREVIEW_LABEL } from "../routing/route-request";
 import { log } from "../observability/log";
 import { isUuid } from "./uuid";
 import { WorkspaceError } from "./workspace-error";
@@ -17,7 +17,7 @@ import { mainSiteIds } from "../sites/main-site";
 
 
 /** Labels that can never be a Site's free address: they belong to the platform itself. */
-const RESERVED_SUBDOMAINS = new Set([ADMIN_LABEL, PLATFORM_LABEL, "www", "api", "app", "mail", "static", "assets"]);
+const RESERVED_SUBDOMAINS = new Set([ADMIN_LABEL, PLATFORM_LABEL, PREVIEW_LABEL, "www", "api", "app", "mail", "static", "assets"]);
 const SUBDOMAIN_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 export type ArtistWithSites = {

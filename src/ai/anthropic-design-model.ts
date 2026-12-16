@@ -2,8 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { log } from "../observability/log";
-import { DESIGN_INSTRUCTIONS, QUESTION_INSTRUCTIONS, designReference, directionsMessage, mixMessage, questionsMessage, refineMessage } from "./design-instructions";
-import { briefPictures, type DesignContext, type DesignModel, type DesignModelAnswer, type ModelUsage, type StepPicture } from "./design-model";
+import { DESIGN_INSTRUCTIONS, QUESTION_INSTRUCTIONS, WIZARD_DESIGN_INSTRUCTIONS, designReference, directionsMessage, mixMessage, questionsMessage, refineMessage, wizardDirectionsMessage, wizardMixMessage, wizardReference } from "./design-instructions";
+import { briefPictures, type DesignContext, type DesignModel, type DesignModelAnswer, type ModelUsage, type StepPicture, type WizardDesignContext } from "./design-model";
 
 const Look = z.object({
   templateId: z.string(),
@@ -31,6 +31,15 @@ const Questions = z.object({
   ),
 });
 
+const WireframeLook = z.object({
+  name: z.string(),
+  why: z.string(),
+  siteWireframe: z.string(),
+  pages: z.array(z.object({ kind: z.string(), wireframe: z.string() })),
+  css: z.string(),
+});
+const WireframeDirections = z.object({ directions: z.array(WireframeLook) });
+
 /** How a request is put to the model: the system text (the last part cached), and how hard it thinks. */
 type Ask = { system: string[]; effort: "high" | "medium"; maxTokens: number; timeoutMs: number };
 
@@ -52,6 +61,9 @@ export type DesignClient = Pick<Anthropic, "beta">;
 export function anthropicDesignModel(model: string, client: DesignClient = new Anthropic()): DesignModel {
   /** A design request: the instructions and the reference (the same for every brief, so cached), thinking hard. */
   const designing = (context: DesignContext): Ask => ({ system: [DESIGN_INSTRUCTIONS, designReference(context)], effort: "high", maxTokens: MAX_TOKENS, timeoutMs: TIMEOUT_MS });
+
+  /** A wizard design request (#295): the wizard instructions and the wireframe reference, cached, thinking hard. */
+  const designingWizard = (context: WizardDesignContext): Ask => ({ system: [WIZARD_DESIGN_INSTRUCTIONS, wizardReference(context)], effort: "high", maxTokens: MAX_TOKENS, timeoutMs: TIMEOUT_MS });
 
   async function ask<T extends z.ZodType>(
     schema: T,
@@ -115,6 +127,11 @@ export function anthropicDesignModel(model: string, client: DesignClient = new A
     },
     mix: (request) => ask(Look, designing(request), request, mixMessage(request)),
     refine: (request) => ask(Step, designing(request), request, refineMessage(request), request.pictures),
+    async wizardDirections(request) {
+      const answer = await ask(WireframeDirections, designingWizard(request), request, wizardDirectionsMessage(request));
+      return answer.ok ? { ...answer, answer: answer.answer.directions } : answer;
+    },
+    wizardMix: (request) => ask(WireframeLook, designingWizard(request), request, wizardMixMessage(request)),
     // A few short questions: less thinking and room than a design.
     questions: (request) => ask(Questions, { system: [QUESTION_INSTRUCTIONS], effort: "medium", maxTokens: 8_000, timeoutMs: QUESTIONS_TIMEOUT_MS }, request, questionsMessage(request)),
   };

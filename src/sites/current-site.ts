@@ -2,7 +2,9 @@ import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import { LOAD_FAILED, loadPageData } from "../components/page-data";
 import { pageNumberOutOfRange } from "../components/paging";
-import { getDb } from "../db/client";
+import { getDb, type Db } from "../db/client";
+import { isPreviewHost } from "../routing/route-request";
+import { NO_ID, resolveWizardPreview } from "../wizard/wizard-preview";
 import { log, loggablePath, runWithLogContext } from "../observability/log";
 import { currentRequestId } from "../observability/request-log";
 import { platformDomain } from "../routing/platform-domain";
@@ -47,6 +49,8 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined,
 
   return runWithLogContext({ requestId: await currentRequestId() }, async () => {
     const db = getDb();
+    // A New Site wizard's previews have a host of their own, with no Site (#295).
+    if (isPreviewHost(host, platformDomain())) return wizardPreviewPage(db, segments, search, durationMs);
     const site = await resolveSiteByHost(db, host, platformDomain());
     if (!site) {
       log.info("site.unknown_host", { host, path: loggablePath(path), durationMs: durationMs() });
@@ -124,6 +128,40 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined,
     });
   });
 });
+
+/** A New Site wizard's direction previewed (src/wizard/wizard-preview.ts), as a signed-out visitor who allows players sees it. */
+async function wizardPreviewPage(db: Db, segments: string[], search: string, durationMs: () => number): Promise<RequestedPage | null> {
+  const now = new Date();
+  const preview = await resolveWizardPreview(db, segments, now);
+  if (!preview) {
+    log.info("site.preview.refused", { reason: "wizard", durationMs: durationMs() });
+    return null;
+  }
+  const { resolved, artistId, workspaceId, artistName } = preview;
+  return runWithLogContext({ workspaceId, artistId }, async () => {
+    const context = {
+      consent: "all" as const,
+      isPreview: true,
+      fan: null,
+      db,
+      artistId,
+      siteId: NO_ID,
+      basePath: resolved.basePath,
+      pageNumber: resolved.pageNumber,
+      now,
+      detail: resolved.detail,
+      detailPatterns: resolved.detailPatterns,
+      taggedDetailPatterns: resolved.taggedDetailPatterns,
+      shown: { address: resolved.hooks.page, title: resolved.page.title },
+      query: new WatchedQuery(search),
+      previewArtist: { name: artistName, photos: resolved.media ?? [] },
+    };
+    const data = await loadPageData(resolved.page, context);
+    if (pageNumberOutOfRange(resolved.pageNumber, data)) return null;
+    if (resolved.served.kind === "wizard-preview") log.info("site.wizard_preview.served", { directionId: resolved.served.directionId, durationMs: durationMs() });
+    return { ...resolved, siteId: NO_ID, artistId, data, consent: "all", cacheVersion: null };
+  });
+}
 
 /** The Site's own Page not found, if it has a live one (app/site/[[...path]]/not-found.tsx shows it, and its title is the 404's). */
 export async function siteNotFoundPage() {

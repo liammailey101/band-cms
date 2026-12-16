@@ -1,5 +1,5 @@
 import type { DirectionLook } from "../db/schema";
-import { STAND_IN, type DesignModel, type DesignModelAnswer, type DirectionsRequest, type MixRequest, type ModelUsage, type QuestionsAnswer, type QuestionsRequest, type RefineRequest, type StepAnswer } from "./design-model";
+import { STAND_IN, type DesignModel, type DesignModelAnswer, type DirectionsRequest, type MixRequest, type ModelUsage, type QuestionsAnswer, type QuestionsRequest, type RefineRequest, type StepAnswer, type WireframeLook, type WizardDirectionsRequest, type WizardMixRequest } from "./design-model";
 import { CORE_TOPICS, DEFAULT_QUESTIONS, type CoreTopic } from "../wizard/question-topics";
 import { pictureFieldOf } from "./placed-images";
 import { RECORDED_DIRECTIONS } from "./recorded-designs";
@@ -13,6 +13,8 @@ type Given = {
   mixes?: readonly StandInAnswer<DirectionLook>[];
   steps?: readonly StandInAnswer<StepAnswer>[];
   questions?: readonly StandInAnswer<QuestionsAnswer>[];
+  wizardDirections?: readonly StandInAnswer<WireframeLook[]>[];
+  wizardMixes?: readonly StandInAnswer<WireframeLook>[];
 };
 
 /**
@@ -26,8 +28,17 @@ type Given = {
  */
 export function standInDesignModel(
   given: Given = {},
-): DesignModel & { requests: { directions: DirectionsRequest[]; mixes: MixRequest[]; steps: RefineRequest[]; questions: QuestionsRequest[] } } {
-  const requests = { directions: [] as DirectionsRequest[], mixes: [] as MixRequest[], steps: [] as RefineRequest[], questions: [] as QuestionsRequest[] };
+): DesignModel & {
+  requests: { directions: DirectionsRequest[]; mixes: MixRequest[]; steps: RefineRequest[]; questions: QuestionsRequest[]; wizardDirections: WizardDirectionsRequest[]; wizardMixes: WizardMixRequest[] };
+} {
+  const requests = {
+    directions: [] as DirectionsRequest[],
+    mixes: [] as MixRequest[],
+    steps: [] as RefineRequest[],
+    questions: [] as QuestionsRequest[],
+    wizardDirections: [] as WizardDirectionsRequest[],
+    wizardMixes: [] as WizardMixRequest[],
+  };
   return {
     name: STAND_IN,
     requests,
@@ -46,6 +57,14 @@ export function standInDesignModel(
     async questions(request) {
       requests.questions.push(request);
       return answerWith(nth(given.questions, requests.questions.length) ?? recordedQuestions(request), request.brief, (answer) => answer.questions.length);
+    },
+    async wizardDirections(request) {
+      requests.wizardDirections.push(request);
+      return answerWith(nth(given.wizardDirections, requests.wizardDirections.length) ?? recordedWizardDirections(request), request.brief, (looks) => looks.map((l) => l.css).join("").length);
+    },
+    async wizardMix(request) {
+      requests.wizardMixes.push(request);
+      return answerWith(nth(given.wizardMixes, requests.wizardMixes.length) ?? recordedWizardMix(request), request.instruction, (look) => look.css.length);
     },
   };
 }
@@ -115,4 +134,35 @@ function recordedQuestions(request: QuestionsRequest): QuestionsAnswer {
     ],
   };
   return { answeredByBrief, questions: [...asked, extra] };
+}
+
+/**
+ * Wizard directions from the recorded looks (#295): the one whose word the
+ * brief mentions first leads; each takes the next Site wireframe and the
+ * next Page wireframe of every kind, so the three differ in structure too.
+ * A later set starts further along, so it differs from the first. Matching
+ * the Artist's own site gives one.
+ */
+function recordedWizardDirections(request: WizardDirectionsRequest): WireframeLook[] {
+  const words = request.brief.toLowerCase();
+  const first = Math.max(0, RECORDED_DIRECTIONS.findIndex((r) => words.includes(r.when)));
+  const offset = request.earlier.length;
+  return Array.from({ length: request.count }, (_, i) => {
+    const n = offset + i;
+    const { when, design } = RECORDED_DIRECTIONS[(first + n) % RECORDED_DIRECTIONS.length];
+    const pick = <T>(list: readonly T[]) => list[n % list.length];
+    return {
+      name: request.matchOwnSite ? "Your own site" : `Stand-in ${when}`,
+      why: request.matchOwnSite ? "Close to the Artist's own site, as the Designer asked." : design.summary,
+      siteWireframe: pick(request.siteWireframes).id,
+      pages: request.pageKinds.map((k) => ({ kind: k.kind, wireframe: pick(k.wireframes).id })),
+      css: design.css,
+    };
+  });
+}
+
+function recordedWizardMix(request: WizardMixRequest): WireframeLook {
+  const named = request.offered.find((look) => request.instruction.includes(String(look.number))) ?? request.offered[0];
+  const { number: _number, ...look } = named;
+  return { ...look, name: "Stand-in mix", why: `A mix of the directions offered: ${request.instruction}` };
 }

@@ -15,6 +15,13 @@ export function internalPath(host: string, pathname: string, platformDomain: str
   return (label === ADMIN_LABEL ? "/admin" : label === PLATFORM_LABEL ? "/platform" : "/site") + pathname;
 }
 
+/** New Site wizard previews (#295) answer at this label of the platform domain: a Site host with no Site, so they can't reach a real Site's cookies. */
+export const PREVIEW_LABEL = "preview";
+
+export function isPreviewHost(host: string, platformDomain: string) {
+  return host.toLowerCase().replace(/:\d+$/, "") === `${PREVIEW_LABEL}.${platformDomain.toLowerCase()}`;
+}
+
 export function isAdminHost(host: string, platformDomain: string) {
   return hostLabel(host, platformDomain) === ADMIN_LABEL;
 }

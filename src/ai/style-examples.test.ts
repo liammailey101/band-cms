@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkCustomCss } from "../themes/custom-css";
-import { designReference } from "./design-instructions";
+import { designReference, wizardReference } from "./design-instructions";
 import { STYLE_EXAMPLES, styleExampleTheme } from "./style-examples";
 
 const reference = designReference({ templates: [], classNames: "", fonts: [] });
@@ -24,5 +24,13 @@ describe("Style examples", () => {
       // Its colours and fonts too, which its CSS reaches through the Theme's variables.
       for (const value of Object.values(example.tokens)) expect(reference).toContain(String(value));
     }
+  });
+});
+
+describe("Style examples in the New Site wizard's design requests (#295)", () => {
+  it("are in the wizard's reference, with a note that a new Site's tokens are greyscale", () => {
+    const wizard = wizardReference({ siteWireframes: [], classNames: "", fonts: [] });
+    for (const example of STYLE_EXAMPLES) expect(wizard).toContain(`## ${example.name}: `);
+    expect(wizard).toContain("Theme tokens are plain greyscale");
   });
 });

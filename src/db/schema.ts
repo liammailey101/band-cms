@@ -2141,6 +2141,10 @@ export const siteWizards = pgTable(
     questionAnswers: jsonb("question_answers").$type<Record<string, number | "you-choose">>().notNull().default({}),
     /** When the Designer last confirmed their answers on Check your answers. */
     checkedAt: timestamp("checked_at", { withTimezone: true }),
+    /** Sets of Design directions asked for (#295), capped per wizard; a set the model failed to give is not counted. */
+    directionRounds: integer("direction_rounds").notNull().default(0),
+    /** Mixes and Site wireframe swaps made from the directions (#295), capped per wizard. */
+    directionMixes: integer("direction_mixes").notNull().default(0),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -2220,6 +2224,41 @@ export type QuestionPicture = { kind: "palette"; colours: string[] } | { kind: "
 
 /** One design question in the New Site wizard (#294): a core topic or one of the AI site creator's own. */
 export type DesignQuestion = { id: string; topic: string; question: string; answers: { label: string; picture: QuestionPicture | null }[] };
+
+/** One Page's wireframe in a wizard's Design direction: the kind of Page and the Page wireframe chosen for it (src/wireframes). */
+export type DirectionPage = { kind: string; wireframe: string };
+
+/**
+ * A Design direction offered in a New Site wizard (#295, ADR 0014): a Site
+ * wireframe, a Page wireframe for each Page the features need, and the
+ * Site's whole look as custom CSS, with the creator's name and why line.
+ * "offered" came in a set of three, "match" is the one faithful version of
+ * the Artist's own site, "mix" mixes others as the Designer asked, and
+ * "swap" is another with its Site wireframe swapped (no model call).
+ */
+export const siteWizardDirections = pgTable(
+  "site_wizard_directions",
+  {
+    id: id(),
+    wizardId: uuid("wizard_id")
+      .notNull()
+      .references(() => siteWizards.id, { onDelete: "cascade" }),
+    /** Shown as "Direction <number>", counting from 1 in each wizard. */
+    number: integer("number").notNull(),
+    origin: text("origin", { enum: ["offered", "match", "mix", "swap"] }).notNull(),
+    /** Which set of directions it came in (offered and match), counting from 1. */
+    round: integer("round"),
+    name: text("name").notNull(),
+    why: text("why").notNull(),
+    siteWireframe: text("site_wireframe").notNull(),
+    pages: jsonb("pages").$type<DirectionPage[]>().notNull(),
+    css: text("css").notNull(),
+    /** A mix: what the Designer asked for. A swap: which direction it came from, in words. */
+    asked: text("asked"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("site_wizard_directions_number").on(t.wizardId, t.number)],
+);
 
 /**
  * A Workspace's Support access (ADR 0013): while it lasts, Platform staff may

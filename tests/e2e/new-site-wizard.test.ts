@@ -29,7 +29,7 @@ describe("New Site wizard", () => {
     photos.append("photos", new File([new Uint8Array(jpeg)], "band.jpg", { type: "image/jpeg" }));
     expect(path((await send(adminHost, `${wizard}/photos/save`, { method: "POST", multipart: photos, cookie })).headers.location)).toBe(`${wizard}/purpose`);
     const photoPage = await send(adminHost, `${wizard}/photos`, { cookie });
-    expect(photoPage.body).toContain("<title>Step 2 of 9: Photos for the Site");
+    expect(photoPage.body).toContain("<title>Step 2 of 10: Photos for the Site");
     const photoSrc = /src="(\/midnight-mango\/new-site\/[^"]+\/photos\/[0-9a-f-]{36})"/.exec(photoPage.body)![1];
     expect((await send(adminHost, photoSrc, { cookie })).headers["content-type"]).toBe("image/jpeg");
     expect((await send(adminHost, photoSrc, {})).status).toBe(404);
@@ -58,7 +58,36 @@ describe("New Site wizard", () => {
     expect(check.body).toContain("Zz Wizard Band (new): Surf rock");
     expect(check.body).toContain("Touring");
     expect(check.body).toContain("News, Gigs");
-    expect(path((await send(adminHost, `${wizard}/check/save`, { method: "POST", cookie })).headers.location)).toBe(`${wizard}/check?confirmed=1`);
+    expect(path((await send(adminHost, `${wizard}/check/save`, { method: "POST", cookie })).headers.location)).toBe(`${wizard}/directions`);
+
+    // Design directions (#295): three on wireframes, each previewed on the preview host with every Page openable.
+    expect((await send(adminHost, `${wizard}/directions`, { cookie })).body).toContain("Show me three directions");
+    expect(path((await send(adminHost, `${wizard}/directions/ask`, { method: "POST", cookie })).headers.location)).toBe(`${wizard}/directions`);
+    const directions = await send(adminHost, `${wizard}/directions`, { cookie });
+    expect(directions.body).toContain("Direction 1: Stand-in");
+    expect(directions.body).toContain("Direction 3: ");
+    expect(directions.body).toContain("Show me three more directions");
+    const homePreview = /src="(https?:\/\/preview\.[^"/]+(\/_wizard\/[^"]+))"/.exec(directions.body)!;
+    const previewHost = new URL(homePreview[1].replaceAll("&amp;", "&")).host;
+    const previewed = await send(previewHost, homePreview[2].replaceAll("&amp;", "&"));
+    expect(previewed.status).toBe(200);
+    expect(previewed.body).toContain("Zz Wizard Band");
+    expect(previewed.body).toContain("Nothing here is saved to a Site");
+    const photoPath = /src="(\/_wizard-photo\/[^"]+)"/.exec(previewed.body)![1];
+    expect((await send(previewHost, photoPath)).headers["content-type"]).toBe("image/jpeg");
+    // The menu's links stay in the preview.
+    const gigsPath = new RegExp(`href="(${homePreview[2].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/gigs)"`).exec(previewed.body.replaceAll("&amp;", "&"))![1];
+    expect((await send(previewHost, gigsPath)).body).toContain("<h1");
+    expect((await send(previewHost, `${homePreview[2]}x`)).status).toBe(404);
+
+    // Mix, and swap a Site wireframe: both count against the same three.
+    expect(path((await send(adminHost, `${wizard}/directions/mix`, { form: { instruction: "" }, cookie })).headers.location)).toContain("error=wizard-mix-missing");
+    await send(adminHost, `${wizard}/directions/mix`, { form: { instruction: "the colours of 2 with the type of 1" }, cookie });
+    const directionId = /\/directions\/([0-9a-f-]{36})\/swap/.exec((await send(adminHost, `${wizard}/directions`, { cookie })).body)![1];
+    await send(adminHost, `${wizard}/directions/${directionId}/swap`, { form: { siteWireframe: "side-nav" }, cookie });
+    const after = await send(adminHost, `${wizard}/directions`, { cookie });
+    expect(after.body).toContain("Asked for: the colours of 2 with the type of 1");
+    expect(after.body).toContain("1 of 3 mixes and Site wireframe swaps left");
 
     // Nothing was made: no Artist by that name yet.
     expect((await send(adminHost, "/midnight-mango/staff", { cookie })).body).not.toContain("Zz Wizard Band");

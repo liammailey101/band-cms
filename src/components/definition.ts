@@ -10,7 +10,7 @@ import type { SiteVideoGallery } from "../content/video-galleries-public";
 import type { SiteSong } from "../content/songs-public";
 import type { ConsentChoice } from "../sites/consent";
 import type { PlacedComponent } from "../sites/load-page";
-import type { MediaLookup } from "./media";
+import type { MediaLookup, ResolvedMedia } from "./media";
 import type { CheckName, LIMITS } from "../admin/forms/rules";
 import type { ProblemMessages } from "../admin/forms/problems";
 
@@ -104,6 +104,12 @@ export type ComponentContext = {
    * title (the item's, on a Detail layout).
    */
   shown?: { address: string; title: string };
+  /**
+   * A New Site wizard's preview (#295): the Artist as the wizard names it,
+   * who may not exist yet, and the photos given for the Site, which lead the
+   * Artist's pictures.
+   */
+  previewArtist?: { name: string; photos: readonly ResolvedMedia[] };
 };
 
 /**

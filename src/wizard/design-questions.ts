@@ -4,11 +4,11 @@ import type { Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import { costEstimateUsd, type DesignModel, type ModelQuestionPicture, type QuestionsAnswer } from "../ai/design-model";
 import type { Db } from "../db/client";
-import { artists, siteWizardLinks, siteWizards, type DesignQuestion, type QuestionPicture } from "../db/schema";
+import { artists, siteWizards, type DesignQuestion, type QuestionPicture } from "../db/schema";
 import { mediaStorage, type MediaStorage } from "../media/storage";
 import { log } from "../observability/log";
 import { FONT_LIBRARY } from "../themes/fonts";
-import { wizardInspiration, wizardInspirationForModel } from "./inspiration";
+import { hasOwnSite, wizardInspiration, wizardInspirationForModel } from "./inspiration";
 import { CORE_TOPICS, DEFAULT_QUESTIONS, isCoreTopic, type CoreTopic } from "./question-topics";
 import { SITE_FEATURES, SITE_PURPOSES } from "./site-features";
 import { requireWizard, saveAnswers } from "./site-wizards";
@@ -95,14 +95,6 @@ async function questionsFingerprint(db: Db, row: WizardRow) {
     links.map((l) => [l.id, l.note, l.tags, l.status]),
   ]);
   return createHash("sha256").update(basis).digest("hex");
-}
-
-async function hasOwnSite(db: Db, wizardId: string) {
-  const [own] = await db
-    .select({ id: siteWizardLinks.id })
-    .from(siteWizardLinks)
-    .where(and(eq(siteWizardLinks.wizardId, wizardId), eq(siteWizardLinks.ownSite, true)));
-  return Boolean(own);
 }
 
 /** Ask the AI site creator for this wizard's design questions, replacing any asked before (answers to questions kept by id stay). */

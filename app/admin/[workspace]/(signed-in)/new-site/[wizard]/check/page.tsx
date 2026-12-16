@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Notice } from "@/admin/components/notice";
 import { Button } from "@/admin/ui/button";
 import { PhotoThumbs } from "@/admin/wizard/photo-thumbs";
 import { WizardFrame, stepHref } from "@/admin/wizard/wizard-frame";
@@ -14,10 +13,9 @@ import type { WizardStepId } from "@/wizard/site-wizards";
 export const generateMetadata = ({ searchParams }: Pick<WizardPageProps, "searchParams">) => wizardMetadata("check", searchParams);
 
 /** Check your answers (GOV.UK pattern): every answer with a Change link, before the AI site creator starts work. */
-export default async function WizardCheckStep({ params, searchParams }: WizardPageProps) {
+export default async function WizardCheckStep({ params }: WizardPageProps) {
   const { wizard, base, staff } = await loadWizard(params);
   const asked = await questionsFor(getDb(), staff, wizard.id);
-  const query = await searchParams;
   const missing = new Set<WizardStepId>(wizard.missing);
   const notGiven = <span className="text-muted-foreground">Not given</span>;
   const { images, links } = await wizardInspiration(getDb(), wizard.id);
@@ -82,9 +80,6 @@ export default async function WizardCheckStep({ params, searchParams }: WizardPa
   ];
   return (
     <WizardFrame base={base} wizard={wizard} step="check" intro="Check your answers before the AI site creator starts. You can change any of them.">
-      {wizard.checkedAt && query.confirmed ? (
-        <Notice className="mb-6">Your answers are saved. The AI site creator's three designs for them arrive with the next stage of the New Site wizard.</Notice>
-      ) : null}
       <dl className="grid gap-0 divide-y border-y">
         {rows.map((row) => (
           <div key={row.step} className="grid gap-2 py-4 sm:grid-cols-[12rem_1fr_auto]">
@@ -102,7 +97,7 @@ export default async function WizardCheckStep({ params, searchParams }: WizardPa
         ))}
       </dl>
       <form method="post" action={`${base}/new-site/${wizard.id}/check/save`} className="mt-6">
-        <Button type="submit">Confirm and continue</Button>
+        <Button type="submit">Confirm and see the Design directions</Button>
       </form>
     </WizardFrame>
   );

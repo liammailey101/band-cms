@@ -52,9 +52,11 @@ export async function SiteDocument({ requested, here }: { requested: RequestedPa
     cacheVersion === null
       ? await loadArtistMedia(getDb(), artistId, ids)
       : await keptFor(mediaSets, JSON.stringify([artistId, cacheVersion, ids]), now, () => loadArtistMedia(getDb(), artistId, ids));
+  const extra = new Map((requested.media ?? []).map((item) => [item.id, item]));
   const media: MediaLookup = (id) => {
-    const item = typeof id === "string" ? found.get(id) : undefined;
-    return item ? resolveMedia(item) : null;
+    if (typeof id !== "string") return null;
+    const item = found.get(id);
+    return item ? resolveMedia(item) : (extra.get(id) ?? null);
   };
   return (
     <>

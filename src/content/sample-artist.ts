@@ -1,7 +1,7 @@
 import type { ComponentContext } from "../components/definition";
 import type { LineupMember } from "./lineup";
 import type { PressQuote } from "./press";
-import { liveArtistProfile, type ArtistProfile } from "./artist-profile";
+import { EMPTY_BOOKING, liveArtistProfile, type ArtistProfile } from "./artist-profile";
 import { lineupOf } from "./lineup";
 import { pressQuotesOf } from "./press";
 import { EXAMPLE_ITEM_ID, SAMPLE_PARAGRAPHS, samplePictureId } from "./example-item";
@@ -21,15 +21,18 @@ const SAMPLE_BOOKING = { name: "Sample booking agent", email: "booking@example.c
 
 /** The Artist profile as a Site shows it; in a preview, with Sample content wherever a part is empty. */
 export async function siteArtistProfile(context: ComponentContext): Promise<ArtistProfile | null> {
-  const profile = await liveArtistProfile(context.db, context.artistId);
+  const { previewArtist } = context;
+  // A wizard's preview may be for an Artist not made yet: its name, and Sample content for the rest.
+  const profile = (await liveArtistProfile(context.db, context.artistId)) ?? (previewArtist ? blankProfile(previewArtist.name) : null);
   if (!profile || !context.isPreview) return profile;
+  const photos = previewArtist?.photos.map((photo) => photo.id) ?? [];
   const booking = profile.booking.name || profile.booking.email || profile.booking.phone ? profile.booking : SAMPLE_BOOKING;
   return {
     ...profile,
     shortBio: profile.shortBio || "Sample short bio: lorem ipsum dolor sit amet, consectetur adipiscing elit.",
     longBio: profile.longBio.length > 0 ? profile.longBio : SAMPLE_PARAGRAPHS.map((text) => ({ type: "paragraph" as const, text })),
     genre: profile.genre || "Sample genre",
-    heroImages: profile.heroImages.length > 0 ? profile.heroImages : [samplePictureId(0)],
+    heroImages: photos.length > 0 ? photos : profile.heroImages.length > 0 ? profile.heroImages : [samplePictureId(0)],
     socialLinks:
       profile.socialLinks.length > 0
         ? profile.socialLinks
@@ -42,6 +45,10 @@ export async function siteArtistProfile(context: ComponentContext): Promise<Arti
     techRider: profile.techRider ?? SAMPLE_FILE_HREF,
     booking,
   };
+}
+
+function blankProfile(name: string): ArtistProfile {
+  return { name, shortBio: "", longBio: [], genre: "", logo: null, heroImages: [], socialLinks: [], supporterLinks: [], pressPhotos: [], techRider: null, booking: EMPTY_BOOKING };
 }
 
 /** The Line-up as a Site shows it; in a preview, sample members while there are none. */

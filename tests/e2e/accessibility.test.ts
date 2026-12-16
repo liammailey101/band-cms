@@ -135,6 +135,11 @@ beforeAll(async () => {
   wizardAskedPath = (asking.headers.location as string).replace(/\/photos$/, "").replace(/^https?:\/\/[^/]+/, "");
   await send(adminHost, `${wizardAskedPath}/purpose/save`, { form: { purpose: "official-site" }, cookie: ownerCookie });
   await send(adminHost, `${wizardAskedPath}/questions/ask`, { method: "POST", cookie: ownerCookie });
+  // ...and has its Design directions (#295), with a mix.
+  await send(adminHost, `${wizardAskedPath}/features/save`, { form: { features: ["news", "gigs"] }, cookie: ownerCookie });
+  await send(adminHost, `${wizardAskedPath}/check/save`, { method: "POST", cookie: ownerCookie });
+  await send(adminHost, `${wizardAskedPath}/directions/ask`, { method: "POST", cookie: ownerCookie });
+  await send(adminHost, `${wizardAskedPath}/directions/mix`, { form: { instruction: "the colours of 2 with the type of 1" }, cookie: ownerCookie });
   const fresh = await send(adminHost, "/midnight-mango/new-site/start", { form: { artist: undertonesId }, cookie: ownerCookie });
   wizardFreshPath = (fresh.headers.location as string).replace(/\/photos$/, "").replace(/^https?:\/\/[^/]+/, "");
   await send(adminHost, `${wizardFreshPath}/purpose/save`, { form: { purpose: "touring" }, cookie: ownerCookie });
@@ -586,6 +591,9 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["New Site wizard, design questions when matching our own site", () => `${wizardPath}/questions`],
     ["New Site wizard, check your answers with questions", () => `${wizardAskedPath}/check`],
     ["New Site wizard, check your answers", () => `${wizardPath}/check`],
+    ["New Site wizard, Design directions before the answers are checked", () => `${wizardFreshPath}/directions`],
+    ["New Site wizard, Design directions", () => `${wizardAskedPath}/directions`],
+    ["New Site wizard, Design directions with a mix error", () => `${wizardAskedPath}/directions?error=wizard-mix-missing&field=instruction`],
     ["New Site wizard, delete", () => `${wizardPath}/delete`],
     ["Design with AI with a brief error", () => `/midnight-mango${sitePath}/design?error=brief-missing&field=brief`],
     ["Design with AI after asking the owners to pay", () => `/midnight-mango${sitePath}/design?asked=2#creator`],

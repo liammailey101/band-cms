@@ -17,7 +17,48 @@ export interface DesignModel {
   refine(request: RefineRequest): Promise<DesignModelAnswer<StepAnswer>>;
   /** Design questions for a New Site wizard's brief (#294): the core topics the brief leaves open, with answers tailored to it, and a few of its own. */
   questions(request: QuestionsRequest): Promise<DesignModelAnswer<QuestionsAnswer>>;
+  /** Design directions on wireframes for a New Site wizard (#295): three, or one matching the Artist's own site. */
+  wizardDirections(request: WizardDirectionsRequest): Promise<DesignModelAnswer<WireframeLook[]>>;
+  /** One new wizard direction mixing those offered, as the Designer asked (#295). */
+  wizardMix(request: WizardMixRequest): Promise<DesignModelAnswer<WireframeLook>>;
 }
+
+/**
+ * A Design direction on wireframes (#295, ADR 0014): a Site wireframe, a
+ * Page wireframe for each kind of Page asked for, and the Site's whole look
+ * as CSS, with a short name and a line on why it fits the brief.
+ */
+export type WireframeLook = { name: string; why: string; siteWireframe: string; pages: { kind: string; wireframe: string }[]; css: string };
+
+/** What every wizard design request carries: the wizard's answers, and the wireframes and class names a design may use. */
+export type WizardDesignContext = Pick<DesignContext, "artistName" | "brief" | "images" | "references" | "classNames" | "fonts"> & {
+  genre: string;
+  /** What the Site is for, in words. */
+  purpose: string;
+  /** The features ticked, in words. */
+  features: string[];
+  /** The Designer's answers to the design questions, in words (none when matching the Artist's own site). */
+  answers: string[];
+  siteWireframes: { id: string; name: string; description: string; suits: string }[];
+  /** Each kind of Page the Site will have, with the Page wireframes it may use. */
+  pageKinds: { kind: string; title: string; wireframes: { id: string; name: string; description: string }[] }[];
+  /** Match the Artist's own site, marked among the sites: one faithful direction. */
+  matchOwnSite: boolean;
+};
+
+export type WizardDirectionsRequest = WizardDesignContext & {
+  /** How many directions to give: three, or one when matching the Artist's own site. */
+  count: number;
+  /** Directions offered before, for a new set to differ from. */
+  earlier: WireframeLook[];
+  retry?: Retry<WireframeLook[]>;
+};
+
+export type WizardMixRequest = WizardDesignContext & {
+  offered: (WireframeLook & { number: number })[];
+  instruction: string;
+  retry?: Retry<WireframeLook>;
+};
 
 /** What the creator is asked design questions from: the wizard's answers so far. */
 export type QuestionsRequest = Pick<DesignContext, "artistName" | "brief" | "images" | "references"> & {
