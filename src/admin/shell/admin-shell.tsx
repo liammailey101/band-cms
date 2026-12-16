@@ -101,7 +101,7 @@ export function AdminShell({ slug, path, workspace, staff, theme, artists, artis
             label={
               <>
                 <span className="min-w-0 flex-1 truncate">
-                  <span className="text-muted-foreground">Site: </span>
+                  <span className="sr-only">Site: </span>
                   {navSite.name}
                 </span>
                 <ChevronsUpDownIcon aria-hidden="true" className="size-4 text-muted-foreground" />

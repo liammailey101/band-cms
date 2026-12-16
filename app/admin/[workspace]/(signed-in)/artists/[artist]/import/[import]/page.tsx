@@ -36,13 +36,12 @@ export default async function ImportColumnsScreen({ params, searchParams }: Prop
   const type = CONTENT_TYPES[found.contentType];
   const screens = adminPath(slug, `/artists/${found.artistId}`);
   const base = `${screens}/import/${found.id}`;
-  const back = { href: `${screens}/import`, label: "Import from a spreadsheet" };
 
   if (found.status !== "ready") {
     const result = found.result;
     return (
       <>
-        <PageHeader title={`Imported ${found.fileName}`} back={back}>
+        <PageHeader title={`Imported ${found.fileName}`}>
           {result
             ? `${result.created} of ${result.rows} rows added as ${type.items}${result.published > 0 ? `, ${result.published} published` : ", as Drafts"}.`
             : "This import is still running. Reload this page in a moment."}
@@ -66,7 +65,7 @@ export default async function ImportColumnsScreen({ params, searchParams }: Prop
   const columnOptions = [{ value: "", label: "Not in the file" }, ...found.headers.map((header, index) => ({ value: String(index), label: header || `Column ${index + 1}` }))];
   return (
     <>
-      <PageHeader title={`Import ${type.items}: match columns`} back={back}>
+      <PageHeader title={`Import ${type.items}: match columns`}>
         {`${found.fileName}: ${found.rows.length} rows. Choose the column that fills each field; the best guesses are already chosen.`}
       </PageHeader>
       <FormChecks idPrefix="import" problems={problems}>

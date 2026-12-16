@@ -4,6 +4,18 @@ import { MenuIcon, XIcon } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
+/** Whether two paths name the same screen, ignoring percent-encoding and a trailing slash. */
+function samePath(a: string, b: string) {
+  const plain = (path: string) => {
+    let decoded = path;
+    try {
+      decoded = decodeURI(path);
+    } catch {}
+    return decoded.length > 1 ? decoded.replace(/\/+$/, "") : decoded;
+  };
+  return plain(a) === plain(b);
+}
+
 /** The width from which the sidebar always shows (Tailwind's lg). */
 const WIDE = "(min-width: 1024px)";
 
@@ -33,9 +45,11 @@ export function ShellFrame({
   const router = useRouter();
 
   // Following a link draws only the new screen: the shell, a layout, keeps what it showed for the last
-  // one. So once the address moves on, it is drawn again for it (its Artist, menu item and breadcrumb).
+  // one. So once the address moves on, it is drawn again for it (its Artist, menu item and breadcrumb):
+  // a second, small server render after each link followed inside the admin, the price of a shell that
+  // never shows another screen's place. Paths are compared without encoding or a trailing slash.
   useEffect(() => {
-    if (path && pathname !== path) router.refresh();
+    if (path && samePath(pathname, path) === false) router.refresh();
   }, [path, pathname, router]);
   const menuButton = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);

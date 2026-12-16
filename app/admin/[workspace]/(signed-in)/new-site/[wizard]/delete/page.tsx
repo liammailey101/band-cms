@@ -12,7 +12,7 @@ export default async function DeleteWizardScreen({ params }: Pick<WizardPageProp
   const listPath = `${base}/new-site`;
   return (
     <>
-      <PageHeader title={`Delete the New Site for ${wizard.artistName}?`} back={{ href: listPath, label: "New Site" }}>
+      <PageHeader title={`Delete the New Site for ${wizard.artistName}?`}>
         This deletes its answers and photos for good. It cannot be undone.
       </PageHeader>
       <form method="post" action={`${base}/new-site/${wizard.id}/delete/confirm`} className="flex items-center gap-3">
