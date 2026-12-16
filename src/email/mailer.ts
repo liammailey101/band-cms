@@ -50,7 +50,7 @@ export type HelpRequestEmail = {
 /** A Designer asks an owner to pay for the AI site creator, or a step pack of AI steps (#217), on a Site. */
 export type AiCreatorAskEmail = { kind: "ai-creator-ask"; buying: AiPurchaseKind; to: string; staffName: string; siteName: string; artistName: string; workspaceName: string; link: string };
 
-/** To a Workspace owner: a Designer asks them to build a Design direction from a New Site wizard (#296); `link` opens its Design directions. */
+/** To a Workspace owner: a Designer asks them to build a Design direction from a New Site wizard (#296); `link` opens the wizard's Design directions. */
 export type WizardBuildAskEmail = { kind: "wizard-build-ask"; to: string; staffName: string; artistName: string; workspaceName: string; link: string };
 
 /** A Platform admin sign-in link, to Platform staff (ADR 0012). */

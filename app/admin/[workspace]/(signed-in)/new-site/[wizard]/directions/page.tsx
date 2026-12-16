@@ -34,6 +34,7 @@ export default async function WizardDirectionsStep({ params, searchParams }: Wiz
   const { wizard, base, staff } = await loadWizard(params);
   const query = await searchParams;
   const problems = problemsFromQuery(query);
+  const asked = Number(query.asked) || 0;
   const shown = await wizardDirectionsFor(getDb(), staff, wizard.id);
   const stepPath = `${base}/new-site/${wizard.id}`;
   const previewOrigin = siteAddress(adminOrigin(await headers()), PREVIEW_LABEL, platformDomain());
@@ -59,8 +60,8 @@ export default async function WizardDirectionsStep({ params, searchParams }: Wiz
               {shown.directions.length && shown.roundsLeft > 0 ? " to get directions for them." : "."}
             </Notice>
           ) : null}
-          {query.asked ? (
-            <Notice>{`Asked: ${query.asked === "1" ? "your Workspace owner was" : `your ${query.asked} Workspace owners were`} emailed a link to build it.`}</Notice>
+          {asked > 0 ? (
+            <Notice>{`Asked: ${asked === 1 ? "your Workspace owner was" : `your ${asked} Workspace owners were`} emailed a link to these directions.`}</Notice>
           ) : null}
           {shown.directions.length === 0 && canAsk ? (
             <form method="post" action={`${stepPath}/directions/ask`} className="grid justify-items-start gap-3">

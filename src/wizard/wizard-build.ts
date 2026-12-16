@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { checkedSiteFields, insertSite } from "../admin/artists";
 import type { Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
@@ -15,8 +15,7 @@ import { cleanFilename, newMediaRow, storeMediaFiles } from "../media/media";
 import { mediaStorage, type MediaStorage } from "../media/storage";
 import { log } from "../observability/log";
 import type { PageKind } from "../wireframes/wireframes";
-import { requireWizard, wizardPhotoKey } from "./site-wizards";
-import { lockWizard } from "./wizard-directions";
+import { lockWizard, requireWizard, wizardPhotoKey } from "./site-wizards";
 
 /**
  * Building a Design direction (#296): the New Site wizard's end. An owner
@@ -103,8 +102,8 @@ export async function buildWizardDirection(
     built = await db.transaction(async (tx) => {
       await lockWizard(tx, wizardId);
       // Pressed twice, or deleted meanwhile: the second finds no wizard.
-      const [still] = await tx.select({ id: siteWizards.id }).from(siteWizards).where(eq(siteWizards.id, wizardId));
-      if (!still) throw new WorkspaceError("wizard-not-found");
+      const [latest] = await tx.select().from(siteWizards).where(eq(siteWizards.id, wizardId));
+      if (!latest) throw new WorkspaceError("wizard-not-found");
       if (!row.artistId) await tx.insert(artists).values({ id: artistId, workspaceId: actor.workspaceId, name: row.newArtistName ?? "" });
       const site = await insertSite(tx, actor.workspaceId, artistId, fields, {
         createdBy: actor.id,
@@ -117,15 +116,13 @@ export async function buildWizardDirection(
         // Alt text is left to the Designer: a Page showing a photo can't be published until it has some.
         await tx.insert(media).values(stored.map((s) => newMediaRow(artistId, s.files, s.filename, { altText: null, uploadedBy: actor.id })));
       }
-      // The photos lead the Artist's hero images, as they did in the directions' previews.
-      await tx
-        .insert(artistProfiles)
-        .values({ artistId, genre: row.genre, heroImages: photoIds })
-        .onConflictDoUpdate({ target: artistProfiles.artistId, set: { heroImages: sql`${JSON.stringify(photoIds)}::jsonb || ${artistProfiles.heroImages}`, updatedAt: new Date() } });
+      // A new Artist's profile starts with the photos as its hero images, as the directions' previews showed them: nothing of
+      // theirs is live yet. An existing Artist's profile is live on their Sites, so the photos only join the media library.
+      if (!row.artistId) await tx.insert(artistProfiles).values({ artistId, genre: latest.genre, heroImages: photoIds });
       // Its look is refined from here, as the Site now is (the directions went with the wizard).
       const [session] = await tx
         .insert(designSessions)
-        .values({ siteId: site.id, createdBy: actor.id, brief: row.brief || `Direction ${direction.number}: ${direction.name}`, builtAt: new Date(), refinesSite: true })
+        .values({ siteId: site.id, createdBy: actor.id, brief: latest.brief || `Direction ${direction.number}: ${direction.name}`, builtAt: new Date(), refinesSite: true })
         .returning({ id: designSessions.id });
       await tx.delete(siteWizards).where(eq(siteWizards.id, wizardId));
       return { site, sessionId: session.id };
@@ -135,17 +132,18 @@ export async function buildWizardDirection(
     throw error;
   }
 
-  await storage.deleteFolder(wizardId);
   log.info("wizard.built", { wizardId, siteId: built.site.id, artistId, newArtist: row.artistId === null, directionId, photos: stored.length, siteWireframe: direction.siteWireframe });
   await syncBillingAfterChange(db, actor.workspaceId, options.gateway);
+  // The wizard's own files (photos, inspiration images) go last: the Site is built whether or not this works.
+  await storage.deleteFolder(wizardId).catch((error: unknown) => log.error("wizard.files_not_deleted", error, { wizardId }));
   if (options.check) await checkDesign(db, built.site.id, built.sessionId, options.check);
   return { siteId: built.site.id, sessionId: built.sessionId, artistId };
 }
 
 /**
  * A Designer asks the Workspace's owners to build a direction: each is
- * emailed a link to the wizard's Design directions, where they see the
- * price and press Build. Once an hour per wizard at most. Returns how many
+ * emailed a link to the wizard's Design directions, to look at them, then
+ * Build one, which shows the price first. Once an hour per wizard at most. Returns how many
  * owners were emailed.
  */
 export async function askOwnersToBuild(db: Db, mailer: Mailer, actor: Actor & { name: string }, wizardId: string, directionId: string, input: { link: string; now?: Date }) {

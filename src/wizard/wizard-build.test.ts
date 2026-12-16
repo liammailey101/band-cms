@@ -88,14 +88,15 @@ describe("building a Design direction (#296)", () => {
     expect(await storage.get(wizardPhotoKey(wizardId, wizardPhotos[0].id))).toBeNull();
   });
 
-  it("puts the photos ahead of an existing Artist's hero images", async () => {
+  it("leaves an existing Artist's live profile as it is, putting the photos only in the media library", async () => {
     const { owner, artist } = await given();
     await db.insert(artistProfiles).values({ artistId: artist.id, heroImages: [] });
     const { wizardId, direction } = await withDirections(owner, { artistId: artist.id }, 1);
     const built = await buildWizardDirection(db, owner, wizardId, direction.id, site, { storage, gateway: null });
     const [profile] = await db.select().from(artistProfiles).where(eq(artistProfiles.artistId, artist.id));
     expect(built.artistId).toBe(artist.id);
-    expect(profile.heroImages).toHaveLength(1);
+    expect(profile.heroImages).toEqual([]);
+    expect(await db.select().from(media).where(eq(media.artistId, artist.id))).toHaveLength(1);
   });
 
   it("lets only owners build", async () => {
