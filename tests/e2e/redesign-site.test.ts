@@ -25,7 +25,7 @@ describe("Redesign a Site with the New Site wizard", () => {
     const subdomain = `zz-redesign-${Date.now().toString(36)}`;
     await send(adminHost, `/midnight-mango/artists/${artistId}/sites`, { method: "POST", form: { name: `Zz Redesign ${subdomain}`, subdomain }, cookie });
     const artist = await send(adminHost, `/midnight-mango/artists/${artistId}`, { cookie });
-    siteId = new RegExp(`Zz Redesign ${subdomain}[\\s\\S]*?href="/midnight-mango/sites/([0-9a-f-]{36})"`).exec(artist.body)![1];
+    siteId = new RegExp(`href="/midnight-mango/sites/([0-9a-f-]{36})"[^>]*>Pages<span class="sr-only"> of Zz Redesign ${subdomain}<`).exec(artist.body)![1];
   });
 
   it("starts from the Look screen with the Site's features ticked and builds a direction into its Drafts", async () => {

@@ -24,7 +24,7 @@ describe("Try another layout", () => {
     const subdomain = `zz-layout-${Date.now().toString(36)}`;
     await post(`/midnight-mango/artists/${artistId}/sites`, { name: `Zz Layout ${subdomain}`, subdomain });
     const artist = await send(adminHost, `/midnight-mango/artists/${artistId}`, { cookie });
-    const siteId = new RegExp(`Zz Layout ${subdomain}[\\s\\S]*?href="/midnight-mango/sites/([0-9a-f-]{36})"`).exec(artist.body)![1];
+    const siteId = new RegExp(`href="/midnight-mango/sites/([0-9a-f-]{36})"[^>]*>Pages<span class="sr-only"> of Zz Layout ${subdomain}<`).exec(artist.body)![1];
     const [news] = await getDb().select({ id: pages.id }).from(pages).where(and(eq(pages.siteId, siteId), eq(pages.path, "/news")));
     await grantStepPack(getDb(), siteId);
     builder = `/midnight-mango/pages/${news.id}`;
