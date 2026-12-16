@@ -24,13 +24,13 @@ describe("Main Site", () => {
   });
 
   it("is marked on the Artist's Sites, and another Site can take over", async () => {
-    expect((await send(adminHost, firstSite, { cookie })).body).toContain("Main Site. Social posts link to items here");
-    const other = await send(adminHost, secondSite, { cookie });
+    expect((await send(adminHost, `${firstSite}/settings`, { cookie })).body).toContain("Main Site. Social posts link to items here");
+    const other = await send(adminHost, `${secondSite}/settings`, { cookie });
     expect(other.body).toContain("Make this the Main Site");
 
     const set = await send(adminHost, `${secondSite}/main`, { method: "POST", form: {}, cookie });
-    expect(set.headers.location).toBe(`${secondSite}?main=1`);
+    expect(set.headers.location).toBe(`${secondSite}/settings?main=1`);
     expect((await send(adminHost, set.headers.location as string, { cookie })).body).toMatch(/Zz Tour is now .+&#x27;s Main Site\./);
-    expect((await send(adminHost, firstSite, { cookie })).body).toContain("Main Site is Zz Tour.");
+    expect((await send(adminHost, `${firstSite}/settings`, { cookie })).body).toContain("Main Site is Zz Tour.");
   });
 });
