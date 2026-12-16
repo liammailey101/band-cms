@@ -292,9 +292,9 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "profile-proposal-answered": "Someone has already answered that profile proposal.",
   "profile-proposal-undone": "That step was undone, so its profile proposal can't be accepted. Ask the creator again if you still want it.",
   "design-check-failing":
-    "This design from Design with AI fails accessibility checks (WCAG 2.2 AA), so it can't go live yet. Fix what's listed (or ask the creator to, on the Refine with AI screen), then use Check again there.",
+    "This design fails accessibility checks (WCAG 2.2 AA), so it can't go live yet. Fix what's listed (or ask the creator to, on the Refine with AI screen), then check again on the Site's Look screen.",
   "design-check-not-run":
-    "This design from Design with AI hasn't been checked for accessibility as it is now (its CSS has changed since, or the check couldn't run), so it can't go live yet. Use Check again on the Refine with AI screen.",
+    "This design hasn't been checked for accessibility as it is now (its CSS has changed since, or the check couldn't run), so it can't go live yet. Run the accessibility check on the Site's Look screen.",
   "step-missing": "Say what to change, such as \"make the header darker\".",
   "step-too-long": "Suggestions must be 2,000 characters or fewer.",
   "step-pictures-too-many": "Send up to 3 pictures with a suggestion.",

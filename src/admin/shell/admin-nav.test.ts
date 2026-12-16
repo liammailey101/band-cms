@@ -13,7 +13,7 @@ describe("the admin sidebar", () => {
     const groups = adminNav({ path: "/mm", slug: "mm", isOwner: true, approves: true, artist: artist({ role: "owner", approval: true }) });
     expect(labels(groups)).toEqual([
       [null, ["Overview"]],
-      ["Site", ["Pages", "Theme", "Privacy and cookies", "Redirects", "Analytics", "Media library"]],
+      ["Site", ["Pages", "Look", "Privacy and cookies", "Redirects", "Analytics", "Media library"]],
       ["Content", ["News", "Gigs", "Releases", "Photo galleries", "Video galleries", "Songs", "Import", "Bandsintown", "Profile", "Line-up", "Press quotes"]],
       ["Fan club", ["Fans", "Fan stories", "Presale codes", "Mailing list"]],
       ["Social", ["Social accounts"]],
@@ -25,7 +25,7 @@ describe("the admin sidebar", () => {
 
   it("shows each role only what it may open", () => {
     const designer = adminNav({ path: "/mm", slug: "mm", isOwner: false, approves: false, artist: artist({ role: "designer", approval: true }) });
-    expect(labels(designer)).toEqual([[null, ["Overview"]], ["Site", ["Pages", "Theme", "Privacy and cookies", "Redirects", "Analytics", "Media library"]]]);
+    expect(labels(designer)).toEqual([[null, ["Overview"]], ["Site", ["Pages", "Look", "Privacy and cookies", "Redirects", "Analytics", "Media library"]]]);
     const contributor = adminNav({ path: "/mm", slug: "mm", isOwner: false, approves: false, artist: artist({ role: "contributor", approval: true }) });
     expect(labels(contributor)).toEqual([
       [null, ["Overview"]],
@@ -42,7 +42,7 @@ describe("the admin sidebar", () => {
   it("marks the section a screen belongs to: an item under Gigs, the Theme over Pages, a Page's builder under Pages", () => {
     const owner = (path: string) => current(adminNav({ path, slug: "mm", isOwner: true, approves: true, artist: artist({ role: "owner", approval: true }) }));
     expect(owner(`/mm/artists/${id}/gigs/${siteId}`)).toEqual(["Gigs"]);
-    expect(owner(`/mm/sites/${siteId}/theme`)).toEqual(["Theme"]);
+    expect(owner(`/mm/sites/${siteId}/look`)).toEqual(["Look"]);
     expect(owner(`/mm/pages/${siteId}`)).toEqual(["Pages"]);
     expect(owner(`/mm/artists/${id}`)).toEqual([]);
   });

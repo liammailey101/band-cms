@@ -93,7 +93,7 @@ describe("Design with AI", () => {
     const [firstId, secondId] = [...screen.body.matchAll(new RegExp(`${designPath}/${sessionId}/([0-9a-f-]{36})/build`, "g"))].map((m) => m[1]);
     const built = await send(adminHost, `${designPath}/${sessionId}/${firstId}/build`, { method: "POST", form: {}, cookie });
     expect(built.headers.location).toMatch(new RegExp(`^${designPath}\\?session=${sessionId}&built=${firstId}&made=\\d+&changed=\\d+&skipped=0&theme=new#`));
-    expect((await send(adminHost, String(built.headers.location), { cookie })).body).toContain("The Theme has a new unpublished version.");
+    expect((await send(adminHost, String(built.headers.location), { cookie })).body).toContain("The look has a new unpublished version.");
 
     // Building another direction would replace those Drafts, so it asks first.
     const asked = await send(adminHost, `${designPath}/${sessionId}/${secondId}/build`, { method: "POST", form: {}, cookie });
@@ -250,9 +250,9 @@ describe("Design with AI", () => {
     expect(failing).toContain("to fix");
     expect(failing).toContain("Home page (/), at desktop width: text doesn&#x27;t stand out enough from its background");
     expect(failing).toContain("Ask the creator to fix these");
-    const themeScreen = await send(adminHost, `${sitePath}/theme`, { cookie });
+    const themeScreen = await send(adminHost, `${sitePath}/look`, { cookie });
     const version = /name="version" value="(\d+)"/.exec(themeScreen.body)![1];
-    const published = await send(adminHost, `${sitePath}/theme/publish`, { method: "POST", form: { version }, cookie });
+    const published = await send(adminHost, `${sitePath}/look/publish`, { method: "POST", form: { version }, cookie });
     expect(published.headers.location).toMatch(/\?error=design-check-failing&detail=/);
 
     // Going back to step 1 puts the passing look back, and checks it again.

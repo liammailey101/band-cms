@@ -18,7 +18,7 @@ describe("Saved themes", () => {
   beforeAll(async () => {
     cookie = await signInAs("midnight-mango", "owner@midnightmango.test");
     const home = await send(adminHost, "/midnight-mango", { cookie });
-    themePath = /href="(\/midnight-mango\/sites\/[0-9a-f-]{36}\/theme)"/.exec(home.body)![1];
+    themePath = /href="(\/midnight-mango\/sites\/[0-9a-f-]{36}\/look)"/.exec(home.body)![1];
   });
 
   it("saves a Site's Theme to the Workspace, starts a Site from it, and deletes it", async () => {

@@ -8,6 +8,7 @@ import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { TextAreaField } from "@/admin/components/text-area-field";
 import { WorkingButton } from "@/admin/components/working-button";
+import { CHECKED, DesignCheckPanel } from "@/admin/components/design-check-panel";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { siteAddress } from "@/admin/paths";
 import { accessToArtist, roleAllows } from "@/admin/permissions";
@@ -17,7 +18,7 @@ import { Button } from "@/admin/ui/button";
 import { Input } from "@/admin/ui/input";
 import { Label } from "@/admin/ui/label";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
-import { siteDesignCheck } from "@/ai/design-check-gate";
+import { currentDesignCheck } from "@/ai/design-check-gate";
 import { DESIGN_PREVIEW_PREFIX, designDraftsToken } from "@/ai/design-preview";
 import { plainFailure } from "@/ai/page-checks";
 import { aimableParts, aimLabel } from "@/ai/design-aim";
@@ -64,13 +65,13 @@ export default async function RefineScreen({ params, searchParams }: Props) {
   const siteOrigin = siteAddress(adminOrigin(await headers()), site.subdomain, platformDomain());
   const preview = `${siteOrigin}${DESIGN_PREVIEW_PREFIX}/${designDraftsToken(sessionId, new Date())}`;
   const parts = aimableParts(await siteDrafts(getDb(), siteId));
-  const check = await siteDesignCheck(getDb(), siteId);
+  const check = await currentDesignCheck(getDb(), siteId);
   const access = await accessToArtist(getDb(), staff, site.artistId);
   const may = { openNews: roleAllows(access, "edit-content"), acceptProfile: roleAllows(access, "edit-live-content") };
   const working = steps.some((s) => s.status === "working");
   const inPlace = steps.filter((s) => s.status === "done" && !s.undone);
   const notice = query.built
-    ? "Built: the new Site's Pages are Drafts and its look an unpublished Theme version. Nothing is live until you publish them."
+    ? "Built: the new Site's Pages are Drafts and its look an unpublished version. Nothing is live until you publish them."
     : query.step
     ? `Step ${query.step} is in the Drafts. The preview shows it.`
     : query["step-failed"]
@@ -91,7 +92,7 @@ export default async function RefineScreen({ params, searchParams }: Props) {
   return (
     <>
       <PageHeader title={`${site.name}: Refine with AI`} back={{ href: adminPath(slug, `/sites/${siteId}/design`), label: `${site.name}: Design with AI` }}>
-        {`${session.refinesSite ? "Refining the Site as it is" : `Built from Direction ${direction?.number ?? "?"}${templateName ? ` on ${templateName}` : ""}`}. Each suggestion is one step, straight into the Site's Drafts and an unpublished Theme version. Publish the Pages and the Theme when you're happy.`}
+        {`${session.refinesSite ? "Refining the Site as it is" : `Built from Direction ${direction?.number ?? "?"}${templateName ? ` on ${templateName}` : ""}`}. Each suggestion is one step, straight into the Site's Drafts and an unpublished version of its look. Publish the Pages, and the look on the Look screen, when you're happy.`}
       </PageHeader>
 
       {notice ? <Notice className="mb-6">{notice}</Notice> : null}
@@ -110,7 +111,7 @@ export default async function RefineScreen({ params, searchParams }: Props) {
           </div>
           <StepsMeter allowance={allowance} />
           <p className="whitespace-pre-line rounded-md bg-muted p-3 text-sm">{`Brief: ${session.brief}`}</p>
-          <DesignCheckPanel check={check} base={base} working={working} canAsk={ready} />
+          <DesignCheckPanel check={check} checkAction={`${base}/check`} stepAction={ready ? `${base}/step` : null} working={working} />
           {steps.length === 0 ? <p className="text-sm text-muted-foreground">No steps yet. Say what to change below.</p> : null}
           <ol id="steps" className="grid gap-3">
             {steps.map((step) => (
@@ -168,7 +169,7 @@ export default async function RefineScreen({ params, searchParams }: Props) {
                 <Link href={adminPath(slug, `/sites/${siteId}`)}>Pages</Link>
               </Button>
               <Button asChild variant="outline">
-                <Link href={adminPath(slug, `/sites/${siteId}/theme`)}>Theme</Link>
+                <Link href={adminPath(slug, `/sites/${siteId}/look`)}>Look</Link>
               </Button>
             </div>
           </div>
@@ -180,16 +181,7 @@ export default async function RefineScreen({ params, searchParams }: Props) {
   );
 }
 
-const CHECKED = {
-  passed: "Checked again: no accessibility problems found.",
-  failed: "Checked again: there are still accessibility problems to fix. They're listed below.",
-  unchecked: "The accessibility check couldn't run. Try again in a minute; if it keeps happening, tell us.",
-} as const;
 
-/** Fixing what the check found, as a suggestion the creator can act on. */
-function fixSuggestion(check: DesignCheck) {
-  return `Fix these accessibility problems: ${check.failures.map(plainFailure).join(" ")}`.slice(0, STEP_SUGGESTION_MAX_LENGTH);
-}
 
 /** Free steps left after a New Site build (#297), then steps used of the design sprint's days (#215) and of the Pro Plan's month (#216), each as words with a bar beside them. */
 function StepsMeter({ allowance }: { allowance: StepAllowance }) {
@@ -240,54 +232,6 @@ function pausedMessage({ paused, resumesAt, hourCap, pro }: StepAllowance) {
     default:
       return "Paused: this Site has no AI steps. A Workspace owner can pay for Design with AI, or buy a step pack, on the Design with AI screen.";
   }
-}
-
-/**
- * The design's last accessibility check (#213): WCAG 2.2 AA at desktop and
- * phone width on each Page, after every step. While anything fails, the
- * Pages and Theme can't be published.
- */
-function DesignCheckPanel({ check, base, working, canAsk }: { check: DesignCheck | null; base: string; working: boolean; canAsk: boolean }) {
-  const when = check ? formatSiteDateTime(new Date(check.checkedAt)) : null;
-  return (
-    <section id="design-check" aria-labelledby="design-check-heading" className="grid gap-3 rounded-md border p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 id="design-check-heading" className="font-semibold">
-          Accessibility check
-        </h3>
-        {check?.state === "passed" ? <Badge variant="success">Passed</Badge> : check?.state === "failed" ? <Badge variant="destructive">{`${check.failures.length} to fix`}</Badge> : <Badge variant="muted">Not checked</Badge>}
-      </div>
-      {check?.state === "passed" ? (
-        <p className="text-sm">{`No WCAG 2.2 AA problems found on any Page, at desktop or phone width, with sample content (${when}).`}</p>
-      ) : check?.state === "failed" ? (
-        <>
-          <p className="text-sm">{`The creator couldn't fix these (${when}). The Pages and Theme can't be published until they're fixed:`}</p>
-          <ul className="grid list-disc gap-1 pl-5 text-sm">
-            {check.failures.map((failure) => (
-              <li key={`${failure.path} ${failure.view} ${failure.rule}`}>{plainFailure(failure)}</li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <p className="text-sm">{check ? `The check couldn't run (${when}), so this design can't be published yet.` : "This design hasn't been checked yet, so it can't be published yet."}</p>
-      )}
-      {working ? null : (
-        <div className="flex flex-wrap gap-2">
-          {check?.state === "failed" && canAsk ? (
-            <form method="post" action={`${base}/step`} encType="multipart/form-data">
-              <input type="hidden" name="suggestion" value={fixSuggestion(check)} />
-              <WorkingButton working="Working on it. This can take a minute or two; keep this page open.">Ask the creator to fix these</WorkingButton>
-            </form>
-          ) : null}
-          <form method="post" action={`${base}/check`}>
-            <WorkingButton variant="outline" working="Checking every Page. This can take a minute.">
-              Check again
-            </WorkingButton>
-          </form>
-        </div>
-      )}
-    </section>
-  );
 }
 
 function StepItem({ step, base, newsBase, may, canGoBack }: { step: DesignStepSummary; base: string; newsBase: string; may: { openNews: boolean; acceptProfile: boolean }; canGoBack: boolean }) {

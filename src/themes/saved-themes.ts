@@ -15,7 +15,7 @@ import { parseTokens } from "./tokens";
  * Saved themes (CONTEXT.md): a Workspace keeps a Site's Theme under a name
  * and starts other Sites' Themes from it. Applying copies it into the Site's
  * own Theme versions, unpublished, so changing or deleting a Saved theme
- * never alters a Site. Reached from a Site's Theme screen, so every function
+ * never alters a Site. Reached from a Site's Look screen (as Saved looks, #298), so every function
  * checks the caller may design that Site; replacing or deleting one is for
  * whoever saved it and Workspace owners.
  */
@@ -26,7 +26,7 @@ export type SavedThemeSummary = { id: string; name: string; savedBy: string | nu
 
 const mayChange = (actor: Actor, savedBy: string | null) => actor.isOwner || savedBy === actor.id;
 
-/** The Workspace's Saved themes, by name, for a Site's Theme screen. */
+/** The Workspace's Saved themes, by name, for a Site's Look screen. */
 export async function savedThemesFor(db: Db, actor: Actor, siteId: string, page?: PageRequest): Promise<Paged<SavedThemeSummary>> {
   await siteForDesign(db, actor, siteId);
   const where = eq(savedThemes.workspaceId, actor.workspaceId);

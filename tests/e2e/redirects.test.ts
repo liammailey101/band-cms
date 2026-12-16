@@ -12,7 +12,7 @@ describe("Site redirects", () => {
   beforeAll(async () => {
     cookie = await signInAs("midnight-mango", "owner@midnightmango.test");
     const home = await send(adminHost, "/midnight-mango", { cookie });
-    redirectsPath = `${/href="(\/midnight-mango\/sites\/[0-9a-f-]{36})\/theme"/.exec(home.body)![1]}/redirects`;
+    redirectsPath = `${/href="(\/midnight-mango\/sites\/[0-9a-f-]{36})\/look"/.exec(home.body)![1]}/redirects`;
   });
 
   afterAll(async () => {

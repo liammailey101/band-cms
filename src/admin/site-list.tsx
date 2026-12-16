@@ -7,7 +7,7 @@ type Props = {
   adminOrigin: string;
   /** `isMain` marks the Artist's Main Site. */
   sites: { id: string; name: string; subdomain: string; isMain: boolean }[];
-  /** The admin address of a Site (its Pages; its Theme is under `/theme`), for those who may design it. */
+  /** The admin address of a Site (its Pages; its Look is under `/look`), for those who may design it. */
   designHref?: (siteId: string) => string;
 };
 
@@ -36,8 +36,8 @@ export function SiteList({ adminOrigin, sites, designHref }: Props) {
                   Pages<span className="sr-only">{` of ${site.name}`}</span>
                 </Link>
                 {" · "}
-                <Link href={`${designHref(site.id)}/theme`} className="text-primary underline underline-offset-4">
-                  Theme<span className="sr-only">{` of ${site.name}`}</span>
+                <Link href={`${designHref(site.id)}/look`} className="text-primary underline underline-offset-4">
+                  Look<span className="sr-only">{` of ${site.name}`}</span>
                 </Link>
               </>
             ) : null}
