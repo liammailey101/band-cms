@@ -92,6 +92,20 @@ export async function priceOfAnotherSite(db: Db, workspaceId: string, options: O
   return { before: quote(billed, interval), after };
 }
 
+/**
+ * What moving one of the Workspace's Sites to another Plan does to the bill (#261: an owner sees this
+ * before confirming): the bill now and after, per month or per year as the Workspace pays. A Site that is
+ * free for now changes nothing until its free period ends (`billed` false).
+ */
+export async function priceOfPlanChange(db: Db, workspaceId: string, site: { plan: Plan; freeUntil: Date | null }, plan: Plan, options: Options = {}) {
+  const now = options.now ?? new Date();
+  const [billed, account] = await Promise.all([countBilled(db, workspaceId, now), accountOf(db, workspaceId)]);
+  const interval = account?.interval ?? "month";
+  const counted = !site.freeUntil || site.freeUntil <= now;
+  const moved = counted && site.plan !== plan ? { ...billed, [site.plan]: billed[site.plan] - 1, [plan]: billed[plan] + 1 } : billed;
+  return { before: quote(billed, interval), after: quote(moved, interval), billed: counted };
+}
+
 /** The Workspace's Stripe customer, made the first time it pays for anything. */
 export async function customerIdFor(db: Db, workspaceId: string, gateway: BillingGateway) {
   const account = await accountOf(db, workspaceId);

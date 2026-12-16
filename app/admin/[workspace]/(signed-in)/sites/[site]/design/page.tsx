@@ -28,7 +28,7 @@ import {
   type DesignSessionSummary,
 } from "@/ai/design-sessions";
 import { CREATOR_DAYS, CREATOR_STEP_CAP, CREATOR_STEPS_PER_HOUR, creatorFor, FREE_STEPS, STEP_PACK_MONTHS, STEP_PACK_STEPS, stepAllowance, type CreatorStatus, type StepAllowance } from "@/ai/creator-purchase";
-import { AI_CREATOR_PENCE, formatPounds, STEP_PACK_PENCE } from "@/billing/pricing";
+import { AI_CREATOR_PENCE, formatPounds, PRO_STEPS_PER_MONTH, STEP_PACK_PENCE } from "@/billing/pricing";
 import { stripeGateway } from "@/billing/gateway";
 import { formatSiteDate, formatSiteDateTime } from "@/content/dates";
 import { getDb } from "@/db/client";
@@ -108,7 +108,8 @@ export default async function DesignScreen({ params, searchParams }: Props) {
         </p>
       ) : null}
 
-      <CreatorPanel creator={creator} allowance={allowance} buildAs={buildAs} buyPacksAs={payAs} base={base} />
+      {/* Paying comes first only until the sprint is open; then the brief does (#261). */}
+      {creator.window ? null : <CreatorPanel creator={creator} allowance={allowance} buildAs={buildAs} buyPacksAs={payAs} base={base} />}
 
       {!ready ? (
         <Notice className="mb-6">Design with AI is not set up yet on this copy of Band CMS, so briefs can&apos;t be sent. Everything else works as usual.</Notice>
@@ -128,13 +129,22 @@ export default async function DesignScreen({ params, searchParams }: Props) {
             />
             <BriefImagesFields error={fieldError("images")} />
             <ReferenceSitesFields error={fieldError("references")} />
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Button type="submit">Offer three directions</Button>
-              <p className="text-sm text-muted-foreground">This can take a few minutes. Keep this page open.</p>
+              <p className="text-sm">{`Included in this Site's design sprint, until ${formatSiteDate(creator.window.endsAt)}: briefs use none of its steps.`}</p>
             </div>
+            <p className="text-sm text-muted-foreground">This can take a few minutes. Keep this page open.</p>
+            <details className="max-w-prose text-sm">
+              <summary className="cursor-pointer font-medium">Full pricing terms</summary>
+              <p className="mt-2 text-muted-foreground">
+                {`The design sprint costs ${CREATOR_PRICE} plus VAT, once per Site, for ${CREATOR_DAYS} days of briefs here and refining: up to ${CREATOR_STEP_CAP} steps, ${CREATOR_STEPS_PER_HOUR} an hour. A New Site's first design is free, with ${FREE_STEPS} AI steps to refine it. Pro Sites get ${PRO_STEPS_PER_MONTH} steps a month, and step packs add ${STEP_PACK_STEPS} steps for ${formatPounds(STEP_PACK_PENCE)} each, usable for ${STEP_PACK_MONTHS} months.`}
+              </p>
+            </details>
           </form>
         </FormChecks>
       )}
+
+      {creator.window ? <CreatorPanel creator={creator} allowance={allowance} buildAs={buildAs} buyPacksAs={payAs} base={base} /> : null}
 
       <section aria-labelledby="designs-heading" className="grid gap-6">
         <h2 id="designs-heading" className="text-lg font-semibold">

@@ -14,8 +14,8 @@ import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { billingForOwner } from "@/billing/billing";
 import { KEPT_DAYS } from "@/billing/closing";
 import { stripeGateway } from "@/billing/gateway";
-import { BILLING_INTERVALS, PRO_STEPS_PER_MONTH, formatPounds, MAX_PRICED_SITES, PLAN_NAMES, PLAN_PENCE_PER_SITE_MONTH, PLANS, VOLUME_DISCOUNTS } from "@/billing/pricing";
-import { NativeSelect, NativeSelectOption } from "@/admin/ui/native-select";
+import { BILLING_INTERVALS, formatPounds, MAX_PRICED_SITES, PLAN_NAMES, VOLUME_DISCOUNTS } from "@/billing/pricing";
+import { PlanCards } from "@/admin/components/plan-cards";
 import { getDb } from "@/db/client";
 
 type Props = {
@@ -91,11 +91,15 @@ export default async function BillingScreen({ params, searchParams }: Props) {
               </dl>
             )}
             <p className="max-w-prose text-sm text-muted-foreground">
-              {`${formatPounds(PLAN_PENCE_PER_SITE_MONTH.standard)} per Site a month on Standard, ${formatPounds(PLAN_PENCE_PER_SITE_MONTH.plus)} on Plus (social posting, the audio player, Site analytics and more), ${formatPounds(PLAN_PENCE_PER_SITE_MONTH.pro)} on Pro (everything in Plus, ${PRO_STEPS_PER_MONTH} AI site creator steps a month and priority support), ex-VAT. Each Site has its own Plan. ${VOLUME_DISCOUNTS.slice()
+              {`Each Site has its own Plan. ${VOLUME_DISCOUNTS.slice()
                 .reverse()
                 .map((tier) => `${tier.percent}% off every Site from ${tier.fromSites} Sites`)
-                .join(", ")}, counting every Plan. Paying yearly gives two months free. Adding or removing a Site, or changing its Plan, changes the bill from that day: the difference is charged or credited on your next invoice.`}
+                .join(", ")}, counting every Plan. Paying yearly gives two months free. Adding or removing a Site, or changing its Plan, changes the bill from that day.`}
             </p>
+          </SectionCard>
+
+          <SectionCard title="Plans">
+            <PlanCards />
           </SectionCard>
 
           <SectionCard title="Payment">
@@ -149,7 +153,7 @@ export default async function BillingScreen({ params, searchParams }: Props) {
             {bill.sites.length === 0 ? (
               <p className="text-sm text-muted-foreground">No Sites yet, so nothing to pay.</p>
             ) : (
-              <Table>
+              <Table data-cards="">
                 <TableHeader>
                   <TableRow>
                     <TableHead scope="col">Site</TableHead>
@@ -161,24 +165,16 @@ export default async function BillingScreen({ params, searchParams }: Props) {
                 <TableBody>
                   {bill.sites.map((site) => (
                     <TableRow key={site.id}>
-                      <TableCell className="font-medium">{site.name}</TableCell>
-                      <TableCell>{site.artistName}</TableCell>
-                      <TableCell>{site.freeUntil ? <Badge variant="muted">{`Free until ${day(site.freeUntil)}`}</Badge> : "Billed"}</TableCell>
-                      <TableCell>
-                        <form method="post" action={`${base}/plan`} className="flex items-center gap-2">
-                          <input type="hidden" name="site" value={site.id} />
-                          <Label htmlFor={`plan-${site.id}`} className="sr-only">{`Plan for ${site.name}`}</Label>
-                          <NativeSelect id={`plan-${site.id}`} name="plan" defaultValue={site.plan}>
-                            {PLANS.map((plan) => (
-                              <NativeSelectOption key={plan} value={plan}>
-                                {PLAN_NAMES[plan]}
-                              </NativeSelectOption>
-                            ))}
-                          </NativeSelect>
-                          <Button type="submit" variant="secondary" size="sm" aria-label={`Save Plan for ${site.name}`}>
-                            Save
-                          </Button>
-                        </form>
+                      <TableCell data-card="title" className="font-medium">{site.name}</TableCell>
+                      <TableCell data-label="Artist">{site.artistName}</TableCell>
+                      <TableCell data-label="Billing">{site.freeUntil ? <Badge variant="muted">{`Free until ${day(site.freeUntil)}`}</Badge> : "Billed"}</TableCell>
+                      <TableCell data-label="Plan">
+                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          {PLAN_NAMES[site.plan]}
+                          <Link href={`${base}/sites/${site.id}/plan`} className="font-medium text-primary underline-offset-4 hover:underline">
+                            Change<span className="sr-only">{` Plan for ${site.name}`}</span>
+                          </Link>
+                        </span>
                       </TableCell>
                     </TableRow>
                   ))}

@@ -87,6 +87,12 @@ Admin forms report every problem at once, in the GOV.UK pattern.
 
 Three tabs, each its own address (`SitePagesHeader`): **Pages** (`/sites/<id>`, the list, with New Page in the header opening `/sites/<id>/new`), **Frame and layouts** (`/layouts`: the Site frame, and a table of Detail layouts in a fixed order, one row per kind of Content, missing ones with Create; tag layouts sit under their main layout, with "Add a tag layout" in a disclosure) and **Settings** (`/settings`: the Main Site). Refused forms come back to their own tab.
 
+## Billing and Plans
+
+Billing shows the three Plans as cards (`PlanCards`, `src/admin/components/plan-cards.tsx`: price and what each gives). Each Site's row shows its Plan and a Change link to `/billing/sites/<id>/plan`: the same cards as radio buttons, and once another Plan is picked, what starts and stops (`planChange`), what the Site uses now that stops (moving to Standard), and the bill before and after (`priceOfPlanChange`) before the owner confirms. A free Site's change leaves the bill alone until its free period ends. The confirm posts to `/billing/plan` with `confirm=1`.
+
+On Design with AI, the payment panel comes before the brief only until the Site's design sprint is open; then the brief comes first, with a one-line price summary beside Offer three directions and the full terms in a disclosure.
+
 ## Save bar and autosave
 
 - Content item forms (News, Gigs, Releases, Photo and Video galleries, Songs) end with `ContentSaveBar` (`src/admin/components/content-save-bar.tsx`), built on the client `SaveBar` (`save-bar.tsx`). It sticks to the bottom of the screen and holds Save draft, Preview, publish or submit, and how the changes stand. Preview posts the form to the item's `preview` route in a new tab: it saves the Draft (not while waiting for Approval) and opens a preview link (`preview_links.item_id`) to the item's Detail layout on the Artist's first Site that has one.

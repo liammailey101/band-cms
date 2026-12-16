@@ -54,7 +54,7 @@ export async function stopsOnStandard(db: Db, site: { id: string; plan: Plan }) 
 /** One of the Workspace's Sites with its Plan, or a refusal that looks like a Site that doesn't exist. */
 export async function siteForPlan(db: Pick<Db, "select">, workspaceId: string, siteId: string) {
   const [site] = await db
-    .select({ id: sites.id, name: sites.name, plan: sites.plan, artistName: artists.name })
+    .select({ id: sites.id, name: sites.name, plan: sites.plan, freeUntil: sites.freeUntil, artistName: artists.name })
     .from(sites)
     .innerJoin(artists, eq(sites.artistId, artists.id))
     .where(and(eq(sites.id, siteId), eq(artists.workspaceId, workspaceId)));

@@ -9,6 +9,7 @@ import {
   chooseBillingInterval,
   handleBillingEvent,
   openBillingPortal,
+  priceOfPlanChange,
   startCheckout,
   syncAllBilling,
   syncBilling,
@@ -115,6 +116,16 @@ describe("billing a Workspace", () => {
     await chooseBillingInterval(db, workspace.id, "month", gateway);
     expect(subscriptions.get("sub_1")).toEqual({ interval: "month", quantity: 10 });
     await expect(chooseBillingInterval(db, workspace.id, "weekly", gateway)).rejects.toMatchObject({ code: "billing-interval-invalid" });
+  });
+
+  it("prices a Site's move to another Plan before it is made, leaving the bill alone for a free Site", async () => {
+    const { workspace, sites: made } = await given(2);
+    const price = await priceOfPlanChange(db, workspace.id, { plan: "standard", freeUntil: null }, "plus", { now });
+    expect(price).toMatchObject({ billed: true, before: { kind: "priced", totalPence: 2400 }, after: { kind: "priced", totalPence: 2900 } });
+    await db.update(sites).set({ freeUntil: new Date("2027-12-10T12:00:00Z") }).where(eq(sites.id, made[0].id));
+    const free = await priceOfPlanChange(db, workspace.id, { plan: "standard", freeUntil: new Date("2027-12-10T12:00:00Z") }, "pro", { now });
+    expect(free.billed).toBe(false);
+    expect(free.after).toEqual(free.before);
   });
 
   it("leaves Sites marked free out of the bill until their free period ends", async () => {

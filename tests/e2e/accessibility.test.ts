@@ -184,7 +184,7 @@ beforeAll(async () => {
   }
   // The first on Plus: it gets its Link-in-bio page; and a Page with a Countdown.
   const billingPage = (await send(adminHost, "/midnight-mango/billing", { cookie: ownerCookie })).body;
-  plusSiteId = /Zz A11y plus<\/td>[\s\S]*?name="site" value="([0-9a-f-]{36})"/.exec(billingPage)![1];
+  plusSiteId = /Zz A11y plus<\/td>[\s\S]*?\/billing\/sites\/([0-9a-f-]{36})\/plan/.exec(billingPage)![1];
   await send(adminHost, "/midnight-mango/billing/plan", { form: { site: plusSiteId, plan: "plus" }, cookie: ownerCookie });
   launchBuilder = (await send(adminHost, `/midnight-mango/sites/${plusSiteId}/pages`, { form: { title: "Launch", slug: "launch" }, cookie: ownerCookie })).headers.location as string;
   const countdown = /#c-([0-9a-f-]{36})$/.exec((await send(adminHost, `${launchBuilder}/components`, { form: { type: "countdown" }, cookie: ownerCookie })).headers.location as string)![1];
@@ -214,7 +214,7 @@ beforeAll(async () => {
   const launchPreview = await send(adminHost, `${launchBuilder}/preview`, { method: "POST", cookie: ownerCookie });
   launchPreviewUrl = `${baseUrl.protocol}//${addedSites.plus}.${platformDomain}${port}${new URL(launchPreview.headers.location as string).pathname}`;
   // Design with AI offers its three directions (stand-in model) and a mix, so the screen lists them; on a Site of its own, as building changes Drafts.
-  const designSiteId = /Zz A11y design<\/td>[\s\S]*?name="site" value="([0-9a-f-]{36})"/.exec(billingPage)![1];
+  const designSiteId = /Zz A11y design<\/td>[\s\S]*?\/billing\/sites\/([0-9a-f-]{36})\/plan/.exec(billingPage)![1];
   const designSitePath = `/sites/${designSiteId}`;
   // Building needs the AI site creator paid for (#215); Stripe isn't set up here, so it is given.
   await grantCreator(getDb(), designSiteId);
@@ -768,6 +768,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Bandsintown with a refused key", () => `/midnight-mango/artists/${undertonesId}/bandsintown?error=bandsintown-key-invalid&field=apiKey`],
     ["Privacy and cookies with an error", () => `/midnight-mango${sitePath}/legal?error=email-invalid&field=contactEmail`],
     ["Billing", () => "/midnight-mango/billing?interval=1"],
+    ["Change a Site's Plan, moving to Standard", () => `/midnight-mango/billing/sites/${plusSiteId}/plan?plan=standard`],
     ["Page builder, a Component chosen and saved", () => `/midnight-mango${builderPath}?component=${componentId}&saved=1`],
     ["Page builder, Page settings tab", () => `/midnight-mango${builderPath}?tab=page&component=${componentId}`],
     ["Search", () => "/midnight-mango/search?q=the"],
@@ -1185,6 +1186,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Media library", () => `/midnight-mango/artists/${undertonesId}/media`, true],
     ["Media library: upload", () => `/midnight-mango/artists/${undertonesId}/media?upload=1`, true],
     ["Billing", () => "/midnight-mango/billing", true],
+    ["Change a Site's Plan", () => `/midnight-mango/billing/sites/${plusSiteId}/plan?plan=pro`, true],
     ["Search", () => "/midnight-mango/search?q=the", true],
     ["Get help", () => "/midnight-mango/help", true],
     ["Fans", () => `/midnight-mango/artists/${undertonesId}/fans`, true],
