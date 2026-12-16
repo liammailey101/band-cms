@@ -8,7 +8,7 @@ import { grantCreator, grantStepPack } from "@/ai/creator-purchase";
 import { getDb } from "@/db/client";
 import { DEFAULT_PAGES } from "@/wireframes/wireframes";
 import { and, eq } from "drizzle-orm";
-import { pages, viewAsSessions, workspaces } from "@/db/schema";
+import { helpMessages, helpRequests, pages, staff, viewAsSessions, workspaces } from "@/db/schema";
 import { addPlatformStaff } from "@/platform/platform-staff";
 import { VIEW_AS_COOKIE } from "@/platform/view-as";
 import { hashToken, newToken } from "@/security/tokens";
@@ -80,6 +80,7 @@ let plusSiteId = "";
 let launchBuilder = "";
 let newsBuilder = "";
 let launchPreviewUrl = "";
+let helpRequestPath = "";
 const siteSubdomain = (label: string) => `a11y-${label}-${Date.now().toString(36)}`.slice(0, 63);
 /** Two Sites added from the Artist screen, so built from the default wireframes: one moved to Plus, one for Design with AI. */
 const addedSites = { plus: siteSubdomain("plus"), design: siteSubdomain("design") };
@@ -111,6 +112,13 @@ beforeAll(async () => {
     args: [`--host-resolver-rules=MAP *.${platformDomain} ${baseUrl.hostname}`],
   });
   ownerCookie = await signInAs("midnight-mango", "owner@midnightmango.test");
+  // A help request with a reply from Band CMS, to see under Get help (#276).
+  // Kept directly, two hours old: Get help's hourly limit is shared with the other end-to-end tests.
+  const [mango] = await getDb().select().from(workspaces).where(eq(workspaces.slug, "midnight-mango"));
+  const [owner] = await getDb().select().from(staff).where(eq(staff.email, "owner@midnightmango.test"));
+  const [asked] = await getDb().insert(helpRequests).values({ workspaceId: mango.id, staffId: owner.id, message: "Accessibility check", emailStatus: "sent", createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000) }).returning();
+  await getDb().insert(helpMessages).values({ helpRequestId: asked.id, fromCustomer: false, authorName: "Band CMS", body: "Thanks, we're on it." });
+  helpRequestPath = `/midnight-mango/help/requests/${asked.id}`;
   const [name, value] = ownerCookie.split("=");
   signedIn = await browser.newContext();
   await signedIn.addCookies([{ name, value, domain: adminHost, path: "/midnight-mango" }]);
@@ -764,6 +772,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Get help", () => `/midnight-mango/help?from=${encodeURIComponent(`/midnight-mango${sitePath}/look`)}`],
     ["Get help, sent", () => "/midnight-mango/help?sent=standard"],
     ["Get help with an error", () => "/midnight-mango/help?error=help-message-missing&field=message"],
+    ["Help request", () => helpRequestPath],
+    ["Help request with an error", () => `${helpRequestPath}?error=help-message-missing&field=message`],
     ["Billing with an error", () => "/midnight-mango/billing?error=billing-not-configured"],
     ["Billing, closing the Workspace", () => "/midnight-mango/billing?close=1&error=close-name-wrong&field=confirmName"],
     ["Changes by Band CMS", () => "/midnight-mango/band-cms-changes"],

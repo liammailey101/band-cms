@@ -3,7 +3,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
 import { eq } from "drizzle-orm";
-import { artists, sites, workspaces } from "@/db/schema";
+import { artists, helpRequests, sites, workspaces } from "@/db/schema";
 import { recordPlatformChange } from "@/platform/platform-log";
 import { addPlatformStaff } from "@/platform/platform-staff";
 import { givenWorkspace } from "../fixtures";
@@ -277,6 +277,41 @@ describe("Platform admin sign-in", () => {
     await send(adminHost, `/${slug}/view-as/exit`, { method: "POST", cookie: emergency });
   });
 
+  it("answers a help request from the inbox; the customer's email reply threads back (#276)", async () => {
+    const slug = `pilot-${run}`;
+    const boss = `boss-${run}@example.com`;
+    const message = `Gallery won't save ${run}\nIt spins forever.`;
+    expect((await send(adminHost, `/${slug}/help/send`, { form: { page: `/${slug}`, site: "", message }, cookie: pilot.cookie })).status).toBe(303);
+    const asked = (await emailsTo(process.env.SUPPORT_EMAIL ?? "support@bandcms.localhost")).at(-1) as unknown as { inboxLink: string };
+    const inbox = await send(platformHost, `/help-requests?q=${encodeURIComponent(`Gallery won't save ${run}`)}`, { cookie: ownerCookie });
+    expect(inbox.body).toContain(`Gallery won&#x27;t save ${run}`);
+    const path = new URL(asked.inboxLink).pathname;
+    expect(inbox.body).toContain(`href="${path}"`);
+
+    expect((await send(platformHost, `${path}/reply`, { form: { body: " " }, cookie: ownerCookie })).headers.location).toBe(`${path}?form=reply&error=help-reply-missing&field=body#reply`);
+    expect((await send(platformHost, `${path}/reply`, { form: { body: "Which gallery?" }, cookie: ownerCookie })).headers.location).toBe(`${path}?replied=waiting`);
+    const reply = (await emailsTo(boss)).at(-1) as unknown as { kind: string; replyTo: string; body: string; link: string };
+    expect(reply).toMatchObject({ kind: "help-reply", body: "Which gallery?" });
+    expect(new URL(reply.link).pathname).toBe(`/${slug}/help/requests/${path.split("/").at(-1)}`);
+
+    const inbound = (payload: object, secret = process.env.INBOUND_EMAIL_SECRET ?? "") =>
+      send(adminHost, "/_email/inbound", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${secret}` }, body: JSON.stringify(payload) });
+    expect((await inbound({ from: boss, to: [reply.replyTo], text: "x" }, "wrong")).status).toBe(403);
+    const threaded = await inbound({ from: `Boss <${boss}>`, to: [reply.replyTo], subject: "Re: hi", text: "The summer one.\n\nOn Tue, LL wrote:\n> Which gallery?" });
+    expect(JSON.parse(threaded.body)).toEqual({ result: "attached" });
+    const thread = await send(platformHost, path, { cookie: ownerCookie });
+    expect(thread.body).toContain("The summer one.");
+    expect(thread.body).not.toContain("&gt; Which gallery?");
+
+    // The customer sees it under Get help, and can answer there too.
+    const own = new URL(reply.link).pathname;
+    expect((await send(adminHost, `/${slug}/help`, { cookie: pilot.cookie })).body).toContain(`href="${own}"`);
+    expect((await send(adminHost, own, { cookie: pilot.cookie })).body).toContain("Which gallery?");
+    expect((await send(adminHost, `${own}/reply`, { form: { message: "Any news?" }, cookie: pilot.cookie })).headers.location).toBe(`${own}?sent=1`);
+    expect((await send(platformHost, path, { cookie: ownerCookie })).body).toContain("Any news?");
+    expect((await send(platformHost, `${path}/status`, { form: { status: "closed" }, cookie: ownerCookie })).headers.location).toBe(`${path}?status=closed`);
+  });
+
   it("lets an owner close their Workspace, which a Platform owner can reopen", async () => {
     const slug = `closing-${run}`;
     const email = `closer-${run}@example.com`;
@@ -387,7 +422,8 @@ describe("Platform admin in a browser", () => {
       const [plusArtist] = await getDb().insert(artists).values({ workspaceId: plusOwner.id, name: "A11y Band" }).returning();
       const [plusSite] = await getDb().insert(sites).values({ artistId: plusArtist.id, name: "A11y Site", subdomain: `a11y-${colorScheme}-${run}`, plan: "pro" }).returning();
       const plusScreen = `/workspaces/${plusOwner.id}/sites/${plusSite.id}`;
-      for (const path of ["/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, `/workspaces/${mango.id}?form=ai&error=free-builds-invalid&field=count&count=50`, `/workspaces/${mango.id}?form=standing&error=reason-missing&field=reason`, `/workspaces/${mango.id}?form=view-as&error=reason-missing&field=reason`, "/workspaces?view-as=ended", siteScreen, `${siteScreen}?error=date-not-future&field=freeUntil&freeUntil=2020-01-01`, `${siteScreen}?saved=1`, `/workspaces/${plusOwner.id}?form=closing&error=close-not-confirmed&field=understood`, `${plusScreen}?error=standard-needs-confirming&field=confirmedStandard&plan=standard`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/log", "/staff", "/staff?error=email-taken&field=email"]) {
+      const [help] = await getDb().select({ id: helpRequests.id }).from(helpRequests).limit(1);
+      for (const path of [...(help ? [`/help-requests/${help.id}`, `/help-requests/${help.id}?form=reply&error=help-reply-missing&field=body`] : []), "/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, `/workspaces/${mango.id}?form=ai&error=free-builds-invalid&field=count&count=50`, `/workspaces/${mango.id}?form=standing&error=reason-missing&field=reason`, `/workspaces/${mango.id}?form=view-as&error=reason-missing&field=reason`, "/workspaces?view-as=ended", siteScreen, `${siteScreen}?error=date-not-future&field=freeUntil&freeUntil=2020-01-01`, `${siteScreen}?saved=1`, `/workspaces/${plusOwner.id}?form=closing&error=close-not-confirmed&field=understood`, `${plusScreen}?error=standard-needs-confirming&field=confirmedStandard&plan=standard`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/help-requests", "/help-requests?status=new", "/log", "/staff", "/staff?error=email-taken&field=email"]) {
         expect(await violations(page, platform(path)), `${colorScheme} ${path}`).toEqual([]);
       }
       const memberHref = await page.locator('main a[href^="/staff/"]').first().getAttribute("href");

@@ -50,6 +50,10 @@ function describe(email: Email): { what: string; from: string } {
       return { what: `Enquiry from the ${email.formName} form`, from: email.siteName };
     case "help-request":
       return { what: `Help request: ${email.subject}`, from: email.staffName };
+    case "help-reply":
+      return { what: `Reply to your help request: ${email.subject}`, from: `${email.fromName} at Band CMS` };
+    case "help-customer-replied":
+      return { what: `Customer replied: ${email.subject}`, from: email.staffName };
     case "ai-creator-ask":
       return { what: `${email.staffName} asks you to ${email.buying === "steps" ? "buy more AI steps" : "pay for Design with AI"} on ${email.siteName}`, from: email.workspaceName };
     case "wizard-build-ask":

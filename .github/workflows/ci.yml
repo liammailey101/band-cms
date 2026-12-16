@@ -40,6 +40,8 @@ jobs:
       DESIGN_CHECK_ORIGIN: http://localhost:3000
       # Get help requests go here; the end-to-end tests read them from the outbox.
       SUPPORT_EMAIL: support@bandcms.localhost
+      # A throwaway secret for CI only: the end-to-end tests post email replies to /_email/inbound.
+      INBOUND_EMAIL_SECRET: ci-only-inbound-secret
       # The app writes sign-in emails here; the end-to-end tests read links from it.
       EMAIL_OUTBOX_DIR: ${{ github.workspace }}/.outbox
     steps:

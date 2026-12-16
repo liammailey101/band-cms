@@ -3,8 +3,8 @@ import { platformNav } from "./platform-nav";
 
 describe("platformNav", () => {
   it("shows Platform staff to Platform owners only", () => {
-    expect(platformNav({ path: "/", role: "owner" }).map((i) => i.label)).toEqual(["Overview", "Workspaces", "Platform log", "Platform staff"]);
-    expect(platformNav({ path: "/", role: "support" }).map((i) => i.label)).toEqual(["Overview", "Workspaces", "Platform log"]);
+    expect(platformNav({ path: "/", role: "owner" }).map((i) => i.label)).toEqual(["Overview", "Workspaces", "Help requests", "Platform log", "Platform staff"]);
+    expect(platformNav({ path: "/", role: "support" }).map((i) => i.label)).toEqual(["Overview", "Workspaces", "Help requests", "Platform log"]);
   });
 
   it("marks the item the path is in", () => {

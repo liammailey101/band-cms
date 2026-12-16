@@ -413,7 +413,9 @@ export default async function WorkspacePage({ params, searchParams }: Props) {
                     <time dateTime={help.createdAt.toISOString()}>{formatSiteDateTime(help.createdAt)}</time>
                     {` · ${help.staffName ?? "Former Staff"}${help.priority ? " · Priority" : ""}`}
                   </span>
-                  <span className="line-clamp-2">{help.message}</span>
+                  <Link href={`/help-requests/${help.id}`} className="line-clamp-2 underline underline-offset-4">
+                    {help.message}
+                  </Link>
                 </li>
               ))}
             </ul>

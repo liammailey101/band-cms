@@ -14,6 +14,8 @@ export async function send(
     /** A list posts the field once per value, in order, as repeated form fields do. */
     form?: Record<string, string | string[]>;
     multipart?: FormData;
+    /** A raw body, such as JSON; set its content-type in `headers`. */
+    body?: string;
     cookie?: string;
     origin?: string;
     headers?: Record<string, string>;
@@ -23,6 +25,7 @@ export async function send(
     ? new URLSearchParams(Object.entries(options.form).flatMap(([name, value]) => (Array.isArray(value) ? value : [value]).map((v) => [name, v]))).toString()
     : undefined;
   let contentType = body ? "application/x-www-form-urlencoded" : undefined;
+  if (options.body !== undefined) body = options.body;
   if (options.multipart) {
     const encoded = new Request("http://encode.invalid/", { method: "POST", body: options.multipart });
     body = Buffer.from(await encoded.arrayBuffer());
