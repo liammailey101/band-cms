@@ -79,6 +79,16 @@ export async function aiPausedForSite(db: Pick<Db, "select">, siteId: string) {
 }
 
 /** Whether the AI site creator is paused for this Design session's Workspace, or for everyone. */
+/** Whether Band CMS paused the AI site creator for this Workspace, or for everyone (#277). */
+export async function aiPausedForWorkspace(db: Pick<Db, "select">, workspaceId: string) {
+  const [row] = await db
+    .select({ workspacePaused: workspaces.aiPausedAt, allPaused: platformSettings.aiPausedAt })
+    .from(workspaces)
+    .leftJoin(platformSettings, eq(platformSettings.id, 1))
+    .where(eq(workspaces.id, workspaceId));
+  return Boolean(row && (row.workspacePaused || row.allPaused));
+}
+
 export async function aiPausedForSession(db: Pick<Db, "select">, designSessionId: string) {
   const [session] = await db.select({ siteId: designSessions.siteId }).from(designSessions).where(eq(designSessions.id, designSessionId));
   return session ? aiPausedForSite(db, session.siteId) : false;
@@ -100,23 +110,36 @@ export async function recordAiCall(db: Db, designSessionId: string, usage: Model
       .innerJoin(artists, eq(sites.artistId, artists.id))
       .where(eq(designSessions.id, designSessionId));
     if (!owner) return;
-    const cost = costEstimateUsd(usage);
-    await db.insert(aiCalls).values({
-      workspaceId: owner.workspaceId,
-      siteId: owner.siteId,
-      designSessionId,
-      model: usage.model,
-      inputTokens: usage.inputTokens,
-      outputTokens: usage.outputTokens,
-      cacheReadTokens: usage.cacheReadTokens,
-      cacheWriteTokens: usage.cacheWriteTokens,
-      costMicroUsd: cost === null ? null : Math.round(cost * 1_000_000),
-      ...(options.now ? { createdAt: options.now } : {}),
-    });
-    await checkAiBudget(db, options);
+    await keepAiCall(db, { ...owner, designSessionId }, usage, options);
   } catch (error) {
     log.error("ai.spend_record_failed", error, { designSessionId });
   }
+}
+
+/** Keep what one model call for a New Site wizard used and cost: under its Workspace, as no Site exists yet. */
+export async function recordWorkspaceAiCall(db: Db, workspaceId: string, usage: ModelUsage, options: BudgetOptions) {
+  try {
+    await keepAiCall(db, { workspaceId, siteId: null, designSessionId: null }, usage, options);
+  } catch (error) {
+    log.error("ai.spend_record_failed", error, { workspaceId });
+  }
+}
+
+type AiCallOwner = { workspaceId: string; siteId: string | null; designSessionId: string | null };
+
+async function keepAiCall(db: Db, owner: AiCallOwner, usage: ModelUsage, options: BudgetOptions) {
+  const cost = costEstimateUsd(usage);
+  await db.insert(aiCalls).values({
+    ...owner,
+    model: usage.model,
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    cacheReadTokens: usage.cacheReadTokens,
+    cacheWriteTokens: usage.cacheWriteTokens,
+    costMicroUsd: cost === null ? null : Math.round(cost * 1_000_000),
+    ...(options.now ? { createdAt: options.now } : {}),
+  });
+  await checkAiBudget(db, options);
 }
 
 /** Spent this month, in millionths of a dollar. */

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import type { Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
+import { askForWizard } from "./wizard-model";
 import { costEstimateUsd, type DesignModel, type ModelQuestionPicture, type QuestionsAnswer } from "../ai/design-model";
 import type { Db } from "../db/client";
 import { artists, siteWizards, type DesignQuestion, type QuestionPicture } from "../db/schema";
@@ -117,16 +118,20 @@ export async function askDesignQuestions(db: Db, actor: Actor, wizardId: string,
   const { images, references } = await wizardInspirationForModel(db, wizardId, storage);
   const [artist] = row.artistId ? await db.select({ name: artists.name }).from(artists).where(eq(artists.id, row.artistId)) : [];
   const features = row.features ?? [];
-  const answer = await model.questions({
-    artistName: artist?.name ?? row.newArtistName ?? "",
-    genre: row.genre,
-    purpose: SITE_PURPOSES.find((p) => p.id === row.purpose)?.label ?? row.purpose,
-    features: SITE_FEATURES.filter((f) => features.includes(f.id)).map((f) => f.label),
-    brief: row.brief,
-    images,
-    references,
-    fonts: QUESTION_FONTS.map((f) => f.family),
-  });
+  const purpose = row.purpose;
+  const answer = await askForWizard(db, row.workspaceId, () =>
+    model.questions({
+      artistName: artist?.name ?? row.newArtistName ?? "",
+      genre: row.genre,
+      purpose: SITE_PURPOSES.find((p) => p.id === purpose)?.label ?? purpose,
+      features: SITE_FEATURES.filter((f) => features.includes(f.id)).map((f) => f.label),
+      brief: row.brief,
+      images,
+      references,
+      fonts: QUESTION_FONTS.map((f) => f.family),
+    }),
+  );
+
   log.info("wizard.questions_asked", {
     wizardId,
     model: model.name,

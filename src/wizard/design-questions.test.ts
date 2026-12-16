@@ -11,6 +11,8 @@ import { diskStorage, type MediaStorage } from "../media/storage";
 import { askDesignQuestions, checkedQuestions, designAnswersInWords, questionsFor, QUESTION_RUNS_MAX, saveQuestionAnswers } from "./design-questions";
 import { addWizardLink } from "./inspiration";
 import { DEFAULT_QUESTIONS } from "./question-topics";
+import { aiCalls, workspaces } from "../db/schema";
+import { eq } from "drizzle-orm";
 import { saveWizardBrief, saveWizardPurpose, startWizard, wizardFor } from "./site-wizards";
 
 const db = useTestDb({ beforeEach, afterAll });
@@ -33,6 +35,19 @@ async function given(brief = "") {
 const none = { kind: "none" as const, colours: [], font: "" };
 
 describe("design questions in the New Site wizard", () => {
+  it("keeps each call for AI spend under the Workspace, and asks nothing while Band CMS has paused the creator (#277)", async () => {
+    const { designer, wizardId } = await given();
+    await askDesignQuestions(db, designer, wizardId, standInDesignModel(), storage);
+    const calls = await db.select().from(aiCalls);
+    expect(calls).toMatchObject([{ workspaceId: designer.workspaceId, siteId: null, designSessionId: null }]);
+
+    await saveWizardBrief(db, designer, wizardId, "Something new.");
+    await db.update(workspaces).set({ aiPausedAt: new Date() }).where(eq(workspaces.id, designer.workspaceId));
+    const model = standInDesignModel();
+    await expect(askDesignQuestions(db, designer, wizardId, model, storage)).rejects.toMatchObject({ code: "ai-paused" });
+    expect(model.requests.questions).toHaveLength(0);
+  });
+
   it("asks every core topic the brief leaves open, plus the creator's own, from what the Designer said", async () => {
     const { designer, wizardId } = await given("A dark site, please.");
     const model = standInDesignModel();
