@@ -1,22 +1,19 @@
 import { NeedsAttentionNotice } from "@/admin/components/needs-attention";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ApprovalNotice, itemNotice } from "@/admin/components/approval-controls";
-import { ContentSaveBar } from "@/admin/components/content-save-bar";
 import { SOCIAL_NOTICES, SocialPostFields } from "@/admin/components/social-post-fields";
 import { socialPanelFor } from "@/social/posts";
 import { socialRequestPanelFor } from "@/social/requests";
 import { SOCIAL_SEND_AT_FIELD } from "@/admin/social-fields";
 import { roleAllows } from "@/admin/permissions";
 import { approvalOf } from "@/content/approvals";
-import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { SectionCard } from "@/admin/components/section-card";
 import { SettingsFields } from "@/admin/components/settings-fields";
 import { GIG_FIELDS, gigFormValues } from "@/admin/gig-form";
-import { adminPath, requireStaff } from "@/admin/request-context";
+import { adminOrigin, adminPath, requireStaff } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
@@ -24,6 +21,9 @@ import { formatSiteDay } from "@/content/dates";
 import { pendingBandsintownChanges } from "@/content/bandsintown";
 import { editableGig, gigName, gigsArtist, GIG_STATUS_LABELS, gigsNeedingAttention } from "@/content/gigs";
 import { getDb } from "@/db/client";
+import { liveItemAddress } from "@/content/item-preview";
+import { headers } from "next/headers";
+import { ContentEditor } from "@/admin/components/content-editor";
 
 const BANDSINTOWN_FIELD_LABELS = {
   date: "Date",
@@ -57,6 +57,9 @@ export async function generateMetadata({ searchParams }: Pick<Props, "searchPara
   return { title: titleWithProblems("Edit Gig", await searchParams) };
 }
 
+/** The Gig fields shown in the Publishing panel, beside the rest. */
+const GIG_PANEL: ReadonlySet<string> = new Set(["status", "slug"]);
+
 /** Edit and publish one Gig. Editors of the Artist and owners only. */
 export default async function GigScreen({ params, searchParams }: Props) {
   const { workspace: slug, artist: artistId, item: gigId } = await params;
@@ -76,12 +79,13 @@ export default async function GigScreen({ params, searchParams }: Props) {
   const socialPanel = canPublish ? await socialPanelFor(db, staff, artist.id, "gig", gig.id, { hasImage: false }) : null;
   const socialRequest = canPublish ? null : await socialRequestPanelFor(db, staff, artist.id, "gig", gig.id, { hasImage: false });
   const published = gig.status !== "draft";
+  const values = gigFormValues(gig.draft);
+  const viewOnSite = await liveItemAddress(db, artist.id, "gig", gig.id, adminOrigin(await headers()));
 
   return (
     <>
       <PageHeader title={gigName(gig.draft)} back={{ href: list, label: `${artist.name}: Gigs` }}>
         <span className="mr-2">{formatSiteDay(gig.draft.date)}</span>
-        <ContentStatusBadge status={gig.status} />
       </PageHeader>
       {notice ? <Notice className="mb-6">{notice}</Notice> : null}
       <ApprovalNotice approval={approval} className="mb-6" />
@@ -125,8 +129,19 @@ export default async function GigScreen({ params, searchParams }: Props) {
           </SectionCard>
         ) : null}
 
-        <form method="post" action={`${base}/save`} noValidate className="grid max-w-3xl gap-4">
-          <SettingsFields idPrefix="gig" fields={GIG_FIELDS} values={gigFormValues(gig.draft)} problems={problems} />
+        <ContentEditor
+          idPrefix="gig"
+          base={base}
+          status={gig.status}
+          published={published}
+          hasDraft={gig.hasDraft}
+          access={artist.access}
+          approval={approval}
+          viewOnSite={viewOnSite}
+          postAgainHref={published && socialPanel ? adminPath(slug, `/artists/${artist.id}/social/post?type=gig&item=${gig.id}`) : null}
+          side={<SettingsFields idPrefix="gig" fields={GIG_FIELDS.filter((field) => GIG_PANEL.has(field.name))} values={values} problems={problems} />}
+        >
+          <SettingsFields idPrefix="gig" fields={GIG_FIELDS.filter((field) => !GIG_PANEL.has(field.name))} values={values} problems={problems} />
           {socialPanel ? <SocialPostFields panel={socialPanel} idPrefix="gig" /> : null}
           {socialRequest ? (
             <SocialPostFields
@@ -137,38 +152,8 @@ export default async function GigScreen({ params, searchParams }: Props) {
               sendAtError={problems.find((p) => p.field === SOCIAL_SEND_AT_FIELD)?.message ?? null}
             />
           ) : null}
-          <ContentSaveBar base={base} access={artist.access} approval={approval} />
-        </form>
+        </ContentEditor>
       </FormChecks>
-
-      <SectionCard title="More" className="mt-10 max-w-xl">
-        <div className="flex flex-wrap gap-3">
-          {gig.hasDraft && published ? (
-            <form method="post" action={`${base}/discard`}>
-              <Button type="submit" variant="outline">
-                Discard unpublished changes
-              </Button>
-            </form>
-          ) : null}
-          {published && socialPanel ? (
-            <Button asChild variant="outline">
-              <Link href={adminPath(slug, `/artists/${artist.id}/social/post?type=gig&item=${gig.id}`)}>Post again…</Link>
-            </Button>
-          ) : null}
-          {published && canPublish ? (
-            <form method="post" action={`${base}/unpublish`}>
-              <Button type="submit" variant="outline">
-                Unpublish
-              </Button>
-            </form>
-          ) : null}
-          {!published || canPublish ? (
-            <Button asChild variant="destructive-outline">
-              <Link href={`${base}/delete`}>Delete…</Link>
-            </Button>
-          ) : null}
-        </div>
-      </SectionCard>
     </>
   );
 }

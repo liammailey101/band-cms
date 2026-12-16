@@ -19,6 +19,20 @@ export function ShellFrame({ sidebar, topBar, banner, children }: { sidebar: Rea
   const panel = useRef<HTMLDivElement>(null);
 
   const restoreFocus = useRef(false);
+  const header = useRef<HTMLElement>(null);
+
+  // What sticks below the top bar (the editor toolbar, a form's side panel) needs its height, which the banner changes.
+  useEffect(() => {
+    const element = header.current;
+    if (!element) return;
+    const root = document.documentElement;
+    const resized = new ResizeObserver(() => root.style.setProperty("--admin-header-height", `${element.offsetHeight}px`));
+    resized.observe(element);
+    return () => {
+      resized.disconnect();
+      root.style.removeProperty("--admin-header-height");
+    };
+  }, []);
 
   const close = useCallback((returnFocus: boolean) => {
     restoreFocus.current = returnFocus;
@@ -84,7 +98,7 @@ export function ShellFrame({ sidebar, topBar, banner, children }: { sidebar: Rea
         {sidebar}
       </div>
       <div className="flex min-w-0 flex-col" inert={open || undefined}>
-        <header className="sticky top-0 z-20 border-b bg-card">
+        <header ref={header} className="sticky top-0 z-20 border-b bg-card">
           {banner}
           <div className="flex h-14 items-center gap-3 px-4 lg:px-8">
           <button

@@ -1,31 +1,29 @@
 import { NeedsAttentionNotice } from "@/admin/components/needs-attention";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ApprovalNotice, itemNotice } from "@/admin/components/approval-controls";
-import { ContentSaveBar } from "@/admin/components/content-save-bar";
 import { SOCIAL_NOTICES, SocialPostFields } from "@/admin/components/social-post-fields";
 import { socialPanelFor } from "@/social/posts";
 import { socialRequestPanelFor } from "@/social/requests";
 import { SOCIAL_SEND_AT_FIELD } from "@/admin/social-fields";
 import { roleAllows } from "@/admin/permissions";
 import { approvalOf } from "@/content/approvals";
-import { ContentStatusBadge } from "@/admin/components/content-status-badge";
 import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { PhotoListEditor } from "@/admin/components/photo-list-editor";
-import { SectionCard } from "@/admin/components/section-card";
 import { SettingsFields } from "@/admin/components/settings-fields";
 import { GALLERY_FIELDS, galleryEditorData, galleryFormValues } from "@/admin/gallery-form";
 import { MediaPickList } from "@/admin/components/media-pick-list";
 import { mediaPickerOptions } from "@/admin/media-options";
-import { adminPath, requireStaff } from "@/admin/request-context";
-import { Button } from "@/admin/ui/button";
+import { adminOrigin, adminPath, requireStaff } from "@/admin/request-context";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { formatSiteDay } from "@/content/dates";
 import { editablePhotoGallery, galleriesArtist, photoGalleriesNeedingAttention } from "@/content/photo-galleries";
 import { getDb } from "@/db/client";
+import { liveItemAddress } from "@/content/item-preview";
+import { headers } from "next/headers";
+import { ContentEditor } from "@/admin/components/content-editor";
 
 type Props = {
   params: Promise<{ workspace: string; artist: string; item: string }>;
@@ -35,6 +33,9 @@ type Props = {
 export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
   return { title: titleWithProblems("Edit Photo gallery", await searchParams) };
 }
+
+/** The gallery fields shown in the Publishing panel, beside the rest. */
+const PANEL: ReadonlySet<string> = new Set(["cover", "slug"]);
 
 /** Edit a Photo gallery: its details, its photos in order, and photos to add from the media library. Editors of the Artist and owners only. */
 export default async function PhotoGalleryScreen({ params, searchParams }: Props) {
@@ -59,20 +60,32 @@ export default async function PhotoGalleryScreen({ params, searchParams }: Props
   const socialPanel = canPublish ? await socialPanelFor(db, staff, artist.id, "photo-gallery", gallery.id, { hasImage: Boolean(gallery.draft.cover ?? gallery.draft.photos[0]?.media) }) : null;
   const socialRequest = canPublish ? null : await socialRequestPanelFor(db, staff, artist.id, "photo-gallery", gallery.id, { hasImage: Boolean(gallery.draft.cover ?? gallery.draft.photos[0]?.media) });
   const published = gallery.status !== "draft";
+  const values = galleryFormValues(gallery.draft);
+  const viewOnSite = await liveItemAddress(db, artist.id, "photo-gallery", gallery.id, adminOrigin(await headers()));
 
   return (
     <>
       <PageHeader title={gallery.draft.title} back={{ href: list, label: `${artist.name}: Photo galleries` }}>
         <span className="mr-2">{formatSiteDay(gallery.draft.date)}</span>
-        <ContentStatusBadge status={gallery.status} />
       </PageHeader>
       {notice ? <Notice className="mb-6">{notice}</Notice> : null}
       <ApprovalNotice approval={approval} className="mb-6" />
       <NeedsAttentionNotice problems={attention} className="mb-6" />
 
       <FormChecks idPrefix="gallery" problems={problems}>
-        <form method="post" action={`${base}/save`} noValidate className="grid max-w-4xl gap-6">
-          <SettingsFields idPrefix="gallery" fields={GALLERY_FIELDS} values={galleryFormValues(gallery.draft)} problems={problems} media={media} />
+        <ContentEditor
+          idPrefix="gallery"
+          base={base}
+          status={gallery.status}
+          published={published}
+          hasDraft={gallery.hasDraft}
+          access={artist.access}
+          approval={approval}
+          viewOnSite={viewOnSite}
+          postAgainHref={published && socialPanel ? adminPath(slug, `/artists/${artist.id}/social/post?type=photo-gallery&item=${gallery.id}`) : null}
+          side={<SettingsFields idPrefix="gallery" fields={GALLERY_FIELDS.filter((field) => PANEL.has(field.name))} values={values} problems={problems} media={media} />}
+        >
+          <SettingsFields idPrefix="gallery" fields={GALLERY_FIELDS.filter((field) => !PANEL.has(field.name))} values={values} problems={problems} media={media} />
           <PhotoListEditor idPrefix="gallery" photos={editor.photos} error={problemWith("photos")?.message} />
 
           <MediaPickList
@@ -96,38 +109,9 @@ export default async function PhotoGalleryScreen({ params, searchParams }: Props
               sendAtError={problems.find((p) => p.field === SOCIAL_SEND_AT_FIELD)?.message ?? null}
             />
           ) : null}
-          <ContentSaveBar base={base} access={artist.access} approval={approval} />
-        </form>
+        </ContentEditor>
       </FormChecks>
 
-      <SectionCard title="More" className="mt-10 max-w-xl">
-        <div className="flex flex-wrap gap-3">
-          {gallery.hasDraft && published ? (
-            <form method="post" action={`${base}/discard`}>
-              <Button type="submit" variant="outline">
-                Discard unpublished changes
-              </Button>
-            </form>
-          ) : null}
-          {published && socialPanel ? (
-            <Button asChild variant="outline">
-              <Link href={adminPath(slug, `/artists/${artist.id}/social/post?type=photo-gallery&item=${gallery.id}`)}>Post again…</Link>
-            </Button>
-          ) : null}
-          {published && canPublish ? (
-            <form method="post" action={`${base}/unpublish`}>
-              <Button type="submit" variant="outline">
-                Unpublish
-              </Button>
-            </form>
-          ) : null}
-          {!published || canPublish ? (
-            <Button asChild variant="destructive-outline">
-              <Link href={`${base}/delete`}>Delete…</Link>
-            </Button>
-          ) : null}
-        </div>
-      </SectionCard>
     </>
   );
 }

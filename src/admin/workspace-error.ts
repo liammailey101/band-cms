@@ -62,6 +62,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "owner-cannot-be-removed": "A Workspace owner cannot be removed.",
   "not-permitted": "Your role on this Artist does not allow that.",
   "item-not-found": "That item is not in this Artist's Content.",
+  "preview-no-layout": "None of this Artist's Sites shows this kind of item yet: give one a Detail layout for it on its Pages screen, then preview.",
   "nothing-to-approve": "There are no unpublished changes to approve.",
   "approval-not-found": "That Draft is no longer waiting for Approval.",
   "note-missing": "Say what needs changing, so the contributor knows.",

@@ -4,13 +4,13 @@ import { detailPatternFor } from "../components/detail-links";
 import { splitPagedPath } from "../components/paging";
 import { formatSiteDay, isoSiteDate, middayOf } from "../content/dates";
 import { gigName } from "../content/gig-names";
-import { liveGig, sampleGig } from "../content/gigs-public";
-import { liveNewsPost, sampleNewsPost } from "../content/news-public";
+import { draftGig, liveGig, sampleGig } from "../content/gigs-public";
+import { draftNewsPost, liveNewsPost, sampleNewsPost } from "../content/news-public";
 import { RELEASE_TYPE_LABELS } from "../content/release-names";
-import { liveRelease, sampleRelease } from "../content/releases-public";
-import { liveGallery, sampleGallery } from "../content/photo-galleries-public";
-import { liveVideoGallery, sampleVideoGallery } from "../content/video-galleries-public";
-import { liveSong, sampleSong } from "../content/songs-public";
+import { draftRelease, liveRelease, sampleRelease } from "../content/releases-public";
+import { draftPhotoGallery, liveGallery, sampleGallery } from "../content/photo-galleries-public";
+import { draftVideoGallery, liveVideoGallery, sampleVideoGallery } from "../content/video-galleries-public";
+import { draftSong, liveSong, sampleSong } from "../content/songs-public";
 import { currentSlugOf } from "../content/old-slugs";
 import { fillUrlPattern, matchFitsDate, matchUrlPattern, type PatternMatch } from "../content/url-pattern";
 import type { Db } from "../db/client";
@@ -43,6 +43,8 @@ const DETAIL_ITEMS: Record<ContentType, {
   find: (db: Db, artistId: string, match: PatternMatch, now: Date) => Promise<FoundItem | null>;
   /** `tag` is a tagged layout's tag; `leaveOut` the tags whose posts the main layout never shows. */
   sample: (db: Db, artistId: string, now: Date, tag: string | null, leaveOut: string[]) => Promise<DetailItem>;
+  /** One item as its Draft would show it, for that item's private preview (#255); null if the Artist has no such item. */
+  draft: (db: Db, artistId: string, itemId: string, now: Date) => Promise<DetailItem | null>;
 }> = {
   news: {
     async find(db, artistId, match, now) {
@@ -51,6 +53,10 @@ const DETAIL_ITEMS: Record<ContentType, {
       return { detail: { type: "news", post }, id: post.id, title: post.title, description: post.summary || null, tags: post.tags, date: post.publishedAt };
     },
     sample: async (db, artistId, now, tag, leaveOut) => ({ type: "news", post: await sampleNewsPost(db, artistId, now, tag ? { tag } : { leaveOut }) }),
+    draft: async (db, artistId, itemId, now) => {
+      const post = await draftNewsPost(db, artistId, itemId, now);
+      return post && { type: "news", post };
+    },
   },
   gig: {
     async find(db, artistId, match) {
@@ -59,6 +65,10 @@ const DETAIL_ITEMS: Record<ContentType, {
       return { detail: { type: "gig", gig }, id: gig.id, title: `${gigName(gig)}, ${formatSiteDay(gig.date)}`, description: null, tags: [], date: middayOf(gig.date) };
     },
     sample: async (db, artistId, now) => ({ type: "gig", gig: await sampleGig(db, artistId, isoSiteDate(now)) }),
+    draft: async (db, artistId, itemId) => {
+      const gig = await draftGig(db, artistId, itemId);
+      return gig && { type: "gig", gig };
+    },
   },
   release: {
     async find(db, artistId, match) {
@@ -68,6 +78,10 @@ const DETAIL_ITEMS: Record<ContentType, {
       return { detail: { type: "release", release }, id: release.id, title: release.title, description, tags: [], date: middayOf(release.releaseDate) };
     },
     sample: async (db, artistId, now) => ({ type: "release", release: await sampleRelease(db, artistId, isoSiteDate(now)) }),
+    draft: async (db, artistId, itemId) => {
+      const release = await draftRelease(db, artistId, itemId);
+      return release && { type: "release", release };
+    },
   },
   "photo-gallery": {
     async find(db, artistId, match) {
@@ -76,6 +90,10 @@ const DETAIL_ITEMS: Record<ContentType, {
       return { detail: { type: "photo-gallery", gallery }, id: gallery.id, title: gallery.title, description: null, tags: [], date: middayOf(gallery.date) };
     },
     sample: async (db, artistId, now) => ({ type: "photo-gallery", gallery: await sampleGallery(db, artistId, isoSiteDate(now)) }),
+    draft: async (db, artistId, itemId) => {
+      const gallery = await draftPhotoGallery(db, artistId, itemId);
+      return gallery && { type: "photo-gallery", gallery };
+    },
   },
   "video-gallery": {
     async find(db, artistId, match) {
@@ -84,6 +102,10 @@ const DETAIL_ITEMS: Record<ContentType, {
       return { detail: { type: "video-gallery", gallery }, id: gallery.id, title: gallery.title, description: gallery.description || null, tags: [], date: middayOf(gallery.date) };
     },
     sample: async (db, artistId, now) => ({ type: "video-gallery", gallery: await sampleVideoGallery(db, artistId, isoSiteDate(now)) }),
+    draft: async (db, artistId, itemId) => {
+      const gallery = await draftVideoGallery(db, artistId, itemId);
+      return gallery && { type: "video-gallery", gallery };
+    },
   },
   song: {
     // Songs have no date, so their patterns have no year or month to check.
@@ -93,6 +115,10 @@ const DETAIL_ITEMS: Record<ContentType, {
       return { detail: { type: "song", song }, id: song.id, title: song.title, description: song.writers ? `Written by ${song.writers}` : null, tags: [] };
     },
     sample: async (db, artistId) => ({ type: "song", song: await sampleSong(db, artistId) }),
+    draft: async (db, artistId, itemId) => {
+      const song = await draftSong(db, artistId, itemId);
+      return song && { type: "song", song };
+    },
   },
 };
 
@@ -178,13 +204,15 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
     if (segments.length !== 2 && !paged) return { refused: "preview", reason: "unknown" };
     const preview = await loadPreviewByToken(db, site.id, token, { now });
     if ("refused" in preview) return { refused: "preview", reason: preview.refused };
-    const sample = preview.detailOf ? await DETAIL_ITEMS[preview.detailOf].sample(
+    // A link made from a Content item's Preview shows that item's Draft; any other Detail layout link, a sample.
+    const draftItem = preview.detailOf && preview.itemId ? await DETAIL_ITEMS[preview.detailOf].draft(db, site.artistId, preview.itemId, now) : null;
+    const sample = draftItem ?? (preview.detailOf ? await DETAIL_ITEMS[preview.detailOf].sample(
           db,
           site.artistId,
           now,
           preview.detailTag,
           taggedDetailPatterns.filter((t) => t.contentType === preview.detailOf).map((t) => t.tag),
-        ) : null;
+        ) : null);
     // A frame preview shows the frame even when the home Page is set to go without it.
     const page = preview.isFrame
       ? withSiteFrame(preview.page, { ...((await loadPublishedPage(db, site.id, "/")) ?? { title: preview.page.title, components: [] }), hideFrame: false })

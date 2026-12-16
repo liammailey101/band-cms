@@ -94,3 +94,11 @@ export function examplePhotoGallery(today: string): SitePhotoGallery {
   const photos = Array.from({ length: 6 }, (_, i) => ({ media: samplePictureId(i), caption: `Sample caption ${i + 1}: lorem ipsum`, credit: "Sample photographer" }));
   return { id: EXAMPLE_ITEM_ID, slug: "example-gallery", title: "Example Photo gallery", date: today, description: SAMPLE_PARAGRAPHS[0], cover: samplePictureId(0), photos };
 }
+
+/** The item as its Draft would show it, for a private preview of that item (#255): the live one with the Draft's changes. Null if the Artist has no such item. */
+export async function draftPhotoGallery(db: Reader, artistId: string, id: string): Promise<SitePhotoGallery | null> {
+  const [row] = await db.select({ ...columns, draft: photoGalleries.draft }).from(photoGalleries).where(and(eq(photoGalleries.artistId, artistId), eq(photoGalleries.id, id)));
+  if (!row) return null;
+  const { draft, ...live } = row;
+  return { ...live, ...draft } as SitePhotoGallery;
+}

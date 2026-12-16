@@ -57,15 +57,17 @@ function showWarning(element: Checked) {
   slot.hidden = !warning;
 }
 
-/** "You have 12 characters remaining", amber near the limit and red past it. The words, or null when the field has no counter. */
+/** "You have 12 characters remaining", amber near the limit and red past it, shown within 20% of the limit. The words, or null when the field has no counter or it is hidden. */
 function updateCounter(element: Checked) {
   const kind = element.dataset.count as keyof typeof LIMITS | undefined;
   const counter = document.getElementById(`${element.id}-count`);
   if (!kind || !counter || !(kind in LIMITS)) return null;
-  const { text, state } = counterOf(kind, element.value.trim().length);
-  counter.textContent = text;
+  const { text, state, shown } = counterOf(kind, element.value.trim().length);
+  // Empty while hidden: the field's description points at it, and a hidden element's words are still read.
+  counter.textContent = shown ? text : "";
+  counter.hidden = !shown;
   counter.dataset.state = state;
-  return text;
+  return shown ? text : null;
 }
 
 /** How long typing pauses before a screen reader hears the count, so it is not read at every key. */

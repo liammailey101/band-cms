@@ -115,3 +115,14 @@ const EXAMPLE_POST = (now: Date): SiteNewsPost => ({
   tags: ["example"],
   publishedAt: now,
 });
+
+/**
+ * The post as its Draft would show it, for a private preview of that item (#255): the live post with the
+ * Draft's changes, dated now if never published. Null if the Artist has no such post.
+ */
+export async function draftNewsPost(db: Reader, artistId: string, id: string, now: Date): Promise<SiteNewsPost | null> {
+  const [row] = await db.select({ ...columns, draft: newsPosts.draft }).from(newsPosts).where(and(eq(newsPosts.artistId, artistId), eq(newsPosts.id, id)));
+  if (!row) return null;
+  const { draft, ...live } = row;
+  return asSitePost({ ...live, ...draft, publishedAt: live.publishedAt ?? now });
+}
