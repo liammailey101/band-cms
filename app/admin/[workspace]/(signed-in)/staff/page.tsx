@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { titleWithProblems } from "@/admin/forms/problems";
 import Link from "next/link";
 import { Notice } from "@/admin/components/notice";
 import { pageRequestFor } from "@/admin/list-page-sizes";
@@ -20,9 +19,7 @@ type Props = {
   searchParams: Promise<Record<string, string | undefined>>;
 };
 
-export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
-  return { title: titleWithProblems("Staff", await searchParams) };
-}
+export const metadata: Metadata = { title: "Staff" };
 
 /** Everyone in the Workspace and their roles. Workspace owners only. */
 export default async function StaffPage({ params, searchParams }: Props) {
@@ -44,46 +41,44 @@ export default async function StaffPage({ params, searchParams }: Props) {
         }
       />
       <FilterBar workspace={slug} path="/staff" id="staff" spec={LIST_FILTERS.staff} filter={filter} total={people.total} noun={["person", "people"]} />
-      <>
-        {query.invited ? (
-          <Notice className="mb-6">Invitation sent. The link in it works for 7 days.</Notice>
-        ) : null}
-        <Table data-cards="">
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">Name</TableHead>
-              <TableHead scope="col">Email</TableHead>
-              <TableHead scope="col">Roles</TableHead>
+      {query.invited ? (
+        <Notice className="mb-6">Invitation sent. The link in it works for 7 days.</Notice>
+      ) : null}
+      <Table data-cards="">
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col">Name</TableHead>
+            <TableHead scope="col">Email</TableHead>
+            <TableHead scope="col">Roles</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {people.items.map((person) => (
+            <TableRow key={person.id}>
+              <TableCell data-card="title" className="font-medium">
+                {person.isOwner ? (
+                  person.name
+                ) : (
+                  <Link href={adminPath(slug, `/staff/${person.id}`)} className="underline underline-offset-4">
+                    {person.name}
+                  </Link>
+                )}
+              </TableCell>
+              <TableCell>{person.email}</TableCell>
+              <TableCell className="whitespace-normal">
+                {person.isOwner
+                  ? ROLE_NAMES.owner
+                  : person.roles.length > 0
+                    ? person.roles.map((r) => `${ROLE_NAMES[r.role]} of ${r.artistName}`).join(", ")
+                    : "No Artists yet"}
+              </TableCell>
             </TableRow>
-          </TableHeader>
-          <TableBody>
-            {people.items.map((person) => (
-              <TableRow key={person.id}>
-                <TableCell data-card="title" className="font-medium">
-                  {person.isOwner ? (
-                    person.name
-                  ) : (
-                    <Link href={adminPath(slug, `/staff/${person.id}`)} className="underline underline-offset-4">
-                      {person.name}
-                    </Link>
-                  )}
-                </TableCell>
-                <TableCell>{person.email}</TableCell>
-                <TableCell className="whitespace-normal">
-                  {person.isOwner
-                    ? ROLE_NAMES.owner
-                    : person.roles.length > 0
-                      ? person.roles.map((r) => `${ROLE_NAMES[r.role]} of ${r.artistName}`).join(", ")
-                      : "No Artists yet"}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-        {people.total === 0 && isFiltered(filter) ? <p className="mt-4 text-muted-foreground">No people match these filters.</p> : null}
-        <ListPager workspace={slug} path="/staff" query={filter} list="staff" paged={people} noun={["person", "people"]} />
+          ))}
+        </TableBody>
+      </Table>
+      {people.total === 0 && isFiltered(filter) ? <p className="mt-4 text-muted-foreground">No people match these filters.</p> : null}
+      <ListPager workspace={slug} path="/staff" query={filter} list="staff" paged={people} noun={["person", "people"]} />
 
-      </>
     </>
   );
 }

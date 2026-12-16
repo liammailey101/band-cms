@@ -2,8 +2,8 @@
 
 import { SlidersHorizontal } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
-import { cn } from "../ui/utils";
-import { Button } from "../ui/button";
+import { cn } from "@/admin/ui/utils";
+import { Button } from "@/admin/ui/button";
 import { useHydrated } from "./use-hydrated";
 
 /**

@@ -1,13 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CONTENT_TYPES } from "../content-types";
-import type { ContentType } from "../../db/schema";
-import { Button } from "../ui/button";
+import { CONTENT_TYPES } from "@/admin/content-types";
+import type { ContentType } from "@/db/schema";
+import { Button } from "@/admin/ui/button";
 import { EmptyList } from "./empty-list";
 
 /**
- * A Content list with nothing in it yet: what the items are for, then "Add your first …" and
- * "Import from a spreadsheet", and any of the list's own ways in (such as Connect Bandsintown).
+ * A Content list with nothing in it yet: what the items are for, then "Add your first …" and a
+ * Content import ("Import from a spreadsheet"), and any of the list's own ways in (such as Connect Bandsintown).
  */
 export function ContentEmptyList({ type, artistName, addHref, importHref, more, children }: { type: ContentType; artistName: string; addHref: string; importHref: string; more?: ReactNode; children?: ReactNode }) {
   const names = CONTENT_TYPES[type];

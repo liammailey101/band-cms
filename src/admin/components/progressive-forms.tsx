@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps, ReactNode } from "react";
-import { Button } from "../ui/button";
+import { Button } from "@/admin/ui/button";
 import { useHydrated } from "./use-hydrated";
 
 /**

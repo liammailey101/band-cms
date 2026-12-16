@@ -840,7 +840,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["a new Page", () => `/midnight-mango${sitePath}?error=title-missing&field=title&problems=title:title-missing,slug:path-invalid`, ["page-title", "page-slug"]],
     ["a spreadsheet upload", () => `/midnight-mango/artists/${undertonesId}/import?error=import-type-invalid&field=contentType&problems=contentType:import-type-invalid,file:import-file-missing`, ["import-contentType", "import-file"]],
     ["an import's columns", () => `/midnight-mango${importPath}?error=import-match-required&field=column-date&problems=column-date:import-match-required,column-venue:import-match-required`, ["import-column-date", "import-column-venue"]],
-    ["a Staff invitation", () => `/midnight-mango/staff?error=email-invalid&field=email&problems=email:email-invalid,name:name-too-long`, ["invite-email", "invite-name"]],
+    ["a Staff invitation", () => `/midnight-mango/staff/new?error=email-invalid&field=email&problems=email:email-invalid,name:name-too-long`, ["invite-email", "invite-name"]],
     ["a new presale code", () => `/midnight-mango/artists/${undertonesId}/presale-codes/new?error=presale-title-missing&field=title&problems=title:presale-title-missing,showUntil:presale-date-invalid`, ["presale-title", "presale-showUntil"]],
   ] as [string, () => string, string[]][])("summarises a refused %s, marks each field, puts focus on the summary and passes axe", async (_, path, fieldIds) => {
     const page = await signedIn.newPage();

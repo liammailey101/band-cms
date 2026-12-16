@@ -7,7 +7,7 @@ import { Label } from "@/admin/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/admin/ui/native-select";
 import { FilterBarForm } from "./filter-bar-form";
 import { FilterFold } from "./filter-fold";
-import { WithoutScriptButton } from "./without-script";
+import { WithoutScriptButton } from "./progressive-forms";
 
 type Props = {
   /** The Workspace whose admin the list is in; null in the Platform admin, where `path` is the whole address. */

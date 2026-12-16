@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ADMIN_LISTS, pageSizesOf, type AdminList } from "@/admin/list-page-sizes";
 import { adminPath } from "@/admin/paths";
-import { AutoSubmitForm, WithoutScriptButton } from "./without-script";
+import { AutoSubmitForm, WithoutScriptButton } from "./progressive-forms";
 import { Label } from "@/admin/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/admin/ui/native-select";
 import { cn } from "@/admin/ui/utils";

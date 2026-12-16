@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { cn } from "../ui/utils";
+import { cn } from "@/admin/ui/utils";
 
 /** The ticked rows of the list whose bulk form is `formId`. */
 function rowBoxes(formId: string) {
@@ -63,28 +63,40 @@ export function BulkBar({ formId, action, back, ticked: keep = [], children }: {
     document.dispatchEvent(new Event("change"));
   }, [formId, kept]);
   const hidden = ticked !== null && ticked.count === 0;
+  const bar = useRef<HTMLFormElement>(null);
+  // Fields reached by focus stop above the floating bar, however many lines it wraps to (WCAG 2.4.11; admin.css).
+  useEffect(() => {
+    const form = bar.current;
+    if (!form || hidden || !ticked) return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => root.style.setProperty("--bulk-bar-height", `${form.offsetHeight + 32}px`));
+    observer.observe(form);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--bulk-bar-height");
+    };
+  }, [hidden, ticked]);
   return (
     <>
-      {/* Outside the bar, so screen readers still hear the count fall to none as the bar hides. */}
-      {hidden ? (
-        <p role="status" className="sr-only">
-          0 selected
-        </p>
-      ) : null}
+      {/* One status that stays mounted, outside the bar, so screen readers hear the count change even as the bar hides. */}
+      <p role="status" className="sr-only">
+        {ticked ? `${ticked.count} selected` : ""}
+      </p>
       <form
+        ref={bar}
         id={formId}
         method="post"
         action={action}
         hidden={hidden || undefined}
-        data-bulk-bar=""
+        data-bulk-bar={ticked ? "floating" : "inline"}
         className={cn(
           "flex flex-wrap items-center gap-3 rounded-lg border bg-card px-3 py-2",
           // With JavaScript the bar floats over the foot of the window while rows are ticked, so ticking doesn't move the list.
-          ticked ? "fixed inset-x-4 bottom-4 z-30 mx-auto max-w-3xl shadow-popover lg:left-[calc(248px+2rem)]" : "mb-3",
+          ticked ? "fixed inset-x-4 bottom-4 z-30 mx-auto max-w-3xl shadow-popover lg:left-[calc(var(--admin-sidebar-width)+2rem)]" : "mb-3",
         )}
       >
         <input type="hidden" name="back" value={back} />
-        <p role="status" className="min-w-28 text-sm font-medium">
+        <p aria-hidden={ticked ? true : undefined} className="min-w-28 text-sm font-medium">
           {ticked ? `${ticked.count} selected` : "With ticked rows:"}
         </p>
         {children}

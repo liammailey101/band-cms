@@ -95,7 +95,7 @@ describe("the admin list pattern", () => {
     await expect.poll(() => bar.isHidden()).toBe(true);
     await page.getByLabel(/^Select Harp Bar/).check();
     await expect.poll(() => bar.isVisible()).toBe(true);
-    expect(await bar.getByRole("status").textContent()).toBe("1 selected");
+    expect(await page.getByRole("status").filter({ hasText: "selected" }).textContent()).toBe("1 selected");
     await bar.getByRole("button", { name: "Delete" }).click();
     await page.getByRole("heading", { name: "Delete 1 Gig?" }).waitFor();
     await page.getByRole("link", { name: "Cancel" }).click();

@@ -3,17 +3,29 @@
 import * as React from "react"
 import { cn } from "@/admin/ui/utils"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+/*
+ * A table marked data-cards shows its rows as stacked cards on phones (admin.css). Changing a table's
+ * display drops its table semantics in some browsers (Safari), so its parts then carry their roles
+ * explicitly, keeping each cell tied to its column header for screen readers.
+ */
+const CardsTable = React.createContext(false)
+const useCardRole = (role: string) => (React.useContext(CardsTable) ? role : undefined)
+
+function Table({ className, ...props }: React.ComponentProps<"table"> & { "data-cards"?: string }) {
+  const cards = props["data-cards"] !== undefined
   return (
     <div
       data-slot="table-container"
       className="relative w-full overflow-x-auto"
     >
-      <table
-        data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
-        {...props}
-      />
+      <CardsTable.Provider value={cards}>
+        <table
+          data-slot="table"
+          role={cards ? "table" : undefined}
+          className={cn("w-full caption-bottom text-sm", className)}
+          {...props}
+        />
+      </CardsTable.Provider>
     </div>
   )
 }
@@ -22,6 +34,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
+      role={useCardRole("rowgroup")}
       className={cn("[&_tr]:border-b", className)}
       {...props}
     />
@@ -32,6 +45,7 @@ function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
   return (
     <tbody
       data-slot="table-body"
+      role={useCardRole("rowgroup")}
       className={cn("[&_tr:last-child]:border-0", className)}
       {...props}
     />
@@ -55,6 +69,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
       data-slot="table-row"
+      role={useCardRole("row")}
       className={cn(
         "border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
         className
@@ -65,9 +80,11 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
 }
 
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
+  const role = useCardRole(props.scope === "row" ? "rowheader" : "columnheader")
   return (
     <th
       data-slot="table-head"
+      role={role}
       className={cn(
         "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
         className
@@ -81,6 +98,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   return (
     <td
       data-slot="table-cell"
+      role={useCardRole("cell")}
       className={cn(
         "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
         className
