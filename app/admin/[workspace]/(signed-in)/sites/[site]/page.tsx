@@ -81,8 +81,8 @@ export default async function SitePagesScreen({ params, searchParams }: Props) {
           {address}
         </a>
         {" · "}
-        <Link href={adminPath(slug, `/sites/${site.id}/theme`)} className="underline underline-offset-4">
-          Theme
+        <Link href={adminPath(slug, `/sites/${site.id}/look`)} className="underline underline-offset-4">
+          Look
         </Link>
         {" · "}
         <Link href={adminPath(slug, `/sites/${site.id}/design`)} className="underline underline-offset-4">

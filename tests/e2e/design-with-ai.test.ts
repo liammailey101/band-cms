@@ -250,9 +250,9 @@ describe("Design with AI", () => {
     expect(failing).toContain("to fix");
     expect(failing).toContain("Home page (/), at desktop width: text doesn&#x27;t stand out enough from its background");
     expect(failing).toContain("Ask the creator to fix these");
-    const themeScreen = await send(adminHost, `${sitePath}/theme`, { cookie });
+    const themeScreen = await send(adminHost, `${sitePath}/look`, { cookie });
     const version = /name="version" value="(\d+)"/.exec(themeScreen.body)![1];
-    const published = await send(adminHost, `${sitePath}/theme/publish`, { method: "POST", form: { version }, cookie });
+    const published = await send(adminHost, `${sitePath}/look/publish`, { method: "POST", form: { version }, cookie });
     expect(published.headers.location).toMatch(/\?error=design-check-failing&detail=/);
 
     // Going back to step 1 puts the passing look back, and checks it again.

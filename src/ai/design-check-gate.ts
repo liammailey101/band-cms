@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
 import { sites, themeVersions, type DesignCheck } from "../db/schema";
@@ -38,4 +38,15 @@ export async function requireDesignCheckPassed(db: Db, siteId: string, page: { p
   const failing = page === "site" ? check.failures : check.failures.filter((f) => f.path === page.path);
   if (failing.length === 0) return;
   throw new WorkspaceError("design-check-failing", undefined, failing.map(plainFailure).join(" "));
+}
+
+/**
+ * After a hand edit to a Site's CSS on the Look screen (#298): a Site never
+ * checked is marked unchecked, so its Theme can't be published until the
+ * Design check runs. A checked Site needs no mark: its check no longer
+ * matches the CSS.
+ */
+export async function requireCheckAfterHandEdit(db: Db, siteId: string, now = new Date()) {
+  const unchecked: DesignCheck = { state: "unchecked", checkedAt: now.toISOString(), failures: [] };
+  await db.update(sites).set({ designCheck: unchecked }).where(and(eq(sites.id, siteId), isNull(sites.designCheck)));
 }

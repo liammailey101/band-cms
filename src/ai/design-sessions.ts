@@ -515,10 +515,18 @@ export async function startRefiningSite(db: Db, actor: Actor, siteId: string, op
   const allowance = await stepAllowance(db, siteId, options.now ?? new Date());
   if (!allowance.pro && !allowance.packs && !allowance.free?.left) throw new WorkspaceError(allowance.free ? "free-steps-used-up" : "refine-needs-steps");
   if (allowance.paused) throw pauseError(allowance.paused);
-  const [open] = await db.select({ id: designSessions.id }).from(designSessions).where(and(eq(designSessions.siteId, siteId), eq(designSessions.refinesSite, true))).limit(1);
+  return siteRefineSession(db, actor, site);
+}
+
+/**
+ * The Site's one session for refining it as it is: the Look screen's preview
+ * and Design check run in it too (#298). Made the first time it is needed.
+ */
+export async function siteRefineSession(db: Db, actor: Actor, site: { id: string; artistId: string }) {
+  const [open] = await db.select({ id: designSessions.id }).from(designSessions).where(and(eq(designSessions.siteId, site.id), eq(designSessions.refinesSite, true))).limit(1);
   if (open) return open.id;
-  const [session] = await db.insert(designSessions).values({ siteId, createdBy: actor.id, brief: REFINE_SITE_BRIEF, refinesSite: true }).returning({ id: designSessions.id });
-  log.info("design.refine_started", { designSessionId: session.id, siteId, artistId: site.artistId });
+  const [session] = await db.insert(designSessions).values({ siteId: site.id, createdBy: actor.id, brief: REFINE_SITE_BRIEF, refinesSite: true }).returning({ id: designSessions.id });
+  log.info("design.refine_started", { designSessionId: session.id, siteId: site.id, artistId: site.artistId });
   return session.id;
 }
 

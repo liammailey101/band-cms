@@ -64,7 +64,7 @@ export function adminNav({ path, slug, isOwner, approves, makesSites = false, ar
     const site = artist.sites.find((s) => s.id === artist.siteId) ?? artist.sites[0];
     if (site && roleAllows(artist.access, "edit-design")) {
       draft.push({ group: "Site", label: "Pages", href: `${base}/sites/${site.id}`, icon: "pages" });
-      draft.push({ group: "Site", label: "Theme", href: `${base}/sites/${site.id}/theme`, icon: "theme" });
+      draft.push({ group: "Site", label: "Look", href: `${base}/sites/${site.id}/look`, icon: "theme" });
       draft.push({ group: "Site", label: "Privacy and cookies", href: `${base}/sites/${site.id}/legal`, icon: "legal" });
       draft.push({ group: "Site", label: "Redirects", href: `${base}/sites/${site.id}/redirects`, icon: "redirects" });
     }

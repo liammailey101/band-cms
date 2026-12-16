@@ -26,7 +26,7 @@ describe("Site analytics", () => {
   beforeAll(async () => {
     cookie = await signInAs("midnight-mango", "owner@midnightmango.test");
     const home = await send(adminHost, "/midnight-mango", { cookie });
-    const sitePath = /href="(\/midnight-mango\/sites\/[0-9a-f-]{36})\/theme"/.exec(home.body)![1];
+    const sitePath = /href="(\/midnight-mango\/sites\/[0-9a-f-]{36})\/look"/.exec(home.body)![1];
     analyticsPath = `${sitePath}/analytics`;
     // Analytics come with Plus: put the Site on it, as an owner does on the Billing screen.
     siteId = sitePath.split("/").at(-1)!;
