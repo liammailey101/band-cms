@@ -41,7 +41,7 @@ export type RowView<Row> = {
 };
 
 type Props<Row> = {
-  /** The field's id: the first row's first control takes it, so the error summary can link to it. */
+  /** The field's id: the first row's first control takes it (the row at fault, when the server sent a problem back), so the error summary can link to it. */
   id: string;
   /** The form field the rows are sent as: the same text the box held, so stored data is unchanged. */
   name: string;
@@ -134,6 +134,11 @@ function Rows<Row>({
     current.current = rows;
   });
   const [problem, setProblem] = useState<RowProblem | null>(null);
+  // A problem the server sent back is marked at the row the check finds at fault (the first row when it
+  // finds none, as for a problem only the server sees). That row's first control takes the field's id,
+  // so the error summary's link lands on it.
+  const [sentBack, setSentBack] = useState<number | null>(() => (error ? Math.min(kind.check(rows)?.row ?? 0, rows.length - 1) : null));
+  const anchor = useRef(sentBack ?? 0).current;
   const [pasted, setPasted] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
   // Until a row is changed, the stored text goes back as it was, so opening the screen changes nothing
@@ -143,7 +148,7 @@ function Rows<Row>({
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = `${id}-error`;
   const rowId = (row: Keyed<Row>) => `${id}-row-${row.key}`;
-  const firstId = (row: Keyed<Row>, index: number) => (index === 0 ? id : `${rowId(row)}-first`);
+  const firstId = (row: Keyed<Row>, index: number) => (index === anchor ? id : `${rowId(row)}-first`);
   const full = max !== undefined && rows.length >= max;
 
   // Autosave and the leave warning watch the form's fields: say the text changed.
@@ -164,6 +169,7 @@ function Rows<Row>({
     const sent = (event: SubmitEvent) => {
       const found = kind.check(rows);
       setProblem(found);
+      if (found) setSentBack(null);
       if (!found) return;
       event.preventDefault();
       const row = rows[found.row];
@@ -208,7 +214,7 @@ function Rows<Row>({
       <textarea ref={field} name={name} value={value} readOnly hidden />
       <ol className="grid gap-2" ref={listRef}>
         {rows.map((row, index) => {
-          const invalid = problem?.row === index;
+          const invalid = problem ? problem.row === index : sentBack === index;
           const rowName = kind.nameOf(row, index);
           return (
             <li key={row.key} data-row={row.key} data-invalid={invalid ? "" : undefined} className="grid gap-2 rounded-md border p-3 data-[invalid]:border-destructive">
@@ -223,7 +229,10 @@ function Rows<Row>({
                   describedBy: invalid ? errorId : undefined,
                   update: (change) => {
                     setRows(rows.map((other, i) => (i === index ? { ...other, ...change } : other)));
-                    if (invalid) setProblem(null);
+                    if (invalid) {
+                      setProblem(null);
+                      setSentBack(null);
+                    }
                   },
                 })}
                 <div className="flex flex-wrap gap-2">
