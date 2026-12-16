@@ -1,0 +1,1 @@
+ALTER TABLE "preview_links" ADD COLUMN "item_id" uuid;

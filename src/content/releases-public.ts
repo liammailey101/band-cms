@@ -136,3 +136,11 @@ export const EXAMPLE_RELEASE = (today: string): SiteRelease => ({
   credits: "Produced by an example producer.",
   personnel: [{ name: "Example Player", role: "guitar" }],
 });
+
+/** The item as its Draft would show it, for a private preview of that item (#255): the live one with the Draft's changes. Null if the Artist has no such item. */
+export async function draftRelease(db: Reader, artistId: string, id: string): Promise<SiteRelease | null> {
+  const [row] = await db.select({ ...columns, draft: releases.draft }).from(releases).where(and(eq(releases.artistId, artistId), eq(releases.id, id)));
+  if (!row) return null;
+  const { draft, ...live } = row;
+  return { ...live, ...draft } as SiteRelease;
+}

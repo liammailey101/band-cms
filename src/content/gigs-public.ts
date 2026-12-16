@@ -152,3 +152,11 @@ export function onThisDayDates(today: string) {
   const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
   return monthDay === "02-28" && !leap ? ["02-28", "02-29"] : [monthDay];
 }
+
+/** The item as its Draft would show it, for a private preview of that item (#255): the live one with the Draft's changes. Null if the Artist has no such item. */
+export async function draftGig(db: Reader, artistId: string, id: string): Promise<SiteGig | null> {
+  const [row] = await db.select({ ...columns, draft: gigs.draft }).from(gigs).where(and(eq(gigs.artistId, artistId), eq(gigs.id, id)));
+  if (!row) return null;
+  const { draft, ...live } = row;
+  return { ...live, ...draft } as SiteGig;
+}

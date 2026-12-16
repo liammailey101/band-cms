@@ -335,6 +335,11 @@ export const previewLinks = pgTable("preview_links", {
     .notNull()
     .references(() => pages.id, { onDelete: "cascade" }),
   tokenHash: text("token_hash").notNull().unique(),
+  /**
+   * For a Detail layout's link: the Content item (of the layout's kind) whose Draft it shows, from that
+   * item's Preview (#255); null to show the layout's usual sample. Not a foreign key, as the kind varies.
+   */
+  itemId: uuid("item_id"),
   createdBy: uuid("created_by").references(() => staff.id, { onDelete: "set null" }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: createdAt(),

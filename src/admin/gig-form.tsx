@@ -10,7 +10,7 @@ export const GIG_FIELDS: SettingsField[] = [
   { name: "time", label: "Time on stage (UK time)", kind: "time", hint: "Optional." },
   { name: "venue", label: "Venue", kind: "text", check: "name", messages: GIG_MESSAGES, count: "name" },
   { name: "city", label: "City", kind: "text", check: "optionalName", count: "name" },
-  { name: "country", label: "Country", kind: "text", check: "optionalName", count: "name" },
+  { name: "country", label: "Country", kind: "text", check: "optionalName", count: "name", short: true },
   {
     name: "status",
     label: "Tickets",

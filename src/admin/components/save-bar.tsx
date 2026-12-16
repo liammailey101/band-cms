@@ -11,6 +11,8 @@ type Props = {
   autosave?: string;
   /** Shown in the bar when there is no autosave and Staff should know why. */
   note?: string;
+  /** Placement in the form's layout, such as spanning its columns. */
+  className?: string;
 };
 
 /** How long typing must pause before the form is saved to its Draft. */
@@ -52,7 +54,7 @@ const timeNow = () => new Date().toLocaleTimeString("en-GB", { hour: "2-digit", 
  * tab, another form on the page) with changes not saved asks first. Screen readers hear results only
  * ("Saved to Draft at …", or why not), politely.
  */
-export function SaveBar({ children, autosave, note }: Props) {
+export function SaveBar({ children, autosave, note, className }: Props) {
   const bar = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -164,6 +166,10 @@ export function SaveBar({ children, autosave, note }: Props) {
         void saving.then(() => form.requestSubmit(submitter instanceof HTMLButtonElement ? submitter : undefined));
         return;
       }
+      // Sent to a new tab (Preview): this page stays. What it saved isn't known here, so the changes still
+      // count as unsaved: autosave saves them again (harmless) and leaving still asks until it has.
+      const submitter = event.submitter as HTMLButtonElement | HTMLInputElement | null;
+      if (submitter?.formTarget === "_blank") return;
       sentAt = Date.now();
     };
     const beforeUnload = (event: BeforeUnloadEvent) => {
@@ -201,7 +207,7 @@ export function SaveBar({ children, autosave, note }: Props) {
   }, [autosave]);
 
   return (
-    <div ref={bar} className="save-bar sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
+    <div ref={bar} className={`save-bar sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur ${className ?? ""}`}>
       <div className="flex flex-wrap gap-3">{children}</div>
       <p role="status" className="text-sm text-muted-foreground">
         {status || note}

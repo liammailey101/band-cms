@@ -58,15 +58,16 @@ export function Field({ label, id, hint, suffix, error, summarised, check, count
   );
 }
 
-/** A field's character counter (`<id>-count`), which FormChecks updates as you type: amber near the limit, red past it. */
+/** A field's character counter (`<id>-count`), which FormChecks updates as you type: amber near the limit, red past it, hidden (and empty) until near it. */
 export function CharacterCount({ id, counter }: { id: string; counter: ReturnType<typeof counterOf> }) {
   return (
     <p
       id={`${id}-count`}
+      hidden={!counter.shown}
       data-state={counter.state}
       className="text-sm text-muted-foreground data-[state=near]:text-amber-700 data-[state=over]:font-medium data-[state=over]:text-destructive dark:data-[state=near]:text-amber-400"
     >
-      {counter.text}
+      {counter.shown ? counter.text : null}
     </p>
   );
 }

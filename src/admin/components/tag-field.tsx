@@ -21,6 +21,13 @@ type Props = {
   error?: string | null;
   /** After a "close to an existing tag" refusal: the typed name and the tag it is close to. */
   similar?: { name: string; tag: string } | null;
+  /** The longest tag allowed: media tags' by default. */
+  maxLength?: number;
+  /**
+   * Without JavaScript, a box to tick to create tags close to existing ones. Only where the server
+   * refuses close tags (media); elsewhere the close-tag question is the chips' help only.
+   */
+  similarBox?: boolean;
 };
 
 /** The suggestions shown while typing. */
@@ -32,7 +39,7 @@ const MAX_SUGGESTIONS = 8;
  * matching what is typed, most used first ("live (212)"); a tag close to an existing one asks
  * "Use that instead?" before it is added. Posts `tags` (comma separated) and `createSimilar`.
  */
-export function TagField({ id, label, hint, initial, known, error, similar }: Props) {
+export function TagField({ id, label, hint, initial, known, error, similar, maxLength = MAX_TAG_LENGTH, similarBox = true }: Props) {
   const [enhanced, setEnhanced] = useState(false);
   useEffect(() => setEnhanced(true), []);
   const describedBy = [`${id}-hint`, error ? `${id}-error` : ""].filter(Boolean).join(" ");
@@ -55,21 +62,37 @@ export function TagField({ id, label, hint, initial, known, error, similar }: Pr
         </p>
       ) : null}
       {enhanced ? (
-        <TagChips id={id} describedBy={describedBy} initial={initial} known={known} invalid={!!error} />
+        <TagChips id={id} describedBy={describedBy} initial={initial} known={known} invalid={!!error} maxLength={maxLength} />
       ) : (
         <>
           <Input id={id} name="tags" defaultValue={initial.join(", ")} aria-describedby={describedBy} aria-invalid={error ? true : undefined} />
-          <div className="flex items-center gap-2">
-            <input id={`${id}-similar`} name="createSimilar" type="checkbox" className="size-4 accent-primary" />
-            <Label htmlFor={`${id}-similar`}>Create new tags even when close to one already here</Label>
-          </div>
+          {similarBox ? (
+            <div className="flex items-center gap-2">
+              <input id={`${id}-similar`} name="createSimilar" type="checkbox" className="size-4 accent-primary" />
+              <Label htmlFor={`${id}-similar`}>Create new tags even when close to one already here</Label>
+            </div>
+          ) : null}
         </>
       )}
     </div>
   );
 }
 
-function TagChips({ id, describedBy, initial, known, invalid }: { id: string; describedBy: string; initial: readonly string[]; known: readonly KnownTag[]; invalid: boolean }) {
+function TagChips({
+  id,
+  describedBy,
+  initial,
+  known,
+  invalid,
+  maxLength,
+}: {
+  id: string;
+  describedBy: string;
+  initial: readonly string[];
+  known: readonly KnownTag[];
+  invalid: boolean;
+  maxLength: number;
+}) {
   const [chosen, setChosen] = useState<string[]>([...initial]);
   const [text, setText] = useState("");
   const [active, setActive] = useState(-1);
@@ -99,7 +122,7 @@ function TagChips({ id, describedBy, initial, known, invalid }: { id: string; de
 
   function addTyped(raw: string) {
     // Commas separate tags when sent, so a pasted comma can't be part of one.
-    const name = normaliseTag(raw.replace(/,/g, " ")).slice(0, MAX_TAG_LENGTH);
+    const name = normaliseTag(raw.replace(/,/g, " ")).slice(0, maxLength);
     if (!hasLetterOrNumber(name)) return;
     const match = matchTag(name, [...known.map((tag) => tag.name), ...chosen]);
     if (match?.kind === "same") return add(match.tag);
@@ -175,7 +198,7 @@ function TagChips({ id, describedBy, initial, known, invalid }: { id: string; de
           aria-invalid={invalid ? true : undefined}
           autoComplete="off"
           value={text}
-          maxLength={MAX_TAG_LENGTH}
+          maxLength={maxLength}
           onChange={(event) => {
             setText(event.target.value);
             setActive(-1);

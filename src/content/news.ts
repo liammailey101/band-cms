@@ -51,8 +51,24 @@ export type NewsDraftInput = {
   author: string;
 };
 
+/** A post's tags as Staff see them: its Draft's, if it has one, else the live ones. */
+const SHOWN_TAGS = sql`case when ${newsPosts.draft} is null then ${newsPosts.tags} else array(select jsonb_array_elements_text(${newsPosts.draft}->'tags')) end`;
+
 const MAX_TAGS = 10;
-const MAX_TAG = 40;
+/** The longest News tag. */
+export const MAX_NEWS_TAG = 40;
+
+/**
+ * The tags on the Artist's News posts (live or in a Draft), most used first, for the tag field's
+ * suggestions. Only for Staff who can edit the Artist's Content.
+ */
+export async function newsTagCounts(db: Db, actor: Actor, artistId: string): Promise<{ name: string; count: number }[]> {
+  await requireOnArtist(db, actor, artistId, "edit-content");
+  const result = await db.execute<{ name: string; count: number }>(
+    sql`select tag as name, count(*)::int as count from ${newsPosts}, unnest(${SHOWN_TAGS}) as tag where ${newsPosts.artistId} = ${artistId} group by tag order by count(*) desc, tag`,
+  );
+  return result.rows;
+}
 
 /** The Artist's News posts, newest first (by their date, or when started for those never published), as the filter bar asks. */
 export async function listNewsPosts(db: Db, actor: Actor, artistId: string, options: { now?: Date; page?: PageRequest; filter?: ListFilter } = {}) {
@@ -60,13 +76,12 @@ export async function listNewsPosts(db: Db, actor: Actor, artistId: string, opti
   const now = options.now ?? new Date();
   const filter = options.filter ?? {};
   const shownTitle = sql`coalesce(${newsPosts.draft}->>'title', ${newsPosts.title})`;
-  const shownTags = sql`case when ${newsPosts.draft} is null then ${newsPosts.tags} else array(select jsonb_array_elements_text(${newsPosts.draft}->'tags')) end`;
   if (filter.status === "attention") await attention.refresh(db, artistId);
   const where = and(
     eq(newsPosts.artistId, artistId),
     searchWhere(filter.q, shownTitle),
     contentStatusWhere(newsPosts, "news", filter.status, { now }),
-    filter.tag ? sql`${filter.tag.toLowerCase()} = any(${shownTags})` : undefined,
+    filter.tag ? sql`${filter.tag.toLowerCase()} = any(${SHOWN_TAGS})` : undefined,
   );
   const order = contentOrder(filter.sort, { date: sql`coalesce(${newsPosts.publishedAt}, ${newsPosts.createdAt})`, title: shownTitle, id: newsPosts.id });
   return fetchPage(
@@ -299,7 +314,7 @@ export function slugFromTitle(title: string) {
 /** Tags as typed, comma-separated → lower case, trimmed, without repeats. */
 export function tagsFromText(text: string): string[] {
   const tags = [...new Set(text.split(",").map(normaliseTag).filter(Boolean))];
-  if (tags.length > MAX_TAGS || tags.some((t) => t.length > MAX_TAG)) throw new WorkspaceError("tags-invalid", "tags");
+  if (tags.length > MAX_TAGS || tags.some((t) => t.length > MAX_NEWS_TAG)) throw new WorkspaceError("tags-invalid", "tags");
   return tags;
 }
 

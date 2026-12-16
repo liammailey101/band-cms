@@ -153,7 +153,7 @@ export function SettingsFields({ idPrefix, fields, values, problems, invalid, me
             ) : field.kind === "date" || field.kind === "time" ? (
               <WhenInput type={field.kind} defaultValue={value} {...common} />
             ) : (
-              <Input type={INPUT_TYPES[field.kind] ?? "text"} defaultValue={value} {...common} />
+              <Input type={INPUT_TYPES[field.kind] ?? "text"} defaultValue={value} className={field.short ? "max-w-60" : undefined} {...common} />
             )}
             {notes}
           </div>

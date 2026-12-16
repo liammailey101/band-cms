@@ -1,4 +1,11 @@
+import { approvalOf } from "../content/approvals";
+import { createItemPreviewLink } from "../content/item-preview";
+import { getDb } from "../db/client";
+import type { ContentType } from "../db/schema";
+import { platformDomain } from "../routing/platform-domain";
+import { PREVIEW_PREFIX } from "../sites/resolve-path";
 import type { ContentSection } from "./content-types";
+import { siteAddress } from "./paths";
 import { AUTOSAVE_HEADER } from "./autosave";
 import { adminOrigin, field, handleStaffForm, handleStaffJson, type SignedIn } from "./request-context";
 
@@ -58,4 +65,18 @@ export type ItemActionInput = {
 
 function actionInput(signedIn: SignedIn, artistId: string, itemId: string, form: FormData, at: { itemPath: string; origin: string }): ItemActionInput {
   return { signedIn, artistId, itemId, form, field: (name: string) => field(form, name), ...at };
+}
+
+/**
+ * Save a Content item's form to its Draft, then open a private preview of that Draft on one of the
+ * Artist's Sites (src/content/item-preview.ts). While the item waits for Approval, saving would withdraw
+ * it, so the preview shows the Draft as submitted instead.
+ */
+export function contentDraftPreview(section: ContentSection, contentType: ContentType, save: ItemAction) {
+  return contentItemAction(section, "previewed", async (input) => {
+    const db = getDb();
+    if ((await approvalOf(db, contentType, input.itemId))?.status !== "pending") await save(input);
+    const { site, token } = await createItemPreviewLink(db, input.signedIn.staff, input.artistId, contentType, input.itemId);
+    return `${siteAddress(input.origin, site.subdomain, platformDomain())}${PREVIEW_PREFIX}/${token}`;
+  });
 }

@@ -160,10 +160,20 @@ export function nearLimit(kind: keyof typeof LIMITS, length: number) {
   return length > (WARN_AFTER[kind] ?? Math.floor(LIMITS[kind] * 0.9));
 }
 
-/** A counter's words and colour for a `kind` field holding `length` characters: "You have 12 characters remaining". */
-export function counterOf(kind: keyof typeof LIMITS, length: number): { text: string; state: "ok" | "near" | "over" } {
+/** Fields whose counter always shows, as its length is part of writing it well (lists and search results cut it). */
+const ALWAYS_COUNTED: ReadonlySet<keyof typeof LIMITS> = new Set(["summary", "seoDescription"]);
+
+/** How close to the limit a counter appears: within 20% of it, as in the GOV.UK character count. */
+const SHOW_COUNTER_FROM = 0.8;
+
+/**
+ * A counter's words and colour for a `kind` field holding `length` characters: "You have 12 characters
+ * remaining". `shown` is false until the field is within 20% of its limit, except for always-counted fields.
+ */
+export function counterOf(kind: keyof typeof LIMITS, length: number): { text: string; state: "ok" | "near" | "over"; shown: boolean } {
   const left = LIMITS[kind] - length;
   const plural = (n: number) => (n === 1 ? "" : "s");
-  if (left < 0) return { text: `You have ${-left} character${plural(-left)} too many`, state: "over" };
-  return { text: `You have ${left} character${plural(left)} remaining`, state: nearLimit(kind, length) ? "near" : "ok" };
+  const shown = ALWAYS_COUNTED.has(kind) || length >= Math.ceil(LIMITS[kind] * SHOW_COUNTER_FROM);
+  if (left < 0) return { text: `You have ${-left} character${plural(-left)} too many`, state: "over", shown: true };
+  return { text: `You have ${left} character${plural(left)} remaining`, state: nearLimit(kind, length) ? "near" : "ok", shown };
 }

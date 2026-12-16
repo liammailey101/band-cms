@@ -28,6 +28,8 @@ export type SettingsField = {
   count?: keyof typeof LIMITS;
   /** A question to ask, not a refusal: a date far ahead, or very long text. */
   warn?: "far-future" | "long-body";
+  /** For a short answer (a country, a year): a box sized to it, not the form's full width. */
+  short?: boolean;
 } & (
   | { kind: "text" | "textarea" | "url" | "number" | "checkbox" | "rich-text" | "date" | "time" }
   | { kind: "select"; options: { value: string; label: string }[] }

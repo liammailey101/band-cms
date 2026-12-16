@@ -100,8 +100,15 @@ describe("warnings that do not stop a save", () => {
 
 describe("counters", () => {
   it("count down to the limit, then up past it", () => {
-    expect(counterOf("summary", 10)).toEqual({ text: "You have 150 characters remaining", state: "ok" });
-    expect(counterOf("summary", 159)).toEqual({ text: "You have 1 character remaining", state: "near" });
-    expect(counterOf("summary", 162)).toEqual({ text: "You have 2 characters too many", state: "over" });
+    expect(counterOf("summary", 10)).toEqual({ text: "You have 150 characters remaining", state: "ok", shown: true });
+    expect(counterOf("summary", 159)).toEqual({ text: "You have 1 character remaining", state: "near", shown: true });
+    expect(counterOf("summary", 162)).toEqual({ text: "You have 2 characters too many", state: "over", shown: true });
+  });
+
+  it("show only within 20% of the limit, except summaries and search descriptions", () => {
+    expect(counterOf("title", 95).shown).toBe(false);
+    expect(counterOf("title", 96).shown).toBe(true);
+    expect(counterOf("title", 130).shown).toBe(true);
+    expect(counterOf("seoDescription", 0).shown).toBe(true);
   });
 });

@@ -56,10 +56,10 @@ describe("the rich text editor", () => {
       await page.keyboard.type("Tour news");
       // Shift+Tab from the text reaches the toolbar, one stop; arrows move along it.
       await page.keyboard.press("Shift+Tab");
-      expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Bold");
+      expect(await page.evaluate(() => document.activeElement?.querySelector(".sr-only")?.textContent)).toBe("Bold");
       await page.keyboard.press("ArrowRight");
       await page.keyboard.press("ArrowRight");
-      expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Heading");
+      expect(await page.evaluate(() => document.activeElement?.querySelector(".sr-only")?.textContent)).toBe("Heading");
       await page.keyboard.press("Enter");
       expect(await page.getByRole("button", { name: "Heading", exact: true }).getAttribute("aria-pressed")).toBe("true");
       await editor.press("End");

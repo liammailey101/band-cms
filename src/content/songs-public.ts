@@ -111,3 +111,11 @@ export async function sampleSong(db: Reader, artistId: string): Promise<SiteSong
     }
   );
 }
+
+/** The item as its Draft would show it, for a private preview of that item (#255): the live one with the Draft's changes. Null if the Artist has no such item. */
+export async function draftSong(db: Reader, artistId: string, id: string): Promise<SiteSong | null> {
+  const [row] = await db.select({ ...columns, draft: songs.draft }).from(songs).where(and(eq(songs.artistId, artistId), eq(songs.id, id)));
+  if (!row) return null;
+  const { draft, ...live } = row;
+  return { ...live, ...draft } as SiteSong;
+}

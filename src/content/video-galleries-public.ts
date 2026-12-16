@@ -75,3 +75,11 @@ export async function sampleVideoGallery(db: Reader, artistId: string, today: st
 export function exampleVideoGallery(today: string): SiteVideoGallery {
   return { id: EXAMPLE_ITEM_ID, slug: "example-videos", title: "Example Video gallery", date: today, description: SAMPLE_PARAGRAPHS[0], cover: samplePictureId(0), videos: sampleGalleryVideos(3) };
 }
+
+/** The item as its Draft would show it, for a private preview of that item (#255): the live one with the Draft's changes. Null if the Artist has no such item. */
+export async function draftVideoGallery(db: Reader, artistId: string, id: string): Promise<SiteVideoGallery | null> {
+  const [row] = await db.select({ ...columns, draft: videoGalleries.draft }).from(videoGalleries).where(and(eq(videoGalleries.artistId, artistId), eq(videoGalleries.id, id)));
+  if (!row) return null;
+  const { draft, ...live } = row;
+  return { ...live, ...draft } as SiteVideoGallery;
+}

@@ -2,6 +2,20 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
+import {
+  BoldIcon,
+  Heading2Icon,
+  Heading3Icon,
+  ImagePlusIcon,
+  ItalicIcon,
+  LinkIcon,
+  ListIcon,
+  ListOrderedIcon,
+  QuoteIcon,
+  Redo2Icon,
+  Undo2Icon,
+  type LucideIcon,
+} from "lucide-react";
 import StarterKit from "@tiptap/starter-kit";
 import Blockquote from "@tiptap/extension-blockquote";
 import { ListItem } from "@tiptap/extension-list";
@@ -197,12 +211,25 @@ function Enhanced({ id, name, labelId, defaultValue, describedBy, invalid, autoF
   );
 }
 
-type Tool = { key: string; label: string; shortcut: string; active: boolean; run: () => void };
+type Tool = { key: string; label: string; icon: LucideIcon; shortcut: string; active: boolean; run: () => void };
 
-/** One tab stop; the arrow keys move between its buttons (as in any toolbar). */
+/**
+ * One row of icon buttons, kept in view at the top of the editor while a long text scrolls. One tab stop;
+ * the arrow keys move between its buttons (as in any toolbar). Each button is named by its words, which a
+ * tooltip shows on hover or focus with its shortcut; Escape hides the tooltip (WCAG 1.4.13).
+ */
 function Toolbar({ editor, editorId, onLink, onPhoto }: { editor: Editor; editorId: string; onLink: () => void; onPhoto?: () => void }) {
   const bar = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
+  const [tipsHidden, setTipsHidden] = useState(false);
+  // Escape anywhere hides a tooltip shown by hover or focus (WCAG 1.4.13), leaving Escape to whatever else uses it.
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") setTipsHidden(true);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   const state = useEditorState({
     editor,
     selector: ({ editor }) => ({
@@ -219,17 +246,17 @@ function Toolbar({ editor, editorId, onLink, onPhoto }: { editor: Editor; editor
     }),
   });
   const tools: Tool[] = [
-    { key: "bold", label: "Bold", shortcut: `${SHORTCUT}+B`, active: state.bold, run: () => editor.chain().focus().toggleBold().run() },
-    { key: "italic", label: "Italic", shortcut: `${SHORTCUT}+I`, active: state.italic, run: () => editor.chain().focus().toggleItalic().run() },
-    { key: "heading", label: "Heading", shortcut: `${SHORTCUT}+Alt+2`, active: state.heading, run: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },
-    { key: "subheading", label: "Subheading", shortcut: `${SHORTCUT}+Alt+3`, active: state.subheading, run: () => editor.chain().focus().toggleHeading({ level: 3 }).run() },
-    { key: "bulletList", label: "Bulleted list", shortcut: `${SHORTCUT}+Shift+8`, active: state.bulletList, run: () => editor.chain().focus().toggleBulletList().run() },
-    { key: "orderedList", label: "Numbered list", shortcut: `${SHORTCUT}+Shift+7`, active: state.orderedList, run: () => editor.chain().focus().toggleOrderedList().run() },
-    { key: "quote", label: "Quote", shortcut: `${SHORTCUT}+Shift+B`, active: state.quote, run: () => editor.chain().focus().toggleBlockquote().run() },
-    { key: "link", label: "Link", shortcut: `${SHORTCUT}+K`, active: state.link, run: onLink },
-    ...(onPhoto ? [{ key: "photo", label: "Insert photo", shortcut: "", active: false, run: onPhoto }] : []),
-    { key: "undo", label: "Undo", shortcut: `${SHORTCUT}+Z`, active: false, run: () => editor.chain().focus().undo().run() },
-    { key: "redo", label: "Redo", shortcut: `${SHORTCUT}+Shift+Z`, active: false, run: () => editor.chain().focus().redo().run() },
+    { key: "bold", label: "Bold", icon: BoldIcon, shortcut: `${SHORTCUT}+B`, active: state.bold, run: () => editor.chain().focus().toggleBold().run() },
+    { key: "italic", label: "Italic", icon: ItalicIcon, shortcut: `${SHORTCUT}+I`, active: state.italic, run: () => editor.chain().focus().toggleItalic().run() },
+    { key: "heading", label: "Heading", icon: Heading2Icon, shortcut: `${SHORTCUT}+Alt+2`, active: state.heading, run: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },
+    { key: "subheading", label: "Subheading", icon: Heading3Icon, shortcut: `${SHORTCUT}+Alt+3`, active: state.subheading, run: () => editor.chain().focus().toggleHeading({ level: 3 }).run() },
+    { key: "bulletList", label: "Bulleted list", icon: ListIcon, shortcut: `${SHORTCUT}+Shift+8`, active: state.bulletList, run: () => editor.chain().focus().toggleBulletList().run() },
+    { key: "orderedList", label: "Numbered list", icon: ListOrderedIcon, shortcut: `${SHORTCUT}+Shift+7`, active: state.orderedList, run: () => editor.chain().focus().toggleOrderedList().run() },
+    { key: "quote", label: "Quote", icon: QuoteIcon, shortcut: `${SHORTCUT}+Shift+B`, active: state.quote, run: () => editor.chain().focus().toggleBlockquote().run() },
+    { key: "link", label: "Link", icon: LinkIcon, shortcut: `${SHORTCUT}+K`, active: state.link, run: onLink },
+    ...(onPhoto ? [{ key: "photo", label: "Insert photo", icon: ImagePlusIcon, shortcut: "", active: false, run: onPhoto }] : []),
+    { key: "undo", label: "Undo", icon: Undo2Icon, shortcut: `${SHORTCUT}+Z`, active: false, run: () => editor.chain().focus().undo().run() },
+    { key: "redo", label: "Redo", icon: Redo2Icon, shortcut: `${SHORTCUT}+Shift+Z`, active: false, run: () => editor.chain().focus().redo().run() },
   ];
 
   function keys(event: KeyboardEvent<HTMLDivElement>) {
@@ -242,18 +269,28 @@ function Toolbar({ editor, editorId, onLink, onPhoto }: { editor: Editor; editor
   }
 
   return (
-    <div ref={bar} role="toolbar" aria-label="Formatting" aria-controls={editorId} onKeyDown={keys} className="flex flex-wrap gap-1 rounded-t-lg border border-input bg-muted/40 p-1">
+    <div
+      ref={bar}
+      role="toolbar"
+      aria-label="Formatting"
+      aria-controls={editorId}
+      onKeyDown={keys}
+      onPointerEnter={() => setTipsHidden(false)}
+      onFocus={() => setTipsHidden(false)}
+      data-tips-hidden={tipsHidden || undefined}
+      className="group/toolbar sticky top-[var(--admin-header-height,57px)] z-10 flex flex-wrap gap-0.5 rounded-t-lg border border-input bg-muted p-1"
+    >
       {tools.map((tool, i) => (
         <Button
           key={tool.key}
           type="button"
-          size="sm"
+          size="icon"
           variant={tool.active ? "secondary" : "ghost"}
+          className="group/tool relative size-9"
           tabIndex={i === current ? 0 : -1}
           aria-pressed={["undo", "redo", "photo"].includes(tool.key) ? undefined : tool.active}
           aria-disabled={(tool.key === "undo" && !state.canUndo) || (tool.key === "redo" && !state.canRedo) || undefined}
           aria-keyshortcuts={tool.shortcut || undefined}
-          title={tool.shortcut ? `${tool.label} (${tool.shortcut.replace("Control", "Ctrl").replace("Meta", "⌘")})` : undefined}
           onFocus={() => setCurrent(i)}
           // Keep the editor's selection: the button acts on it.
           onMouseDown={(event) => event.preventDefault()}
@@ -262,11 +299,23 @@ function Toolbar({ editor, editorId, onLink, onPhoto }: { editor: Editor; editor
             if (!unavailable) tool.run();
           }}
         >
-          {tool.label}
+          <tool.icon aria-hidden="true" className="size-4" />
+          <span className="sr-only">{tool.label}</span>
+          <span
+            aria-hidden="true"
+            className={`absolute top-full ${i < tools.length / 2 ? "left-0" : "right-0"} z-20 mt-1.5 hidden rounded-md bg-foreground px-2 py-1 text-xs font-medium whitespace-nowrap text-background shadow-popover group-hover/tool:block group-focus-visible/tool:block group-data-[tips-hidden]/toolbar:!hidden`}
+          >
+            {tool.shortcut ? `${tool.label} (${shortcutWords(tool.shortcut)})` : tool.label}
+          </span>
         </Button>
       ))}
     </div>
   );
+}
+
+/** A shortcut as the keyboard shows it: Ctrl+B, or ⌘+B on a Mac. */
+function shortcutWords(shortcut: string) {
+  return shortcut.replace("Control", "Ctrl").replace("Meta", "⌘");
 }
 
 /** Choose where the selected words link to, or take their link off. Focus goes back to the text when done. */

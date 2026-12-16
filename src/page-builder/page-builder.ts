@@ -711,6 +711,8 @@ export type PreviewedPage = {
   detailOf: ContentType | null;
   detailTag: string | null;
   isFrame: boolean;
+  /** For a Detail layout's link made from a Content item's Preview: that item, whose Draft it shows. */
+  itemId: string | null;
 };
 
 /**
@@ -726,14 +728,14 @@ export async function loadPreviewByToken(
   if (!token) return { refused: "unknown" };
   const now = options.now ?? new Date();
   const [found] = await db
-    .select({ row: pages, expiresAt: previewLinks.expiresAt })
+    .select({ row: pages, expiresAt: previewLinks.expiresAt, itemId: previewLinks.itemId })
     .from(previewLinks)
     .innerJoin(pages, eq(previewLinks.pageId, pages.id))
     .where(eq(previewLinks.tokenHash, hashToken(token)));
   if (!found) return { refused: "unknown" };
   if (found.row.siteId !== siteId) return { refused: "other-site" };
   if (found.expiresAt <= now) return { refused: "expired" };
-  return { page: asPage(found.row.draft ?? (await liveSnapshot(db, found.row))), pageId: found.row.id, path: found.row.draft?.path ?? found.row.path, detailOf: found.row.detailOf, detailTag: found.row.detailTag, isFrame: found.row.isFrame };
+  return { page: asPage(found.row.draft ?? (await liveSnapshot(db, found.row))), pageId: found.row.id, path: found.row.draft?.path ?? found.row.path, detailOf: found.row.detailOf, detailTag: found.row.detailTag, isFrame: found.row.isFrame, itemId: found.itemId };
 }
 
 async function pageForDesign(db: Db, actor: Actor, pageId: string) {
