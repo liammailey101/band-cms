@@ -34,7 +34,8 @@ beforeEach(async () => {
 });
 
 const passing: PageChecker = { check: async () => ({ ok: true, failures: [] }) };
-const check = { checker: passing, siteOrigin: () => "http://undertones.bandcms.test", now };
+// At the real time: building marks the Site unchecked at the real time, and an older check never replaces a newer one.
+const check = { checker: passing, siteOrigin: () => "http://undertones.bandcms.test" };
 
 /** A copy of the Undertones Site as build:undertones makes it, with an item of each kind that has a Detail layout. */
 async function givenUndertones() {

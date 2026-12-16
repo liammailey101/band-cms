@@ -2,6 +2,7 @@ import { NeedsAttentionBadge } from "@/admin/components/needs-attention";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
+import { ContentEmptyList } from "@/admin/components/content-empty-list";
 import { Notice } from "@/admin/components/notice";
 import { ContentBulk, RowTick } from "@/admin/components/bulk-panels";
 import { SelectAllRows } from "@/admin/components/bulk-select";
@@ -42,53 +43,64 @@ export default async function ReleasesScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={`${artist.name}: Releases`} back={{ href: adminPath(slug), label: "Artists" }}>
+      <PageHeader
+        title={`${artist.name}: Releases`}
+        back={{ href: adminPath(slug), label: "Artists" }}
+        actions={
+          <Button asChild>
+            <Link href={`${base}/new`}>Add a Release</Link>
+          </Button>
+        }
+      >
         Releases show on every one of {artist.name}&apos;s Sites that has a discography.
       </PageHeader>
       {query.deleted ? <Notice className="mb-6">Release deleted.</Notice> : null}
-      <Button asChild className="mb-6">
-        <Link href={`${base}/new`}>Add a Release</Link>
-      </Button>
-      <FilterBar workspace={slug} path={`/artists/${artist.id}/releases`} id="releases" spec={LIST_FILTERS["releases"]} filter={filter} total={found.total} noun={["Release", "Releases"]} />
       <ContentBulk query={query} filter={filter} base={base} formId="releases-bulk" noun={["Release", "Releases"]} canPublish={roleAllows(artist.access, "publish-content")} total={found.total} />
-      {found.total === 0 ? (
-        <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "No Releases match these filters." : "No Releases yet."}</p>
+      {found.total === 0 && !isFiltered(filter) ? (
+        <ContentEmptyList type="release" artistName={artist.name} addHref={`${base}/new`} importHref={adminPath(slug, `/artists/${artist.id}/import`)} />
       ) : (
         <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-10">
-                  <SelectAllRows formId="releases-bulk" />
-                </TableHead>
-                <TableHead scope="col">Release date</TableHead>
-                <TableHead scope="col">Title</TableHead>
-                <TableHead scope="col">Kind</TableHead>
-                <TableHead scope="col">Publishing</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {found.items.map((release) => (
-                <TableRow key={release.id}>
-                  <TableCell>
-                    <RowTick formId="releases-bulk" id={release.id} name={release.title} />
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">{formatSiteDay(release.releaseDate, "short")}</TableCell>
-                  <TableCell className="font-medium">
-                    <Link href={`${base}/${release.id}`} className="underline underline-offset-4">
-                      {release.title}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{RELEASE_TYPE_LABELS[release.type]}</TableCell>
-                  <TableCell>
-                    <ContentStatusBadge status={release.editStatus} />
-                    {attention.has(release.id) ? <NeedsAttentionBadge /> : null}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <ListPager workspace={slug} path={`/artists/${artist.id}/releases`} query={filter} list="releases" paged={found} noun={["Release", "Releases"]} />
+          <FilterBar workspace={slug} path={`/artists/${artist.id}/releases`} id="releases" spec={LIST_FILTERS["releases"]} filter={filter} total={found.total} noun={["Release", "Releases"]} />
+          {found.total === 0 ? (
+            <p className="text-sm text-muted-foreground">No Releases match these filters.</p>
+          ) : (
+            <>
+              <Table data-cards="">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-10">
+                      <SelectAllRows formId="releases-bulk" />
+                    </TableHead>
+                    <TableHead scope="col">Release date</TableHead>
+                    <TableHead scope="col">Title</TableHead>
+                    <TableHead scope="col">Kind</TableHead>
+                    <TableHead scope="col">Publishing</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {found.items.map((release) => (
+                    <TableRow key={release.id}>
+                      <TableCell>
+                        <RowTick formId="releases-bulk" id={release.id} name={release.title} />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{formatSiteDay(release.releaseDate, "short")}</TableCell>
+                      <TableCell data-card="title" className="font-medium">
+                        <Link href={`${base}/${release.id}`} className="underline underline-offset-4">
+                          {release.title}
+                        </Link>
+                      </TableCell>
+                      <TableCell>{RELEASE_TYPE_LABELS[release.type]}</TableCell>
+                      <TableCell data-card="status">
+                        <ContentStatusBadge status={release.editStatus} />
+                        {attention.has(release.id) ? <NeedsAttentionBadge /> : null}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <ListPager workspace={slug} path={`/artists/${artist.id}/releases`} query={filter} list="releases" paged={found} noun={["Release", "Releases"]} />
+            </>
+          )}
         </>
       )}
     </>

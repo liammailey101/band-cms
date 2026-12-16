@@ -2,11 +2,12 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import { filterChips, sortOf, type ListFilter, type ListFilterSpec } from "@/admin/lists/list-filter";
 import { adminPath } from "@/admin/paths";
-import { Button } from "@/admin/ui/button";
 import { Input } from "@/admin/ui/input";
 import { Label } from "@/admin/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/admin/ui/native-select";
 import { FilterBarForm } from "./filter-bar-form";
+import { FilterFold } from "./filter-fold";
+import { WithoutScriptButton } from "./progressive-forms";
 
 type Props = {
   /** The Workspace whose admin the list is in; null in the Platform admin, where `path` is the whole address. */
@@ -52,9 +53,10 @@ export function FilterBar({ workspace, path, id, spec, filter, total, noun, keep
         {spec.search ? (
           <div className="grid gap-2">
             <Label htmlFor={`${id}-q`}>{spec.search.label}</Label>
-            <Input id={`${id}-q`} name="q" type="search" maxLength={100} defaultValue={filter.q ?? ""} className="w-64" />
+            <Input id={`${id}-q`} name="q" type="search" maxLength={100} defaultValue={filter.q ?? ""} className="w-64 max-w-full" />
           </div>
         ) : null}
+        <FilterFold inUse={chips.length - (filter.q ? 1 : 0)} folds={!!spec.status || (spec.filters ?? []).length > 0 || spec.sorts.length > 1}>
         {spec.status ? (
           <div className="grid gap-2">
             <Label htmlFor={`${id}-status`}>Status</Label>
@@ -104,9 +106,10 @@ export function FilterBar({ workspace, path, id, spec, filter, total, noun, keep
             </NativeSelect>
           </div>
         ) : null}
-        <Button type="submit" variant="secondary">
+        </FilterFold>
+        <WithoutScriptButton type="submit" variant="secondary">
           Apply
-        </Button>
+        </WithoutScriptButton>
       </FilterBarForm>
       <div className="flex flex-wrap items-center gap-2">
         <p role="status" className="text-sm text-muted-foreground">

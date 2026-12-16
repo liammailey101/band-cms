@@ -11,7 +11,7 @@ const path = (location: unknown) => String(location).replace(/^https?:\/\/[^/]+/
 describe("New Site wizard", () => {
   beforeAll(async () => {
     cookie = await signInAs("midnight-mango", "owner@midnightmango.test");
-    const staff = await send(adminHost, "/midnight-mango/staff", { cookie });
+    const staff = await send(adminHost, "/midnight-mango/staff/new", { cookie });
     undertonesId = /for="role:([0-9a-f-]{36})"[^>]*>The Undertones</.exec(staff.body)![1];
   });
 

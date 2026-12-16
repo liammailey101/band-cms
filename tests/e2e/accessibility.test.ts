@@ -131,7 +131,7 @@ beforeAll(async () => {
   ]);
   signedOutSystemDark = await browser.newContext({ colorScheme: "dark" });
 
-  const staffPage = await send(adminHost, "/midnight-mango/staff", { cookie: ownerCookie });
+  const staffPage = await send(adminHost, "/midnight-mango/staff/new", { cookie: ownerCookie });
   undertonesId = /for="role:([0-9a-f-]{36})"[^>]*>The Undertones</.exec(staffPage.body)![1];
   // A New Site wizard part-way through (#292).
   const wizard = await send(adminHost, "/midnight-mango/new-site/start", { form: { artist: undertonesId, genre: "Punk" }, cookie: ownerCookie });
@@ -840,7 +840,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["a new Page", () => `/midnight-mango${sitePath}?error=title-missing&field=title&problems=title:title-missing,slug:path-invalid`, ["page-title", "page-slug"]],
     ["a spreadsheet upload", () => `/midnight-mango/artists/${undertonesId}/import?error=import-type-invalid&field=contentType&problems=contentType:import-type-invalid,file:import-file-missing`, ["import-contentType", "import-file"]],
     ["an import's columns", () => `/midnight-mango${importPath}?error=import-match-required&field=column-date&problems=column-date:import-match-required,column-venue:import-match-required`, ["import-column-date", "import-column-venue"]],
-    ["a Staff invitation", () => `/midnight-mango/staff?error=email-invalid&field=email&problems=email:email-invalid,name:name-too-long`, ["invite-email", "invite-name"]],
+    ["a Staff invitation", () => `/midnight-mango/staff/new?error=email-invalid&field=email&problems=email:email-invalid,name:name-too-long`, ["invite-email", "invite-name"]],
     ["a new presale code", () => `/midnight-mango/artists/${undertonesId}/presale-codes/new?error=presale-title-missing&field=title&problems=title:presale-title-missing,showUntil:presale-date-invalid`, ["presale-title", "presale-showUntil"]],
   ] as [string, () => string, string[]][])("summarises a refused %s, marks each field, puts focus on the summary and passes axe", async (_, path, fieldIds) => {
     const page = await signedIn.newPage();
@@ -1173,11 +1173,14 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Artist", () => `/midnight-mango/artists/${undertonesId}`, true],
     ["remove Artist", () => `/midnight-mango/artists/${undertonesId}/remove`, true],
     ["Staff and roles", () => "/midnight-mango/staff", true],
+    ["Invite someone", () => "/midnight-mango/staff/new", true],
+    ["Add an Artist", () => "/midnight-mango/artists/new", true],
     ["Staff member", () => `/midnight-mango/staff/${inviteeId}`, true],
     ["Site Pages", () => `/midnight-mango${sitePath}`, true],
     ["Page builder", () => `/midnight-mango${builderPath}`, true],
     ["Look", () => `/midnight-mango${sitePath}/look`, true],
     ["Media library", () => `/midnight-mango/artists/${undertonesId}/media`, true],
+    ["Media library: upload", () => `/midnight-mango/artists/${undertonesId}/media?upload=1`, true],
     ["Billing", () => "/midnight-mango/billing", true],
     ["Search", () => "/midnight-mango/search?q=the", true],
     ["Get help", () => "/midnight-mango/help", true],
@@ -1192,6 +1195,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Media item", () => `/midnight-mango${mediaItemPath}`, true],
     ["Delete media", () => `/midnight-mango${mediaItemPath}/delete`, true],
     ["News", () => `/midnight-mango/artists/${undertonesId}/news`, true],
+    ["Write a News post", () => `/midnight-mango/artists/${undertonesId}/news/new`, true],
     ["News post", () => `/midnight-mango${newsPostPath}`, true],
     ["Delete News post", () => `/midnight-mango${newsPostPath}/delete`, true],
     ["Gigs", () => `/midnight-mango/artists/${undertonesId}/gigs`, true],

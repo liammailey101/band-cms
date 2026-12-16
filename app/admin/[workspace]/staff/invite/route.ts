@@ -8,7 +8,7 @@ type Context = { params: Promise<{ workspace: string }> };
 /** Invite a person into the Workspace with their roles; they get an emailed link. */
 export async function POST(request: Request, { params }: Context) {
   const { workspace } = await params;
-  return handleOwnerForm(request, workspace, "/staff", async (owner, form) => {
+  return handleOwnerForm(request, workspace, "/staff/new", async (owner, form) => {
     await inviteStaff(getDb(), devMailer(), {
       workspace: owner.workspace,
       invitedBy: owner.staff,

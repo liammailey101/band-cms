@@ -2,6 +2,7 @@ import { NeedsAttentionBadge } from "@/admin/components/needs-attention";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
+import { ContentEmptyList } from "@/admin/components/content-empty-list";
 import { Notice } from "@/admin/components/notice";
 import { ContentBulk, RowTick } from "@/admin/components/bulk-panels";
 import { SelectAllRows } from "@/admin/components/bulk-select";
@@ -42,56 +43,67 @@ export default async function VideoGalleriesScreen({ params, searchParams }: Pro
 
   return (
     <>
-      <PageHeader title={`${artist.name}: Video galleries`} back={{ href: adminPath(slug), label: "Artists" }}>
+      <PageHeader
+        title={`${artist.name}: Video galleries`}
+        back={{ href: adminPath(slug), label: "Artists" }}
+        actions={
+          <>
+            <SetGalleryOrderLink listPath={base} count={found.total} access={artist.access} />
+            <Button asChild>
+              <Link href={`${base}/new`}>Add a Video gallery</Link>
+            </Button>
+          </>
+        }
+      >
         Video galleries show on every one of {artist.name}&apos;s Sites that lists them. Their videos come from YouTube, Vimeo or the media library.
       </PageHeader>
       {query.deleted ? <Notice className="mb-6">Video gallery deleted. Its uploaded videos are still in the media library.</Notice> : null}
-      <div className="mb-6 flex flex-wrap gap-3">
-        <Button asChild>
-          <Link href={`${base}/new`}>Add a Video gallery</Link>
-        </Button>
-        <SetGalleryOrderLink listPath={base} count={found.total} access={artist.access} />
-      </div>
-      <FilterBar workspace={slug} path={`/artists/${artist.id}/video-galleries`} id="video-galleries" spec={LIST_FILTERS["video-galleries"]} filter={filter} total={found.total} noun={["video gallery", "video galleries"]} />
       <ContentBulk query={query} filter={filter} base={base} formId="video-galleries-bulk" noun={["video gallery", "video galleries"]} canPublish={roleAllows(artist.access, "publish-content")} total={found.total} />
-      {found.total === 0 ? (
-        <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "No Video galleries match these filters." : "No Video galleries yet."}</p>
+      {found.total === 0 && !isFiltered(filter) ? (
+        <ContentEmptyList type="video-gallery" artistName={artist.name} addHref={`${base}/new`} importHref={adminPath(slug, `/artists/${artist.id}/import`)} />
       ) : (
         <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-10">
-                  <SelectAllRows formId="video-galleries-bulk" />
-                </TableHead>
-                <TableHead scope="col">Date</TableHead>
-                <TableHead scope="col">Title</TableHead>
-                <TableHead scope="col">Videos</TableHead>
-                <TableHead scope="col">Publishing</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {found.items.map((gallery) => (
-                <TableRow key={gallery.id}>
-                  <TableCell>
-                    <RowTick formId="video-galleries-bulk" id={gallery.id} name={gallery.title} />
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">{formatSiteDay(gallery.date, "short")}</TableCell>
-                  <TableCell className="font-medium">
-                    <Link href={`${base}/${gallery.id}`} className="underline underline-offset-4">
-                      {gallery.title}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{gallery.videoCount}</TableCell>
-                  <TableCell>
-                    <ContentStatusBadge status={gallery.editStatus} />
-                    {attention.has(gallery.id) ? <NeedsAttentionBadge /> : null}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <ListPager workspace={slug} path={`/artists/${artist.id}/video-galleries`} query={filter} list="video-galleries" paged={found} noun={["video gallery", "video galleries"]} />
+          <FilterBar workspace={slug} path={`/artists/${artist.id}/video-galleries`} id="video-galleries" spec={LIST_FILTERS["video-galleries"]} filter={filter} total={found.total} noun={["video gallery", "video galleries"]} />
+          {found.total === 0 ? (
+            <p className="text-sm text-muted-foreground">No Video galleries match these filters.</p>
+          ) : (
+            <>
+              <Table data-cards="">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-10">
+                      <SelectAllRows formId="video-galleries-bulk" />
+                    </TableHead>
+                    <TableHead scope="col">Date</TableHead>
+                    <TableHead scope="col">Title</TableHead>
+                    <TableHead scope="col">Videos</TableHead>
+                    <TableHead scope="col">Publishing</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {found.items.map((gallery) => (
+                    <TableRow key={gallery.id}>
+                      <TableCell>
+                        <RowTick formId="video-galleries-bulk" id={gallery.id} name={gallery.title} />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{formatSiteDay(gallery.date, "short")}</TableCell>
+                      <TableCell data-card="title" className="font-medium">
+                        <Link href={`${base}/${gallery.id}`} className="underline underline-offset-4">
+                          {gallery.title}
+                        </Link>
+                      </TableCell>
+                      <TableCell>{gallery.videoCount}</TableCell>
+                      <TableCell data-card="status">
+                        <ContentStatusBadge status={gallery.editStatus} />
+                        {attention.has(gallery.id) ? <NeedsAttentionBadge /> : null}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <ListPager workspace={slug} path={`/artists/${artist.id}/video-galleries`} query={filter} list="video-galleries" paged={found} noun={["video gallery", "video galleries"]} />
+            </>
+          )}
         </>
       )}
     </>

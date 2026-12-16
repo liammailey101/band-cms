@@ -8,7 +8,7 @@ type Context = { params: Promise<{ workspace: string; artist: string }> };
 export async function POST(request: Request, { params }: Context) {
   const { workspace, artist } = await params;
   const list = `/artists/${encodeURIComponent(artist)}/news`;
-  return handleStaffForm(request, workspace, list, async (signedIn, form) => {
+  return handleStaffForm(request, workspace, `${list}/new`, async (signedIn, form) => {
     const post = await createNewsPost(getDb(), signedIn.staff, artist, { title: field(form, "title") });
     return `${list}/${post.id}`;
   });

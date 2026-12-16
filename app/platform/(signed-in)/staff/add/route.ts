@@ -8,7 +8,7 @@ import { requestPlatformSignInLink } from "@/platform/sign-in";
 export async function POST(request: Request) {
   return handlePlatformForm(
     request,
-    "/staff",
+    "/staff/new",
     async (actor, form) => {
       const db = getDb();
       const added = await addPlatformStaffAs(db, actor, { name: field(form, "name"), email: field(form, "email"), role: field(form, "role") });

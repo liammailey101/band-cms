@@ -58,7 +58,7 @@ export function ShellFrame({ sidebar, topBar, banner, children }: { sidebar: Rea
   }, [open, close]);
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+    <div className="min-h-screen lg:grid lg:grid-cols-[var(--admin-sidebar-width)_minmax(0,1fr)]">
       {open ? <div className="fixed inset-0 z-30 bg-foreground/30 lg:hidden" aria-hidden="true" onClick={() => close(true)} /> : null}
       <div
         ref={panel}

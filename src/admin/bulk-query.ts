@@ -11,7 +11,7 @@ import { WORKSPACE_ERROR_MESSAGES } from "./workspace-error";
 /** Refused items listed by name after a bulk action; any more are counted. */
 const MAX_LISTED = 10;
 
-const BULK_SETTINGS = ["confirm", "ids", "bulk", "done", "refused", "refusedCount", "bulkError"];
+const BULK_SETTINGS = ["confirm", "ids", "ticked", "bulk", "done", "refused", "refusedCount", "bulkError"];
 
 /** A list's own address settings sent with a bulk action, without any earlier bulk action's. */
 export function cleanBack(back: string) {

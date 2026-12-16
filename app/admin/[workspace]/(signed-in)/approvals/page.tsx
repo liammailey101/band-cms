@@ -8,6 +8,7 @@ import { FilterBar } from "@/admin/components/filter-bar";
 import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
 import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
+import { EmptyList } from "@/admin/components/empty-list";
 import { PageHeader } from "@/admin/components/page-header";
 import { CONTENT_TYPES } from "@/admin/content-types";
 import { pageRequestFor } from "@/admin/list-page-sizes";
@@ -74,11 +75,19 @@ export default async function ApprovalsScreen({ params, searchParams }: Props) {
       {query.sentBack ? <Notice className="mb-6">Sent back with your note. It stays a Draft until it is submitted again.</Notice> : null}
       {query.storyApproved ? <Notice className="mb-6">Fan story approved. It shows on every Site of the Artist with the Fan stories Component.</Notice> : null}
       {query.storyDeclined ? <Notice className="mb-6">Fan story declined. It won&apos;t show on any Site.</Notice> : null}
-      <FilterBar workspace={slug} path="/approvals" id="approvals" spec={LIST_FILTERS.approvals} filter={filter} total={queue.total} noun={["item", "items"]} keep={{ storiesPage: query.storiesPage }} />
+      {queue.total === 0 && !isFiltered(filter) ? null : (
+        <FilterBar workspace={slug} path="/approvals" id="approvals" spec={LIST_FILTERS.approvals} filter={filter} total={queue.total} noun={["item", "items"]} keep={{ storiesPage: query.storiesPage }} />
+      )}
       <FormChecks idPrefix="approvals" problems={problems}>
 
         {queue.total === 0 && (stories.total === 0 || isFiltered(filter)) ? (
-          <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "Nothing waiting matches these filters." : "Nothing is waiting for Approval."}</p>
+          isFiltered(filter) ? (
+            <p className="text-sm text-muted-foreground">Nothing waiting matches these filters.</p>
+          ) : (
+            <EmptyList title="Nothing is waiting for Approval">
+              Drafts that Artist contributors submit, and fan stories that Fans send, wait here for you to approve or send back.
+            </EmptyList>
+          )
         ) : null}
         {queue.total === 0 ? null : (
           <>

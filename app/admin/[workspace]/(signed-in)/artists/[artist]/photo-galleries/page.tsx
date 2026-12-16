@@ -2,6 +2,7 @@ import { NeedsAttentionBadge } from "@/admin/components/needs-attention";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentStatusBadge } from "@/admin/components/content-status-badge";
+import { ContentEmptyList } from "@/admin/components/content-empty-list";
 import { Notice } from "@/admin/components/notice";
 import { ContentBulk, RowTick } from "@/admin/components/bulk-panels";
 import { SelectAllRows } from "@/admin/components/bulk-select";
@@ -42,56 +43,67 @@ export default async function PhotoGalleriesScreen({ params, searchParams }: Pro
 
   return (
     <>
-      <PageHeader title={`${artist.name}: Photo galleries`} back={{ href: adminPath(slug), label: "Artists" }}>
+      <PageHeader
+        title={`${artist.name}: Photo galleries`}
+        back={{ href: adminPath(slug), label: "Artists" }}
+        actions={
+          <>
+            <SetGalleryOrderLink listPath={base} count={found.total} access={artist.access} />
+            <Button asChild>
+              <Link href={`${base}/new`}>Add a Photo gallery</Link>
+            </Button>
+          </>
+        }
+      >
         Photo galleries show on every one of {artist.name}&apos;s Sites that lists them. Their photos come from the media library.
       </PageHeader>
       {query.deleted ? <Notice className="mb-6">Photo gallery deleted. Its photos are still in the media library.</Notice> : null}
-      <div className="mb-6 flex flex-wrap gap-3">
-        <Button asChild>
-          <Link href={`${base}/new`}>Add a Photo gallery</Link>
-        </Button>
-        <SetGalleryOrderLink listPath={base} count={found.total} access={artist.access} />
-      </div>
-      <FilterBar workspace={slug} path={`/artists/${artist.id}/photo-galleries`} id="photo-galleries" spec={LIST_FILTERS["photo-galleries"]} filter={filter} total={found.total} noun={["photo gallery", "photo galleries"]} />
       <ContentBulk query={query} filter={filter} base={base} formId="photo-galleries-bulk" noun={["photo gallery", "photo galleries"]} canPublish={roleAllows(artist.access, "publish-content")} total={found.total} />
-      {found.total === 0 ? (
-        <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "No Photo galleries match these filters." : "No Photo galleries yet."}</p>
+      {found.total === 0 && !isFiltered(filter) ? (
+        <ContentEmptyList type="photo-gallery" artistName={artist.name} addHref={`${base}/new`} importHref={adminPath(slug, `/artists/${artist.id}/import`)} />
       ) : (
         <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-10">
-                  <SelectAllRows formId="photo-galleries-bulk" />
-                </TableHead>
-                <TableHead scope="col">Date</TableHead>
-                <TableHead scope="col">Title</TableHead>
-                <TableHead scope="col">Photos</TableHead>
-                <TableHead scope="col">Publishing</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {found.items.map((gallery) => (
-                <TableRow key={gallery.id}>
-                  <TableCell>
-                    <RowTick formId="photo-galleries-bulk" id={gallery.id} name={gallery.title} />
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">{formatSiteDay(gallery.date, "short")}</TableCell>
-                  <TableCell className="font-medium">
-                    <Link href={`${base}/${gallery.id}`} className="underline underline-offset-4">
-                      {gallery.title}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{gallery.photoCount}</TableCell>
-                  <TableCell>
-                    <ContentStatusBadge status={gallery.editStatus} />
-                    {attention.has(gallery.id) ? <NeedsAttentionBadge /> : null}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <ListPager workspace={slug} path={`/artists/${artist.id}/photo-galleries`} query={filter} list="photo-galleries" paged={found} noun={["photo gallery", "photo galleries"]} />
+          <FilterBar workspace={slug} path={`/artists/${artist.id}/photo-galleries`} id="photo-galleries" spec={LIST_FILTERS["photo-galleries"]} filter={filter} total={found.total} noun={["photo gallery", "photo galleries"]} />
+          {found.total === 0 ? (
+            <p className="text-sm text-muted-foreground">No Photo galleries match these filters.</p>
+          ) : (
+            <>
+              <Table data-cards="">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-10">
+                      <SelectAllRows formId="photo-galleries-bulk" />
+                    </TableHead>
+                    <TableHead scope="col">Date</TableHead>
+                    <TableHead scope="col">Title</TableHead>
+                    <TableHead scope="col">Photos</TableHead>
+                    <TableHead scope="col">Publishing</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {found.items.map((gallery) => (
+                    <TableRow key={gallery.id}>
+                      <TableCell>
+                        <RowTick formId="photo-galleries-bulk" id={gallery.id} name={gallery.title} />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{formatSiteDay(gallery.date, "short")}</TableCell>
+                      <TableCell data-card="title" className="font-medium">
+                        <Link href={`${base}/${gallery.id}`} className="underline underline-offset-4">
+                          {gallery.title}
+                        </Link>
+                      </TableCell>
+                      <TableCell>{gallery.photoCount}</TableCell>
+                      <TableCell data-card="status">
+                        <ContentStatusBadge status={gallery.editStatus} />
+                        {attention.has(gallery.id) ? <NeedsAttentionBadge /> : null}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <ListPager workspace={slug} path={`/artists/${artist.id}/photo-galleries`} query={filter} list="photo-galleries" paged={found} noun={["photo gallery", "photo galleries"]} />
+            </>
+          )}
         </>
       )}
     </>

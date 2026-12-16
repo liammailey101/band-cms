@@ -29,7 +29,7 @@ export default async function HelpRequestsPage({ searchParams }: Props) {
       <PageHeader title="Help requests">Get help requests from every Workspace. Pro Sites get a reply within 1 working day, everyone else within 3.</PageHeader>
       <FilterBar workspace={null} path="/help-requests" id="help-requests" spec={HELP_INBOX_FILTERS} filter={filter} total={listed.total} noun={["request", "requests"]} />
       {listed.total === 0 ? <p className="mb-6">No help requests match.</p> : null}
-      <Table>
+      <Table data-cards="">
         <TableCaption className="sr-only">Help requests</TableCaption>
         <TableHeader>
           <TableRow>
@@ -42,7 +42,7 @@ export default async function HelpRequestsPage({ searchParams }: Props) {
         <TableBody>
           {listed.items.map((r) => (
             <TableRow key={r.id}>
-              <TableCell>
+              <TableCell data-card="title">
                 <Link href={`/help-requests/${r.id}`} className="font-medium underline underline-offset-4">
                   {helpSubject(r.message)}
                 </Link>
@@ -55,7 +55,7 @@ export default async function HelpRequestsPage({ searchParams }: Props) {
                   {r.workspaceName}
                 </Link>
               </TableCell>
-              <TableCell>
+              <TableCell data-card="status">
                 <HelpStatusBadge status={r.status} />
               </TableCell>
               <TableCell>

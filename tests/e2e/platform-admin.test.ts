@@ -109,7 +109,7 @@ describe("Platform admin sign-in", () => {
     expect((await emailsTo(supportEmail)).at(-1)).toMatchObject({ kind: "platform-sign-in" });
 
     const refused = await send(platformHost, "/staff/add", { form: { name: "Again", email: supportEmail, role: "support" }, cookie: ownerCookie });
-    expect(refused.headers.location).toBe("/staff?error=email-taken&field=email");
+    expect(refused.headers.location).toBe("/staff/new?error=email-taken&field=email");
     expect((await send(platformHost, "/staff/add", { form: { name: "X", email: `x-${run}@bandcms.test`, role: "owner" }, cookie: ownerCookie, origin: "https://evil.example" })).status).toBe(403);
 
     const { cookie: supportCookie } = await firstSignIn(supportEmail);
@@ -444,10 +444,10 @@ describe("Platform admin in a browser", () => {
       const [plusSite] = await getDb().insert(sites).values({ artistId: plusArtist.id, name: "A11y Site", subdomain: `a11y-${colorScheme}-${run}`, plan: "pro" }).returning();
       const plusScreen = `/workspaces/${plusOwner.id}/sites/${plusSite.id}`;
       const [help] = await getDb().select({ id: helpRequests.id }).from(helpRequests).limit(1);
-      for (const path of [...(help ? [`/help-requests/${help.id}`, `/help-requests/${help.id}?form=reply&error=help-reply-missing&field=body`] : []), "/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, `/workspaces/${mango.id}?form=ai&error=free-builds-invalid&field=count&count=50`, `/workspaces/${mango.id}?form=standing&error=reason-missing&field=reason`, `/workspaces/${mango.id}?form=view-as&error=reason-missing&field=reason`, "/workspaces?view-as=ended", siteScreen, `${siteScreen}?error=date-not-future&field=freeUntil&freeUntil=2020-01-01`, `${siteScreen}?saved=1`, `/workspaces/${plusOwner.id}?form=closing&error=close-not-confirmed&field=understood`, `${plusScreen}?error=standard-needs-confirming&field=confirmedStandard&plan=standard`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/help-requests", "/help-requests?status=new", "/business", "/ai-spend", "/ai-spend?form=budget&error=ai-budget-invalid&field=budget&budget=lots", `/workspaces/${mango.id}?form=ai-pause&error=reason-missing&field=reason`, "/log", "/staff", "/staff?error=email-taken&field=email"]) {
+      for (const path of [...(help ? [`/help-requests/${help.id}`, `/help-requests/${help.id}?form=reply&error=help-reply-missing&field=body`] : []), "/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, `/workspaces/${mango.id}?form=ai&error=free-builds-invalid&field=count&count=50`, `/workspaces/${mango.id}?form=standing&error=reason-missing&field=reason`, `/workspaces/${mango.id}?form=view-as&error=reason-missing&field=reason`, "/workspaces?view-as=ended", siteScreen, `${siteScreen}?error=date-not-future&field=freeUntil&freeUntil=2020-01-01`, `${siteScreen}?saved=1`, `/workspaces/${plusOwner.id}?form=closing&error=close-not-confirmed&field=understood`, `${plusScreen}?error=standard-needs-confirming&field=confirmedStandard&plan=standard`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/help-requests", "/help-requests?status=new", "/business", "/ai-spend", "/ai-spend?form=budget&error=ai-budget-invalid&field=budget&budget=lots", `/workspaces/${mango.id}?form=ai-pause&error=reason-missing&field=reason`, "/log", "/staff/new", "/staff/new?error=email-taken&field=email", "/staff"]) {
         expect(await violations(page, platform(path)), `${colorScheme} ${path}`).toEqual([]);
       }
-      const memberHref = await page.locator('main a[href^="/staff/"]').first().getAttribute("href");
+      const memberHref = await page.locator('main a[href^="/staff/"]:not([href="/staff/new"])').first().getAttribute("href");
       for (const query of ["", "?confirm=remove", "?confirm=reset"]) {
         expect(await violations(page, platform(`${memberHref}${query}`)), `${colorScheme} member ${query}`).toEqual([]);
       }

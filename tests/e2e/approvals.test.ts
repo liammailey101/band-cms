@@ -42,7 +42,7 @@ describe("Artist contributors and Approval", () => {
   it("refuses the role until contributors are on, then queues the contributor's Gig until an owner approves it", async () => {
     const invite = (role: string) =>
       send(adminHost, "/midnight-mango/staff/invite", { form: { email: bandEmail, name: `Band member ${run}`, [`role:${artistId}`]: role }, cookie: ownerCookie });
-    expect((await invite("contributor")).headers.location).toBe("/midnight-mango/staff?error=contributors-off");
+    expect((await invite("contributor")).headers.location).toBe("/midnight-mango/staff/new?error=contributors-off");
 
     const settings = await send(adminHost, `${artistPath}/contributors`, { form: { enabled: "on", approval: "on" }, cookie: ownerCookie });
     expect(settings.headers.location).toBe(`${artistPath}?contributors=saved`);

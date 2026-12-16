@@ -40,7 +40,7 @@ export default async function WorkspacesPage({ searchParams }: Props) {
       {query["view-as"] === "exited" ? <Notice className="mb-6">You have left View as.</Notice> : null}
       <FilterBar workspace={null} path="/workspaces" id="workspaces" spec={WORKSPACE_LIST_FILTERS} filter={filter} total={listed.total} noun={["Workspace", "Workspaces"]} />
       {listed.total === 0 ? <p className="mb-6">No Workspaces match.</p> : null}
-      <Table>
+      <Table data-cards="">
         <TableCaption className="sr-only">Workspaces</TableCaption>
         <TableHeader>
           <TableRow>
@@ -56,20 +56,20 @@ export default async function WorkspacesPage({ searchParams }: Props) {
         <TableBody>
           {listed.items.map((w) => (
             <TableRow key={w.id}>
-              <TableCell>
+              <TableCell data-card="title">
                 <Link href={`/workspaces/${w.id}`} className="font-medium underline underline-offset-4">
                   {w.name}
                 </Link>
                 <span className="block text-xs text-muted-foreground">{w.slug}</span>
               </TableCell>
-              <TableCell>
+              <TableCell data-card="status">
                 <WorkspaceStatusBadge status={w.status} />
               </TableCell>
-              <TableCell className="text-right tabular-nums">{w.sitesByPlan.standard}</TableCell>
-              <TableCell className="text-right tabular-nums">{w.sitesByPlan.plus}</TableCell>
-              <TableCell className="text-right tabular-nums">{w.sitesByPlan.pro}</TableCell>
-              <TableCell className="text-right tabular-nums">{w.freeSites}</TableCell>
-              <TableCell className="text-right tabular-nums">{billText(w.monthlyBill)}</TableCell>
+              <TableCell data-label="Standard" className="text-right tabular-nums">{w.sitesByPlan.standard}</TableCell>
+              <TableCell data-label="Plus" className="text-right tabular-nums">{w.sitesByPlan.plus}</TableCell>
+              <TableCell data-label="Pro" className="text-right tabular-nums">{w.sitesByPlan.pro}</TableCell>
+              <TableCell data-label="Free Sites" className="text-right tabular-nums">{w.freeSites}</TableCell>
+              <TableCell data-label="Monthly bill (ex-VAT)" className="text-right tabular-nums">{billText(w.monthlyBill)}</TableCell>
             </TableRow>
           ))}
         </TableBody>

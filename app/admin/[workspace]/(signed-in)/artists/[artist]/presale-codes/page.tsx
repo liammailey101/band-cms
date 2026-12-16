@@ -5,6 +5,7 @@ import { FilterBar } from "@/admin/components/filter-bar";
 import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
 import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
+import { EmptyList } from "@/admin/components/empty-list";
 import { PageHeader } from "@/admin/components/page-header";
 import { pageRequestFor } from "@/admin/list-page-sizes";
 import { adminPath, requireStaff } from "@/admin/request-context";
@@ -36,47 +37,67 @@ export default async function PresaleCodesScreen({ params, searchParams }: Props
 
   return (
     <>
-      <PageHeader title={`${artist.name}: Presale codes`} back={{ href: adminPath(slug), label: "Artists" }}>
+      <PageHeader
+        title={`${artist.name}: Presale codes`}
+        back={{ href: adminPath(slug), label: "Artists" }}
+        actions={
+          <Button asChild>
+            <Link href={`${base}/new`}>Add a presale code</Link>
+          </Button>
+        }
+      >
         Only Fans signed in to {artist.name}&apos;s fan club see these, on any Site with the Presale codes Component, as soon as you save.
       </PageHeader>
       {query.deleted ? <Notice className="mb-6">Presale code deleted.</Notice> : null}
-      <Button asChild className="mb-6">
-        <Link href={`${base}/new`}>Add a presale code</Link>
-      </Button>
-      <FilterBar workspace={slug} path={`/artists/${artist.id}/presale-codes`} id="presale-codes" spec={LIST_FILTERS["presale-codes"]} filter={filter} total={codes.total} noun={["presale code", "presale codes"]} />
-      {codes.total === 0 ? (
-        <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "No presale codes match these filters." : "No presale codes yet."}</p>
+      {codes.total === 0 && !isFiltered(filter) ? (
+        <EmptyList
+          title="No presale codes yet"
+          actions={
+            <Button asChild>
+              <Link href={`${base}/new`}>Add your first presale code</Link>
+            </Button>
+          }
+        >
+          {`Only Fans signed in to ${artist.name}'s fan club see these, on any Site with the Presale codes Component.`}
+        </EmptyList>
       ) : (
         <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">What it&apos;s for</TableHead>
-                <TableHead scope="col">Code</TableHead>
-                <TableHead scope="col">Last day shown</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {codes.items.map((code) => (
-                <TableRow key={code.id}>
-                  <TableCell className="font-medium">
-                    <Link href={`${base}/${code.id}`} className="underline underline-offset-4">
-                      {code.title}
-                    </Link>
-                    {presaleCodeProblems(code).length > 0 ? (
-                      <>
-                        {" "}
-                        <NeedsAttentionBadge />
-                      </>
-                    ) : null}
-                  </TableCell>
-                  <TableCell className="font-mono">{code.code}</TableCell>
-                  <TableCell className="whitespace-nowrap">{code.showUntil ? formatSiteDay(code.showUntil, "short") : "Until deleted"}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <ListPager workspace={slug} path={`/artists/${artist.id}/presale-codes`} query={filter} list="presale-codes" paged={codes} noun={["presale code", "presale codes"]} />
+          <FilterBar workspace={slug} path={`/artists/${artist.id}/presale-codes`} id="presale-codes" spec={LIST_FILTERS["presale-codes"]} filter={filter} total={codes.total} noun={["presale code", "presale codes"]} />
+          {codes.total === 0 ? (
+            <p className="text-sm text-muted-foreground">No presale codes match these filters.</p>
+          ) : (
+            <>
+              <Table data-cards="">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">What it&apos;s for</TableHead>
+                    <TableHead scope="col">Code</TableHead>
+                    <TableHead scope="col">Last day shown</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {codes.items.map((code) => (
+                    <TableRow key={code.id}>
+                      <TableCell data-card="title" className="font-medium">
+                        <Link href={`${base}/${code.id}`} className="underline underline-offset-4">
+                          {code.title}
+                        </Link>
+                        {presaleCodeProblems(code).length > 0 ? (
+                          <>
+                            {" "}
+                            <NeedsAttentionBadge />
+                          </>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="font-mono">{code.code}</TableCell>
+                      <TableCell className="whitespace-nowrap">{code.showUntil ? formatSiteDay(code.showUntil, "short") : "Until deleted"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <ListPager workspace={slug} path={`/artists/${artist.id}/presale-codes`} query={filter} list="presale-codes" paged={codes} noun={["presale code", "presale codes"]} />
+            </>
+          )}
         </>
       )}
     </>

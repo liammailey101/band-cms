@@ -82,7 +82,7 @@ describe("the admin list filter bar", () => {
     await page.goto(admin(gigsPath));
     await page.getByLabel("Search venues and cities").fill("glas");
     await page.waitForURL(/\?q=glas$/, { timeout: 5000 });
-    await expect.poll(() => page.getByRole("status").first().textContent()).toBe("1 Gig match");
+    await expect.poll(() => page.getByRole("status").filter({ hasText: "match" }).textContent()).toBe("1 Gig match");
     // Focus stays in the search box, so typing carries on.
     expect(await page.evaluate(() => document.activeElement?.id)).toBe("gigs-q");
 
