@@ -1,6 +1,6 @@
 import type { PlatformRole } from "../../db/schema";
 
-export type PlatformNavIcon = "overview" | "workspaces" | "help" | "log" | "staff";
+export type PlatformNavIcon = "overview" | "workspaces" | "help" | "ai" | "log" | "staff";
 
 export type PlatformNavItem = { label: string; href: string; icon: PlatformNavIcon; current: boolean };
 
@@ -11,6 +11,7 @@ const ENTRIES: Entry[] = [
   { label: "Overview", href: "/", icon: "overview" },
   { label: "Workspaces", href: "/workspaces", icon: "workspaces" },
   { label: "Help requests", href: "/help-requests", icon: "help" },
+  { label: "AI spend", href: "/ai-spend", icon: "ai", ownersOnly: true },
   { label: "Platform log", href: "/log", icon: "log" },
   { label: "Platform staff", href: "/staff", icon: "staff", ownersOnly: true },
 ];

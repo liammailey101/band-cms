@@ -202,7 +202,7 @@ export async function workspaceDetail(db: Db, workspaceId: string, now = new Dat
   const purchaseCount = (kind: "creator" | "steps", status: "paid" | "free") => purchases.find((p) => p.kind === kind && p.status === status)?.n ?? 0;
   const status = workspaceStatus(workspace);
   return {
-    workspace: { id: workspace.id, name: workspace.name, slug: workspace.slug, createdAt: workspace.createdAt, status, suspendedAt: workspace.suspendedAt, suspendedFor: workspace.suspendedFor, closedAt: workspace.closedAt },
+    workspace: { id: workspace.id, name: workspace.name, slug: workspace.slug, createdAt: workspace.createdAt, status, suspendedAt: workspace.suspendedAt, suspendedFor: workspace.suspendedFor, closedAt: workspace.closedAt, aiPausedAt: workspace.aiPausedAt },
     artists: [...artistList.values()],
     staff: people.map((p) => ({ ...p, roles: roles.filter((r) => r.staffId === p.id).map((r) => ({ role: r.role, artistName: r.artistName })) })),
     billing: {

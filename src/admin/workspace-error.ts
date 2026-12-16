@@ -41,6 +41,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "help-message-missing": "Say what you need help with.",
   "help-message-too-long": "Keep it to 5,000 characters or fewer. Say you have more to add and we'll ask.",
   "help-site-unknown": "Choose one of the Sites listed, or None.",
+  "ai-paused": "The AI site creator is paused by Band CMS for now. Nothing you've made is affected. Try again later, or use Get help to ask.",
   "help-request-not-found": "That help request isn't one of yours.",
   "help-too-many": "You've sent 5 help requests in the last hour. Wait a little, or add to one we've already got by replying to our email.",
   "help-not-sent": "Your request is saved but the email to support didn't go. Try again in a few minutes.",

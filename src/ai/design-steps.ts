@@ -308,7 +308,7 @@ async function runStep(
       mayAsk,
       answers,
     };
-    let answer = await askLogged(session.id, model, () => model.refine(request));
+    let answer = await askLogged(db, session.id, model, () => model.refine(request));
     // Creator asks (#300): the step waits on the Designer, changing nothing yet; answering them carries it on, as the same step.
     const asks = mayAsk && answer.ok ? asksFrom(answer.answer.asks) : [];
     if (answer.ok && asks.length > 0) {
@@ -328,7 +328,7 @@ async function runStep(
     if (answer.ok && checked && !checked.ok) {
       log.info("design.answer_refused", { designSessionId: session.id, problem: checked.problem });
       const retry = { answer: answer.answer, problem: checked.problem };
-      answer = await askLogged(session.id, model, () => model.refine({ ...request, retry }));
+      answer = await askLogged(db, session.id, model, () => model.refine({ ...request, retry }));
       checked = answer.ok ? await verify(answer.answer) : null;
     }
     if (!answer.ok || !checked?.ok) {
@@ -351,7 +351,7 @@ async function runStep(
     for (let round = 1; report?.state === "failed" && round <= FIX_ROUNDS && Date.now() - startedAt < FIX_BUDGET_MS; round++) {
       log.info("design.step_fixing", { designSessionId: session.id, number: step.number, round, failures: report.failures.length });
       const retry = { answer: lastAnswer, problem: failuresProblem(report.failures) };
-      const again = await askLogged(session.id, model, () => model.refine({ ...request, retry }));
+      const again = await askLogged(db, session.id, model, () => model.refine({ ...request, retry }));
       const fixed = again.ok ? await verify(again.answer) : null;
       if (!again.ok || !fixed?.ok) break;
       lastAnswer = again.answer;

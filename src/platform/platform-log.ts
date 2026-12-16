@@ -34,6 +34,9 @@ export const PLATFORM_LOG_KINDS = {
   "support_access.withdrawn": "Support access withdrawn",
   "workspace.viewed_as": "Viewed as an owner",
   "help_request.closed": "Help request closed",
+  "ai.budget_set": "AI budget set",
+  "ai.paused": "AI site creator paused",
+  "ai.resumed": "AI site creator running again",
   "help_request.reopened": "Help request opened again",
   "site.billing_changed": "Site's free period or Plan changed",
 } as const;

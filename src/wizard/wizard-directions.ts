@@ -3,6 +3,7 @@ import { and, asc, count, eq, gt, max, ne, sql } from "drizzle-orm";
 import type { Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
+import { askForWizard } from "./wizard-model";
 import { classNameReference, cssProblem } from "../ai/design-sessions";
 import { costEstimateUsd, type DesignModel, type DesignModelAnswer, type WireframeLook, type WizardDesignContext } from "../ai/design-model";
 import type { Db } from "../db/client";
@@ -261,7 +262,7 @@ export async function askWizardDirections(db: Db, actor: Actor, wizardId: string
       kinds,
       wanted,
       async (retry) => {
-        const given = await model.wizardDirections({ ...context, count: wanted, earlier, mayAsk: mayAsk && !retry, retry });
+        const given = await askForWizard(db, row.workspaceId, () => model.wizardDirections({ ...context, count: wanted, earlier, mayAsk: mayAsk && !retry, retry }));
         if (!given.ok) return given;
         if (mayAsk && !retry) asks = asksFrom(given.answer.asks);
         return { ...given, answer: given.answer.directions };
@@ -320,7 +321,7 @@ export async function mixWizardDirections(db: Db, actor: Actor, wizardId: string
     const { kinds, ...context } = await wizardContext(db, row, storage);
     const looks = offered.map((d) => ({ ...lookOf(d), number: d.number }));
     const answer = await askChecked(wizardId, model, kinds, 1, async (retry) => {
-      const one = await model.wizardMix({ ...context, offered: looks, instruction, retry: retry && { answer: retry.answer[0], problem: retry.problem } });
+      const one = await askForWizard(db, row.workspaceId, () => model.wizardMix({ ...context, offered: looks, instruction, retry: retry && { answer: retry.answer[0], problem: retry.problem } }));
       return one.ok ? { ...one, answer: [one.answer] } : one;
     });
     if (!answer.ok || answer.looks.length === 0) throw new WorkspaceError(!answer.ok && answer.reason === "refused" ? "wizard-mix-refused" : "wizard-mix-failed", "instruction");
