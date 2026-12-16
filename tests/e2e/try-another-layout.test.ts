@@ -33,7 +33,7 @@ describe("Try another layout", () => {
   it("offers the other News layouts in the Page settings", async () => {
     const screen = (await send(adminHost, `${builder}?tab=page`, { cookie })).body;
     expect(screen).toContain("Try another layout");
-    expect(screen).toMatch(/This Page uses the <span[^>]*>Card grid<\/span> layout/);
+    expect(screen).toMatch(/This Page uses the <span[^>]*>Card grid<\/span> Page wireframe/);
     expect(screen).toContain('value="news-text-index"');
     expect(screen).not.toContain('value="news-card-grid"');
   });
@@ -41,19 +41,19 @@ describe("Try another layout", () => {
   it("refuses to try nothing, then swaps for free and undoes", async () => {
     const refused = await post(`${builder}/layouts/try`, {});
     expect(refused.status).toBe(303);
-    expect((await send(adminHost, String(refused.headers.location), { cookie })).body).toContain("Choose one of the layouts listed for this Page.");
+    expect((await send(adminHost, String(refused.headers.location), { cookie })).body).toContain("Choose a Page wireframe to try.");
 
     const swapped = await post(`${builder}/layouts/try`, { wireframe: "news-text-index" });
     const after = (await send(adminHost, String(swapped.headers.location), { cookie })).body;
-    expect(after).toContain("Layout changed in the Draft.");
-    expect(after).toMatch(/<span[^>]*>Text index<\/span> layout/);
+    expect(after).toContain("Page wireframe changed in the Draft.");
+    expect(after).toMatch(/<span[^>]*>Text index<\/span> Page wireframe/);
     expect(after).toContain("Undo: back to Card grid");
     expect(after).toContain("Match the look");
 
     const undone = await post(`${builder}/layouts/undo`);
     const back = (await send(adminHost, String(undone.headers.location), { cookie })).body;
-    expect(back).toContain("Previous layout put back in the Draft.");
-    expect(back).toMatch(/<span[^>]*>Card grid<\/span> layout/);
+    expect(back).toContain("Previous Page wireframe put back in the Draft.");
+    expect(back).toMatch(/<span[^>]*>Card grid<\/span> Page wireframe/);
     expect(back).not.toContain("Undo: back to");
   });
 

@@ -636,7 +636,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Page settings with a Home takeover booked", () => `${launchBuilder}?tab=page&takeover=booked`],
     ["Page settings with a refused Home takeover", () => `${launchBuilder}?error=takeover-end-before-start&field=takeoverEndsAt`],
     ["Page settings after trying another layout", () => `${newsBuilder}?tab=page&layout=changed`],
-    ["Page settings with a refused layout", () => `${newsBuilder}?error=layout-unknown&field=wireframe`],
+    ["Page settings with a refused layout", () => `${newsBuilder}?error=wireframe-unknown&field=wireframe`],
     ["Media library with an item's side panel open", () => `/midnight-mango/artists/${undertonesId}/media?item=${mediaItemPath.split("/").pop()}&saved=1`],
     ["Media side panel with a refused save", () => `/midnight-mango/artists/${undertonesId}/media?item=${mediaItemPath.split("/").pop()}&error=name-missing&field=title`],
     ["Media item after replacing its file", () => `/midnight-mango${mediaItemPath}?replaced=1`],

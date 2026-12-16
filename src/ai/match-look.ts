@@ -4,7 +4,7 @@ import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
 import { pages } from "../db/schema";
 import { editablePage } from "../page-builder/page-builder";
-import { findPageWireframe } from "../wireframes/wireframes";
+import { wireframeOf } from "../wireframes/page-layouts";
 import type { DesignCheckRun } from "./design-checks";
 import type { DesignModel } from "./design-model";
 import { siteRefineSession } from "./design-sessions";
@@ -19,9 +19,10 @@ import { takeDesignStep } from "./design-steps";
  */
 export async function matchTheLook(db: Db, actor: Actor, pageId: string, model: DesignModel | null, options: { check?: DesignCheckRun; now?: Date } = {}) {
   const page = await editablePage(db, actor, pageId);
-  const [row] = await db.select({ wireframe: pages.wireframe }).from(pages).where(eq(pages.id, pageId));
-  const wireframe = row?.wireframe ? findPageWireframe(row.wireframe) : null;
-  if (!wireframe) throw new WorkspaceError("layout-unknown");
+  const [row] = await db.select({ wireframe: pages.wireframe, layoutBefore: pages.layoutBefore }).from(pages).where(eq(pages.id, pageId));
+  const wireframe = row ? wireframeOf(row) : null;
+  // Only straight after Try another layout, which the button follows.
+  if (!wireframe || !row.layoutBefore) throw new WorkspaceError("match-look-not-swapped");
   const sessionId = await siteRefineSession(db, actor, page.site);
   const suggestion =
     `The "${page.draft.title}" Page (${page.draft.path}) has just been switched to the "${wireframe.name}" layout: ${wireframe.description} ` +

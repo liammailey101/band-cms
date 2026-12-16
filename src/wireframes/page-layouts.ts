@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import type { Actor } from "../admin/permissions";
 import { WorkspaceError } from "../admin/workspace-error";
 import { componentRegistry, type ComponentRegistry } from "../components/registry";
@@ -27,6 +27,9 @@ export type PageLayouts = {
   undo: { name: string | null } | null;
 };
 
+/** The Page wireframe a Page records, if it is one still in the library. */
+export const wireframeOf = (row: Pick<PageRow, "wireframe">): PageWireframe | null => (row.wireframe ? findPageWireframe(row.wireframe) : null);
+
 /**
  * The kind of Page this is: from the wireframe it was built from, else from
  * its address, so Pages built before wireframes were recorded can try one too.
@@ -34,7 +37,7 @@ export type PageLayouts = {
  */
 function kindOf(row: Pick<PageRow, "wireframe" | "path" | "isFrame" | "detailOf">): PageKind | null {
   if (row.isFrame || row.detailOf) return null;
-  const recorded = row.wireframe ? findPageWireframe(row.wireframe) : null;
+  const recorded = wireframeOf(row);
   if (recorded) return recorded.kind;
   const byPath = (Object.keys(PAGE_KINDS) as PageKind[]).find((kind) => PAGE_KINDS[kind].path === row.path);
   return byPath ?? null;
@@ -46,7 +49,7 @@ export async function pageLayouts(db: Db, actor: Actor, pageId: string): Promise
   const [row] = await db.select().from(pages).where(eq(pages.id, pageId));
   const kind = kindOf(row);
   if (!kind) return null;
-  const current = row.wireframe ? findPageWireframe(row.wireframe) : null;
+  const current = wireframeOf(row);
   const others = pageWireframesFor(kind).filter((w) => w.id !== current?.id);
   if (others.length === 0) return null;
   const undo = row.layoutBefore ? { name: row.layoutBefore.wireframe ? (findPageWireframe(row.layoutBefore.wireframe)?.name ?? null) : null } : null;
@@ -72,8 +75,7 @@ function withPageTitle(specs: ComponentSpec[], kind: PageKind, title: string): C
  */
 async function needCheckAgain(tx: Tx, siteId: string) {
   const unchecked: DesignCheck = { state: "unchecked", checkedAt: new Date().toISOString(), failures: [] };
-  const [site] = await tx.select({ check: sites.designCheck }).from(sites).where(eq(sites.id, siteId));
-  if (site?.check) await tx.update(sites).set({ designCheck: unchecked }).where(eq(sites.id, siteId));
+  await tx.update(sites).set({ designCheck: unchecked }).where(and(eq(sites.id, siteId), isNotNull(sites.designCheck)));
 }
 
 /**
@@ -91,9 +93,10 @@ export async function tryAnotherLayout(db: Db, actor: Actor, pageId: string, wir
     "layout_changed",
     async (draft, { row, tx, logFields }) => {
       const kind = kindOf(row);
+      if (!wireframeId) throw new WorkspaceError("wireframe-missing", "wireframe");
       const wireframe = findPageWireframe(wireframeId);
-      if (!kind || !wireframe || wireframe.kind !== kind) throw new WorkspaceError("layout-unknown", "wireframe");
-      if (wireframe.id === row.wireframe) throw new WorkspaceError("layout-same", "wireframe");
+      if (!kind || !wireframe || wireframe.kind !== kind) throw new WorkspaceError("wireframe-unknown", "wireframe");
+      if (wireframe.id === row.wireframe) throw new WorkspaceError("wireframe-same", "wireframe");
       const keepLinks = keepLinksTo(await sitePaths(tx, row.siteId));
       const components = componentsOf(keepLinks(withPageTitle(wireframe.components, kind, draft.title)), registry);
       await tx.update(pages).set({ wireframe: wireframe.id, layoutBefore: { wireframe: row.wireframe, components: draft.components } }).where(eq(pages.id, row.id));
@@ -104,11 +107,15 @@ export async function tryAnotherLayout(db: Db, actor: Actor, pageId: string, wir
   );
 }
 
-/** Put back the layout the Page had before its last Try another layout, into its Draft. */
+/**
+ * Put back the Components the Page had before its last Try another layout,
+ * into its Draft: changes made to the Page since go too. One swap back only.
+ * A Match the look step stays until undone on the Refine with AI screen.
+ */
 export async function undoLayout(db: Db, actor: Actor, pageId: string) {
   await changeDraft(db, actor, pageId, "layout_changed", async (draft, { row, tx, logFields }) => {
     const before = row.layoutBefore;
-    if (!before) throw new WorkspaceError("layout-nothing-to-undo");
+    if (!before) throw new WorkspaceError("wireframe-nothing-to-undo");
     await tx.update(pages).set({ wireframe: before.wireframe, layoutBefore: null }).where(eq(pages.id, row.id));
     await needCheckAgain(tx, row.siteId);
     logFields.undone = "true";

@@ -205,10 +205,10 @@ export const artistRoles = pgTable(
 export const contentType = pgEnum("content_type", ["news", "gig", "release", "photo-gallery", "video-gallery", "song"]);
 export type ContentType = (typeof contentType.enumValues)[number];
 
-/** A Page as a Designer is editing it; the shape of `pages.draft`. */
-/** A Page's layout before Try another layout (pages.layout_before): the wireframe it was from, if known, and its Components then. */
+/** A Page before its last Try another layout (pages.layout_before): the Page wireframe it was from, if known, and its Components then. */
 export type LayoutBefore = { wireframe: string | null; components: PageDraft["components"] };
 
+/** A Page as a Designer is editing it; the shape of `pages.draft`. */
 export type PageDraft = {
   path: string;
   title: string;

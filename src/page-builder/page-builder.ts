@@ -668,7 +668,9 @@ export async function discardDraft(db: Db, actor: Actor, pageId: string) {
     ? null
     : ({ ...row.draft, components: row.isFrame ? frameStart(componentRegistry) : [] } satisfies PageDraft);
   await db.transaction(async (tx) => {
-    await tx.update(pages).set({ draft: reset }).where(eq(pages.id, pageId));
+    // A Page wireframe tried in the Draft (#299) goes with it: which one the live Page uses isn't known, and there is nothing to undo.
+    const swapped = row.layoutBefore ? { wireframe: null, layoutBefore: null } : {};
+    await tx.update(pages).set({ draft: reset, ...swapped }).where(eq(pages.id, pageId));
     await tx.delete(previewLinks).where(eq(previewLinks.pageId, pageId));
   });
   log.info("page.draft_discarded", { artistId: site.artistId, siteId: site.id, pageId });

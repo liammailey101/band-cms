@@ -10,7 +10,7 @@ import { grantStepPack } from "../ai/creator-purchase";
 import type { PageChecker } from "../ai/page-checks";
 import { standInDesignModel } from "../ai/stand-in-design-model";
 import { designSteps, pages, sites, type DesignCheck } from "../db/schema";
-import { editablePage, updatePageSettings } from "../page-builder/page-builder";
+import { discardDraft, editablePage, updatePageSettings } from "../page-builder/page-builder";
 import { loadPublishedPage } from "../sites/load-page";
 import { pageLayouts, tryAnotherLayout, undoLayout } from "./page-layouts";
 
@@ -78,9 +78,10 @@ describe("Try another layout", () => {
     const { designer, editor, pageAt } = await given();
     const news = await pageAt("/news");
 
-    await expect(tryAnotherLayout(db, designer, news.id, "gigs-table")).rejects.toMatchObject({ code: "layout-unknown" });
-    await expect(tryAnotherLayout(db, designer, news.id, "news-card-grid")).rejects.toMatchObject({ code: "layout-same" });
-    await expect(tryAnotherLayout(db, designer, (await pageAt("/_frame")).id, "news-text-index")).rejects.toMatchObject({ code: "layout-unknown" });
+    await expect(tryAnotherLayout(db, designer, news.id, "gigs-table")).rejects.toMatchObject({ code: "wireframe-unknown" });
+    await expect(tryAnotherLayout(db, designer, news.id, "news-card-grid")).rejects.toMatchObject({ code: "wireframe-same" });
+    await expect(tryAnotherLayout(db, designer, (await pageAt("/_frame")).id, "news-text-index")).rejects.toMatchObject({ code: "wireframe-unknown" });
+    await expect(tryAnotherLayout(db, designer, news.id, "")).rejects.toMatchObject({ code: "wireframe-missing", field: "wireframe" });
     await expect(tryAnotherLayout(db, editor, news.id, "news-text-index")).rejects.toMatchObject({ code: "not-permitted" });
   });
 
@@ -94,7 +95,17 @@ describe("Try another layout", () => {
 
     expect((await editablePage(db, designer, news.id)).draft.components).toEqual(before);
     expect(await pageLayouts(db, designer, news.id)).toMatchObject({ current: { id: "news-card-grid" }, undo: null });
-    await expect(undoLayout(db, designer, news.id)).rejects.toMatchObject({ code: "layout-nothing-to-undo" });
+    await expect(undoLayout(db, designer, news.id)).rejects.toMatchObject({ code: "wireframe-nothing-to-undo" });
+  });
+
+  it("forgets the tried Page wireframe when the Draft is discarded", async () => {
+    const { designer, pageAt } = await given();
+    const news = await pageAt("/news");
+    await tryAnotherLayout(db, designer, news.id, "news-text-index");
+
+    await discardDraft(db, designer, news.id);
+
+    expect(await pageLayouts(db, designer, news.id)).toMatchObject({ kind: "news", current: null, undo: null });
   });
 
   it("needs the Design check again on a Site designed with AI, but not on one never checked", async () => {
@@ -134,10 +145,9 @@ describe("Match the look", () => {
     expect(await checkOf(site.id)).toMatchObject({ state: "passed" });
   });
 
-  it("is only for a Page built from a known layout", async () => {
+  it("is only straight after trying another Page wireframe", async () => {
     const { designer, pageAt } = await given();
     const about = await pageAt("/about");
-    await db.update(pages).set({ wireframe: null }).where(eq(pages.id, about.id));
-    await expect(matchTheLook(db, designer, about.id, standInDesignModel())).rejects.toMatchObject({ code: "layout-unknown" });
+    await expect(matchTheLook(db, designer, about.id, standInDesignModel())).rejects.toMatchObject({ code: "match-look-not-swapped" });
   });
 });
