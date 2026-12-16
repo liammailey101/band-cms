@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -21,7 +22,8 @@ import { WIREFRAME_TOKENS } from "../themes/tokens";
 import { buildUndertonesSite } from "../undertones/build-site";
 import { UNDERTONES_CSS, UNDERTONES_TOKENS } from "../undertones/site-design";
 import { buildRedesign, featuresOfSite, pageKindOf, sitePagesByKind, startRedesign } from "./redesign";
-import { confirmWizardAnswers, saveWizardPurpose, wizardFor } from "./site-wizards";
+import { confirmWizardAnswers, saveWizardArtist, saveWizardPurpose, wizardFor } from "./site-wizards";
+import { buildWizardDirection } from "./wizard-build";
 import { askWizardDirections, wizardDirectionsFor } from "./wizard-directions";
 
 const db = useTestDb({ beforeEach, afterAll });
@@ -91,12 +93,27 @@ async function redesignWithDirections(actor: Awaited<ReturnType<typeof givenUnde
 
 describe("redesigning an existing Site with the New Site wizard (#301)", { timeout: 60_000 }, () => {
   it("starts from the Site's Look screen with its Artist and the features its Pages show ticked, carrying on an open redesign", async () => {
-    const { designer, artist, site } = await givenUndertones();
+    const { owner, designer, artist, site } = await givenUndertones();
     const wizardId = await startRedesign(db, designer, site.id);
     const view = await wizardFor(db, designer, wizardId);
     expect(view).toMatchObject({ artistId: artist.id, siteId: site.id, siteName: "The Undertones", featuresChosen: true });
     expect(view.features).toEqual(["news", "gigs", "releases", "songs", "photos", "videos", "press-kit", "fan-club", "contact", "search"]);
     expect(await startRedesign(db, designer, site.id)).toBe(wizardId);
+    // Only the kind of music changes: a redesign is for its Site's Artist, and isn't built as a new Site.
+    await saveWizardArtist(db, designer, wizardId, { artistId: artist.id, genre: "Punk" });
+    expect((await wizardFor(db, designer, wizardId)).genre).toBe("Punk");
+    await expect(saveWizardArtist(db, owner, wizardId, { newArtistName: "Someone else" })).rejects.toMatchObject({ code: "redesign-artist-fixed" });
+    await expect(buildWizardDirection(db, owner, wizardId, randomUUID(), { name: "x", subdomain: "x" }, { storage, gateway: null })).rejects.toMatchObject({ code: "wizard-not-found" });
+  });
+
+  it("lets one person at a time redesign a Site", async () => {
+    const { owner, designer, site } = await givenUndertones();
+    const other = await givenStaff(db, { workspaceId: owner.workspaceId, email: "other@x.test" });
+    await setStaffRoles(db, owner.workspaceId, other.id, { [site.artistId]: "designer" });
+    const wizardId = await startRedesign(db, designer, site.id);
+    await expect(startRedesign(db, other, site.id)).rejects.toMatchObject({ code: "redesign-open-elsewhere" });
+    // An owner carries on anyone's.
+    expect(await startRedesign(db, owner, site.id)).toBe(wizardId);
   });
 
   it("finds each kind of Page by its wireframe, address or Components, preferring the one in the menu", async () => {

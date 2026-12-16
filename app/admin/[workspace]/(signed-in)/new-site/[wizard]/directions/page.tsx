@@ -90,7 +90,7 @@ export default async function WizardDirectionsStep({ params, searchParams }: Wiz
                   stepPath={stepPath}
                   preview={(path) => wizardPreviewAddress(previewOrigin, wizardPreviewToken(direction.id, now), path)}
                   canSwap={shown.mixesLeft > 0}
-                  isOwner={staff.isOwner}
+                  mayBuild={staff.isOwner || wizard.siteId !== null}
                   swapError={problems.find((p) => p.field === `swap-${direction.id}`)?.message ?? null}
                 />
               ))}
@@ -135,14 +135,15 @@ function DirectionCard({
   stepPath,
   preview,
   canSwap,
-  isOwner,
+  mayBuild,
   swapError,
 }: {
   direction: WizardDirectionView;
   stepPath: string;
   preview: (path: string) => string;
   canSwap: boolean;
-  isOwner: boolean;
+  /** Building a new Site adds to the bill, so only owners build one; a redesign (#301) changes a Site the Designer may already design. */
+  mayBuild: boolean;
   swapError: string | null;
 }) {
   const name = `Direction ${direction.number}`;
@@ -157,7 +158,7 @@ function DirectionCard({
       {direction.asked ? <p className="text-sm text-muted-foreground">{`Asked for: ${direction.asked}`}</p> : null}
       <p>{direction.why}</p>
       {/* Building adds a billed Site, so only owners build; a Designer asks them (#296). */}
-      {isOwner ? (
+      {mayBuild ? (
         <p>
           <Button asChild>
             <Link href={`${stepPath}/directions/${direction.id}/build`}>

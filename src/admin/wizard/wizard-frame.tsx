@@ -28,7 +28,7 @@ export function WizardFrame({
 }: {
   base: string;
   /** The wizard so far; null before step 1 is first sent. */
-  wizard: Pick<WizardView, "id" | "answered" | "reachable"> | null;
+  wizard: Pick<WizardView, "id" | "answered" | "reachable" | "siteName"> | null;
   step: WizardStepId;
   intro?: ReactNode;
   children: ReactNode;
@@ -70,7 +70,7 @@ export function WizardFrame({
         </p>
       </nav>
       <div className="max-w-2xl">
-        <p className="text-sm font-medium text-muted-foreground">New Site</p>
+        <p className="text-sm font-medium text-muted-foreground">{wizard?.siteName ? `Redesign ${wizard.siteName}` : "New Site"}</p>
         <h1 className="mt-1 text-3xl leading-[1.1] font-semibold">{stepTitle(step)}</h1>
         {intro ? <div className="mt-2 text-muted-foreground">{intro}</div> : null}
         <div className="mt-6">{children}</div>
