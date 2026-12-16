@@ -54,7 +54,7 @@ describe("Social accounts", () => {
     const artistId = artistPath.split("/").at(-1)!;
     await post(`${artistPath}/sites`, { name: `Social ${run}`, subdomain: `social-${run}` });
     const billing = await send(adminHost, "/midnight-mango/billing", { cookie });
-    const siteId = new RegExp(`<form[^>]*>(?:(?!</form>).)*?name="site" value="([^"]+)"(?:(?!</form>).)*?Plan for Social ${run}`, "s").exec(billing.body)![1];
+    const siteId = new RegExp(`/billing/sites/([^/"]+)/plan"[^>]*>Change<span class="sr-only"> Plan for Social ${run}<`).exec(billing.body)![1];
     expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "plus" })).headers.location).toBe("/midnight-mango/billing?plan=1#sites");
     await getDb().insert(socialAccounts).values({ artistId, network: "facebook", externalId: "e2e-page", name: "E2E Page", accessTokenEncrypted: encryptSecret("not-a-real-token") });
 

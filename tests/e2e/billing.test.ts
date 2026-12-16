@@ -25,7 +25,7 @@ describe("Billing", () => {
     expect(page.status).toBe(200);
     expect(page.body).toContain("Billing isn&#x27;t switched on yet");
     expect(page.body).toContain("plus VAT");
-    expect(page.body).toContain("£12.00 per Site a month on Standard");
+    expect(page.body).toContain("£12.00</span> per Site a month");
     expect(page.body).toContain("The Undertones");
   });
 
@@ -40,8 +40,8 @@ describe("Billing", () => {
 
   it("puts a Site on Plus, and asks before moving it back to Standard", async () => {
     const page = await send(adminHost, "/midnight-mango/billing", { cookie });
-    expect(page.body).toContain("£17.00 on Plus");
-    const siteId = /name="site" value="([^"]+)"/.exec(page.body)![1];
+    expect(page.body).toContain("£17.00</span> per Site a month");
+    const siteId = /\/billing\/sites\/([^/"]+)\/plan"/.exec(page.body)![1];
     expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "plus" })).headers.location).toBe("/midnight-mango/billing?plan=1#sites");
     // The price depends on the volume discount, and other files' Sites (one per Base template) can reach the 10-Site tier.
     expect((await send(adminHost, "/midnight-mango/billing", { cookie })).body).toMatch(/Plus: 1 Site at £\d+\.\d\d per month/);
@@ -56,8 +56,8 @@ describe("Billing", () => {
 
   it("puts a Site on Pro, lists Pro's AI steps before moving it back to Standard (#216)", async () => {
     const page = await send(adminHost, "/midnight-mango/billing", { cookie });
-    expect(page.body).toContain("£22.00 on Pro");
-    const siteId = /name="site" value="([^"]+)"/.exec(page.body)![1];
+    expect(page.body).toContain("£22.00</span> per Site a month");
+    const siteId = /\/billing\/sites\/([^/"]+)\/plan"/.exec(page.body)![1];
     expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "pro" })).headers.location).toBe("/midnight-mango/billing?plan=1#sites");
     expect((await send(adminHost, "/midnight-mango/billing", { cookie })).body).toMatch(/Pro: \d+ Sites? at £\d+\.\d\d per month/);
     expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "standard" })).headers.location).toBe(`/midnight-mango/billing/sites/${siteId}/standard`);
@@ -65,6 +65,29 @@ describe("Billing", () => {
     expect(confirm).toContain("30 AI site creator steps a month");
     expect(confirm).toContain("Keep Pro");
     expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "standard", confirm: "1" })).headers.location).toBe("/midnight-mango/billing?plan=1#sites");
+  });
+
+  it("changes a Site's Plan from cards showing what starts, what stops and the bill after (#261)", async () => {
+    const billing = (await send(adminHost, "/midnight-mango/billing", { cookie })).body;
+    expect(billing).toContain('aria-label="Plans"');
+    const siteId = /\/billing\/sites\/([^/"]+)\/plan"/.exec(billing)![1];
+    const screen = `/midnight-mango/billing/sites/${siteId}/plan`;
+    const cards = await send(adminHost, screen, { cookie });
+    expect(cards.status).toBe(200);
+    expect(cards.body).toContain("See what changes");
+    expect(cards.body).not.toContain("After the change");
+
+    const toPro = (await send(adminHost, `${screen}?plan=pro`, { cookie })).body;
+    expect(toPro).toContain("What starts");
+    expect(toPro).toContain("30 AI site creator steps a month");
+    expect(toPro).toContain("After the change");
+    expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "pro", confirm: "1" })).headers.location).toBe("/midnight-mango/billing?plan=1#sites");
+
+    const back = (await send(adminHost, `${screen}?plan=standard`, { cookie })).body;
+    expect(back).toContain("What stops");
+    expect(back).toContain("Keep Pro");
+    expect((await post("/midnight-mango/billing/plan", { site: siteId, plan: "standard", confirm: "1" })).headers.location).toBe("/midnight-mango/billing?plan=1#sites");
+    expect((await send(adminHost, "/midnight-mango/billing/sites/00000000-0000-0000-0000-000000000000/plan", { cookie })).status).toBe(404);
   });
 
   it("keeps the screen from people who aren't signed in", async () => {
