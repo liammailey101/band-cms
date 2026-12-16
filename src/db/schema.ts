@@ -2438,3 +2438,19 @@ export const platformSettings = pgTable(
   },
   (t) => [check("platform_settings_one_row", sql`${t.id} = 1`)],
 );
+
+/**
+ * Monthly recurring revenue as it stood at the end of each month (#278),
+ * written by the daily billing run so the Platform admin's business numbers
+ * have history: the last run of a month wins. Pence a month, ex-VAT.
+ */
+export const mrrSnapshots = pgTable("mrr_snapshots", {
+  /** "2026-12". */
+  month: text("month").primaryKey(),
+  mrrPence: integer("mrr_pence").notNull(),
+  payingWorkspaces: integer("paying_workspaces").notNull(),
+  billedStandard: integer("billed_standard").notNull(),
+  billedPlus: integer("billed_plus").notNull(),
+  billedPro: integer("billed_pro").notNull(),
+  takenAt: timestamp("taken_at", { withTimezone: true }).notNull().defaultNow(),
+});

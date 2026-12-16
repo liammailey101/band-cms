@@ -652,6 +652,13 @@
       "when": 1797404252708,
       "tag": "0092_ai_spend",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1797404266696,
+      "tag": "0093_mrr_snapshots",
+      "breakpoints": true
     }
   ]
 }

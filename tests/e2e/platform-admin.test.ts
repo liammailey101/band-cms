@@ -120,6 +120,7 @@ describe("Platform admin sign-in", () => {
     const [undertones] = await getDb().select().from(sites).where(eq(sites.subdomain, "undertones"));
     expect((await send(platformHost, `/workspaces/${mango.id}/sites/${undertones.id}`, { cookie: supportCookie })).status).toBe(404);
     expect((await send(platformHost, "/ai-spend", { cookie: supportCookie })).status).toBe(404);
+    expect((await send(platformHost, "/business", { cookie: supportCookie })).status).toBe(404);
     expect((await send(platformHost, `/workspaces/${mango.id}/sites/${undertones.id}/billing`, { form: { plan: "pro", freeUntil: "", reason: "x" }, cookie: supportCookie })).status).toBe(403);
     expect((await send(platformHost, `/workspaces/${mango.id}/free-builds`, { form: { count: "2", reason: "x" }, cookie: supportCookie })).status).toBe(403);
     expect((await send(platformHost, `/workspaces/${mango.id}`, { cookie: supportCookie })).body).not.toContain("Give free builds");
@@ -315,6 +316,9 @@ describe("Platform admin sign-in", () => {
 
   it("shows AI spend, takes a budget, and pauses the AI site creator for a Workspace (#277)", async () => {
     const slug = `pilot-${run}`;
+    const business = await send(platformHost, "/business", { cookie: ownerCookie });
+    expect(business.status).toBe(200);
+    expect(business.body).toContain("Monthly recurring revenue");
     const spend = await send(platformHost, "/ai-spend", { cookie: ownerCookie });
     expect(spend.status).toBe(200);
     expect(spend.body).toContain("AI spend");
@@ -440,7 +444,7 @@ describe("Platform admin in a browser", () => {
       const [plusSite] = await getDb().insert(sites).values({ artistId: plusArtist.id, name: "A11y Site", subdomain: `a11y-${colorScheme}-${run}`, plan: "pro" }).returning();
       const plusScreen = `/workspaces/${plusOwner.id}/sites/${plusSite.id}`;
       const [help] = await getDb().select({ id: helpRequests.id }).from(helpRequests).limit(1);
-      for (const path of [...(help ? [`/help-requests/${help.id}`, `/help-requests/${help.id}?form=reply&error=help-reply-missing&field=body`] : []), "/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, `/workspaces/${mango.id}?form=ai&error=free-builds-invalid&field=count&count=50`, `/workspaces/${mango.id}?form=standing&error=reason-missing&field=reason`, `/workspaces/${mango.id}?form=view-as&error=reason-missing&field=reason`, "/workspaces?view-as=ended", siteScreen, `${siteScreen}?error=date-not-future&field=freeUntil&freeUntil=2020-01-01`, `${siteScreen}?saved=1`, `/workspaces/${plusOwner.id}?form=closing&error=close-not-confirmed&field=understood`, `${plusScreen}?error=standard-needs-confirming&field=confirmedStandard&plan=standard`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/help-requests", "/help-requests?status=new", "/ai-spend", "/ai-spend?form=budget&error=ai-budget-invalid&field=budget&budget=lots", `/workspaces/${mango.id}?form=ai-pause&error=reason-missing&field=reason`, "/log", "/staff", "/staff?error=email-taken&field=email"]) {
+      for (const path of [...(help ? [`/help-requests/${help.id}`, `/help-requests/${help.id}?form=reply&error=help-reply-missing&field=body`] : []), "/", "/workspaces", "/workspaces?q=zzqqxx", `/workspaces/${mango.id}`, `/workspaces/${mango.id}?form=ai&error=free-builds-invalid&field=count&count=50`, `/workspaces/${mango.id}?form=standing&error=reason-missing&field=reason`, `/workspaces/${mango.id}?form=view-as&error=reason-missing&field=reason`, "/workspaces?view-as=ended", siteScreen, `${siteScreen}?error=date-not-future&field=freeUntil&freeUntil=2020-01-01`, `${siteScreen}?saved=1`, `/workspaces/${plusOwner.id}?form=closing&error=close-not-confirmed&field=understood`, `${plusScreen}?error=standard-needs-confirming&field=confirmedStandard&plan=standard`, "/workspaces/new", "/workspaces/new?error=address-taken&field=slug", "/help-requests", "/help-requests?status=new", "/business", "/ai-spend", "/ai-spend?form=budget&error=ai-budget-invalid&field=budget&budget=lots", `/workspaces/${mango.id}?form=ai-pause&error=reason-missing&field=reason`, "/log", "/staff", "/staff?error=email-taken&field=email"]) {
         expect(await violations(page, platform(path)), `${colorScheme} ${path}`).toEqual([]);
       }
       const memberHref = await page.locator('main a[href^="/staff/"]').first().getAttribute("href");
