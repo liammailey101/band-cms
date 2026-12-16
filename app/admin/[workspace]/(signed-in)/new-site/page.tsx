@@ -5,6 +5,7 @@ import { SectionCard } from "@/admin/components/section-card";
 import { Notice } from "@/admin/components/notice";
 import { problemsFromQuery } from "@/admin/forms/problems";
 import { adminPath, requireStaff } from "@/admin/request-context";
+import { Badge } from "@/admin/ui/badge";
 import { Button } from "@/admin/ui/button";
 import { formatSiteDateTime } from "@/content/dates";
 import { getDb } from "@/db/client";
@@ -47,6 +48,11 @@ export default async function NewSitePage({ params, searchParams }: Props) {
                   <Link href={adminPath(slug, `/new-site/${w.id}/${w.resumeStep}`)} className="font-medium underline-offset-4 hover:underline">
                     {`New Site for ${w.artistName}`}
                   </Link>
+                  {w.waiting ? (
+                    <Badge variant="warning" className="ml-2">
+                      Waiting on you
+                    </Badge>
+                  ) : null}
                   <p className="text-sm text-muted-foreground">{`Last changed ${formatSiteDateTime(w.updatedAt)}${w.startedBy && staff.isOwner ? ` · started by ${w.startedBy}` : ""}`}</p>
                 </div>
                 <Button asChild variant="destructive-outline" size="sm">

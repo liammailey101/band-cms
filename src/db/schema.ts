@@ -1900,7 +1900,7 @@ export const designSteps = pgTable(
     newsPostIds: jsonb("news_post_ids").$type<string[]>().notNull().default([]),
     /** Artist profile text the creator proposed, waiting for a person to accept (#214). */
     profileProposal: jsonb("profile_proposal").$type<ProfileProposal>(),
-    /** "working" while the creator thinks, then "done" or "failed". */
+    /** "working" while the creator thinks, "asking" while it waits on its Creator asks (#300), then "done" or "failed". */
     status: text("status").notNull().default("working"),
     /** What the step was taken from (null for steps from before #216: the creator's). */
     allowance: text("allowance").$type<StepSource>(),
@@ -2310,3 +2310,45 @@ export const viewAsSessions = pgTable("view_as_sessions", {
   createdAt: createdAt(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 }, (t) => [index("view_as_sessions_workspace").on(t.workspaceId), index("view_as_sessions_platform_staff").on(t.platformStaffId)]);
+
+/** What a Creator ask wants: an answer to a question, or a file (a photo). */
+export type CreatorAskKind = "question" | "file";
+
+/**
+ * A Creator ask (CONTEXT.md, #300): a question or a request for a file the AI
+ * site creator put to the Designer, in a refining step (which waits, then
+ * carries on once every ask is answered) or in a New Site wizard (before its
+ * directions). At most two per step or wizard. Open until answered, sent a
+ * file, or skipped ("Skip, you choose").
+ */
+export const creatorAsks = pgTable(
+  "creator_asks",
+  {
+    id: id(),
+    stepId: uuid("step_id").references(() => designSteps.id, { onDelete: "cascade" }),
+    wizardId: uuid("wizard_id").references(() => siteWizards.id, { onDelete: "cascade" }),
+    /** 1 or 2, in the order the creator asked. */
+    number: integer("number").notNull(),
+    kind: text("kind").$type<CreatorAskKind>().notNull(),
+    /** The question, or for a file exactly what it is for and how big, in the creator's words. */
+    text: text("text").notNull(),
+    /** Short answers to pick from (a question only); none for a typed answer. */
+    choices: jsonb("choices").$type<string[]>().notNull().default([]),
+    /** The Designer's answer, or for a file what was sent, in words for the creator. */
+    answer: text("answer"),
+    /** The photo sent: in the Artist's media library (a step), or a Site photo of the wizard. */
+    mediaId: uuid("media_id").references(() => media.id, { onDelete: "set null" }),
+    wizardPhotoId: uuid("wizard_photo_id").references(() => siteWizardPhotos.id, { onDelete: "set null" }),
+    /** "Skip, you choose": the creator decides. */
+    skipped: boolean("skipped").notNull().default(false),
+    answeredBy: uuid("answered_by").references(() => staff.id, { onDelete: "set null" }),
+    /** Null while the ask is open. */
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("creator_asks_step_number").on(t.stepId, t.number),
+    uniqueIndex("creator_asks_wizard_number").on(t.wizardId, t.number),
+    check("creator_asks_one_owner", sql`(${t.stepId} is null) <> (${t.wizardId} is null)`),
+  ],
+);

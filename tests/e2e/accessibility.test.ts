@@ -4,7 +4,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from "playwrig
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { baseUrl, platformDomain, send } from "./http";
 import { adminHost, latestLinkFor, signInAs } from "./outbox";
-import { grantCreator } from "@/ai/creator-purchase";
+import { grantCreator, grantStepPack } from "@/ai/creator-purchase";
 import { getDb } from "@/db/client";
 import { DEFAULT_PAGES } from "@/wireframes/wireframes";
 import { and, eq } from "drizzle-orm";
@@ -41,6 +41,8 @@ let designWaitingScreen = "";
 let designPreviewUrl = "";
 let designConfirmScreen = "";
 let refineScreen = "";
+let askingRefineScreen = "";
+let wizardAsksPath = "";
 let mediaItemPath = "";
 let inviteeId = "";
 let newsPostPath = "";
@@ -143,6 +145,14 @@ beforeAll(async () => {
   await send(adminHost, `${wizardAskedPath}/directions/ask`, { method: "POST", cookie: ownerCookie });
   await send(adminHost, `${wizardAskedPath}/directions/mix`, { form: { instruction: "the colours of 2 with the type of 1" }, cookie: ownerCookie });
   wizardBuildPath = /href="([^"]+\/directions\/[0-9a-f-]{36}\/build)"/.exec((await send(adminHost, `${wizardAskedPath}/directions`, { cookie: ownerCookie })).body)![1];
+  // A wizard whose creator asks for a photo before designing (#300).
+  const asksWizard = await send(adminHost, "/midnight-mango/new-site/start", { form: { artist: undertonesId }, cookie: ownerCookie });
+  wizardAsksPath = (asksWizard.headers.location as string).replace(/\/photos$/, "").replace(/^https?:\/\/[^/]+/, "");
+  await send(adminHost, `${wizardAsksPath}/purpose/save`, { form: { purpose: "touring" }, cookie: ownerCookie });
+  await send(adminHost, `${wizardAsksPath}/features/save`, { form: { features: ["news"] }, cookie: ownerCookie });
+  await send(adminHost, `${wizardAsksPath}/brief/save`, { form: { brief: "Ask for a photo first." }, cookie: ownerCookie });
+  await send(adminHost, `${wizardAsksPath}/check/save`, { method: "POST", cookie: ownerCookie });
+  await send(adminHost, `${wizardAsksPath}/directions/ask`, { method: "POST", cookie: ownerCookie });
   const fresh = await send(adminHost, "/midnight-mango/new-site/start", { form: { artist: undertonesId }, cookie: ownerCookie });
   wizardFreshPath = (fresh.headers.location as string).replace(/\/photos$/, "").replace(/^https?:\/\/[^/]+/, "");
   await send(adminHost, `${wizardFreshPath}/purpose/save`, { form: { purpose: "touring" }, cookie: ownerCookie });
@@ -178,6 +188,11 @@ beforeAll(async () => {
   // The Plus Site's News Page switched to another layout (#299), so its settings offer Undo and Match the look.
   const [plusNews] = await getDb().select({ id: pages.id }).from(pages).where(and(eq(pages.siteId, plusSiteId), eq(pages.path, "/news")));
   newsBuilder = `/midnight-mango/pages/${plusNews.id}`;
+  // The Plus Site refined with a step pack, its creator asking a question and for a photo (#300).
+  await grantStepPack(getDb(), plusSiteId);
+  const refining = await send(adminHost, `/midnight-mango/sites/${plusSiteId}/design/refine`, { method: "POST", cookie: ownerCookie });
+  askingRefineScreen = String(refining.headers.location).replace(/^https?:\/\/[^/]+/, "");
+  await send(adminHost, `${askingRefineScreen}/step`, { form: { suggestion: "ask me and ask for a photo" }, cookie: ownerCookie });
   await send(adminHost, `${newsBuilder}/layouts/try`, { form: { wireframe: "news-text-index" }, cookie: ownerCookie });
   const launchPreview = await send(adminHost, `${launchBuilder}/preview`, { method: "POST", cookie: ownerCookie });
   launchPreviewUrl = `${baseUrl.protocol}//${addedSites.plus}.${platformDomain}${port}${new URL(launchPreview.headers.location as string).pathname}`;
@@ -612,6 +627,10 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Design with AI with a reference screenshot error", () => designWaitingScreen.replace("#", "&error=reference-screenshots-missing&field=reference1#")],
     ["Design with AI with a reference site error", () => `/midnight-mango${sitePath}/design?error=reference-url-invalid&field=references`],
     ["Refine with AI with a step", () => refineScreen],
+    ["Refine with AI waiting on the creator's asks", () => `${askingRefineScreen}?asked=1`],
+    ["Look screen with asks waiting", () => `/midnight-mango/sites/${plusSiteId}/look`],
+    ["New Site wizard, the creator asking before its directions", () => `${wizardAsksPath}/directions`],
+    ["New Sites with one waiting on you", () => "/midnight-mango/new-site"],
     ["Refine with AI with a suggestion error", () => `${refineScreen.split("?")[0]}?error=step-missing&field=suggestion`],
     ["Refine with AI with an aim error", () => `${refineScreen.split("?")[0]}?error=aim-not-found&field=aim`],
     ["Media library", () => `/midnight-mango/artists/${undertonesId}/media?uploaded=1`],

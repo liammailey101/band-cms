@@ -11,7 +11,8 @@ export const maxDuration = 300;
 export async function POST(request: Request, { params }: WizardRouteContext) {
   const { workspace, wizard } = await params;
   return handleStaffForm(request, workspace, `/new-site/${wizard}/directions`, async (signedIn) => {
-    await askWizardDirections(getDb(), signedIn.staff, wizard, configuredDesignModel());
-    return `/new-site/${wizard}/directions`;
+    const outcome = await askWizardDirections(getDb(), signedIn.staff, wizard, configuredDesignModel());
+    // The creator asked the Designer first (#300): its asks show on the same screen.
+    return outcome === "asking" ? `/new-site/${wizard}/directions#asks` : `/new-site/${wizard}/directions`;
   });
 }

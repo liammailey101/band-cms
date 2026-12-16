@@ -4,20 +4,25 @@ import { WorkspaceError } from "../admin/workspace-error";
 import { componentRegistry, type ComponentRegistry } from "../components/registry";
 import type { Db } from "../db/client";
 import { isUniqueViolation } from "../db/errors";
-import { designSteps, newsPosts, staff, type DesignStepBefore, type PageDraft, type ProfileProposal, type StoredAim } from "../db/schema";
+import { creatorAsks, designSteps, newsPosts, staff, type DesignStepBefore, type PageDraft, type ProfileProposal, type StoredAim } from "../db/schema";
 import { saveArtistProfileText } from "../content/artist-profile";
 import { startAiNewsDrafts } from "../content/news";
 import { log } from "../observability/log";
 import { setSiteDrafts, siteDrafts, type SiteDraft } from "../page-builder/page-builder";
 import { checkCustomCss } from "../themes/custom-css";
 import { addThemeVersion, loadSiteTheme } from "../themes/themes";
-import type { DesignModel, RefineRequest, SiteState, StepAnswer, StepPicture } from "./design-model";
-import { aimAt, storedAim, type SentAim } from "./design-aim";
+import type { AskAnswered, DesignModel, RefineRequest, SiteState, StepAnswer, StepPicture } from "./design-model";
+import { aimAt, storedAim, type Aim, type SentAim } from "./design-aim";
+import { asksFrom, asksInWords, asksOfSteps, checkedAnswer, isOpen, recordAnswer, storeAsks, ASK_FILE_MAX_BYTES, ASK_PHOTO_TAG, type AskReply } from "./creator-asks";
 import { checkDesign, type DesignCheckRun } from "./design-checks";
 import { failuresProblem } from "./page-checks";
 import { artistWordsOf, checkWords } from "./design-words";
 import { askLogged, briefMaterialOf, contextFor, cssProblem, sessionForDesign, usableImages } from "./design-sessions";
 import { requireStepAllowed, stepAllowance } from "./creator-purchase";
+import { isUuid } from "../admin/uuid";
+import { inspectUpload } from "../media/inspect";
+import { deleteMedia, uploadMedia } from "../media/media";
+import type { MediaStorage } from "../media/storage";
 
 /**
  * Refining a built Site in steps (CONTEXT.md: Design session; #211). Each
@@ -214,7 +219,6 @@ export async function takeDesignStep(
   model: DesignModel | null,
   options: { now?: Date; check?: DesignCheckRun } = {},
 ) {
-  const { check } = options;
   const startedAt = Date.now();
   const { site, session } = await builtSession(db, actor, siteId, sessionId);
   if (!model) throw new WorkspaceError("ai-not-set-up");
@@ -234,6 +238,9 @@ export async function takeDesignStep(
     .returning({ number: designSteps.number });
   for (const { number } of cutOff) log.warn("design.step_failed", { designSessionId: session.id, number, failure: "failed", cutOff: true });
   const step = await db.transaction(async (tx) => {
+    // A step waiting on its Creator asks (#300) is answered or skipped first.
+    const [waiting] = await tx.select({ id: designSteps.id }).from(designSteps).where(and(eq(designSteps.sessionId, session.id), eq(designSteps.status, "asking"))).limit(1);
+    if (waiting) throw new WorkspaceError("design-step-asking");
     // Within the creator's 30 days and fair-use caps (#215), the Pro Plan's steps this month (#216), or a step pack (#217).
     const taken = await requireStepAllowed(tx, siteId, now);
     const [{ last }] = await tx.select({ last: count() }).from(designSteps).where(eq(designSteps.sessionId, session.id));
@@ -249,7 +256,27 @@ export async function takeDesignStep(
     }
   });
   log.info("design.step_started", { designSessionId: session.id, number: step.number, pictures: pictures.length, aimed: aim !== null });
+  return runStep(db, actor, { site, session, step, startedAt }, { suggestion, pictures, aim, answers: [], mayAsk: true, alsoUsable: [] }, model, options.check);
+}
 
+/** What one run of a step works from: the suggestion, and once its Creator asks are answered (#300), the answers and any photos sent. */
+type StepInput = { suggestion: string; pictures: StepPicture[]; aim: Aim | null; answers: AskAnswered[]; mayAsk: boolean; alsoUsable: readonly string[] };
+
+/**
+ * Run a step that is "working": ask the model, then either keep its Creator
+ * asks and wait ("asking"), or put its answer into the Drafts, check it and
+ * let the creator fix what fails. Returns the step's number, whether it
+ * changed anything, and whether it waits on the Designer.
+ */
+async function runStep(
+  db: Db,
+  actor: Actor,
+  { site, session, step, startedAt }: Pick<Awaited<ReturnType<typeof builtSession>>, "site" | "session"> & { step: { id: string; number: number }; startedAt: number },
+  { suggestion, pictures, aim, answers, mayAsk, alsoUsable }: StepInput,
+  model: DesignModel,
+  check: DesignCheckRun | undefined,
+): Promise<{ number: number; ok: boolean; asking?: true }> {
+  const siteId = site.id;
   try {
     const earlier = await db
       .select({ suggestion: designSteps.suggestion, reply: designSteps.reply })
@@ -258,7 +285,7 @@ export async function takeDesignStep(
       .orderBy(asc(designSteps.number));
     const pages = await siteDrafts(db, siteId);
     const material = await briefMaterialOf(db, session.id);
-    const usable = usableImages(material);
+    const usable = new Set([...usableImages(material), ...alsoUsable]);
     const { customCss } = await loadSiteTheme(db, siteId, { preview: true });
     const state: SiteState = { customCss, pages: pages.map(({ path, title, draft }) => ({ path, title, components: draft.components })), artist: await artistWordsOf(db, site.artistId) };
     // Only those who may add Content get News posts started as Drafts; for a Designer, the preview's sample content stands in (LL, Dec 14).
@@ -278,8 +305,25 @@ export async function takeDesignStep(
       mayWriteNews,
       pictures,
       aim,
+      mayAsk,
+      answers,
     };
     let answer = await askLogged(session.id, model, () => model.refine(request));
+    // Creator asks (#300): the step waits on the Designer, changing nothing yet; answering them carries it on, as the same step.
+    const asks = mayAsk && answer.ok ? asksFrom(answer.answer.asks) : [];
+    if (answer.ok && asks.length > 0) {
+      const reply = replyOf(answer.answer);
+      const asked = await db.transaction(async (tx) => {
+        const [still] = await tx.select({ status: designSteps.status }).from(designSteps).where(eq(designSteps.id, step.id)).for("update");
+        if (still?.status !== "working") return false;
+        await storeAsks(tx, { stepId: step.id }, asks);
+        await tx.update(designSteps).set({ status: "asking", reply }).where(eq(designSteps.id, step.id));
+        return true;
+      });
+      if (!asked) return { number: step.number, ok: false };
+      log.info("design.step_asking", { designSessionId: session.id, number: step.number, asks: asks.length, files: asks.filter((a) => a.kind === "file").length });
+      return { number: step.number, ok: true, asking: true };
+    }
     let checked = answer.ok ? await verify(answer.answer) : null;
     if (answer.ok && checked && !checked.ok) {
       log.info("design.answer_refused", { designSessionId: session.id, problem: checked.problem });
@@ -347,6 +391,84 @@ export async function takeDesignStep(
 }
 
 /**
+ * Answer one of a waiting step's Creator asks (#300): with a typed or picked
+ * answer, a photo (which goes into the Artist's media library, its alt text
+ * written before it can be published), or "Skip, you choose". Once every ask
+ * of the step is answered the step carries on, as the same step and at no
+ * extra cost: the creator gets the answers, may place the photos, and may
+ * not ask again. Returns the step's number and, if it carried on, whether
+ * it changed anything.
+ */
+export async function answerStepAsk(
+  db: Db,
+  actor: Actor,
+  siteId: string,
+  sessionId: string,
+  askId: string,
+  reply: AskReply,
+  model: DesignModel | null,
+  options: { check?: DesignCheckRun; storage?: MediaStorage; now?: Date } = {},
+): Promise<{ number: number; carriedOn: boolean; ok: boolean; asking?: true }> {
+  const startedAt = Date.now();
+  const { site, session } = await builtSession(db, actor, siteId, sessionId);
+  if (!model) throw new WorkspaceError("ai-not-set-up");
+  if (!isUuid(askId)) throw new WorkspaceError("ask-not-found");
+  const [found] = await db
+    .select({ ask: creatorAsks, step: designSteps })
+    .from(creatorAsks)
+    .innerJoin(designSteps, eq(creatorAsks.stepId, designSteps.id))
+    .where(and(eq(creatorAsks.id, askId), eq(designSteps.sessionId, session.id)));
+  if (!found || found.step.status !== "asking") throw new WorkspaceError("ask-not-found");
+  const { ask, step } = found;
+  if (!isOpen(ask)) throw new WorkspaceError("ask-answered");
+
+  if (reply.kind === "skip") await recordAnswer(db, ask.id, { answer: null, skipped: true }, actor.id, options.now);
+  else if (reply.kind === "answer") await recordAnswer(db, ask.id, { answer: checkedAnswer(reply.answer) }, actor.id, options.now);
+  else {
+    const file = reply.file;
+    if (file.size === 0) throw new WorkspaceError("ask-file-missing", "file");
+    if (file.size > ASK_FILE_MAX_BYTES) throw new WorkspaceError("ask-file-too-big", "file");
+    const inspected = await inspectUpload(new Uint8Array(await file.arrayBuffer()));
+    if (!inspected.ok || inspected.kind !== "image") throw new WorkspaceError("ask-file-unsupported", "file");
+    // Tagged like brief images, so the library's compulsory photo tag is met; alt text is written before it can be published.
+    const item = await uploadMedia(db, actor, site.artistId, file, { storage: options.storage, tags: { names: [ASK_PHOTO_TAG], createSimilar: true } });
+    const size = item.width && item.height ? `, ${item.width} by ${item.height} pixels` : "";
+    try {
+      await recordAnswer(db, ask.id, { answer: `Sent a photo, "${item.filename}"${size}, media id ${item.id}. Place it with a picture setting where you asked for it.`, mediaId: item.id }, actor.id, options.now);
+    } catch (error) {
+      // Answered meanwhile (another tab): the photo isn't kept.
+      await deleteMedia(db, actor, site.artistId, item.id, { storage: options.storage });
+      throw error;
+    }
+    log.info("design.ask_file_sent", { designSessionId: session.id, number: step.number, mediaId: item.id });
+  }
+  log.info("design.ask_answered", { designSessionId: session.id, number: step.number, ask: ask.number, how: reply.kind });
+
+  const asks = await asksOfSteps(db, [step.id]);
+  if (asks.some(isOpen)) return { number: step.number, carriedOn: false, ok: true, asking: true };
+  // The last answer carries the step on: only one request gets to. It starts its time again, so the cut-off for a stuck step counts from now.
+  const [resumed] = await db
+    .update(designSteps)
+    .set({ status: "working", createdAt: new Date() })
+    .where(and(eq(designSteps.id, step.id), eq(designSteps.status, "asking")))
+    .returning({ id: designSteps.id });
+  if (!resumed) return { number: step.number, carriedOn: false, ok: true };
+  log.info("design.step_resumed", { designSessionId: session.id, number: step.number });
+  // The part it was aimed at, if it is still there; the pictures sent with the suggestion are not kept.
+  let aim: Aim | null = null;
+  if (step.aim) {
+    try {
+      aim = aimAt({ componentId: step.aim.componentId, part: step.aim.part ?? undefined }, await siteDrafts(db, siteId));
+    } catch {
+      aim = null;
+    }
+  }
+  const alsoUsable = asks.flatMap((a) => (a.mediaId ? [a.mediaId] : []));
+  const run = await runStep(db, actor, { site, session, step, startedAt }, { suggestion: step.suggestion, pictures: [], aim, answers: asksInWords(asks), mayAsk: false, alsoUsable }, model, options.check);
+  return { number: step.number, carriedOn: true, ok: run.ok };
+}
+
+/**
  * Go back to just after step `to` (0: before the first step): every later
  * step still in place is undone, newest first, putting back the Drafts and
  * CSS it replaced. That includes hand edits made to those Pages since, as
@@ -401,7 +523,7 @@ export type DesignStepSummary = {
   suggestion: string;
   fileNames: string[];
   aim: StoredAim | null;
-  status: "working" | "done" | "failed";
+  status: "working" | "asking" | "done" | "failed";
   reply: string | null;
   /** "refused": the model declined; "failed": no usable answer; "changed": the CSS was changed by hand meanwhile. */
   failure: "refused" | "failed" | "changed" | null;
@@ -412,7 +534,12 @@ export type DesignStepSummary = {
   newsPosts: { id: string; title: string }[];
   /** Artist profile text it proposed, and whether a person has answered (#214). */
   profileProposal: ProfileProposal | null;
+  /** What the creator asked the Designer in this step (#300), and how each was answered. */
+  asks: StepAsk[];
 };
+
+/** A Creator ask as the refining screen shows it. */
+export type StepAsk = { id: string; number: number; kind: "question" | "file"; text: string; choices: string[]; open: boolean; answer: string | null; skipped: boolean; mediaId: string | null };
 
 /** A built session's steps for the refining screen, oldest first, and how many used the creator. */
 export async function designStepsFor(db: Db, actor: Actor, siteId: string, sessionId: string) {
@@ -423,6 +550,7 @@ export async function designStepsFor(db: Db, actor: Actor, siteId: string, sessi
     .leftJoin(staff, eq(designSteps.createdBy, staff.id))
     .where(eq(designSteps.sessionId, session.id))
     .orderBy(asc(designSteps.number));
+  const asks = await asksOfSteps(db, rows.map(({ step }) => step.id));
   const madeIds = rows.flatMap(({ step }) => step.newsPostIds);
   const made = madeIds.length
     ? await db.select({ id: newsPosts.id, title: newsPosts.title, draft: newsPosts.draft }).from(newsPosts).where(and(inArray(newsPosts.id, madeIds), eq(newsPosts.artistId, site.artistId)))
@@ -441,6 +569,9 @@ export async function designStepsFor(db: Db, actor: Actor, siteId: string, sessi
     // A post deleted since is left out.
     newsPosts: step.newsPostIds.flatMap((id) => made.filter((m) => m.id === id).map((m) => ({ id, title: m.draft?.title ?? m.title }))),
     profileProposal: step.profileProposal,
+    asks: asks
+      .filter((a) => a.stepId === step.id)
+      .map((a) => ({ id: a.id, number: a.number, kind: a.kind, text: a.text, choices: a.choices, open: isOpen(a), answer: a.answer, skipped: a.skipped, mediaId: a.mediaId })),
   }));
   return {
     site,

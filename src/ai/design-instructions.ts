@@ -1,6 +1,6 @@
 import type { DirectionLook, InspirationTag } from "../db/schema";
 import { tagWords } from "../wizard/inspiration-tags";
-import type { DesignContext, DirectionsRequest, MixRequest, QuestionsRequest, RefineRequest, WireframeLook, WizardDesignContext, WizardDirectionsRequest, WizardMixRequest } from "./design-model";
+import { CREATOR_ASKS_MAX, type DesignContext, type DirectionsRequest, type MixRequest, type QuestionsRequest, type RefineRequest, type WireframeLook, type WizardDesignContext, type WizardDirectionsRequest, type WizardMixRequest } from "./design-model";
 import { STYLE_EXAMPLES, type StyleExample } from "./style-examples";
 
 /**
@@ -126,6 +126,18 @@ function artistWords(request: RefineRequest) {
  * Ask for one refining step on the built Site. The Site's state is read
  * afresh for every step, so hand edits since the last one are in it and kept.
  */
+/** What the step may ask the Designer, or what they answered (#300). */
+function asksPart(request: RefineRequest): string[] {
+  if (request.answers.length) {
+    return [`You asked the Designer first, and they answered (where they skipped, choose yourself):\n${request.answers.map((a) => `- ${a.asked}\n  ${a.answer}`).join("\n")}`, "Now make the change; you may not ask again in this step (leave the asks empty).", ""];
+  }
+  if (!request.mayAsk) return ["Leave the asks empty.", ""];
+  return [
+    `Only if you truly can't make this change well without it, you may ask the Designer first instead of changing anything: at most ${CREATOR_ASKS_MAX} asks, each a short question in plain British English (with 2 to 4 short answers to pick from, or none for a short typed answer), or a request for one photo saying exactly what it is for and how big (such as "a wide landscape band photo at least 2,000 pixels across for the home banner"). Then give only a reply saying what you need and why, the CSS unchanged and no other changes. They may skip and let you choose. Otherwise leave the asks empty.`,
+    "",
+  ];
+}
+
 export function refineMessage(request: RefineRequest) {
   const pages = request.site.pages.map((page) => `Page ${page.path} (${page.title}):\n${JSON.stringify(page.components)}`).join("\n\n");
   const earlier = request.earlier.length ? request.earlier.map((step, i) => `${i + 1}. Asked: ${step.suggestion}\n   You did: ${step.reply}`).join("\n") : "None yet.";
@@ -145,6 +157,7 @@ export function refineMessage(request: RefineRequest) {
     "",
     `The Designer asks now: ${request.suggestion}${pictures}${aimed(request)}`,
     "",
+    ...asksPart(request),
     "Make that change as one step. Give the whole custom CSS as it should be afterwards (unchanged if the step needs no CSS), any Component settings to change (the Page's address, the Component's id, and as JSON only the settings to change: text, numbers, choices, links and tick boxes, and a picture setting only to place a brief image that may be used on the Site, by its media id; not Content picks or rich text), and a reply of one or two plain sentences in British English telling the Designer what you changed.",
     request.mayWriteNews
       ? `Only if the Designer asks for words: you may write up to ${NEWS_IDEAS_MAX} new News posts (title, a one-sentence summary, and the body as paragraphs separated by blank lines, "## " starting a heading), which start as unpublished Drafts for a person to check.`
@@ -233,6 +246,7 @@ function wizardBriefOf(request: WizardDesignContext) {
     `What the Site is for: ${request.purpose}`,
     `Features: ${request.features.join(", ") || "none chosen"}`,
     request.answers.length ? `The Designer's answers to your design questions:\n${request.answers.map((a) => `- ${a}`).join("\n")}` : "",
+    request.asked.length ? `You asked the Designer, and they answered (where they skipped, choose yourself):\n${request.asked.map((a) => `- ${a.asked}\n  ${a.answer}`).join("\n")}` : "",
     `Kinds of Page the Site will have, each with the Page wireframes it may use (id (name: what it is)):\n${pages.join("\n")}`,
   ]
     .filter(Boolean)
@@ -250,7 +264,10 @@ export function wizardDirectionsMessage(request: WizardDirectionsRequest) {
   const earlier = request.earlier.length
     ? `\n\nDirections already offered, which the Designer wants alternatives to (make these new ones different from them):\n\n${request.earlier.map((look, i) => `Earlier direction ${i + 1}:\n${wireframeLookText(look)}`).join("\n\n")}`
     : "";
-  const ask = `${wizardBriefOf(request)}${earlier}\n\n${what}`;
+  const asking = request.mayAsk
+    ? `\n\nOnly if you truly can't design this well without it, you may ask the Designer first instead of giving directions: at most ${CREATOR_ASKS_MAX} asks, each a short question in plain British English (with 2 to 4 short answers to pick from, or none for a short typed answer), or a request for one photo saying exactly what it is for and how big (such as "a wide landscape band photo at least 2,000 pixels across for the home banner"). Then give no directions. They may skip and let you choose. Otherwise leave the asks empty.`
+    : "\n\nLeave the asks empty.";
+  const ask = `${wizardBriefOf(request)}${earlier}\n\n${what}${asking}`;
   if (!request.retry) return ask;
   const last = request.retry.answer.map((look, i) => `Direction ${i + 1}:\n${wireframeLookText(look)}`).join("\n\n");
   return `${ask}\n\nYour last answer could not be used: ${request.retry.problem}\nYour last answer was:\n${last}\n\nAnswer again with that fixed.`;

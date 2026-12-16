@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
+import { CreatorAsks, type AskProblems } from "@/admin/components/creator-asks";
 import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
 import { SelectField } from "@/admin/components/select-field";
@@ -39,7 +40,9 @@ export default async function WizardDirectionsStep({ params, searchParams }: Wiz
   const stepPath = `${base}/new-site/${wizard.id}`;
   const previewOrigin = siteAddress(adminOrigin(await headers()), PREVIEW_LABEL, platformDomain());
   const now = new Date();
-  const canAsk = shown.checked && shown.roundsLeft > 0;
+  const waiting = shown.asks.some((a) => a.open);
+  const canAsk = shown.checked && shown.roundsLeft > 0 && !waiting;
+  const askProblems: AskProblems = query.ask ? { askId: query.ask, problems } : null;
   const askLabel = shown.matchOwnSite ? "Show me a version of our own site" : shown.directions.length ? "Show me three more directions" : "Show me three directions";
   const intro = shown.matchOwnSite
     ? "The AI site creator makes one version of the new Site that looks like your own site. Open any of its Pages to check it."
@@ -47,7 +50,7 @@ export default async function WizardDirectionsStep({ params, searchParams }: Wiz
 
   return (
     <WizardFrame base={base} wizard={wizard} step="directions" intro={intro}>
-      <FormChecks idPrefix="wizard" problems={problems}>
+      <FormChecks idPrefix="wizard" problems={query.ask ? [] : problems}>
         <div className="grid gap-8">
           {!shown.checked ? (
             <Notice>
@@ -62,6 +65,15 @@ export default async function WizardDirectionsStep({ params, searchParams }: Wiz
           ) : null}
           {asked > 0 ? (
             <Notice>{`Asked: ${asked === 1 ? "your Workspace owner was" : `your ${asked} Workspace owners were`} emailed a link to these directions.`}</Notice>
+          ) : null}
+          {shown.asks.length > 0 && (waiting || shown.directions.length === 0) ? (
+            <section id="asks" tabIndex={-1} aria-labelledby="asks-heading" className="grid gap-3">
+              <h2 id="asks-heading" className="text-lg font-semibold">
+                {waiting ? "Before it designs, the creator asks" : "What the creator asked"}
+              </h2>
+              {query.answered === "all" ? <Notice>Thanks. The creator will use your answers: show the directions when you&apos;re ready.</Notice> : null}
+              <CreatorAsks asks={shown.asks} action={(askId) => `${stepPath}/asks/${askId}`} refused={askProblems} headingLevel={3} />
+            </section>
           ) : null}
           {shown.directions.length === 0 && canAsk ? (
             <form method="post" action={`${stepPath}/directions/ask`} className="grid justify-items-start gap-3">

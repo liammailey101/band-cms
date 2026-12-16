@@ -4,7 +4,7 @@ import { mayOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
-import { artistProfiles, artists, gigs, newsPosts, photoGalleries, releases, siteWizardImages, siteWizardLinks, siteWizardPhotos, siteWizards, songs, staff, videoGalleries } from "../db/schema";
+import { artistProfiles, artists, creatorAsks, gigs, newsPosts, photoGalleries, releases, siteWizardImages, siteWizardLinks, siteWizardPhotos, siteWizards, songs, staff, videoGalleries } from "../db/schema";
 import { inspectUpload } from "../media/inspect";
 import { mediaStorage, type MediaStorage } from "../media/storage";
 import { log } from "../observability/log";
@@ -130,7 +130,14 @@ export async function saveWizardArtist(db: Db, actor: Actor, wizardId: string, i
 }
 
 /** Add photos for the Site (empty file slots ignored), up to WIZARD_PHOTOS_MAX in all. Kept with the wizard only. */
-export async function addWizardPhotos(db: Db, actor: Actor, wizardId: string, files: File[], storage: MediaStorage = mediaStorage()) {
+export async function addWizardPhotos(
+  db: Db,
+  actor: Actor,
+  wizardId: string,
+  files: File[],
+  storage: MediaStorage = mediaStorage(),
+  options: { keepAnswersChecked?: boolean } = {},
+): Promise<{ id: string; filename: string; width: number | null; height: number | null }[]> {
   await requireWizard(db, actor, wizardId);
   const given = files.filter((f) => f.size > 0);
   const [{ n }] = await db.select({ n: count() }).from(siteWizardPhotos).where(eq(siteWizardPhotos.wizardId, wizardId));
@@ -141,15 +148,21 @@ export async function addWizardPhotos(db: Db, actor: Actor, wizardId: string, fi
       const bytes = new Uint8Array(await file.arrayBuffer());
       const inspected = await inspectUpload(bytes);
       if (!inspected.ok || inspected.kind !== "image") throw new WorkspaceError("wizard-photo-unsupported", "photos");
-      return { file, bytes, contentType: inspected.contentType };
+      return { file, bytes, contentType: inspected.contentType, width: inspected.width ?? null, height: inspected.height ?? null };
     }),
   );
+  const added = [];
   for (const photo of checked) {
     const id = randomUUID();
+    const filename = photo.file.name.slice(0, 200) || "photo";
     await storage.put(wizardPhotoKey(wizardId, id), photo.bytes);
-    await db.insert(siteWizardPhotos).values({ id, wizardId, filename: photo.file.name.slice(0, 200) || "photo", contentType: photo.contentType, size: photo.bytes.length });
+    await db.insert(siteWizardPhotos).values({ id, wizardId, filename, contentType: photo.contentType, size: photo.bytes.length });
+    added.push({ id, filename, width: photo.width, height: photo.height });
   }
-  await saveAnswers(db, wizardId, {});
+  // A photo sent for a Creator ask (#300) answers the creator: the answers stay checked.
+  if (options.keepAnswersChecked) await db.update(siteWizards).set({ updatedAt: new Date() }).where(eq(siteWizards.id, wizardId));
+  else await saveAnswers(db, wizardId, {});
+  return added;
 }
 
 export async function removeWizardPhoto(db: Db, actor: Actor, wizardId: string, photoId: string, storage: MediaStorage = mediaStorage()) {
@@ -316,16 +329,22 @@ export async function wizardFor(db: Db, actor: Actor, wizardId: string) {
 /** The wizards this Staff member can carry on: all of the Workspace's for owners, their own for others. Newest first. */
 export async function wizardsFor(db: Db, actor: Actor) {
   const rows = await db
-    .select({ wizard: siteWizards, artistName: artists.name, startedBy: staff.name })
+    .select({
+      wizard: siteWizards,
+      artistName: artists.name,
+      startedBy: staff.name,
+      // The creator asked something not yet answered (#300).
+      waiting: sql<boolean>`exists (select 1 from ${creatorAsks} where ${creatorAsks.wizardId} = ${siteWizards.id} and ${creatorAsks.answeredAt} is null)`,
+    })
     .from(siteWizards)
     .leftJoin(artists, eq(artists.id, siteWizards.artistId))
     .leftJoin(staff, eq(staff.id, siteWizards.createdBy))
     .where(eq(siteWizards.workspaceId, actor.workspaceId))
     .orderBy(desc(siteWizards.updatedAt));
   const visible = [];
-  for (const { wizard, artistName, startedBy } of rows) {
+  for (const { wizard, artistName, startedBy, waiting } of rows) {
     if (!(await mayWorkOn(db, actor, wizard))) continue;
-    visible.push({ id: wizard.id, artistName: artistName ?? wizard.newArtistName ?? "", startedBy, updatedAt: wizard.updatedAt, resumeStep: resumeStep(wizard) });
+    visible.push({ id: wizard.id, artistName: artistName ?? wizard.newArtistName ?? "", startedBy, updatedAt: wizard.updatedAt, resumeStep: waiting ? ("directions" as const) : resumeStep(wizard), waiting });
   }
   return visible;
 }

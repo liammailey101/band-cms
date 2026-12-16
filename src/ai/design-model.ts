@@ -18,7 +18,7 @@ export interface DesignModel {
   /** Design questions for a New Site wizard's brief (#294): the core topics the brief leaves open, with answers tailored to it, and a few of its own. */
   questions(request: QuestionsRequest): Promise<DesignModelAnswer<QuestionsAnswer>>;
   /** Design directions on wireframes for a New Site wizard (#295): three, or one matching the Artist's own site. */
-  wizardDirections(request: WizardDirectionsRequest): Promise<DesignModelAnswer<WireframeLook[]>>;
+  wizardDirections(request: WizardDirectionsRequest): Promise<DesignModelAnswer<WizardDirectionsAnswer>>;
   /** One new wizard direction mixing those offered, as the Designer asked (#295). */
   wizardMix(request: WizardMixRequest): Promise<DesignModelAnswer<WireframeLook>>;
 }
@@ -30,6 +30,9 @@ export interface DesignModel {
  */
 export type WireframeLook = { name: string; why: string; siteWireframe: string; pages: { kind: string; wireframe: string }[]; css: string };
 
+/** A wizard's directions, or instead (#300) up to CREATOR_ASKS_MAX Creator asks to answer first. */
+export type WizardDirectionsAnswer = { directions: WireframeLook[]; asks?: AskIdea[] };
+
 /** What every wizard design request carries: the wizard's answers, and the wireframes and class names a design may use. */
 export type WizardDesignContext = Pick<DesignContext, "artistName" | "brief" | "images" | "references" | "classNames" | "fonts"> & {
   genre: string;
@@ -39,6 +42,8 @@ export type WizardDesignContext = Pick<DesignContext, "artistName" | "brief" | "
   features: string[];
   /** The Designer's answers to the design questions, in words (none when matching the Artist's own site). */
   answers: string[];
+  /** The Designer's answers to the creator's asks in this wizard (#300). */
+  asked: AskAnswered[];
   siteWireframes: { id: string; name: string; description: string; suits: string }[];
   /** Each kind of Page the Site will have, with the Page wireframes it may use. */
   pageKinds: { kind: string; title: string; wireframes: { id: string; name: string; description: string }[] }[];
@@ -49,6 +54,8 @@ export type WizardDesignContext = Pick<DesignContext, "artistName" | "brief" | "
 export type WizardDirectionsRequest = WizardDesignContext & {
   /** How many directions to give: three, or one when matching the Artist's own site. */
   count: number;
+  /** Whether the creator may ask the Designer first (#300): only before the wizard's first asks. */
+  mayAsk: boolean;
   /** Directions offered before, for a new set to differ from. */
   earlier: WireframeLook[];
   retry?: Retry<WireframeLook[]>;
@@ -166,6 +173,10 @@ export type RefineRequest = DesignContext & {
   aim: Aim | null;
   /** Whether the step may start News posts as Drafts: only for those who may add Content, never a Designer (LL, Dec 14). */
   mayWriteNews: boolean;
+  /** Whether the step may still ask the Designer (#300): not once its asks are answered. */
+  mayAsk: boolean;
+  /** The Designer's answers to this step's asks, once given. */
+  answers: AskAnswered[];
   retry?: Retry<StepAnswer>;
 };
 
@@ -188,7 +199,23 @@ export type StepAnswer = {
   componentChanges: { path: string; componentId: string; props: string }[];
   newsDrafts?: NewsIdea[];
   profileProposal?: ProfileIdea | null;
+  /** Creator asks (#300): instead of changing anything yet, a question or a file the step needs from the Designer, at most CREATOR_ASKS_MAX. */
+  asks?: AskIdea[];
 };
+
+/** At most this many Creator asks in one step (CONTEXT.md: Creator ask). */
+export const CREATOR_ASKS_MAX = 2;
+
+/**
+ * A Creator ask as the model puts it: a question, with a few short answers to
+ * pick from (or none, for a short typed answer), or a request for a file,
+ * saying exactly what it is for and how big, such as "a wide landscape band
+ * photo at least 2,000 pixels across for the home banner".
+ */
+export type AskIdea = { kind: "question"; text: string; choices: string[] } | { kind: "file"; text: string; choices?: never };
+
+/** How the Designer answered a Creator ask, in words for the model: their answer, "you choose", or the file they sent. */
+export type AskAnswered = { asked: string; answer: string };
 
 /** Tokens a model call used, for the log and the cost estimate. */
 export type ModelUsage = { model: string; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number };
