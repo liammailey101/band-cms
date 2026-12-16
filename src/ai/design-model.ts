@@ -166,6 +166,10 @@ export type RefineRequest = DesignContext & {
   aim: Aim | null;
   /** Whether the step may start News posts as Drafts: only for those who may add Content, never a Designer (LL, Dec 14). */
   mayWriteNews: boolean;
+  /** Whether the step may still ask the Designer (#300): not once its asks are answered. */
+  mayAsk: boolean;
+  /** The Designer's answers to this step's asks, once given. */
+  answers: AskAnswered[];
   retry?: Retry<StepAnswer>;
 };
 
@@ -188,7 +192,23 @@ export type StepAnswer = {
   componentChanges: { path: string; componentId: string; props: string }[];
   newsDrafts?: NewsIdea[];
   profileProposal?: ProfileIdea | null;
+  /** Creator asks (#300): instead of changing anything yet, a question or a file the step needs from the Designer, at most CREATOR_ASKS_MAX. */
+  asks?: AskIdea[];
 };
+
+/** At most this many Creator asks in one step (CONTEXT.md: Creator ask). */
+export const CREATOR_ASKS_MAX = 2;
+
+/**
+ * A Creator ask as the model puts it: a question, with a few short answers to
+ * pick from (or none, for a short typed answer), or a request for a file,
+ * saying exactly what it is for and how big, such as "a wide landscape band
+ * photo at least 2,000 pixels across for the home banner".
+ */
+export type AskIdea = { kind: "question"; text: string; choices: string[] } | { kind: "file"; text: string; choices?: never };
+
+/** How the Designer answered a Creator ask, in words for the model: their answer, "you choose", or the file they sent. */
+export type AskAnswered = { asked: string; answer: string };
 
 /** Tokens a model call used, for the log and the cost estimate. */
 export type ModelUsage = { model: string; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number };

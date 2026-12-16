@@ -1,5 +1,5 @@
 import type { DirectionLook } from "../db/schema";
-import { STAND_IN, type DesignModel, type DesignModelAnswer, type DirectionsRequest, type MixRequest, type ModelUsage, type QuestionsAnswer, type QuestionsRequest, type RefineRequest, type StepAnswer, type WireframeLook, type WizardDirectionsRequest, type WizardMixRequest } from "./design-model";
+import { STAND_IN, type AskIdea, type DesignModel, type DesignModelAnswer, type DirectionsRequest, type MixRequest, type ModelUsage, type QuestionsAnswer, type QuestionsRequest, type RefineRequest, type StepAnswer, type WireframeLook, type WizardDirectionsRequest, type WizardMixRequest } from "./design-model";
 import { CORE_TOPICS, DEFAULT_QUESTIONS, type CoreTopic } from "../wizard/question-topics";
 import { pictureFieldOf } from "./placed-images";
 import { RECORDED_DIRECTIONS } from "./recorded-designs";
@@ -108,7 +108,14 @@ function recordedStep(request: RefineRequest): StepAnswer {
     ? [{ title: `Stand-in news: ${said}`.slice(0, 120), summary: "A sample post the stand-in wrote.", body: "The first paragraph of a sample post.\n\nThe second paragraph." }]
     : [];
   const profileProposal = /\bbio\b/i.test(said) ? { shortBio: `Stand-in bio: ${said}`.slice(0, 500), longBio: null, genre: null } : null;
-  return { reply: `Stand-in step: noted "${said}" in the CSS and darkened the page a touch.`, css, componentChanges: [], newsDrafts, profileProposal };
+  // "ask me" puts a question to the Designer and "ask for a photo" asks for a banner photo (#300), before changing anything.
+  const asks: AskIdea[] = [
+    ...(/ask me/i.test(said) ? [{ kind: "question" as const, text: "Should the header feel calm or loud?", choices: ["Calm", "Loud"] }] : []),
+    ...(/ask for a photo/i.test(said) ? [{ kind: "file" as const, text: "A wide landscape band photo, at least 2,000 pixels across, for the home banner." }] : []),
+  ];
+  if (request.mayAsk && asks.length > 0) return { reply: "Stand-in step: I need something from you first.", css: request.site.customCss, componentChanges: [], asks };
+  const answered = request.answers.length ? `\n/* Answers: ${request.answers.map((a) => a.answer.replace(/\*\//g, "* /").slice(0, 120)).join(" | ")} */` : "";
+  return { reply: `Stand-in step: noted "${said}" in the CSS and darkened the page a touch.`, css: css + answered, componentChanges: [], newsDrafts, profileProposal };
 }
 
 /** Words in a brief that answer a core topic, for the stand-in's questions. */

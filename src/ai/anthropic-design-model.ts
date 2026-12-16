@@ -12,12 +12,18 @@ const Look = z.object({
   placements: z.array(z.object({ mediaId: z.string(), path: z.string() })),
 });
 const Directions = z.object({ directions: z.array(Look) });
+/** A Creator ask (#300): a question with a few short answers (or none, to type one), or a file, saying what it is for and how big. */
+const AskIdeaSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("question"), text: z.string(), choices: z.array(z.string()) }),
+  z.object({ kind: z.literal("file"), text: z.string() }),
+]);
 const Step = z.object({
   reply: z.string(),
   css: z.string(),
   componentChanges: z.array(z.object({ path: z.string(), componentId: z.string(), props: z.string() })),
   newsDrafts: z.array(z.object({ title: z.string(), summary: z.string(), body: z.string() })),
   profileProposal: z.object({ shortBio: z.string().nullable(), longBio: z.string().nullable(), genre: z.string().nullable() }).nullable(),
+  asks: z.array(AskIdeaSchema),
 });
 
 const Questions = z.object({
