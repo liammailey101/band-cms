@@ -8,6 +8,7 @@ import { FilterBar } from "@/admin/components/filter-bar";
 import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
 import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
+import { EmptyList } from "@/admin/components/empty-list";
 import { PageHeader } from "@/admin/components/page-header";
 import { pageRequestFor } from "@/admin/list-page-sizes";
 import { adminPath, requireStaff } from "@/admin/request-context";
@@ -51,67 +52,82 @@ export default async function FansScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={`${artist.name}: Fans`} back={{ href: adminPath(slug), label: "Artists" }}>
+      <PageHeader
+        title={`${artist.name}: Fans`}
+        back={{ href: adminPath(slug), label: "Artists" }}
+        actions={
+          fans.total > 0 || isFiltered(filter) ? (
+            <form method="post" action={`${base}/export`}>
+              <Button type="submit" aria-describedby="fans-download-hint">
+                Download all Fans (CSV)
+              </Button>
+            </form>
+          ) : null
+        }
+      >
         Fans join on any of {artist.name}&apos;s Sites with the Fan club Component, and sign in on all of them with the same email.{" "}
-        {fans.total === 1 ? "1 Fan" : `${fans.total.toLocaleString("en-GB")} Fans`}.
+        {fans.total === 1 ? "1 Fan" : `${fans.total.toLocaleString("en-GB")} Fans`}.{" "}
+        <span id="fans-download-hint">Downloads hold each Fan&apos;s email sign-up and when they agreed, and are recorded below.</span>
       </PageHeader>
       {query.deleted ? <Notice className="mb-6">{`Member ${query.deleted.replace(/\D/g, "")} deleted, with their personal data.`}</Notice> : null}
       <FormError message={workspaceErrorMessage(query.error)} className="mb-6" />
-      <form method="post" action={`${base}/export`} className="mb-6">
-        <Button type="submit" variant="outline">
-          Download all Fans (CSV)
-        </Button>
-        <p className="mt-2 text-sm text-muted-foreground">With each Fan&apos;s email sign-up and when they agreed. The download is recorded below.</p>
-      </form>
-      <FilterBar workspace={slug} path={`/artists/${artistId}/fans`} id="fans" spec={LIST_FILTERS["fans"]} filter={filter} total={fans.total} noun={["Fan", "Fans"]} keep={{ requestsPage: query.requestsPage }} />
-      {fans.total === 0 ? (
-        <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "No Fans match these filters." : "No Fans yet."}</p>
+      {fans.total === 0 && !isFiltered(filter) ? (
+        <EmptyList title="No Fans yet">
+          Add the Fan club Component to a Page of one of {artist.name}&apos;s Sites, and Fans who join there show here.
+        </EmptyList>
       ) : (
         <>
-          <BulkBar formId="fans-bulk" action={`${base}/export`} back="">
-            <input type="hidden" name="ticked" value="yes" />
-            <Button type="submit" variant="secondary" size="sm">
-              Download ticked Fans (CSV)
-            </Button>
-          </BulkBar>
-          <Table>
-            <TableCaption className="sr-only">Fans of {artist.name}, newest first</TableCaption>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-10">
-                  <SelectAllRows formId="fans-bulk" />
-                </TableHead>
-                <TableHead scope="col">Email</TableHead>
-                <TableHead scope="col">Member number</TableHead>
-                <TableHead scope="col">Joined</TableHead>
-                <TableHead scope="col">Email sign-up</TableHead>
-                <TableHead scope="col">Last signed in</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {fans.items.map((fan) => (
-                <TableRow key={fan.id}>
-                  <TableCell>
-                    <RowTick formId="fans-bulk" id={fan.id} name={fan.email} />
-                  </TableCell>
-                  <TableCell className="font-medium">
-                    <Link href={`${base}/${fan.id}`} className="underline underline-offset-4">
-                      {fan.email}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="tabular-nums">{fan.memberNumber}</TableCell>
-                  <TableCell className="whitespace-nowrap">{formatSiteDay(isoSiteDate(fan.createdAt), "short")}</TableCell>
-                  <TableCell>
-                    {fan.newsletterOptIn && fan.newsletterConsentAt
-                      ? `Yes, agreed ${formatSiteDay(isoSiteDate(fan.newsletterConsentAt), "short")}`
-                      : "No"}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">{fan.lastSignedInAt ? formatSiteDay(isoSiteDate(fan.lastSignedInAt), "short") : "Never"}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <ListPager workspace={slug} path={path} query={{ ...filter, requestsPage: query.requestsPage }} list="fans" paged={fans} noun={["Fan", "Fans"]} />
+          <FilterBar workspace={slug} path={`/artists/${artistId}/fans`} id="fans" spec={LIST_FILTERS["fans"]} filter={filter} total={fans.total} noun={["Fan", "Fans"]} keep={{ requestsPage: query.requestsPage }} />
+          {fans.total === 0 ? (
+            <p className="text-sm text-muted-foreground">No Fans match these filters.</p>
+          ) : (
+            <>
+              <BulkBar formId="fans-bulk" action={`${base}/export`} back="">
+                <input type="hidden" name="ticked" value="yes" />
+                <Button type="submit" variant="secondary" size="sm">
+                  Download ticked Fans (CSV)
+                </Button>
+              </BulkBar>
+              <Table data-cards="">
+                <TableCaption className="sr-only">Fans of {artist.name}, newest first</TableCaption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-10">
+                      <SelectAllRows formId="fans-bulk" />
+                    </TableHead>
+                    <TableHead scope="col">Email</TableHead>
+                    <TableHead scope="col">Member number</TableHead>
+                    <TableHead scope="col">Joined</TableHead>
+                    <TableHead scope="col">Email sign-up</TableHead>
+                    <TableHead scope="col">Last signed in</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {fans.items.map((fan) => (
+                    <TableRow key={fan.id}>
+                      <TableCell>
+                        <RowTick formId="fans-bulk" id={fan.id} name={fan.email} />
+                      </TableCell>
+                      <TableCell data-card="title" className="font-medium">
+                        <Link href={`${base}/${fan.id}`} className="underline underline-offset-4">
+                          {fan.email}
+                        </Link>
+                      </TableCell>
+                      <TableCell data-label="Member number" className="tabular-nums">{fan.memberNumber}</TableCell>
+                      <TableCell data-label="Joined" className="whitespace-nowrap">{formatSiteDay(isoSiteDate(fan.createdAt), "short")}</TableCell>
+                      <TableCell data-label="Email sign-up">
+                        {fan.newsletterOptIn && fan.newsletterConsentAt
+                          ? `Yes, agreed ${formatSiteDay(isoSiteDate(fan.newsletterConsentAt), "short")}`
+                          : "No"}
+                      </TableCell>
+                      <TableCell data-label="Last signed in" className="whitespace-nowrap">{fan.lastSignedInAt ? formatSiteDay(isoSiteDate(fan.lastSignedInAt), "short") : "Never"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <ListPager workspace={slug} path={path} query={{ ...filter, requestsPage: query.requestsPage }} list="fans" paged={fans} noun={["Fan", "Fans"]} />
+            </>
+          )}
         </>
       )}
       <section aria-labelledby="requests-heading" className="mt-10">

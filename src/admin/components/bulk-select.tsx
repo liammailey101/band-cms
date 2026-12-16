@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { cn } from "../ui/utils";
 
 /** The ticked rows of the list whose bulk form is `formId`. */
 function rowBoxes(formId: string) {
@@ -48,18 +49,47 @@ export function SelectAllRows({ formId }: { formId: string }) {
 
 /**
  * The bar of actions for the ticked rows: "3 selected", read out politely as it changes, and a button
- * for each action. Without JavaScript the count isn't shown, and sending with nothing ticked is refused.
+ * for each action. With JavaScript it shows only while a row is ticked, floating at the foot of the window; `ticked` rows (such as those of
+ * an "Are you sure?" just cancelled) start ticked. Without JavaScript it always shows, the count isn't
+ * shown, and sending with nothing ticked is refused.
  */
-export function BulkBar({ formId, action, back, children }: { formId: string; action: string; back: string; children: ReactNode }) {
+export function BulkBar({ formId, action, back, ticked: keep = [], children }: { formId: string; action: string; back: string; ticked?: readonly string[]; children: ReactNode }) {
   const ticked = useTicked(formId);
+  const kept = keep.join(",");
+  useEffect(() => {
+    if (!kept) return;
+    const ids = new Set(kept.split(","));
+    for (const box of rowBoxes(formId)) if (ids.has(box.value)) box.checked = true;
+    document.dispatchEvent(new Event("change"));
+  }, [formId, kept]);
+  const hidden = ticked !== null && ticked.count === 0;
   return (
-    <form id={formId} method="post" action={action} className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border bg-card px-3 py-2">
-      <input type="hidden" name="back" value={back} />
-      <p role="status" className="min-w-28 text-sm font-medium">
-        {ticked ? `${ticked.count} selected` : "With ticked rows:"}
-      </p>
-      {children}
-    </form>
+    <>
+      {/* Outside the bar, so screen readers still hear the count fall to none as the bar hides. */}
+      {hidden ? (
+        <p role="status" className="sr-only">
+          0 selected
+        </p>
+      ) : null}
+      <form
+        id={formId}
+        method="post"
+        action={action}
+        hidden={hidden || undefined}
+        data-bulk-bar=""
+        className={cn(
+          "flex flex-wrap items-center gap-3 rounded-lg border bg-card px-3 py-2",
+          // With JavaScript the bar floats over the foot of the window while rows are ticked, so ticking doesn't move the list.
+          ticked ? "fixed inset-x-4 bottom-4 z-30 mx-auto max-w-3xl shadow-popover lg:left-[calc(248px+2rem)]" : "mb-3",
+        )}
+      >
+        <input type="hidden" name="back" value={back} />
+        <p role="status" className="min-w-28 text-sm font-medium">
+          {ticked ? `${ticked.count} selected` : "With ticked rows:"}
+        </p>
+        {children}
+      </form>
+    </>
   );
 }
 
@@ -67,16 +97,16 @@ export function BulkBar({ formId, action, back, children }: { formId: string; ac
  * A box that takes focus when it appears, such as an "Are you sure?" question. It scrolls its top into
  * view below the sticky top bar, even when the box is taller than the window (WCAG 2.4.11).
  */
-export function FocusOnShow({ labelledBy, className, children }: { labelledBy: string; className?: string; children: ReactNode }) {
+export function FocusOnShow({ labelledBy, className, focus = true, children }: { labelledBy: string; className?: string; /** False to show the box without moving focus to it. */ focus?: boolean; children: ReactNode }) {
   const area = useRef<HTMLElement>(null);
   useEffect(() => {
     const box = area.current;
-    if (!box) return;
+    if (!box || !focus) return;
     // Something inside took focus first, such as a refused form's error summary: leave it there.
     if (box.contains(document.activeElement)) return;
     box.focus({ preventScroll: true });
     box.scrollIntoView({ block: "start" });
-  }, []);
+  }, [focus]);
   return (
     <section ref={area} tabIndex={-1} aria-labelledby={labelledBy} className={["scroll-mt-20", className].filter(Boolean).join(" ")}>
       {children}

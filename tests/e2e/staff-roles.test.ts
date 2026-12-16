@@ -14,7 +14,7 @@ describe("inviting Staff with per-Artist roles", () => {
   });
 
   it("invites an Editor of The Undertones who sees only that Artist and cannot manage the Workspace", async () => {
-    const staffPage = await send(adminHost, "/midnight-mango/staff", { cookie: ownerCookie });
+    const staffPage = await send(adminHost, "/midnight-mango/staff/new", { cookie: ownerCookie });
     expect(staffPage.status).toBe(200);
     const undertonesId = /for="role:([0-9a-f-]{36})"[^>]*>The Undertones</.exec(staffPage.body)?.[1];
     expect(undertonesId).toBeDefined();

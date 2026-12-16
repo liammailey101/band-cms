@@ -6,6 +6,8 @@ import { FilterBar } from "@/admin/components/filter-bar";
 import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
 import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
+import { EmptyList } from "@/admin/components/empty-list";
+import { Button } from "@/admin/ui/button";
 import { PageHeader } from "@/admin/components/page-header";
 import { pageRequestFor } from "@/admin/list-page-sizes";
 import { adminPath, requireStaff } from "@/admin/request-context";
@@ -36,44 +38,57 @@ export default async function EnquiriesScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={`${artist.name}: Enquiries`} back={{ href: adminPath(slug), label: "Artists" }}>
+      <PageHeader
+        title={`${artist.name}: Enquiries`}
+        back={{ href: adminPath(slug), label: "Artists" }}
+      >
         What visitors send with the Enquiry forms on {artist.name}&apos;s Sites. Each is also emailed to the address its form names; reply from there, or from here.
       </PageHeader>
       {query.deleted ? <Notice className="mb-6">Enquiry deleted.</Notice> : null}
       <FormError message={workspaceErrorMessage(query.error)} className="mb-6" />
-      <FilterBar workspace={slug} path={`/artists/${artistId}/enquiries`} id="enquiries" spec={LIST_FILTERS["enquiries"]} filter={filter} total={enquiries.total} noun={["enquiry", "enquiries"]} />
-      {enquiries.total === 0 ? (
-        <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "No enquiries match these filters." : "No enquiries yet. Add an Enquiry form Component to a Page to take them."}</p>
+      {enquiries.total === 0 && !isFiltered(filter) ? (
+        <EmptyList
+          title="No enquiries yet"
+        >
+          Add an Enquiry form Component to a Page to take them. Each one visitors send shows here and is emailed to the address its form names.
+        </EmptyList>
       ) : (
         <>
-          <Table>
-            <TableCaption className="sr-only">Enquiries to {artist.name}, newest first</TableCaption>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">Received (UK time)</TableHead>
-                <TableHead scope="col">From</TableHead>
-                <TableHead scope="col">Form</TableHead>
-                <TableHead scope="col">Site</TableHead>
-                <TableHead scope="col">Email</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {enquiries.items.map((enquiry) => (
-                <TableRow key={enquiry.id}>
-                  <TableCell className="whitespace-nowrap">
-                    <Link href={`${base}/${enquiry.id}`} className="underline underline-offset-4">
-                      {formatSiteDateTime(enquiry.createdAt)}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="font-medium">{enquiry.replyTo}</TableCell>
-                  <TableCell>{enquiry.formName}</TableCell>
-                  <TableCell>{enquiry.siteName}</TableCell>
-                  <TableCell>{EMAIL_STATUS_WORDS[enquiry.emailStatus]}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <ListPager workspace={slug} path={`/artists/${artist.id}/enquiries`} query={filter} list="enquiries" paged={enquiries} noun={["enquiry", "enquiries"]} />
+          <FilterBar workspace={slug} path={`/artists/${artistId}/enquiries`} id="enquiries" spec={LIST_FILTERS["enquiries"]} filter={filter} total={enquiries.total} noun={["enquiry", "enquiries"]} />
+          {enquiries.total === 0 ? (
+            <p className="text-sm text-muted-foreground">No enquiries match these filters.</p>
+          ) : (
+            <>
+              <Table data-cards="">
+                <TableCaption className="sr-only">Enquiries to {artist.name}, newest first</TableCaption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">Received (UK time)</TableHead>
+                    <TableHead scope="col">From</TableHead>
+                    <TableHead scope="col">Form</TableHead>
+                    <TableHead scope="col">Site</TableHead>
+                    <TableHead scope="col">Email</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {enquiries.items.map((enquiry) => (
+                    <TableRow key={enquiry.id}>
+                      <TableCell data-card="title" className="whitespace-nowrap">
+                        <Link href={`${base}/${enquiry.id}`} className="underline underline-offset-4">
+                          {formatSiteDateTime(enquiry.createdAt)}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="font-medium">{enquiry.replyTo}</TableCell>
+                      <TableCell>{enquiry.formName}</TableCell>
+                      <TableCell>{enquiry.siteName}</TableCell>
+                      <TableCell>{EMAIL_STATUS_WORDS[enquiry.emailStatus]}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <ListPager workspace={slug} path={`/artists/${artist.id}/enquiries`} query={filter} list="enquiries" paged={enquiries} noun={["enquiry", "enquiries"]} />
+            </>
+          )}
         </>
       )}
     </>

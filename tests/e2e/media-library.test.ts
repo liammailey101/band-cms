@@ -119,6 +119,7 @@ describe("the media library", () => {
   it("uploads dropped or chosen files one by one, with alt text and tags", async () => {
     await inBrowser(cookie, async (page) => {
       await page.goto(`${adminOrigin()}${library}`);
+      await page.getByRole("link", { name: "Upload", exact: true }).click();
       const chooser = page.waitForEvent("filechooser");
       await page.getByRole("button", { name: "Choose files" }).click();
       await (await chooser).setFiles([

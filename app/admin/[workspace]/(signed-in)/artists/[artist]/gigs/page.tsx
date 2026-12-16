@@ -7,6 +7,7 @@ import { SelectAllRows } from "@/admin/components/bulk-select";
 import { FilterBar } from "@/admin/components/filter-bar";
 import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
 import { LIST_FILTERS } from "@/admin/lists/list-specs";
+import { ContentEmptyList } from "@/admin/components/content-empty-list";
 import { Notice } from "@/admin/components/notice";
 import { ListPager } from "@/admin/components/list-pager";
 import { PageHeader } from "@/admin/components/page-header";
@@ -42,56 +43,79 @@ export default async function GigsScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={`${artist.name}: Gigs`} back={{ href: adminPath(slug), label: "Artists" }}>
+      <PageHeader
+        title={`${artist.name}: Gigs`}
+        back={{ href: adminPath(slug), label: "Artists" }}
+        actions={
+          <Button asChild>
+            <Link href={`${base}/new`}>Add a Gig</Link>
+          </Button>
+        }
+      >
         Gigs show on every one of {artist.name}&apos;s Sites that lists them.
       </PageHeader>
       {query.deleted ? <Notice className="mb-6">Gig deleted.</Notice> : null}
 
-      <Button asChild className="mb-6">
-        <Link href={`${base}/new`}>Add a Gig</Link>
-      </Button>
-      <FilterBar workspace={slug} path={path} id="gigs" spec={LIST_FILTERS.gigs} filter={filter} total={found.total} noun={["Gig", "Gigs"]} />
       <ContentBulk query={query} filter={filter} base={base} formId="gigs-bulk" noun={["Gig", "Gigs"]} canPublish={roleAllows(artist.access, "publish-content")} total={found.total} />
-
-      {found.total > 0 ? (
-        <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-10">
-                  <SelectAllRows formId="gigs-bulk" />
-                </TableHead>
-                <TableHead scope="col">Date</TableHead>
-                <TableHead scope="col">Gig</TableHead>
-                <TableHead scope="col">Tickets</TableHead>
-                <TableHead scope="col">Publishing</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {found.items.map((gig) => (
-                <TableRow key={gig.id}>
-                  <TableCell>
-                    <RowTick formId="gigs-bulk" id={gig.id} name={gig.name} />
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">{formatSiteDay(gig.date, "short")}</TableCell>
-                  <TableCell className="font-medium">
-                    <Link href={`${base}/${gig.id}`} className="underline underline-offset-4">
-                      {gig.name}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{GIG_STATUS_LABELS[gig.status]}</TableCell>
-                  <TableCell>
-                    <ContentStatusBadge status={gig.editStatus} />
-                    {attention.has(gig.id) ? <NeedsAttentionBadge /> : null}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <ListPager workspace={slug} path={path} query={filter} list="gigs" paged={found} noun={["Gig", "Gigs"]} />
-        </>
+      {found.total === 0 && !isFiltered(filter) ? (
+        <ContentEmptyList
+          type="gig"
+          artistName={artist.name}
+          addHref={`${base}/new`}
+          importHref={adminPath(slug, `/artists/${artist.id}/import`)}
+          more={
+            roleAllows(artist.access, "manage-gig-sync") ? (
+              <Button asChild variant="outline">
+                <Link href={adminPath(slug, `/artists/${artist.id}/bandsintown`)}>Connect Bandsintown</Link>
+              </Button>
+            ) : null
+          }
+        />
       ) : (
-        <p className="text-muted-foreground">{isFiltered(filter) ? "No Gigs match these filters." : "No Gigs yet."}</p>
+        <>
+          <FilterBar workspace={slug} path={path} id="gigs" spec={LIST_FILTERS.gigs} filter={filter} total={found.total} noun={["Gig", "Gigs"]} />
+
+          {found.total > 0 ? (
+            <>
+              <Table data-cards="">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-10">
+                      <SelectAllRows formId="gigs-bulk" />
+                    </TableHead>
+                    <TableHead scope="col">Date</TableHead>
+                    <TableHead scope="col">Gig</TableHead>
+                    <TableHead scope="col">Tickets</TableHead>
+                    <TableHead scope="col">Publishing</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {found.items.map((gig) => (
+                    <TableRow key={gig.id}>
+                      <TableCell>
+                        <RowTick formId="gigs-bulk" id={gig.id} name={gig.name} />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{formatSiteDay(gig.date, "short")}</TableCell>
+                      <TableCell data-card="title" className="font-medium">
+                        <Link href={`${base}/${gig.id}`} className="underline underline-offset-4">
+                          {gig.name}
+                        </Link>
+                      </TableCell>
+                      <TableCell>{GIG_STATUS_LABELS[gig.status]}</TableCell>
+                      <TableCell data-card="status">
+                        <ContentStatusBadge status={gig.editStatus} />
+                        {attention.has(gig.id) ? <NeedsAttentionBadge /> : null}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <ListPager workspace={slug} path={path} query={filter} list="gigs" paged={found} noun={["Gig", "Gigs"]} />
+            </>
+          ) : (
+            <p className="text-muted-foreground">No Gigs match these filters.</p>
+          )}
+        </>
       )}
     </>
   );

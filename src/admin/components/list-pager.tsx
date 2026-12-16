@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ADMIN_LISTS, pageSizesOf, type AdminList } from "@/admin/list-page-sizes";
 import { adminPath } from "@/admin/paths";
-import { Button } from "@/admin/ui/button";
+import { AutoSubmitForm, WithoutScriptButton } from "./without-script";
 import { Label } from "@/admin/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/admin/ui/native-select";
 import { cn } from "@/admin/ui/utils";
@@ -91,7 +91,7 @@ export function ListPager({ workspace, path, query = {}, pageParam = "page", anc
         </nav>
       ) : null}
       {workspace !== null && paged.total > choices[0] ? (
-        <form method="post" action={adminPath(workspace, "/page-size")} className="ml-auto flex items-center gap-2">
+        <AutoSubmitForm method="post" action={adminPath(workspace, "/page-size")} className="ml-auto flex items-center gap-2">
           <input type="hidden" name="list" value={list} />
           <input type="hidden" name="back" value={back} />
           <Label htmlFor={sizeId} className="whitespace-nowrap">
@@ -104,10 +104,10 @@ export function ListPager({ workspace, path, query = {}, pageParam = "page", anc
               </NativeSelectOption>
             ))}
           </NativeSelect>
-          <Button type="submit" variant="secondary" size="sm">
+          <WithoutScriptButton type="submit" variant="secondary" size="sm">
             Show
-          </Button>
-        </form>
+          </WithoutScriptButton>
+        </AutoSubmitForm>
       ) : null}
     </div>
   );

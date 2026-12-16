@@ -131,7 +131,7 @@ beforeAll(async () => {
   ]);
   signedOutSystemDark = await browser.newContext({ colorScheme: "dark" });
 
-  const staffPage = await send(adminHost, "/midnight-mango/staff", { cookie: ownerCookie });
+  const staffPage = await send(adminHost, "/midnight-mango/staff/new", { cookie: ownerCookie });
   undertonesId = /for="role:([0-9a-f-]{36})"[^>]*>The Undertones</.exec(staffPage.body)![1];
   // A New Site wizard part-way through (#292).
   const wizard = await send(adminHost, "/midnight-mango/new-site/start", { form: { artist: undertonesId, genre: "Punk" }, cookie: ownerCookie });
@@ -1173,11 +1173,14 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Artist", () => `/midnight-mango/artists/${undertonesId}`, true],
     ["remove Artist", () => `/midnight-mango/artists/${undertonesId}/remove`, true],
     ["Staff and roles", () => "/midnight-mango/staff", true],
+    ["Invite someone", () => "/midnight-mango/staff/new", true],
+    ["Add an Artist", () => "/midnight-mango/artists/new", true],
     ["Staff member", () => `/midnight-mango/staff/${inviteeId}`, true],
     ["Site Pages", () => `/midnight-mango${sitePath}`, true],
     ["Page builder", () => `/midnight-mango${builderPath}`, true],
     ["Look", () => `/midnight-mango${sitePath}/look`, true],
     ["Media library", () => `/midnight-mango/artists/${undertonesId}/media`, true],
+    ["Media library: upload", () => `/midnight-mango/artists/${undertonesId}/media?upload=1`, true],
     ["Billing", () => "/midnight-mango/billing", true],
     ["Search", () => "/midnight-mango/search?q=the", true],
     ["Get help", () => "/midnight-mango/help", true],
@@ -1192,6 +1195,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Media item", () => `/midnight-mango${mediaItemPath}`, true],
     ["Delete media", () => `/midnight-mango${mediaItemPath}/delete`, true],
     ["News", () => `/midnight-mango/artists/${undertonesId}/news`, true],
+    ["Write a News post", () => `/midnight-mango/artists/${undertonesId}/news/new`, true],
     ["News post", () => `/midnight-mango${newsPostPath}`, true],
     ["Delete News post", () => `/midnight-mango${newsPostPath}/delete`, true],
     ["Gigs", () => `/midnight-mango/artists/${undertonesId}/gigs`, true],

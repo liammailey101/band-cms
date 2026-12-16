@@ -5,6 +5,8 @@ import { FilterBar } from "@/admin/components/filter-bar";
 import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
 import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
+import { EmptyList } from "@/admin/components/empty-list";
+import { Button } from "@/admin/ui/button";
 import { PageHeader } from "@/admin/components/page-header";
 import { pageRequestFor } from "@/admin/list-page-sizes";
 import { adminPath, requireStaff } from "@/admin/request-context";
@@ -34,42 +36,55 @@ export default async function FanStoriesScreen({ params, searchParams }: Props) 
 
   return (
     <>
-      <PageHeader title={`${artist.name}: Fan stories`} back={{ href: adminPath(slug), label: "Artists" }}>
+      <PageHeader
+        title={`${artist.name}: Fan stories`}
+        back={{ href: adminPath(slug), label: "Artists" }}
+      >
         Fans send these from any of {artist.name}&apos;s Sites with the Fan stories Component. Each shows on the Sites once you approve it.
       </PageHeader>
       {query.deleted ? <Notice className="mb-6">Fan story deleted.</Notice> : null}
-      <FilterBar workspace={slug} path={`/artists/${artistId}/fan-stories`} id="fan-stories" spec={LIST_FILTERS["fan-stories"]} filter={filter} total={stories.total} noun={["fan story", "fan stories"]} />
-      {stories.total === 0 ? (
-        <p className="text-sm text-muted-foreground">{isFiltered(filter) ? "No fan stories match these filters." : "No fan stories yet."}</p>
+      {stories.total === 0 && !isFiltered(filter) ? (
+        <EmptyList
+          title="No fan stories yet"
+        >
+          {`Fans send these from any of ${artist.name}'s Sites with the Fan stories Component. Each one waits here for you to approve it.`}
+        </EmptyList>
       ) : (
         <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">Story</TableHead>
-                <TableHead scope="col">From</TableHead>
-                <TableHead scope="col">Sent</TableHead>
-                <TableHead scope="col">Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {stories.items.map((story) => (
-                <TableRow key={story.id}>
-                  <TableCell className="font-medium">
-                    <Link href={`${base}/${story.id}`} className="underline underline-offset-4">
-                      {story.title}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{story.authorName}</TableCell>
-                  <TableCell className="whitespace-nowrap">{formatSiteDay(isoSiteDate(story.createdAt), "short")}</TableCell>
-                  <TableCell>
-                    <Badge variant={FAN_STORY_STATUS[story.status].badge}>{FAN_STORY_STATUS[story.status].label}</Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <ListPager workspace={slug} path={`/artists/${artist.id}/fan-stories`} query={filter} list="fan-stories" paged={stories} noun={["fan story", "fan stories"]} />
+          <FilterBar workspace={slug} path={`/artists/${artistId}/fan-stories`} id="fan-stories" spec={LIST_FILTERS["fan-stories"]} filter={filter} total={stories.total} noun={["fan story", "fan stories"]} />
+          {stories.total === 0 ? (
+            <p className="text-sm text-muted-foreground">No fan stories match these filters.</p>
+          ) : (
+            <>
+              <Table data-cards="">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">Story</TableHead>
+                    <TableHead scope="col">From</TableHead>
+                    <TableHead scope="col">Sent</TableHead>
+                    <TableHead scope="col">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {stories.items.map((story) => (
+                    <TableRow key={story.id}>
+                      <TableCell data-card="title" className="font-medium">
+                        <Link href={`${base}/${story.id}`} className="underline underline-offset-4">
+                          {story.title}
+                        </Link>
+                      </TableCell>
+                      <TableCell>{story.authorName}</TableCell>
+                      <TableCell className="whitespace-nowrap">{formatSiteDay(isoSiteDate(story.createdAt), "short")}</TableCell>
+                      <TableCell data-card="status">
+                        <Badge variant={FAN_STORY_STATUS[story.status].badge}>{FAN_STORY_STATUS[story.status].label}</Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <ListPager workspace={slug} path={`/artists/${artist.id}/fan-stories`} query={filter} list="fan-stories" paged={stories} noun={["fan story", "fan stories"]} />
+            </>
+          )}
         </>
       )}
     </>

@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { MEDIA_BULK_ACTIONS } from "@/admin/bulk-actions";
 import { BulkArea, RowTick } from "@/admin/components/bulk-panels";
-import { SelectAllRows } from "@/admin/components/bulk-select";
+import { FocusOnShow, SelectAllRows } from "@/admin/components/bulk-select";
 import { FormError } from "@/admin/components/form-error";
 import { TagField, type KnownTag } from "@/admin/components/tag-field";
-import { FocusOnShow } from "@/admin/components/bulk-select";
 import { isMediaDetailsProblem, MediaDetailsForm } from "@/admin/components/media-details-form";
 import { problemsFromQuery } from "@/admin/forms/problems";
 import { MediaUploader } from "@/admin/components/media-uploader";
@@ -22,7 +21,7 @@ import { listViewFor, pageRequestFor } from "@/admin/list-page-sizes";
 import { isUuid } from "@/admin/uuid";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { formatSiteDay, isoSiteDate } from "@/content/dates";
-import { LayoutGrid, List } from "lucide-react";
+import { LayoutGrid, List, Upload } from "lucide-react";
 import { accessToArtist, roleAllows } from "@/admin/permissions";
 import { adminPath, requireStaff } from "@/admin/request-context";
 import { Badge } from "@/admin/ui/badge";
@@ -71,10 +70,26 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
   const fileError = error && query.field === "file" ? error : null;
   // An upload of several items that failed part way says how many got in first.
   const addedBeforeError = error ? Number(query.detail) || 0 : 0;
+  const empty = items.total === 0 && !isFiltered(filter);
+  // The upload panel opens from the header's Upload, stays open to show a refused upload, and is the empty library's way in.
+  const showUpload = query.upload === "1" || !!error || empty;
 
   return (
     <>
-      <PageHeader title={`${artist.name}: Media library`} back={{ href: adminPath(slug), label: "Artists" }}>
+      <PageHeader
+        title={`${artist.name}: Media library`}
+        back={{ href: adminPath(slug), label: "Artists" }}
+        actions={
+          showUpload ? null : (
+            <Button asChild>
+              <Link href={`${base}?${new URLSearchParams({ ...filter, upload: "1" })}`}>
+                <Upload aria-hidden="true" />
+                Upload
+              </Link>
+            </Button>
+          )
+        }
+      >
         Images, video, audio and files for any of {artist.name}&apos;s Sites.
         {canManageTags ? (
           <>
@@ -109,56 +124,60 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
       ) : null}
       {query.deleted ? <Notice className="mb-6">Media deleted.</Notice> : null}
 
-      <SectionCard title="Add media" className="mb-8">
-        <MediaUploader action={`${base}/upload-one`} library={base} known={known} plain={uploadRefused}>
-          <form method="post" action={`${base}/upload`} encType="multipart/form-data" className="grid gap-4">
-            <FormError message={fileError || query.field === "tags" ? null : error} />
-            {addedBeforeError ? <Notice>{`${addedCount(addedBeforeError)} The next one was refused:`}</Notice> : null}
-            <div className="grid gap-2">
-              <Label htmlFor="media-file">Files</Label>
-              <Input
-                id="media-file"
-                name="file"
-                type="file"
-                multiple
-                required
-                aria-describedby={fileError ? "media-file-hint media-file-error" : "media-file-hint"}
-                aria-invalid={fileError ? true : undefined}
-                autoFocus={!!fileError}
-                accept={MEDIA_FILE_ACCEPT}
-              />
-              <p id="media-file-hint" className="text-sm text-muted-foreground">
-                Images (JPEG, PNG, WebP, GIF, AVIF, up to 25 MB), video (up to 250 MB), audio (up to 100 MB), PDF, ZIP or WebVTT captions for videos (up to 50 MB).
-                Photos are resized for the web and their location data removed.
-              </p>
-              {fileError ? (
-                <p id="media-file-error" className="text-sm font-medium text-destructive">
-                  {fileError}
+      {showUpload ? (
+        <FocusOnShow labelledBy="add-media-title" className="outline-none" focus={query.upload === "1"}>
+        <SectionCard title={empty ? "No media yet: add some" : "Add media"} headingId="add-media-title" className="mb-8">
+          <MediaUploader action={`${base}/upload-one`} library={base} known={known} plain={uploadRefused}>
+            <form method="post" action={`${base}/upload`} encType="multipart/form-data" className="grid gap-4">
+              <FormError message={fileError || query.field === "tags" ? null : error} />
+              {addedBeforeError ? <Notice>{`${addedCount(addedBeforeError)} The next one was refused:`}</Notice> : null}
+              <div className="grid gap-2">
+                <Label htmlFor="media-file">Files</Label>
+                <Input
+                  id="media-file"
+                  name="file"
+                  type="file"
+                  multiple
+                  required
+                  aria-describedby={fileError ? "media-file-hint media-file-error" : "media-file-hint"}
+                  aria-invalid={fileError ? true : undefined}
+                  autoFocus={!!fileError}
+                  accept={MEDIA_FILE_ACCEPT}
+                />
+                <p id="media-file-hint" className="text-sm text-muted-foreground">
+                  Images (JPEG, PNG, WebP, GIF, AVIF, up to 25 MB), video (up to 250 MB), audio (up to 100 MB), PDF, ZIP or WebVTT captions for videos (up to 50 MB).
+                  Photos are resized for the web and their location data removed.
                 </p>
-              ) : null}
-            </div>
-            <TagField
-              id="upload-tags"
-              label={UPLOAD_TAGS_LABEL}
-              hint={UPLOAD_TAGS_HINT}
-              initial={[]}
-              known={known}
-              error={error && query.field === "tags" ? error : null}
-              similar={similarTagOf(query)}
-            />
-            <Button type="submit" className="justify-self-start">
-              Upload
-            </Button>
-          </form>
-        </MediaUploader>
-      </SectionCard>
+                {fileError ? (
+                  <p id="media-file-error" className="text-sm font-medium text-destructive">
+                    {fileError}
+                  </p>
+                ) : null}
+              </div>
+              <TagField
+                id="upload-tags"
+                label={UPLOAD_TAGS_LABEL}
+                hint={UPLOAD_TAGS_HINT}
+                initial={[]}
+                known={known}
+                error={error && query.field === "tags" ? error : null}
+                similar={similarTagOf(query)}
+              />
+              <Button type="submit" className="justify-self-start">
+                Upload
+              </Button>
+            </form>
+          </MediaUploader>
+          {empty ? null : (
+            <Link href={shownQuery ? `${base}?${shownQuery}` : base} className="justify-self-start text-sm font-medium underline underline-offset-4">
+              Close
+            </Link>
+          )}
+        </SectionCard>
+        </FocusOnShow>
+      ) : null}
 
-      <FilterBar workspace={slug} path={`/artists/${artistId}/media`} id="media" spec={LIST_FILTERS.media} filter={filter} total={items.total} noun={["item", "items"]} />
       <BulkArea query={query} filter={filter} base={base} formId="media-bulk" noun={["item", "items"]} total={items.total} actions={MEDIA_BULK_ACTIONS}>
-        <label className="flex items-center gap-2 text-sm">
-          <SelectAllRows formId="media-bulk" />
-          <span aria-hidden="true">All on this page</span>
-        </label>
         <span className="flex flex-wrap items-center gap-2">
           <Label htmlFor="media-bulk-tags" className="text-sm">
             Tags
@@ -179,8 +198,18 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
         </Button>
       </BulkArea>
 
+      {empty ? null : (
+        <>
+
+      <FilterBar workspace={slug} path={`/artists/${artistId}/media`} id="media" spec={LIST_FILTERS.media} filter={filter} total={items.total} noun={["item", "items"]} />
+
       {items.total > 0 ? (
-        <form method="post" action={adminPath(slug, "/list-view")} className="mb-3 flex items-center gap-2" role="group" aria-label="Show media as">
+        <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+        <label className="flex items-center gap-2 text-sm">
+          <SelectAllRows formId="media-bulk" />
+          <span aria-hidden="true">Select all on this page</span>
+        </label>
+        <form method="post" action={adminPath(slug, "/list-view")} className="flex items-center gap-2" role="group" aria-label="Show media as">
           <input type="hidden" name="list" value="media" />
           <input type="hidden" name="back" value={`/artists/${artistId}/media${shownQuery ? `?${shownQuery}` : ""}`} />
           <span className="text-sm text-muted-foreground" aria-hidden="true">
@@ -195,15 +224,16 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
             List
           </Button>
         </form>
+        </div>
       ) : null}
 
       <div className={panel ? "grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]" : undefined}>
         <div className="min-w-0">
           {items.total === 0 ? (
-            <p className="text-muted-foreground">{isFiltered(filter) ? "No media matches these filters." : "No media yet."}</p>
+            <p className="text-muted-foreground">No media matches these filters.</p>
           ) : view === "list" ? (
             <>
-              <Table>
+              <Table data-cards="">
                 <TableCaption className="sr-only">Media, with details</TableCaption>
                 <TableHeader>
                   <TableRow>
@@ -233,7 +263,7 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
                           <img src={mediaThumbnail(base, item)!} alt="" className="size-12 rounded object-cover" loading="lazy" />
                         ) : null}
                       </TableCell>
-                      <TableCell className="font-medium">
+                      <TableCell data-card="title" className="font-medium">
                         <Link href={itemHref(item.id)} className="underline underline-offset-4" aria-current={panel?.item.id === item.id ? "true" : undefined}>
                           {item.title}
                         </Link>
@@ -307,6 +337,8 @@ export default async function MediaLibrary({ params, searchParams }: Props) {
           />
         ) : null}
       </div>
+        </>
+      )}
     </>
   );
 }

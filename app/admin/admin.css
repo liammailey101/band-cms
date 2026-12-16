@@ -126,6 +126,10 @@
       scroll-padding-top: 12rem;
     }
   }
+  /* Fields reached by focus stop above a floating bulk action bar too (WCAG 2.4.11). */
+  html:has([data-bulk-bar].fixed:not([hidden])) {
+    scroll-padding-bottom: 6rem;
+  }
   body {
     @apply bg-background text-foreground antialiased;
   }
@@ -219,4 +223,77 @@
   --accent: light-dark(#f3effe, #2a1f45);
   --accent-foreground: light-dark(#5b21b6, #c4b5fd);
   --ring: light-dark(#6d28d9, #a78bfa);
+}
+
+/*
+ * Admin lists on phones (under 640px): each table row becomes a stacked card, its tick box on the left,
+ * then the cell marked data-card="title", then the rest (date or meta, status), so nothing is cut off
+ * to the right. The header row keeps only the "Select all" box. Mark a list's table with data-cards.
+ */
+@media (max-width: 639px) {
+  table[data-cards] thead tr {
+    display: flex;
+    border: 0;
+  }
+  table[data-cards] thead th:not(:has(input)) {
+    display: none;
+  }
+  table[data-cards] thead th:has(input) {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: auto;
+    height: auto;
+    padding: 0.5rem 0.75rem;
+  }
+  table[data-cards] thead th:has(input)::after {
+    content: "Select all";
+    font-weight: 500;
+  }
+  table[data-cards] tbody {
+    display: grid;
+    gap: 0.5rem;
+  }
+  table[data-cards] tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.75rem;
+    row-gap: 0.25rem;
+    padding: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--card);
+  }
+  table[data-cards] tbody td {
+    display: block;
+    grid-column: 2;
+    padding: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  table[data-cards] tbody td:empty {
+    display: none;
+  }
+  table[data-cards] tbody td:has(> input[type="checkbox"]) {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    padding-top: 0.125rem;
+  }
+  table[data-cards] tbody td[data-card="title"] {
+    order: -1;
+    font-weight: 600;
+  }
+  table[data-cards] tbody td:has(> input[type="checkbox"]) {
+    order: -2;
+  }
+  table[data-cards] tbody td:not([data-card="title"]):not(:has(> input[type="checkbox"])) {
+    color: var(--muted-foreground);
+  }
+  table[data-cards] tbody td[data-card="status"] {
+    color: inherit;
+  }
+  /* A cell whose value needs its column's name to make sense on a card, such as "Last signed in: Never". */
+  table[data-cards] tbody td[data-label]::before {
+    content: attr(data-label) ": ";
+  }
 }

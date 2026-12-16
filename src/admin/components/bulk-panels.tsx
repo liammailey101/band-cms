@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { CONTENT_BULK_ACTIONS } from "@/admin/bulk-actions";
 import { readBulkConfirm, readBulkResult, type ShownBulkResult } from "@/admin/bulk-query";
 import { Button } from "@/admin/ui/button";
+import { isUuid } from "@/admin/uuid";
 import { workspaceErrorMessage } from "@/admin/workspace-error";
 import { BulkBar, FocusOnShow } from "./bulk-select";
 import { FormError } from "./form-error";
@@ -93,13 +94,15 @@ export function bulkBack(filter: Record<string, string>, page: string | undefine
 export function BulkArea({ query, filter, base, formId, noun, total, actions, children }: { query: Record<string, string | undefined>; filter: Record<string, string>; base: string; formId: string; noun: readonly [string, string]; total: number; actions: readonly string[]; children: ReactNode }) {
   const back = bulkBack(filter, query.page);
   const confirm = readBulkConfirm(query, actions);
+  // The rows to keep ticked: those being confirmed, or those of a confirm just cancelled.
+  const ticked = confirm?.ids ?? (query.ticked ?? "").split(",").filter(isUuid);
   return (
     <>
       <FormError message={workspaceErrorMessage(query.bulkError)} className="mb-6" />
       <BulkResultNotice result={readBulkResult(query)} noun={noun} />
-      {confirm ? <BulkConfirm action={confirm.action} ids={confirm.ids} formAction={`${base}/bulk`} back={back} cancelHref={back ? `${base}?${back}` : base} noun={noun} /> : null}
+      {confirm ? <BulkConfirm action={confirm.action} ids={confirm.ids} formAction={`${base}/bulk`} back={back} cancelHref={`${base}?${new URLSearchParams([...new URLSearchParams(back), ["ticked", confirm.ids.join(",")]])}`} noun={noun} /> : null}
       {total > 0 ? (
-        <BulkBar formId={formId} action={`${base}/bulk`} back={back}>
+        <BulkBar formId={formId} action={`${base}/bulk`} back={back} ticked={ticked}>
           {children}
         </BulkBar>
       ) : null}

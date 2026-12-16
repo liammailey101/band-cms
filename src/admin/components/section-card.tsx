@@ -7,8 +7,11 @@ export function SectionCard({
   className,
   children,
   level = 2,
+  headingId,
 }: {
   title: string;
+  /** The heading's id, for something outside to name the card by. */
+  headingId?: string;
   className?: string;
   children: ReactNode;
   level?: 2 | 3 | 4 | 5 | 6;
@@ -18,7 +21,7 @@ export function SectionCard({
     <Card className={className}>
       <CardHeader>
         <CardTitle>
-          <Heading className="text-base font-semibold">{title}</Heading>
+          <Heading id={headingId} className="text-base font-semibold">{title}</Heading>
         </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">{children}</CardContent>
