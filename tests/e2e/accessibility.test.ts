@@ -30,6 +30,7 @@ let signedOutSystemDark: BrowserContext;
 let undertonesId = "";
 let wizardAskedPath = "";
 let wizardFreshPath = "";
+let wizardBuildPath = "";
 let wizardPath = "";
 let sitePath = "";
 let builderPath = "";
@@ -140,6 +141,7 @@ beforeAll(async () => {
   await send(adminHost, `${wizardAskedPath}/check/save`, { method: "POST", cookie: ownerCookie });
   await send(adminHost, `${wizardAskedPath}/directions/ask`, { method: "POST", cookie: ownerCookie });
   await send(adminHost, `${wizardAskedPath}/directions/mix`, { form: { instruction: "the colours of 2 with the type of 1" }, cookie: ownerCookie });
+  wizardBuildPath = /href="([^"]+\/directions\/[0-9a-f-]{36}\/build)"/.exec((await send(adminHost, `${wizardAskedPath}/directions`, { cookie: ownerCookie })).body)![1];
   const fresh = await send(adminHost, "/midnight-mango/new-site/start", { form: { artist: undertonesId }, cookie: ownerCookie });
   wizardFreshPath = (fresh.headers.location as string).replace(/\/photos$/, "").replace(/^https?:\/\/[^/]+/, "");
   await send(adminHost, `${wizardFreshPath}/purpose/save`, { form: { purpose: "touring" }, cookie: ownerCookie });
@@ -594,6 +596,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["New Site wizard, Design directions before the answers are checked", () => `${wizardFreshPath}/directions`],
     ["New Site wizard, Design directions", () => `${wizardAskedPath}/directions`],
     ["New Site wizard, Design directions with a mix error", () => `${wizardAskedPath}/directions?error=wizard-mix-missing&field=instruction`],
+    ["New Site wizard, build a direction", () => wizardBuildPath],
+    ["New Site wizard, build a direction with an error", () => `${wizardBuildPath}?error=address-taken&field=subdomain`],
     ["New Site wizard, delete", () => `${wizardPath}/delete`],
     ["Design with AI with a brief error", () => `/midnight-mango${sitePath}/design?error=brief-missing&field=brief`],
     ["Design with AI after asking the owners to pay", () => `/midnight-mango${sitePath}/design?asked=2#creator`],

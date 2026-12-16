@@ -2145,6 +2145,8 @@ export const siteWizards = pgTable(
     directionRounds: integer("direction_rounds").notNull().default(0),
     /** Mixes and Site wireframe swaps made from the directions (#295), capped per wizard. */
     directionMixes: integer("direction_mixes").notNull().default(0),
+    /** When a Designer last asked the owners to build a direction (#296), so they are emailed at most once an hour. */
+    buildAskedAt: timestamp("build_asked_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

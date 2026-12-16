@@ -32,7 +32,9 @@ const ORIGIN_BADGES: Partial<Record<WizardDirectionView["origin"], string>> = { 
  */
 export default async function WizardDirectionsStep({ params, searchParams }: WizardPageProps) {
   const { wizard, base, staff } = await loadWizard(params);
-  const problems = problemsFromQuery(await searchParams);
+  const query = await searchParams;
+  const problems = problemsFromQuery(query);
+  const asked = Number(query.asked) || 0;
   const shown = await wizardDirectionsFor(getDb(), staff, wizard.id);
   const stepPath = `${base}/new-site/${wizard.id}`;
   const previewOrigin = siteAddress(adminOrigin(await headers()), PREVIEW_LABEL, platformDomain());
@@ -58,6 +60,9 @@ export default async function WizardDirectionsStep({ params, searchParams }: Wiz
               {shown.directions.length && shown.roundsLeft > 0 ? " to get directions for them." : "."}
             </Notice>
           ) : null}
+          {asked > 0 ? (
+            <Notice>{`Asked: ${asked === 1 ? "your Workspace owner was" : `your ${asked} Workspace owners were`} emailed a link to these directions.`}</Notice>
+          ) : null}
           {shown.directions.length === 0 && canAsk ? (
             <form method="post" action={`${stepPath}/directions/ask`} className="grid justify-items-start gap-3">
               <p>It takes a minute or two. Nothing is saved to a Site until you build one.</p>
@@ -73,6 +78,7 @@ export default async function WizardDirectionsStep({ params, searchParams }: Wiz
                   stepPath={stepPath}
                   preview={(path) => wizardPreviewAddress(previewOrigin, wizardPreviewToken(direction.id, now), path)}
                   canSwap={shown.mixesLeft > 0}
+                  isOwner={staff.isOwner}
                   swapError={problems.find((p) => p.field === `swap-${direction.id}`)?.message ?? null}
                 />
               ))}
@@ -117,12 +123,14 @@ function DirectionCard({
   stepPath,
   preview,
   canSwap,
+  isOwner,
   swapError,
 }: {
   direction: WizardDirectionView;
   stepPath: string;
   preview: (path: string) => string;
   canSwap: boolean;
+  isOwner: boolean;
   swapError: string | null;
 }) {
   const name = `Direction ${direction.number}`;
@@ -136,6 +144,25 @@ function DirectionCard({
       </div>
       {direction.asked ? <p className="text-sm text-muted-foreground">{`Asked for: ${direction.asked}`}</p> : null}
       <p>{direction.why}</p>
+      {/* Building adds a billed Site, so only owners build; a Designer asks them (#296). */}
+      {isOwner ? (
+        <p>
+          <Button asChild>
+            <Link href={`${stepPath}/directions/${direction.id}/build`}>
+              Build this direction
+              <span className="sr-only">{` (${name})`}</span>
+            </Link>
+          </Button>
+        </p>
+      ) : (
+        <form method="post" action={`${stepPath}/directions/${direction.id}/ask-owners`} className="flex flex-wrap items-center gap-3">
+          <Button type="submit">
+            Ask an owner to build this
+            <span className="sr-only">{` (${name})`}</span>
+          </Button>
+          <span className="text-sm text-muted-foreground">Building adds a Site to the bill, so a Workspace owner builds it.</span>
+        </form>
+      )}
       {/* Small pictures of the home page at desktop and phone widths; the links below open them to use. */}
       <div className="flex flex-wrap items-start gap-4" aria-hidden="true">
         <div className="h-[240px] w-[320px] overflow-hidden rounded border bg-muted">

@@ -14,7 +14,7 @@ import { findPageWireframe, findSiteWireframe, PAGE_KINDS, pageWireframesFor, SI
 import { designAnswersInWords } from "./design-questions";
 import { hasOwnSite, wizardInspirationForModel } from "./inspiration";
 import { SITE_FEATURES, SITE_PURPOSES, type SiteFeature } from "./site-features";
-import { requireWizard } from "./site-wizards";
+import { lockWizard, requireWizard } from "./site-wizards";
 
 /**
  * Design directions in the New Site wizard (#295, grill Q4, Q17, Q18; ADR
@@ -179,10 +179,6 @@ async function askChecked(
   return { ok: true as const, looks };
 }
 
-/** Lock the wizard's row for the rest of the transaction, so counts and numbers can't race. */
-async function lockWizard(tx: Pick<Db, "execute">, wizardId: string) {
-  await tx.execute(sql`select 1 from ${siteWizards} where ${siteWizards.id} = ${wizardId} for update`);
-}
 
 /** Store directions under the next numbers. */
 async function storeDirections(db: Db, wizardId: string, looks: (WireframeLook & { origin: "offered" | "match" | "mix" | "swap"; round?: number | null; asked?: string | null })[]) {

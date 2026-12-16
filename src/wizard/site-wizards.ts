@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, count, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { mayOnArtist, type Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
 import { WorkspaceError } from "../admin/workspace-error";
@@ -102,6 +102,11 @@ export async function requireWizard(db: Db, actor: Actor, wizardId: string): Pro
   const [row] = isUuid(wizardId) ? await db.select().from(siteWizards).where(and(eq(siteWizards.id, wizardId), eq(siteWizards.workspaceId, actor.workspaceId))) : [];
   if (!row || !(await mayWorkOn(db, actor, row))) throw new WorkspaceError("wizard-not-found");
   return row;
+}
+
+/** Lock the wizard's row for the rest of the transaction, so counts, numbers and a build can't race. */
+export async function lockWizard(tx: Pick<Db, "execute">, wizardId: string) {
+  await tx.execute(sql`select 1 from ${siteWizards} where ${siteWizards.id} = ${wizardId} for update`);
 }
 
 /** Owners work on every wizard in the Workspace; others only on their own, while they may still edit that Artist's design. */

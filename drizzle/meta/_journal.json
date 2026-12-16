@@ -610,6 +610,13 @@
       "when": 1797379388878,
       "tag": "0086_wizard_directions",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1797380126460,
+      "tag": "0087_wizard_build",
+      "breakpoints": true
     }
   ]
 }

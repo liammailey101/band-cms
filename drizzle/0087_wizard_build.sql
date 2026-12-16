@@ -1,0 +1,1 @@
+ALTER TABLE "site_wizards" ADD COLUMN "build_asked_at" timestamp with time zone;

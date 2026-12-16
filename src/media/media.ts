@@ -49,44 +49,65 @@ export async function uploadMedia(db: Db, actor: Actor, artistIdInput: string, f
   const { bytes, inspected } = await readUpload(file);
 
   const storage = options.storage ?? mediaStorage();
-  const id = randomUUID();
   const filename = cleanFilename(file.name);
-  let variants: number[] = [];
-  await storage.put(mediaKeys.original(artistId, id), bytes);
+  const stored = await storeMediaFiles(storage, artistId, bytes, inspected, options.audioEncoder);
   try {
-    if (inspected.kind === "image") {
-      variants = await storeImageVariants(storage, artistId, id, bytes, inspected.width!, () => new WorkspaceError("media-unsupported", "file"));
-    }
-    const webCopy = await storeWebCopy(storage, artistId, id, inspected.contentType, bytes, options.audioEncoder);
     const item = await db.transaction(async (tx) => {
       const [row] = await tx
         .insert(media)
-        .values({
-          id,
-          artistId,
-          kind: inspected.kind,
-          title: titleFromFilename(filename),
-          filename,
-          contentType: inspected.contentType,
-          size: bytes.length,
-          width: inspected.width ?? null,
-          height: inspected.height ?? null,
-          variants,
-          webCopy,
-          contentHash: hashOf(bytes),
-          altText: inspected.kind === "image" ? checkedAltText(options.altText, filename) : null,
-          uploadedBy: actor.id,
-        })
+        .values(newMediaRow(artistId, stored, filename, { altText: inspected.kind === "image" ? checkedAltText(options.altText, filename) : null, uploadedBy: actor.id }))
         .returning();
       if (options.tags) await setMediaTags(tx, artistId, row, options.tags);
       return row;
     });
-    log.info("media.uploaded", { artistId, mediaId: id, kind: inspected.kind, size: bytes.length, variants: variants.length });
+    log.info("media.uploaded", { artistId, mediaId: stored.id, kind: inspected.kind, size: bytes.length, variants: stored.variants.length });
     return item;
   } catch (error) {
-    await storage.deleteFolder(mediaKeys.folder(artistId, id));
+    await stored.discard();
     throw error;
   }
+}
+
+type Inspected = { kind: MediaKind; contentType: string; width?: number; height?: number };
+
+/**
+ * Store an upload's files under a new media id: the original, an image's
+ * sizes and an audio file's web copy. Its row is added after, by the caller,
+ * who calls `discard` if that fails. Nothing is left stored when this fails.
+ */
+export async function storeMediaFiles(storage: MediaStorage, artistId: string, bytes: Uint8Array, inspected: Inspected, audioEncoder?: AudioEncoder) {
+  const id = randomUUID();
+  const discard = () => storage.deleteFolder(mediaKeys.folder(artistId, id));
+  await storage.put(mediaKeys.original(artistId, id), bytes);
+  try {
+    const variants = inspected.kind === "image" ? await storeImageVariants(storage, artistId, id, bytes, inspected.width!, () => new WorkspaceError("media-unsupported", "file")) : [];
+    const webCopy = await storeWebCopy(storage, artistId, id, inspected.contentType, bytes, audioEncoder);
+    return { id, bytes, inspected, variants, webCopy, discard };
+  } catch (error) {
+    await discard();
+    throw error;
+  }
+}
+
+/** The media row for files stored by `storeMediaFiles`. */
+export function newMediaRow(artistId: string, stored: Awaited<ReturnType<typeof storeMediaFiles>>, filename: string, by: { altText: string | null; uploadedBy: string | null }) {
+  const { id, bytes, inspected, variants, webCopy } = stored;
+  return {
+    id,
+    artistId,
+    kind: inspected.kind,
+    title: titleFromFilename(filename),
+    filename,
+    contentType: inspected.contentType,
+    size: bytes.length,
+    width: inspected.width ?? null,
+    height: inspected.height ?? null,
+    variants,
+    webCopy,
+    contentHash: hashOf(bytes),
+    altText: by.altText,
+    uploadedBy: by.uploadedBy,
+  } satisfies typeof media.$inferInsert;
 }
 
 /** Stores the web-friendly copy of a WAV or FLAC upload (src/media/audio-copy.ts); whether there now is one. */
