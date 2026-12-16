@@ -4,6 +4,7 @@ import type { ListFilter } from "./lists/list-filter";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { countRows, fetchPage, limited, type PageRequest, type Paged } from "@/db/paging";
 import type { Db } from "../db/client";
+import type { Tx } from "../content/draft-engine";
 import { artists, pages, sites } from "../db/schema";
 import { startSiteTheme } from "../themes/themes";
 import { WIREFRAME_TOKENS } from "../themes/tokens";
@@ -161,34 +162,50 @@ export async function createSite(
   input: { name: string; subdomain: string },
   options: { createdBy?: string | null; wireframes?: WireframeChoice } = {},
 ) {
-  // Every field is checked, so a refused form lists all its problems at once.
-  const { name, subdomain } = checkFields({
+  const fields = checkedSiteFields(input);
+  const site = await db.transaction((tx) => insertSite(tx, workspaceId, artistId, fields, options));
+  log.info("site.created", { workspaceId, artistId, siteId: site.id, subdomain: site.subdomain, siteWireframe: options.wireframes?.site ?? null });
+  return site;
+}
+
+/** A new Site's name and address, checked; every field is checked, so a refused form lists all its problems at once. */
+export function checkedSiteFields(input: { name: string; subdomain: string }) {
+  return checkFields({
     name: () => requireName(input.name),
     subdomain: () => requireSubdomain(input.subdomain),
   });
+}
 
-  const site = await db.transaction(async (tx) => {
-    const [artist] = await tx
-      .select({ id: artists.id })
-      .from(artists)
-      .where(artistInWorkspace(workspaceId, artistId));
-    if (!artist) throw notFound();
+/**
+ * Add a Site with checked fields inside the caller's transaction: built from
+ * wireframes (published, unless `publish: false` keeps every Page a Draft and
+ * the Theme unpublished), or a single home Page.
+ */
+export async function insertSite(
+  tx: Tx,
+  workspaceId: string,
+  artistId: string,
+  fields: { name: string; subdomain: string },
+  options: { createdBy?: string | null; wireframes?: WireframeChoice; customCss?: string; publish?: boolean } = {},
+) {
+  const [artist] = await tx
+    .select({ id: artists.id })
+    .from(artists)
+    .where(artistInWorkspace(workspaceId, artistId));
+  if (!artist) throw notFound();
 
-    const [site] = await tx
-      .insert(sites)
-      .values({ artistId: artist.id, name, subdomain })
-      .onConflictDoNothing({ target: sites.subdomain })
-      .returning({ id: sites.id, name: sites.name, subdomain: sites.subdomain });
-    if (!site) throw new WorkspaceError("address-taken", "subdomain");
+  const [site] = await tx
+    .insert(sites)
+    .values({ artistId: artist.id, name: fields.name, subdomain: fields.subdomain })
+    .onConflictDoNothing({ target: sites.subdomain })
+    .returning({ id: sites.id, name: sites.name, subdomain: sites.subdomain });
+  if (!site) throw new WorkspaceError("address-taken", "subdomain");
 
-    if (options.wireframes) await applyWireframes(tx, site, options.wireframes, { createdBy: options.createdBy });
-    else {
-      await tx.insert(pages).values({ siteId: site.id, path: "/", title: name, publishedAt: new Date() });
-      await startSiteTheme(tx, site.id, { tokens: WIREFRAME_TOKENS, customCss: "" }, options.createdBy);
-    }
-    return site;
-  });
-  log.info("site.created", { workspaceId, artistId, siteId: site.id, subdomain: site.subdomain, siteWireframe: options.wireframes?.site ?? null });
+  if (options.wireframes) await applyWireframes(tx, site, options.wireframes, { createdBy: options.createdBy, customCss: options.customCss, publish: options.publish });
+  else {
+    await tx.insert(pages).values({ siteId: site.id, path: "/", title: fields.name, publishedAt: new Date() });
+    await startSiteTheme(tx, site.id, { tokens: WIREFRAME_TOKENS, customCss: "" }, options.createdBy);
+  }
   return site;
 }
 

@@ -99,6 +99,31 @@ describe("New Site wizard", () => {
     expect((await send(adminHost, `${wizard}/check`, { cookie })).status).toBe(404);
   });
 
+  it("builds a direction into a new Site after showing the owner the price (#296)", async () => {
+    const started = await send(adminHost, "/midnight-mango/new-site/start", { form: { artist: "new", newArtistName: "Zz Built Band", genre: "Punk" }, cookie });
+    const wizard = path(started.headers.location).replace(/\/photos$/, "");
+    await send(adminHost, `${wizard}/purpose/save`, { form: { purpose: "touring" }, cookie });
+    await send(adminHost, `${wizard}/features/save`, { form: { features: ["gigs", "news"] }, cookie });
+    await send(adminHost, `${wizard}/check/save`, { method: "POST", cookie });
+    await send(adminHost, `${wizard}/directions/ask`, { method: "POST", cookie });
+    const buildPath = /href="([^"]+\/directions\/[0-9a-f-]{36}\/build)"/.exec((await send(adminHost, `${wizard}/directions`, { cookie })).body)![1];
+
+    const screen = await send(adminHost, buildPath, { cookie });
+    expect(screen.body).toContain("What it costs");
+    expect(screen.body).toMatch(/your bill goes from £[\d,.]+ to £[\d,.]+ a (month|year)/);
+    expect(screen.body).toContain('value="zz-built-band"');
+
+    const subdomain = `zz-built-${Date.now()}`;
+    const built = await send(adminHost, `${buildPath}/start`, { form: { name: "Main site", subdomain }, cookie });
+    expect(built.status).toBe(303);
+    const refine = path(built.headers.location);
+    expect(refine).toMatch(/\/sites\/[0-9a-f-]{36}\/design\/[0-9a-f-]{36}\?built=new$/);
+    expect((await send(adminHost, refine, { cookie })).body).toContain("Built: the new Site&#x27;s Pages are Drafts");
+    // The wizard is gone; the Artist is made.
+    expect((await send(adminHost, `${wizard}/check`, { cookie })).status).toBe(404);
+    expect((await send(adminHost, "/midnight-mango/staff", { cookie })).body).toContain("Zz Built Band");
+  });
+
   it("takes images and sites the Designer likes, with notes and tags, and one own site to match", async () => {
     const started = await send(adminHost, "/midnight-mango/new-site/start", { form: { artist: undertonesId }, cookie });
     const wizard = path(started.headers.location).replace(/\/photos$/, "");

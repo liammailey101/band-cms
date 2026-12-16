@@ -336,6 +336,8 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "wizard-direction-not-found": "That Design direction isn't in this New Site.",
   "wizard-wireframe-unknown": "Choose a Site wireframe.",
   "wizard-wireframe-same": "Choose a different Site wireframe from the one the direction has.",
+  "wizard-build-owners-only": "Only a Workspace owner can build a new Site, as it adds a Site to the bill. Ask an owner to build this.",
+  "wizard-build-asked-recently": "Your Workspace owners were asked to build this New Site in the last hour. Give them a little time to answer.",
   "wizard-questions-refused": "The AI site creator couldn't ask questions about this brief. Check the brief and images, or skip this step and let it choose.",
   "wizard-questions-not-asked": "Get the design questions first.",
   "wizard-questions-current": "These questions already fit your answers. Change your earlier answers to get new ones.",

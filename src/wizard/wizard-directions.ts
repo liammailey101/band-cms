@@ -180,7 +180,7 @@ async function askChecked(
 }
 
 /** Lock the wizard's row for the rest of the transaction, so counts and numbers can't race. */
-async function lockWizard(tx: Pick<Db, "execute">, wizardId: string) {
+export async function lockWizard(tx: Pick<Db, "execute">, wizardId: string) {
   await tx.execute(sql`select 1 from ${siteWizards} where ${siteWizards.id} = ${wizardId} for update`);
 }
 

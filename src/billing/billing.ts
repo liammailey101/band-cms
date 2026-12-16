@@ -78,6 +78,20 @@ export async function billingForOwner(db: Db, workspaceId: string, options: Opti
   };
 }
 
+/**
+ * What one more Site on the Standard Plan does to the bill (#296: an owner
+ * sees this before building a New Site): the bill now and with it, per month
+ * or per year as the Workspace pays. A Site on the Plan costs this much
+ * after any volume discount the extra Site brings.
+ */
+export async function priceOfAnotherSite(db: Db, workspaceId: string, options: Options = {}) {
+  const now = options.now ?? new Date();
+  const [billed, account] = await Promise.all([countBilled(db, workspaceId, now), accountOf(db, workspaceId)]);
+  const interval = account?.interval ?? "month";
+  const after = quote({ ...billed, standard: billed.standard + 1 }, interval);
+  return { before: quote(billed, interval), after };
+}
+
 /** The Workspace's Stripe customer, made the first time it pays for anything. */
 export async function customerIdFor(db: Db, workspaceId: string, gateway: BillingGateway) {
   const account = await accountOf(db, workspaceId);

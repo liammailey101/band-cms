@@ -33,7 +33,7 @@ import { findBaseTemplate } from "@/templates/base-templates";
 
 type Props = {
   params: Promise<{ workspace: string; site: string; session: string }>;
-  searchParams: Promise<Partial<Record<"error" | "field" | "detail" | "step" | "step-failed" | "undone" | "to" | "checked" | "profile", string>>>;
+  searchParams: Promise<Partial<Record<"error" | "field" | "detail" | "step" | "step-failed" | "undone" | "to" | "checked" | "profile" | "built", string>>>;
 };
 
 export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
@@ -69,7 +69,9 @@ export default async function RefineScreen({ params, searchParams }: Props) {
   const may = { openNews: roleAllows(access, "edit-content"), acceptProfile: roleAllows(access, "edit-live-content") };
   const working = steps.some((s) => s.status === "working");
   const inPlace = steps.filter((s) => s.status === "done" && !s.undone);
-  const notice = query.step
+  const notice = query.built
+    ? "Built: the new Site's Pages are Drafts and its look an unpublished Theme version. Nothing is live until you publish them."
+    : query.step
     ? `Step ${query.step} is in the Drafts. The preview shows it.`
     : query["step-failed"]
       ? FAILURES[steps.find((s) => String(s.number) === query["step-failed"])?.failure ?? "failed"]
