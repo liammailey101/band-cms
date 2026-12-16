@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { CONTENT_TYPE_NAMES } from "../content/content-type-names";
 import {
   type AnyPgColumn,
   bigint,
@@ -204,7 +205,7 @@ export const artistRoles = pgTable(
  * The Content types a Site can give a Detail layout (CONTEXT.md: Detail
  * layout). Each later Content type (releases, gigs...) joins this list.
  */
-export const contentType = pgEnum("content_type", ["news", "gig", "release", "photo-gallery", "video-gallery", "song"]);
+export const contentType = pgEnum("content_type", CONTENT_TYPE_NAMES);
 export type ContentType = (typeof contentType.enumValues)[number];
 
 /** A Page before its last Try another layout (pages.layout_before): the Page wireframe it was from, if known, and its Components then. */

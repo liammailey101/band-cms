@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { get, platformDomain, send } from "./http";
 import { adminHost, emailsTo, signInAs } from "./outbox";
+import { adminOrigin, inBrowser } from "./browser";
 
 /**
  * An Enquiry form against the real app: a Designer adds one to a Page, a
@@ -98,5 +99,28 @@ describe("enquiry forms", () => {
     const later = await send(siteHost, "/_enquiry", { form: { ...base, email: "late@example.com" }, origin, headers });
     expect(later.headers.location).toBe(`/bookings-${run}?enquiry=sent&form=${form}`);
     expect(await emailsTo(sendTo)).toHaveLength(2);
+  });
+
+  it("edits the questions as rows, in order, naming the question at fault (#262)", async () => {
+    await inBrowser(cookie, async (page) => {
+      await page.goto(`${adminOrigin()}${builder}?component=${componentId}`);
+      const second = page.getByRole("textbox", { name: "Label (question 2)" });
+      await second.waitFor();
+      expect(await second.inputValue()).toBe("Type of event");
+      expect(await page.getByRole("textbox", { name: "Details (question 2)" }).inputValue()).toBe("Wedding, Festival");
+      await page.getByRole("button", { name: "Add a question" }).click();
+      await page.getByRole("textbox", { name: "Label (question 3)" }).fill("Venue");
+      await page.getByRole("textbox", { name: "Asked only when (question 3)" }).fill("Type of event is Birthday");
+      await page.getByRole("button", { name: "Save Enquiry form" }).click();
+      await page.getByRole("alert").filter({ hasText: "Question 3: Venue: Asked only when must name an earlier choice question" }).waitFor();
+      await page.getByRole("textbox", { name: "Asked only when (question 3)" }).fill("Type of event is Wedding");
+      await page.getByRole("checkbox", { name: "Required (question 3)" }).check();
+      await page.getByRole("button", { name: "Move up: Question 2: Type of event" }).click();
+      await page.getByRole("button", { name: "Save Enquiry form" }).click();
+      await page.waitForURL(/saved=1/);
+    });
+    // Browsers send a text box's lines with CRLF, as the plain box did.
+    const screen = (await send(adminHost, `${builder}?component=${componentId}`, { cookie })).body.replace(/\r\n/g, "\n");
+    expect(screen).toContain("Type of event | choice: Wedding, Festival | required\nYour name | text | required\nVenue | text | required | when Type of event is Wedding");
   });
 });

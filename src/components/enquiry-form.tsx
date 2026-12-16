@@ -221,6 +221,7 @@ export const enquiryFormComponent = defineComponent<EnquiryFormSettings, Data>({
       name: "fields",
       label: "Questions",
       kind: "textarea",
+      rows: "enquiry-questions",
       hint: "One per line, as Label | type | required. Types: text, long text (or long text: 20 to 5000, for its fewest and most characters), email, phone, date, number, or choice: Option A, Option B. Leave out \"required\" to make it optional. Add | when Question is Option A, Option B to ask it only for those answers to an earlier choice. Up to 15. The visitor's email address is asked first, unless a question of type reply email asks for it where you put it.",
     },
     { name: "hints", label: "Hints", kind: "textarea", hint: "Optional. One per line, as Question | hint (shown under that question) or Option | hint (shown under its choice list once that option is chosen)." },
