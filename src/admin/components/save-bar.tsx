@@ -166,12 +166,10 @@ export function SaveBar({ children, autosave, note, className }: Props) {
         void saving.then(() => form.requestSubmit(submitter instanceof HTMLButtonElement ? submitter : undefined));
         return;
       }
-      // Sent to a new tab (Preview): this page stays, and the send saved what the form shows.
+      // Sent to a new tab (Preview): this page stays. What it saved isn't known here, so the changes still
+      // count as unsaved: autosave saves them again (harmless) and leaving still asks until it has.
       const submitter = event.submitter as HTMLButtonElement | HTMLInputElement | null;
-      if (submitter?.formTarget === "_blank") {
-        saved = valuesOf(form);
-        return;
-      }
+      if (submitter?.formTarget === "_blank") return;
       sentAt = Date.now();
     };
     const beforeUnload = (event: BeforeUnloadEvent) => {

@@ -222,6 +222,14 @@ function Toolbar({ editor, editorId, onLink, onPhoto }: { editor: Editor; editor
   const bar = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
   const [tipsHidden, setTipsHidden] = useState(false);
+  // Escape anywhere hides a tooltip shown by hover or focus (WCAG 1.4.13), leaving Escape to whatever else uses it.
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") setTipsHidden(true);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   const state = useEditorState({
     editor,
     selector: ({ editor }) => ({
@@ -252,11 +260,6 @@ function Toolbar({ editor, editorId, onLink, onPhoto }: { editor: Editor; editor
   ];
 
   function keys(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape" && !tipsHidden) {
-      event.preventDefault();
-      setTipsHidden(true);
-      return;
-    }
     const moves: Record<string, number> = { ArrowRight: current + 1, ArrowLeft: current - 1, Home: 0, End: tools.length - 1 };
     if (!(event.key in moves)) return;
     event.preventDefault();
@@ -272,8 +275,8 @@ function Toolbar({ editor, editorId, onLink, onPhoto }: { editor: Editor; editor
       aria-label="Formatting"
       aria-controls={editorId}
       onKeyDown={keys}
-      onPointerLeave={() => setTipsHidden(false)}
-      onBlur={() => setTipsHidden(false)}
+      onPointerEnter={() => setTipsHidden(false)}
+      onFocus={() => setTipsHidden(false)}
       data-tips-hidden={tipsHidden || undefined}
       className="group/toolbar sticky top-[var(--admin-header-height,57px)] z-10 flex flex-wrap gap-0.5 rounded-t-lg border border-input bg-muted p-1"
     >
@@ -300,7 +303,7 @@ function Toolbar({ editor, editorId, onLink, onPhoto }: { editor: Editor; editor
           <span className="sr-only">{tool.label}</span>
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute top-full ${i < tools.length / 2 ? "left-0" : "right-0"} z-20 mt-1.5 hidden rounded-md bg-foreground px-2 py-1 text-xs font-medium whitespace-nowrap text-background shadow-popover group-hover/tool:block group-focus-visible/tool:block group-data-[tips-hidden]/toolbar:!hidden`}
+            className={`absolute top-full ${i < tools.length / 2 ? "left-0" : "right-0"} z-20 mt-1.5 hidden rounded-md bg-foreground px-2 py-1 text-xs font-medium whitespace-nowrap text-background shadow-popover group-hover/tool:block group-focus-visible/tool:block group-data-[tips-hidden]/toolbar:!hidden`}
           >
             {tool.shortcut ? `${tool.label} (${shortcutWords(tool.shortcut)})` : tool.label}
           </span>

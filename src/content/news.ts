@@ -57,7 +57,6 @@ const SHOWN_TAGS = sql`case when ${newsPosts.draft} is null then ${newsPosts.tag
 const MAX_TAGS = 10;
 /** The longest News tag. */
 export const MAX_NEWS_TAG = 40;
-const MAX_TAG = MAX_NEWS_TAG;
 
 /**
  * The tags on the Artist's News posts (live or in a Draft), most used first, for the tag field's
@@ -315,7 +314,7 @@ export function slugFromTitle(title: string) {
 /** Tags as typed, comma-separated → lower case, trimmed, without repeats. */
 export function tagsFromText(text: string): string[] {
   const tags = [...new Set(text.split(",").map(normaliseTag).filter(Boolean))];
-  if (tags.length > MAX_TAGS || tags.some((t) => t.length > MAX_TAG)) throw new WorkspaceError("tags-invalid", "tags");
+  if (tags.length > MAX_TAGS || tags.some((t) => t.length > MAX_NEWS_TAG)) throw new WorkspaceError("tags-invalid", "tags");
   return tags;
 }
 

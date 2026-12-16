@@ -38,7 +38,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `site.not_found_page.served` | info | `path` (always /not-found), `durationMs`, Site tags | The Site's own Page not found was rendered for an address with nothing there (logged after `site.page.not_found`) |
 | `site.page.not_found` | info | `path`, `durationMs`, Site tags, and `reason: "page-number"` for a page number past every list's end | The Site exists but nothing is at the path: no Page, no page of a Page's lists, no live item under a Detail layout's URL pattern; or a page number past every list's end |
 | `site.detail.served` | info | `path`, `contentType` (`news`, `gig`, `release`, `photo-gallery`, `video-gallery`, `song`), `itemId`, `durationMs`, Site tags | A Content item was shown through the Site's Detail layout |
-| `site.preview.served` | info | `pageId`, `durationMs`, Site tags | A private preview link showed a Page's Draft |
+| `site.preview.served` | info | `pageId`, `itemId` (a Content item's preview, else null), `durationMs`, Site tags | A private preview link showed a Page's Draft |
 | `site.design_preview.served` | info | `directionId`, `durationMs`, Site tags | A Design direction's signed preview link showed it (`/_design/<token>`, a day long) |
 | `site.design_drafts.served` | info | `designSessionId`, `durationMs`, Site tags | The Refine with AI screen's signed preview link showed a Page (home at `/_design/<token>`, others at `/_design/<token>/path/<address>`, for the Design check) and the frame as their Drafts hold them, a day long |
 | `site.preview.refused` | info | `reason` (`unknown`, `expired`, `other-site`), `durationMs`, Site tags | A preview link (a Page's or a design's) showed nothing. `unknown` also covers links ended by publishing or discarding. |
@@ -139,6 +139,7 @@ The development mailer (`src/email/dev-mailer.ts`) prints sign-in links to the t
 | `page.draft_discarded` | `artistId`, `siteId`, `pageId` |
 | `page.drafts_built` | `artistId`, `siteId`, `changed`, `made`, `skipped`: many Pages given Drafts at once (Design with AI builds a direction) |
 | `page.preview_link_created` | `artistId`, `siteId`, `pageId` |
+| `content.preview_link_created` | `artistId`, `siteId`, `contentType`, `itemId` (Preview on a Content item: a link to its Draft through the Site's Detail layout) |
 | `media.uploaded` | `artistId`, `mediaId`, `kind`, `size` (bytes), `variants` (how many resized copies) |
 | `media.updated`, `media.deleted` | `artistId`, `mediaId` |
 | `media_tag.renamed`, `media_tag.deleted` | `artistId`, `tagId` |

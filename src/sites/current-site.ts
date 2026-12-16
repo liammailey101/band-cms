@@ -116,7 +116,7 @@ export const getRequestedPage = cache(async (pathSegments: string[] | undefined,
         return null;
       }
       const { served } = resolved;
-      if (served.kind === "preview") log.info("site.preview.served", { pageId: served.pageId, durationMs: durationMs() });
+      if (served.kind === "preview") log.info("site.preview.served", { pageId: served.pageId, itemId: served.itemId, durationMs: durationMs() });
       else if (served.kind === "design-preview") log.info("site.design_preview.served", { directionId: served.directionId, durationMs: durationMs() });
       else if (served.kind === "design-drafts") log.info("site.design_drafts.served", { designSessionId: served.sessionId, durationMs: durationMs() });
       else if (served.kind === "detail") {

@@ -155,7 +155,7 @@ export type ResolvedPath = {
   served:
     | { kind: "page" }
     | { kind: "detail"; contentType: ContentType; itemId: string }
-    | { kind: "preview"; pageId: string }
+    | { kind: "preview"; pageId: string; itemId: string | null }
     | { kind: "design-preview"; directionId: string }
     | { kind: "design-drafts"; sessionId: string }
     | { kind: "wizard-preview"; directionId: string }
@@ -233,7 +233,7 @@ export async function resolveSitePath(db: Db, site: Site, segments: string[], no
       ...routes,
       // A preview of the Site frame shows it around the home Page.
       hooks: pageHooks(preview.isFrame ? "/" : preview.path, preview.detailOf),
-      served: { kind: "preview", pageId: preview.pageId },
+      served: { kind: "preview", pageId: preview.pageId, itemId: preview.itemId },
     };
   }
 
