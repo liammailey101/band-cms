@@ -4,7 +4,7 @@ import { WorkspaceError } from "@/admin/workspace-error";
 import { getDb } from "@/db/client";
 import { confirmWizardAnswers } from "@/wizard/site-wizards";
 
-/** Confirm the answers; a required step left unanswered sends the Designer straight to it, saying so. */
+/** Confirm the answers and go on to the Design directions; a required step left unanswered sends the Designer straight to it, saying so. */
 export async function POST(request: Request, { params }: WizardRouteContext) {
   const { workspace, wizard } = await params;
   return handleStaffForm(request, workspace, `/new-site/${wizard}/check`, async (signedIn) => {
@@ -16,6 +16,6 @@ export async function POST(request: Request, { params }: WizardRouteContext) {
       }
       throw error;
     }
-    return `/new-site/${wizard}/check?confirmed=1`;
+    return `/new-site/${wizard}/directions`;
   });
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { internalPath } from "./route-request";
+import { internalPath, isPreviewHost } from "./route-request";
 
 const platformDomain = "bandcms.test";
 
@@ -44,5 +44,14 @@ describe("internalPath", () => {
   it("does not treat a look-alike host as the admin host", () => {
     expect(internalPath("admin.bandcms.test.evil.io", "/x", platformDomain)).toBe("/site/x");
     expect(internalPath("xadmin.bandcms.test", "/x", platformDomain)).toBe("/site/x");
+  });
+});
+
+describe("the New Site wizard's preview host (#295)", () => {
+  it("is a Site host with no Site, known by its own label", () => {
+    expect(internalPath("preview.bandcms.test", "/_wizard/abc", platformDomain)).toBe("/site/_wizard/abc");
+    expect(isPreviewHost("Preview.BandCMS.test:3000", platformDomain)).toBe(true);
+    expect(isPreviewHost("undertones.bandcms.test", platformDomain)).toBe(false);
+    expect(isPreviewHost("preview.example.com", platformDomain)).toBe(false);
   });
 });

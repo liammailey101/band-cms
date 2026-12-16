@@ -25,7 +25,7 @@ export const WIZARD_BRIEF_MAX_LENGTH = 4000;
 export const ARTIST_NAME_MAX_LENGTH = 120;
 export const GENRE_MAX_LENGTH = 100;
 
-/** The wizard's steps in order. Check your answers comes last; later steps (images, links, questions) slot in before it. */
+/** The wizard's steps in order: the answers, Check your answers, then the AI site creator's Design directions (#295). */
 export const WIZARD_STEPS = [
   { id: "artist", label: "About the Artist", required: true },
   { id: "photos", label: "Photos for the Site", required: false },
@@ -36,7 +36,11 @@ export const WIZARD_STEPS = [
   { id: "links", label: "Sites you like", required: false },
   { id: "questions", label: "Design questions", required: false },
   { id: "check", label: "Check your answers", required: true },
+  { id: "directions", label: "Design directions", required: true },
 ] as const;
+
+/** Steps that are not answers: Check your answers, and what comes after it. */
+const AFTER_ANSWERS: ReadonlySet<string> = new Set(["check", "directions"]);
 
 export type WizardStepId = (typeof WIZARD_STEPS)[number]["id"];
 
@@ -49,7 +53,8 @@ export type WizardArtist = { artistId: string; genre?: string } | { newArtistNam
 
 type WizardRow = typeof siteWizards.$inferSelect;
 
-const photoKey = (wizardId: string, photoId: string) => `${wizardId}/${photoId}/wizard`;
+/** Where a wizard photo's file is kept. */
+export const wizardPhotoKey = (wizardId: string, photoId: string) => `${wizardId}/${photoId}/wizard`;
 
 /** Whether this Staff member may start a New Site wizard at all: owners, and anyone who may edit some Artist's design. */
 export async function mayStartWizard(db: Db, actor: Actor) {
@@ -136,7 +141,7 @@ export async function addWizardPhotos(db: Db, actor: Actor, wizardId: string, fi
   );
   for (const photo of checked) {
     const id = randomUUID();
-    await storage.put(photoKey(wizardId, id), photo.bytes);
+    await storage.put(wizardPhotoKey(wizardId, id), photo.bytes);
     await db.insert(siteWizardPhotos).values({ id, wizardId, filename: photo.file.name.slice(0, 200) || "photo", contentType: photo.contentType, size: photo.bytes.length });
   }
   await saveAnswers(db, wizardId, {});
@@ -157,7 +162,7 @@ export async function wizardPhotoBytes(db: Db, actor: Actor, wizardId: string, p
   if (!isUuid(photoId)) return null;
   const [photo] = await db.select().from(siteWizardPhotos).where(and(eq(siteWizardPhotos.id, photoId), eq(siteWizardPhotos.wizardId, wizardId)));
   if (!photo) return null;
-  const bytes = await storage.get(photoKey(wizardId, photo.id));
+  const bytes = await storage.get(wizardPhotoKey(wizardId, photo.id));
   return bytes ? { bytes, contentType: photo.contentType } : null;
 }
 
@@ -225,31 +230,35 @@ function answered(row: WizardRow, held: Held, step: WizardStepId) {
       return Boolean(row.brief);
     case "check":
       return row.checkedAt !== null;
+    case "directions":
+      return row.directionRounds > 0;
   }
 }
 
 /** The required steps still unanswered. */
 function missingSteps(row: WizardRow): WizardStepId[] {
-  return WIZARD_STEPS.filter((s) => s.required && s.id !== "check" && !answered(row, NOTHING_HELD, s.id)).map((s) => s.id);
+  return WIZARD_STEPS.filter((s) => s.required && !AFTER_ANSWERS.has(s.id) && !answered(row, NOTHING_HELD, s.id)).map((s) => s.id);
 }
 
 /**
  * The steps a Designer can open from the step list: every step up to and
  * including the first required one still unanswered (optional steps can be
- * passed by), and Check your answers once nothing required is missing.
+ * passed by), Check your answers once nothing required is missing, and the
+ * Design directions once the answers are confirmed or directions were given.
  */
 function reachableSteps(row: WizardRow): WizardStepId[] {
   const reachable: WizardStepId[] = [];
   for (const step of WIZARD_STEPS) {
+    if (step.id === "directions" && !row.checkedAt && row.directionRounds === 0) break;
     reachable.push(step.id);
-    if (step.required && step.id !== "check" && !answered(row, NOTHING_HELD, step.id)) break;
+    if (step.required && !AFTER_ANSWERS.has(step.id) && !answered(row, NOTHING_HELD, step.id)) break;
   }
   return reachable;
 }
 
-/** Where to carry on a draft wizard: the first required step unanswered, else Check your answers. */
+/** Where to carry on a draft wizard: the first required step unanswered, else its directions once it has some, else Check your answers. */
 function resumeStep(row: WizardRow): WizardStepId {
-  return missingSteps(row)[0] ?? "check";
+  return missingSteps(row)[0] ?? (row.directionRounds > 0 ? "directions" : "check");
 }
 
 /** Confirm the answers on Check your answers: refused, naming the first, while a required step is unanswered. */

@@ -26,7 +26,11 @@ import { LINK_HINT, linkTarget, optionalLinkSchema } from "./site-links";
 async function imagesOf(context: ComponentContext, ids: string[]) {
   // In a preview, Sample content's pictures too (src/content/sample-artist.ts).
   const found = await loadListMedia(context, ids);
+  // A New Site wizard's photos, in its previews (#295).
+  const given = new Map(context.previewArtist?.photos.map((photo) => [photo.id, photo]));
   return ids.flatMap((id) => {
+    const photo = given.get(id);
+    if (photo) return [photo];
     const item = found.get(id);
     return item?.kind === "image" ? [resolveMedia(item)] : [];
   });

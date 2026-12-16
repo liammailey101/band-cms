@@ -77,7 +77,7 @@ export function socialLinkLabel(url: string) {
   return SOCIAL_SITES.find(([pattern]) => pattern.test(host))?.[1] ?? host;
 }
 
-const EMPTY_BOOKING: BookingContact = { name: "", email: "", phone: "" };
+export const EMPTY_BOOKING: BookingContact = { name: "", email: "", phone: "" };
 
 /** The Artist's profile as Sites show it, read without a login; an empty one when never saved. */
 /** The Artist's name as Sites show it; "" if it has gone. */

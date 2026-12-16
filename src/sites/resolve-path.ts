@@ -24,6 +24,7 @@ import { pageHooks, type PageHooks } from "./page-hooks";
 import { matchRedirects } from "./redirects";
 import { loadRedirectRules } from "./site-redirects";
 import type { SiteTheme } from "../themes/themes";
+import type { ResolvedMedia } from "../components/media";
 
 /** Paths under this prefix show a Page's Draft by private link. Page addresses can't contain "_", so none clash. */
 export const PREVIEW_PREFIX = "_preview";
@@ -95,6 +96,15 @@ const DETAIL_ITEMS: Record<ContentType, {
   },
 };
 
+/**
+ * The item a design preview's Detail layout shows at an address: the
+ * Artist's live item the address names, else a sample (#295).
+ */
+export async function previewDetailItem(db: Db, artistId: string, contentType: ContentType, match: PatternMatch, now: Date): Promise<DetailItem> {
+  const found = await DETAIL_ITEMS[contentType].find(db, artistId, match, now);
+  return found?.detail ?? DETAIL_ITEMS[contentType].sample(db, artistId, now, null, []);
+}
+
 /** What one address of a Site shows, with what its Components need to fill themselves in. */
 export type ResolvedPath = {
   page: PublishedPage;
@@ -113,6 +123,8 @@ export type ResolvedPath = {
   theme?: SiteTheme;
   /** The refining screen's aiming preview (#212): parts of the Page can be clicked to aim the next suggestion. */
   aim?: boolean;
+  /** Pictures shown by id that aren't in the Artist's media library: a New Site wizard's photos in its previews (#295). */
+  media?: ResolvedMedia[];
   /** For the log: which Page, or which Draft by preview link. */
   served:
     | { kind: "page" }
@@ -120,6 +132,7 @@ export type ResolvedPath = {
     | { kind: "preview"; pageId: string }
     | { kind: "design-preview"; directionId: string }
     | { kind: "design-drafts"; sessionId: string }
+    | { kind: "wizard-preview"; directionId: string }
     | { kind: "legal"; document: LegalDocument };
 };
 

@@ -145,7 +145,7 @@ describe("Sites", () => {
     ).rejects.toMatchObject({ code: "address-reserved" });
   });
 
-  it.each(["", "-undertones", "undertones-", "under_tones", "under.tones", "a".repeat(64), "admin", "www"])(
+  it.each(["", "-undertones", "undertones-", "under_tones", "under.tones", "a".repeat(64), "admin", "www", "preview"])(
     "refuses the address %j",
     async (subdomain) => {
       const { mine } = await twoWorkspaces();

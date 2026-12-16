@@ -188,3 +188,13 @@ describe("Sample content", () => {
     expect(await readMediaFile(db, artist.id, SAMPLE_PICTURE_IDS[0]!, "w1280.webp")).toBeNull();
   });
 });
+
+describe("Sample content in a New Site wizard's previews (#295)", () => {
+  it("names an Artist not made yet, and leads with the photos given for the Site", async () => {
+    const photo = { id: "11111111-1111-4111-8111-111111111111", kind: "image" as const, title: "band.png", alt: "", width: null, height: null, src: "/_wizard-photo/t/1", srcSet: "", caption: "", credit: "", focus: null };
+    const context = { ...contextFor("00000000-0000-4000-8000-000000000000", true), previewArtist: { name: "Brand New Band", photos: [photo] } };
+    const { html } = await render(artistHeroComponent, context, { showName: true });
+    expect(html).toContain("Brand New Band");
+    expect(html).toContain('src="/_wizard-photo/t/1"');
+  });
+});
