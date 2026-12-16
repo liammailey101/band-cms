@@ -272,6 +272,8 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "brief-too-long": "Design briefs must be 4,000 characters or fewer.",
   "design-briefs-used-up": "This Site has sent 5 Design briefs in the last day, the most for now. Try again tomorrow.",
   "design-step-asking": "The creator is waiting on your answer to its last step. Answer it, or choose Skip, you choose, first.",
+  "wizard-asks-open": "The creator is waiting on your answers below. Answer them, or choose Skip, you choose, then show the directions.",
+  "ask-photos-full": "The Site already has 5 photos. Remove one on the Photos step first, or choose Skip, you choose.",
   "ask-answer-missing": "Pick an answer or type one, or choose Skip, you choose.",
   "ask-answer-too-long": "Answers must be 500 characters or fewer.",
   "ask-answered": "That question has already been answered.",

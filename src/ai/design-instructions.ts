@@ -246,6 +246,7 @@ function wizardBriefOf(request: WizardDesignContext) {
     `What the Site is for: ${request.purpose}`,
     `Features: ${request.features.join(", ") || "none chosen"}`,
     request.answers.length ? `The Designer's answers to your design questions:\n${request.answers.map((a) => `- ${a}`).join("\n")}` : "",
+    request.asked.length ? `You asked the Designer, and they answered (where they skipped, choose yourself):\n${request.asked.map((a) => `- ${a.asked}\n  ${a.answer}`).join("\n")}` : "",
     `Kinds of Page the Site will have, each with the Page wireframes it may use (id (name: what it is)):\n${pages.join("\n")}`,
   ]
     .filter(Boolean)
@@ -263,7 +264,10 @@ export function wizardDirectionsMessage(request: WizardDirectionsRequest) {
   const earlier = request.earlier.length
     ? `\n\nDirections already offered, which the Designer wants alternatives to (make these new ones different from them):\n\n${request.earlier.map((look, i) => `Earlier direction ${i + 1}:\n${wireframeLookText(look)}`).join("\n\n")}`
     : "";
-  const ask = `${wizardBriefOf(request)}${earlier}\n\n${what}`;
+  const asking = request.mayAsk
+    ? `\n\nOnly if you truly can't design this well without it, you may ask the Designer first instead of giving directions: at most ${CREATOR_ASKS_MAX} asks, each a short question in plain British English (with 2 to 4 short answers to pick from, or none for a short typed answer), or a request for one photo saying exactly what it is for and how big (such as "a wide landscape band photo at least 2,000 pixels across for the home banner"). Then give no directions. They may skip and let you choose. Otherwise leave the asks empty.`
+    : "\n\nLeave the asks empty.";
+  const ask = `${wizardBriefOf(request)}${earlier}\n\n${what}${asking}`;
   if (!request.retry) return ask;
   const last = request.retry.answer.map((look, i) => `Direction ${i + 1}:\n${wireframeLookText(look)}`).join("\n\n");
   return `${ask}\n\nYour last answer could not be used: ${request.retry.problem}\nYour last answer was:\n${last}\n\nAnswer again with that fixed.`;

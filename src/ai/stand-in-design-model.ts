@@ -1,5 +1,5 @@
 import type { DirectionLook } from "../db/schema";
-import { STAND_IN, type AskIdea, type DesignModel, type DesignModelAnswer, type DirectionsRequest, type MixRequest, type ModelUsage, type QuestionsAnswer, type QuestionsRequest, type RefineRequest, type StepAnswer, type WireframeLook, type WizardDirectionsRequest, type WizardMixRequest } from "./design-model";
+import { STAND_IN, type AskIdea, type DesignModel, type DesignModelAnswer, type DirectionsRequest, type MixRequest, type ModelUsage, type QuestionsAnswer, type QuestionsRequest, type RefineRequest, type StepAnswer, type WireframeLook, type WizardDirectionsAnswer, type WizardDirectionsRequest, type WizardMixRequest } from "./design-model";
 import { CORE_TOPICS, DEFAULT_QUESTIONS, type CoreTopic } from "../wizard/question-topics";
 import { pictureFieldOf } from "./placed-images";
 import { RECORDED_DIRECTIONS } from "./recorded-designs";
@@ -13,7 +13,8 @@ type Given = {
   mixes?: readonly StandInAnswer<DirectionLook>[];
   steps?: readonly StandInAnswer<StepAnswer>[];
   questions?: readonly StandInAnswer<QuestionsAnswer>[];
-  wizardDirections?: readonly StandInAnswer<WireframeLook[]>[];
+  /** A list of looks is the directions, with no asks. */
+  wizardDirections?: readonly StandInAnswer<WireframeLook[] | WizardDirectionsAnswer>[];
   wizardMixes?: readonly StandInAnswer<WireframeLook>[];
 };
 
@@ -60,7 +61,9 @@ export function standInDesignModel(
     },
     async wizardDirections(request) {
       requests.wizardDirections.push(request);
-      return answerWith(nth(given.wizardDirections, requests.wizardDirections.length) ?? recordedWizardDirections(request), request.brief, (looks) => looks.map((l) => l.css).join("").length);
+      const chosen = nth(given.wizardDirections, requests.wizardDirections.length) ?? recordedWizardDirections(request);
+      const answer = Array.isArray(chosen) ? { directions: chosen } : chosen;
+      return answerWith(answer, request.brief, (given) => given.directions.map((l) => l.css).join("").length);
     },
     async wizardMix(request) {
       requests.wizardMixes.push(request);
@@ -150,11 +153,13 @@ function recordedQuestions(request: QuestionsRequest): QuestionsAnswer {
  * A later set starts further along, so it differs from the first. Matching
  * the Artist's own site gives one.
  */
-function recordedWizardDirections(request: WizardDirectionsRequest): WireframeLook[] {
+function recordedWizardDirections(request: WizardDirectionsRequest): WizardDirectionsAnswer {
+  // "ask for a photo" in the brief asks for a banner photo first (#300).
+  if (request.mayAsk && /ask for a photo/i.test(request.brief)) return { directions: [], asks: [{ kind: "file", text: "A wide landscape band photo, at least 2,000 pixels across, for the home banner." }] };
   const words = request.brief.toLowerCase();
   const first = Math.max(0, RECORDED_DIRECTIONS.findIndex((r) => words.includes(r.when)));
   const offset = request.earlier.length;
-  return Array.from({ length: request.count }, (_, i) => {
+  const directions = Array.from({ length: request.count }, (_, i) => {
     const n = offset + i;
     const { when, design } = RECORDED_DIRECTIONS[(first + n) % RECORDED_DIRECTIONS.length];
     const pick = <T>(list: readonly T[]) => list[n % list.length];
@@ -166,6 +171,7 @@ function recordedWizardDirections(request: WizardDirectionsRequest): WireframeLo
       css: design.css,
     };
   });
+  return { directions };
 }
 
 function recordedWizardMix(request: WizardMixRequest): WireframeLook {

@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { WorkspaceError } from "../admin/workspace-error";
 import type { Db } from "../db/client";
-import { creatorAsks, type CreatorAskKind } from "../db/schema";
+import { creatorAsks, designSessions, designSteps, type CreatorAskKind } from "../db/schema";
 import { CREATOR_ASKS_MAX, type AskAnswered, type AskIdea } from "./design-model";
 
 /**
@@ -87,4 +87,27 @@ export async function recordAnswer(
     .where(and(eq(creatorAsks.id, askId), isNull(creatorAsks.answeredAt)))
     .returning({ id: creatorAsks.id });
   if (!recorded) throw new WorkspaceError("ask-answered");
+}
+
+/** What the form sent, as the creator's asks take it. */
+export function askReplyFrom(form: FormData): AskReply {
+  const how = String(form.get("do") ?? "");
+  if (how === "skip") return { kind: "skip" };
+  if (how === "file") {
+    const file = form.get("file");
+    return { kind: "file", file: file instanceof File ? file : new File([], "") };
+  }
+  const typed = String(form.get("typed") ?? "").trim();
+  return { kind: "answer", answer: typed || String(form.get("answer") ?? "") };
+}
+
+/** The Site's Creator asks waiting on the Designer (#300), oldest first: for "Waiting on you" on the Look screen. */
+export async function openAsksOnSite(db: Db, siteId: string) {
+  return db
+    .select({ sessionId: designSteps.sessionId, stepNumber: designSteps.number, kind: creatorAsks.kind, text: creatorAsks.text })
+    .from(creatorAsks)
+    .innerJoin(designSteps, eq(creatorAsks.stepId, designSteps.id))
+    .innerJoin(designSessions, eq(designSteps.sessionId, designSessions.id))
+    .where(and(eq(designSessions.siteId, siteId), eq(designSteps.status, "asking"), isNull(creatorAsks.answeredAt)))
+    .orderBy(asc(creatorAsks.createdAt), asc(creatorAsks.number));
 }

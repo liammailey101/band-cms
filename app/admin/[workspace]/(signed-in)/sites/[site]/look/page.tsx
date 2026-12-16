@@ -19,6 +19,7 @@ import { notFoundOnRefusal } from "@/admin/workspace-error";
 import { currentDesignCheck } from "@/ai/design-check-gate";
 import { DESIGN_PREVIEW_PREFIX, designDraftsToken } from "@/ai/design-preview";
 import { lookPreviewSessionId } from "@/ai/look-check";
+import { openAsksOnSite } from "@/ai/creator-asks";
 import { getDb } from "@/db/client";
 import { platformDomain } from "@/routing/platform-domain";
 import { SAVED_THEME_NAME_MAX, savedThemesFor } from "@/themes/saved-themes";
@@ -59,10 +60,11 @@ export default async function LookScreen({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const theme = await themeForDesign(db, staff, siteId).catch(notFoundOnRefusal);
-  const [saved, check, sessionId] = await Promise.all([
+  const [saved, check, sessionId, waiting] = await Promise.all([
     savedThemesFor(db, staff, siteId, await pageRequestFor(db, staff.id, "saved-themes", query)),
     currentDesignCheck(db, siteId),
     lookPreviewSessionId(db, siteId),
+    openAsksOnSite(db, siteId),
   ]);
   const problems = problemsFromQuery(query).map((p) => (p.field === "name" ? { ...p, id: "saved-theme-name" } : p));
   const noticeKey = (Object.keys(NOTICES) as (keyof typeof NOTICES)[]).find((key) => query[key]);
@@ -78,6 +80,25 @@ export default async function LookScreen({ params, searchParams }: Props) {
       </PageHeader>
       <FormChecks idPrefix="look" problems={problems}>
         {notice ? <Notice className="mb-6">{notice}</Notice> : null}
+
+        {waiting.length > 0 ? (
+          <section aria-labelledby="look-waiting-heading" className="mb-8 grid gap-3 rounded-md border border-warning/50 p-4">
+            <h2 id="look-waiting-heading" className="text-lg font-semibold">
+              Waiting on you
+            </h2>
+            <p className="text-sm text-muted-foreground">The AI site creator asked you something during a step. It carries on once you answer, send what it asked for, or let it choose.</p>
+            <ul className="grid gap-2 text-sm">
+              {waiting.map((ask, i) => (
+                <li key={i}>
+                  <Link href={adminPath(slug, `/sites/${siteId}/design/${ask.sessionId}#step-${ask.stepNumber}`)} className="underline underline-offset-4">
+                    {`${ask.kind === "file" ? "Photo wanted" : "Question"} in step ${ask.stepNumber}`}
+                  </Link>
+                  {`: ${ask.text}`}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         <section aria-labelledby="look-preview-heading" className="mb-8 grid gap-3">
           <h2 id="look-preview-heading" className="text-lg font-semibold">

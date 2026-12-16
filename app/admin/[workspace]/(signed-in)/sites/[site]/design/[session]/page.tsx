@@ -1,3 +1,4 @@
+import { CreatorAsks } from "@/admin/components/creator-asks";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -34,7 +35,7 @@ import { findBaseTemplate } from "@/templates/base-templates";
 
 type Props = {
   params: Promise<{ workspace: string; site: string; session: string }>;
-  searchParams: Promise<Partial<Record<"error" | "field" | "detail" | "step" | "step-failed" | "undone" | "to" | "checked" | "profile" | "built", string>>>;
+  searchParams: Promise<Partial<Record<"error" | "field" | "detail" | "step" | "step-failed" | "undone" | "to" | "checked" | "profile" | "built" | "ask" | "answered" | "asked", string>>>;
 };
 
 export async function generateMetadata({ searchParams }: Pick<Props, "searchParams">): Promise<Metadata> {
@@ -60,7 +61,7 @@ export default async function RefineScreen({ params, searchParams }: Props) {
   const { site, session, direction, steps, allowance } = await designStepsFor(getDb(), staff, siteId, sessionId).catch(notFoundOnRefusal);
   const ready = configuredDesignModel() !== null;
   const problems = problemsFromQuery(query);
-  const otherError = problems.find((p) => !p.field)?.message ?? null;
+  const otherError = query.ask ? null : (problems.find((p) => !p.field)?.message ?? null);
   const base = adminPath(slug, `/sites/${siteId}/design/${sessionId}`);
   const siteOrigin = siteAddress(adminOrigin(await headers()), site.subdomain, platformDomain());
   const preview = `${siteOrigin}${DESIGN_PREVIEW_PREFIX}/${designDraftsToken(sessionId, new Date())}`;
@@ -69,9 +70,15 @@ export default async function RefineScreen({ params, searchParams }: Props) {
   const access = await accessToArtist(getDb(), staff, site.artistId);
   const may = { openNews: roleAllows(access, "edit-content"), acceptProfile: roleAllows(access, "edit-live-content") };
   const working = steps.some((s) => s.status === "working");
+  const asking = steps.some((s) => s.status === "asking");
+  const askError = query.ask ? { askId: query.ask, field: problems[0]?.field ?? null, message: problems[0]?.message ?? "" } : null;
   const inPlace = steps.filter((s) => s.status === "done" && !s.undone);
   const notice = query.built
     ? "Built: the new Site's Pages are Drafts and its look an unpublished version. Nothing is live until you publish them."
+    : query.asked
+    ? `Before changing anything in step ${query.asked}, the creator asks you something. Answer it below, or choose Skip, you choose.`
+    : query.answered
+    ? `Thanks. Step ${query.answered} carries on once every question is answered or skipped.`
     : query.step
     ? `Step ${query.step} is in the Drafts. The preview shows it.`
     : query["step-failed"]
@@ -115,7 +122,7 @@ export default async function RefineScreen({ params, searchParams }: Props) {
           {steps.length === 0 ? <p className="text-sm text-muted-foreground">No steps yet. Say what to change below.</p> : null}
           <ol id="steps" className="grid gap-3">
             {steps.map((step) => (
-              <StepItem key={step.number} step={step} base={base} newsBase={adminPath(slug, `/artists/${site.artistId}/news`)} may={may} canGoBack={!working && inPlace.some((s) => s.number > step.number) && step.status === "done" && !step.undone} />
+              <StepItem key={step.number} step={step} base={base} askError={askError} newsBase={adminPath(slug, `/artists/${site.artistId}/news`)} may={may} canGoBack={!working && inPlace.some((s) => s.number > step.number) && step.status === "done" && !step.undone} />
             ))}
           </ol>
           {!working && inPlace.length > 0 ? (
@@ -132,6 +139,8 @@ export default async function RefineScreen({ params, searchParams }: Props) {
             <Notice>Design with AI is not set up yet on this copy of Band CMS, so suggestions can&apos;t be sent.</Notice>
           ) : working ? (
             <Notice>The creator is working on the last suggestion. Reload this page in a minute to see it.</Notice>
+          ) : asking ? (
+            <Notice>The creator is waiting on you: answer its questions in the last step, or choose Skip, you choose, and it carries on.</Notice>
           ) : allowance.paused ? (
             <Notice>{pausedMessage(allowance)}</Notice>
           ) : (
@@ -234,12 +243,27 @@ function pausedMessage({ paused, resumesAt, hourCap, pro }: StepAllowance) {
   }
 }
 
-function StepItem({ step, base, newsBase, may, canGoBack }: { step: DesignStepSummary; base: string; newsBase: string; may: { openNews: boolean; acceptProfile: boolean }; canGoBack: boolean }) {
+function StepItem({
+  step,
+  base,
+  askError,
+  newsBase,
+  may,
+  canGoBack,
+}: {
+  step: DesignStepSummary;
+  base: string;
+  askError: { askId: string; field: string | null; message: string } | null;
+  newsBase: string;
+  may: { openNews: boolean; acceptProfile: boolean };
+  canGoBack: boolean;
+}) {
   return (
     <li id={`step-${step.number}`} className="grid gap-2 rounded-md border p-3">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-semibold">{`Step ${step.number}`}</h3>
         {step.status === "working" ? <Badge variant="warning">Working</Badge> : null}
+        {step.status === "asking" ? <Badge variant="warning">Waiting on you</Badge> : null}
         {step.status === "failed" ? <Badge variant="muted">Nothing changed</Badge> : null}
         {step.undone ? <Badge variant="muted">Undone</Badge> : null}
         <span className="text-sm text-muted-foreground">{[step.createdBy, formatSiteDateTime(step.createdAt)].filter(Boolean).join(", ")}</span>
@@ -250,7 +274,7 @@ function StepItem({ step, base, newsBase, may, canGoBack }: { step: DesignStepSu
       </p>
       {step.aim ? <p className="text-sm text-muted-foreground">{`Aimed at: ${aimLabel(step.aim)}`}</p> : null}
       {step.fileNames.length > 0 ? <p className="text-sm text-muted-foreground">{`Pictures: ${step.fileNames.join(", ")}`}</p> : null}
-      {step.status === "done" ? (
+      {step.status === "done" || step.status === "asking" ? (
         <p className="whitespace-pre-line text-sm">
           <span className="font-medium">Creator: </span>
           {step.reply}
@@ -258,6 +282,7 @@ function StepItem({ step, base, newsBase, may, canGoBack }: { step: DesignStepSu
       ) : step.status === "failed" ? (
         <p className="text-sm">{FAILURES[step.failure ?? "failed"]}</p>
       ) : null}
+      {step.asks.length > 0 ? <CreatorAsks asks={step.asks} action={(askId) => `${base}/asks/${askId}`} error={askError} /> : null}
       {step.newsPosts.length > 0 ? (
         <div className="text-sm">
           <p>{`News posts it wrote, as unpublished Drafts for ${may.openNews ? "you or an Editor" : "an Editor or owner"} to check and publish in News (going back to an earlier step leaves them):`}</p>

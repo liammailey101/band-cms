@@ -44,7 +44,7 @@ const WireframeLook = z.object({
   pages: z.array(z.object({ kind: z.string(), wireframe: z.string() })),
   css: z.string(),
 });
-const WireframeDirections = z.object({ directions: z.array(WireframeLook) });
+const WireframeDirections = z.object({ directions: z.array(WireframeLook), asks: z.array(AskIdeaSchema) });
 
 /** How a request is put to the model: the system text (the last part cached), and how hard it thinks. */
 type Ask = { system: string[]; effort: "high" | "medium"; maxTokens: number; timeoutMs: number };
@@ -133,10 +133,7 @@ export function anthropicDesignModel(model: string, client: DesignClient = new A
     },
     mix: (request) => ask(Look, designing(request), request, mixMessage(request)),
     refine: (request) => ask(Step, designing(request), request, refineMessage(request), request.pictures),
-    async wizardDirections(request) {
-      const answer = await ask(WireframeDirections, designingWizard(request), request, wizardDirectionsMessage(request));
-      return answer.ok ? { ...answer, answer: answer.answer.directions } : answer;
-    },
+    wizardDirections: (request) => ask(WireframeDirections, designingWizard(request), request, wizardDirectionsMessage(request)),
     wizardMix: (request) => ask(WireframeLook, designingWizard(request), request, wizardMixMessage(request)),
     // A few short questions: less thinking and room than a design.
     questions: (request) => ask(Questions, { system: [QUESTION_INSTRUCTIONS], effort: "medium", maxTokens: 8_000, timeoutMs: QUESTIONS_TIMEOUT_MS }, request, questionsMessage(request)),

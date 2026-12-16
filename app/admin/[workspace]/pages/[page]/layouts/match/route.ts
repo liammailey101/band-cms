@@ -15,6 +15,7 @@ export async function POST(request: Request, { params }: Context) {
   const builder = `/pages/${encodeURIComponent(page)}?tab=page#layout-title`;
   return handleStaffForm(request, workspace, builder, async ({ staff }) => {
     const { siteId, sessionId, step } = await matchTheLook(getDb(), staff, page, configuredDesignModel(), { check: designCheckRun(adminOrigin(request.headers)) });
-    return `/sites/${encodeURIComponent(siteId)}/design/${encodeURIComponent(sessionId)}?${step.ok ? "step" : "step-failed"}=${step.number}#step-${step.number}`;
+    const result = step.asking ? "asked" : step.ok ? "step" : "step-failed";
+    return `/sites/${encodeURIComponent(siteId)}/design/${encodeURIComponent(sessionId)}?${result}=${step.number}#step-${step.number}`;
   });
 }

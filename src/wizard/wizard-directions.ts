@@ -1,3 +1,4 @@
+import { asksFrom, asksInWords, asksOfWizard, isOpen, storeAsks } from "../ai/creator-asks";
 import { and, asc, count, eq, gt, max, ne, sql } from "drizzle-orm";
 import type { Actor } from "../admin/permissions";
 import { isUuid } from "../admin/uuid";
@@ -133,6 +134,7 @@ async function wizardContext(db: Db, row: WizardRow, storage: MediaStorage): Pro
     features: SITE_FEATURES.filter((f) => features.includes(f.id)).map((f) => f.label),
     brief: row.brief,
     answers: designAnswersInWords(row, matchOwnSite),
+    asked: asksInWords(await asksOfWizard(db, row.id)),
     images,
     references,
     classNames: classNameReference(),
@@ -164,10 +166,13 @@ async function askChecked(
   kinds: readonly PageKind[],
   wanted: number,
   call: (retry?: { answer: WireframeLook[]; problem: string }) => Promise<DesignModelAnswer<WireframeLook[]>>,
+  /** True when the first answer asked the Designer instead (#300): nothing to check or send back. */
+  asked: () => boolean = () => false,
 ) {
   const first = await call();
   logCall("wizard.directions_model_called", wizardId, model, first);
   if (!first.ok) return first;
+  if (asked()) return { ok: true as const, looks: [] };
   const checked = checkLooks(first.answer, kinds, wanted);
   if (!checked.problem) return { ok: true as const, looks: checked.looks };
   log.info("wizard.directions_retried", { wizardId, problem: checked.problem.slice(0, 500) });
@@ -218,6 +223,10 @@ export async function askWizardDirections(db: Db, actor: Actor, wizardId: string
   const row = await requireWizard(db, actor, wizardId);
   if (!model) throw new WorkspaceError("ai-not-set-up");
   if (!row.checkedAt) throw new WorkspaceError("wizard-not-checked");
+  // The creator's asks (#300) are answered or skipped first; once it has asked, it may not ask again.
+  const earlierAsks = await asksOfWizard(db, wizardId);
+  if (earlierAsks.some(isOpen)) throw new WorkspaceError("wizard-asks-open");
+  const mayAsk = earlierAsks.length === 0;
 
   // Counted before the call, under a Workspace-wide lock so two first sets can't both pass the draft limit.
   const round = await db.transaction(async (tx) => {
@@ -245,10 +254,31 @@ export async function askWizardDirections(db: Db, actor: Actor, wizardId: string
     if (context.matchOwnSite && round > 1) throw new WorkspaceError("wizard-directions-limit");
     const wanted = context.matchOwnSite ? 1 : WIZARD_DIRECTIONS_OFFERED;
     const earlier = (await directionsOf(db, wizardId)).filter((d) => d.origin === "offered" || d.origin === "match").map(lookOf);
-    const answer = await askChecked(wizardId, model, kinds, wanted, (retry) => model.wizardDirections({ ...context, count: wanted, earlier, retry }));
+    let asks: ReturnType<typeof asksFrom> = [];
+    const answer = await askChecked(
+      wizardId,
+      model,
+      kinds,
+      wanted,
+      async (retry) => {
+        const given = await model.wizardDirections({ ...context, count: wanted, earlier, mayAsk: mayAsk && !retry, retry });
+        if (!given.ok) return given;
+        if (mayAsk && !retry) asks = asksFrom(given.answer.asks);
+        return { ...given, answer: given.answer.directions };
+      },
+      () => asks.length > 0,
+    );
+    if (answer.ok && asks.length > 0) {
+      // Asking gives no directions, so the set isn't counted (the refund below).
+      await storeAsks(db, { wizardId }, asks);
+      log.info("wizard.creator_asked", { wizardId, asks: asks.length, files: asks.filter((a) => a.kind === "file").length });
+      await refund(db, wizardId, "directionRounds");
+      return "asking" as const;
+    }
     if (!answer.ok || answer.looks.length === 0) throw new WorkspaceError(!answer.ok && answer.reason === "refused" ? "wizard-directions-refused" : "wizard-directions-failed");
     await storeDirections(db, wizardId, answer.looks.map((look) => ({ ...look, origin: context.matchOwnSite ? "match" : "offered", round })));
     log.info("wizard.directions_offered", { wizardId, round, count: answer.looks.length, matchOwnSite: context.matchOwnSite });
+    return "offered" as const;
   } catch (error) {
     await refund(db, wizardId, "directionRounds");
     throw error;
@@ -351,5 +381,7 @@ export async function wizardDirectionsFor(db: Db, actor: Actor, wizardId: string
     directions,
     roundsLeft: DIRECTION_ROUNDS_MAX - row.directionRounds,
     mixesLeft: DIRECTION_MIXES_MAX - row.directionMixes,
+    /** What the creator asked before designing (#300), and how each was answered. */
+    asks: (await asksOfWizard(db, wizardId)).map((a) => ({ id: a.id, number: a.number, kind: a.kind, text: a.text, choices: a.choices, open: isOpen(a), answer: a.answer, skipped: a.skipped })),
   };
 }

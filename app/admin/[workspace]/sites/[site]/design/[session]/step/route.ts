@@ -28,6 +28,8 @@ export async function POST(request: Request, { params }: Context) {
     const step = await takeDesignStep(getDb(), signedIn.staff, site, session, { suggestion: String(form.get("suggestion") ?? ""), pictures, aim: aimFrom(form) }, configuredDesignModel(), {
       check: designCheckRun(adminOrigin(request.headers)),
     });
+    // The creator asked the Designer first (#300): the step waits for the answers.
+    if (step.asking) return `${screen}?asked=${step.number}#step-${step.number}`;
     return `${screen}?${step.ok ? "step" : "step-failed"}=${step.number}#step-${step.number}`;
   });
 }
