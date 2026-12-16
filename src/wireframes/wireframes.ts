@@ -14,7 +14,7 @@ export { PAGE_KINDS, PAGE_WIREFRAMES, SITE_WIREFRAMES, type PageKind, type PageW
 export type WireframeChoice = { site: string; pages: { kind: PageKind; wireframe: string }[] };
 
 /** Everything a choice of wireframes makes: the Site frame, the Pages and each Content type's Detail layout. */
-export type AssembledSite = { frame: ComponentSpec[]; pages: WireframePage[]; detailLayouts: Partial<Record<ContentType, WireframePage>> };
+export type AssembledSite = { frame: ComponentSpec[]; pages: (WireframePage & { wireframe: string })[]; detailLayouts: Partial<Record<ContentType, WireframePage>> };
 
 export const findSiteWireframe = (id: string): SiteWireframe | null => SITE_WIREFRAMES.find((w) => w.id === id) ?? null;
 export const findPageWireframe = (id: string): PageWireframe | null => PAGE_WIREFRAMES.find((w) => w.id === id) ?? null;
@@ -36,6 +36,22 @@ const NEEDED_LINKS = ["resultsPage"];
 
 /** The generated Legal pages every Site has (src/sites/legal-documents.ts), linked from every footer. */
 const FOOTER_LINKS = [`Privacy | ${LEGAL_PATHS.privacy}`, `Cookies | ${LEGAL_PATHS.cookies}`, `Accessibility | ${LEGAL_PATHS.accessibility}`];
+
+/**
+ * A wireframe's Components fitted to a Site with Pages at these addresses: a
+ * link to a Page it doesn't have is left empty, and a Component that can't do
+ * without such a Page is left out.
+ */
+export function keepLinksTo(paths: ReadonlySet<string>) {
+  const hasNeededPages = (spec: ComponentSpec) => NEEDED_LINKS.every((key) => typeof spec.props?.[key] !== "string" || paths.has(spec.props[key] as string));
+  const keepLinks = (specs: ComponentSpec[]): ComponentSpec[] =>
+    specs.filter(hasNeededPages).map((spec) => ({
+      ...spec,
+      ...(spec.props ? { props: Object.fromEntries(Object.entries(spec.props).map(([key, value]) => [key, LINK_SETTINGS.includes(key) && typeof value === "string" && value.startsWith("/") && !paths.has(value) ? "" : value])) } : {}),
+      ...(spec.slots ? { slots: spec.slots.map(keepLinks) } : {}),
+    }));
+  return keepLinks;
+}
 
 /**
  * Put a choice of wireframes together as one Site: the Site wireframe's frame
@@ -60,20 +76,14 @@ export function assembleWireframes(choice: WireframeChoice): AssembledSite {
   chosen.sort((a, b) => Number(b.kind === "home") - Number(a.kind === "home"));
 
   const paths = new Set(chosen.map((w) => PAGE_KINDS[w.kind].path as string));
-  const hasNeededPages = (spec: ComponentSpec) => NEEDED_LINKS.every((key) => typeof spec.props?.[key] !== "string" || paths.has(spec.props[key] as string));
-  const keepLinks = (specs: ComponentSpec[]): ComponentSpec[] =>
-    specs.filter(hasNeededPages).map((spec) => ({
-      ...spec,
-      ...(spec.props ? { props: Object.fromEntries(Object.entries(spec.props).map(([key, value]) => [key, LINK_SETTINGS.includes(key) && typeof value === "string" && value.startsWith("/") && !paths.has(value) ? "" : value])) } : {}),
-      ...(spec.slots ? { slots: spec.slots.map(keepLinks) } : {}),
-    }));
+  const keepLinks = keepLinksTo(paths);
 
   const navigation = chosen.flatMap((w) => (PAGE_KINDS[w.kind].nav ? [`${PAGE_KINDS[w.kind].nav} | ${PAGE_KINDS[w.kind].path}`] : [])).join("\n");
   const search = paths.has(PAGE_KINDS.search.path) ? PAGE_KINDS.search.path : "";
   const footer = [...(search ? [`Search | ${search}`] : []), ...FOOTER_LINKS].join("\n");
   return {
     frame: siteFrame(site, navigation, search, footer),
-    pages: chosen.map((w) => ({ path: PAGE_KINDS[w.kind].path, title: PAGE_KINDS[w.kind].title, components: keepLinks(w.components) })),
+    pages: chosen.map((w) => ({ path: PAGE_KINDS[w.kind].path, title: PAGE_KINDS[w.kind].title, components: keepLinks(w.components), wireframe: w.id })),
     detailLayouts: Object.fromEntries(chosen.flatMap((w) => (w.detail ? [[w.detail.contentType, { ...w.detail.layout, components: keepLinks(w.detail.layout.components) }]] : []))),
   };
 }

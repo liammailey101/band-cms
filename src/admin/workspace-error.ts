@@ -271,6 +271,11 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "brief-missing": "Describe the Site you want: the band, the feel, colours, anything you like.",
   "brief-too-long": "Design briefs must be 4,000 characters or fewer.",
   "design-briefs-used-up": "This Site has sent 5 Design briefs in the last day, the most for now. Try again tomorrow.",
+  "wireframe-missing": "Choose a Page wireframe to try.",
+  "wireframe-unknown": "Choose one of the Page wireframes listed for this Page.",
+  "wireframe-same": "The Page already uses this Page wireframe. Choose another one.",
+  "wireframe-nothing-to-undo": "There is no Page wireframe change to undo on this Page.",
+  "match-look-not-swapped": "Match the look restyles a Page just after you try another Page wireframe on it. Try one first.",
   "free-steps-used-up": "This Site has used its 20 free AI steps. A Workspace owner can buy the design sprint (£149 plus VAT, 30 days of steps) or a step pack on the Design with AI screen.",
   "creator-not-bought": "Briefs on this screen, and building from them, need the design sprint: £149 (plus VAT) once, paid by a Workspace owner. Ask your owner, or pay if you are one. A New Site's first design is free.",
   "creator-ended": "This Site's 30 days with the AI site creator have ended, so it can't build or take steps for now. A Workspace owner can buy a step pack for more steps.",
@@ -294,7 +299,7 @@ export const WORKSPACE_ERROR_MESSAGES = {
   "design-check-failing":
     "This design fails accessibility checks (WCAG 2.2 AA), so it can't go live yet. Fix what's listed (or ask the creator to, on the Refine with AI screen), then check again on the Site's Look screen.",
   "design-check-not-run":
-    "This design hasn't been checked for accessibility as it is now (its CSS has changed since, or the check couldn't run), so it can't go live yet. Run the accessibility check on the Site's Look screen.",
+    "This design hasn't been checked for accessibility as it is now (its CSS or a Page's layout has changed since, or the check couldn't run), so it can't go live yet. Run the accessibility check on the Site's Look screen.",
   "step-missing": "Say what to change, such as \"make the header darker\".",
   "step-too-long": "Suggestions must be 2,000 characters or fewer.",
   "step-pictures-too-many": "Send up to 3 pictures with a suggestion.",

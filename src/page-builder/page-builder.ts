@@ -43,7 +43,7 @@ type Options = { registry?: ComponentRegistry };
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** The kinds of change a Draft can take, as logged in `page.draft_saved`. */
-export type DraftChange = "settings" | "component_added" | "component_changed" | "component_moved" | "component_removed";
+export type DraftChange = "settings" | "layout_changed" | "component_added" | "component_changed" | "component_moved" | "component_removed";
 
 /** Why a preview link showed nothing, as logged in `site.preview.refused`. */
 export type PreviewRefusal = "unknown" | "expired" | "other-site";
@@ -668,7 +668,9 @@ export async function discardDraft(db: Db, actor: Actor, pageId: string) {
     ? null
     : ({ ...row.draft, components: row.isFrame ? frameStart(componentRegistry) : [] } satisfies PageDraft);
   await db.transaction(async (tx) => {
-    await tx.update(pages).set({ draft: reset }).where(eq(pages.id, pageId));
+    // A Page wireframe tried in the Draft (#299) goes with it: which one the live Page uses isn't known, and there is nothing to undo.
+    const swapped = row.layoutBefore ? { wireframe: null, layoutBefore: null } : {};
+    await tx.update(pages).set({ draft: reset, ...swapped }).where(eq(pages.id, pageId));
     await tx.delete(previewLinks).where(eq(previewLinks.pageId, pageId));
   });
   log.info("page.draft_discarded", { artistId: site.artistId, siteId: site.id, pageId });
@@ -754,7 +756,7 @@ type LogFields = Record<string, string>;
  * published has no live version, so its address and title follow the Draft:
  * that frees an address it no longer uses. `edit` may add fields to the log.
  */
-async function changeDraft(
+export async function changeDraft(
   db: Db,
   actor: Actor,
   pageId: string,

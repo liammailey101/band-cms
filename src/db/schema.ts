@@ -205,6 +205,9 @@ export const artistRoles = pgTable(
 export const contentType = pgEnum("content_type", ["news", "gig", "release", "photo-gallery", "video-gallery", "song"]);
 export type ContentType = (typeof contentType.enumValues)[number];
 
+/** A Page before its last Try another layout (pages.layout_before): the Page wireframe it was from, if known, and its Components then. */
+export type LayoutBefore = { wireframe: string | null; components: PageDraft["components"] };
+
 /** A Page as a Designer is editing it; the shape of `pages.draft`. */
 export type PageDraft = {
   path: string;
@@ -276,6 +279,14 @@ export const pages = pgTable(
      * other Page. Never served at `path` itself.
      */
     isFrame: boolean("is_frame").notNull().default(false),
+    /**
+     * The Page wireframe (CONTEXT.md) the Page was built from or last switched
+     * to with Try another layout (src/wireframes/page-layouts.ts); null for a
+     * Page made by hand or before wireframes were recorded.
+     */
+    wireframe: text("wireframe"),
+    /** The Page's layout before its last Try another layout, for Undo; null when there is nothing to undo. */
+    layoutBefore: jsonb("layout_before").$type<LayoutBefore>(),
     createdAt: createdAt(),
   },
   (t) => [
