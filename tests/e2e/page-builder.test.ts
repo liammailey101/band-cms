@@ -129,6 +129,6 @@ describe("building a Page", () => {
 
     const refused = await post(`${sitePath}/pages`, { title: "Bad", slug: "Not valid!" });
 
-    expect(refused.headers.location).toBe(`${sitePath}?error=path-invalid&field=slug`);
+    expect(refused.headers.location).toBe(`${sitePath}/new?error=path-invalid&field=slug`);
   });
 });

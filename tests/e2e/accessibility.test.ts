@@ -442,28 +442,28 @@ beforeAll(async () => {
   previewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(preview.headers.location as string).pathname}`;
   // The Site's news Detail layout (created once; later runs reuse it) and its preview, filled with the newest post.
   await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "news" }, cookie: ownerCookie });
-  const sitePages = await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie });
+  const sitePages = await send(adminHost, `/midnight-mango${sitePath}/layouts`, { cookie: ownerCookie });
   layoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>News post layout</.exec(sitePages.body)![1];
   const layoutPreview = await send(adminHost, `/midnight-mango${layoutPath}/preview`, { method: "POST", cookie: ownerCookie });
   layoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(layoutPreview.headers.location as string).pathname}`;
   await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "gig" }, cookie: ownerCookie });
-  const gigLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Gig layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
+  const gigLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Gig layout</.exec((await send(adminHost, `/midnight-mango${sitePath}/layouts`, { cookie: ownerCookie })).body)![1];
   const gigLayoutPreview = await send(adminHost, `/midnight-mango${gigLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
   gigLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(gigLayoutPreview.headers.location as string).pathname}`;
   await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "release" }, cookie: ownerCookie });
-  const releaseLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Release layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
+  const releaseLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Release layout</.exec((await send(adminHost, `/midnight-mango${sitePath}/layouts`, { cookie: ownerCookie })).body)![1];
   const releaseLayoutPreview = await send(adminHost, `/midnight-mango${releaseLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
   releaseLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(releaseLayoutPreview.headers.location as string).pathname}`;
   await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "photo-gallery" }, cookie: ownerCookie });
-  const galleryLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Photo gallery layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
+  const galleryLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Photo gallery layout</.exec((await send(adminHost, `/midnight-mango${sitePath}/layouts`, { cookie: ownerCookie })).body)![1];
   const galleryLayoutPreview = await send(adminHost, `/midnight-mango${galleryLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
   galleryLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(galleryLayoutPreview.headers.location as string).pathname}`;
   await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "video-gallery" }, cookie: ownerCookie });
-  const videoLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Video gallery layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
+  const videoLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Video gallery layout</.exec((await send(adminHost, `/midnight-mango${sitePath}/layouts`, { cookie: ownerCookie })).body)![1];
   const videoLayoutPreview = await send(adminHost, `/midnight-mango${videoLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
   videoLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(videoLayoutPreview.headers.location as string).pathname}`;
   await send(adminHost, `/midnight-mango${sitePath}/detail-layouts`, { form: { contentType: "song" }, cookie: ownerCookie });
-  const songLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Song layout</.exec((await send(adminHost, `/midnight-mango${sitePath}`, { cookie: ownerCookie })).body)![1];
+  const songLayoutPath = /href="\/midnight-mango(\/pages\/[0-9a-f-]{36})"[^>]*>Song layout</.exec((await send(adminHost, `/midnight-mango${sitePath}/layouts`, { cookie: ownerCookie })).body)![1];
   const songLayoutPreview = await send(adminHost, `/midnight-mango${songLayoutPath}/preview`, { method: "POST", cookie: ownerCookie });
   songLayoutPreviewUrl = `${baseUrl.protocol}//undertones.${platformDomain}${port}${new URL(songLayoutPreview.headers.location as string).pathname}`;
   // A live Page with an Enquiry form, and one enquiry sent with it (deleted again afterwards).
@@ -604,11 +604,14 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Staff and roles", () => "/midnight-mango/staff?invited=1"],
     ["Staff member", () => `/midnight-mango/staff/${inviteeId}`],
     ["Site Pages", () => `/midnight-mango${sitePath}`],
-    ["Site Pages with an error", () => `/midnight-mango${sitePath}?error=path-invalid`],
+    ["Site Pages: Frame and layouts", () => `/midnight-mango${sitePath}/layouts`],
+    ["Site Pages: Frame and layouts with a tag error", () => `/midnight-mango${sitePath}/layouts?error=detail-tag-invalid&field=tag`],
+    ["Site Pages: Settings", () => `/midnight-mango${sitePath}/settings?main=1`],
+    ["New Page with an error", () => `/midnight-mango${sitePath}/new?error=path-invalid`],
     ["Page builder", () => `/midnight-mango${builderPath}`],
     ["Page builder with a setting error", () => `/midnight-mango${builderPath}?error=settings-invalid&field=blocks&component=${componentId}`],
     ["Page builder with a Page settings error", () => `/midnight-mango${builderPath}?error=path-taken&field=slug`],
-    ["Site Pages with a field error", () => `/midnight-mango${sitePath}?error=path-invalid&field=slug`],
+    ["New Page with a field error", () => `/midnight-mango${sitePath}/new?error=path-invalid&field=slug`],
     ["Look", () => `/midnight-mango${sitePath}/look?saved=1`],
     ["Design with AI", () => `/midnight-mango${sitePath}/design`],
     ["New Site", () => "/midnight-mango/new-site"],
@@ -837,7 +840,7 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["a contact email", () => `/midnight-mango${sitePath}/legal?error=email-invalid&field=contactEmail`, ["legal-contactEmail"]],
     ["a redirect", () => `/midnight-mango${sitePath}/redirects?error=redirect-invalid&field=redirects&detail=2`, ["redirects"]],
     ["a new Site", () => `/midnight-mango/artists/${undertonesId}?form=site&error=name-missing&field=name&problems=name:name-missing,subdomain:address-invalid`, ["site-name", "site-subdomain"]],
-    ["a new Page", () => `/midnight-mango${sitePath}?error=title-missing&field=title&problems=title:title-missing,slug:path-invalid`, ["page-title", "page-slug"]],
+    ["a new Page", () => `/midnight-mango${sitePath}/new?error=title-missing&field=title&problems=title:title-missing,slug:path-invalid`, ["page-title", "page-slug"]],
     ["a spreadsheet upload", () => `/midnight-mango/artists/${undertonesId}/import?error=import-type-invalid&field=contentType&problems=contentType:import-type-invalid,file:import-file-missing`, ["import-contentType", "import-file"]],
     ["an import's columns", () => `/midnight-mango${importPath}?error=import-match-required&field=column-date&problems=column-date:import-match-required,column-venue:import-match-required`, ["import-column-date", "import-column-venue"]],
     ["a Staff invitation", () => `/midnight-mango/staff/new?error=email-invalid&field=email&problems=email:email-invalid,name:name-too-long`, ["invite-email", "invite-name"]],
