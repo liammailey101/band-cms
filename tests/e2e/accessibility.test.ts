@@ -201,7 +201,7 @@ beforeAll(async () => {
   // A brief whose reference site couldn't be screenshotted (the stand-in turns "blocked." hosts away), waiting for screenshots.
   const waiting = await send(adminHost, `/midnight-mango${designSitePath}/design/start`, { form: { brief: "A folk duo.", site1: "https://blocked.example/", sitenote1: "The calm layout" }, cookie: ownerCookie });
   designWaitingScreen = waiting.headers.location as string;
-  // A Saved theme, so the Theme screen lists one.
+  // A Saved theme, so the Look screen lists one.
   await send(adminHost, `/midnight-mango${sitePath}/look/saved`, { form: { name: "A11y saved theme", replace: "on" }, cookie: ownerCookie });
   const created = await send(adminHost, `/midnight-mango${sitePath}/pages`, {
     form: { title: "A11y Page", slug: `a11y-${Date.now().toString(36)}` },

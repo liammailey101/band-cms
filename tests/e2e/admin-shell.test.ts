@@ -34,7 +34,7 @@ describe("admin app shell", () => {
     await page.goto(admin(`/midnight-mango/artists/${undertonesId}/gigs`));
     const nav = page.getByRole("navigation", { name: "Admin" });
     await expect(nav.getByRole("link", { name: "Gigs" }).getAttribute("aria-current")).resolves.toBe("page");
-    await expect(nav.getByRole("list", { name: "Site" }).getByRole("link", { name: "Theme" }).count()).resolves.toBe(1);
+    await expect(nav.getByRole("list", { name: "Site" }).getByRole("link", { name: "Look" }).count()).resolves.toBe(1);
     await expect(nav.getByRole("list", { name: "Workspace" }).getByRole("link", { name: "Staff and roles" }).count()).resolves.toBe(1);
     const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
     await expect(crumbs.getByRole("listitem").allTextContents()).resolves.toEqual(["Midnight Mango", "/The Undertones", "/Gigs"]);
