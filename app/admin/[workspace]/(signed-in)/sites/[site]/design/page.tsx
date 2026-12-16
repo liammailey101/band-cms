@@ -27,7 +27,7 @@ import {
   type DesignDirectionSummary,
   type DesignSessionSummary,
 } from "@/ai/design-sessions";
-import { CREATOR_DAYS, CREATOR_STEP_CAP, CREATOR_STEPS_PER_HOUR, creatorFor, FREE_BRIEFS, STEP_PACK_MONTHS, STEP_PACK_STEPS, stepAllowance, type CreatorStatus, type StepAllowance } from "@/ai/creator-purchase";
+import { CREATOR_DAYS, CREATOR_STEP_CAP, CREATOR_STEPS_PER_HOUR, creatorFor, FREE_STEPS, STEP_PACK_MONTHS, STEP_PACK_STEPS, stepAllowance, type CreatorStatus, type StepAllowance } from "@/ai/creator-purchase";
 import { AI_CREATOR_PENCE, formatPounds, STEP_PACK_PENCE } from "@/billing/pricing";
 import { stripeGateway } from "@/billing/gateway";
 import { formatSiteDate, formatSiteDateTime } from "@/content/dates";
@@ -116,8 +116,8 @@ export default async function DesignScreen({ params, searchParams }: Props) {
 
       {!ready ? (
         <Notice className="mb-6">Design with AI is not set up yet on this copy of Band CMS, so briefs can&apos;t be sent. Everything else works as usual.</Notice>
-      ) : creator.freeBriefsLeft === 0 ? (
-        <Notice className="mb-10">{WORKSPACE_ERROR_MESSAGES["design-free-briefs-used"]}</Notice>
+      ) : !creator.window ? (
+        <Notice className="mb-10">{WORKSPACE_ERROR_MESSAGES[creator.bought ? "creator-ended" : "creator-not-bought"]}</Notice>
       ) : (
         <FormChecks idPrefix="design" problems={problems.filter((p) => p.field === "brief" || p.field === "images" || p.field === "references")}>
           <form id="brief" method="post" action={`${base}/start`} encType="multipart/form-data" noValidate className="mb-10 grid max-w-3xl gap-4">
@@ -386,8 +386,8 @@ const CREATOR_PRICE = price(AI_CREATOR_PENCE);
 const STEP_PACK_PRICE = price(STEP_PACK_PENCE);
 
 /**
- * Paying for Design with AI on this Site (#215): free briefs left, the
- * price and what it includes, and the way to pay (owners) or ask (Designers);
+ * Paying for Design with AI on this Site (#215, #297): the free steps left
+ * after a New Site build, the design sprint's price and what it includes, and the way to pay (owners) or ask (Designers);
  * once paid, the days left and steps used. Then the Pro Plan's steps (#216)
  * and step packs (#217), which can refine the Site as it is.
  */
@@ -397,6 +397,9 @@ function CreatorPanel({ creator, allowance, buildAs, buyPacksAs, base }: { creat
       <h2 id="creator-heading" className="font-semibold">
         Paying for Design with AI
       </h2>
+      {allowance.free ? (
+        <p className="text-sm">{`Free with the New Site build: ${allowance.free.left} of ${allowance.free.cap} AI steps left.`}</p>
+      ) : null}
       {allowance.pro ? (
         <div className="grid gap-2">
           <p className="text-sm">{`On the Pro Plan: ${Math.min(allowance.pro.used, allowance.pro.cap)} of ${allowance.pro.cap} AI steps used this month, more from ${formatSiteDate(allowance.pro.resetsAt)}. They can refine the Site as it is, whether or not it was built with the creator.`}</p>
@@ -410,7 +413,7 @@ function CreatorPanel({ creator, allowance, buildAs, buyPacksAs, base }: { creat
       ) : (
         <>
           <p className="text-sm">
-            {`Writing a brief and seeing its directions is free for a Site's first ${FREE_BRIEFS} briefs${creator.freeBriefsLeft === null ? "" : ` (${creator.freeBriefsLeft} left)`}. Building the Site from a direction costs ${CREATOR_PRICE} plus VAT, once, and includes ${CREATOR_DAYS} days of refining: up to ${CREATOR_STEP_CAP} steps, ${CREATOR_STEPS_PER_HOUR} an hour.`}
+            {`A New Site's first design is free, with ${FREE_STEPS} AI steps to refine it. The design sprint costs ${CREATOR_PRICE} plus VAT, once, for ${CREATOR_DAYS} days of briefs here and refining: up to ${CREATOR_STEP_CAP} steps, ${CREATOR_STEPS_PER_HOUR} an hour.`}
           </p>
           {creator.bought ? <p className="text-sm">{`This Site's last ${CREATOR_DAYS} days with the creator have ended, so building again means paying again.`}</p> : null}
           {creator.waitingForPayment ? (
@@ -439,7 +442,7 @@ function CreatorPanel({ creator, allowance, buildAs, buyPacksAs, base }: { creat
         </>
       )}
       <StepPacks allowance={allowance} buyAs={buyPacksAs} base={base} />
-      {(allowance.pro || allowance.packs) && allowance.next ? (
+      {(allowance.pro || allowance.packs || allowance.free?.left) && allowance.next ? (
         <form method="post" action={`${base}/refine`}>
           <Button type="submit" variant="outline">
             Refine the Site as it is

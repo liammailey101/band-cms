@@ -17,14 +17,13 @@ import {
   PRO_STEPS_PER_MONTH,
   proMonth,
   creatorFor,
-  FREE_BRIEFS,
+  FREE_STEPS,
   grantCreator,
   grantFreeCreators,
   useFreeCreator,
   grantStepPack,
   packExpiry,
   requireCreatorBought,
-  requireFreeBrief,
   requireStepAllowed,
   startCreatorPurchase,
   startStepPackPurchase,
@@ -90,17 +89,34 @@ async function givenSteps(siteId: string, times: Date[], status = "done") {
 }
 
 describe("paying for the AI site creator", () => {
-  it("lets a Site write 2 briefs free, and more once the creator is bought", async () => {
+  it("gives every built Site 20 free steps, used before the design sprint's, and pauses once they are gone", async () => {
     const { site } = await given();
-    expect(FREE_BRIEFS).toBe(2);
-    await requireFreeBrief(db, site.id, now);
-    await db.insert(designSessions).values([{ siteId: site.id, brief: "one" }, { siteId: site.id, brief: "failed", failure: "failed" }, { siteId: site.id, brief: "two" }]);
-    // A brief that came back with nothing doesn't use up a free one.
-    await expect(requireFreeBrief(db, site.id, now)).rejects.toMatchObject({ code: "design-free-briefs-used" });
+    expect(FREE_STEPS).toBe(20);
+    // A Site never built by the New Site wizard has none, even one built from a direction with the sprint.
+    expect((await stepAllowance(db, site.id, now)).free).toBeNull();
+    await db.insert(designSessions).values({ siteId: site.id, brief: "sprint", builtAt: now });
+    expect((await stepAllowance(db, site.id, now)).free).toBeNull();
+    const [session] = await db.insert(designSessions).values({ siteId: site.id, brief: "punk", builtAt: now, refinesSite: true }).returning();
+    expect(await stepAllowance(db, site.id, now)).toMatchObject({ free: { used: 0, cap: 20, left: 20 }, next: "free", paused: null });
+
+    const at = (i: number) => new Date(now.getTime() - (i + 1) * 3 * 3600_000);
+    await db.insert(designSteps).values(
+      Array.from({ length: 21 }, (_, i) => ({ sessionId: session.id, number: i + 1, suggestion: "x", status: i === 0 ? "failed" : "done", allowance: "free" as StepSource, createdAt: at(i) })),
+    );
+    // A failed step gives its free one back: 20 used of 20.
+    expect(await stepAllowance(db, site.id, now)).toMatchObject({ free: { used: 20, cap: 20, left: 0 }, next: null, paused: "free-used-up" });
+    await expect(db.transaction((tx) => requireStepAllowed(tx, site.id, now))).rejects.toMatchObject({ code: "free-steps-used-up" });
+
+    // The sprint's steps come after, and don't count the free ones.
+    await grantCreator(db, site.id, { now: new Date(now.getTime() - 4 * DAY) });
+    expect(await stepAllowance(db, site.id, now)).toMatchObject({ next: "creator", creator: { used: 0 } });
+  });
+
+  it("asks for the design sprint before a brief on the Design with AI screen", async () => {
+    const { site } = await given();
+    await expect(requireCreatorBought(db, site.id, now)).rejects.toMatchObject({ code: "creator-not-bought" });
     await grantCreator(db, site.id, { now });
-    await requireFreeBrief(db, site.id, now);
-    // Once its days end, no more briefs until it is bought again.
-    await expect(requireFreeBrief(db, site.id, new Date(now.getTime() + CREATOR_DAYS * DAY))).rejects.toMatchObject({ code: "design-free-briefs-used" });
+    await requireCreatorBought(db, site.id, now);
   });
 
   it("sends an owner to Stripe to pay £149, and opens 30 days of steps once Stripe says it is paid", async () => {

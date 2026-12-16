@@ -191,15 +191,16 @@ function fixSuggestion(check: DesignCheck) {
   return `Fix these accessibility problems: ${check.failures.map(plainFailure).join(" ")}`.slice(0, STEP_SUGGESTION_MAX_LENGTH);
 }
 
-/** Steps used of the creator's days (#215) and of the Pro Plan's month (#216), each as words with a bar beside them. */
+/** Free steps left after a New Site build (#297), then steps used of the design sprint's days (#215) and of the Pro Plan's month (#216), each as words with a bar beside them. */
 function StepsMeter({ allowance }: { allowance: StepAllowance }) {
   const meters = [
     ...(allowance.creator ? [{ key: "creator", used: allowance.creator.used, cap: allowance.creator.cap, words: "steps used", after: `, until ${formatSiteDate(allowance.creator.endsAt)}` }] : []),
     ...(allowance.pro ? [{ key: "pro", used: allowance.pro.used, cap: allowance.pro.cap, words: "Pro steps used this month", after: `, more from ${formatSiteDate(allowance.pro.resetsAt)}` }] : []),
   ];
-  if (meters.length === 0 && !allowance.packs) return null;
+  if (meters.length === 0 && !allowance.packs && !allowance.free) return null;
   return (
     <div id="steps-used" className="grid gap-3">
+      {allowance.free ? <p className="text-sm font-medium">{`${allowance.free.left} free ${allowance.free.left === 1 ? "step" : "steps"} left`}</p> : null}
       {allowance.packs ? <p className="text-sm">{`${allowance.packs.left} ${allowance.packs.left === 1 ? "step" : "steps"} left in step packs`}</p> : null}
       {meters.map(({ key, used, cap, words, after }) => {
         const shown = Math.min(used, cap);
@@ -233,6 +234,8 @@ function pausedMessage({ paused, resumesAt, hourCap, pro }: StepAllowance) {
       return `Paused: this Site has used all its steps with the AI site creator.${more}`;
     case "ended":
       return `Paused: this Site's 30 days with the AI site creator have ended.${more}`;
+    case "free-used-up":
+      return `Paused: this Site has used its free AI steps. A Workspace owner can buy the design sprint on the Design with AI screen.${more}`;
     case "not-bought":
     default:
       return "Paused: this Site has no AI steps. A Workspace owner can pay for Design with AI, or buy a step pack, on the Design with AI screen.";

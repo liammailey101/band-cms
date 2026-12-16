@@ -1867,8 +1867,8 @@ export type StoredAim = { componentId: string; name: string; path: string; part:
  * the Designer's suggestion, what the creator answered, and what the Site's
  * Drafts held before it, for Undo. Only one step of a session works at a time.
  */
-/** What a design step is taken from: the creator's 30 days, the Pro Plan's steps this month (#216), or a step pack (#217). */
-export type StepSource = "creator" | "pro" | "pack";
+/** What a design step is taken from: a built Site's free steps (#297), the design sprint's 30 days, the Pro Plan's steps this month (#216), or a step pack (#217). */
+export type StepSource = "free" | "creator" | "pro" | "pack";
 
 export const designSteps = pgTable(
   "design_steps",

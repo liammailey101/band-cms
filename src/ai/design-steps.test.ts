@@ -102,9 +102,6 @@ describe("refining a built Site in steps", () => {
     expect(await stepsOf(sessionId)).toMatchObject([{ status: "done", allowance: "pro" }]);
     const { allowance } = await designStepsFor(db, designer, site.id, sessionId);
     expect(allowance).toMatchObject({ creator: null, pro: { used: 1, cap: 30 }, next: "pro" });
-    // It is no Design brief: it doesn't use a free one.
-    await startDesignSession(db, designer, site.id, { brief: "one" }, standInDesignModel());
-    await startDesignSession(db, designer, site.id, { brief: "two" }, standInDesignModel());
   });
 
   it("refines a Site on any Plan as it is with a step pack's steps, keeping which pack each came from (#217)", async () => {
@@ -150,7 +147,8 @@ describe("refining a built Site in steps", () => {
     expect(still).toBe(published);
     const { steps, allowance } = await designStepsFor(db, designer, site.id, sessionId);
     expect(steps).toMatchObject([{ number: 1, suggestion: "Darker header, louder words", status: "done", reply: "Darkened the header and renamed it.", undone: false }]);
-    expect(allowance).toMatchObject({ creator: { used: 1, cap: 300 }, pro: null, next: "creator", paused: null });
+    // A Site built with the design sprint gets no free steps: those are the New Site wizard's (#297).
+    expect(allowance).toMatchObject({ free: null, creator: { used: 1, cap: 300 }, pro: null, next: "creator", paused: null });
     expect(logged.map((l) => l.event)).toEqual(expect.arrayContaining(["design.step_started", "design.model_called", "design.step_taken"]));
   });
 

@@ -11,6 +11,7 @@ import { setStaffRoles } from "../admin/staff";
 import { designDirections, designReferenceSites, designSessions } from "../db/schema";
 import { diskStorage, type MediaStorage } from "../media/storage";
 import { directionsMessage } from "./design-instructions";
+import { grantCreator } from "./creator-purchase";
 import { answerReferenceSite, startDesignSession } from "./design-sessions";
 import { referenceSitesOf, type SentReferenceSite } from "./reference-sites";
 import { standInSiteCapture, type SiteCapture } from "./site-capture";
@@ -33,6 +34,8 @@ async function givenSite() {
   const artist = await givenArtist(db, { workspaceId: workspace.id, name: "The Undertones" });
   await setStaffRoles(db, workspace.id, designer.id, { [artist.id]: "designer" });
   const site = await createSite(db, workspace.id, artist.id, { name: "Main", subdomain: "undertones" });
+  // Briefs on the Design with AI screen need the design sprint (#297).
+  await grantCreator(db, site.id);
   return { designer, site };
 }
 

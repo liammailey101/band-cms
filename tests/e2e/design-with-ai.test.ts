@@ -290,26 +290,16 @@ describe("Design with AI", () => {
     expect((await send(adminHost, `${refinePath}/profile`, { method: "POST", form: { step: "1", answer: "decline" }, cookie })).headers.location).toContain("error=profile-proposal-answered");
   }, 120_000);
 
-  it("writes 2 briefs free, then needs an owner to pay before building; a Designer asks the owners by email (#215)", async () => {
+  it("needs an owner to pay for the design sprint before a brief here; a Designer asks the owners by email (#215, #297)", async () => {
     const unpaidPath = await newSite({ unpaid: true });
     const design = `${unpaidPath}/design`;
     const screen = await send(adminHost, design, { cookie });
     expect(screen.body).toContain("Paying for Design with AI");
-    expect(screen.body).toContain("(2 left)");
+    expect(screen.body).toContain("A New Site&#x27;s first design is free, with 20 AI steps to refine it.");
+    expect(screen.body).not.toContain("Offer three directions");
     // Stripe isn't set up on this copy, so the owner can't pay here.
     expect(screen.body).toContain("Payments aren&#x27;t switched on yet");
-
-    const first = await send(adminHost, `${design}/start`, { form: { brief: "A loud punk band." }, cookie });
-    const sessionId = sessionOf(String(first.headers.location));
-    await send(adminHost, `${design}/start`, { form: { brief: "A folk duo." }, cookie });
-    expect((await send(adminHost, `${design}/start`, { form: { brief: "A third try." }, cookie })).headers.location).toBe(`${design}?error=design-free-briefs-used#brief`);
-    expect((await send(adminHost, design, { cookie })).body).toContain("has used its 2 free Design briefs");
-
-    // No Build button until it's paid for, and building straight away is refused.
-    expect((await send(adminHost, String(first.headers.location), { cookie })).body).not.toMatch(new RegExp(`/design/${sessionId}/[0-9a-f-]{36}/build`));
-    const [direction] = await getDb().select({ id: designDirections.id }).from(designDirections).where(eq(designDirections.sessionId, sessionId));
-    const refused = await send(adminHost, `${design}/${sessionId}/${direction.id}/build`, { method: "POST", form: {}, cookie });
-    expect(refused.headers.location).toBe(`${design}?session=${sessionId}&error=creator-not-bought`);
+    expect((await send(adminHost, `${design}/start`, { form: { brief: "A loud punk band." }, cookie })).headers.location).toBe(`${design}?error=creator-not-bought#brief`);
 
     // A Designer of the Artist asks; every owner is emailed a link to this screen, once an hour.
     const designerEmail = `designer-${Date.now().toString(36)}@example.com`;
@@ -317,7 +307,7 @@ describe("Design with AI", () => {
     const artistId = /href="\/midnight-mango\/artists\/([0-9a-f-]{36})\/media"/.exec(home.body)![1];
     await send(adminHost, "/midnight-mango/staff/invite", { form: { email: designerEmail, name: "Dee Designer", [`role:${artistId}`]: "designer" }, cookie });
     const designerCookie = await signInAs("midnight-mango", designerEmail);
-    const asDesigner = await send(adminHost, String(first.headers.location), { cookie: designerCookie });
+    const asDesigner = await send(adminHost, design, { cookie: designerCookie });
     expect(asDesigner.body).toContain("Ask your owner to pay");
     expect(asDesigner.body).not.toContain("Pay £149");
     const before = (await emailsTo("owner@midnightmango.test")).filter((e) => e.kind === "ai-creator-ask").length;
