@@ -1,7 +1,7 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
-import { pages } from "@/db/schema";
+import { pages, siteWizards } from "@/db/schema";
 import { send } from "./http";
 import { adminHost, signInAs } from "./outbox";
 
@@ -18,6 +18,8 @@ const path = (location: unknown) => new URL(String(location), "http://x").pathna
 describe("Redesign a Site with the New Site wizard", () => {
   beforeAll(async () => {
     cookie = await signInAs("midnight-mango", "owner@midnightmango.test");
+    // Files run one at a time: wizards earlier files left with directions open would use up the Workspace's 3 open drafts.
+    await getDb().delete(siteWizards).where(gt(siteWizards.directionRounds, 0));
     const home = await send(adminHost, "/midnight-mango", { cookie });
     const artistId = /href="\/midnight-mango\/artists\/([0-9a-f-]{36})\/media"/.exec(home.body)![1];
     const subdomain = `zz-redesign-${Date.now().toString(36)}`;
