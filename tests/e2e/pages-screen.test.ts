@@ -39,6 +39,7 @@ describe("Pages screen", () => {
     const created = await post(`${sitePath}/pages`, { title: `Tour ${run}`, slug: `tour-${run}` });
     expect(created.headers.location).toMatch(/^\/midnight-mango\/pages\/[0-9a-f-]{36}$/);
 
+    expect((await send(adminHost, `${sitePath}/layouts`, { cookie })).body).toMatch(new RegExp(`aria-current="page"[^>]*href="${sitePath}/layouts">Frame and layouts<`));
     const settings = (await send(adminHost, `${sitePath}/settings`, { cookie })).body;
     expect(settings).toMatch(new RegExp(`aria-current="page"[^>]*href="${sitePath}/settings">Settings<`));
     expect(settings).toContain("Main Site");
