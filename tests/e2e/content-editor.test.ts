@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { adminOrigin, inBrowser } from "./browser";
 import { get, platformDomain, send } from "./http";
@@ -120,4 +121,29 @@ describe("content editor", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     });
   });
+
+  it("passes axe on every kind of item, wide and on a phone", async () => {
+    const created = async (type: string, form: Record<string, string>) => ((await post(`${artistPath}/${type}/create`, form)).headers.location as string).split("?")[0];
+    const screens = [
+      await newsPost(artistPath, `Axe news ${run}`),
+      await created("gigs", { date: "2027-06-01", venue: `Axe Hall ${run}`, status: "on-sale", country: "UK" }),
+      await created("releases", { title: `Axe album ${run}`, type: "album", releaseDate: "1979-05-13" }),
+      await created("photo-galleries", { title: `Axe photos ${run}`, date: "1979-12-10" }),
+      await created("video-galleries", { title: `Axe videos ${run}`, date: "1979-12-10" }),
+      await created("songs", { title: `Axe song ${run}` }),
+    ];
+    await inBrowser(cookie, async (page) => {
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const screen of screens) {
+          expect((await page.goto(`${adminOrigin()}${screen}`))?.status(), screen).toBe(200);
+          await page.waitForLoadState("networkidle");
+          await page.evaluate(() => window.scrollTo(0, 0));
+          const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+          expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${screen} at ${width}px`).toEqual([]);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth), `${screen} at ${width}px`).toBeLessThanOrEqual(width);
+        }
+      }
+    });
+  }, 120_000);
 });
