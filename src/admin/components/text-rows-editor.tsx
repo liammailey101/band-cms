@@ -130,11 +130,16 @@ function Rows<Row>({
     },
     (row: Keyed<Row>): string => kind.nameOf(row, current.current.indexOf(row)),
   );
-  current.current = rows;
+  useEffect(() => {
+    current.current = rows;
+  });
   const [problem, setProblem] = useState<RowProblem | null>(null);
   const [pasted, setPasted] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
-  const value = kind.format(rows);
+  // Until a row is changed, the stored text goes back as it was, so opening the screen changes nothing
+  // (rewriting it would tidy spacing and count as an unsaved change).
+  const [edited, setEdited] = useState(false);
+  const value = edited ? kind.format(rows) : text;
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = `${id}-error`;
   const rowId = (row: Keyed<Row>) => `${id}-row-${row.key}`;
@@ -143,10 +148,16 @@ function Rows<Row>({
 
   // Autosave and the leave warning watch the form's fields: say the text changed.
   useEffect(() => {
-    field.current?.dispatchEvent(new Event("input", { bubbles: true }));
-  }, [value]);
+    if (edited) field.current?.dispatchEvent(new Event("input", { bubbles: true }));
+  }, [edited, value]);
+  // Any change to the rows (typing, Add, Remove, a move) is an edit.
+  const firstRows = useRef(rows);
+  useEffect(() => {
+    if (rows !== firstRows.current) setEdited(true);
+  }, [rows]);
 
-  // Check the rows before the form is sent, ahead of the form's own checks: the first problem is named at its row.
+  // Check the rows as the form is sent: the first problem is named at its row and the send is stopped.
+  // The form's own checks (FormChecks) still run for its other fields.
   useEffect(() => {
     const form = field.current?.form;
     if (!form) return;
@@ -155,13 +166,12 @@ function Rows<Row>({
       setProblem(found);
       if (!found) return;
       event.preventDefault();
-      event.stopPropagation();
       const row = rows[found.row];
       if (row) document.getElementById(firstId(row, found.row))?.focus();
     };
     form.addEventListener("submit", sent, true);
     return () => form.removeEventListener("submit", sent, true);
-  });
+  }, [kind, rows]);
 
   function add() {
     if (full) return;
@@ -178,7 +188,8 @@ function Rows<Row>({
     const next = [...kept, ...added].slice(0, max ?? Infinity);
     setRows(next);
     setPasted("");
-    setAnnouncement(`${next.length - kept.length} added.`);
+    const count = next.length - kept.length;
+    setAnnouncement(count < added.length ? `${count} of ${added.length} added: that's the most, ${max}.` : `${count} added.`);
   }
 
   return (

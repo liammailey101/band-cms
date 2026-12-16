@@ -1,4 +1,5 @@
-import { contentType, type ContentType } from "../db/schema";
+import { CONTENT_TYPE_NAMES } from "../content/content-type-names";
+import type { ContentType } from "../db/schema";
 
 /**
  * A Site's redirects (CONTEXT.md: Redirect): old addresses Designers list,
@@ -66,7 +67,7 @@ export function parseRedirects(
 
 /** Where a redirect goes, or what is wrong with it. */
 function targetOf(text: string, names: Set<string>, rest: boolean): RedirectRule["to"] | string {
-  const type = contentType.enumValues.find((t) => t === text);
+  const type = CONTENT_TYPE_NAMES.find((t) => t === text);
   if (type) return names.has("slug") ? { kind: "item", contentType: type } : `To go to a ${type} item, the old address needs a {slug} part.`;
   if (/^https:\/\//i.test(text)) {
     try {

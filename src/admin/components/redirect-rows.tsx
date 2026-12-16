@@ -31,7 +31,11 @@ export const REDIRECT_ROWS: TextRows<Row> = {
     // Each row that isn't empty is one line, so the parser's line number names the row.
     const used = rows.flatMap((row, index) => (lineOf(row) ? [index] : []));
     const text = used.map((index) => lineOf(rows[index])).join("\n");
-    if (used.length > MAX_REDIRECTS || text.length > MAX_REDIRECTS_LENGTH) return { row: used.at(-1) ?? 0, message: `Keep to ${MAX_REDIRECTS} redirects.` };
+    // An old address starting with # would be saved as a note.
+    const hashed = rows.findIndex((row) => row.note === null && row.from.trim().startsWith("#"));
+    if (hashed !== -1) return { row: hashed, message: "The old address must start with /." };
+    if (used.length > MAX_REDIRECTS) return { row: used[MAX_REDIRECTS], message: `Keep to ${MAX_REDIRECTS.toLocaleString("en-GB")} redirects.` };
+    if (text.length > MAX_REDIRECTS_LENGTH) return { row: used.at(-1) ?? 0, message: `Keep all the redirects to ${MAX_REDIRECTS_LENGTH.toLocaleString("en-GB")} characters.` };
     const parsed = parseRedirects(text);
     return parsed.ok ? null : { row: used[parsed.line - 1] ?? 0, message: parsed.problem };
   },

@@ -21,6 +21,8 @@ describe("redirects as rows", () => {
     expect(REDIRECT_ROWS.format(rows).split("\n")).toHaveLength(5);
     expect(REDIRECT_ROWS.check(rows)).toEqual({ row: 5, message: "The old address must start with /." });
     expect(REDIRECT_ROWS.check(REDIRECT_ROWS.parse(stored))).toBeNull();
+    // Saved as written, "#gallery" would become a note: it is refused instead.
+    expect(REDIRECT_ROWS.check([{ from: "#gallery", to: "/photos", note: null }])).toEqual({ row: 0, message: "The old address must start with /." });
   });
 });
 
@@ -44,6 +46,16 @@ describe("enquiry questions as rows", () => {
       row: 4,
       message: "Only one question can be the reply email.",
     });
+    rows[1] = { ...rows[1], details: "Wedding, Festival" };
+    rows[2] = { ...rows[2], when: "Type of event is Birthday" };
+    expect(QUESTION_ROWS.check(rows)?.message).toMatch(/^Asked only when must name an earlier choice question/);
     expect(QUESTION_ROWS.check([{ label: "", type: "choice", details: "Yes, No", required: true, when: "" }])).toEqual({ row: 0, message: "Give it a label." });
+  });
+
+  it("keeps what the rows can't show, for the check to name, rather than dropping it", () => {
+    const odd = "Name | text | optional\nPhone | phone | required |  | extra";
+    const rows = QUESTION_ROWS.parse(odd);
+    expect(QUESTION_ROWS.format(rows)).toBe(odd);
+    expect(QUESTION_ROWS.check(rows)).toEqual({ row: 0, message: expect.stringMatching(/^Use the fields above/) });
   });
 });
