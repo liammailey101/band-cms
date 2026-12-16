@@ -75,7 +75,7 @@ export default async function LookScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={`${theme.site.name}: Look`} back={{ href: adminPath(slug, `/sites/${siteId}`), label: `${theme.site.name}: Pages` }}>
+      <PageHeader title={`${theme.site.name}: Look`}>
         {theme.hasUnpublished ? "Saved changes not yet published." : theme.publishedVersion ? `Version ${theme.publishedVersion} is live.` : "The plain default look is live."}
       </PageHeader>
       <FormChecks idPrefix="look" problems={problems}>

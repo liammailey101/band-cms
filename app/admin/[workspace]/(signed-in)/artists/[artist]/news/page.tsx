@@ -48,7 +48,6 @@ export default async function NewsScreen({ params, searchParams }: Props) {
     <>
       <PageHeader
         title={`${artist.name}: News`}
-        back={{ href: adminPath(slug), label: "Artists" }}
         actions={
           <Button asChild>
             <Link href={`${base}/new`}>Write a News post</Link>

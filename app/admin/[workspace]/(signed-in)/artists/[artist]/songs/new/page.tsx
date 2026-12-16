@@ -33,7 +33,7 @@ export default async function NewSongScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title="Add a Song" back={{ href: list, label: `${artist.name}: Songs` }}>
+      <PageHeader title="Add a Song">
         It is saved as a Draft. Publish it when it is ready to show.
       </PageHeader>
       <FormChecks idPrefix="song" problems={problems}>

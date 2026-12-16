@@ -42,7 +42,7 @@ export default async function ImportScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={`${artist.name}: Import from a spreadsheet`} back={{ href: adminPath(slug), label: "Artists" }}>
+      <PageHeader title={`${artist.name}: Import from a spreadsheet`}>
         Add many items at once, such as a whole gig archive, from a CSV or Excel file. You match its columns and check every row before anything is added.
       </PageHeader>
       <FormChecks idPrefix="import" problems={problems}>

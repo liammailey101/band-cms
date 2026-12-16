@@ -33,7 +33,7 @@ export default async function ImportCheckScreen({ params, searchParams }: Props)
 
   return (
     <>
-      <PageHeader title={`Import ${type.items}: check rows`} back={{ href: base, label: "Match columns" }}>
+      <PageHeader title={`Import ${type.items}: check rows`}>
         {`${ready} of ${found.rows.length} rows are ready to import${found.publish ? " and publish" : " as Drafts"}.${failed > 0 ? ` ${failed} would be left out.` : ""}`}
       </PageHeader>
       <FormError message={workspaceErrorMessage(query.error)} className="mb-6" />

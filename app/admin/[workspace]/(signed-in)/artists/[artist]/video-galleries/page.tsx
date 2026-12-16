@@ -45,7 +45,6 @@ export default async function VideoGalleriesScreen({ params, searchParams }: Pro
     <>
       <PageHeader
         title={`${artist.name}: Video galleries`}
-        back={{ href: adminPath(slug), label: "Artists" }}
         actions={
           <>
             <SetGalleryOrderLink listPath={base} count={found.total} access={artist.access} />

@@ -35,7 +35,7 @@ export async function GalleryOrderScreen({ kind, params, searchParams }: ScreenP
 
   return (
     <>
-      <PageHeader title={`${artist.name}: order of ${names.items}`} back={{ href: list, label: `${artist.name}: ${names.items}` }}>
+      <PageHeader title={`${artist.name}: order of ${names.items}`}>
         Gallery lists set to Hand-set order show {names.items} in this order on every one of {artist.name}&apos;s Sites, as soon as you save. Galleries
         added later come after these, newest first.
       </PageHeader>

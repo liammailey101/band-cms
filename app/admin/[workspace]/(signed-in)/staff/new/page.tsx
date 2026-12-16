@@ -27,7 +27,7 @@ export default async function InviteStaffScreen({ params, searchParams }: Props)
 
   return (
     <>
-      <PageHeader title="Invite someone" back={{ href: adminPath(slug, "/staff"), label: "Staff and roles" }}>
+      <PageHeader title="Invite someone">
         They get an email with a sign-in link that works for 7 days.
       </PageHeader>
       <FormChecks idPrefix="invite" problems={problems}>

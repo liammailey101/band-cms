@@ -5,6 +5,7 @@ import { adminTitle, TITLED_CONTENT } from "../content-tables";
 import { gigName } from "../../content/gig-names";
 import { listVisibleArtists, roleAllows, type Actor } from "../permissions";
 import { isUuid } from "../uuid";
+import { CONTENT_TYPES } from "../content-types";
 import { pathItem, pathSubject, type NavArtist } from "./admin-nav";
 
 /**
@@ -44,21 +45,21 @@ export async function shellContext(db: Db, actor: Actor, slug: string, path: str
   };
 }
 
-/** The breadcrumb's last step on a Page or Content item screen: its name (from its Draft when it has one), if this Staff member may open it. */
+/** The breadcrumb's last step on a Page or Content item screen: its kind and name, such as "Gig: Ulster Hall" (from its Draft when it has one), if this Staff member may open it. */
 async function itemCrumb(db: Db, path: string, slug: string, artist: NavArtist): Promise<{ label: string; href: string } | null> {
   const item = pathItem(path, slug);
   if (!item) return null;
   if (item.kind === "page") {
     if (!roleAllows(artist.access, "edit-design")) return null;
     const [page] = await db.select({ title: pages.title, draft: pages.draft }).from(pages).innerJoin(sites, eq(pages.siteId, sites.id)).where(and(eq(pages.id, item.id), eq(sites.artistId, artist.id)));
-    return page ? { label: adminTitle(page), href: item.href } : null;
+    return page ? { label: `Page: ${adminTitle(page)}`, href: item.href } : null;
   }
   if (!roleAllows(artist.access, "edit-content")) return null;
   if (item.kind === "gig") {
     const [gig] = await db.select({ venue: gigs.venue, city: gigs.city, draft: gigs.draft }).from(gigs).where(and(eq(gigs.id, item.id), eq(gigs.artistId, artist.id)));
-    return gig ? { label: gigName(gig.draft ?? gig), href: item.href } : null;
+    return gig ? { label: `${CONTENT_TYPES.gig.item}: ${gigName(gig.draft ?? gig)}`, href: item.href } : null;
   }
   const table = TITLED_CONTENT[item.kind as Exclude<ContentType, "gig">];
   const [row] = await db.select({ title: table.title, draft: table.draft }).from(table).where(and(eq(table.id, item.id), eq(table.artistId, artist.id)));
-  return row ? { label: adminTitle(row), href: item.href } : null;
+  return row ? { label: `${CONTENT_TYPES[item.kind].item}: ${adminTitle(row)}`, href: item.href } : null;
 }

@@ -38,7 +38,7 @@ export default async function ScheduledPostScreen({ params, searchParams }: Prop
 
   return (
     <>
-      <PageHeader title={`Scheduled Social post: ${post.itemTitle}`} back={{ href: `${social}#social-log`, label: "Social accounts" }}>
+      <PageHeader title={`Scheduled Social post: ${post.itemTitle}`}>
         {`Goes ${formatSiteDateTime(post.sendAt)} (UK time).`}
         {post.link ? ` Links to ${post.link}` : null}
       </PageHeader>

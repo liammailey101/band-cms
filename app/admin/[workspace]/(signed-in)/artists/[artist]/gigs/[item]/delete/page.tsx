@@ -21,7 +21,7 @@ export default async function DeleteGigScreen({ params }: Props) {
 
   return (
     <>
-      <PageHeader title={`Delete ${name}?`} back={{ href: gigPath, label: name }}>
+      <PageHeader title={`Delete ${name}?`}>
         {gig.status !== "draft"
           ? "This takes it off every Site and deletes it for good, set list and all. It cannot be undone. To take it down but keep it, unpublish it instead."
           : "This deletes it for good. It cannot be undone."}

@@ -21,7 +21,7 @@ export default async function RemoveArtistPage({ params }: Props) {
 
   return (
     <>
-      <PageHeader title={`Remove ${artist.name}?`} back={{ href: base, label: artist.name }}>
+      <PageHeader title={`Remove ${artist.name}?`}>
         {artist.sites.length > 0
           ? `This removes ${artist.name} and takes ${
               artist.sites.length === 1 ? "its Site" : `all ${artist.sites.length} of its Sites`

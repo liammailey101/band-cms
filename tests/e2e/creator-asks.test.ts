@@ -34,7 +34,7 @@ describe("Creator asks", () => {
     const artistId = /href="\/midnight-mango\/artists\/([0-9a-f-]{36})\/media"/.exec(home)![1];
     const subdomain = `zz-asks-${Date.now().toString(36)}`;
     await post(`/midnight-mango/artists/${artistId}/sites`, { name: `Zz Asks ${subdomain}`, subdomain });
-    const sitePath = new RegExp(`Zz Asks ${subdomain}[\\s\\S]*?href="(/midnight-mango/sites/[0-9a-f-]{36})"`).exec(await body(`/midnight-mango/artists/${artistId}`))![1];
+    const sitePath = new RegExp(`href="(/midnight-mango/sites/[0-9a-f-]{36})"[^>]*>Pages<span class="sr-only"> of Zz Asks ${subdomain}<`).exec(await body(`/midnight-mango/artists/${artistId}`))![1];
     await grantStepPack(getDb(), sitePath.split("/").at(-1)!);
     refine = String((await post(`${sitePath}/design/refine`)).headers.location).replace(/^https?:\/\/[^/]+/, "");
     look = `${sitePath}/look`;

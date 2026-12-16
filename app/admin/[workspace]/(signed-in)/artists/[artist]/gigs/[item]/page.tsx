@@ -84,7 +84,7 @@ export default async function GigScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={gigName(gig.draft)} back={{ href: list, label: `${artist.name}: Gigs` }}>
+      <PageHeader title={gigName(gig.draft)}>
         <span className="mr-2">{formatSiteDay(gig.draft.date)}</span>
       </PageHeader>
       {notice ? <Notice className="mb-6">{notice}</Notice> : null}

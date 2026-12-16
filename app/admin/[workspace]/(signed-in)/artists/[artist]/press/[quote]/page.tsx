@@ -37,7 +37,7 @@ export default async function PressQuoteScreen({ params, searchParams }: Props) 
 
   return (
     <>
-      <PageHeader title={quote.outlet} back={{ href: list, label: `${artist.name}: Press quotes` }} />
+      <PageHeader title={quote.outlet} />
       {query.saved || query.added ? <Notice className="mb-6">{query.added ? "Added. It is live on every Site." : "Saved. It is live on every Site."}</Notice> : null}
       <FormChecks idPrefix="press" problems={problems}>
         <form method="post" action={`${base}/save`} noValidate className="grid max-w-3xl gap-4">

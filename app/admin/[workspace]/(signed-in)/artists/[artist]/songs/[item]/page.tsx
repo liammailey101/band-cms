@@ -48,7 +48,7 @@ export default async function SongScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={song.draft.title} back={{ href: list, label: `${artist.name}: Songs` }}>
+      <PageHeader title={song.draft.title}>
       </PageHeader>
       {notice ? <Notice className="mb-6">{notice}</Notice> : null}
       <ApprovalNotice approval={approval} className="mb-6" />

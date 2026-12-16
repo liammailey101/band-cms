@@ -6,7 +6,6 @@ import { isFiltered, readListFilter } from "@/admin/lists/list-filter";
 import { LIST_FILTERS } from "@/admin/lists/list-specs";
 import { ListPager } from "@/admin/components/list-pager";
 import { EmptyList } from "@/admin/components/empty-list";
-import { Button } from "@/admin/ui/button";
 import { PageHeader } from "@/admin/components/page-header";
 import { pageRequestFor } from "@/admin/list-page-sizes";
 import { adminPath, requireStaff } from "@/admin/request-context";
@@ -38,7 +37,6 @@ export default async function FanStoriesScreen({ params, searchParams }: Props) 
     <>
       <PageHeader
         title={`${artist.name}: Fan stories`}
-        back={{ href: adminPath(slug), label: "Artists" }}
       >
         Fans send these from any of {artist.name}&apos;s Sites with the Fan stories Component. Each shows on the Sites once you approve it.
       </PageHeader>

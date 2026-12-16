@@ -12,6 +12,10 @@ export function PageHeader({
   children,
 }: {
   title: string;
+  /**
+   * A link back to a step the breadcrumb doesn't name (a wizard's last step, the item being posted).
+   * Leave it out where it would only repeat the breadcrumb, or the phone's back link in the top bar.
+   */
   back?: { href: string; label: string };
   actions?: ReactNode;
   children?: ReactNode;

@@ -31,7 +31,7 @@ export default async function NewPressQuoteScreen({ params, searchParams }: Prop
 
   return (
     <>
-      <PageHeader title="Add a press quote" back={{ href: list, label: `${artist.name}: Press quotes` }}>
+      <PageHeader title="Add a press quote">
         It shows on every Site that lists press quotes as soon as you save.
       </PageHeader>
       <FormChecks idPrefix="press" problems={problems}>

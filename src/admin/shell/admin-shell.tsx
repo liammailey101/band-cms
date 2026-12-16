@@ -1,80 +1,16 @@
-import {
-  ChevronsUpDownIcon,
-  CircleCheckIcon,
-  Disc3Icon,
-  FilmIcon,
-  FileSpreadsheetIcon,
-  HeartIcon,
-  KeyRoundIcon,
-  MessageSquareQuoteIcon,
-  FilesIcon,
-  ImageIcon,
-  ImagesIcon,
-  InboxIcon,
-  LayoutDashboardIcon,
-  SparklesIcon,
-  MailIcon,
-  Share2Icon,
-  MusicIcon,
-  NewspaperIcon,
-  PaletteIcon,
-  QuoteIcon,
-  RefreshCwIcon,
-  ShieldCheckIcon,
-  SignpostIcon,
-  ChartColumnIcon,
-  TicketIcon,
-  UserCogIcon,
-  UserRoundIcon,
-  UsersIcon,
-  CreditCardIcon,
-  type LucideIcon,
-  SearchIcon,
-  LifeBuoyIcon,
-  HistoryIcon,
-} from "lucide-react";
+import { ArrowLeftIcon, ChevronsUpDownIcon, LifeBuoyIcon, SearchIcon } from "lucide-react";
 import Link from "next/link";
 import { Input } from "../ui/input";
 import type { ReactNode } from "react";
 import type { ArtistAccess } from "../permissions";
 import { adminPath } from "../paths";
 import { THEME_PREFERENCES, type ThemePreference } from "../theme-preference";
-import { adminNav, artistHref, type NavArtist, type NavIcon } from "./admin-nav";
+import { adminNav, artistHref, type NavArtist } from "./admin-nav";
+import { SidebarNav } from "./sidebar-nav";
 import { WorkspaceMark } from "../components/workspace-mark";
 import { Disclosure } from "./disclosure";
 import { ShellFrame } from "./shell-frame";
 
-const ICONS: Record<NavIcon, LucideIcon> = {
-  overview: LayoutDashboardIcon,
-  "new-site": SparklesIcon,
-  pages: FilesIcon,
-  theme: PaletteIcon,
-  legal: ShieldCheckIcon,
-  redirects: SignpostIcon,
-  media: ImagesIcon,
-  news: NewspaperIcon,
-  gigs: TicketIcon,
-  releases: Disc3Icon,
-  photos: ImageIcon,
-  videos: FilmIcon,
-  songs: MusicIcon,
-  import: FileSpreadsheetIcon,
-  sync: RefreshCwIcon,
-  profile: UserRoundIcon,
-  lineup: UsersIcon,
-  press: QuoteIcon,
-  fans: HeartIcon,
-  presale: KeyRoundIcon,
-  mailing: MailIcon,
-  social: Share2Icon,
-  enquiries: InboxIcon,
-  stories: MessageSquareQuoteIcon,
-  approvals: CircleCheckIcon,
-  staff: UserCogIcon,
-  billing: CreditCardIcon,
-  analytics: ChartColumnIcon,
-  history: HistoryIcon,
-};
 
 const THEME_NAMES: Record<ThemePreference, string> = { light: "Light", dark: "Dark", system: "System" };
 
@@ -107,6 +43,14 @@ export function AdminShell({ slug, path, workspace, staff, theme, artists, artis
   const groups = adminNav({ path, slug, isOwner: staff.isOwner, approves, makesSites, artist });
   const current = groups.flatMap((g) => g.items).find((item) => item.current);
   const site = artist?.sites.find((s) => s.id === artist.siteId) ?? null;
+  // The Site the menu's Site links go to: the one in view, else the Artist's first.
+  const navSite = site ?? artist?.sites[0] ?? null;
+  // Switching Site keeps to the same screen where it is a Site's (its Look, say), else opens its Pages.
+  const siteHref = (siteId: string) => {
+    const sitePath = navSite ? adminPath(slug, `/sites/${navSite.id}`) : null;
+    if (sitePath && current && (current.href === sitePath || current.href.startsWith(`${sitePath}/`))) return adminPath(slug, `/sites/${siteId}`) + current.href.slice(sitePath.length);
+    return adminPath(slug, `/sites/${siteId}`);
+  };
 
   const sidebar = (
     <>
@@ -149,34 +93,39 @@ export function AdminShell({ slug, path, workspace, staff, theme, artists, artis
         </div>
       ) : null}
 
-      <nav aria-label="Admin" className="flex-1 overflow-y-auto px-3 pb-4">
-        {groups.map((group) => (
-          <div key={group.label ?? "top"} className="mt-3 first:mt-1">
-            {group.label ? (
-              <p id={`nav-${group.label}`} className="px-2 pb-1 text-xs font-medium text-muted-foreground">
-                {group.label}
-              </p>
-            ) : null}
-            <ul className="grid gap-0.5" aria-labelledby={group.label ? `nav-${group.label}` : undefined}>
-              {group.items.map((item) => {
-                const Icon = ICONS[item.icon];
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      aria-current={item.current ? "page" : undefined}
-                      className="flex h-9 items-center gap-2.5 rounded-md px-2 text-foreground hover:bg-muted aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground"
-                    >
-                      <Icon aria-hidden="true" strokeWidth={1.75} className="size-[18px] shrink-0" />
-                      {item.label}
-                    </Link>
-                  </li>
-                );
-              })}
+      {artist && navSite && artist.sites.length > 1 ? (
+        <div className="px-3 pb-2">
+          <Disclosure
+            className="flex h-9 w-full items-center gap-2 rounded-lg border border-input bg-card px-3 text-left text-sm hover:bg-muted"
+            panelClassName="absolute inset-x-0 top-10 z-50 max-h-80 overflow-auto rounded-lg border bg-popover p-1 shadow-popover"
+            label={
+              <>
+                <span className="min-w-0 flex-1 truncate">
+                  <span className="sr-only">Site: </span>
+                  {navSite.name}
+                </span>
+                <ChevronsUpDownIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+              </>
+            }
+          >
+            <ul aria-label="Switch Site">
+              {artist.sites.map((s) => (
+                <li key={s.id}>
+                  <Link
+                    href={siteHref(s.id)}
+                    aria-current={s.id === navSite.id ? "true" : undefined}
+                    className="flex h-9 items-center rounded-md px-2 hover:bg-muted aria-[current]:bg-accent aria-[current]:text-accent-foreground"
+                  >
+                    {s.name}
+                  </Link>
+                </li>
+              ))}
             </ul>
-          </div>
-        ))}
-      </nav>
+          </Disclosure>
+        </div>
+      ) : null}
+
+      <SidebarNav groups={groups} />
 
       <div className="px-3 pb-2">
         <Link
@@ -230,32 +179,49 @@ export function AdminShell({ slug, path, workspace, staff, theme, artists, artis
     </>
   );
 
+  // Each level says what it is, since an Artist, its Site and its home Page often share a name.
   const crumbs = [
     { label: workspace.name, href: adminPath(slug) },
-    ...(artist && artistInPath ? [{ label: artist.name, href: artistHref(slug, artist) }] : []),
-    ...(site ? [{ label: site.name, href: adminPath(slug, `/sites/${site.id}`) }] : []),
+    ...(artist && artistInPath ? [{ label: `Artist: ${artist.name}`, href: artistHref(slug, artist) }] : []),
+    ...(site ? [{ label: `Site: ${site.name}`, href: adminPath(slug, `/sites/${site.id}`) }] : []),
     ...(current && current.href !== adminPath(slug) ? [{ label: current.label, href: current.href }] : []),
     ...(item ? [item] : []),
   ].filter((crumb, i, all) => all.findIndex((other) => other.href === crumb.href) === i);
+  // The last step is this screen only when it is its address (a Gig's Delete screen ends at the Gig).
+  const last = crumbs[crumbs.length - 1];
+  const atLast = path === last.href;
+  const parent = atLast ? crumbs[crumbs.length - 2] : last;
   const topBar = (
-    <nav aria-label="Breadcrumb" className="min-w-0">
-      <ol className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">
-        {crumbs.map((crumb, i) => (
-          <li key={crumb.href + i} className="flex min-w-0 items-center gap-1.5">
-            {i > 0 ? <span aria-hidden="true">/</span> : null}
-            {i === crumbs.length - 1 ? (
-              <span aria-current="page" className="truncate font-medium text-foreground">
-                {crumb.label}
-              </span>
-            ) : (
-              <Link href={crumb.href} className="truncate hover:text-foreground hover:underline">
-                {crumb.label}
-              </Link>
-            )}
-          </li>
-        ))}
-      </ol>
-    </nav>
+    <>
+      {/* On phones, only the way up: a breadcrumb would be cut short. */}
+      {parent ? (
+        <Link href={parent.href} className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground hover:underline lg:hidden">
+          <ArrowLeftIcon aria-hidden="true" className="size-4 shrink-0" />
+          <span className="truncate">
+            <span className="sr-only">Back to </span>
+            {parent.label}
+          </span>
+        </Link>
+      ) : null}
+      <nav aria-label="Breadcrumb" className="hidden min-w-0 lg:block">
+        <ol className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">
+          {crumbs.map((crumb, i) => (
+            <li key={crumb.href + i} className="flex min-w-0 items-center gap-1.5">
+              {i > 0 ? <span aria-hidden="true">/</span> : null}
+              {i === crumbs.length - 1 && atLast ? (
+                <span aria-current="page" className="truncate font-medium text-foreground">
+                  {crumb.label}
+                </span>
+              ) : (
+                <Link href={crumb.href} className="truncate hover:text-foreground hover:underline">
+                  {crumb.label}
+                </Link>
+              )}
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </>
   );
 
   const search = (
@@ -277,7 +243,7 @@ export function AdminShell({ slug, path, workspace, staff, theme, artists, artis
   );
 
   return (
-    <ShellFrame sidebar={sidebar} topBar={<>{topBar}{search}{searchLink}</>} banner={banner}>
+    <ShellFrame sidebar={sidebar} topBar={<>{topBar}{search}{searchLink}</>} banner={banner} path={path}>
       {children}
     </ShellFrame>
   );

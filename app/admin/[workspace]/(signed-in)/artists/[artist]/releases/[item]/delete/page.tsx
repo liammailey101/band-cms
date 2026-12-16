@@ -21,7 +21,7 @@ export default async function DeleteReleaseScreen({ params }: Props) {
 
   return (
     <>
-      <PageHeader title={`Delete ${name}?`} back={{ href: releasePath, label: name }}>
+      <PageHeader title={`Delete ${name}?`}>
         {release.status !== "draft"
           ? "This takes it off every Site and deletes it for good, tracklist and all. It cannot be undone. To take it down but keep it, unpublish it instead."
           : "This deletes it for good. It cannot be undone."}

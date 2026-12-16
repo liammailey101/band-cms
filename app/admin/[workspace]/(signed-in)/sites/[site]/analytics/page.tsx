@@ -80,7 +80,7 @@ export default async function SiteAnalyticsScreen({ params, searchParams }: Prop
 
   return (
     <>
-      <PageHeader title={`${site.name}: Analytics`} back={{ href: adminPath(slug, `/sites/${site.id}`), label: "Pages" }}>
+      <PageHeader title={`${site.name}: Analytics`}>
         {`${site.artistName} · ${between}`}
       </PageHeader>
       <div className="grid gap-6">

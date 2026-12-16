@@ -36,7 +36,7 @@ describe("Design with AI", () => {
       cookie,
     });
     const artist = await send(adminHost, `/midnight-mango/artists/${artistId}`, { cookie });
-    const path = new RegExp(`Zz Design ${subdomain}[\\s\\S]*?href="(/midnight-mango/sites/[0-9a-f-]{36})"`).exec(artist.body)![1];
+    const path = new RegExp(`href="(/midnight-mango/sites/[0-9a-f-]{36})"[^>]*>Pages<span class="sr-only"> of Zz Design ${subdomain}<`).exec(artist.body)![1];
     if (!unpaid) await grantCreator(getDb(), path.split("/").at(-1)!);
     return path;
   }

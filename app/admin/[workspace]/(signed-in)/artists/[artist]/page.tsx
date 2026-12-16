@@ -42,7 +42,7 @@ export default async function ArtistPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={artist.name} back={{ href: adminPath(slug), label: workspace.name }} />
+      <PageHeader title={artist.name} />
       <FormChecks idPrefix="artist" problems={problems}>
         {query.contributors ? <Notice className="mb-6">Artist contributor settings saved.</Notice> : null}
 

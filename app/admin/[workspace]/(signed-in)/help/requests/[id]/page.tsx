@@ -32,7 +32,7 @@ export default async function OwnHelpRequestPage({ params, searchParams }: Props
 
   return (
     <>
-      <PageHeader title={helpSubject(request.message)} back={{ href: adminPath(slug, "/help#requests"), label: "Get help" }}>
+      <PageHeader title={helpSubject(request.message)}>
         <HelpStatusBadge status={request.status} />
       </PageHeader>
       {query.sent ? <Notice className="mb-6 max-w-2xl">Sent to Band CMS.</Notice> : null}

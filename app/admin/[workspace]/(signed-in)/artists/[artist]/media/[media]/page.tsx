@@ -34,7 +34,7 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
   const query = await searchParams;
   const { staff } = await requireStaff(slug);
   const db = getDb();
-  const artist = await artistForMedia(db, staff, artistId).catch(notFoundOnRefusal);
+  await artistForMedia(db, staff, artistId).catch(notFoundOnRefusal);
   const { item, usage, content } = await mediaWithUsage(db, staff, artistId, mediaId).catch(notFoundOnRefusal);
   const [known, tagged] = await Promise.all([listTags(db, staff, artistId), tagsOfMedia(db, [item.id])]);
   const library = adminPath(slug, `/artists/${artistId}/media`);
@@ -49,7 +49,7 @@ export default async function MediaItemScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={item.title} back={{ href: library, label: `${artist.name}: Media library` }}>
+      <PageHeader title={item.title}>
         {`${item.filename} · ${formatSize(item.size)}${item.width ? ` · ${item.width} × ${item.height} pixels` : ""}`}
       </PageHeader>
 

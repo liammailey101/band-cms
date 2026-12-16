@@ -21,7 +21,7 @@ export default async function DeleteMediaScreen({ params }: Props) {
 
   return (
     <>
-      <PageHeader title={`Delete ${item.title}?`} back={{ href: itemPath, label: item.title }}>
+      <PageHeader title={`Delete ${item.title}?`}>
         This deletes it and its files for good. It cannot be undone.
       </PageHeader>
       <div className="mb-6 grid gap-2">

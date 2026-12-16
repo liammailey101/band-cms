@@ -30,7 +30,7 @@ export default async function NewGigScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title="Add a Gig" back={{ href: list, label: `${artist.name}: Gigs` }}>
+      <PageHeader title="Add a Gig">
         It is saved as a Draft. Publish it when it is ready to announce.
       </PageHeader>
       <FormChecks idPrefix="gig" problems={problems}>

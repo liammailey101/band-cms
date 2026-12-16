@@ -37,7 +37,7 @@ export default async function PresaleCodeScreen({ params, searchParams }: Props)
 
   return (
     <>
-      <PageHeader title={presale.title} back={{ href: list, label: `${artist.name}: Presale codes` }} />
+      <PageHeader title={presale.title} />
       {query.saved || query.added ? <Notice className="mb-6">{query.added ? "Added. Signed-in Fans see it on every Site." : "Saved. Signed-in Fans see it on every Site."}</Notice> : null}
       <NeedsAttentionNotice problems={presaleCodeProblems(presale)} until="saved" className="mb-6" />
       <FormChecks idPrefix="presale" problems={problems}>

@@ -23,7 +23,7 @@ export default async function NewArtistScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title="Add an Artist" back={{ href: adminPath(slug), label: "Artists" }}>
+      <PageHeader title="Add an Artist">
         A solo act or a band. You give it Sites next.
       </PageHeader>
       <FormChecks idPrefix="artist" problems={problems}>

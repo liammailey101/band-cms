@@ -40,7 +40,7 @@ export default async function MailingListScreen({ params, searchParams }: Props)
 
   return (
     <>
-      <PageHeader title={`${artist.name}: Mailing list`} back={{ href: adminPath(slug), label: "Artists" }}>
+      <PageHeader title={`${artist.name}: Mailing list`}>
         Sign-ups from the Mailing list sign-up Component, on any of {artist.name}&apos;s Sites, go to the list you pick here.
       </PageHeader>
       <FormChecks idPrefix="mailing" problems={problems}>

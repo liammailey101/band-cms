@@ -31,7 +31,7 @@ export default async function NewPresaleCodeScreen({ params, searchParams }: Pro
 
   return (
     <>
-      <PageHeader title="Add a presale code" back={{ href: list, label: `${artist.name}: Presale codes` }}>
+      <PageHeader title="Add a presale code">
         Signed-in Fans see it on every Site with the Presale codes Component as soon as you save. Nobody else does.
       </PageHeader>
       <FormChecks idPrefix="presale" problems={problems}>

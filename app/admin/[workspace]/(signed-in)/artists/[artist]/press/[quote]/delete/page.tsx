@@ -20,7 +20,7 @@ export default async function DeletePressQuoteScreen({ params }: Props) {
 
   return (
     <>
-      <PageHeader title={`Delete the ${quote.outlet} quote?`} back={{ href: quotePath, label: quote.outlet }}>
+      <PageHeader title={`Delete the ${quote.outlet} quote?`}>
         This takes it off every Site for good. It cannot be undone.
       </PageHeader>
       <form method="post" action={`${quotePath}/delete/confirm`} className="flex items-center gap-3">

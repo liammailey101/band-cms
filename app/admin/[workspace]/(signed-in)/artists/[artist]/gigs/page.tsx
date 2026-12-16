@@ -45,7 +45,6 @@ export default async function GigsScreen({ params, searchParams }: Props) {
     <>
       <PageHeader
         title={`${artist.name}: Gigs`}
-        back={{ href: adminPath(slug), label: "Artists" }}
         actions={
           <Button asChild>
             <Link href={`${base}/new`}>Add a Gig</Link>

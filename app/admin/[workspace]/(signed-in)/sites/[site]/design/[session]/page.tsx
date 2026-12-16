@@ -100,7 +100,7 @@ export default async function RefineScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={`${site.name}: Refine with AI`} back={{ href: adminPath(slug, `/sites/${siteId}/design`), label: `${site.name}: Design with AI` }}>
+      <PageHeader title={`${site.name}: Refine with AI`}>
         {`${session.refinesSite ? "Refining the Site as it is" : `Built from Direction ${direction?.number ?? "?"}${templateName ? ` on ${templateName}` : ""}`}. Each suggestion is one step, straight into the Site's Drafts and an unpublished version of its look. Publish the Pages, and the look on the Look screen, when you're happy.`}
       </PageHeader>
 

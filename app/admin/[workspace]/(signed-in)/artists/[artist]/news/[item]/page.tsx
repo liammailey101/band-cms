@@ -85,7 +85,7 @@ export default async function NewsPostScreen({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={draft.title} back={{ href: list, label: `${artist.name}: News` }}>
+      <PageHeader title={draft.title}>
         {post.madeByAi ? <MadeByAiBadge /> : null}
       </PageHeader>
 

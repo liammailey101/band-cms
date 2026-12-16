@@ -33,7 +33,7 @@ export default async function NewLineupMemberScreen({ params, searchParams }: Pr
 
   return (
     <>
-      <PageHeader title="Add a Line-up member" back={{ href: list, label: `${artist.name}: Line-up` }}>
+      <PageHeader title="Add a Line-up member">
         They go at the end of the line-up and show on every Site as soon as you save.
       </PageHeader>
       <FormChecks idPrefix="member" problems={problems}>

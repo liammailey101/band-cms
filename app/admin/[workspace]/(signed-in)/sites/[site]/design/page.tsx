@@ -97,10 +97,6 @@ export default async function DesignScreen({ params, searchParams }: Props) {
     <>
       <PageHeader
         title={`${site.name}: Design with AI`}
-        back={{
-          href: adminPath(slug, `/sites/${siteId}`),
-          label: `${site.name}: Pages`,
-        }}
       >
         Describe the Site you want and the AI site creator offers three Design directions. Building from one changes only Drafts.
       </PageHeader>

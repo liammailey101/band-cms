@@ -20,7 +20,7 @@ export default async function DeleteFanStoryScreen({ params }: Props) {
 
   return (
     <>
-      <PageHeader title={`Delete “${story.title}”?`} back={{ href: storyPath, label: story.title }}>
+      <PageHeader title={`Delete “${story.title}”?`}>
         The story and its photos are deleted for good. It cannot be undone.
       </PageHeader>
       <form method="post" action={`${storyPath}/delete/confirm`} className="flex items-center gap-3">

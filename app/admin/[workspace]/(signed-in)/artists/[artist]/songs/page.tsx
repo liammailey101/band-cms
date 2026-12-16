@@ -43,7 +43,6 @@ export default async function SongsScreen({ params, searchParams }: Props) {
     <>
       <PageHeader
         title={`${artist.name}: Songs`}
-        back={{ href: adminPath(slug), label: "Artists" }}
         actions={
           <Button asChild>
             <Link href={`${base}/new`}>Add a Song</Link>

@@ -16,7 +16,7 @@ describe("Main Site", () => {
     await send(adminHost, `/midnight-mango/artists/${artistId}/sites`, { method: "POST", form: { name: "Zz Tour", subdomain, template: "blank" }, cookie });
     const artist = await send(adminHost, `/midnight-mango/artists/${artistId}`, { cookie });
     firstSite = /Main Site<\/span>[\s\S]*?href="(\/midnight-mango\/sites\/[0-9a-f-]{36})"/.exec(artist.body)![1];
-    secondSite = new RegExp(`Zz Tour[\\s\\S]*?href="(/midnight-mango/sites/[0-9a-f-]{36})"`).exec(artist.body)![1];
+    secondSite = new RegExp(`href="(/midnight-mango/sites/[0-9a-f-]{36})"[^>]*>Pages<span class="sr-only"> of Zz Tour<`).exec(artist.body)![1];
   });
 
   afterAll(async () => {

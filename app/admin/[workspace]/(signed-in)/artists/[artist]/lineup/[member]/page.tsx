@@ -41,7 +41,7 @@ export default async function LineupMemberScreen({ params, searchParams }: Props
 
   return (
     <>
-      <PageHeader title={member.name} back={{ href: list, label: `${artist.name}: Line-up` }} />
+      <PageHeader title={member.name} />
       {query.saved || query.added ? <Notice className="mb-6">{query.added ? "Added. It is live on every Site." : "Saved. It is live on every Site."}</Notice> : null}
       <NeedsAttentionNotice problems={attention} until="saved" className="mb-6" />
       <FormChecks idPrefix="member" problems={problems}>

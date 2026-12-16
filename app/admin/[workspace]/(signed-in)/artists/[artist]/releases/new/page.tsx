@@ -32,7 +32,7 @@ export default async function NewReleaseScreen({ params, searchParams }: Props) 
 
   return (
     <>
-      <PageHeader title="Add a Release" back={{ href: list, label: `${artist.name}: Releases` }}>
+      <PageHeader title="Add a Release">
         It is saved as a Draft. Publish it when it is ready to announce.
       </PageHeader>
       <FormChecks idPrefix="release" problems={problems}>

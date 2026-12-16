@@ -65,7 +65,7 @@ export default async function PhotoGalleryScreen({ params, searchParams }: Props
 
   return (
     <>
-      <PageHeader title={gallery.draft.title} back={{ href: list, label: `${artist.name}: Photo galleries` }}>
+      <PageHeader title={gallery.draft.title}>
         <span className="mr-2">{formatSiteDay(gallery.draft.date)}</span>
       </PageHeader>
       {notice ? <Notice className="mb-6">{notice}</Notice> : null}

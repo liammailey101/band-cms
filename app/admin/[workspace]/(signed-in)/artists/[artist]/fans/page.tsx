@@ -54,7 +54,6 @@ export default async function FansScreen({ params, searchParams }: Props) {
     <>
       <PageHeader
         title={`${artist.name}: Fans`}
-        back={{ href: adminPath(slug), label: "Artists" }}
         actions={
           fans.total > 0 || isFiltered(filter) ? (
             <form method="post" action={`${base}/export`}>

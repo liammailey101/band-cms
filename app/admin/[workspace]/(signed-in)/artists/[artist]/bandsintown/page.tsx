@@ -38,7 +38,7 @@ export default async function BandsintownScreen({ params, searchParams }: Props)
 
   return (
     <>
-      <PageHeader title={`${artist.name}: Bandsintown`} back={{ href: gigs, label: "Gigs" }}>
+      <PageHeader title={`${artist.name}: Bandsintown`}>
         Gigs on {artist.name}&apos;s Bandsintown are added here and kept up to date every few hours. Gigs edited here are never overwritten: changes from Bandsintown wait for you to take or keep.
       </PageHeader>
       <FormChecks idPrefix="bandsintown" problems={problems}>
