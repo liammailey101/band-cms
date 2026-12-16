@@ -8,7 +8,7 @@ import { Notice } from "@/admin/components/notice";
 import { PageHeader } from "@/admin/components/page-header";
 import { TextAreaField } from "@/admin/components/text-area-field";
 import { WorkingButton } from "@/admin/components/working-button";
-import { DesignCheckPanel } from "@/admin/components/design-check-panel";
+import { CHECKED, DesignCheckPanel } from "@/admin/components/design-check-panel";
 import { problemsFromQuery, titleWithProblems } from "@/admin/forms/problems";
 import { siteAddress } from "@/admin/paths";
 import { accessToArtist, roleAllows } from "@/admin/permissions";
@@ -18,7 +18,7 @@ import { Button } from "@/admin/ui/button";
 import { Input } from "@/admin/ui/input";
 import { Label } from "@/admin/ui/label";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
-import { siteDesignCheck } from "@/ai/design-check-gate";
+import { currentDesignCheck } from "@/ai/design-check-gate";
 import { DESIGN_PREVIEW_PREFIX, designDraftsToken } from "@/ai/design-preview";
 import { plainFailure } from "@/ai/page-checks";
 import { aimableParts, aimLabel } from "@/ai/design-aim";
@@ -65,7 +65,7 @@ export default async function RefineScreen({ params, searchParams }: Props) {
   const siteOrigin = siteAddress(adminOrigin(await headers()), site.subdomain, platformDomain());
   const preview = `${siteOrigin}${DESIGN_PREVIEW_PREFIX}/${designDraftsToken(sessionId, new Date())}`;
   const parts = aimableParts(await siteDrafts(getDb(), siteId));
-  const check = await siteDesignCheck(getDb(), siteId);
+  const check = await currentDesignCheck(getDb(), siteId);
   const access = await accessToArtist(getDb(), staff, site.artistId);
   const may = { openNews: roleAllows(access, "edit-content"), acceptProfile: roleAllows(access, "edit-live-content") };
   const working = steps.some((s) => s.status === "working");
@@ -181,11 +181,6 @@ export default async function RefineScreen({ params, searchParams }: Props) {
   );
 }
 
-const CHECKED = {
-  passed: "Checked again: no accessibility problems found.",
-  failed: "Checked again: there are still accessibility problems to fix. They're listed below.",
-  unchecked: "The accessibility check couldn't run. Try again in a minute; if it keeps happening, tell us.",
-} as const;
 
 
 /** Free steps left after a New Site build (#297), then steps used of the design sprint's days (#215) and of the Pro Plan's month (#216), each as words with a bar beside them. */

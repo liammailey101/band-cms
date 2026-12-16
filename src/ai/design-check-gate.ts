@@ -23,6 +23,17 @@ export async function siteDesignCheck(db: Db, siteId: string): Promise<DesignChe
 }
 
 /**
+ * The check as it stands for the Site's newest CSS: a check of other CSS
+ * (since edited by hand, say) is shown as not run, as publishing treats it.
+ */
+export async function currentDesignCheck(db: Db, siteId: string): Promise<DesignCheck | null> {
+  const check = await siteDesignCheck(db, siteId);
+  if (!check || check.state === "unchecked" || check.css === undefined) return check;
+  const [newest] = await db.select({ css: themeVersions.customCss }).from(themeVersions).where(eq(themeVersions.siteId, siteId)).orderBy(desc(themeVersions.number)).limit(1);
+  return check.css === cssFingerprint(newest?.css ?? "") ? check : { ...check, state: "unchecked", failures: [] };
+}
+
+/**
  * Refuse to publish while the design check of a Site designed with AI hasn't
  * passed: for one Page (by its address), or the whole Site (its Theme or
  * Site frame, shown on every Page). CSS changed since the check (by hand,

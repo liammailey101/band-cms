@@ -4,8 +4,8 @@ import { givenArtist, givenStaff, givenWorkspace } from "../../tests/fixtures";
 import { createSite } from "../admin/artists";
 import { themeForDesign, publishTheme, saveCustomCss } from "../themes/themes";
 import { DEFAULT_WIREFRAMES } from "../wireframes/wireframes";
-import { requireCheckAfterHandEdit, siteDesignCheck } from "./design-check-gate";
-import { checkLook } from "./look-check";
+import { currentDesignCheck, requireCheckAfterHandEdit, siteDesignCheck } from "./design-check-gate";
+import { checkLook, lookPreviewSessionId, startLookPreview } from "./look-check";
 import type { PageChecker, PageToCheck } from "./page-checks";
 
 const db = useTestDb({ beforeEach, afterAll });
@@ -51,6 +51,18 @@ describe("a hand edit to the CSS on the Look screen (#298)", () => {
     await saveCustomCss(db, owner, site.id, form("body { color: #222; }"));
     await requireCheckAfterHandEdit(db, site.id, now);
     expect(await siteDesignCheck(db, site.id)).toMatchObject({ state: "passed" });
+    // Shown as it stands for the CSS now, as publishing treats it.
+    expect(await currentDesignCheck(db, site.id)).toMatchObject({ state: "unchecked" });
     await expect(publishTheme(db, owner, site.id, await newestVersion(owner, site.id))).rejects.toMatchObject({ code: "design-check-not-run" });
+  });
+});
+
+describe("the Look screen's preview", () => {
+  it("is set up by a press, never by opening the screen, and once per Site", async () => {
+    const { owner, site } = await given();
+    expect(await lookPreviewSessionId(db, site.id)).toBeNull();
+    const id = await startLookPreview(db, owner, site.id);
+    expect(await startLookPreview(db, owner, site.id)).toBe(id);
+    expect(await lookPreviewSessionId(db, site.id)).toBe(id);
   });
 });

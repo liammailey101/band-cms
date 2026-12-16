@@ -1,13 +1,9 @@
-import { siteAddress } from "@/admin/paths";
-import { adminOrigin } from "@/admin/request-context";
 import { getDb } from "@/db/client";
-import { platformDomain } from "@/routing/platform-domain";
-import { PREVIEW_PREFIX } from "@/sites/current-site";
+import { startLookPreview } from "@/ai/look-check";
 import { themeAction } from "@/themes/theme-routes";
-import { createThemePreviewLink } from "@/themes/themes";
 
-/** Open the Site's home Page with unpublished Theme changes, by a private preview link. */
-export const POST = themeAction(async ({ signedIn, siteId, request }) => {
-  const { token, subdomain } = await createThemePreviewLink(getDb(), signedIn.staff, siteId);
-  return `${siteAddress(adminOrigin(request.headers), subdomain, platformDomain())}${PREVIEW_PREFIX}/${token}`;
+/** Show the Site's current look on the Look screen: sets up the private preview it is drawn from, once per Site. */
+export const POST = themeAction(async ({ signedIn, siteId }) => {
+  await startLookPreview(getDb(), signedIn.staff, siteId);
+  return "preview";
 });

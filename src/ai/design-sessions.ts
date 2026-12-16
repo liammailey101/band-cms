@@ -53,7 +53,7 @@ export function configuredDesignModel(env: Record<string, string | undefined> = 
   return chosen.kind === "stand-in" ? standInDesignModel() : anthropicDesignModel(chosen.model);
 }
 
-/** The published class names and page hooks, one a line, as the Theme screen lists them. */
+/** The published class names and page hooks, one a line, as the Look screen's Edit the CSS page lists them. */
 export function classNameReference() {
   return [
     ...PAGE_HOOK_SELECTORS.map((hook) => `${hook.selector}: ${hook.description}`),

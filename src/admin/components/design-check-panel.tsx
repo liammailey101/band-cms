@@ -5,6 +5,13 @@ import { plainFailure } from "@/ai/page-checks";
 import { formatSiteDateTime } from "@/content/dates";
 import type { DesignCheck } from "@/db/schema";
 
+/** What the screens say after the check is run by hand. */
+export const CHECKED = {
+  passed: "Checked: no accessibility problems found.",
+  failed: "Checked: there are accessibility problems to fix. They're listed below.",
+  unchecked: "The accessibility check couldn't run. Try again in a minute; if it keeps happening, tell us.",
+} as const;
+
 /** Fixing what the check found, as a suggestion the creator can act on. */
 function fixSuggestion(check: DesignCheck) {
   return `Fix these accessibility problems: ${check.failures.map(plainFailure).join(" ")}`.slice(0, STEP_SUGGESTION_MAX_LENGTH);
@@ -44,7 +51,7 @@ export function DesignCheckPanel({
         <p className="text-sm">{`No WCAG 2.2 AA problems found on any Page, at desktop or phone width, with sample content (${when}).`}</p>
       ) : check?.state === "failed" ? (
         <>
-          <p className="text-sm">{`These were found (${when}). The Pages and Theme can't be published until they're fixed:`}</p>
+          <p className="text-sm">{`These were found (${when}). The Pages and the look can't be published until they're fixed:`}</p>
           <ul className="grid list-disc gap-1 pl-5 text-sm">
             {check.failures.map((failure) => (
               <li key={`${failure.path} ${failure.view} ${failure.rule}`}>{plainFailure(failure)}</li>
@@ -52,7 +59,11 @@ export function DesignCheckPanel({
           </ul>
         </>
       ) : (
-        <p className="text-sm">{check ? "This design hasn't been checked since it last changed, so it can't be published yet." : "This design hasn't been checked yet, so it can't be published yet."}</p>
+        <p className="text-sm">
+          {check
+            ? "This design hasn't been checked as it is now (it changed since, or the check couldn't run), so it can't be published yet."
+            : "Not checked yet. Run it to see any accessibility problems; a hand edit to the CSS must pass it before it is published."}
+        </p>
       )}
       {working ? null : (
         <div className="flex flex-wrap gap-2">

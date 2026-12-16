@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { DesignCheckPanel } from "@/admin/components/design-check-panel";
+import { CHECKED, DesignCheckPanel } from "@/admin/components/design-check-panel";
 import { Field } from "@/admin/components/field";
 import { FormChecks } from "@/admin/components/form-checks";
 import { Notice } from "@/admin/components/notice";
@@ -16,9 +16,9 @@ import { Badge } from "@/admin/ui/badge";
 import { Button } from "@/admin/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/ui/table";
 import { notFoundOnRefusal } from "@/admin/workspace-error";
-import { siteDesignCheck } from "@/ai/design-check-gate";
+import { currentDesignCheck } from "@/ai/design-check-gate";
 import { DESIGN_PREVIEW_PREFIX, designDraftsToken } from "@/ai/design-preview";
-import { lookPreviewSession } from "@/ai/look-check";
+import { lookPreviewSessionId } from "@/ai/look-check";
 import { getDb } from "@/db/client";
 import { platformDomain } from "@/routing/platform-domain";
 import { SAVED_THEME_NAME_MAX, savedThemesFor } from "@/themes/saved-themes";
@@ -42,12 +42,7 @@ const NOTICES = {
   "saved-theme-replaced": "Saved look updated. Sites that already used it keep their own look.",
   "saved-theme-applied": "Saved look copied in as a new version. Preview it, then publish to show it to visitors.",
   "saved-theme-deleted": "Saved look deleted. Sites that used it keep their own look.",
-} as const;
-
-const CHECKED = {
-  passed: "Checked: no accessibility problems found.",
-  failed: "Checked: there are accessibility problems to fix. They're listed below.",
-  unchecked: "The accessibility check couldn't run. Try again in a minute; if it keeps happening, tell us.",
+  preview: "The preview is ready.",
 } as const;
 
 /**
@@ -64,17 +59,17 @@ export default async function LookScreen({ params, searchParams }: Props) {
   const { staff } = await requireStaff(slug);
   const db = getDb();
   const theme = await themeForDesign(db, staff, siteId).catch(notFoundOnRefusal);
-  const [saved, check, { sessionId }] = await Promise.all([
+  const [saved, check, sessionId] = await Promise.all([
     savedThemesFor(db, staff, siteId, await pageRequestFor(db, staff.id, "saved-themes", query)),
-    siteDesignCheck(db, siteId),
-    lookPreviewSession(db, staff, siteId),
+    currentDesignCheck(db, siteId),
+    lookPreviewSessionId(db, siteId),
   ]);
   const problems = problemsFromQuery(query).map((p) => (p.field === "name" ? { ...p, id: "saved-theme-name" } : p));
   const noticeKey = (Object.keys(NOTICES) as (keyof typeof NOTICES)[]).find((key) => query[key]);
   const notice = noticeKey ? NOTICES[noticeKey] : query.checked ? (CHECKED[query.checked as keyof typeof CHECKED] ?? null) : null;
   const base = adminPath(slug, `/sites/${siteId}/look`);
   const siteOrigin = siteAddress(adminOrigin(await headers()), theme.site.subdomain, platformDomain());
-  const preview = `${siteOrigin}${DESIGN_PREVIEW_PREFIX}/${designDraftsToken(sessionId, new Date())}`;
+  const preview = sessionId ? `${siteOrigin}${DESIGN_PREVIEW_PREFIX}/${designDraftsToken(sessionId, new Date())}` : null;
 
   return (
     <>
@@ -89,6 +84,8 @@ export default async function LookScreen({ params, searchParams }: Props) {
             How it looks now
           </h2>
           <p className="text-sm text-muted-foreground">The home Page with every unpublished change, at desktop and phone widths.</p>
+          {preview ? (
+            <>
           {/* Small pictures; the link below opens the preview to use. */}
           <div className="flex flex-wrap items-start gap-4" aria-hidden="true">
             <div className="h-[300px] w-[400px] max-w-full overflow-hidden rounded border bg-muted">
@@ -103,6 +100,14 @@ export default async function LookScreen({ params, searchParams }: Props) {
               Open the preview<span className="sr-only"> (opens in a new tab)</span>
             </a>
           </p>
+            </>
+          ) : (
+            <form method="post" action={`${base}/preview`}>
+              <Button type="submit" variant="outline">
+                Show the preview
+              </Button>
+            </form>
+          )}
         </section>
 
         <SectionCard title="Change the look">

@@ -487,7 +487,7 @@ function builtNotice(query: Partial<Record<"made" | "changed" | "skipped" | "the
   const pages = (count: number) => `${count} ${count === 1 ? "Page" : "Pages"}`;
   const parts = [`Built. ${pages(n(query.changed))} got new Drafts and ${pages(n(query.made))} were added unpublished.`];
   if (n(query.skipped) > 0) parts.push(`${pages(n(query.skipped))} were left out because another Page already uses the address.`);
-  parts.push(query.theme === "same" ? "The Theme already had this look, so it has no new version." : "The Theme has a new unpublished version.");
+  parts.push(query.theme === "same" ? "The look was already this, so it has no new version." : "The look has a new unpublished version.");
   parts.push("Check them, then publish the Pages and the look (on the Look screen) to show visitors.");
   return parts.join(" ");
 }

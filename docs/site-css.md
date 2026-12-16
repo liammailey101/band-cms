@@ -17,7 +17,7 @@ A later layer always wins over an earlier one, whatever the selectors' specifici
 | `theme` | The Site's design tokens as custom properties on `:root`; those made from other tokens (button colours) again on `.bc-page` (see "Styling one Page or part of a Site") | the Site's Theme (`src/themes/tokens.ts`) |
 | `custom` | The Site's own custom CSS | the Site's Theme (see below) |
 
-Visitors get the published Theme version; private preview links show the newest saved version, so a Designer can check a Theme change before publishing it. A preview shows everything unpublished together: the Theme screen's preview opens the home Page with its own Draft, if it has one, and a Page's preview shows unpublished Theme changes too. Publishing a Theme is refused if someone saved a newer version after the Designer loaded the screen.
+Visitors get the published Theme version; private preview links show the newest saved version, so a Designer can check a change of look before publishing it. A preview shows everything unpublished together: the Look screen's preview shows the home Page with its own Draft, if it has one, and a Page's preview shows unpublished changes of look too. Publishing a Theme is refused if someone saved a newer version after the Designer loaded the screen.
 
 ## Design tokens (public contract)
 
@@ -65,7 +65,7 @@ Every Site wireframe and Page wireframe (ADR 0014) is arranged with these few in
 
 ## Class names (public contract)
 
-Custom CSS targets these class names. Each Component declares its own in `classNames` in its definition, the Theme screen lists them for Designers, and a test checks every one is listed here. Never rename one once released; add a new name and keep the old one working.
+Custom CSS targets these class names. Each Component declares its own in `classNames` in its definition, the Look screen's Edit the CSS page (under Advanced) lists them for Designers, and a test checks every one is listed here. Never rename one once released; add a new name and keep the old one working.
 
 | Selector | Styles |
 |---|---|
@@ -718,7 +718,7 @@ Custom CSS targets these class names. Each Component declares its own in `classN
 
 ## Custom CSS
 
-A Designer writes custom CSS for a Site on its Theme screen. It goes into the `custom` layer, so it beats every other layer, and applies only to that Site (each Site's stylesheet is built for it alone). Each save is a Theme version, published, previewed and restored with the tokens.
+The AI site creator writes a Site's CSS (ADR 0011); a Designer can edit it by hand on the Look screen, under Advanced (#298). A hand edit must pass the accessibility check before it is published. It goes into the `custom` layer, so it beats every other layer, and applies only to that Site (each Site's stylesheet is built for it alone). Each save is a Theme version, published, previewed and restored with the tokens.
 
 It is checked on save (`src/themes/custom-css.ts`) and refused, naming the line, if a browser would read it differently from how it looks: an unclosed brace, comment, string or url(), or a string broken across lines (browsers end a string at a line break, which could otherwise close the layer early). It is also refused if it uses `@import`, `@charset` or `@namespace`, points url() anywhere but an https address, data or a path on the Site, contains `<`, or contains `javascript:`, `expression(` or `-moz-binding` (escapes are decoded first). Staff are trusted, so other https addresses (web fonts, images on a CDN) are allowed. A refused attempt is kept for its author to fix and is never served. The CSS is checked again before a Site is served (remembered per distinct CSS), and left out (logged once as `theme.custom_css_skipped`) if it fails, so a broken rule can't escape its layer or take the Site down. A fuzz run against Chromium found no accepted input that leaves its layer.
 
@@ -739,7 +739,7 @@ Every Page, Site frame included, is wrapped in a `.bc-page` element (`display: c
 [data-page="/"] .c-header__logo { filter: none; }
 ```
 
-The `body` (and so the page background) is outside `.bc-page`; reach it with `body:has(.bc-page[data-section="news"])`. The Theme screen lists these hooks above the class names.
+The `body` (and so the page background) is outside `.bc-page`; reach it with `body:has(.bc-page[data-section="news"])`. The Look screen's Edit the CSS page lists these hooks above the class names.
 
 ## Component CSS rules
 

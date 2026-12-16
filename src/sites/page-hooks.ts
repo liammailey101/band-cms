@@ -26,7 +26,7 @@ export function pageHookAttributes(hooks: PageHooks) {
   return { "data-page": hooks.page, "data-section": hooks.section, ...(hooks.item ? { "data-item": hooks.item } : {}) };
 }
 
-/** The hooks as the Theme screen lists them for Designers, with an example each (docs/site-css.md describes them too). */
+/** The hooks as the Look screen's Edit the CSS page lists them for Designers, with an example each (docs/site-css.md describes them too). */
 export const PAGE_HOOK_SELECTORS = [
   { selector: '[data-page="/tour-dates/reviews"]', description: "One Page, by its address (the home Page is \"/\"; a page of a list has its Page's address)" },
   { selector: '[data-section="tour-dates"]', description: "Every Page whose address starts with that part (\"\" on the home Page)" },
