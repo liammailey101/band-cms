@@ -30,6 +30,8 @@ export type SettingsField = {
   warn?: "far-future" | "long-body";
   /** For a short answer (a country, a year): a box sized to it, not the form's full width. */
   short?: boolean;
+  /** A textarea of one item a line in a small syntax, edited as rows instead (the text stored is the same). */
+  rows?: "enquiry-questions";
 } & (
   | { kind: "text" | "textarea" | "url" | "number" | "checkbox" | "rich-text" | "date" | "time" }
   | { kind: "select"; options: { value: string; label: string }[] }

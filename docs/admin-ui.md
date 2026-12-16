@@ -93,6 +93,10 @@ Billing shows the three Plans as cards (`PlanCards`, `src/admin/components/plan-
 
 On Design with AI, the payment panel comes before the brief only until the Site's design sprint is open; then the brief comes first, with a one-line price summary beside Offer three directions and the full terms in a disclosure.
 
+## Row editors for one-a-line settings
+
+Settings stored as text, one item a line in a small syntax, are edited as rows (`TextRowsEditor`, `src/admin/components/text-rows-editor.tsx`): a Site's redirects (`RedirectRows`: old address and where it goes; `#` notes are kept as Note rows; "Paste many" adds lines as written) and an Enquiry form's questions (`QuestionRows`, from a settings field with `rows: "enquiry-questions"`: label, type, details, Required, Asked only when; Move up and Move down). The rows are written back into the same form field as the same text, so stored data and the server's checks don't change. Before the form is sent the rows are checked with the server's own parser (`parseRedirects`, `parseEnquiryFields` in the browser-safe `src/forms/enquiry-questions.ts`): the first row at fault is named ("Redirect 3: ..."), marked and focused, and the form isn't sent. Without JavaScript the plain text box shows, with the syntax as its hint.
+
 ## Save bar and autosave
 
 - Content item forms (News, Gigs, Releases, Photo and Video galleries, Songs) end with `ContentSaveBar` (`src/admin/components/content-save-bar.tsx`), built on the client `SaveBar` (`save-bar.tsx`). It sticks to the bottom of the screen and holds Save draft, Preview, publish or submit, and how the changes stand. Preview posts the form to the item's `preview` route in a new tab: it saves the Draft (not while waiting for Approval) and opens a preview link (`preview_links.item_id`) to the item's Detail layout on the Artist's first Site that has one.

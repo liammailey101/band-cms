@@ -1,5 +1,6 @@
 import { counterOf } from "@/admin/forms/rules";
 import { CharacterCount, FIELD_GROUP } from "./field";
+import { QuestionRows } from "./question-rows";
 import { WhenInput } from "./when-input";
 import type { SettingsField } from "@/components/definition";
 import type { ContentType } from "@/db/schema";
@@ -123,6 +124,13 @@ export function SettingsFields({ idPrefix, fields, values, problems, invalid, me
                 browse={media?.browse}
                 upload={media?.upload}
               />
+            </div>
+          );
+        }
+        if (field.kind === "textarea" && field.rows === "enquiry-questions") {
+          return (
+            <div key={field.name} data-invalid={message ? "" : undefined} className={FIELD_GROUP}>
+              <QuestionRows id={id} name={field.name} label={field.label} textHint={field.hint} text={value} error={message} />
             </div>
           );
         }

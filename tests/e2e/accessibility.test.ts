@@ -72,6 +72,7 @@ let ownerCookie = "";
 const fanEmail = `a11y-fan-${Date.now().toString(36)}@example.com`;
 let fanPath = "";
 let enquiryPath = "";
+let enquiryBuilderPath = "";
 let importPath = "";
 let importedPath = "";
 let enquiryPageUrl = "";
@@ -470,6 +471,7 @@ beforeAll(async () => {
   const enquirySlug = `a11y-enquiry-${Date.now().toString(36)}`;
   const enquiryBuilder = (await send(adminHost, `/midnight-mango${sitePath}/pages`, { form: { title: "Enquiries", slug: enquirySlug }, cookie: ownerCookie })).headers.location as string;
   const enquiryForm = /#c-([0-9a-f-]{36})$/.exec((await send(adminHost, `${enquiryBuilder}/components`, { form: { type: "enquiry-form" }, cookie: ownerCookie })).headers.location as string)![1];
+  enquiryBuilderPath = `${enquiryBuilder}?component=${enquiryForm}`;
   await send(adminHost, `${enquiryBuilder}/components/${enquiryForm}`, {
     form: {
       heading: "Book us",
@@ -750,6 +752,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Look, refused CSS", () => `/midnight-mango${sitePath}/look/css?error=css-syntax&field=customCss&detail=3`],
     ["Privacy and cookies", () => `/midnight-mango${sitePath}/legal?saved=1`],
     ["Redirects", () => `/midnight-mango${sitePath}/redirects?saved=1`],
+    ["Redirects refused", () => `/midnight-mango${sitePath}/redirects?error=redirect-invalid&field=redirects&detail=2`],
+    ["Page builder, an Enquiry form's questions", () => enquiryBuilderPath],
     ["Site analytics", () => `/midnight-mango${sitePath}/analytics`],
     ["Workspace analytics", () => `/midnight-mango/analytics`],
     ["Mailing list", () => `/midnight-mango/artists/${undertonesId}/mailing-list`],
