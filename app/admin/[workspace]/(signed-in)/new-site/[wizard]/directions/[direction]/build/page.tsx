@@ -116,28 +116,48 @@ function RedesignBuild({
   inTheWay: string[];
   problems: ReturnType<typeof problemsFromQuery>;
 }) {
+  const replaceError = problems.find((p) => p.field === "replaceDrafts")?.message ?? null;
   return (
     <>
       <PageHeader title={`Build Direction ${shown.number}: ${shown.name}`} back={{ href: adminPath(slug, `/new-site/${wizard}/directions`), label: "Design directions" }} />
       <FormChecks idPrefix="build" problems={problems}>
         <form method="post" action={adminPath(slug, `/new-site/${wizard}/directions/${direction}/build/redesign`)} className="grid max-w-prose gap-4">
-          <p>{`${shown.siteName}'s Pages get this direction's layouts as Drafts, and its look comes in a new unpublished version. Every Page keeps its address, the Content stays as it is, and the menu keeps its links.`}</p>
+          <p>{`${shown.siteName}'s Pages get this direction's Page wireframes as Drafts, and its look comes in a new unpublished version. Every Page keeps its address, the Content stays as it is, and the menu keeps its links.`}</p>
           <p>Nothing is live until you publish the Pages and the look. Until then, visitors see the Site as it is, and the old look stays in the versions on the Look screen to go back to.</p>
           {inTheWay.length ? (
-            <div id="build-replaceDrafts" role="alert" className="grid gap-2 rounded-md border border-destructive p-4">
-              <h2 className="font-semibold">{`Replace unpublished changes on ${inTheWay.length} ${inTheWay.length === 1 ? "Page" : "Pages"}`}</h2>
+            <fieldset className="grid gap-2 rounded-md border border-destructive p-4">
+              <legend className="px-1 font-semibold">{`Unpublished changes on ${inTheWay.length} ${inTheWay.length === 1 ? "Page" : "Pages"}`}</legend>
               <p className="text-sm">Building gives these Pages new Drafts, so the unpublished changes on them now will be lost. What visitors see stays as it is.</p>
               <ul className="list-disc pl-6 text-sm">
                 {inTheWay.map((title, i) => (
-                  <li key={i}>{title}</li>
+                  <li key={i}>
+                    {title}
+                    <input type="hidden" name="replacing" value={title} />
+                  </li>
                 ))}
               </ul>
-              <input type="hidden" name="replaceDrafts" value="yes" />
-            </div>
+              <div className="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  id="build-replaceDrafts"
+                  name="replaceDrafts"
+                  value="yes"
+                  className="mt-1 size-4"
+                  aria-invalid={replaceError ? true : undefined}
+                  aria-describedby={replaceError ? "build-replaceDrafts-error" : undefined}
+                />
+                <label htmlFor="build-replaceDrafts">Replace the unpublished changes on these Pages</label>
+              </div>
+              {replaceError ? (
+                <p id="build-replaceDrafts-error" className="text-sm font-medium text-destructive">
+                  {replaceError}
+                </p>
+              ) : null}
+            </fieldset>
           ) : null}
           <div className="flex flex-wrap gap-3">
             <WorkingButton working="Building the new design and checking it for accessibility. This takes a minute.">
-              {inTheWay.length ? "Replace them and build" : "Build the new design"}
+              Build the new design
             </WorkingButton>
             <Button asChild variant="outline">
               <a href={adminPath(slug, `/new-site/${wizard}/directions`)}>Cancel</a>

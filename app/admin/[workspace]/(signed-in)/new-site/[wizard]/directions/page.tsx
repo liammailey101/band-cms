@@ -157,7 +157,7 @@ function DirectionCard({
       </div>
       {direction.asked ? <p className="text-sm text-muted-foreground">{`Asked for: ${direction.asked}`}</p> : null}
       <p>{direction.why}</p>
-      {/* Building adds a billed Site, so only owners build; a Designer asks them (#296). */}
+      {/* A new Site adds to the bill, so only owners build one and a Designer asks them (#296); a redesign is built by whoever may design the Site (#301). */}
       {mayBuild ? (
         <p>
           <Button asChild>

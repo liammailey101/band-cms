@@ -17,7 +17,7 @@ export const maxDuration = 300;
 export async function POST(request: Request, { params }: Context) {
   const { workspace, wizard, direction } = await params;
   return handleStaffForm(request, workspace, `/new-site/${wizard}/directions/${direction}/build`, async ({ staff }, form) => {
-    const built = await buildRedesign(getDb(), staff, wizard, direction, { replaceDrafts: field(form, "replaceDrafts") === "yes", check: designCheckRun(adminOrigin(request.headers)) });
+    const built = await buildRedesign(getDb(), staff, wizard, direction, { replacing: field(form, "replaceDrafts") === "yes" ? form.getAll("replacing").map(String) : null, check: designCheckRun(adminOrigin(request.headers)) });
     if ("draftsInTheWay" in built) throw new WorkspaceError("redesign-drafts-in-the-way", "replaceDrafts");
     return `/sites/${built.siteId}/design/${built.sessionId}?built=redesign`;
   });

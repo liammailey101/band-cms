@@ -40,7 +40,7 @@ const NAME_MAX_LENGTH = 60;
 const WHY_MAX_LENGTH = 600;
 
 /** The kinds of Page each feature adds. A contact form is a booking page for a Site that is for getting booked. */
-const FEATURE_PAGES: Record<SiteFeature, (purpose: string | null) => PageKind[]> = {
+export const FEATURE_PAGES: Record<SiteFeature, (purpose: string | null) => PageKind[]> = {
   news: () => ["news"],
   gigs: () => ["gigs"],
   releases: () => ["releases"],

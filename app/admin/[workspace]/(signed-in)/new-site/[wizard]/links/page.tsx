@@ -37,6 +37,9 @@ export default async function WizardLinksStep({ params, searchParams }: WizardPa
       step="links"
       intro="Up to five websites with a look you like. We take screenshots of each for the AI site creator, for inspiration only: nothing is copied from them. Optional."
     >
+      {wizard.siteName && !hasOwnSite ? (
+        <p className="mb-6 rounded-md border p-3 text-sm">{`To keep ${wizard.siteName}'s look on the new Page wireframes, add its address (or your old site's) and tick that it's your own site: the creator then re-creates that look instead of offering three new ones.`}</p>
+      ) : null}
       <div className="grid gap-6">
         {query.added && !problems.length ? <Notice>Site added.</Notice> : null}
         {query.waiting && !problems.length ? <Notice>Site added, but we couldn&apos;t take screenshots of it. Upload some below, or carry on without it.</Notice> : null}

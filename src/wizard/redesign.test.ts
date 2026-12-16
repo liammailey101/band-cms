@@ -21,8 +21,8 @@ import { loadSiteTheme, publishTheme, restoreThemeVersion } from "../themes/them
 import { WIREFRAME_TOKENS } from "../themes/tokens";
 import { buildUndertonesSite } from "../undertones/build-site";
 import { UNDERTONES_CSS, UNDERTONES_TOKENS } from "../undertones/site-design";
-import { buildRedesign, featuresOfSite, pageKindOf, sitePagesByKind, startRedesign } from "./redesign";
-import { confirmWizardAnswers, saveWizardArtist, saveWizardPurpose, wizardFor } from "./site-wizards";
+import { buildRedesign, featuresOfSite, redesignDraftsInTheWay, pageKindOf, sitePagesByKind, startRedesign } from "./redesign";
+import { confirmWizardAnswers, saveWizardArtist, saveWizardFeatures, saveWizardPurpose, wizardFor } from "./site-wizards";
 import { buildWizardDirection } from "./wizard-build";
 import { askWizardDirections, wizardDirectionsFor } from "./wizard-directions";
 
@@ -144,7 +144,7 @@ describe("redesigning an existing Site with the New Site wizard (#301)", { timeo
     const [{ publishedThemeVersion: liveTheme }] = await db.select().from(sites).where(eq(sites.id, site.id));
 
     const { wizardId, direction } = await redesignWithDirections(owner, site.id);
-    const built = await buildRedesign(db, owner, wizardId, direction.id, { replaceDrafts: false, storage, check });
+    const built = await buildRedesign(db, owner, wizardId, direction.id, { replacing: null, storage, check });
     if (!("sessionId" in built)) throw new Error("not built");
 
     // Nothing live has changed: same Pages, same live Theme, same answers at every address.
@@ -187,14 +187,35 @@ describe("redesigning an existing Site with the New Site wizard (#301)", { timeo
     expect(await loadSiteTheme(db, site.id, { preview: true })).toEqual({ tokens: UNDERTONES_TOKENS, customCss: UNDERTONES_CSS });
   });
 
+  it("adds a Page for a kind the Site hasn't got, unpublished and in the menu's Draft, unless a Redirect already answers at its address", async () => {
+    const { owner, site } = await givenUndertones();
+    // The Undertones Redirects send /about to the home Page.
+    const wizardId = await startRedesign(db, owner, site.id);
+    await saveWizardFeatures(db, owner, wizardId, [...(await wizardFor(db, owner, wizardId)).features, "about"]);
+    const { direction } = await redesignWithDirections(owner, site.id);
+    await buildRedesign(db, owner, wizardId, direction.id, { replacing: null, storage });
+
+    const after = await db.select().from(pages).where(eq(pages.siteId, site.id));
+    expect(after.some((p) => p.path === "/about")).toBe(false);
+    const lineup = after.find((p) => p.path === "/line-up")!;
+    expect(lineup).toMatchObject({ publishedAt: null, wireframe: direction.pages.find((p) => p.kind === "lineup")!.wireframe });
+    const header = after.find((p) => p.isFrame)!.draft!.components.find((c) => c.type === "header")!;
+    expect(String(header.props.navigation)).toMatch(/Line-up \| \/line-up$/);
+    expect(String(header.props.navigation)).not.toContain("/about");
+    expect(await whatIsAt(site, "/about")).toBe("redirect /");
+  });
+
   it("asks before replacing unpublished changes on the Site's Pages", async () => {
     const { owner, site } = await givenUndertones();
     const [news] = await db.select().from(pages).where(and(eq(pages.siteId, site.id), eq(pages.path, "/news")));
     await updatePageSettings(db, owner, news.id, { title: "Latest news", slug: "news", seoTitle: "", seoDescription: "" });
     const { wizardId, direction } = await redesignWithDirections(owner, site.id);
-    expect(await buildRedesign(db, owner, wizardId, direction.id, { replaceDrafts: false, storage })).toEqual({ draftsInTheWay: ["Latest news"] });
+    expect(await redesignDraftsInTheWay(db, owner, wizardId, direction.id)).toEqual(["Latest news"]);
+    expect(await buildRedesign(db, owner, wizardId, direction.id, { replacing: null, storage })).toEqual({ draftsInTheWay: ["Latest news"] });
+    // Agreed to replace other Pages' changes than those there now: asked again.
+    expect(await buildRedesign(db, owner, wizardId, direction.id, { replacing: ["News"], storage })).toEqual({ draftsInTheWay: ["Latest news"] });
     expect(await db.select().from(siteWizards)).toHaveLength(1);
-    const built = await buildRedesign(db, owner, wizardId, direction.id, { replaceDrafts: true, storage });
+    const built = await buildRedesign(db, owner, wizardId, direction.id, { replacing: ["Latest news"], storage });
     expect(built).toHaveProperty("sessionId");
     const [after] = await db.select().from(pages).where(eq(pages.id, news.id));
     // The Page keeps the title in its Draft; its Components are the direction's.
