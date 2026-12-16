@@ -8,7 +8,7 @@ import { checkDesign, type DesignCheckRun } from "../ai/design-checks";
 import { syncBillingAfterChange } from "../billing/billing";
 import type { BillingGateway } from "../billing/gateway";
 import type { Db } from "../db/client";
-import { artistProfiles, artists, designSessions, media, siteWizardDirections, siteWizardPhotos, siteWizards, staff, workspaces } from "../db/schema";
+import { artistProfiles, artists, designSessions, media, siteWizardDirections, siteWizardPhotos, siteWizards, sites, staff, workspaces } from "../db/schema";
 import type { Mailer } from "../email/mailer";
 import { inspectUpload } from "../media/inspect";
 import { cleanFilename, newMediaRow, storeMediaFiles } from "../media/media";
@@ -57,7 +57,8 @@ async function artistNameOf(db: Db, row: { artistId: string | null; newArtistNam
 export async function directionToBuild(db: Db, actor: Actor, wizardId: string, directionId: string) {
   const row = await requireWizard(db, actor, wizardId);
   const direction = await directionOf(db, wizardId, directionId);
-  return { number: direction.number, name: direction.name, artistName: await artistNameOf(db, row), newArtist: row.artistId === null };
+  const [site] = row.siteId ? await db.select({ id: sites.id, name: sites.name }).from(sites).where(eq(sites.id, row.siteId)) : [];
+  return { number: direction.number, name: direction.name, artistName: await artistNameOf(db, row), newArtist: row.artistId === null, redesigns: site ?? null };
 }
 
 /**
@@ -75,6 +76,8 @@ export async function buildWizardDirection(
 ) {
   if (!actor.isOwner) throw new WorkspaceError("wizard-build-owners-only");
   const row = await requireWizard(db, actor, wizardId);
+  // A redesign builds on its Site (src/wizard/redesign.ts), not a new one.
+  if (row.siteId) throw new WorkspaceError("wizard-not-found");
   const direction = await directionOf(db, wizardId, directionId);
   const fields = checkedSiteFields(input);
   const storage = options.storage ?? mediaStorage();

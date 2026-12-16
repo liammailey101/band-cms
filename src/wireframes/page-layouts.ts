@@ -63,7 +63,7 @@ async function sitePaths(tx: Tx, siteId: string) {
 }
 
 /** The wireframe's own heading for its kind, such as "News", becomes the Page's title, which the Designer may have changed. */
-function withPageTitle(specs: ComponentSpec[], kind: PageKind, title: string): ComponentSpec[] {
+export function withPageTitle(specs: ComponentSpec[], kind: PageKind, title: string): ComponentSpec[] {
   const own = PAGE_KINDS[kind].title;
   return specs.map((spec) => (spec.props?.heading === own ? { ...spec, props: { ...spec.props, heading: title } } : spec));
 }

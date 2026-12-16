@@ -284,7 +284,8 @@ function frameStart(registry: ComponentRegistry) {
 /** A Page to put in a Site's Drafts: the Site frame, a Content type's main Detail layout, or a Page at its address. */
 export type DraftedPage = { kind: "frame" } | { kind: "detail"; detailOf: ContentType } | { kind: "page" };
 
-type WantedPage = DraftedPage & { path: string; title: string; components: PageDraft["components"] };
+/** A Page to put in a Site's Drafts; `wireframe` records the Page wireframe it is from (#301), keeping the layout it had for Undo. */
+export type WantedPage = DraftedPage & { path: string; title: string; components: PageDraft["components"]; wireframe?: string };
 
 /** The Page a Site already has for a wanted one: its Site frame, its main Detail layout for the type, or a Page at the same address. */
 function pageAlreadyThere(rows: PageRow[], page: WantedPage) {
@@ -338,7 +339,8 @@ export async function draftPagesOnSite(
       const existing = pageAlreadyThere(rows, page);
       if (existing) {
         const current = existing.draft ?? (await liveSnapshot(tx, existing));
-        await tx.update(pages).set({ draft: { ...current, components: page.components } }).where(eq(pages.id, existing.id));
+        const wireframe = page.wireframe === undefined ? {} : { wireframe: page.wireframe, layoutBefore: { wireframe: existing.wireframe, components: current.components } };
+        await tx.update(pages).set({ draft: { ...current, components: page.components }, ...wireframe }).where(eq(pages.id, existing.id));
         counts.changed++;
         continue;
       }
@@ -354,6 +356,7 @@ export async function draftPagesOnSite(
           path: page.path,
           title: page.title,
           draft,
+          wireframe: page.wireframe ?? null,
           ...(page.kind === "frame" ? { isFrame: true } : page.kind === "detail" ? { detailOf: page.detailOf } : {}),
         })
         .returning();
