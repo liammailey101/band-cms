@@ -112,6 +112,15 @@
 }
 
 @layer base {
+  /*
+   * A grid with no columns of its own has one column as wide as its widest content, so a long table or
+   * line could push the page wider than a phone. Let that column shrink to the screen instead (WCAG 1.4.10).
+   * In the base layer, so any grid-cols utility, at any width, still wins.
+   */
+  main .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   * {
     @apply border-border;
   }

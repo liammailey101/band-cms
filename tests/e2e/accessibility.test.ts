@@ -26,6 +26,7 @@ let browser: Browser;
 let signedIn: BrowserContext;
 let signedOut: BrowserContext;
 let signedInDark: BrowserContext;
+let signedInPhone: BrowserContext;
 let signedOutSystemDark: BrowserContext;
 let undertonesId = "";
 let wizardAskedPath = "";
@@ -124,6 +125,12 @@ beforeAll(async () => {
   signedIn = await browser.newContext();
   await signedIn.addCookies([{ name, value, domain: adminHost, path: "/midnight-mango" }]);
   signedOut = await browser.newContext();
+  signedInPhone = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+  // In dark mode: with the light desktop pass, every admin screen is checked in both themes.
+  await signedInPhone.addCookies([
+    { name, value, domain: adminHost, path: "/midnight-mango" },
+    { name: "bc-admin-theme", value: "dark", domain: adminHost, path: "/" },
+  ]);
   // Dark mode both ways: chosen in the staff menu (the cookie), and followed from the device ("System", the default).
   signedInDark = await browser.newContext();
   await signedInDark.addCookies([
@@ -598,7 +605,8 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     await page.close();
   });
 
-  it.each([
+  // Every signed-in admin screen: checked on a desktop in light mode, and on a 320px phone in dark mode (reflow, WCAG 1.4.10, and axe again).
+  const ADMIN_SCREENS: [string, () => string][] = [
     ["admin home", () => "/midnight-mango"],
     ["admin home with an error", () => "/midnight-mango?error=name-missing"],
     ["Artist", () => `/midnight-mango/artists/${undertonesId}`],
@@ -786,9 +794,25 @@ describe("accessibility (WCAG 2.2 AA)", () => {
     ["Billing, closing the Workspace", () => "/midnight-mango/billing?close=1&error=close-name-wrong&field=confirmName"],
     ["Changes by Band CMS", () => "/midnight-mango/band-cms-changes"],
     ["Social accounts", () => `/midnight-mango/artists/${undertonesId}/social?error=social-connection-refused`],
-  ])("admin screen: %s", async (_, path) => {
+  ];
+
+  it.each(ADMIN_SCREENS)("admin screen: %s", async (_, path) => {
     const page = await signedIn.newPage();
     expect(await violations(page, admin(path()))).toEqual([]);
+    await page.close();
+  });
+
+  it.each(ADMIN_SCREENS)("dark mode on a 320px phone, admin screen: %s", async (_, path) => {
+    const page = await signedInPhone.newPage();
+    expect(await violations(page, admin(path()))).toEqual([]);
+    // Nothing scrolls sideways: the page is no wider than the screen. On failure, say what sticks out.
+    const { width, wide } = await page.evaluate(() => {
+      const sticksOut = [...document.querySelectorAll("body *")].filter((el) => el.getBoundingClientRect().right > 321 && el.getClientRects().length > 0);
+      const innermost = sticksOut.filter((el) => !sticksOut.some((other) => other !== el && el.contains(other)));
+      const named = (el: Element) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}.${[...el.classList].slice(0, 4).join(".")} "${(el.textContent ?? "").trim().slice(0, 30)}"`;
+      return { width: document.documentElement.scrollWidth, wide: innermost.slice(0, 3).map(named).join(" | ") };
+    });
+    expect(width, wide).toBeLessThanOrEqual(320);
     await page.close();
   });
 

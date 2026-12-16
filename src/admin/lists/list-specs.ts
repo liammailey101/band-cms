@@ -99,7 +99,7 @@ export const LIST_FILTERS = {
   pages: {
     search: { label: "Search titles and addresses" },
     status: [
-      { value: "live", label: "Live" },
+      { value: "live", label: "Published" },
       { value: "draft", label: "Never published" },
       { value: "changed", label: "Unpublished changes" },
       { value: "attention", label: "Needs attention" },
@@ -180,7 +180,7 @@ export const LIST_FILTERS = {
   "fan-stories": {
     search: { label: "Search titles and authors" },
     status: [
-      { value: "pending", label: "Waiting for approval" },
+      { value: "pending", label: "Waiting for Approval" },
       { value: "approved", label: "Approved" },
       { value: "declined", label: "Declined" },
     ],

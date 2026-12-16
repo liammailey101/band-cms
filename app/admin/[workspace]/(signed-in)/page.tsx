@@ -98,40 +98,40 @@ export default async function AdminHome({ params, searchParams }: Props) {
                           <div className="flex flex-wrap gap-x-4 gap-y-1 lg:ml-auto">
                             {roleAllows(roleOn ? roleOn.get(artist.id) : OWNER, "edit-content") ? (
                               <>
-                                <Link href={adminPath(slug, `/artists/${artist.id}/news`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
+                                <Link href={adminPath(slug, `/artists/${artist.id}/news`)} className="inline-flex min-h-6 items-center text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                                   News<span className="sr-only">{` of ${artist.name}`}</span>
                                 </Link>
-                                <Link href={adminPath(slug, `/artists/${artist.id}/gigs`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
+                                <Link href={adminPath(slug, `/artists/${artist.id}/gigs`)} className="inline-flex min-h-6 items-center text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                                   Gigs<span className="sr-only">{` of ${artist.name}`}</span>
                                 </Link>
-                                <Link href={adminPath(slug, `/artists/${artist.id}/releases`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
+                                <Link href={adminPath(slug, `/artists/${artist.id}/releases`)} className="inline-flex min-h-6 items-center text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                                   Releases<span className="sr-only">{` of ${artist.name}`}</span>
                                 </Link>
-                                <Link href={adminPath(slug, `/artists/${artist.id}/photo-galleries`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
+                                <Link href={adminPath(slug, `/artists/${artist.id}/photo-galleries`)} className="inline-flex min-h-6 items-center text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                                   Photo galleries<span className="sr-only">{` of ${artist.name}`}</span>
                                 </Link>
-                                <Link href={adminPath(slug, `/artists/${artist.id}/video-galleries`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
+                                <Link href={adminPath(slug, `/artists/${artist.id}/video-galleries`)} className="inline-flex min-h-6 items-center text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                                   Video galleries<span className="sr-only">{` of ${artist.name}`}</span>
                                 </Link>
-                                <Link href={adminPath(slug, `/artists/${artist.id}/songs`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
+                                <Link href={adminPath(slug, `/artists/${artist.id}/songs`)} className="inline-flex min-h-6 items-center text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                                   Songs<span className="sr-only">{` of ${artist.name}`}</span>
                                 </Link>
                               </>
                             ) : null}
                             {roleAllows(roleOn ? roleOn.get(artist.id) : OWNER, "edit-live-content") ? (
                               <>
-                                <Link href={adminPath(slug, `/artists/${artist.id}/profile`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
+                                <Link href={adminPath(slug, `/artists/${artist.id}/profile`)} className="inline-flex min-h-6 items-center text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                                   Profile<span className="sr-only">{` of ${artist.name}`}</span>
                                 </Link>
-                                <Link href={adminPath(slug, `/artists/${artist.id}/lineup`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
+                                <Link href={adminPath(slug, `/artists/${artist.id}/lineup`)} className="inline-flex min-h-6 items-center text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                                   Line-up<span className="sr-only">{` of ${artist.name}`}</span>
                                 </Link>
-                                <Link href={adminPath(slug, `/artists/${artist.id}/press`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
+                                <Link href={adminPath(slug, `/artists/${artist.id}/press`)} className="inline-flex min-h-6 items-center text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                                   Press quotes<span className="sr-only">{` of ${artist.name}`}</span>
                                 </Link>
                               </>
                             ) : null}
-                            <Link href={adminPath(slug, `/artists/${artist.id}/media`)} className="text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
+                            <Link href={adminPath(slug, `/artists/${artist.id}/media`)} className="inline-flex min-h-6 items-center text-[13px] text-muted-foreground underline-offset-4 hover:text-primary hover:underline">
                               Media library<span className="sr-only">{` of ${artist.name}`}</span>
                             </Link>
                           </div>

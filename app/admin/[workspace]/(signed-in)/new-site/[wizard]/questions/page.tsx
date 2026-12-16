@@ -226,7 +226,7 @@ export default async function WizardQuestionsStep({
                     </fieldset>
                   );
                 })}
-                <Button type="submit" className="justify-self-start">
+                <Button type="submit" className="h-auto min-h-9 justify-self-start py-2 whitespace-normal">
                   Save and continue to check your answers
                 </Button>
               </form>

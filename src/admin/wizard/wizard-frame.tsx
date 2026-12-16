@@ -34,7 +34,7 @@ export function WizardFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="grid gap-8 lg:grid-cols-[14rem_1fr]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[14rem_minmax(0,1fr)]">
       <nav aria-label="New Site steps">
         <ol className="grid gap-1 text-sm">
           {WIZARD_STEPS.map((s, i) => {

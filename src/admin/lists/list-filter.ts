@@ -23,10 +23,10 @@ export type ListFilter = Record<string, string>;
 
 /** Where Content stands, as the Status filter offers it. "All" is no filter. */
 export const CONTENT_STATUS_CHOICES = [
-  { value: "live", label: "Live" },
+  { value: "live", label: "Published" },
   { value: "draft", label: "Draft" },
   { value: "changed", label: "Unpublished changes" },
-  { value: "waiting", label: "Waiting for approval" },
+  { value: "waiting", label: "Waiting for Approval" },
   { value: "attention", label: "Needs attention" },
 ] as const satisfies readonly FilterChoice[];
 
