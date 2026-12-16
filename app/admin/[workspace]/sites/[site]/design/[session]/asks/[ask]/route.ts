@@ -16,7 +16,8 @@ export async function POST(request: Request, { params }: Context) {
   const screen = `/sites/${encodeURIComponent(site)}/design/${encodeURIComponent(session)}`;
   return handleStaffForm(request, workspace, `${screen}?ask=${encodeURIComponent(ask)}#ask-${encodeURIComponent(ask)}`, async ({ staff }, form) => {
     const done = await answerStepAsk(getDb(), staff, site, session, ask, askReplyFrom(form), configuredDesignModel(), { check: designCheckRun(adminOrigin(request.headers)) });
-    if (!done.carriedOn) return `${screen}?answered=${done.number}#step-${done.number}`;
+    // Others still open; or every one answered, and another request (another tab) is carrying the step on.
+    if (!done.carriedOn) return done.asking ? `${screen}?answered=${done.number}#step-${done.number}` : `${screen}#step-${done.number}`;
     return `${screen}?${done.ok ? "step" : "step-failed"}=${done.number}#step-${done.number}`;
   });
 }

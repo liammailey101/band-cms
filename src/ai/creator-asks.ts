@@ -18,6 +18,8 @@ export const ASK_ANSWER_MAX = 500;
 /** At most this many answers to pick from, each this long. */
 export const ASK_CHOICES_MAX = 4;
 export const ASK_CHOICE_MAX = 80;
+/** The media library tag of photos sent to the creator in a step. */
+export const ASK_PHOTO_TAG = "design brief";
 /** Largest photo a file ask takes. */
 export const ASK_FILE_MAX_BYTES = 10 * 1024 * 1024;
 
@@ -65,7 +67,7 @@ export function asksInWords(asks: readonly CreatorAsk[]): AskAnswered[] {
   return asks.filter((ask) => !isOpen(ask)).map((ask) => ({ asked: ask.text, answer: ask.skipped ? "Skipped: you choose." : (ask.answer ?? "") }));
 }
 
-/** A typed or picked answer, checked: picked from the choices, or typed within ASK_ANSWER_MAX. */
+/** A typed or picked answer, checked: not empty, and within ASK_ANSWER_MAX. */
 export function checkedAnswer(answer: string): string {
   const typed = answer.trim();
   if (!typed) throw new WorkspaceError("ask-answer-missing", "answer");
@@ -104,7 +106,7 @@ export function askReplyFrom(form: FormData): AskReply {
 /** The Site's Creator asks waiting on the Designer (#300), oldest first: for "Waiting on you" on the Look screen. */
 export async function openAsksOnSite(db: Db, siteId: string) {
   return db
-    .select({ sessionId: designSteps.sessionId, stepNumber: designSteps.number, kind: creatorAsks.kind, text: creatorAsks.text })
+    .select({ sessionId: designSteps.sessionId, stepNumber: designSteps.number, number: creatorAsks.number, kind: creatorAsks.kind, text: creatorAsks.text })
     .from(creatorAsks)
     .innerJoin(designSteps, eq(creatorAsks.stepId, designSteps.id))
     .innerJoin(designSessions, eq(designSteps.sessionId, designSessions.id))

@@ -88,8 +88,8 @@ export default async function LookScreen({ params, searchParams }: Props) {
             </h2>
             <p className="text-sm text-muted-foreground">The AI site creator asked you something during a step. It carries on once you answer, send what it asked for, or let it choose.</p>
             <ul className="grid gap-2 text-sm">
-              {waiting.map((ask, i) => (
-                <li key={i}>
+              {waiting.map((ask) => (
+                <li key={`${ask.sessionId}-${ask.stepNumber}-${ask.number}`}>
                   <Link href={adminPath(slug, `/sites/${siteId}/design/${ask.sessionId}#step-${ask.stepNumber}`)} className="underline underline-offset-4">
                     {`${ask.kind === "file" ? "Photo wanted" : "Question"} in step ${ask.stepNumber}`}
                   </Link>

@@ -13,7 +13,7 @@ import { checkCustomCss } from "../themes/custom-css";
 import { addThemeVersion, loadSiteTheme } from "../themes/themes";
 import type { AskAnswered, DesignModel, RefineRequest, SiteState, StepAnswer, StepPicture } from "./design-model";
 import { aimAt, storedAim, type Aim, type SentAim } from "./design-aim";
-import { asksFrom, asksInWords, asksOfSteps, checkedAnswer, isOpen, recordAnswer, storeAsks, ASK_FILE_MAX_BYTES, type AskReply } from "./creator-asks";
+import { asksFrom, asksInWords, asksOfSteps, checkedAnswer, isOpen, recordAnswer, storeAsks, ASK_FILE_MAX_BYTES, ASK_PHOTO_TAG, type AskReply } from "./creator-asks";
 import { checkDesign, type DesignCheckRun } from "./design-checks";
 import { failuresProblem } from "./page-checks";
 import { artistWordsOf, checkWords } from "./design-words";
@@ -21,7 +21,7 @@ import { askLogged, briefMaterialOf, contextFor, cssProblem, sessionForDesign, u
 import { requireStepAllowed, stepAllowance } from "./creator-purchase";
 import { isUuid } from "../admin/uuid";
 import { inspectUpload } from "../media/inspect";
-import { uploadMedia } from "../media/media";
+import { deleteMedia, uploadMedia } from "../media/media";
 import type { MediaStorage } from "../media/storage";
 
 /**
@@ -430,19 +430,26 @@ export async function answerStepAsk(
     if (file.size > ASK_FILE_MAX_BYTES) throw new WorkspaceError("ask-file-too-big", "file");
     const inspected = await inspectUpload(new Uint8Array(await file.arrayBuffer()));
     if (!inspected.ok || inspected.kind !== "image") throw new WorkspaceError("ask-file-unsupported", "file");
-    const item = await uploadMedia(db, actor, site.artistId, file, { storage: options.storage });
+    // Tagged like brief images, so the library's compulsory photo tag is met; alt text is written before it can be published.
+    const item = await uploadMedia(db, actor, site.artistId, file, { storage: options.storage, tags: { names: [ASK_PHOTO_TAG], createSimilar: true } });
     const size = item.width && item.height ? `, ${item.width} by ${item.height} pixels` : "";
-    await recordAnswer(db, ask.id, { answer: `Sent a photo, "${item.filename}"${size}, media id ${item.id}. Place it with a picture setting where you asked for it.`, mediaId: item.id }, actor.id, options.now);
+    try {
+      await recordAnswer(db, ask.id, { answer: `Sent a photo, "${item.filename}"${size}, media id ${item.id}. Place it with a picture setting where you asked for it.`, mediaId: item.id }, actor.id, options.now);
+    } catch (error) {
+      // Answered meanwhile (another tab): the photo isn't kept.
+      await deleteMedia(db, actor, site.artistId, item.id, { storage: options.storage });
+      throw error;
+    }
     log.info("design.ask_file_sent", { designSessionId: session.id, number: step.number, mediaId: item.id });
   }
   log.info("design.ask_answered", { designSessionId: session.id, number: step.number, ask: ask.number, how: reply.kind });
 
   const asks = await asksOfSteps(db, [step.id]);
   if (asks.some(isOpen)) return { number: step.number, carriedOn: false, ok: true, asking: true };
-  // The last answer carries the step on: only one request gets to.
+  // The last answer carries the step on: only one request gets to. It starts its time again, so the cut-off for a stuck step counts from now.
   const [resumed] = await db
     .update(designSteps)
-    .set({ status: "working" })
+    .set({ status: "working", createdAt: new Date() })
     .where(and(eq(designSteps.id, step.id), eq(designSteps.status, "asking")))
     .returning({ id: designSteps.id });
   if (!resumed) return { number: step.number, carriedOn: false, ok: true };

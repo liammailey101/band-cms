@@ -1,4 +1,4 @@
-import { CreatorAsks } from "@/admin/components/creator-asks";
+import { CreatorAsks, type AskProblems } from "@/admin/components/creator-asks";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -71,7 +71,7 @@ export default async function RefineScreen({ params, searchParams }: Props) {
   const may = { openNews: roleAllows(access, "edit-content"), acceptProfile: roleAllows(access, "edit-live-content") };
   const working = steps.some((s) => s.status === "working");
   const asking = steps.some((s) => s.status === "asking");
-  const askError = query.ask ? { askId: query.ask, field: problems[0]?.field ?? null, message: problems[0]?.message ?? "" } : null;
+  const askProblems: AskProblems = query.ask ? { askId: query.ask, problems } : null;
   const inPlace = steps.filter((s) => s.status === "done" && !s.undone);
   const notice = query.built
     ? "Built: the new Site's Pages are Drafts and its look an unpublished version. Nothing is live until you publish them."
@@ -122,10 +122,10 @@ export default async function RefineScreen({ params, searchParams }: Props) {
           {steps.length === 0 ? <p className="text-sm text-muted-foreground">No steps yet. Say what to change below.</p> : null}
           <ol id="steps" className="grid gap-3">
             {steps.map((step) => (
-              <StepItem key={step.number} step={step} base={base} askError={askError} newsBase={adminPath(slug, `/artists/${site.artistId}/news`)} may={may} canGoBack={!working && inPlace.some((s) => s.number > step.number) && step.status === "done" && !step.undone} />
+              <StepItem key={step.number} step={step} base={base} askProblems={askProblems} newsBase={adminPath(slug, `/artists/${site.artistId}/news`)} may={may} canGoBack={!working && !asking && inPlace.some((s) => s.number > step.number) && step.status === "done" && !step.undone} />
             ))}
           </ol>
-          {!working && inPlace.length > 0 ? (
+          {!working && !asking && inPlace.length > 0 ? (
             <form method="post" action={`${base}/undo`}>
               <input type="hidden" name="to" value="0" />
               <Button type="submit" variant="outline">
@@ -246,14 +246,14 @@ function pausedMessage({ paused, resumesAt, hourCap, pro }: StepAllowance) {
 function StepItem({
   step,
   base,
-  askError,
+  askProblems,
   newsBase,
   may,
   canGoBack,
 }: {
   step: DesignStepSummary;
   base: string;
-  askError: { askId: string; field: string | null; message: string } | null;
+  askProblems: AskProblems;
   newsBase: string;
   may: { openNews: boolean; acceptProfile: boolean };
   canGoBack: boolean;
@@ -282,7 +282,7 @@ function StepItem({
       ) : step.status === "failed" ? (
         <p className="text-sm">{FAILURES[step.failure ?? "failed"]}</p>
       ) : null}
-      {step.asks.length > 0 ? <CreatorAsks asks={step.asks} action={(askId) => `${base}/asks/${askId}`} error={askError} /> : null}
+      {step.asks.length > 0 ? <CreatorAsks asks={step.asks} action={(askId) => `${base}/asks/${askId}`} refused={askProblems} /> : null}
       {step.newsPosts.length > 0 ? (
         <div className="text-sm">
           <p>{`News posts it wrote, as unpublished Drafts for ${may.openNews ? "you or an Editor" : "an Editor or owner"} to check and publish in News (going back to an earlier step leaves them):`}</p>
