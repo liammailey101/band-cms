@@ -83,7 +83,7 @@ describe("tagging media", () => {
     const page = await (await browser.newContext()).newPage();
     const [name, value] = cookie.split("=");
     await page.context().addCookies([{ name, value, domain: adminHost, path: "/midnight-mango" }]);
-    await page.goto(admin(library));
+    await page.goto(admin(`${library}?upload=1`));
     const tags = page.getByRole("combobox", { name: "Tags for these files" });
     await tags.fill("on");
     await expect.poll(() => page.getByRole("option", { name: "on stage (3)" }).count()).toBe(1);
