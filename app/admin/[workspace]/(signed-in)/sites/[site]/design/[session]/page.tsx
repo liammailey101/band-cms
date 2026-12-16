@@ -197,7 +197,7 @@ function StepsMeter({ allowance }: { allowance: StepAllowance }) {
     ...(allowance.creator ? [{ key: "creator", used: allowance.creator.used, cap: allowance.creator.cap, words: "steps used", after: `, until ${formatSiteDate(allowance.creator.endsAt)}` }] : []),
     ...(allowance.pro ? [{ key: "pro", used: allowance.pro.used, cap: allowance.pro.cap, words: "Pro steps used this month", after: `, more from ${formatSiteDate(allowance.pro.resetsAt)}` }] : []),
   ];
-  if (meters.length === 0 && !allowance.packs) return null;
+  if (meters.length === 0 && !allowance.packs && !allowance.free) return null;
   return (
     <div id="steps-used" className="grid gap-3">
       {allowance.free ? <p className="text-sm font-medium">{`${allowance.free.left} free ${allowance.free.left === 1 ? "step" : "steps"} left`}</p> : null}
