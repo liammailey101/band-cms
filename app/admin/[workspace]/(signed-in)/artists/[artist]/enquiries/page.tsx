@@ -61,8 +61,8 @@ export default async function EnquiriesScreen({ params, searchParams }: Props) {
                 <TableCaption className="sr-only">Enquiries to {artist.name}, newest first</TableCaption>
                 <TableHeader>
                   <TableRow>
-                    <TableHead scope="col">Received (UK time)</TableHead>
                     <TableHead scope="col">From</TableHead>
+                    <TableHead scope="col">Received (UK time)</TableHead>
                     <TableHead scope="col">Form</TableHead>
                     <TableHead scope="col">Site</TableHead>
                     <TableHead scope="col">Email</TableHead>
@@ -71,15 +71,17 @@ export default async function EnquiriesScreen({ params, searchParams }: Props) {
                 <TableBody>
                   {enquiries.items.map((enquiry) => (
                     <TableRow key={enquiry.id}>
-                      <TableCell data-card="title" className="whitespace-nowrap">
-                        <Link href={`${base}/${enquiry.id}`} className="underline underline-offset-4">
-                          {formatSiteDateTime(enquiry.createdAt)}
+                      <TableCell data-card="title" className="font-medium">
+                        <Link href={`${base}/${enquiry.id}`} className="underline underline-offset-4 [overflow-wrap:anywhere]">
+                          {enquiry.replyTo}
                         </Link>
                       </TableCell>
-                      <TableCell className="font-medium">{enquiry.replyTo}</TableCell>
-                      <TableCell>{enquiry.formName}</TableCell>
-                      <TableCell>{enquiry.siteName}</TableCell>
-                      <TableCell>{EMAIL_STATUS_WORDS[enquiry.emailStatus]}</TableCell>
+                      <TableCell data-label="Received" className="whitespace-nowrap">
+                        {formatSiteDateTime(enquiry.createdAt)}
+                      </TableCell>
+                      <TableCell data-label="Form">{enquiry.formName}</TableCell>
+                      <TableCell data-label="Site">{enquiry.siteName}</TableCell>
+                      <TableCell data-label="Email">{EMAIL_STATUS_WORDS[enquiry.emailStatus]}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

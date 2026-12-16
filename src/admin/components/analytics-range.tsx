@@ -23,7 +23,7 @@ export function AnalyticsRangeForm({ path, range, query, keep = {} }: { path: st
         <Label htmlFor="analytics-to">To</Label>
         <WhenInput id="analytics-to" name="to" type="date" defaultValue={range.to} />
       </div>
-      <Button type="submit" variant="outline" className="mt-7">
+      <Button type="submit" variant="secondary" className="mt-7">
         Show
       </Button>
       <nav aria-label="Quick ranges" className="mt-9 flex flex-wrap gap-x-4 gap-y-2 text-sm">

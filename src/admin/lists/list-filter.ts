@@ -26,7 +26,7 @@ export const CONTENT_STATUS_CHOICES = [
   { value: "live", label: "Live" },
   { value: "draft", label: "Draft" },
   { value: "changed", label: "Unpublished changes" },
-  { value: "waiting", label: "Waiting for approval" },
+  { value: "waiting", label: "Waiting for Approval" },
   { value: "attention", label: "Needs attention" },
 ] as const satisfies readonly FilterChoice[];
 

@@ -93,6 +93,10 @@ Billing shows the three Plans as cards (`PlanCards`, `src/admin/components/plan-
 
 On Design with AI, the payment panel comes before the brief only until the Site's design sprint is open; then the brief comes first, with a one-line price summary beside Offer three directions and the full terms in a disclosure.
 
+## Phones and reflow
+
+Every admin screen must fit a 320px screen without scrolling sideways (WCAG 1.4.10): `tests/e2e/accessibility.test.ts` checks each screen in its list on a 320px phone in dark mode (axe too, and names what sticks out), besides the light desktop pass. Helpers: `main` lets long words (addresses, URLs) break anywhere except in tables; a `.grid` in `main` with no `grid-cols-*` of its own gets one column that can shrink (`admin.css`, base layer, so utilities still win); a table wider than its box scrolls inside it, and the box then becomes a named, focusable region (`Table`). Small links meant for phones get `min-h-6` (24px, WCAG 2.5.8).
+
 ## Row editors for one-a-line settings
 
 Settings stored as text, one item a line in a small syntax, are edited as rows (`TextRowsEditor`, `src/admin/components/text-rows-editor.tsx`): a Site's redirects (`RedirectRows`: old address and where it goes; `#` notes are kept as Note rows; "Paste many" adds lines as written) and an Enquiry form's questions (`QuestionRows`, from a settings field with `rows: "enquiry-questions"`: label, type, details, Required, Asked only when; Move up and Move down). The rows are written back into the same form field as the same text, so stored data and the server's checks don't change. Before the form is sent the rows are checked with the server's own parser (`parseRedirects`, `parseEnquiryFields` in the browser-safe `src/forms/enquiry-questions.ts`): the first row at fault is named ("Redirect 3: ..."), marked and focused, and the form isn't sent. Without JavaScript the plain text box shows, with the syntax as its hint.

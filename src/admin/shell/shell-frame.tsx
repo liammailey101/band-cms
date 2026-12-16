@@ -151,7 +151,7 @@ export function ShellFrame({
           {topBar}
           </div>
         </header>
-        <main id="main" className="mx-auto w-full max-w-[1180px] px-4 py-7 sm:px-8">
+        <main id="main" className="mx-auto w-full max-w-[1180px] px-4 py-7 [overflow-wrap:anywhere] sm:px-8 [&_table]:[overflow-wrap:normal]">
           {children}
         </main>
       </div>

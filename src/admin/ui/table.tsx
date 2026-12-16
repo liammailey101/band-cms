@@ -13,10 +13,28 @@ const useCardRole = (role: string) => (React.useContext(CardsTable) ? role : und
 
 function Table({ className, ...props }: React.ComponentProps<"table"> & { "data-cards"?: string }) {
   const cards = props["data-cards"] !== undefined
+  // A table wider than the screen scrolls sideways in its box: the box is then a named, focusable
+  // region, so keyboard users can scroll it too (WCAG 2.1.1; axe's scrollable-region-focusable).
+  const box = React.useRef<HTMLDivElement>(null)
+  const [scrolls, setScrolls] = React.useState(false)
+  React.useEffect(() => {
+    const element = box.current
+    if (!element) return
+    const measure = () => setScrolls(element.scrollWidth > element.clientWidth + 1)
+    measure()
+    const resized = new ResizeObserver(measure)
+    resized.observe(element)
+    if (element.firstElementChild) resized.observe(element.firstElementChild)
+    return () => resized.disconnect()
+  }, [])
   return (
     <div
+      ref={box}
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      tabIndex={scrolls ? 0 : undefined}
+      role={scrolls ? "region" : undefined}
+      aria-label={scrolls ? "Table: scroll sideways to see all of it" : undefined}
+      className="relative w-full min-w-0 overflow-x-auto rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <CardsTable.Provider value={cards}>
         <table
