@@ -48,7 +48,7 @@ export async function whatStopsOnStandard(db: Db, siteId: string, features: read
 /** Everything a Site on `plan` loses on Standard, for the screens that ask first: Pro's own extras (#216), then the Plus features it uses. */
 export async function stopsOnStandard(db: Db, site: { id: string; plan: Plan }) {
   const features = await whatStopsOnStandard(db, site.id);
-  return planHasPro(site.plan) ? [{ feature: "Pro", stops: [`${PRO_STEPS_PER_MONTH} AI site creator steps a month`, "Priority support"] }, ...features] : features;
+  return planHasPro(site.plan) ? [{ feature: "Pro", stops: PRO_EXTRAS }, ...features] : features;
 }
 
 /** One of the Workspace's Sites with its Plan, or a refusal that looks like a Site that doesn't exist. */
@@ -86,4 +86,19 @@ export async function setSitePlan(
   });
   log.info("billing.site_plan", { siteId, plan, previous: site.plan });
   await syncBillingAfterChange(db, workspaceId, gateway);
+}
+
+/** What Pro adds over Plus, in words for owners. */
+export const PRO_EXTRAS = [`${PRO_STEPS_PER_MONTH} AI site creator steps a month`, "Priority support"];
+
+/** Each Plan's own extras over Standard, cumulative: what a Site gains or loses moving between them. */
+const PLAN_EXTRAS: Record<Plan, string[]> = {
+  standard: [],
+  plus: PLUS_FEATURES.map((feature) => feature.name),
+  pro: [...PLUS_FEATURES.map((feature) => feature.name), ...PRO_EXTRAS],
+};
+
+/** What a Site gains (`starts`) and loses (`stops`) moving from one Plan to another. */
+export function planChange(from: Plan, to: Plan) {
+  return { starts: PLAN_EXTRAS[to].filter((extra) => !PLAN_EXTRAS[from].includes(extra)), stops: PLAN_EXTRAS[from].filter((extra) => !PLAN_EXTRAS[to].includes(extra)) };
 }

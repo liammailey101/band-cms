@@ -137,7 +137,7 @@ export default async function DesignScreen({ params, searchParams }: Props) {
             <details className="max-w-prose text-sm">
               <summary className="cursor-pointer font-medium">Full pricing terms</summary>
               <p className="mt-2 text-muted-foreground">
-                {`The design sprint costs ${CREATOR_PRICE} plus VAT, once per Site, for ${CREATOR_DAYS} days of briefs here and refining: up to ${CREATOR_STEP_CAP} steps, ${CREATOR_STEPS_PER_HOUR} an hour. A New Site's first design is free, with ${FREE_STEPS} AI steps to refine it. Pro Sites get ${PRO_STEPS_PER_MONTH} steps a month, and step packs add ${STEP_PACK_STEPS} steps for ${formatPounds(STEP_PACK_PENCE)} each, usable for ${STEP_PACK_MONTHS} months.`}
+                {`${CREATOR_TERMS} Pro Sites get ${PRO_STEPS_PER_MONTH} steps a month, and step packs add ${STEP_PACK_STEPS} steps for ${formatPounds(STEP_PACK_PENCE)} each, usable for ${STEP_PACK_MONTHS} months.`}
               </p>
             </details>
           </form>
@@ -389,6 +389,9 @@ type BuildAs = "build" | "pay" | "free" | "ask" | "none";
 /** Whole-pound prices as screens say them: "£149". */
 const price = (pence: number) => formatPounds(pence).replace(/\.00$/, "");
 const CREATOR_PRICE = price(AI_CREATOR_PENCE);
+
+/** What the design sprint costs and gives, shown when it can be bought and in the brief's full terms. */
+const CREATOR_TERMS = `A New Site's first design is free, with ${FREE_STEPS} AI steps to refine it. The design sprint costs ${CREATOR_PRICE} plus VAT, once, for ${CREATOR_DAYS} days of briefs here and refining: up to ${CREATOR_STEP_CAP} steps, ${CREATOR_STEPS_PER_HOUR} an hour.`;
 const STEP_PACK_PRICE = price(STEP_PACK_PENCE);
 
 /**
@@ -419,7 +422,7 @@ function CreatorPanel({ creator, allowance, buildAs, buyPacksAs, base }: { creat
       ) : (
         <>
           <p className="text-sm">
-            {`A New Site's first design is free, with ${FREE_STEPS} AI steps to refine it. The design sprint costs ${CREATOR_PRICE} plus VAT, once, for ${CREATOR_DAYS} days of briefs here and refining: up to ${CREATOR_STEP_CAP} steps, ${CREATOR_STEPS_PER_HOUR} an hour.`}
+            {CREATOR_TERMS}
           </p>
           {creator.bought ? <p className="text-sm">{`This Site's last ${CREATOR_DAYS} days with the creator have ended, so building again means paying again.`}</p> : null}
           {creator.waitingForPayment ? (

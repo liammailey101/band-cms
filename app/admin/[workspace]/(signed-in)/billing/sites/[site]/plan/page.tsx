@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/admin/components/page-header";
-import { PlanCards, planChange } from "@/admin/components/plan-cards";
+import { PlanCards } from "@/admin/components/plan-cards";
 import { SectionCard } from "@/admin/components/section-card";
 import { adminPath, requireOwner } from "@/admin/request-context";
 import { Button } from "@/admin/ui/button";
 import { WorkspaceError } from "@/admin/workspace-error";
 import { priceOfPlanChange } from "@/billing/billing";
-import { siteForPlan, stopsOnStandard } from "@/billing/plan";
+import { planChange, siteForPlan, stopsOnStandard } from "@/billing/plan";
 import { formatPounds, isPlan, PLAN_NAMES, type Quote } from "@/billing/pricing";
 import { getDb } from "@/db/client";
 
@@ -77,11 +77,11 @@ export default async function ChangePlanScreen({ params, searchParams }: Props) 
                   <li key={what}>{what}</li>
                 ))}
               </ul>
-              {inUse.length > 0 ? (
+              {inUse.some((entry) => entry.feature !== "Pro") ? (
                 <>
                   <p className="mt-2">This Site uses these now, and they stop showing; nothing is deleted, and they come back on a return:</p>
                   <ul className="list-disc pl-5">
-                    {inUse.flatMap((entry) => entry.stops.map((what) => <li key={`${entry.feature}-${what}`}>{`${entry.feature}: ${what}`}</li>))}
+                    {inUse.filter((entry) => entry.feature !== "Pro").flatMap((entry) => entry.stops.map((what) => <li key={`${entry.feature}-${what}`}>{`${entry.feature}: ${what}`}</li>))}
                   </ul>
                 </>
               ) : null}
@@ -94,7 +94,7 @@ export default async function ChangePlanScreen({ params, searchParams }: Props) 
             <dd className="text-right font-semibold">{totalOf(price.after)}</dd>
           </dl>
           <p className="text-sm text-muted-foreground">
-            {price.billed
+            {price.siteCounts
               ? "The bill changes from today: the difference is charged or credited on your next invoice."
               : "This Site is free for now, so the bill doesn't change until its free period ends."}
           </p>

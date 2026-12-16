@@ -121,10 +121,10 @@ describe("billing a Workspace", () => {
   it("prices a Site's move to another Plan before it is made, leaving the bill alone for a free Site", async () => {
     const { workspace, sites: made } = await given(2);
     const price = await priceOfPlanChange(db, workspace.id, { plan: "standard", freeUntil: null }, "plus", { now });
-    expect(price).toMatchObject({ billed: true, before: { kind: "priced", totalPence: 2400 }, after: { kind: "priced", totalPence: 2900 } });
+    expect(price).toMatchObject({ siteCounts: true, before: { kind: "priced", totalPence: 2400 }, after: { kind: "priced", totalPence: 2900 } });
     await db.update(sites).set({ freeUntil: new Date("2027-12-10T12:00:00Z") }).where(eq(sites.id, made[0].id));
     const free = await priceOfPlanChange(db, workspace.id, { plan: "standard", freeUntil: new Date("2027-12-10T12:00:00Z") }, "pro", { now });
-    expect(free.billed).toBe(false);
+    expect(free.siteCounts).toBe(false);
     expect(free.after).toEqual(free.before);
   });
 

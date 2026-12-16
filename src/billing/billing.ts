@@ -72,7 +72,7 @@ export async function billingForOwner(db: Db, workspaceId: string, options: Opti
   const interval = account?.interval ?? "month";
   return {
     sites: listed.map((site) => ({ ...site, freeUntil: site.freeUntil && site.freeUntil > now ? site.freeUntil : null })),
-    billedSites: billedSites.standard + billedSites.plus,
+    billedSites: billedSites.standard + billedSites.plus + billedSites.pro,
     quote: quote(billedSites, interval),
     account: { interval, status: account?.status ?? null, hasPaymentDetails: Boolean(account?.stripeSubscriptionId) },
   };
@@ -103,7 +103,7 @@ export async function priceOfPlanChange(db: Db, workspaceId: string, site: { pla
   const interval = account?.interval ?? "month";
   const counted = !site.freeUntil || site.freeUntil <= now;
   const moved = counted && site.plan !== plan ? { ...billed, [site.plan]: billed[site.plan] - 1, [plan]: billed[plan] + 1 } : billed;
-  return { before: quote(billed, interval), after: quote(moved, interval), billed: counted };
+  return { before: quote(billed, interval), after: quote(moved, interval), siteCounts: counted };
 }
 
 /** The Workspace's Stripe customer, made the first time it pays for anything. */
